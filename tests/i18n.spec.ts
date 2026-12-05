@@ -111,3 +111,66 @@ test("a screen reader hears the status in the page's language", async ({ page })
   await page.locator("#page .pg-run").click();
   await expect(page.locator("#page [role=status]").first()).toHaveText("Finished.");
 });
+
+test("the texts' own language: lang and dir only where it differs from the page's", async ({
+  page,
+}) => {
+  await page.goto(`${FULL}/i18n.html`);
+  const attrs = (id: string) =>
+    page
+      .locator(`#${id} .pg`)
+      .first()
+      .evaluate((el) => [el.getAttribute("lang"), el.getAttribute("dir")]);
+  // The page's language and the texts' are one: nothing is added.
+  await expect(page.locator("#de .pg-run")).toHaveText(/^Ausführen/);
+  expect(await attrs("de")).toEqual([null, null]);
+  expect(await attrs("page")).toEqual([null, null]);
+  expect(await attrs("ar")).toEqual([null, null]);
+  // French asked, no catalogue: the texts are English, and say so.
+  await expect(page.locator("#own .pg-run")).toHaveText(/^Run/);
+  expect(await attrs("own")).toEqual(["en", "ltr"]);
+});
+
+/** Whether any text in a toolbar is cut off, or sticks out of it or the page. */
+const overflowing = (root: Element): string[] => {
+  const bad: string[] = [];
+  const toolbar = root.shadowRoot?.querySelector(".pg-toolbar");
+  const status = root.shadowRoot?.querySelector(".pg-status");
+  const box = root.shadowRoot?.querySelector(".pg") ?? root;
+  const frame = box.getBoundingClientRect();
+  for (const container of [toolbar, status]) {
+    if (!container) continue;
+    for (const el of [container, ...container.querySelectorAll(":not(option)")]) {
+      if (!(el.textContent ?? "").trim()) continue;
+      const rect = el.getBoundingClientRect();
+      if (el.scrollWidth > el.clientWidth + 1)
+        bad.push(
+          `${el.className || el.tagName}: scrollWidth ${el.scrollWidth} > ${el.clientWidth}`,
+        );
+      if (rect.right > frame.right + 1 || rect.left < frame.left - 1)
+        bad.push(`${el.className || el.tagName}: outside the playground`);
+    }
+  }
+  if (document.documentElement.scrollWidth > window.innerWidth)
+    bad.push("the page scrolls sideways");
+  return bad;
+};
+
+for (const [id, pattern] of [
+  ["en-xa", /^\[/],
+  ["ar-xb", /^\p{Script=Arabic}/u],
+] as const)
+  for (const width of [1100, 420]) {
+    test(`pseudo-locale ${id}: no toolbar text is clipped or overflows at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${FULL}/i18n.html`);
+      const el = page.locator(`#${id}`);
+      await expect(el.locator(".pg-run")).toHaveText(pattern);
+      await expect(el.locator(".pg-reset")).toHaveText(pattern);
+      await el.locator(".pg-run").click();
+      await expect(el.locator(".pg-output")).toContainText("pseudo");
+      expect(await el.evaluate(overflowing)).toEqual([]);
+    });
+  }

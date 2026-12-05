@@ -28,7 +28,7 @@ import { assemble, type ManifestSource } from "../packages/build/assemble.ts";
 import { precomputeSite } from "../packages/build/precompute.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { renderStatic } from "../packages/static/index.ts";
-import { german, pseudoRtl } from "../packages/core/testing-locales.ts";
+import { german, pseudoLatin, pseudoRtl } from "../packages/core/testing-locales.ts";
 import { buildElement } from "../packages/element/build.ts";
 import { buildFrames } from "../packages/frame/build.ts";
 import { buildThemeBuilder } from "../packages/themes/builder/build.ts";
@@ -73,11 +73,12 @@ if (built) {
   }
 }
 // The directory at the root, as `lib.mkPlaygrounds pkgs { packages; }` builds it: no base.
-// Message catalogues for the translation tests (D81): a few German texts, and a pseudo
-// right-to-left language. Tests only; no catalogue is published.
+// Message catalogues for the translation tests (D81, D103): a few German texts, and the
+// two generated pseudo-locales: en-XA (accents, 40 % longer) and ar-XB (right to left).
+// Tests only; no catalogue is published.
 const catalogues = join(parts, "messages");
 await mkdir(catalogues, { recursive: true });
-for (const catalogue of [german, pseudoRtl()])
+for (const catalogue of [german, pseudoLatin(), pseudoRtl()])
   await writeFile(join(catalogues, `${catalogue.$lang}.json`), JSON.stringify(catalogue));
 await assembleSite({ out, frames, element, packages: dirs, messages: catalogues });
 await writeFile(
@@ -147,6 +148,17 @@ await writeFile(
     '<paidia-playground id="own" lang="fr" language="echo" base="/">',
     '  echo "own"',
     "</paidia-playground>",
+    // Every toolbar item, in each pseudo-locale (the layout test).
+    ...["en-XA", "ar-XB"].map((lang) =>
+      [
+        `<div lang="${lang}"${lang === "ar-XB" ? ' dir="rtl"' : ""}>`,
+        `<paidia-playground id="${lang.toLowerCase()}" toolbar="run stop reset examples keymap" language="echo" base="/">`,
+        '  <template data-example data-label="One">echo "1"</template>',
+        '  <template data-example data-label="Two">echo "2"</template>',
+        '  echo "pseudo"',
+        "</paidia-playground></div>",
+      ].join("\n"),
+    ),
     "</main></body>",
     "</html>",
     "",
