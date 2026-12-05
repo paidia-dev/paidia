@@ -532,9 +532,7 @@ export class Engine {
     file: FileEntry,
     piece: (part: { path: string; hash: string; compressed: number }) => Promise<ArrayBuffer>,
   ): Promise<Blob> {
-    const parts = file.parts ?? [
-      { path: file.path, hash: file.hash, compressed: file.compressed },
-    ];
+    const parts = file.parts ?? [{ path: file.path, hash: file.hash, compressed: file.compressed }];
     const buffers = await Promise.all(parts.map((part) => piece(part)));
     const type = TYPES[extensionOf(file.path)] ?? "application/octet-stream";
     if (file.encoding === undefined) return new Blob(buffers, { type });
@@ -547,7 +545,11 @@ export class Engine {
   }
 
   /** Starts the `wanted` workers (the files are in `files`, by worker); the first start also makes the connection. */
-  async #start(files: Record<string, Blob>[], placement: boolean[], wanted: number[]): Promise<void> {
+  async #start(
+    files: Record<string, Blob>[],
+    placement: boolean[],
+    wanted: number[],
+  ): Promise<void> {
     // The page's sandbox settings stop changing with the first engine (D105).
     freezeSandbox();
     const variants = this.#variantsAt(this.#variant);

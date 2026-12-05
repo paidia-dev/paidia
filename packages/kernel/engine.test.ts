@@ -1082,7 +1082,12 @@ describe("workers by role (D113)", () => {
       ...(id === "out"
         ? {
             outputs: manifest().outputs,
-            produce: { run: (ctx) => ({ status: "ok", items: [{ kind: "text/plain", data: ctx.document.text }] }) },
+            produce: {
+              run: (ctx) => ({
+                status: "ok",
+                items: [{ kind: "text/plain", data: ctx.document.text }],
+              }),
+            },
           }
         : { hover: (doc) => `hover ${doc.text}` }),
     });
@@ -1095,7 +1100,10 @@ describe("workers by role (D113)", () => {
           post: (m) => worker.send(m),
           listen: (h) =>
             worker.subscribe((m) => {
-              const message = JSON.parse(m) as { method?: string; params?: { textDocument?: { text?: string } } };
+              const message = JSON.parse(m) as {
+                method?: string;
+                params?: { textDocument?: { text?: string } };
+              };
               if (message.method === "textDocument/didOpen")
                 opened[id as "out" | "lsp"]?.push(message.params?.textDocument?.text ?? "");
               if (message.method === "initialize")
@@ -1180,7 +1188,12 @@ describe("workers by role (D113)", () => {
     await late.request("initialize", { capabilities: {} }).result;
     expect(initialized).toEqual({ out: 1, lsp: 1 });
     // The language server answers; the outputs worker still does.
-    await expect(late.request("textDocument/hover", { textDocument: { uri }, position: { line: 0, character: 0 } }).result).resolves.toMatchObject({});
+    await expect(
+      late.request("textDocument/hover", {
+        textDocument: { uri },
+        position: { line: 0, character: 0 },
+      }).result,
+    ).resolves.toMatchObject({});
     client.notify("textDocument/didChange", {
       textDocument: { uri, version: 2 },
       contentChanges: [{ text: "again" }],

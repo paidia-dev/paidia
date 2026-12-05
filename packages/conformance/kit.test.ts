@@ -42,7 +42,9 @@ describe("the conformance kit", () => {
     const findings = await checkPackage(await roles(), { patienceMs: 5000 });
     expect(report(findings)).not.toContain("FAIL");
     const alone = findings.filter((f) => f.check.includes("outputs alone"));
-    expect(alone.map((f) => f.check)).toEqual([expect.stringMatching(/outputs alone: Run on hello/)]);
+    expect(alone.map((f) => f.check)).toEqual([
+      expect.stringMatching(/outputs alone: Run on hello/),
+    ]);
   });
 
   it("adds no outputs-alone check to a package whose one worker serves both roles", async () => {

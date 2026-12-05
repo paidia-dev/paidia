@@ -152,7 +152,10 @@ describe("listeners", () => {
       );
       router.send(JSON.stringify({ jsonrpc: "2.0", id: 9, method: "textDocument/hover" }));
       await tick();
-      expect(toLsp.map((m) => m["method"]).slice(2)).toEqual(["textDocument/didChange", "textDocument/hover"]);
+      expect(toLsp.map((m) => m["method"]).slice(2)).toEqual([
+        "textDocument/didChange",
+        "textDocument/hover",
+      ]);
       // A client that initializes later is answered from both workers' answers, asking neither again.
       const before = toOut.length + toLsp.length;
       router.send(initialize(2));
@@ -181,4 +184,3 @@ describe("listeners", () => {
     });
   });
 });
-

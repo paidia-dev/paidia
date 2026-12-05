@@ -1288,4 +1288,3 @@ async function checkOutputsAlone(
     await Promise.all(started.map((s) => s.node.terminate()));
   }
 }
-

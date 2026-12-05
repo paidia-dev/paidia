@@ -407,7 +407,9 @@ function connect(
       const roles = options.roles ?? (role === "lsp" ? ["lsp" as const] : ["outputs" as const]);
       // A role this connection started and the engine still runs needs no second call; one being
       // started is waited for, not asked for again.
-      const missing = roles.filter((r) => !(startedRoles.has(r) && l.engine.state.kind === "ready"));
+      const missing = roles.filter(
+        (r) => !(startedRoles.has(r) && l.engine.state.kind === "ready"),
+      );
       const fresh = missing.filter((r) => !starting.has(r));
       let mine: Promise<void> | undefined;
       if (fresh.length > 0) {

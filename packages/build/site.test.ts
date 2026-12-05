@@ -118,9 +118,19 @@ describe("a package's index entry (D113)", () => {
   const worker = (id: string, serves: ("lsp" | "outputs")[], files: ReturnType<typeof file>[]) => ({
     id,
     serves,
-    variants: [{ runtime: "js" as const, entry: files[0]?.path ?? "", files, policy: "wasm" as const }],
+    variants: [
+      { runtime: "js" as const, entry: files[0]?.path ?? "", files, policy: "wasm" as const },
+    ],
   });
-  const manifest = (workers: Manifest["workers"]) => ({ id: "p", name: "P", aliases: [], license: "MIT", outputs: [], workers }) as unknown as Manifest;
+  const manifest = (workers: Manifest["workers"]) =>
+    ({
+      id: "p",
+      name: "P",
+      aliases: [],
+      license: "MIT",
+      outputs: [],
+      workers,
+    }) as unknown as Manifest;
 
   it("counts a file two workers list once, and gives each role's bytes", () => {
     const shared = file("shared.txt", 3, 1000);
@@ -140,11 +150,20 @@ describe("a package's index entry (D113)", () => {
 
   it("names the same bytes for both roles when one worker serves both, and only the roles served", () => {
     const one = indexEntry(
-      manifest([worker("s", ["lsp", "outputs"], [file("s.js", 1, 10), file("d.bin", 4, 90, true)])]),
+      manifest([
+        worker("s", ["lsp", "outputs"], [file("s.js", 1, 10), file("d.bin", 4, 90, true)]),
+      ]),
       "packages/p/",
     );
-    expect(one.variants[0]).toMatchObject({ bytes: 100, runBytes: 10, roles: { outputs: 100, lsp: 100 } });
-    const checkOnly = indexEntry(manifest([worker("s", ["lsp"], [file("s.js", 1, 10)])]), "packages/p/");
+    expect(one.variants[0]).toMatchObject({
+      bytes: 100,
+      runBytes: 10,
+      roles: { outputs: 100, lsp: 100 },
+    });
+    const checkOnly = indexEntry(
+      manifest([worker("s", ["lsp"], [file("s.js", 1, 10)])]),
+      "packages/p/",
+    );
     expect(checkOnly.variants[0]?.roles).toEqual({ lsp: 10 });
   });
 });
