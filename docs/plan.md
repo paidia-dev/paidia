@@ -4484,7 +4484,7 @@ passes every check, the languages' own included; a later package deletes it.
   behind the flag until the session passes the same tests in three browsers, the languages' own
   checks included. Here that removed one name: `sanitize` is no longer exported from `core/lsp.ts`.
 - **The flag.** `createPlayground({ lsp: "session" })`, `configure({ lsp: "session" })` for a
-  page, and `?pg-lsp=session` in the page's URL for a visit (as `?pg-storage=off` is). Default
+  page (the URL's `?pg-lsp=session` was removed in D105). Default
   `client`. The browser tests and the conformance kit run both.
 - **Two classes, no CodeMirror, no DOM.** `LspConnection` (one per engine connection: `initialize`,
   capabilities, `publishDiagnostics` routed by uri, answers to the server's own requests) and
@@ -4797,82 +4797,6 @@ the CDN layout) and D6 (the frame); D78 records the whole design.
   a languages embed with its table; publishing. `static.css` stays linked by the page (the author, 2026-12-05): it must arrive before first
   paint, and a `<link integrity>` beside the script does that.
 
-### D104. The name Paidia (2026-12-05) *(the author's)*
-
-The project is **Paidia** (Greek for play), the author's choice of 2026-12-05. It replaces the
-names `code-playgrounds` (the project and the npm package), `playgroundkit` (the GitHub
-organisation) and `playgrounds` where that named the product. Amends D72; the other decisions
-now use the new names.
-
-- **Where it lives.** The GitHub organisation is `paidia-dev`, since `paidia` is held by another
-  account: `paidia-dev/paidia` (the framework, was `playgroundkit/code-playgrounds`),
-  `paidia-dev/languages` (was `playgroundkit/languages`) and `paidia-dev/paidia-dev.github.io`
-  (the site, https://paidia-dev.github.io). GitHub redirects the old addresses only until someone
-  claims the old organisation's name, so every reference moved at once.
-- **npm.** The package `paidia` (entries `paidia/…`, was `code-playgrounds/…`), the scope
-  `@paidia` (`@paidia/protocol`, `/worker`, `/remote`, was `@code-playgrounds/…`), and a
-  language's package `@paidia/lang-<id>` by default (`lib.mkLanguageNpm`, was
-  `@playgroundkit/<id>`). Both names were free on 2026-12-05; the author creates the npm
-  organisation `paidia` before the first publish. Why `lang-`: the framework's packages and the
-  languages' share one scope, and the prefix keeps a language's id from meeting a package of the
-  framework.
-- **Cachix.** The cache is `paidia` (organisation `paidia-dev`, public, signed by Cachix), key
-  `paidia.cachix.org-1:8nN9nLJeh2GZU7xmBZT16aSqcBaI2wGMNZHVew72TIM=`; the cache `playgroundkit`
-  is deleted. This repository names no cache; the languages' and the site's CI do.
-- **The elements are `<paidia-playground>`, `<paidia-output>` and `<paidia-items>`** (were
-  `<code-playground>`, `<code-playground-output>`, `<code-playground-items>`), their classes
-  `PaidiaPlayground`, `PaidiaOutput`, `PaidiaItems`, their types `PaidiaPlaygroundElement`,
-  `…Attributes`, `…EventMap`, `…Properties`. Why: a custom element's name is global to the page,
-  and a library prefixes its elements with its own name (Polymer's advice: the prefix names the
-  vendor; NVIDIA's `nve-`, Vivid's `vwc-`, PatternFly's `pf-`). `<code-playground>` is already
-  defined by two public npm packages (`@ui-js/code-playground`, `@profpowell/code-playground`;
-  the author's search, 2026-12-05), and beside either the shell's `if (!customElements.get(tag))`
-  would leave ours unregistered, with no error. The output and items elements drop the word
-  playground: the prefix says whose they are. The React and Preact components keep `Playground`,
-  `PlaygroundOutput` and `PlaygroundItems` (a module's exports, not global names). The
-  implementation chunk is `playground.tsx`, beside `output.tsx` and `items.tsx`;
-  `element/code-playground.js`, the one-file alias of the old script tag, is removed, not renamed.
-- **"playgrounds", case by case.** Where it named the product, it is `paidia`; where it is the
-  plain noun for the thing, it stays.
-  - Renamed: the command `paidia` (was `playgrounds`: the npm `bin`, the dev shell, the kit's
-    wrapper); the default base a site serves the directory at, `/paidia/` (Pagefind's `/pagefind/`
-    is the precedent); the flake module's options `perSystem.paidia.*` and its keys
-    `paidia/flakeModules.default`, `paidia/language/<id>`; the consuming flake's input, `paidia`
-    in every example; `services.paidia-remote`, its units, the binary `paidia-remote` and the
-    derivations `paidia-remote`, `paidia-remote-world`, `paidia-seccomp.bpf`, `paidia-kit`,
-    `paidia-engines`; the formats' identifying members, `index.json`'s `"paidia": 2`, the remote
-    wire's `paidia: 1`, its subprotocol `paidia-remote.1` and `GET info`'s `"paidia-remote"`; the
-    schemas' `$id` base `https://paidia.invalid/schemas/`; the root `package.json`'s
-    `paidia.version` and `paidia.protocolVersion`; a site's npm link directory `.paidia`
-    (`file:.paidia`); `PAIDIA_SECCOMP` and `PAIDIA_BWRAP`; the reader's store (the IndexedDB
-    database `paidia`, the key prefix `paidia:`); the names of the Astro integration, the Vite
-    plugin and the Sätteri plugin; the Caddy matchers `@paidia<n>`, the `_headers` section comment and
-    the console's prefix `paidia:`.
-  - Renamed with the package: the cascade layer `paidia` (`paidia.static`, `paidia.themes`),
-    `virtual:paidia`, and the global registries' keys `Symbol.for("paidia.styles")`,
-    `"paidia.messages"`, `"paidia.guard"`.
-  - Kept: `lib.mkPlaygrounds`, `lib.checkPlaygrounds`, `packages.playgrounds`,
-    `checks.playgrounds*` and the derivations `playgrounds` and `check-playgrounds` (a flake
-    output keeps its name unless the name is an old one; these say what they build, a directory
-    of playgrounds); "a playgrounds directory" in prose, `PLAYGROUNDS_DIR`,
-    `PLAYGROUND_PACKAGES`, `remarkPlaygrounds`, `rehypePlaygrounds`, `satteriPlaygrounds`,
-    `playgroundsPlugin`; the `playground-*` events, the protocol's `playground/*` methods and
-    `<Playground>`; the generic `pg-` prefixes (`data-pg-*`, the `pg-` classes, `--pg-*`,
-    `?pg-*`); the files `modules/playgrounds.nix` and `modules/dev/playgrounds.nix`.
-  - Why the formats' members too: each names its format, as `jsonrpc` names JSON-RPC's, and a
-    member named after a former name reads as a leftover. Nothing outside the author's projects
-    reads them yet, so the version numbers stay.
-- **The marks** draw the name `paidia` and the organisation line `paidia-dev/`; the files are
-  `paidia.svg`, `paidia-horizontal.svg`, `-horizontal-dark.svg` and `paidia-dev.svg`, and
-  `--all` adds the site's social preview to the framework's and the languages' (D72).
-- **Breaks.** Every name changes at once and no alias is kept (no site or package outside the
-  author's own; D88). Edits a reader saved under the old store names are not read.
-  `docs/migrating.md` has the sed lines for a language package, a site and an operator. The old
-  names appear only in this decision, in `docs/migrating.md` and in `changes/rename-paidia.md`.
-- **Not here.** Git history keeps the old names: rewriting it needs a force-push, which only the
-  author decides. The languages repository and the site follow in changes of their own, with
-  their locks moved to this repository's.
-
 ### D103. The translation rework (2026-12-05)
 
 Amends D81. A review of the comparable libraries (Shoelace and Web Awesome, Video.js 10, Lit
@@ -4998,6 +4922,237 @@ CodeMirror's `EditorState.phrases` is an object from the English phrase to its t
 a missing entry means the original; Shoelace requires `lang` on the component and shows the
 fallback `es-PE`, `es`, `en`; Video.js 10 derives `dir` from `lang` unless set and falls back the
 same way.
+
+### D104. The name Paidia (2026-12-05) *(the author's)*
+
+The project is **Paidia** (Greek for play), the author's choice of 2026-12-05. It replaces the
+names `code-playgrounds` (the project and the npm package), `playgroundkit` (the GitHub
+organisation) and `playgrounds` where that named the product. Amends D72; the other decisions
+now use the new names.
+
+- **Where it lives.** The GitHub organisation is `paidia-dev`, since `paidia` is held by another
+  account: `paidia-dev/paidia` (the framework, was `playgroundkit/code-playgrounds`),
+  `paidia-dev/languages` (was `playgroundkit/languages`) and `paidia-dev/paidia-dev.github.io`
+  (the site, https://paidia-dev.github.io). GitHub redirects the old addresses only until someone
+  claims the old organisation's name, so every reference moved at once.
+- **npm.** The package `paidia` (entries `paidia/…`, was `code-playgrounds/…`), the scope
+  `@paidia` (`@paidia/protocol`, `/worker`, `/remote`, was `@code-playgrounds/…`), and a
+  language's package `@paidia/lang-<id>` by default (`lib.mkLanguageNpm`, was
+  `@playgroundkit/<id>`). Both names were free on 2026-12-05; the author creates the npm
+  organisation `paidia` before the first publish. Why `lang-`: the framework's packages and the
+  languages' share one scope, and the prefix keeps a language's id from meeting a package of the
+  framework.
+- **Cachix.** The cache is `paidia` (organisation `paidia-dev`, public, signed by Cachix), key
+  `paidia.cachix.org-1:8nN9nLJeh2GZU7xmBZT16aSqcBaI2wGMNZHVew72TIM=`; the cache `playgroundkit`
+  is deleted. This repository names no cache; the languages' and the site's CI do.
+- **The elements are `<paidia-playground>`, `<paidia-output>` and `<paidia-items>`** (were
+  `<code-playground>`, `<code-playground-output>`, `<code-playground-items>`), their classes
+  `PaidiaPlayground`, `PaidiaOutput`, `PaidiaItems`, their types `PaidiaPlaygroundElement`,
+  `…Attributes`, `…EventMap`, `…Properties`. Why: a custom element's name is global to the page,
+  and a library prefixes its elements with its own name (Polymer's advice: the prefix names the
+  vendor; NVIDIA's `nve-`, Vivid's `vwc-`, PatternFly's `pf-`). `<code-playground>` is already
+  defined by two public npm packages (`@ui-js/code-playground`, `@profpowell/code-playground`;
+  the author's search, 2026-12-05), and beside either the shell's `if (!customElements.get(tag))`
+  would leave ours unregistered, with no error. The output and items elements drop the word
+  playground: the prefix says whose they are. The React and Preact components keep `Playground`,
+  `PlaygroundOutput` and `PlaygroundItems` (a module's exports, not global names). The
+  implementation chunk is `playground.tsx`, beside `output.tsx` and `items.tsx`;
+  `element/code-playground.js`, the one-file alias of the old script tag, is removed, not renamed.
+- **"playgrounds", case by case.** Where it named the product, it is `paidia`; where it is the
+  plain noun for the thing, it stays.
+  - Renamed: the command `paidia` (was `playgrounds`: the npm `bin`, the dev shell, the kit's
+    wrapper); the default base a site serves the directory at, `/paidia/` (Pagefind's `/pagefind/`
+    is the precedent); the flake module's options `perSystem.paidia.*` and its keys
+    `paidia/flakeModules.default`, `paidia/language/<id>`; the consuming flake's input, `paidia`
+    in every example; `services.paidia-remote`, its units, the binary `paidia-remote` and the
+    derivations `paidia-remote`, `paidia-remote-world`, `paidia-seccomp.bpf`, `paidia-kit`,
+    `paidia-engines`; the formats' identifying members, `index.json`'s `"paidia": 2`, the remote
+    wire's `paidia: 1`, its subprotocol `paidia-remote.1` and `GET info`'s `"paidia-remote"`; the
+    schemas' `$id` base `https://paidia.invalid/schemas/`; the root `package.json`'s
+    `paidia.version` and `paidia.protocolVersion`; a site's npm link directory `.paidia`
+    (`file:.paidia`); `PAIDIA_SECCOMP` and `PAIDIA_BWRAP`; the reader's store (the IndexedDB
+    database `paidia`, the key prefix `paidia:`); the names of the Astro integration, the Vite
+    plugin and the Sätteri plugin; the Caddy matchers `@paidia<n>`, the `_headers` section comment and
+    the console's prefix `paidia:`.
+  - Renamed with the package: the cascade layer `paidia` (`paidia.static`, `paidia.themes`),
+    `virtual:paidia`, and the global registries' keys `Symbol.for("paidia.styles")`,
+    `"paidia.messages"`, `"paidia.guard"`.
+  - Kept: `lib.mkPlaygrounds`, `lib.checkPlaygrounds`, `packages.playgrounds`,
+    `checks.playgrounds*` and the derivations `playgrounds` and `check-playgrounds` (a flake
+    output keeps its name unless the name is an old one; these say what they build, a directory
+    of playgrounds); "a playgrounds directory" in prose, `PLAYGROUNDS_DIR`,
+    `PLAYGROUND_PACKAGES`, `remarkPlaygrounds`, `rehypePlaygrounds`, `satteriPlaygrounds`,
+    `playgroundsPlugin`; the `playground-*` events, the protocol's `playground/*` methods and
+    `<Playground>`; the generic `pg-` prefixes (`data-pg-*`, the `pg-` classes, `--pg-*`,
+    `?pg-*`); the files `modules/playgrounds.nix` and `modules/dev/playgrounds.nix`.
+  - Why the formats' members too: each names its format, as `jsonrpc` names JSON-RPC's, and a
+    member named after a former name reads as a leftover. Nothing outside the author's projects
+    reads them yet, so the version numbers stay.
+- **The marks** draw the name `paidia` and the organisation line `paidia-dev/`; the files are
+  `paidia.svg`, `paidia-horizontal.svg`, `-horizontal-dark.svg` and `paidia-dev.svg`, and
+  `--all` adds the site's social preview to the framework's and the languages' (D72).
+- **Breaks.** Every name changes at once and no alias is kept (no site or package outside the
+  author's own; D88). Edits a reader saved under the old store names are not read.
+  `docs/migrating.md` has the sed lines for a language package, a site and an operator. The old
+  names appear only in this decision, in `docs/migrating.md` and in `changes/rename-paidia.md`.
+- **Not here.** Git history keeps the old names: rewriting it needs a force-push, which only the
+  author decides. The languages repository and the site follow in changes of their own, with
+  their locks moved to this repository's.
+
+### D105. Sandbox levels (2026-12-05) *(the author's request; wave 1 built)*
+
+A site may opt out of part of the sandboxing, in levels, while the default gets no worse. The
+default stays the only level built; the rest is designed here and not built. Amends D5 to D7
+(the default is what they say, unchanged) and D71 (`consent` moves under `sandbox`).
+
+**The design.**
+
+- **One setting, from the site's own script only:**
+  `configure({ sandbox: { level, network, autorun, consent } })`, plus the same values as build
+  flags so the headers match. Unset is the default, byte for byte.
+- **Three levels, by where code runs,** strictest first: `cross-site` (the frame served from a
+  host on another site), `frame` (the default: `<iframe sandbox="allow-scripts">`, opaque
+  origin, `blob:` workers, served or inline), `page-origin` (no frame: dedicated workers on the
+  page's origin from `worker/<policy>/<hash>.js`, each under a policy of its own response
+  header; frames remain for foreign code and renderers).
+- **Two switches beside the level.** `network` lists the origins programs may reach (default
+  none): exact origins, `https://…`, `wss://…`, `http://localhost` and `http://127.0.0.1`; the
+  value refuses `*`, a bare scheme, `'self'`, `data:`, `blob:`, a path, a query and credentials.
+  It adds `connect-src <list>` to the frame's policy (meta and header) or the worker's header;
+  the world's `fetch` passes a listed origin to the browser's with `credentials: "omit"` and no
+  referrer; a listed origin can also supply code, so docs say to list only hosts trusted to
+  serve code. `autorun` lets the page's own code run once when shown, only while the code is
+  the page's original (not stored, linked or edited), never when `saveData` is on; an attribute
+  alone does nothing and fences and `upgrade()` drop it.
+- **`network: ["*"]` is not offered.** A list is reviewable and verifiable; `https: wss:` can be
+  added later if the author wants it.
+- **Foreign code always runs at the default.** A share link, another user's stored program, a
+  collaborator's `applyChanges` and `embed.html` run in a `frame` engine of its own, with no
+  network and no autorun, whatever the page's level. On a default page it runs as today. That one
+  rule removes self-XSS through prefilled links at every level, and share links keep working.
+- **The site's `run()` of foreign code waits for the reader, at every level.** It was the one
+  gap in the default: `run()` is `by: "host"` and a page that called it on load ran a link's
+  program with no reader action. Wave 1 closes it.
+- **Never, at any level:** `allow-same-origin` on any frame, `'unsafe-eval'` or
+  `'wasm-unsafe-eval'` in a page's policy, code on the main thread, a level from content, a
+  manifest, an index or the URL, a `SharedArrayBuffer` requirement.
+- **The names** are `level` (`cross-site`, `frame`, `page-origin`), `network`, `autorun`, and
+  `consent` (the remote's waiver, moved from `configure({ consent })` so that every switch that
+  lowers a protection sits under one key a reviewer can search for).
+- **Interlocks at run time,** each beside the frame's `self.origin === "null"`: the frame sends
+  its document's policy in `listening` and the page refuses another (`sandbox-mismatch`, built);
+  `page-origin` fetches the worker script and requires its `Content-Security-Policy` header to
+  equal the expected one (`sandbox-headers`); `cross-site` requires a frame host on another
+  registrable domain, refuses `frames: "inline"` and the `auto` fallback (`sandbox-site`), and
+  `verify` checks the exact domain against the Public Suffix List. `index.json` records the
+  build's `sandbox` as data; the core compares it with `configure`, raises `sandbox-mismatch`
+  on a difference and never adopts it (a page merges indexes from third parties, D88).
+- **A manifest may ask, never grant** (optional, later): `variants[].network`, intersected with
+  the site's list. A package must still work, degraded, without it.
+- **What each level changes:**
+
+| | `cross-site` | `frame` (default) | `page-origin` |
+|---|---|---|---|
+| Workers run | `blob:` workers in a sandboxed frame served from another site | the same, frame from the site or inline | dedicated workers from the page's origin; no frame |
+| Origin of the code | opaque | opaque | the page's |
+| Storage | none | none | the origin's IndexedDB, Cache Storage, BroadcastChannel, Web Locks; no cookies |
+| Network | `network` only | `network` only | `network` only |
+| The page's policy gains | `frame-src <frame host>` | nothing | `worker-src 'self'`, never an eval source |
+| Host with no headers | allowed | allowed | refused: a worker's policy comes only from its header |
+| Needs | a second registrable domain serving `frame/` | nothing | a host that sends headers |
+
+- **Threat model, in short.** At the default and at `cross-site` a program is contained: it can
+  neither send nor store. With `network` the reader's own code, and a third-party package's, can
+  send what it sees to a listed host (do not lower on pages that show strangers' Markdown). At
+  `page-origin` a pasted program reads and changes the origin's IndexedDB and Cache Storage (so
+  what a service worker serves) and messages the site's tabs; use it only on pages whose code is
+  all the site's. Residual risks the docs state: self-XSS by pasting at `page-origin`; a listed
+  origin that serves code anyone can upload; renderer side channels (below); Spectre in the
+  page's process at `page-origin` on a cross-origin-isolated page.
+- **Rejected:** `allow-same-origin` on any frame (the pair lets the frame remove its own sandbox;
+  from another site it trades the opaque origin for storage shared by every program run there);
+  code on the main thread; a level per element, scope or fence (attributes and fences can come
+  from strangers, and engines are shared by language and scope); the level in `index.json`, a
+  manifest, `embed.js`'s `data-*` or the URL; a confirmation before foreign code runs with more
+  (a dialog is social-engineerable); credentialless frames (Chromium only, no gain); storage as
+  a level (a store the page brokers, namespaced and capped, is a separate decision).
+- **Stricter than today, decided.** A deny-all `Permissions-Policy` on frame documents (built);
+  policy report and interlocks (built); an integrity pin on every package source, required at
+  lowered levels and a warning at the default; Trusted Types on the page is the site's to turn on
+  in its own policy; COOP is a line in `docs/hosts.md`, cross-origin isolation only for
+  `page-origin`. `shared-memory`, a probe for `SharedArrayBuffer` that changes D7, comes only with
+  `page-origin` on a cross-origin-isolated page and always with a fallback variant, and only when
+  the author approves it.
+- **Build order:** wave 1 groundwork and default hardening (built); wave 2 `network` (policies
+  with a list, the world's pass-through, inline composition, headers, `site`, `verify`,
+  `headers --cdn --network`, integrity, the build flags in the Astro and Vite integrations and
+  `mkPlaygrounds`); wave 3 `autorun`; wave 4 `cross-site`; wave 5 `page-origin`, last and behind
+  its own approval. Each wave adds its escape table in three browsers.
+
+**Wave 1, built.**
+
+- **Provenance** (`core/playground.ts`, `core/storage.ts`): `page`, `reader` or `foreign`, a field
+  of the snapshot. The site's `code` and `reset()` make it `page`; the reader's typing makes it
+  `reader`; a share link, a storage entry marked foreign and a non-empty host change
+  (`applyChanges`) make it `foreign`, which stays until `reset()`, the site's `code` or the
+  reader's edit. A host `run()` of foreign code is refused with `foreign-code` until the reader
+  has run the same code text. A storage entry carries the mark.
+- **`configure({ sandbox })`** accepts only the default and `consent` (`"ask"` or `"site"`); a
+  `level`, `network` or `autorun` is a `TypeError` naming the value. It is read from nothing
+  else: unit tests (`core/config.test.ts`) hold a fence, `data-pg-*`, element attributes,
+  `embed.js`, `index.json`, a manifest, a message, the URL and storage. Frozen when the first
+  engine starts: a later change throws `sandbox-frozen`. `?pg-lsp=session` is removed; tests
+  call `configure({ lsp: "session" })`.
+- **The frame reports its policy.** `listening` carries a `policy` string, the document's own
+  `<meta>` policy; the page compares it with its kind's (`frame/policy.ts`, the policies moved
+  out of `build.ts`), exactly but for the script's one hash, and refuses another with
+  `sandbox-mismatch`. The renderer frame reports it the same way and the host removes a
+  mismatching one.
+- **Error codes** moved to `packages/protocol/error.ts` (`PlaygroundError`, `ERROR_CODES`), with
+  `foreign-code`, `sandbox-frozen` and `sandbox-mismatch` added; `snapshot.ts` re-exports them.
+- **The escape suite as tables.** `tests/packages/escape/expected/<level>.json` says what each
+  attempt comes to (`blocked`, or `frame-only` for IndexedDB and Cache Storage, which WebKit
+  opens inside the frame's own opaque origin and the page never sees). `frame.json` is the
+  assertions as they were, and changes only with the author. `tests/sandbox.spec.ts` runs every
+  level; `tests/embed.spec.ts` reads the same table.
+- **Renderer frames, measured** with a hostile renderer package (`tests/packages/escape-renderer`)
+  and a UDP and a TCP listener on the machine's external address, with full headers and with
+  none. Result (2026-12-05, Chromium, Firefox and WebKit as the dev shell's Playwright ships
+  them): the frame is a document, and CSP does not govern WebRTC in any of the three, so a
+  renderer could send STUN requests to any address; fetch, WebSocket, images, `window.open`, top
+  navigation and nested frames were blocked by the policy in all three; `rel=prefetch` showed
+  nothing; **WebKit opens a TCP connection for `rel=preconnect` whatever the policy says.**
+  Mitigations: the renderer frame deletes `RTCPeerConnection` and its relatives before the module
+  runs (its policy already refuses nested frames, the other way to a fresh realm); the built-in
+  `text/html` renderer drops `<link>` through a template. Adding `connect-src 'none'` and
+  `X-DNS-Prefetch-Control` did not stop WebKit's preconnect and were not kept. **Open:** a
+  package's own renderer in WebKit can still cause one TCP connection (a host and an address, no
+  data) with `<link rel=preconnect>`; nothing in a header or meta tag closes it. A site that
+  cannot accept that uses no package renderer (`sandbox.renderers: "built-in"`, not built; it is
+  added only if the author asks). `rel=dns-prefetch` cannot be seen from a test server, so it is
+  unmeasured.
+- **A deny-all `Permissions-Policy`** on frame rules (`packages/headers`, 45 features; the goldens
+  of `packages/headers/golden/` moved in a commit of their own).
+- **`checks.sandbox-default`** (`tests/sandbox-default.ts`): the default build's frame documents
+  (script and hash normalised, the hash checked to be the script's) and the header files for the
+  base `/paidia/` equal `tests/golden/sandbox-default/`, and no bundle names `allow-same-origin`.
+  `--update` rewrites the goldens, only with the author's approval.
+- **Rules and docs.** AGENTS.md rule 5 and `.claude/rules/sandbox.md` are rewritten for the
+  levels; `docs/sandbox.md` is the page for a site's author; `docs/migrating.md` has a row each
+  for `?pg-lsp=session`, `consent` and the host `run()` refusal.
+- **Facts relied on (2026-12-05).** WebRTC sits outside CSP in every engine (the `webrtc`
+  directive is unimplemented; W3C webappsec-csp #92, Mozilla bug 1783489, WebKit bug 255651).
+  Chromium isolates sandboxed frames in their own process on desktop since 127; Firefox's bug
+  961689 is open. Chromium refuses a `blob:` module worker from an opaque origin (D23). A worker
+  takes its policy from its own response, not its creator's (HTML, workers).
+
+**Not built (waves 2 to 5).** The levels `cross-site` and `page-origin`; `network` and
+`autorun`; the build flags (`--sandbox`, `--network`, `mkPlaygrounds { sandbox }`, the Astro and
+Vite options); `index.json`'s `sandbox` record; `sandbox-headers` and `sandbox-site`;
+`core/page-launcher.ts`; `worker/` rules; `verify`'s checks for each level; the manifest's
+`network` request; the `shared-memory` probe; `headers --cdn --network`; required integrity at
+lowered levels. A foreign engine of its own on a lowered page comes with the first level that
+lowers anything (wave 2).
 
 ## 4. Repository layout
 
