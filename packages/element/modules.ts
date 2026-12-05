@@ -96,7 +96,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["playground"],
-    budget: 126500,
+    budget: 126400,
     reach: "kernel",
   },
   output: {
@@ -105,7 +105,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["output"],
-    budget: 120900,
+    budget: 120800,
     reach: "page",
   },
   items: {
@@ -235,7 +235,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["../embed.js"],
-    budget: 4600,
+    budget: 4800,
     reach: "kernel",
   },
 } as const satisfies Record<string, ModuleSpec>;

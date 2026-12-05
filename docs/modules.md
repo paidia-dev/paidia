@@ -17,8 +17,8 @@ a module only when something declares it, and only when its phase comes. Why and
 | `static-sheet` | the static view: the page's `<pre>` in the code's box, the toolbar's reserved row | the page's `<link>` | parse | – | 1.5 kB | data |
 | `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 10.5 kB | page |
 | `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 9.4 kB | page |
-| `playground` | the model, the engine, frames, the catalogue and highlighter, the Solid view of `<paidia-playground>` | `<paidia-playground>` | near | `define`, `controls` | 126.5 kB | kernel |
-| `output` | `<paidia-output>`'s view | `<paidia-output>` | near | `define`, `controls` | 120.9 kB | page |
+| `playground` | the model, the engine, frames, the catalogue and highlighter, the Solid view of `<paidia-playground>` | `<paidia-playground>` | near | `define`, `controls` | 126.4 kB | kernel |
+| `output` | `<paidia-output>`'s view | `<paidia-output>` | near | `define`, `controls` | 120.8 kB | page |
 | `items` | `<paidia-items>`'s view | `<paidia-items>` | near | `define` | 121.1 kB | page |
 | `editor` | CodeMirror, its keys and colours, the language-server client's editor parts, the session's editor parts | `<paidia-playground>` (every editable one) | edit | `playground` | 121.7 kB | page |
 | `lsp` | the library client (`@codemirror/lsp-client`) on the kernel's transport (until D114) | a worker serving `lsp`, with `configure({ lsp })` unset or `client` | active | `editor` | 1.2 kB | page |
@@ -32,7 +32,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `items-api` | `paidia/items`: items checked and printed, no DOM | a bundler's `import` of `paidia/items` | parse | – | 7.5 kB | page |
 | `highlight-sheet` | the colours of `highlight()`'s HTML | the page's `<link>` | parse | – | 5.6 kB | data |
 | `loader` | `defineFrom()`: the elements from a CDN, every file checked by hash (D88) | the page's script | parse | – | 1.5 kB | kernel |
-| `embed` | the one-script embed: the loader with the chunk table inside (D88), in `cdn/` | the page's script | parse | – | 4.6 kB | kernel |
+| `embed` | the one-script embed: the loader with the chunk table inside (D88), in `cdn/` | the page's script | parse | – | 4.8 kB | kernel |
 
 **Loads:** `parse` with the page's script; `near` when its element comes within one
 viewport of the visible area; `mount` when the view draws; `edit` when the editor is
