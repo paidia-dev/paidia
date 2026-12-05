@@ -70,8 +70,8 @@ Done (decisions in `docs/plan.md`, by number):
 3. **This repository is public.** A tracked file or commit message may name the author's
    other projects only if they are public repositories meant for anyone to use (as a flake
    input, say); never their sites, private projects, people, a local path, or a particular
-   conversation. Notes for the projects that use this one go in `private/` (git-ignored).
-   Change nothing outside this repository.
+   conversation; standing decisions are stated in their own terms. Notes for the projects that
+   use this one go in `private/` (git-ignored). Change nothing outside this repository.
 4. **Work through the plan without asking** (the author, 2026-11-30). Take its next step
    and any fix-up as soon as it is ready. Choose the best current, idiomatic solution;
    research when unsure; record each decision in `docs/plan.md` with its date and reason.
