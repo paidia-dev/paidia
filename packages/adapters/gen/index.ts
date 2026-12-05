@@ -10,6 +10,8 @@ import { manifest, markdown } from "../../element/api.ts";
 import { elementTypes } from "./element-types.ts";
 import { htmlCustomData, webTypes } from "./editor-data.ts";
 import { preactJsx, reactJsx, solidJsx, svelteTypes, vueTypes } from "./types.ts";
+import { svelteFiles } from "./svelte.ts";
+import { vueComponents } from "./vue.ts";
 import { wrapperComponents } from "./wrapper.ts";
 
 /** Path from the repository's root, and the file's text. */
@@ -27,5 +29,10 @@ export function generatedFiles(): [string, string][] {
     ["packages/adapters/react/generated/jsx.ts", reactJsx()],
     ["packages/adapters/preact/generated/components.ts", wrapperComponents("preact")],
     ["packages/adapters/preact/generated/jsx.ts", preactJsx()],
+    ["packages/adapters/vue/generated/components.ts", vueComponents()],
+    ...svelteFiles().map(([file, text]): [string, string] => [
+      `packages/adapters/svelte/generated/${file}`,
+      text,
+    ]),
   ];
 }

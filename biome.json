@@ -26,7 +26,7 @@
       "!!packages/conformance/fixtures",
       "!!tests/packages",
       "!!tests/consumer/.paidia",
-      "!!tests/consumers/vite/.paidia*"
+      "!!tests/consumers/*/.paidia*"
     ]
   },
   "formatter": {
@@ -43,7 +43,9 @@
     "experimentalFullSupportEnabled": true
   },
   "linter": {
-    "domains": { "react": "none" },
+    "domains": {
+      "react": "none"
+    },
     "rules": {
       "preset": "recommended",
       "complexity": {
@@ -85,11 +87,21 @@
   },
   "overrides": [
     {
-      "includes": ["tests/consumers/**"],
-      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+      "includes": [
+        "tests/consumers/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
     },
     {
-      "includes": ["packages/adapters/react/**"],
+      "includes": [
+        "packages/adapters/react/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -117,7 +129,11 @@
                       "preact/**",
                       "vue",
                       "svelte",
-                      "@angular/**"
+                      "@angular/**",
+                      "vue/**",
+                      "svelte/**",
+                      "rxjs",
+                      "rxjs/**"
                     ],
                     "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87)."
                   }
@@ -129,7 +145,9 @@
       }
     },
     {
-      "includes": ["packages/adapters/preact/**"],
+      "includes": [
+        "packages/adapters/preact/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -159,7 +177,11 @@
                       "react-dom/**",
                       "vue",
                       "svelte",
-                      "@angular/**"
+                      "@angular/**",
+                      "vue/**",
+                      "svelte/**",
+                      "rxjs",
+                      "rxjs/**"
                     ],
                     "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87)."
                   }
@@ -171,7 +193,9 @@
       }
     },
     {
-      "includes": ["packages/protocol/**"],
+      "includes": [
+        "packages/adapters/vue/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -180,7 +204,155 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["react", "react/**", "react-dom", "react-dom/**"],
+                    "group": [
+                      "../**",
+                      "!../../element/generated/**",
+                      "!../../../element/generated/**",
+                      "!../generated/**",
+                      "paidia",
+                      "paidia/**",
+                      "!paidia/element/define",
+                      "!paidia/loader",
+                      "@paidia/**",
+                      "@solidjs/**",
+                      "solid-js",
+                      "solid-js/**",
+                      "@codemirror/**",
+                      "@lezer/**",
+                      "react",
+                      "react/**",
+                      "react-dom",
+                      "react-dom/**",
+                      "preact",
+                      "preact/**",
+                      "svelte",
+                      "svelte/**",
+                      "@angular/**",
+                      "rxjs",
+                      "rxjs/**"
+                    ],
+                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/adapters/svelte/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!../../element/generated/**",
+                      "!../../../element/generated/**",
+                      "!../generated/**",
+                      "paidia",
+                      "paidia/**",
+                      "!paidia/element/define",
+                      "!paidia/loader",
+                      "@paidia/**",
+                      "@solidjs/**",
+                      "solid-js",
+                      "solid-js/**",
+                      "@codemirror/**",
+                      "@lezer/**",
+                      "react",
+                      "react/**",
+                      "react-dom",
+                      "react-dom/**",
+                      "preact",
+                      "preact/**",
+                      "vue",
+                      "vue/**",
+                      "@angular/**",
+                      "rxjs",
+                      "rxjs/**"
+                    ],
+                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/adapters/angular/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!../../element/generated/**",
+                      "!../../../element/generated/**",
+                      "!../generated/**",
+                      "paidia",
+                      "paidia/**",
+                      "!paidia/element/define",
+                      "!paidia/loader",
+                      "@paidia/**",
+                      "@solidjs/**",
+                      "solid-js",
+                      "solid-js/**",
+                      "@codemirror/**",
+                      "@lezer/**",
+                      "react",
+                      "react/**",
+                      "react-dom",
+                      "react-dom/**",
+                      "preact",
+                      "preact/**",
+                      "vue",
+                      "vue/**",
+                      "svelte",
+                      "svelte/**"
+                    ],
+                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/protocol/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "react",
+                      "react/**",
+                      "react-dom",
+                      "react-dom/**"
+                    ],
                     "message": "Never React here: Solid only, in packages/solid and packages/element."
                   },
                   {
@@ -195,7 +367,9 @@
       }
     },
     {
-      "includes": ["packages/worker/**"],
+      "includes": [
+        "packages/worker/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -204,7 +378,12 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["react", "react/**", "react-dom", "react-dom/**"],
+                    "group": [
+                      "react",
+                      "react/**",
+                      "react-dom",
+                      "react-dom/**"
+                    ],
                     "message": "Never React here: Solid only, in packages/solid and packages/element."
                   },
                   {
