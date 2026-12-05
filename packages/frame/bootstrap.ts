@@ -21,6 +21,8 @@ export interface Boot {
   entry: string;
   module: boolean;
   control: MessagePort;
+  /** The origins the frame's own policy lists for `connect-src` (D105); none by default. */
+  network?: string[];
 }
 
 export function bootstrap(install: typeof InstallWorld): void {
@@ -43,6 +45,7 @@ export function bootstrap(install: typeof InstallWorld): void {
     const native = scope.importScripts?.bind(scope);
     const started = install(scope, {
       files,
+      network: (boot as Boot).network ?? [],
       url: (path) => URL.createObjectURL(files.get(path) as Blob),
       ...(native ? { importScripts: (url: string) => native(url) } : {}),
       refused: (what) => say({ type: "refused", what }),

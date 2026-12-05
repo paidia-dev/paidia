@@ -22,6 +22,7 @@ import {
   type IndexEntry,
 } from "./catalog.ts";
 import { Engine } from "./engine.ts";
+import { sandboxSettings } from "./config.ts";
 import { type FrameSource, frameSource } from "./frames.ts";
 import type { LspConnection } from "./lsp-session.ts";
 import { openFrame, openInlineFrame } from "./sandbox.ts";
@@ -53,6 +54,11 @@ export interface RegistryOptions {
   catalog?: Catalog;
   /** How long an engine nobody holds lives on, in ms (default 30 s): a redraw that re-attaches keeps it. */
   releaseAfterMs?: number;
+  /**
+   * The registry of foreign code (D105): its engines run at the default sandbox, with no
+   * network, whatever the page's `sandbox.network` lists. `Registry.foreign()` makes it.
+   */
+  foreign?: boolean;
 }
 
 export class Registry {
@@ -62,10 +68,29 @@ export class Registry {
   readonly #held = new Map<string, number>();
   readonly #dropping = new Map<string, ReturnType<typeof setTimeout>>();
   readonly #releaseAfterMs: number;
+  readonly #isForeign: boolean;
 
   constructor(base: string | URL, options: RegistryOptions = {}) {
     this.catalog = options.catalog ?? new Catalog(base);
     this.#releaseAfterMs = options.releaseAfterMs ?? 30_000;
+    this.#isForeign = options.foreign === true;
+  }
+
+  /** The origins this registry's engines may reach: the page's list, none for foreign code. */
+  #network(): readonly string[] {
+    return this.#isForeign ? [] : sandboxSettings().network;
+  }
+
+  /**
+   * A registry of its own for code that came from elsewhere (D105): the same catalog, but its
+   * engines open the default frames (no network), and nothing else shares them.
+   */
+  foreign(): Registry {
+    return new Registry(this.catalog.base, {
+      catalog: this.catalog,
+      releaseAfterMs: this.#releaseAfterMs,
+      foreign: true,
+    });
   }
 
   /** Where the playgrounds are. */
@@ -158,7 +183,7 @@ export class Registry {
   async #make(entry: CatalogEntry): Promise<Language> {
     const { manifest, base } = entry;
     // The directory that lists the package: its frames and blobs (D88).
-    const { frames, blobs } = entry.index;
+    const { blobs } = entry.index;
     const root = new URL(".", entry.root);
     let engine: Engine | undefined;
     let client: Promise<LSPClient> | undefined;
@@ -170,10 +195,12 @@ export class Registry {
           base,
           ...(blobs === undefined ? {} : { blobs: new URL(blobs, root) }),
           launch: async (policy) => {
-            const source = await frameSource(policy, frames[policy], root);
+            // Foreign code runs at the default: no network, whatever the page lists (D105).
+            const network = this.#network();
+            const source = await frameSource(policy, entry.index, root, network);
             return "url" in source
-              ? openFrame(source.url, { policy })
-              : openInlineFrame(source.srcdoc, { policy });
+              ? openFrame(source.url, { policy, network })
+              : openInlineFrame(source.srcdoc, { policy, network });
           },
         });
         // A stopped engine's client goes with its connection: the next activation makes a new one.

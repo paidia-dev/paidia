@@ -4,7 +4,7 @@
  */
 import type { Catalogue } from "../protocol/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
-import type { FrameKind } from "../frame/policy.ts";
+import { type FrameKind, validateNetwork } from "../frame/policy.ts";
 
 /** Catalogues `configure` was given, until the translation module takes them. */
 const pending: Catalogue[] = [];
@@ -62,7 +62,7 @@ export function configure(options: {
   messages?: Record<string, Omit<Catalogue, "$lang">>;
   /** Which language-server client new playgrounds use (D85): `client` (default) or the model's `session`. */
   lsp?: LspMode;
-  /** The sandbox's settings (D105): in this wave only the default, and `consent`. */
+  /** The sandbox's settings (D105): `network`, `renderers` and `consent`; the levels are planned. */
   sandbox?: SandboxOptions;
   frames?: FramesOption;
   frameDocument?: FrameDocument;
@@ -74,11 +74,27 @@ export function configure(options: {
   sources?: (string | Source)[];
 }): void {
   // The sandbox first: a refused value leaves the rest of this call undone.
-  if (options.sandbox !== undefined) setSandbox(options.sandbox);
-  if (options.sources !== undefined) {
-    sources = options.sources.map((s) => (typeof s === "string" ? { base: s } : { ...s }));
-    // The first is the page's base, unless `base` says another.
-    if (options.base === undefined && sources[0]) configured = sources[0].base;
+  const next = options.sandbox === undefined ? undefined : checkSandbox(options.sandbox);
+  const nextSources =
+    options.sources === undefined
+      ? undefined
+      : options.sources.map((s): Source => (typeof s === "string" ? { base: s } : { ...s }));
+  const nextBase =
+    options.base !== undefined
+      ? String(options.base)
+      : options.sources !== undefined && nextSources?.[0]
+        ? nextSources[0].base
+        : configured;
+  checkIntegrity(
+    next ?? sandbox,
+    nextSources ?? sources,
+    nextBase,
+    options.integrity ?? indexIntegrity,
+  );
+  if (next !== undefined) Object.assign(sandbox, next);
+  if (nextSources !== undefined) {
+    sources = nextSources;
+    configured = nextBase;
   }
   if (options.base !== undefined) configured = String(options.base);
   if (options.lsp !== undefined) lspMode = options.lsp;
@@ -102,13 +118,23 @@ export function defaultLsp(): LspMode {
  * The sandbox's settings (docs/plan.md D105). Only `configure({ sandbox })` in the
  * site's own script sets them: never an attribute, `data-pg-*`, a fence, `upgrade()`,
  * `embed.js`'s `data-*`, `index.json`, a manifest, a message, the URL or storage.
- * Wave 1 accepts the default and `consent`; the other levels and switches are planned.
+ * Built so far: `network`, `renderers` and `consent`; the levels and `autorun` are planned.
  */
 export interface SandboxOptions {
   /** Where programs run; `"frame"` (the default) is the only level so far. */
   level?: "frame";
-  /** Origins programs may reach; none so far. */
-  network?: readonly never[];
+  /**
+   * Origins programs may reach, exact (`https://api.example.org`, `wss://…`; `http://localhost`
+   * for development); none by default. A listed origin can send what programs send it and can
+   * supply code: list only hosts you trust to serve code. The build must be given the same
+   * list (`paidia site --network`), or the page refuses its frames (`sandbox-mismatch`).
+   */
+  network?: readonly string[];
+  /**
+   * `"built-in"`: a package's own renderers do not run; their outputs show the text that says
+   * so. Stricter than the default. The build must be given the same value (`--renderers`).
+   */
+  renderers?: "default" | "built-in";
   /** Whether the page's own code may run without the reader; never so far. */
   autorun?: false;
   /** Whether code goes to a remote on the reader's action (`"ask"`, default) or on the site's say (`"site"`, D93). */
@@ -118,44 +144,103 @@ export interface SandboxOptions {
 /** What `sandboxSettings()` returns: every key set. */
 export interface Sandbox {
   level: "frame";
-  network: readonly never[];
+  /** Sorted, without repeats. */
+  network: readonly string[];
+  renderers: "default" | "built-in";
   autorun: false;
   consent: "ask" | "site";
 }
 
-const sandbox: Sandbox = { level: "frame", network: [], autorun: false, consent: "ask" };
+const sandbox: Sandbox = {
+  level: "frame",
+  network: [],
+  renderers: "default",
+  autorun: false,
+  consent: "ask",
+};
 let frozen = false;
 
-function setSandbox(given: unknown): void {
+/** The settings a `configure({ sandbox })` value makes, or a `TypeError`; nothing is changed. */
+function checkSandbox(given: unknown): Sandbox {
   const bad = (what: string): never => {
     throw new TypeError(`configure({ sandbox }): ${what}`);
   };
   if (typeof given !== "object" || given === null || Array.isArray(given))
     bad(`expected an object, got ${JSON.stringify(given)}`);
-  let consent = sandbox.consent;
+  const next: Sandbox = { ...sandbox };
   for (const [key, value] of Object.entries(given as Record<string, unknown>)) {
     if (value === undefined) continue;
-    if (key === "level" && value !== "frame")
-      bad(
-        `level ${JSON.stringify(value)} is not available: only "frame" (the default); "cross-site" and "page-origin" are planned`,
-      );
-    else if (key === "network" && !(Array.isArray(value) && value.length === 0))
-      bad(`network ${JSON.stringify(value)} is not available: only [] so far`);
-    else if (key === "autorun" && value !== false)
-      bad(`autorun ${JSON.stringify(value)} is not available: only false so far`);
-    else if (key === "consent") {
+    if (key === "level") {
+      if (value !== "frame")
+        bad(
+          `level ${JSON.stringify(value)} is not available: only "frame" (the default); "cross-site" and "page-origin" are planned`,
+        );
+    } else if (key === "network") {
+      try {
+        next.network = validateNetwork(value);
+      } catch (error) {
+        bad(error instanceof Error ? error.message : String(error));
+      }
+    } else if (key === "renderers") {
+      if (value !== "default" && value !== "built-in")
+        bad(`renderers ${JSON.stringify(value)} must be "default" or "built-in"`);
+      next.renderers = value as "default" | "built-in";
+    } else if (key === "autorun") {
+      if (value !== false)
+        bad(`autorun ${JSON.stringify(value)} is not available: only false so far`);
+    } else if (key === "consent") {
       if (value !== "ask" && value !== "site")
         bad(`consent ${JSON.stringify(value)} must be "ask" or "site"`);
-      consent = value as "ask" | "site";
-    } else if (key !== "level" && key !== "network" && key !== "autorun")
-      bad(`unknown key ${JSON.stringify(key)}`);
+      next.consent = value as "ask" | "site";
+    } else bad(`unknown key ${JSON.stringify(key)}`);
   }
-  if (frozen && consent !== sandbox.consent)
+  const changed =
+    next.consent !== sandbox.consent ||
+    next.renderers !== sandbox.renderers ||
+    next.network.join(" ") !== sandbox.network.join(" ");
+  if (frozen && changed)
     throw new PlaygroundError(
       "sandbox-frozen",
       "configure({ sandbox }) changed after the first engine started: set it once, before any playground runs",
     );
-  sandbox.consent = consent;
+  return next;
+}
+
+/**
+ * A package source on another origin than the page needs an `integrity` pin once `network`
+ * lowers the sandbox (a listed origin can supply code, so unpinned bytes are refused); at
+ * the default it is a console warning (D105). The page's own origin needs none.
+ */
+function checkIntegrity(
+  settings: Sandbox,
+  list: readonly Source[],
+  base: string | undefined,
+  pinned: string | undefined,
+): void {
+  const here = globalThis.location?.href;
+  if (here === undefined) return;
+  const all: Source[] =
+    list.length > 0
+      ? [...list]
+      : base === undefined
+        ? []
+        : [{ base, ...(pinned ? { integrity: pinned } : {}) }];
+  for (const source of all) {
+    if (source.integrity !== undefined) continue;
+    let origin: string;
+    try {
+      origin = new URL(source.base, here).origin;
+    } catch {
+      continue;
+    }
+    if (origin === new URL(here).origin) continue;
+    const message = `the package source ${source.base} is on another origin and has no integrity pin: its index.json is not checked against a hash (\`paidia site\` prints it)`;
+    if (settings.network.length > 0)
+      throw new TypeError(
+        `configure({ sandbox }): ${message}; with sandbox.network a source needs one`,
+      );
+    console.warn(`configure: ${message}`);
+  }
 }
 
 /** The page's sandbox settings (D105). */

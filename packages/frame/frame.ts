@@ -16,6 +16,7 @@
 import { is } from "../protocol/schema.ts";
 import { bootstrap } from "./bootstrap.ts";
 import { connect, FRAME_PROTOCOL, type FromFrame, policyOf, toFrame } from "./messages.ts";
+import { networkOf } from "./policy.ts";
 import { installWorld } from "./world.ts";
 
 const WORKER_SOURCE = `(${bootstrap.toString()})(${installWorld.toString()});\n`;
@@ -30,6 +31,8 @@ export function serve(frame: Window): void {
   // Not sandboxed, or not in a page: run nothing.
   if (frame.origin !== "null" || frame.parent === frame) return;
   const parent = frame.parent;
+  // What the frame's own document lets its programs reach: the world passes `fetch` on for these.
+  const network = networkOf(policyOf(frame.document));
   const workers = new Map<string, Running>();
   let port: MessagePort | undefined;
 
@@ -86,7 +89,7 @@ export function serve(frame: Window): void {
         stop(id);
       }
     };
-    worker.postMessage({ type: "boot", files, entry, module, control: control.port2 }, [
+    worker.postMessage({ type: "boot", files, entry, module, network, control: control.port2 }, [
       control.port2,
     ]);
   };

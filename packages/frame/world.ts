@@ -36,6 +36,12 @@ export interface WorldOptions {
   refused(what: string): void;
   /** Node's module loader, under the conformance kit only: `self.playground.node`. */
   node?: { getBuiltinModule(id: string): unknown };
+  /**
+   * Origins `fetch` may reach besides the package's files (`sandbox.network`, D105): exact
+   * origins, as the frame's policy lists them. None by default. The browser's policy
+   * (`connect-src`) is what holds the line; the world only passes a listed origin on.
+   */
+  network?: readonly string[];
 }
 
 /**
@@ -81,10 +87,43 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
     json: "application/json",
   };
 
-  scope.fetch = (input: unknown) => {
+  const listed = new Set(options.network ?? []);
+  const platformFetch = scope.fetch?.bind(scope);
+  /** The request for a listed origin, or undefined for any other. */
+  const remote = (input: unknown): string | undefined => {
+    if (listed.size === 0 || platformFetch === undefined) return undefined;
+    const raw =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : typeof input === "object" && input !== null && "url" in input
+            ? String((input as { url: unknown }).url)
+            : undefined;
+    if (raw === undefined) return undefined;
+    try {
+      const url = new URL(raw);
+      return listed.has(url.origin) ? url.href : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  scope.fetch = (input: unknown, init?: unknown) => {
     const path = resolve(input);
     const blob = path === undefined ? undefined : files.get(path);
     if (path === undefined || blob === undefined) {
+      const href = remote(input);
+      if (href !== undefined) {
+        // No cookies, no referrer, whatever the program asked: the origin gets the request alone.
+        const safe: RequestInit = { credentials: "omit", referrerPolicy: "no-referrer" };
+        return typeof input === "object" &&
+          input !== null &&
+          "url" in input &&
+          !(input instanceof URL)
+          ? platformFetch(new Request(input as Request, { ...(init as object), ...safe }))
+          : platformFetch(href, { ...(init as object), ...safe });
+      }
       options.refused(String(input instanceof URL ? input.href : input));
       return Promise.reject(new TypeError("a playground's worker fetches only its own files"));
     }

@@ -12,7 +12,13 @@ import { configure, defaultLsp, freezeSandbox, sandboxSettings } from "./config.
 import { webStorage } from "./storage.ts";
 
 /** What a page that never configured the sandbox has (the default, byte for byte). */
-const DEFAULT = { level: "frame", network: [], autorun: false, consent: "ask" };
+const DEFAULT = {
+  level: "frame",
+  network: [],
+  renderers: "default",
+  autorun: false,
+  consent: "ask",
+};
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,7 +29,35 @@ describe("configure({ sandbox }) (D105)", () => {
 
   it("accepts the default spelled out, and an empty object", () => {
     configure({ sandbox: {} });
-    configure({ sandbox: { level: "frame", network: [], autorun: false } });
+    configure({
+      sandbox: { level: "frame", network: [], renderers: "default", autorun: false },
+    });
+    expect(sandboxSettings()).toEqual(DEFAULT);
+  });
+
+  it("takes a list of exact origins, sorted and without repeats", () => {
+    configure({
+      sandbox: {
+        network: [
+          "wss://live.example.org",
+          "https://b.example",
+          "https://a.example:8443",
+          "http://localhost:8080",
+          "http://127.0.0.1",
+          "https://b.example",
+        ],
+      },
+    });
+    expect(sandboxSettings().network).toEqual([
+      "http://127.0.0.1",
+      "http://localhost:8080",
+      "https://a.example:8443",
+      "https://b.example",
+      "wss://live.example.org",
+    ]);
+    configure({ sandbox: { renderers: "built-in" } });
+    expect(sandboxSettings().renderers).toBe("built-in");
+    configure({ sandbox: { network: [], renderers: "default" } });
     expect(sandboxSettings()).toEqual(DEFAULT);
   });
 
@@ -32,8 +66,21 @@ describe("configure({ sandbox }) (D105)", () => {
     [{ level: "cross-site" }, /level "cross-site"/],
     [{ level: "other" }, /level "other"/],
     [{ level: 3 }, /level 3/],
-    [{ network: ["https://cdn.example"] }, /network \["https:\/\/cdn.example"\]/],
-    [{ network: "*" }, /network "\*"/],
+    [{ network: "*" }, /network must be an array/],
+    [{ network: ["*"] }, /"\*" is not an exact origin/],
+    [{ network: ["https:"] }, /"https:" is not an exact origin/],
+    [{ network: ["'self'"] }, /"'self'" is not an exact origin/],
+    [{ network: ["data:"] }, /"data:" is not an exact origin/],
+    [{ network: ["blob:https://a.example"] }, /not an origin a program may reach/],
+    [{ network: ["https://a.example/path"] }, /exact origin: write "https:\/\/a.example"/],
+    [{ network: ["https://a.example/"] }, /exact origin/],
+    [{ network: ["https://a.example?x=1"] }, /query or a fragment/],
+    [{ network: ["https://user:pw@a.example"] }, /credentials/],
+    [{ network: ["https://*.example.org"] }, /wildcard/],
+    [{ network: ["http://a.example"] }, /not encrypted/],
+    [{ network: ["https://a.example:443"] }, /exact origin/],
+    [{ network: [7] }, /not a string/],
+    [{ renderers: "none" }, /renderers "none"/],
     [{ autorun: true }, /autorun true/],
     [{ consent: "always" }, /consent "always"/],
     [{ allowSameOrigin: true }, /unknown key "allowSameOrigin"/],
@@ -51,7 +98,41 @@ describe("configure({ sandbox }) (D105)", () => {
     expect(() =>
       configure({ sandbox: { level: "page-origin" } as never, frames: "inline" }),
     ).toThrow();
+    expect(() => configure({ sandbox: { network: ["*"] }, frames: "inline" })).toThrow();
     expect(sandboxSettings()).toEqual(DEFAULT);
+  });
+});
+
+describe("a package source on another origin (D105)", () => {
+  const page = () =>
+    vi.stubGlobal("location", { origin: "https://site.example", href: "https://site.example/" });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    configure({ sources: [], sandbox: { network: [] } });
+  });
+
+  it("warns at the default, and passes with an integrity pin or on the page's own origin", () => {
+    page();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    configure({ sources: ["https://cdn.example/pg/"] });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toMatch(/no integrity pin/);
+    configure({ sources: [{ base: "https://cdn.example/pg/", integrity: "sha384-x" }] });
+    configure({ sources: ["https://site.example/pg/", "/local/"] });
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("is refused once the sandbox lists a network, whichever call comes last", () => {
+    page();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    configure({ sources: ["https://cdn.example/pg/"] });
+    expect(() => configure({ sandbox: { network: ["https://api.example"] } })).toThrow(
+      /a source needs one/,
+    );
+    expect(sandboxSettings().network).toEqual([]);
+    configure({ sources: [{ base: "https://cdn.example/pg/", integrity: "sha384-x" }] });
+    configure({ sandbox: { network: ["https://api.example"] } });
+    expect(() => configure({ sources: ["https://cdn.example/pg/"] })).toThrow(TypeError);
   });
 });
 

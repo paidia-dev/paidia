@@ -24,7 +24,7 @@ import {
   type Policy,
   validate,
 } from "../protocol/index.ts";
-import { configure, defaultBase, frameSettings } from "./config.ts";
+import { configure, defaultBase, frameSettings, sandboxSettings } from "./config.ts";
 import { type FrameSource, frameSource } from "./frames.ts";
 import { checkHash } from "./hash.ts";
 import { type Grammar, Highlighter } from "./highlight.ts";
@@ -59,6 +59,16 @@ export type Frames = Record<Policy | "render", string>;
 export interface Index {
   packages: IndexEntry[];
   frames: Frames;
+  /**
+   * What the build recorded of the sandbox (D105): the `network` list and `renderers` it was
+   * given, and the worker frames it made for that list. Data only: the page compares it
+   * with its own `configure({ sandbox })` and never adopts it.
+   */
+  sandbox?: {
+    network?: string[];
+    renderers?: "built-in";
+    frames?: Partial<Record<Policy, string>>;
+  };
   /** The stored files' directory, relative to `index.json`. */
   blobs?: string;
   /** The message catalogues by language tag (D81): a file relative to `index.json`, and its sha256. */
@@ -174,11 +184,7 @@ export class Catalog {
 
   /** The renderer frame as the page opens it: served, or an inline document (D88). */
   async rendererFrameSource(): Promise<FrameSource> {
-    return frameSource(
-      "render",
-      (await this.layout()).frames.render,
-      new URL("index.json", this.base),
-    );
+    return frameSource("render", await this.layout(), new URL("index.json", this.base));
   }
 
   /**
@@ -188,6 +194,8 @@ export class Catalog {
   async renderer(language: CatalogEntry, kind: string): Promise<Blob | undefined> {
     const entry = language.manifest.renderers?.find((r) => r.kind === kind);
     if (!entry) return undefined;
+    // `sandbox.renderers: "built-in"` (D105): a package's own code never runs in a document.
+    if (sandboxSettings().renderers === "built-in") return undefined;
     const url = new URL(entry.module, language.base).href;
     let module = this.#renderers.get(url);
     if (!module) {

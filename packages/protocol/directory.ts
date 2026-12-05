@@ -79,6 +79,25 @@ export const directoryIndex = object({
       }),
     ),
   ),
+  /**
+   * The sandbox the build was given (D105), as data: a page compares it with its own
+   * `configure({ sandbox })` and never adopts it. Absent for the default. `frames` are the
+   * worker frames made for `network`, under `frame/network/`; `frames` above stay the
+   * default's, which foreign code runs in.
+   */
+  sandbox: optional(
+    object({
+      network: optional(array(string({ minLength: 1 }))),
+      renderers: optional(literal("built-in")),
+      frames: optional(
+        object({
+          wasm: string({ minLength: 1 }),
+          eval: string({ minLength: 1 }),
+          plain: string({ minLength: 1 }),
+        }),
+      ),
+    }),
+  ),
   /** Present when header files were rendered for a base. */
   headers: optional(object({ base: string({ minLength: 1 }) })),
   /** Reserved (D71). */

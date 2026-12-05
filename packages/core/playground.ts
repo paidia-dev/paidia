@@ -62,7 +62,7 @@ import {
   toCodeRange as toCode,
   toDocumentRange,
 } from "./code-range.ts";
-import { defaultLsp, type LspMode } from "./config.ts";
+import { defaultLsp, type LspMode, sandboxSettings } from "./config.ts";
 import type { Editor, EditorFeature, Keymap } from "./editor.ts";
 import type { LspConnection, LspSession } from "./lsp-session.ts";
 import { type Capabilities, capabilitiesOf, NO_CAPABILITIES } from "./queries/capabilities.ts";
@@ -576,6 +576,12 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #engineError: PlaygroundError | undefined;
   #offEngine: (() => void) | undefined;
   #release: (() => void) | undefined;
+  /**
+   * The registry whose engine runs the code now: the page's, or a foreign one of its own
+   * while the code is foreign on a page whose sandbox lists a network (D105).
+   */
+  #active: Registry | undefined;
+  #foreignRegistry: Registry | undefined;
   #disposed = false;
   readonly #ready: Promise<void>;
   /** Stored or shared code is looked up: the editor waits for it. */
@@ -722,12 +728,65 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   // ---- the package and the engine
 
-  #packageLoaded(l: Language): void {
+  #packageLoaded(l: Language): void | Promise<void> {
     if (this.#disposed) return;
+    // Code that is already known to be foreign never meets the page's engine (D105).
+    if (this.#wantsForeignEngine()) return this.#bindForeign(l.manifest.id);
+    this.#bind(l, this.#registry);
+  }
+
+  #bind(l: Language, registry: Registry): void {
     this.#language = l;
-    this.#release = this.#registry.hold(l.manifest.id);
+    this.#active = registry;
+    this.#release = registry.hold(l.manifest.id);
     this.#offEngine = l.engine.onState((s) => this.#engineChanged(l, s));
     this.#engineChanged(l, l.engine.state);
+  }
+
+  /**
+   * Foreign code runs at the default sandbox in an engine of its own whenever the page's
+   * sandbox lowers anything (D105: today, a `network` list), and in the page's engine
+   * otherwise: there is nothing to separate.
+   */
+  #wantsForeignEngine(): boolean {
+    return this.#provenance === "foreign" && sandboxSettings().network.length > 0;
+  }
+
+  async #bindForeign(id: string): Promise<void> {
+    this.#foreignRegistry ??= this.#registry.foreign();
+    const registry = this.#foreignRegistry;
+    const l = await registry.language(id);
+    if (this.#disposed || !this.#wantsForeignEngine()) return;
+    this.#bind(l, registry);
+  }
+
+  /** Moves the code to the engine its provenance calls for, when that changed. */
+  #placeEngine(): void {
+    const current = this.#language;
+    if (!current || this.#disposed) return;
+    const foreign = this.#active !== this.#registry;
+    if (foreign === this.#wantsForeignEngine()) return;
+    this.#offEngine?.();
+    this.#offEngine = undefined;
+    this.#release?.();
+    this.#release = undefined;
+    this.#dropConnection();
+    const id = current.manifest.id;
+    if (foreign) {
+      void this.#registry.language(id).then((l) => {
+        if (!this.#disposed && !this.#wantsForeignEngine()) this.#bind(l, this.#registry);
+      });
+    } else void this.#bindForeign(id).catch(() => {});
+  }
+
+  /** The engine's connection is gone: a new activation makes a new one. */
+  #dropConnection(): void {
+    this.#client = undefined;
+    this.#clientFor = undefined;
+    this.#headless = undefined;
+    this.#closeSession();
+    this.#editor?.setLanguageServer(null);
+    this.#editor?.setSession(null);
   }
 
   #engineChanged(l: Language, s: EngineState): void {
@@ -741,12 +800,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       this.#serverState = s.kind === "restarting" ? "starting" : "off";
       if (s.kind === "idle") {
         // The engine stopped: the connection is gone, a new activation makes a new one.
-        this.#client = undefined;
-        this.#clientFor = undefined;
-        this.#headless = undefined;
-        this.#closeSession();
-        this.#editor?.setLanguageServer(null);
-        this.#editor?.setSession(null);
+        this.#dropConnection();
       }
     } else {
       void this.#connect(l).catch(() => {});
@@ -933,6 +987,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     if (this.#provenance === provenance) return;
     this.#provenance = provenance;
     if (provenance !== "foreign") this.#acknowledged = undefined;
+    this.#placeEngine();
     this.#touched();
   }
 
@@ -1876,7 +1931,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
   stop(): void {
     this.cancel();
     const l = this.#language;
-    if (l && this.#registry.holders(l.manifest.id) <= 1) l.engine.close();
+    if (l && (this.#active ?? this.#registry).holders(l.manifest.id) <= 1) l.engine.close();
   }
 
   async reset(): Promise<void> {
