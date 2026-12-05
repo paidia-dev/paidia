@@ -8,6 +8,15 @@
 | A test or script that waited for an element below the fold to mount (`:state(mounted)`, `.pg-toolbar`) | scroll it near first, or ask for `ready` (`await el.ready`), which loads it at once; the editor still waits until the element is seen, as before |
 | `@codemirror/lsp-client` rendered a server's Markdown with `marked` from the editor's chunk | `marked` is a chunk of its own, fetched when the language-server client starts; until it arrives a Markdown answer shows as text |
 
+## Workers by role (D113)
+
+| Before | Now |
+|---|---|
+| A package's workers all started at the first Run or the first editor | by role: the `outputs` workers when the code runs, the `lsp` worker when an editor with a server (or a query) needs it; a page that only runs code downloads and starts the `outputs` workers alone |
+| An `outputs` worker could lean on the `lsp` worker having started (a file only the server lists, a message only it sent) | it must work alone: list every file it reads in its own variant (a file two workers list is fetched once); `paidia check` runs the workers that serve `outputs` alone and fails what does not answer (`outputs alone`) |
+| Run's size label summed every worker's files, a shared file once per worker | the label is the role's download, each file once; `paidia site` writes `variants[].roles` (`{ outputs?, lsp? }`) and a variant's `bytes` and `runBytes` count a shared file once |
+| `Connection.start(role, why)` started every worker; `Engine.activate()` was one call for all | `start(role, why, { roles })` and `activate(roles)` start the workers of the roles named (`run` and `action` mean `outputs`, `lsp` means `lsp`); with no roles `activate()` starts all; `Connection.downloadOf(roles)` says a role's download |
+
 ## The name Paidia (D104)
 
 The project, its packages, elements, command and Nix names are Paidia's now. Nothing keeps the

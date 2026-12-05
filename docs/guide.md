@@ -51,7 +51,9 @@ say) needs a variant without it to fall back to (protocol §3).
 
 A ready-made package on the same route as yours, in `paidia-dev/languages`, is the best
 example after the templates (its guide lists them by route). Most put the language server and the runner in two workers, so a long run never holds the
-editor.
+editor. The host starts them by role (D113): a page that only runs the code starts the worker
+that serves `outputs` and downloads only its files, so an `outputs` worker must work without the
+language server having run; the kit checks it (below).
 
 ## 2. Speak the protocol
 
@@ -192,7 +194,9 @@ It checks:
 - with `invalid`, that each `change` output answers a document it cannot be produced from with
   status `error` and its reason (protocol §5.2);
 - cancellation;
-- that the worker requested nothing outside its files.
+- that the worker requested nothing outside its files;
+- for a package with a worker that does not serve `outputs`, the workers that do started alone:
+  the first example's outputs answer and Run prints what the example expects (`outputs alone`).
 
 | Option | Needs | Passes when |
 |---|---|---|

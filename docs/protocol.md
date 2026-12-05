@@ -40,6 +40,12 @@ host that checked the index (`configure({ integrity })`, `data-sources` of the e
 each manifest against it, and the manifest checks every file (D88). `paidia site` and
 `mkLanguageNpm` write it.
 
+Each of a package's `variants` there also names its download: `bytes` (the compressed size of
+every file, a file two workers list counted once: it is one `blobs/<sha256>` file), `runBytes`
+(the part of it not marked `lazy`) and `roles` (D113): `{ outputs?, lsp? }`, the compressed size
+of the files of the workers that role needs, each file once, for the roles some worker serves.
+A host may show a size before it has the manifest; one built before `roles` has none.
+
 `index.json` may also list `messages`, the catalogues of the host's own words (docs/plan.md D81;
 not part of a package): an object from a language tag (`de`, `pt-BR`) to `{ path, hash }`, where
 `path` is relative to `index.json` (`messages/de.js`) and `hash` the sha256 of that file. The
@@ -112,7 +118,12 @@ added without a new version.
 
 - **`serves`** tells the host's router (§4.3) which methods go to the worker. One worker
   serving both is the usual case. A package whose language server and runner are separate
-  programs (Merlin and the OCaml toplevel, say) declares two.
+  programs (Merlin and the OCaml toplevel, say) declares two. The host starts workers by
+  role (D113): the `outputs` workers when the reader runs the code (or an item's button), the
+  `lsp` worker when an editor with a language server is there (or a query needs it), and
+  downloads only the files of the workers it starts. A worker serving `outputs` therefore must
+  work without the `lsp` worker having run, and a file both list is fetched once. A role no
+  worker serves is answered by the first worker.
 - **`variants`** are tried in order. The host takes the first whose `probes` (WebAssembly
   features: `gc`, `exceptions`, `exnref`, `tail-calls`, `jspi`, `simd`, `memory64`,
   `multi-memory`) all validate in the reader's browser. If that variant then fails to
@@ -300,6 +311,11 @@ When a package has several workers, the host routes each message as follows:
 
 It merges `initialize` results and renumbers requests a worker sends the host, so ids never
 collide. A worker therefore never needs to know about the others.
+
+Workers start by role (§3), so a worker may start after the page has initialized the others. It
+then gets the same `initialize` (and `initialized`) the page sent, each open document as `didOpen`,
+and every later broadcast; it is never initialized twice, and a client that initializes later is
+answered from what each worker said.
 
 ### 4.4 Timeouts and restarts
 

@@ -6309,6 +6309,74 @@ configurations stay within their ceilings, which do not move: `below-fold`, `run
 admission); `embed` 270.1; `wrappers` 350.1. The `paidia` npm package packs to 775 kB; its ceilings in
 `npm-budget.json` moved down.
 
+### D113. Workers by role, files once (2026-12-05)
+
+The fifth work package of D108 (W4). A package's workers start by role instead of all at the
+first Run or the first editor, a file two workers list is fetched and counted once, and the
+conformance kit checks that the workers that serve `outputs` work alone. The protocol and the
+manifest (`1`) are unchanged; `index.json` gains an optional field.
+
+- **Roles.** `packages/protocol/roles.ts`: `Role` (`outputs`, `lsp`), `workersFor(manifest,
+  roles)` (the workers whose `serves` names a role; a role none serves is answered by the first
+  worker, as the router already did), and `distinctBytes`, `roleBytes` and `variantsAt`, which
+  count a download with each stored piece (a file's parts, or the file) once by its hash and
+  split `runBytes` from `lazy` files. The build (`indexEntry`) and the host (`Engine.downloadOf`)
+  both use them, so the index and Run's label agree.
+- **`index.json`.** `variants[].roles` is `{ outputs?, lsp? }`, the compressed size of the files
+  of the workers each served role needs, each file once. `bytes` and `runBytes` count a shared
+  file once too (`indexEntry` summed it per worker). The field is optional, so an index built
+  before D113 still validates. The host takes its numbers from the manifest, which the hash
+  checks; the index's are for a size shown before the manifest and for tools.
+- **The engine by role.** `Engine.activate(roles)` (all roles with no argument) fetches and
+  starts the workers the roles need, one activation after another. The first start moves the
+  state through `loading`, `starting` and `ready` and keeps the variant fallback (a file that
+  does not come is no reason for another variant, as before); a role that starts later joins
+  the running workers, leaves the state alone and fails on its own. Files are fetched per stored
+  piece, by hash, once per activation, and a file already fetched for another worker is the
+  same Blob. One frame serves the engine: its policy is the most any local worker of the
+  variant needs, as before D113, so no default frame changes. `restart()` starts the workers
+  that ran. `reset()` and `release()` go to the outputs worker only when it runs.
+- **A worker that joins late** (`Router.add`, `join`): it is pending, and gets no broadcast,
+  until the router has sent it the page's own `initialize` (what the engine recorded) and
+  `initialized`; the engine then tells it each open document. From then on the router keeps what
+  each worker answered to `initialize` and a client that initializes later is answered per
+  worker from those, asking none again, so no worker is initialized twice (a language server
+  would refuse it). Limits: the late worker is initialized with the params the first client
+  sent; a client that initializes while one is joining does not see it until it asks again.
+- **The connection and the model.** `Connection.start(role, why, { roles })`: `run` and
+  `action` start `outputs`, `lsp` starts `lsp`, and `roles` names others; the connection
+  remembers the roles it started and waits for one being started, so several callers ask the
+  engine once. `lsp(params, why, { roles })` and `downloadOf(roles)` follow. The model wants the
+  language server's worker when an element is attached, an editor exists, or `lsp: "session"`
+  is set (its queries need it), and from then on always; until then it starts `outputs` for Run
+  and carries `initialize` and the document through a client of that worker. Attaching an
+  element to a model that ran so closes that client and starts the server's worker (it joins
+  as above). Run's label (`language.download`) is `downloadOf` the model's roles. The editor
+  rung that skips the server entirely (`editor="none"`) is another package's: its attach does not call
+  the model's `attach`, so it takes this path with no change here.
+- **The kit.** Check 8, `outputs alone`: for a package with a worker that does not serve
+  `outputs`, the workers that do start alone, the first example's `run` outputs answer, and
+  Run prints the example's `expected` text. `tests/packages/roles` has one worker per role and a
+  file both list (the kit's and the browser tests' case); a package whose one worker serves both
+  roles adds no check.
+
+**Measured** (2026-12-05, on the languages repository's packages built against this
+workspace, read only; compressed bytes, MB):
+
+| Package | Run's label before | `outputs` alone | `lsp` alone | both |
+|---|---|---|---|---|
+| Python | 11.03 | 5.47 | 5.56 | 11.03 |
+| OxCaml (wasm, js) | 6.65, 5.40 | 2.58, 1.32 | 4.08 | 6.65, 5.40 |
+| Koka | 6.05 | 2.68 | 3.37 | 5.62 |
+| OCaml (wasm, js) | 4.90, 3.98 | 1.94, 1.02 | 2.96 | 4.90, 3.98 |
+| Agda | 57.55 | 28.77 | 28.77 | 28.79 |
+
+Koka and Agda list files in both workers: their label falls (6.05 to 5.62 for both roles,
+57.55 to 28.79) because a shared file counts once, and Run alone costs what `outputs` says.
+Browser tests (Chromium, Firefox, WebKit): `tests/roles.spec.ts`. Vitest: `roles.test.ts`,
+the router's late worker, the engine's roles, the connection's and model's starts, the kit's
+`outputs alone`, `indexEntry`.
+
 ## 4. Repository layout
 
 ```
