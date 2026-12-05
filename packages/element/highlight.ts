@@ -32,4 +32,10 @@ export async function highlightRanges(
     .filter((t) => t.classes !== "" && t.to > t.from);
 }
 
-export { escapeHtml, type Grammar, Highlighter, type Token } from "../core/highlight.ts";
+export {
+  escapeHtml,
+  type Grammar,
+  Highlighter,
+  highlighterOf,
+  type Token,
+} from "../core/highlight.ts";

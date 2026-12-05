@@ -683,7 +683,7 @@
             {
               "kind": "method",
               "name": "tokens",
-              "description": "The grammar's tokens of the code.",
+              "description": "The grammar's tokens of the code: empty until the highlighter has loaded; the first call starts it and `playground-state` listeners hear when it is there.",
               "return": {
                 "type": {
                   "text": "() => Token[]"

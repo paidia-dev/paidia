@@ -71,7 +71,7 @@ import { type Capabilities, capabilitiesOf, NO_CAPABILITIES } from "./queries/ca
 import { codeChanges } from "./queries/edits.ts";
 import { render } from "./queries/markup.ts";
 import { flush as flushClient } from "./flush.ts";
-import { highlighterOf, type Token } from "./highlight.ts";
+import type { Token } from "./highlight.ts";
 import {
   type By,
   type CatalogView,
@@ -695,6 +695,9 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #host: HTMLElement | undefined;
   #editor: Editor | undefined;
   #editorMaking: Promise<void> | undefined;
+  /** The highlighter's module: a chunk of its own, loaded by the first `tokens()` or editor (D112). */
+  #highlighting: Promise<typeof import("./highlight.ts")> | undefined;
+  #highlight: typeof import("./highlight.ts") | undefined;
   #offDiagnostics: (() => void) | undefined;
   #focusQueued: (FocusOptions & { at?: "start" | "end" }) | undefined;
   #nextBy: "host" | undefined;
@@ -2652,10 +2655,23 @@ export class PlaygroundModel extends EventTarget implements Playground {
     });
   }
 
+  /**
+   * The grammar's tokens of the code: empty until the highlighter's chunk has loaded (the first
+   * call starts it, and the listeners hear when it is there; D112).
+   */
   tokens(): Token[] {
     const l = this.#conn?.package;
     if (!l) return [];
-    return highlighterOf(l)
+    const module = this.#highlight;
+    if (!module) {
+      void this.#loadHighlight().then(
+        () => this.#touched(),
+        () => {},
+      );
+      return [];
+    }
+    return module
+      .highlighterOf(l)
       .tokenize(l.grammar, this.code)
       .filter((t) => t.classes !== "" && t.to > t.from);
   }
@@ -2788,9 +2804,18 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return this.#editor;
   }
 
+  #loadHighlight(): Promise<typeof import("./highlight.ts")> {
+    this.#highlighting ??= import("./highlight.ts").then((m) => {
+      this.#highlight = m;
+      return m;
+    });
+    return this.#highlighting;
+  }
+
   async #makeEditor(host: HTMLElement): Promise<void> {
-    const [{ createEditor }] = await Promise.all([
+    const [{ createEditor }, highlight] = await Promise.all([
       import("./editor.ts"),
+      this.#loadHighlight(),
       this.#ready,
       this.#loaded,
     ]).catch((e) => {
@@ -2809,7 +2834,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       ...(prefix ? { prefix } : {}),
       // A cell that builds on others gets a toggle line later: keep its place (D106).
       reserve: this.#declared.length > 0,
-      highlighter: highlighterOf(l),
+      highlighter: highlight.highlighterOf(l),
       language: l.grammar,
       readOnly: options.readOnly ?? false,
       ...(options.keymap ? { keymap: options.keymap } : {}),

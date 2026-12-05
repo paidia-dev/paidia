@@ -639,6 +639,9 @@ describe("the model: code, events and subscription", () => {
   it("gives the grammar's colours as tokens", async () => {
     const { pg } = rig();
     await pg.ready;
+    // Empty until the highlighter's chunk is there; the first call starts it and tells the listeners.
+    expect(pg.tokens()).toEqual([]);
+    await new Promise<void>((resolve) => pg.subscribe(resolve));
     expect(pg.tokens()).toEqual([{ from: 0, to: 3, classes: "pg-t-keyword" }]);
   });
 });

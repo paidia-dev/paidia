@@ -132,7 +132,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `output` : `(id: string) => RunInfo` | An output's last result: idle until it ran. |
 | `isLive` : `(id: string) => boolean` | Whether the output follows the code. |
 | `isStale` : `(id: string) => boolean` | Whether the output shows an earlier version of the code. |
-| `tokens` : `() => Token[]` | The grammar's tokens of the code. |
+| `tokens` : `() => Token[]` | The grammar's tokens of the code: empty until the highlighter has loaded; the first call starts it and `playground-state` listeners hear when it is there. |
 | `progressOf` : `(id: string) => Progress` | An output's progress. |
 
 ### Events

@@ -11,11 +11,11 @@
       "/paidia/cdn/element/define.js",
       "/paidia/cdn/element/diagnose-*.js",
       "/paidia/cdn/element/editor-*.js",
+      "/paidia/cdn/element/escape-*.js",
       "/paidia/cdn/element/graph-*.js",
       "/paidia/cdn/element/highlight-*.js",
       "/paidia/cdn/element/outputs-*.js",
       "/paidia/cdn/element/playground-*.js",
-      "/paidia/cdn/element/rolldown-runtime-*.js",
       "/paidia/cdn/element/semantic-tokens-*.js",
       "/paidia/cdn/element/shells-*.js",
       "/paidia/cdn/embed.js"

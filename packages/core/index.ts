@@ -19,7 +19,7 @@ export {
   type RemoteConfig,
 } from "../kernel/index.ts";
 export type { EditorFeature, Keymap } from "./editor.ts";
-export { escapeHtml, type Grammar, Highlighter, highlighterOf, type Token } from "./highlight.ts";
+export type { Token } from "./highlight.ts";
 export {
   createPlayground,
   type Diagnostic,

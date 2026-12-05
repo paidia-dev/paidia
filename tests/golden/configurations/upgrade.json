@@ -17,10 +17,10 @@
       "/element/common-*.js",
       "/element/diagnose-*.js",
       "/element/editor-*.js",
+      "/element/escape-*.js",
       "/element/graph-*.js",
       "/element/highlight-*.js",
       "/element/playground-*.js",
-      "/element/rolldown-runtime-*.js",
       "/element/semantic-tokens-*.js",
       "/packages/echo.*/echo.tmLanguage.json",
       "/packages/echo.*/manifest.json"
