@@ -47,6 +47,7 @@ cdn/element/define.js
 cdn/element/diagnose-HASH.js
 cdn/element/dist-HASH.js
 cdn/element/editor-HASH.js
+cdn/element/escape-HASH.js
 cdn/element/graph-HASH.js
 cdn/element/highlight-HASH.js
 cdn/element/highlight.js
@@ -63,7 +64,6 @@ cdn/element/output-HASH.js
 cdn/element/outputs-HASH.js
 cdn/element/playground-HASH.js
 cdn/element/playground.css
-cdn/element/rolldown-runtime-HASH.js
 cdn/element/semantic-tokens-HASH.js
 cdn/element/shells-HASH.js
 cdn/element/static.css
