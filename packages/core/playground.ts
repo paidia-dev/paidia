@@ -65,7 +65,7 @@ import {
   toCodeRange as toCode,
   toDocumentRange,
 } from "./code-range.ts";
-import { defaultLsp, type LspMode, sandboxSettings } from "./config.ts";
+import { chooseRemote, defaultLsp, type LspMode, sandboxSettings } from "./config.ts";
 import type { Editor, EditorFeature, Keymap } from "./editor.ts";
 import type { LspConnection, LspSession } from "./lsp-session.ts";
 import { type Capabilities, capabilitiesOf, NO_CAPABILITIES } from "./queries/capabilities.ts";
@@ -74,6 +74,7 @@ import { render } from "./queries/markup.ts";
 import type { EngineState, RunLimits } from "./engine.ts";
 import { flush as flushClient } from "./flush.ts";
 import type { Token } from "./highlight.ts";
+import { RemoteRefusal } from "./launch-remote.ts";
 import { type Language, type Registry, registry as pageRegistry } from "./registry.ts";
 import { Timeout } from "./rpc.ts";
 import { createStore, type Selection, type Store } from "./store.ts";
@@ -214,6 +215,33 @@ export interface PlaygroundState {
   stale: readonly string[];
   /** Why something is `failed`, or the engine restarted last. */
   error?: PlaygroundError;
+  /** The site's remote, when this playground has one (D93). */
+  remote?: RemoteState;
+}
+
+/**
+ * This playground and the remote the site operates (D93): where its code runs, and whether the
+ * reader has agreed that it goes there. Present only when the playground has a remote.
+ */
+export interface RemoteState {
+  /** Its name in `configure({ remotes })`. */
+  name: string;
+  /** The remote's host, which the consent notice names. */
+  host: string;
+  /**
+   * `unused`: the engine runs in the browser. `consent`: the next run sends the code to the
+   * remote and the reader has not agreed (`asks` counts the presses that were held back).
+   * `idle`: agreed, not connected. `connecting`, `queued` (`queued` places ahead),
+   * `connected`; `refused`: the remote said no or went away (`error` says why; `retrySeconds`
+   * when it asked to wait).
+   */
+  status: "unused" | "consent" | "idle" | "connecting" | "queued" | "connected" | "refused";
+  /** While `consent`: how many presses of Run were held back for the reader's agreement. */
+  asks?: number;
+  /** While `queued`. */
+  queued?: number;
+  /** While `refused` in maintenance or for room: when to try again, in seconds. */
+  retrySeconds?: number;
 }
 
 /** Where a playground is in its life (docs/plan.md D79). */
@@ -294,6 +322,12 @@ export interface RunOptions {
   signal?: AbortSignal;
   /** Who asks: `reader` for a button or key, `host` (default) for a call. */
   by?: "reader" | "host";
+  /**
+   * The reader agreed that the code goes to the site's remote (D93), from a control that names its
+   * host (the consent notice's button). Honoured only with `by: "reader"`, and only where the
+   * site left `sandbox.consent` at `"ask"`; the agreement holds for this playground from then on.
+   */
+  remote?: boolean;
 }
 
 export interface PlaygroundOptions {
@@ -326,6 +360,12 @@ export interface PlaygroundOptions {
   base?: string;
   /** Playgrounds share an engine only within a scope (D63). Ignored with `registry`. */
   scope?: string;
+  /**
+   * Where this playground's code runs (D93): `"off"`, or the name of a remote in
+   * `configure({ remotes })`; absent, the site's `default` remote if it set one. Another
+   * string, a URL included, is the error `remote-unknown`. Ignored with `registry`.
+   */
+  remote?: string;
   registry?: Registry;
   live?: Live;
   /** This playground's name in share links: `#pg.<share>=…` fills it. Without it, none. */
@@ -623,6 +663,11 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #acknowledged: string | undefined;
   #language: Language | undefined;
   #packageError: PlaygroundError | undefined;
+  /** `remote` named a remote the site does not have (`remote-unknown`). */
+  #remoteError: PlaygroundError | undefined;
+  /** The reader agreed to send the code to the remote (D93), and the presses held back for it. */
+  #remoteAllowed = false;
+  #remoteAsks = 0;
   #state: PlaygroundState;
   #engineError: PlaygroundError | undefined;
   #offEngine: (() => void) | undefined;
@@ -678,7 +723,16 @@ export class PlaygroundModel extends EventTarget implements Playground {
     super();
     this.#options = options;
     this.#mode = options.lsp ?? defaultLsp();
-    this.#registry = options.registry ?? pageRegistry(options.base, options.scope);
+    // The remote is the site's: a name of its `configure({ remotes })`, never a URL (D93).
+    const remote = options.registry ? ({ kind: "none" } as const) : chooseRemote(options.remote);
+    if (remote.kind === "unknown")
+      this.#remoteError = new PlaygroundError(
+        "remote-unknown",
+        `remote ${JSON.stringify(remote.name)} is not one of this site's remotes: name one that configure({ remotes }) holds, or "off"`,
+      );
+    this.#registry =
+      options.registry ??
+      pageRegistry(options.base, options.scope, remote.kind === "use" ? remote.remote : undefined);
     this.#original = options.code ?? "";
     this.#code = this.#original;
     this.#setup = options.setup;
@@ -914,7 +968,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
               ? "starting"
               : "off";
     const staleIds = [...this.#outs.keys()].filter((id) => this.#isStaleOut(id));
-    const error = this.#packageError ?? this.#engineError;
+    const error = this.#packageError ?? this.#remoteError ?? this.#engineError;
+    const remote = this.#remoteState();
     const variant =
       engine?.kind === "ready" && l
         ? ({
@@ -934,7 +989,58 @@ export class PlaygroundModel extends EventTarget implements Playground {
       running: [...this.#running],
       stale: staleIds,
       ...(error ? { error } : {}),
+      ...(remote ? { remote } : {}),
     };
+  }
+
+  /** Whether the code may go to the remote: the site said so for its readers, or this one did (D93). */
+  #remoteConsented(): boolean {
+    return sandboxSettings().consent === "site" || this.#remoteAllowed;
+  }
+
+  /** The engine would start a worker on the remote, and this playground's reader has not agreed. */
+  #remoteBlocked(l: Language | undefined = this.#language): boolean {
+    return l !== undefined && l.engine.remoteWorkers.length > 0 && !this.#remoteConsented();
+  }
+
+  #remoteState(): RemoteState | undefined {
+    const l = this.#language;
+    const remote = l?.engine.remote;
+    if (!l || !remote) return undefined;
+    const base = { name: remote.name, host: remote.host };
+    if (l.engine.remoteWorkers.length === 0) return { ...base, status: "unused" };
+    if (!this.#remoteConsented())
+      return {
+        ...base,
+        status: "consent",
+        ...(this.#remoteAsks > 0 ? { asks: this.#remoteAsks } : {}),
+      };
+    const engine = l.engine.state;
+    switch (engine.kind) {
+      case "ready":
+        return { ...base, status: "connected" };
+      case "loading":
+      case "restarting":
+        return { ...base, status: "connecting" };
+      case "starting":
+        return engine.queued !== undefined && engine.queued > 0
+          ? { ...base, status: "queued", queued: engine.queued }
+          : { ...base, status: "connecting" };
+      case "failed": {
+        const failure: unknown = l.engine.failure;
+        return failure instanceof PlaygroundError && failure.code.startsWith("remote-")
+          ? {
+              ...base,
+              status: "refused",
+              ...(failure instanceof RemoteRefusal && failure.retrySeconds !== undefined
+                ? { retrySeconds: failure.retrySeconds }
+                : {}),
+            }
+          : { ...base, status: "idle" };
+      }
+      default:
+        return { ...base, status: "idle" };
+    }
   }
 
   /** Recomputes the state; tells the listeners and, if the state changed, the `playground-state` listeners. */
@@ -1593,6 +1699,13 @@ export class PlaygroundModel extends EventTarget implements Playground {
   async #engineReady(limit: number, signal: AbortSignal): Promise<Language> {
     await this.#ready;
     const l = this.#language as Language;
+    // Nothing is sent to a remote before the reader agrees, and an unknown remote is an error (D93).
+    if (this.#remoteError) throw this.#remoteError;
+    if (this.#remoteBlocked(l))
+      throw new PlaygroundError(
+        "remote-consent",
+        `running ${l.manifest.name} sends the code to ${l.engine.remote?.host ?? "the site's remote"}: the reader has to agree first, with a run that carries remote: true from the control that names it`,
+      );
     const engine = l.engine;
     const stepName = (s: EngineState): string =>
       s.kind === "loading"
@@ -1846,6 +1959,17 @@ export class PlaygroundModel extends EventTarget implements Playground {
     // The code to run is what a link or the store put in the editor, if either did (D105).
     await this.#loaded;
     this.#admit(run.by);
+    // The reader's agreement to send the code to the site's remote (D93): only their own control's run
+    // carries it. A press without it is held back, and the view asks.
+    if (options.remote === true && run.by === "reader" && !this.#remoteAllowed) {
+      this.#remoteAllowed = true;
+      (this.#language as Language).allowRemote();
+      this.#refresh();
+    } else if (run.by === "reader" && this.#remoteBlocked()) {
+      this.#remoteAsks++;
+      this.#refresh();
+      return { run, outputs: {} };
+    }
     const manifest = (this.#language as Language).manifest;
     const ids =
       wanted === undefined
@@ -1952,6 +2076,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
     });
     const l = this.#language as Language;
     const decl = l.manifest.outputs.find((o) => o.id === id) as OutputDecl;
+    // An output that follows the code never starts a remote by itself (D93): it waits for the reader's Run.
+    if (by === "auto" && this.#remoteBlocked(l)) return this.#snapshotOf(id);
     const kind = trigger ?? this.#ownTrigger(decl);
     // The cells it builds on must join into one document (D92).
     const joined = this.#chain().error;

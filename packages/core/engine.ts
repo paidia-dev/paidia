@@ -8,6 +8,12 @@
  * - **Activation.** Fetches the variant's files from the package, checks
  *   each sha256, and starts the workers in one sandbox (`Launcher`): the
  *   `eval` frame if any variant needs it, else the `wasm` one.
+ * - **Placement (D93).** Each worker runs in the sandbox or on the site's
+ *   remote, by the worker: one with no variant runs only on the remote; with
+ *   `prefer: "remote"` every worker tries it first and a browser variant takes
+ *   over if the remote refuses; with `prefer: "local"` a package no browser
+ *   variant runs on is offered the remote at the next start. A worker goes to the
+ *   remote only when `allowed()` says the reader (or the site) consented.
  * - **Connection.** `channel` is one JSON-RPC connection over the workers
  *   (`Router`), for the editor's LSP client. The engine keeps the
  *   `initialize` request and every open document's text from what passes
@@ -67,10 +73,30 @@ export type EngineState =
   | { kind: "idle" }
   | { kind: "loading"; loaded: number; total: number }
   /** The files are here; the workers start. */
-  | { kind: "starting" }
+  | {
+      kind: "starting" /** The places ahead of this start on a remote with no room. */;
+      queued?: number;
+    }
   | { kind: "ready"; variant: number; fallback?: string; fallbackInfo?: Fallback }
   | { kind: "restarting"; reason: string }
   | { kind: "failed"; reason: string };
+
+/**
+ * The site's remote as an engine sees it (D93): what placement needs, and nothing of its URL
+ * beyond a host to name in messages.
+ */
+export interface EngineRemote {
+  /** Its name in `configure({ remotes })`. */
+  name: string;
+  /** The remote's host, for messages. */
+  host: string;
+  /** `local` (default): the remote where no browser variant fits; `remote`: first. */
+  prefer: "local" | "remote";
+  /** The launcher of this package's workers on the remote, made on first use. */
+  launcher(): Launcher;
+  /** Whether code may go to the remote now: the reader consented, or the site said it does for them. */
+  allowed(): boolean;
+}
 
 export interface EngineOptions {
   manifest: Manifest;
@@ -88,6 +114,8 @@ export interface EngineOptions {
   missing?: (probes: readonly string[]) => readonly string[];
   /** How long the workers may leave an editor request unanswered before a restart (60 s). */
   languageTimeoutMs?: number;
+  /** The remote this engine's playgrounds use, if any (D93). */
+  remote?: EngineRemote;
 }
 
 /** What a caller may say about one request's limits. */
@@ -124,9 +152,13 @@ export class Engine {
   #launcher: Launcher | undefined;
   #launcherPolicy: Policy | undefined;
   #launched: Launched[] = [];
+  /** The remote's launcher, once a worker went there. */
+  #remoteLauncher: Launcher | undefined;
+  /** Every worker goes to the remote: `prefer: "remote"`, or a package no browser variant runs on. */
+  #remoteAll: boolean;
   #router: Router | undefined;
   #client: Client | undefined;
-  #files = new Map<number, Record<string, Blob>[]>();
+  #files = new Map<string, Record<string, Blob>[]>();
   #activating: Promise<void> | undefined;
   /** The restart in progress: runs wait for it. */
   #restarting: Promise<void> | undefined;
@@ -154,9 +186,10 @@ export class Engine {
   constructor(options: EngineOptions) {
     this.#options = options;
     this.manifest = options.manifest;
+    this.#remoteAll = options.remote?.prefer === "remote";
     this.#variant = this.#choose(0);
     if (this.#variant > 0) {
-      const probes = this.#variantsAt(0).flatMap((v) => v.probes ?? []);
+      const probes = this.#variantsAt(0).flatMap((v) => v?.probes ?? []);
       const missing = (options.missing ?? ((p: readonly string[]) => missingProbes(p as never)))(
         probes,
       );
@@ -206,34 +239,62 @@ export class Engine {
     for (const h of [...this.#stateListeners]) h(state);
   }
 
-  /** How many variants the package offers (the most of any worker). */
+  /** How many variants the package offers (the most of any worker; one, for a package of remote workers only). */
   get #count(): number {
-    return Math.max(...this.manifest.workers.map((w) => w.variants.length));
+    return Math.max(1, ...this.manifest.workers.map((w) => w.variants.length));
   }
 
-  #variantsAt(index: number): Variant[] {
-    return this.manifest.workers.map(
-      (w) => w.variants[Math.min(index, w.variants.length - 1)] as Variant,
-    );
+  /** Each worker's variant at `index`; undefined for a worker with none, which runs only on a remote. */
+  #variantsAt(index: number): (Variant | undefined)[] {
+    return this.manifest.workers.map((w) => w.variants[Math.min(index, w.variants.length - 1)]);
   }
 
   /** The first index from `from` whose probes all pass; the last if none does. */
   #choose(from: number): number {
     const missing = this.#options.missing ?? ((p: readonly string[]) => missingProbes(p as never));
     for (let i = from; i < this.#count; i++) {
-      const probes = this.#variantsAt(i).flatMap((v) => v.probes ?? []);
+      const probes = this.#variantsAt(i).flatMap((v) => v?.probes ?? []);
       if (missing(probes).length === 0) return i;
     }
     return this.#count - 1;
   }
 
-  /** The variant the reader would get, and its download in bytes (compressed). */
+  /**
+   * Where each worker runs now, in the manifest's order: `true` on the remote. A worker with no
+   * variant always does; the others do while `#remoteAll` holds.
+   */
+  #placement(): boolean[] {
+    return this.manifest.workers.map((w) => w.variants.length === 0 || this.#remoteAll);
+  }
+
+  /** The ids of the workers that run on the remote now, or would at the next start. */
+  get remoteWorkers(): string[] {
+    const placement = this.#placement();
+    return this.manifest.workers.filter((_, i) => placement[i]).map((w) => w.id);
+  }
+
+  /** The remote this engine may use, if the site named one for it. */
+  get remote(): { name: string; host: string } | undefined {
+    const remote = this.#options.remote;
+    return remote ? { name: remote.name, host: remote.host } : undefined;
+  }
+
+  /** A worker waits on the remote for room, with this many places ahead (D93). */
+  noteQueued(place: number): void {
+    if (this.#state.kind === "starting" || this.#state.kind === "restarting")
+      this.#set({ kind: "starting", queued: place });
+  }
+
+  /** The variant the reader would get, and its download in bytes (compressed): the workers that run here only. */
   get download(): { variant: number; runtime: string; bytes: number } {
-    const variants = this.#variantsAt(this.#variant);
+    const placement = this.#placement();
+    const local = this.#variantsAt(this.#variant).filter(
+      (v, i): v is Variant => v !== undefined && !placement[i],
+    );
     return {
       variant: this.#variant,
-      runtime: variants.map((v) => v.runtime).join("+"),
-      bytes: variants.reduce((n, v) => n + v.files.reduce((m, f) => m + f.compressed, 0), 0),
+      runtime: local.length === 0 ? "remote" : local.map((v) => v.runtime).join("+"),
+      bytes: local.reduce((n, v) => n + v.files.reduce((m, f) => m + f.compressed, 0), 0),
     };
   }
 
@@ -255,10 +316,11 @@ export class Engine {
 
   async #activate(): Promise<void> {
     for (;;) {
-      const files = await this.#fetch(this.#variant);
+      const placement = this.#placement();
+      const files = await this.#fetch(this.#variant, placement);
       try {
         this.#set({ kind: "starting" });
-        await this.#start(files);
+        await this.#start(files, placement);
         this.#set({
           kind: "ready",
           variant: this.#variant,
@@ -267,7 +329,21 @@ export class Engine {
         return;
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
-        if (this.#variant + 1 >= this.#count) throw error;
+        if (error instanceof PlaygroundError && error.code.startsWith("remote-")) {
+          // The remote said no (maintenance, no room, a build it lacks) or went away. Where every
+          // worker has a browser variant, those take over for the rest of the page's life.
+          const only = this.manifest.workers.some((w) => w.variants.length === 0);
+          if (error.code === "remote-consent" || !this.#remoteAll || only) throw error;
+          this.#remoteAll = false;
+          this.#fallback = reason;
+          this.#fallbackInfo = { kind: "refused", error };
+          continue;
+        }
+        if (this.#variant + 1 >= this.#count) {
+          // No browser variant runs here: the remote is on offer at the next press, which asks first.
+          if (this.#options.remote && !this.#remoteAll) this.#remoteAll = true;
+          throw error;
+        }
         // Unavailable here: the next variant, for the rest of the page's life.
         this.#fallback = reason;
         this.#fallbackInfo = {
@@ -282,16 +358,32 @@ export class Engine {
     }
   }
 
-  async #fetch(index: number): Promise<Record<string, Blob>[]> {
-    const cached = this.#files.get(index);
+  /**
+   * The files of the variant at `index` for the workers that run here, `{}` for the others (they
+   * run on the remote, which holds the package).
+   */
+  async #fetch(index: number, placement: boolean[]): Promise<Record<string, Blob>[]> {
+    const key = `${index}:${placement.map((p) => (p ? "r" : "l")).join("")}`;
+    const cached = this.#files.get(key);
     if (cached) return cached;
-    const variants = this.#variantsAt(index);
-    const total = variants.reduce((n, v) => n + v.files.reduce((m, f) => m + f.compressed, 0), 0);
+    const variants = this.#variantsAt(index).map((v, i) => (placement[i] ? undefined : v));
+    const total = variants.reduce(
+      (n, v) => n + (v?.files.reduce((m, f) => m + f.compressed, 0) ?? 0),
+      0,
+    );
+    if (total === 0 && variants.every((v) => v === undefined))
+      return this.#files
+        .set(
+          key,
+          variants.map(() => ({})),
+        )
+        .get(key) as Record<string, Blob>[];
     let loaded = 0;
     this.#set({ kind: "loading", loaded, total });
     const doFetch = this.#options.fetch ?? ((url: URL) => fetch(url));
     const result = await Promise.all(
       variants.map(async (variant) => {
+        if (!variant) return {};
         const entries = await Promise.all(
           variant.files.map(async (file) => {
             // A file stored in parts: each part checked against the manifest, then
@@ -348,29 +440,55 @@ export class Engine {
         return Object.fromEntries(entries);
       }),
     );
-    this.#files.set(index, result);
+    this.#files.set(key, result);
     return result;
   }
 
-  async #start(files: Record<string, Blob>[]): Promise<void> {
+  async #start(files: Record<string, Blob>[], placement: boolean[]): Promise<void> {
     // The page's sandbox settings stop changing with the first engine (D105).
     freezeSandbox();
     const variants = this.#variantsAt(this.#variant);
-    // The most a variant may do: eval, else WebAssembly, else neither.
-    const policy: Policy = variants.some((v) => v.policy === "eval")
+    const remote = this.#options.remote;
+    if (placement.some(Boolean)) {
+      const names = this.manifest.workers
+        .filter((_, i) => placement[i])
+        .map((w) => w.id)
+        .join(", ");
+      if (!remote)
+        throw new PlaygroundError(
+          "remote-unavailable",
+          `the worker ${names} of ${this.manifest.name} runs only on a remote, and this playground uses none: name one with configure({ remotes }) and remote="<name>"`,
+        );
+      // Code goes to the remote only after the reader's consent (or the site's, `sandbox.consent`).
+      if (!remote.allowed())
+        throw new PlaygroundError(
+          "remote-consent",
+          `running ${this.manifest.name} sends the code to ${remote.host}: the reader has not agreed yet`,
+        );
+    }
+    // The most a variant that runs here may do: eval, else WebAssembly, else neither.
+    const here = variants.filter((v, i): v is Variant => v !== undefined && !placement[i]);
+    const policy: Policy = here.some((v) => v.policy === "eval")
       ? "eval"
-      : variants.every((v) => v.policy === "plain")
+      : here.every((v) => v.policy === "plain")
         ? "plain"
         : "wasm";
-    if (this.#launcher && this.#launcherPolicy !== policy) this.#closeLauncher();
-    if (!this.#launcher) {
-      this.#launcher = await this.#options.launch(policy);
-      this.#launcherPolicy = policy;
+    let launcher: Launcher | undefined;
+    if (here.length > 0) {
+      if (this.#launcher && this.#launcherPolicy !== policy) this.#closeLauncher();
+      if (!this.#launcher) {
+        this.#launcher = await this.#options.launch(policy);
+        this.#launcherPolicy = policy;
+      }
+      launcher = this.#launcher;
     }
-    const launcher = this.#launcher;
     const launched = this.manifest.workers.map((w, i) => {
+      if (placement[i]) {
+        this.#remoteLauncher ??= (remote as EngineRemote).launcher();
+        return this.#remoteLauncher.start(w.id, "", false, {});
+      }
       const v = variants[i] as Variant;
-      return launcher.start(w.id, v.entry, v.module ?? false, files[i] ?? {});
+      return (launcher as Launcher).start(w.id, v.entry, v.module ?? false, files[i] ?? {});
     });
     this.#launched = launched;
     try {
@@ -542,7 +660,8 @@ export class Engine {
     this.#watch.clear();
     const epoch = this.#epoch;
     try {
-      await this.#start((await this.#fetch(this.#variant)) as Record<string, Blob>[]);
+      const placement = this.#placement();
+      await this.#start(await this.#fetch(this.#variant, placement), placement);
       if (epoch !== this.#epoch) return this.close();
       const client = this.#client as Client;
       if (this.#initialize !== undefined) {
@@ -700,6 +819,8 @@ export class Engine {
     this.#router?.close();
     this.#client?.close();
     this.#closeLauncher();
+    this.#remoteLauncher?.close();
+    this.#remoteLauncher = undefined;
     this.#router = undefined;
     this.#client = undefined;
     this.#activating = undefined;

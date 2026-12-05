@@ -5,6 +5,7 @@
 import type { Catalogue } from "../protocol/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import { type FrameKind, validateNetwork } from "../frame/policy.ts";
+import type { PageLimits } from "../protocol/remote.ts";
 
 /** Catalogues `configure` was given, until the translation module takes them. */
 const pending: Catalogue[] = [];
@@ -64,6 +65,14 @@ export function configure(options: {
   lsp?: LspMode;
   /** The sandbox's settings (D105): `network`, `renderers` and `consent`; the levels are planned. */
   sandbox?: SandboxOptions;
+  /**
+   * The remotes this site operates (D93), by name: `remote="<name>"` on an element, or
+   * `remote: "<name>"` of a playground, picks one. A page, an element or a manifest never
+   * names one by its URL. Set once, before the first playground runs (`sandbox-frozen`).
+   */
+  remotes?: Record<string, RemoteConfig>;
+  /** The one remote of a site, as `remotes: { default: … }`; a playground with no `remote` uses it. */
+  remote?: RemoteConfig;
   frames?: FramesOption;
   frameDocument?: FrameDocument;
   integrity?: string;
@@ -73,8 +82,12 @@ export function configure(options: {
    */
   sources?: (string | Source)[];
 }): void {
-  // The sandbox first: a refused value leaves the rest of this call undone.
+  // The sandbox and the remotes first: a refused value leaves the rest of this call undone.
   const next = options.sandbox === undefined ? undefined : checkSandbox(options.sandbox);
+  const named =
+    options.remotes !== undefined || options.remote !== undefined
+      ? namedRemotes(options.remotes, options.remote)
+      : undefined;
   const nextSources =
     options.sources === undefined
       ? undefined
@@ -91,6 +104,7 @@ export function configure(options: {
     nextBase,
     options.integrity ?? indexIntegrity,
   );
+  if (named !== undefined) setRemotes(named);
   if (next !== undefined) Object.assign(sandbox, next);
   if (nextSources !== undefined) {
     sources = nextSources;
@@ -241,6 +255,168 @@ function checkIntegrity(
       );
     console.warn(`configure: ${message}`);
   }
+}
+
+/**
+ * A remote the site operates (D93). Its URL comes from the site's own script only, and an
+ * element, a manifest or a message never names it.
+ */
+export interface RemoteConfig {
+  /**
+   * `wss://run.example.org/`; `ws://` only to a loopback host (`localhost`, `127.0.0.1`,
+   * `[::1]`). No credentials, query or fragment. The page's policy needs `connect-src` for it
+   * (`paidia headers --connect`).
+   */
+  url: string;
+  /**
+   * A ticket for each connection, from the site's own endpoint (`docs/protocol.md` §8.3).
+   * Without it a hello carries none.
+   */
+  ticket?: () => Promise<string>;
+  /** Lower limits than the engine's own, never higher (wire `.2`, D93); the remote's floors apply. */
+  limits?: PageLimits;
+  /**
+   * `"local"` (default): a browser variant where one fits and the remote where none does
+   * (a worker with no variant, or no variant this browser runs); `"remote"`: the remote
+   * first, a browser variant if the remote refuses.
+   */
+  prefer?: "local" | "remote";
+}
+
+/** A remote as the core holds it, validated. */
+export interface RemoteSettings {
+  /** Its name in `configure({ remotes })`. */
+  readonly name: string;
+  readonly url: string;
+  /** What the notice names: the URL's host (and port). */
+  readonly host: string;
+  readonly ticket: (() => Promise<string>) | undefined;
+  readonly limits: Readonly<PageLimits> | undefined;
+  readonly prefer: "local" | "remote";
+}
+
+const remotes = new Map<string, RemoteSettings>();
+
+/** The names a remote may have; `off` is the attribute's own word. */
+const REMOTE_NAME = /^(?!off$)[a-z][a-z0-9-]{0,31}$/;
+const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.localhost)$/;
+const LIMIT_MINIMUM = { memoryMiB: 16, cpuSeconds: 1, wallSeconds: 1, idleSeconds: 1 } as const;
+
+/** One remote, checked; throws a `TypeError` naming what is wrong. */
+function checkedRemote(name: string, value: unknown): RemoteSettings {
+  const bad = (what: string): never => {
+    throw new TypeError(`configure({ remotes }): ${name}: ${what}`);
+  };
+  if (!REMOTE_NAME.test(name))
+    bad(
+      `a remote's name is lowercase letters, digits and hyphens, from a letter, 32 at most, and not "off"`,
+    );
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    return bad(`expected an object, got ${JSON.stringify(value)}`);
+  const given = value as Record<string, unknown>;
+  for (const key of Object.keys(given))
+    if (!["url", "ticket", "limits", "prefer"].includes(key))
+      bad(`unknown key ${JSON.stringify(key)}`);
+  let url: URL;
+  try {
+    url = new URL(String(given["url"]));
+  } catch {
+    return bad(`url ${JSON.stringify(given["url"])} is not a URL`);
+  }
+  if (url.protocol !== "wss:" && !(url.protocol === "ws:" && LOOPBACK.test(url.hostname)))
+    bad(`url must be wss://, or ws:// to a loopback host: ${url.protocol}//${url.host}`);
+  if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "")
+    bad("url holds credentials, a query or a fragment: a ticket goes in the hello, never in a URL");
+  if (given["ticket"] !== undefined && typeof given["ticket"] !== "function")
+    bad("ticket is a function that returns the ticket");
+  const prefer = given["prefer"] ?? "local";
+  if (prefer !== "local" && prefer !== "remote")
+    bad(`prefer ${JSON.stringify(prefer)} must be "local" or "remote"`);
+  let limits: PageLimits | undefined;
+  if (given["limits"] !== undefined) {
+    const raw = given["limits"];
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw))
+      return bad("limits is an object");
+    limits = {};
+    for (const [key, amount] of Object.entries(raw as Record<string, unknown>)) {
+      const least = (LIMIT_MINIMUM as Record<string, number>)[key];
+      if (least === undefined) bad(`limits.${key} is not a limit a page may ask for`);
+      if (!Number.isInteger(amount) || (amount as number) < (least as number))
+        bad(`limits.${key} is ${JSON.stringify(amount)}: a whole number, ${least} or more`);
+      (limits as Record<string, number>)[key] = amount as number;
+    }
+  }
+  return {
+    name,
+    url: url.href,
+    host: url.host,
+    ticket: given["ticket"] as (() => Promise<string>) | undefined,
+    limits: limits === undefined ? undefined : Object.freeze(limits),
+    prefer: prefer as "local" | "remote",
+  };
+}
+
+/** `remotes` and the short `remote` as one validated map. */
+function namedRemotes(
+  many: Record<string, RemoteConfig> | undefined,
+  one: RemoteConfig | undefined,
+): Map<string, RemoteSettings> {
+  if (many !== undefined && (typeof many !== "object" || many === null || Array.isArray(many)))
+    throw new TypeError("configure({ remotes }): expected an object of name to remote");
+  const found = new Map<string, RemoteSettings>();
+  for (const [name, value] of Object.entries(many ?? {}))
+    found.set(name, checkedRemote(name, value));
+  if (one !== undefined) {
+    if (found.has("default"))
+      throw new TypeError(
+        'configure({ remote }): "default" is also in remotes: use one of the two forms',
+      );
+    found.set("default", checkedRemote("default", one));
+  }
+  return found;
+}
+
+const sameRemote = (a: RemoteSettings, b: RemoteSettings): boolean =>
+  a.url === b.url &&
+  a.prefer === b.prefer &&
+  a.ticket === b.ticket &&
+  JSON.stringify(a.limits) === JSON.stringify(b.limits);
+
+function setRemotes(next: Map<string, RemoteSettings>): void {
+  // Naming where code may go is as fixed as the sandbox: a change after an engine started is refused.
+  if (
+    frozen &&
+    (next.size !== remotes.size ||
+      [...next].some(([name, remote]) => {
+        const had = remotes.get(name);
+        return had === undefined || !sameRemote(had, remote);
+      }))
+  )
+    throw new PlaygroundError(
+      "sandbox-frozen",
+      "configure({ remotes }) changed after the first engine started: name the site's remotes once, before any playground runs",
+    );
+  remotes.clear();
+  for (const [name, remote] of next) remotes.set(name, remote);
+}
+
+/** Which remote a playground uses (D93): the page's choice, by name. */
+export type RemoteChoice =
+  | { kind: "none" }
+  | { kind: "use"; remote: RemoteSettings }
+  /** The attribute names no remote of the site: an error state (`remote-unknown`), a URL included. */
+  | { kind: "unknown"; name: string };
+
+/**
+ * The remote for `remote="<name>"`: `"off"` is none; absent is the one named `default`
+ * (`configure({ remote })`), if the site has one; any other name is a key of
+ * `configure({ remotes })`, else `unknown`.
+ */
+export function chooseRemote(name: string | undefined): RemoteChoice {
+  if (name === "off") return { kind: "none" };
+  const found = remotes.get(name ?? "default");
+  if (found) return { kind: "use", remote: found };
+  return name === undefined ? { kind: "none" } : { kind: "unknown", name };
 }
 
 /** The page's sandbox settings (D105). */

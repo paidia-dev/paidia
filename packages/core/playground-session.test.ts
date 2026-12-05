@@ -21,6 +21,8 @@ class Engine {
   state: EngineState = { kind: "idle" };
   readonly listeners = new Set<(s: EngineState) => void>();
   readonly download = { variant: 0, runtime: "wasm", bytes: 1 };
+  readonly remoteWorkers: string[] = [];
+  readonly remote = undefined;
   readonly channel: Channel;
   constructor(channel: Channel) {
     this.channel = channel;

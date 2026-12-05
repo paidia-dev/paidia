@@ -9,7 +9,7 @@
  * packages without starting an engine, `registry` adds engines per scope.
  */
 export { type Catalog, type CatalogEntry, catalog } from "./catalog.ts";
-export { configure, defaultBase } from "./config.ts";
+export { configure, defaultBase, type RemoteConfig } from "./config.ts";
 export type { EditorFeature, Keymap } from "./editor.ts";
 export { escapeHtml, type Grammar, Highlighter, type Token } from "./highlight.ts";
 export {
@@ -27,6 +27,7 @@ export {
   type PlaygroundOptions,
   type PlaygroundSnapshot,
   type PlaygroundState,
+  type RemoteState,
   type Run,
   type RunOptions,
   type Selection,

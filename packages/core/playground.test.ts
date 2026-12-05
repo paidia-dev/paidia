@@ -27,6 +27,9 @@ class FakeEngine {
   readonly sent: string[] = [];
   readonly listeners = new Set<(s: EngineState) => void>();
   readonly download = { variant: 0, runtime: "wasm", bytes: 1000 };
+  /** The workers that would run on the remote now, and the remote (D93): none unless a test sets them. */
+  remoteWorkers: string[] = [];
+  remote: { name: string; host: string } | undefined;
   negotiated: { host: string[]; worker: string[] } = { host: [], worker: [] };
   /** What a produce does: resolves with items after `delay` ms, or throws. */
   handler: (p: Produced, emit: (items: Item[]) => void, signal?: AbortSignal) => Promise<unknown> =
@@ -109,17 +112,23 @@ interface Rig {
   engine: FakeEngine;
   /** The options each `client()` call got. */
   clients: unknown[];
+  /** How many times the playground told the language the reader agreed to a remote (D93). */
+  allowed(): number;
 }
 
 function rig(options: Partial<PlaygroundOptions> = {}, m: Manifest = manifest()): Rig {
   const engine = new FakeEngine();
   const clients: unknown[] = [];
+  let allowed = 0;
   const language = {
     manifest: m,
     base: new URL("https://example.test/pg/toy/"),
     highlighter: { tokenize: () => [{ from: 0, to: 3, classes: "pg-t-keyword" }] },
     grammar: "toy",
     engine,
+    allowRemote: () => {
+      allowed++;
+    },
     client: async (options?: unknown) => {
       clients.push(options);
       return { plugin: () => [], sync() {}, initializing: Promise.resolve() };
@@ -139,7 +148,7 @@ function rig(options: Partial<PlaygroundOptions> = {}, m: Manifest = manifest())
     holders: () => held,
   } as unknown as Registry;
   const pg = createPlayground({ language: "toy", code: "let x = 1", registry, ...options });
-  return { pg, engine, clients };
+  return { pg, engine, clients, allowed: () => allowed };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 0));

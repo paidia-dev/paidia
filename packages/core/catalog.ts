@@ -26,7 +26,7 @@ import {
 } from "../protocol/index.ts";
 import { configure, defaultBase, frameSettings, sandboxSettings } from "./config.ts";
 import { type FrameSource, frameSource } from "./frames.ts";
-import { checkHash } from "./hash.ts";
+import { checkHash, sha256 } from "./hash.ts";
 import { type Grammar, Highlighter } from "./highlight.ts";
 
 export { configure, defaultBase };
@@ -43,6 +43,11 @@ export interface IndexEntry {
 /** A package as the catalog knows it: its manifest and what draws its code. */
 export interface CatalogEntry {
   manifest: Manifest;
+  /**
+   * The sha256 (hex) of `manifest.json`, which names the build a remote must hold (D93):
+   * the index's, or the bytes' when the index pins none. Undefined outside a secure context.
+   */
+  build: string | undefined;
   /** The package's directory. */
   base: URL;
   highlighter: Highlighter;
@@ -295,14 +300,29 @@ export class Catalog {
     return entry;
   }
 
-  /** `manifest.json`, checked against the index's hash when it lists one. */
-  async #manifest(url: URL, hash: string | undefined): Promise<unknown> {
-    if (hash === undefined) return this.#json(url);
-    const response = await fetch(url);
+  /**
+   * `manifest.json`, checked against the index's hash when it lists one, and its build: the
+   * hash the index gives, else the sha256 of the bytes just read.
+   */
+  async #manifest(
+    url: URL,
+    hash: string | undefined,
+  ): Promise<{ json: unknown; build: string | undefined }> {
+    const response = await fetch(url).catch((cause: unknown) => {
+      throw new PlaygroundError(
+        "network",
+        `${url.pathname}: ${cause instanceof Error ? cause.message : String(cause)}`,
+        { url: url.href },
+        { cause },
+      );
+    });
     if (!response.ok) throw httpError(url, response.status);
     const bytes = await response.arrayBuffer();
     await checkHash(bytes, hash, "manifest.json");
-    return JSON.parse(new TextDecoder().decode(bytes));
+    return {
+      json: JSON.parse(new TextDecoder().decode(bytes)),
+      build: hash ?? (await sha256(bytes)),
+    };
   }
 
   async #load(id: string): Promise<CatalogEntry> {
@@ -310,7 +330,8 @@ export class Catalog {
     const found = index.packages.find((p) => p.id === id) as IndexEntry;
     const base = new URL(found.path.endsWith("/") ? found.path : `${found.path}/`, this.base);
     const manifestUrl = new URL("manifest.json", base);
-    const result = validate(manifestSchema, await this.#manifest(manifestUrl, found.hash));
+    const loaded = await this.#manifest(manifestUrl, found.hash);
+    const result = validate(manifestSchema, loaded.json);
     if (!result.ok)
       throw new PlaygroundError("package-invalid", `${found.id}: ${formatIssues(result.issues)}`, {
         url: manifestUrl.href,
@@ -319,6 +340,7 @@ export class Catalog {
     const grammar = await this.#grammar(manifest, base);
     return {
       manifest,
+      build: loaded.build,
       base,
       highlighter: new Highlighter([grammar]),
       grammar: grammar.name,

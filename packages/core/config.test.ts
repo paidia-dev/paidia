@@ -8,7 +8,13 @@ import { directoryIndex } from "../protocol/directory.ts";
 import { manifestSchema } from "../protocol/manifest.ts";
 import { is, validate } from "../protocol/schema.ts";
 import { listening } from "../frame/messages.ts";
-import { configure, defaultLsp, freezeSandbox, sandboxSettings } from "./config.ts";
+import {
+  chooseRemote,
+  configure,
+  defaultLsp,
+  freezeSandbox,
+  sandboxSettings,
+} from "./config.ts";
 import { webStorage } from "./storage.ts";
 
 /** What a page that never configured the sandbox has (the default, byte for byte). */
@@ -243,6 +249,108 @@ describe("where the sandbox is never read from (D105)", () => {
   });
 });
 
+describe("configure({ remotes }) (D93)", () => {
+  const ticket = async () => "ticket";
+
+  it("has no remote until the site names one: a playground gets none, an unnamed one is unknown", () => {
+    expect(chooseRemote(undefined)).toEqual({ kind: "none" });
+    expect(chooseRemote("run")).toEqual({ kind: "unknown", name: "run" });
+  });
+
+  it.each([
+    [{ run: { url: "https://run.example.org/" } }, /wss:\/\/, or ws:\/\/ to a loopback host/],
+    [{ run: { url: "ws://run.example.org/" } }, /wss:\/\//],
+    [{ run: { url: "wss://u:p@run.example.org/" } }, /credentials, a query or a fragment/],
+    [{ run: { url: "wss://run.example.org/?t=1" } }, /a ticket goes in the hello, never in a URL/],
+    [{ run: { url: "wss://run.example.org/#x" } }, /credentials, a query or a fragment/],
+    [{ run: { url: "not a url" } }, /is not a URL/],
+    [{ run: {} }, /is not a URL/],
+    [{ run: { url: "wss://run.example.org/", ticket: "x" } }, /ticket is a function/],
+    [{ run: { url: "wss://run.example.org/", prefer: "both" } }, /prefer "both"/],
+    [{ run: { url: "wss://run.example.org/", extra: 1 } }, /unknown key "extra"/],
+    [{ run: { url: "wss://run.example.org/", limits: { memoryMiB: 4 } } }, /limits.memoryMiB is 4/],
+    [
+      { run: { url: "wss://run.example.org/", limits: { busyMs: 9000 } } },
+      /limits.busyMs is not a limit/,
+    ],
+    [{ Run: { url: "wss://run.example.org/" } }, /a remote's name is lowercase/],
+    [{ off: { url: "wss://run.example.org/" } }, /not "off"/],
+    [
+      { "https://evil.example": { url: "wss://run.example.org/" } },
+      /a remote's name is lowercase/,
+    ],
+  ])("refuses %j with a TypeError, naming what is wrong, and changes nothing", (remotes, message) => {
+    expect(() => configure({ remotes: remotes as never })).toThrow(TypeError);
+    expect(() => configure({ remotes: remotes as never })).toThrow(message);
+    expect(chooseRemote("run")).toEqual({ kind: "unknown", name: "run" });
+  });
+
+  it("refuses a bad remote before it touches the sandbox: the call is all or nothing", () => {
+    expect(() =>
+      configure({ sandbox: { consent: "site" }, remotes: { run: { url: "http://x/" } } as never }),
+    ).toThrow(TypeError);
+    expect(sandboxSettings().consent).toBe("ask");
+  });
+
+  it("takes wss, and ws to a loopback host only", () => {
+    configure({
+      remotes: {
+        run: { url: "wss://run.example.org/remote/", ticket, limits: { memoryMiB: 64 } },
+        local: { url: "ws://127.0.0.1:8081/", prefer: "remote" },
+        dev: { url: "ws://localhost:8081/" },
+        v6: { url: "ws://[::1]:8081/" },
+      },
+    });
+    expect(chooseRemote("run")).toMatchObject({
+      kind: "use",
+      remote: {
+        name: "run",
+        url: "wss://run.example.org/remote/",
+        host: "run.example.org",
+        prefer: "local",
+        limits: { memoryMiB: 64 },
+      },
+    });
+    expect(chooseRemote("local")).toMatchObject({ kind: "use", remote: { prefer: "remote" } });
+    expect(chooseRemote("dev").kind).toBe("use");
+    expect(chooseRemote("v6").kind).toBe("use");
+  });
+
+  it('a playground names a remote, never a URL: "off" is none, a URL is unknown, no name is "default"', () => {
+    expect(chooseRemote("off")).toEqual({ kind: "none" });
+    expect(chooseRemote("wss://run.example.org/")).toEqual({
+      kind: "unknown",
+      name: "wss://run.example.org/",
+    });
+    expect(chooseRemote("nope")).toEqual({ kind: "unknown", name: "nope" });
+    // No `default` among these: a playground with no remote attribute has none.
+    expect(chooseRemote(undefined)).toEqual({ kind: "none" });
+  });
+
+  it("the single form is the remote named default, and a playground with no name uses it", () => {
+    configure({ remote: { url: "wss://one.example.org/" } });
+    expect(chooseRemote(undefined)).toMatchObject({
+      kind: "use",
+      remote: { name: "default", host: "one.example.org" },
+    });
+    expect(chooseRemote("default").kind).toBe("use");
+    // It replaced the earlier set.
+    expect(chooseRemote("run")).toEqual({ kind: "unknown", name: "run" });
+    expect(chooseRemote("off")).toEqual({ kind: "none" });
+  });
+
+  it("refuses the two forms together when both name default", () => {
+    expect(() =>
+      configure({
+        remote: { url: "wss://a.example.org/" },
+        remotes: { default: { url: "wss://b.example.org/" } },
+      }),
+    ).toThrow(/"default" is also in remotes/);
+    // The remote of the earlier call stays.
+    expect(chooseRemote(undefined)).toMatchObject({ remote: { host: "one.example.org" } });
+  });
+});
+
 // Last: it freezes this module's settings for the rest of the file.
 describe("frozen when the first engine starts (D105)", () => {
   it("accepts consent until then, and the same values after", () => {
@@ -262,5 +370,16 @@ describe("frozen when the first engine starts (D105)", () => {
 
   it("still refuses a bad value with a TypeError", () => {
     expect(() => configure({ sandbox: { level: "page-origin" } as never })).toThrow(TypeError);
+  });
+
+  it("freezes the remotes too: the same ones pass, another set is sandbox-frozen", () => {
+    configure({ remote: { url: "wss://one.example.org/" } });
+    expect(() => configure({ remote: { url: "wss://two.example.org/" } })).toThrowError(
+      expect.objectContaining({ code: "sandbox-frozen" }),
+    );
+    expect(() => configure({ remotes: { extra: { url: "wss://one.example.org/" } } })).toThrowError(
+      expect.objectContaining({ code: "sandbox-frozen" }),
+    );
+    expect(chooseRemote(undefined)).toMatchObject({ remote: { host: "one.example.org" } });
   });
 });

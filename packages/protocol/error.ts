@@ -25,6 +25,11 @@ export const ERROR_CODES = [
   "dependency-cycle",
   "dependency-language",
   "dependency-missing",
+  "remote-unknown",
+  "remote-unavailable",
+  "remote-consent",
+  "remote-refused",
+  "remote-failed",
 ] as const;
 export type PlaygroundErrorCode = (typeof ERROR_CODES)[number];
 

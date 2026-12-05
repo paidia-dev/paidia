@@ -9,8 +9,9 @@
  * One engine runs the code of every playground of its package in its
  * registry, and its workers keep what that code leaves in them: playgrounds
  * whose authors do not trust each other must not share one. A registry is per
- * base and scope (D63); a playground holds its package while it lives, and an
- * engine nobody holds is stopped and dropped after a grace period.
+ * base, scope (D63) and remote (D93: an engine's workers run where its registry's
+ * remote says); a playground holds its package while it lives, and an engine
+ * nobody holds is stopped and dropped after a grace period.
  */
 import type { LSPClient } from "@codemirror/lsp-client";
 import {
@@ -21,9 +22,11 @@ import {
   defaultBase,
   type IndexEntry,
 } from "./catalog.ts";
+import { PlaygroundError } from "../protocol/error.ts";
+import { type RemoteSettings, sandboxSettings } from "./config.ts";
 import { Engine } from "./engine.ts";
-import { sandboxSettings } from "./config.ts";
 import { type FrameSource, frameSource } from "./frames.ts";
+import { remoteLauncher } from "./launch-remote.ts";
 import type { LspConnection } from "./lsp-session.ts";
 import { openFrame, openInlineFrame } from "./sandbox.ts";
 
@@ -34,6 +37,12 @@ export { configure, defaultBase };
 export interface Language extends CatalogEntry {
   /** The package's engine, made on first read (this registry's scope). */
   readonly engine: Engine;
+  /**
+   * The reader agreed that code goes to this registry's remote (a playground calls this when
+   * its reader's Run carried `remote: true`): the engine may then start workers there. The
+   * site's own `sandbox.consent: "site"` needs no call. Nothing without a remote.
+   */
+  allowRemote(): void;
   /**
    * The language-server client, once the engine is active; a new one after the
    * engine stopped. `locale` is the language the page shows its interface in
@@ -59,6 +68,8 @@ export interface RegistryOptions {
    * network, whatever the page's `sandbox.network` lists. `Registry.foreign()` makes it.
    */
   foreign?: boolean;
+  /** The site's remote this registry's engines may use (D93), as `chooseRemote` found it. */
+  remote?: RemoteSettings;
 }
 
 export class Registry {
@@ -69,11 +80,22 @@ export class Registry {
   readonly #dropping = new Map<string, ReturnType<typeof setTimeout>>();
   readonly #releaseAfterMs: number;
   readonly #isForeign: boolean;
+  readonly #remote: RemoteSettings | undefined;
 
   constructor(base: string | URL, options: RegistryOptions = {}) {
     this.catalog = options.catalog ?? new Catalog(base);
     this.#releaseAfterMs = options.releaseAfterMs ?? 30_000;
     this.#isForeign = options.foreign === true;
+    this.#remote = options.remote;
+    // A page that leaves for the back/forward cache must not hold a socket open: engines that
+    // use the remote stop, and the reader's next Run starts them again (4001 `hidden`).
+    if (this.#remote && typeof addEventListener === "function")
+      addEventListener("pagehide", () => {
+        for (const language of this.#languages.values())
+          void language.then((l) => {
+            if (l.engine.remoteWorkers.length > 0) l.engine.close();
+          });
+      });
   }
 
   /** The origins this registry's engines may reach: the page's list, none for foreign code. */
@@ -186,6 +208,8 @@ export class Registry {
     const { blobs } = entry.index;
     const root = new URL(".", entry.root);
     let engine: Engine | undefined;
+    let remoteAllowed = false;
+    const remote = this.#remote;
     let client: Promise<LSPClient> | undefined;
     let connection: Promise<LspConnection> | undefined;
     const made = (): Engine => {
@@ -202,6 +226,30 @@ export class Registry {
               ? openFrame(source.url, { policy, network })
               : openInlineFrame(source.srcdoc, { policy, network });
           },
+          ...(remote
+            ? {
+                remote: {
+                  name: remote.name,
+                  host: remote.host,
+                  prefer: remote.prefer,
+                  allowed: () => sandboxSettings().consent === "site" || remoteAllowed,
+                  launcher: () => {
+                    // The remote holds a build, named by the hash of the manifest the page read.
+                    if (entry.build === undefined)
+                      throw new PlaygroundError(
+                        "remote-unavailable",
+                        `the build of ${manifest.name} is unknown, so no remote can be asked for it: this page has no crypto.subtle (use https) and index.json pins no hash`,
+                      );
+                    return remoteLauncher(remote, {
+                      package: { id: manifest.id, build: entry.build },
+                      startMs: (worker) =>
+                        manifest.workers.find((w) => w.id === worker)?.remote?.startMs,
+                      onQueued: (place) => made().noteQueued(place),
+                    });
+                  },
+                },
+              }
+            : {}),
         });
         // A stopped engine's client goes with its connection: the next activation makes a new one.
         e.onState((state) => {
@@ -219,6 +267,9 @@ export class Registry {
       ...entry,
       get engine(): Engine {
         return made();
+      },
+      allowRemote: () => {
+        remoteAllowed = true;
       },
       client: (options) => {
         client ??= made()
@@ -258,15 +309,20 @@ export class Registry {
 const registries = new Map<string, Registry>();
 
 /**
- * The page's registry for `base` (default: `defaultBase()`) and `scope`
- * (default none): one per pair, shared. Playgrounds share an engine only
- * within a scope (D63).
+ * The page's registry for `base` (default: `defaultBase()`), `scope`
+ * (default none) and `remote` (default none): one per triple, shared.
+ * Playgrounds share an engine only within a scope (D63) and a remote (D93).
  */
-export function registry(base: string | URL = defaultBase(), scope = ""): Registry {
-  const key = `${String(base)}\u0000${scope}`;
+export function registry(
+  base: string | URL = defaultBase(),
+  scope = "",
+  remote?: RemoteSettings,
+): Registry {
+  // A remote is part of the key: playgrounds that send code to different places share no engine.
+  const key = `${String(base)}\u0000${scope}\u0000${remote?.name ?? ""}`;
   let r = registries.get(key);
   if (!r) {
-    r = new Registry(base, { catalog: catalog(base) });
+    r = new Registry(base, { catalog: catalog(base), ...(remote ? { remote } : {}) });
     registries.set(key, r);
   }
   return r;
