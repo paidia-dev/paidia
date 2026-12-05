@@ -71,7 +71,14 @@ test("a server's Markdown is reduced to formatting and safe links", async ({ pag
     "<p>a <em>b</em> <code>c</code></p>",
   );
   expect(await clean('<a href="https://example.org/" onclick="x()">l</a>')).toBe(
-    '<a href="https://example.org/" rel="noopener noreferrer" target="_blank">l</a>',
+    '<a href="https://example.org/" rel="noopener noreferrer" target="_blank">l</a> (example.org)',
+  );
+  // A link shows where it goes; one that could carry a long query or fragment is its text only (D115).
+  expect(await clean(`<a href="https://example.org/?${"q".repeat(80)}">l</a>`)).toBe(
+    "<span>l</span>",
+  );
+  expect(await clean('<a href="#top">l</a>')).toBe(
+    '<a href="#top" rel="noopener noreferrer" target="_blank">l</a>',
   );
   for (const href of [
     "javascript:x()",

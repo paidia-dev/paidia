@@ -119,7 +119,7 @@ for (const [mode, site] of Object.entries(SITES)) {
       expect(sources.filter((s) => s?.includes("/frame/network/"))).toHaveLength(1);
     });
 
-    test("a package's own renderer does not run; HTML still draws in its frame", async ({
+    test("a package's own renderer draws where the site says so, in a frame of its own", async ({
       page,
     }) => {
       await page.goto(`${site}/network.html`);
@@ -127,18 +127,18 @@ for (const [mode, site] of Object.entries(SITES)) {
       await rich.locator(".pg-run").click();
       await expect(rich.locator(".pg-output")).toContainText("echo");
       await rich.locator(".pg-tab", { hasText: "Rich" }).click();
-      // The HTML renderer is the framework's own; the package's kind shows its text instead.
-      await expect(rich.locator("iframe.pg-render-frame")).toHaveCount(1);
-      await expect(rich.locator(".pg-item-unknown")).toContainText("needs a renderer");
+      // The build says `renderers: "package"` and the page configures the same (D109 row 12).
+      await expect(rich.locator("iframe.pg-render-frame")).toHaveCount(2);
+      await expect(rich.locator(".pg-item-unknown")).toHaveCount(0);
     });
 
     test("the build's documents carry the list, the default's carry none", async () => {
       const index = (await (await fetch(`${site}/index.json`)).json()) as {
         frames: Record<string, string>;
-        sandbox: { network: string[]; renderers: string; frames: Record<string, string> };
+        sandbox: { network: string[]; renderers?: string; frames: Record<string, string> };
       };
       expect(index.sandbox.network).toEqual([...NETWORK].sort());
-      expect(index.sandbox.renderers).toBe("built-in");
+      expect(index.sandbox.renderers).toBe("package");
       for (const kind of ["wasm", "eval", "plain"]) {
         const own = await fetch(`${site}/${index.sandbox.frames[kind]}`);
         const plain = await fetch(`${site}/${index.frames[kind]}`);

@@ -144,7 +144,7 @@ test("a check-only language activates instead of running", async ({ page }) => {
   await expect(third.locator(".cm-lintRange-warning")).toHaveCount(1);
 });
 
-test("draws HTML and a package's own kind in renderer frames, where scripts stay put", async ({
+test("draws HTML in a renderer frame, where scripts stay put; a package's own kind needs the site's say (D109)", async ({
   page,
 }) => {
   await page.goto(`${FULL}/element.html`);
@@ -153,14 +153,12 @@ test("draws HTML and a package's own kind in renderer frames, where scripts stay
   await expect(second.locator(".pg-output")).toContainText("echo");
   await second.locator(".pg-tab", { hasText: "Rich" }).click();
   const frames = second.locator("iframe.pg-render-frame");
-  await expect(frames).toHaveCount(2);
+  await expect(frames).toHaveCount(1);
+  await expect(second.locator(".pg-item-unknown")).toContainText("needs a renderer");
   await expect(frames.nth(0)).toHaveAttribute("sandbox", "allow-scripts");
   await expect(
     page.frameLocator("#second iframe.pg-render-frame >> nth=0").locator("b"),
   ).toHaveText("bold");
-  await expect(
-    page.frameLocator("#second iframe.pg-render-frame >> nth=1").locator(".shout"),
-  ).toHaveText('ECHO "TWO"!');
   const ran = await page
     .frameLocator("#second iframe.pg-render-frame >> nth=0")
     .locator("body")
