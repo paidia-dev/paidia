@@ -21,7 +21,6 @@ export {
   configure,
   defaultBase,
   type FramesOption,
-  type LspMode,
   type RemoteConfig,
   type Sandbox,
   type SandboxOptions,
@@ -40,12 +39,11 @@ export {
   type QueryLink,
   type QueryMethod,
   type QueryNotification,
-  type Transport,
 } from "./connection.ts";
 export { diagnoseSandbox } from "./diagnose.ts";
 export type { EngineState, RunLimits } from "./engine.ts";
 export { htmlOf, toNodes } from "./html.ts";
-export { HOST_FEATURES_NAMED, withLocale } from "./negotiation.ts";
+export { HOST_FEATURES_NAMED } from "./negotiation.ts";
 export { type Drawing, drawInFrame } from "./render-host.ts";
 export { RpcError } from "./rpc.ts";
 export { PlaygroundError } from "../protocol/error.ts";

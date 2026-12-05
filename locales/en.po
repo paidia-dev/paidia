@@ -355,21 +355,6 @@ msgstr "Selection deleted"
 msgid "phraseClose"
 msgstr "close"
 
-#. The editor's own phrase: the label of the field for a symbol's new name (rename).
-#, max-length:24
-msgid "phraseNewName"
-msgstr "New name"
-
-#. The editor's own phrase: the button that renames a symbol.
-#, max-length:16
-msgid "phraseRename"
-msgstr "rename"
-
-#. The editor's own phrase: the name of the list of places that use a symbol.
-#, max-length:30
-msgid "phraseReferenceList"
-msgstr "Reference list"
-
 #. A size in bytes: {n} is a number.
 #, max-length:40, placeholders:"{n}", python-brace-format
 msgid "sizeB"

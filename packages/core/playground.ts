@@ -26,7 +26,6 @@
  * that never shows one never loads it). A `Launcher` (./sandbox.ts) is the one
  * place workers start.
  */
-import type { LSPClient } from "@codemirror/lsp-client";
 import {
   applyItems,
   checkItem,
@@ -34,14 +33,17 @@ import {
   composeChain,
   type Diagnostic as ProtocolDiagnostic,
   documentHash,
+  isLocaleTag,
   type Item,
   type ItemsDetail,
+  KINDS,
   type Manifest,
   type OutputDecl,
   type OutputSnapshot,
   type OutputStatus,
   PlaygroundError,
   type Position,
+  PROTOCOL_VERSION,
   type Probe,
   type ProduceParams,
   type Range,
@@ -66,12 +68,11 @@ import {
   toCodeRange as toCode,
   toDocumentRange,
 } from "./code-range.ts";
-import type { Editor, EditorFeature, Keymap } from "./editor.ts";
+import type { EditorAdapter, EditorFactory, EditorFeature, Keymap } from "./editor.ts";
 import type { LspConnection, LspSession } from "./lsp-session.ts";
-import { type Capabilities, capabilitiesOf, NO_CAPABILITIES } from "./queries/capabilities.ts";
+import { type Capabilities, NO_CAPABILITIES } from "./queries/capabilities.ts";
 import { codeChanges } from "./queries/edits.ts";
 import { render } from "./queries/markup.ts";
-import { flush as flushClient } from "./flush.ts";
 import { highlighterOf, type Token } from "./highlight.ts";
 import {
   type By,
@@ -79,7 +80,7 @@ import {
   catalog,
   type Connection,
   type EngineState,
-  type LspMode,
+  HOST_FEATURES_NAMED,
   open,
   type RunLimits,
   settings,
@@ -108,6 +109,9 @@ export type {
   Use,
 };
 export { PlaygroundError };
+
+/** How much editor a playground has (D114). */
+export type EditorRung = "none" | "basic" | "full";
 
 /** `live`: which `change` and `demand` outputs stay current (protocol §5.1). */
 export type Live = "shown" | "all" | "none" | readonly string[];
@@ -383,13 +387,15 @@ export interface PlaygroundOptions {
   storageKey?: string;
   /** What starts the engine besides Run (D61). */
   start?: "run" | "edit" | "focus";
+  /** The reader cannot edit. Live: the editor keeps its selection, scroll and history. */
   readOnly?: boolean;
   /**
-   * Which language-server client this playground uses (D85): `client`, the
-   * editor's library client, or `session`, the model's own (queries then work
-   * with no editor). Default: what `configure({ lsp })` set, else `client`.
+   * How much editor the playground has (D114): `none` keeps the page's code as it is and
+   * downloads no editor (read-only is implied), `basic` is CodeMirror alone, `full` (the
+   * default) adds the language server's session and what it draws. Live (`update()`): raising
+   * the rung loads its chunk then, lowering it keeps the text.
    */
-  lsp?: LspMode;
+  editor?: EditorRung;
   keymap?: Keymap;
   label?: string;
   disable?: readonly EditorFeature[];
@@ -482,7 +488,7 @@ export interface Playground extends EventTarget {
    * gives no version.
    */
   diagnosticsSettled(): Promise<readonly Diagnostic[]>;
-  /** The queries below need `lsp: "session"` and a server that answers; without, they give nothing (null, `[]`, `false`, 0). */
+  /** The queries below need the `full` editor rung and a server that answers; without, they give nothing (null, `[]`, `false`, 0). */
   complete(at: number | Position): Promise<CompletionItem[]>;
   signatureHelp(at: number | Position): Promise<SignatureHelp | null>;
   definition(at: number | Position): Promise<CodeLocation[]>;
@@ -514,7 +520,7 @@ export interface Playground extends EventTarget {
   /** The package's examples. */
   examples(): Promise<{ name: string; code: string }[]>;
   /** The editor goes into `host` (its shadow root); `defer` only says where, and it loads when first needed. */
-  attach(host: HTMLElement, options?: { defer?: boolean }): Promise<void>;
+  attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory }): Promise<void>;
   detach(): void;
   focus(options?: FocusOptions & { at?: "start" | "end" }): void;
   flush(): Promise<void>;
@@ -526,7 +532,7 @@ export interface Playground extends EventTarget {
   setKeymap(keymap: Keymap): void;
   /** Switches to the program kept under `key`; where none is, to `fallback`, which is saved only once the reader edits it. */
   openKey(key: string, fallback: string): Promise<void>;
-  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `disable`, `keymap`, `live`, `storage`. */
+  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `storage`. */
   update(
     changes: Partial<
       Pick<
@@ -538,6 +544,7 @@ export interface Playground extends EventTarget {
         | "storageKey"
         | "runTimeout"
         | "readOnly"
+        | "editor"
         | "disable"
         | "keymap"
         | "live"
@@ -694,22 +701,23 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #hovered: CodeRange | undefined;
   // The editor.
   #host: HTMLElement | undefined;
-  #editor: Editor | undefined;
+  #editor: EditorAdapter | undefined;
+  /** The site's own editor (`attach(host, { editor })`), else the built-in CodeMirror one. */
+  #adapter: EditorFactory | undefined;
   #editorMaking: Promise<void> | undefined;
   #offDiagnostics: (() => void) | undefined;
   #focusQueued: (FocusOptions & { at?: "start" | "end" }) | undefined;
   #nextBy: "host" | undefined;
   // The language server.
-  #mode: LspMode;
   /** Whether the language server's worker is wanted (D113): once it is, always. */
   #serverWanted = false;
+  /** `activate()` was called: the model's queries need the server. */
+  #activated = false;
   #session: LspSession | undefined;
   #sessionFor: Promise<LspConnection> | undefined;
   #offSession: (() => void) | undefined;
-  #client: LSPClient | undefined;
-  #clientFor: Promise<LSPClient> | undefined;
   #serverState: "off" | "starting" | "ready" | "failed" = "off";
-  /** The headless document (no editor): its version, and the text the server last heard. */
+  /** The document with no session (below the `full` rung): its version, and the text the worker last heard. */
   #headless: { version: number; text: string } | undefined;
   // Timers.
   #changeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -726,7 +734,6 @@ export class PlaygroundModel extends EventTarget implements Playground {
     super();
     this.#options = options;
     const set = settings();
-    this.#mode = options.lsp ?? set.lsp;
     // The remote is the site's: a name of its `configure({ remotes })`, never a URL (D93).
     const remote = options.remote;
     if (remote !== undefined && remote !== "off" && !set.remotes.includes(remote))
@@ -788,8 +795,10 @@ export class PlaygroundModel extends EventTarget implements Playground {
   /**
    * Changes what a page may change on a live playground: where edits are kept
    * (a new `storageKey` loads that key's program at once), `share`, `start`,
-   * `label`, `runTimeout`, `readOnly`, `disable`, `keymap`, `live`. The editor is
-   * made again for the ones it was made with.
+   * `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`. `readOnly`
+   * and `editor` change the editor in place (D114: the selection, scroll and history stay;
+   * a higher rung loads its chunk now, a lower one keeps the text); the editor is made
+   * again for `label` and `disable`.
    */
   update(
     changes: Partial<
@@ -802,6 +811,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
         | "storageKey"
         | "runTimeout"
         | "readOnly"
+        | "editor"
         | "disable"
         | "keymap"
         | "live"
@@ -809,7 +819,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     >,
   ): void {
     const options = this.#options as unknown as Record<string, unknown>;
-    const editorOnes = ["label", "readOnly", "disable"];
+    const editorOnes = ["label", "disable"];
     let rebuild = false;
     for (const [key, value] of Object.entries(changes)) {
       if (value === undefined) delete options[key];
@@ -818,6 +828,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
     }
     if ("live" in changes) this.live = changes.live ?? "shown";
     if ("keymap" in changes) void this.#editor?.setKeymap(changes.keymap ?? "default");
+    if ("readOnly" in changes || "editor" in changes) this.#editor?.setReadOnly(this.#readOnly());
+    if ("editor" in changes) this.#rungChanged();
     if ("storage" in changes) {
       this.#storage = storageOf(changes.storage);
       this.#pageListeners?.();
@@ -908,12 +920,9 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   /** The engine's connection is gone: a new activation makes a new one. */
   #dropConnection(): void {
-    this.#client = undefined;
-    this.#clientFor = undefined;
     this.#headless = undefined;
     this.#closeSession();
-    this.#editor?.setLanguageServer(null);
-    this.#editor?.setSession(null);
+    this.#editor?.setServer(null);
   }
 
   #engineChanged(conn: Connection, s: EngineState): void {
@@ -972,7 +981,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #computeState(): PlaygroundState {
     const l = this.#conn;
     const engine = l?.state;
-    const hasServer = l ? l.manifest.workers.some((w) => w.serves.includes("lsp")) : true;
+    const hasServer = l ? this.#hasServer(l) : true;
     const kind = engine?.kind ?? "idle";
     const server: PlaygroundState["server"] = !l
       ? "off"
@@ -1333,7 +1342,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
         this.#refresh();
       }, USES_QUIET_MS);
     this.#scheduleLive();
-    void this.#syncHeadless();
+    void this.#syncHeadless().catch(() => {});
     this.#refresh();
   }
 
@@ -1380,7 +1389,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #documentChanged(silent: boolean): void {
     if (!silent) return;
     this.#touched();
-    void this.#syncHeadless();
+    void this.#syncHeadless().catch(() => {});
   }
 
   applyChanges(changes: readonly TextChange[], options: { as?: "host" | "reader" } = {}): void {
@@ -1788,14 +1797,15 @@ export class PlaygroundModel extends EventTarget implements Playground {
   }
 
   /**
-   * Whether the language server's worker is wanted (D113): a session (`lsp: "session"`, whose
-   * queries need it) or an attached element (its editor does). A model with neither runs on the
-   * `outputs` worker alone, and its client has `initialize` and the document to carry; once the
-   * server is wanted it stays so.
+   * Whether the language server's worker is wanted (D113, D114): at the `full` rung, once an
+   * attached element or an editor wants it, or `activate()` was called (the model's queries
+   * need it); from then on always. A model with none of these runs on the `outputs` worker
+   * alone, and the host's `initialize` and the document go to it (`#initialized`, `#syncHeadless`).
    */
   #wantsServer(): boolean {
     this.#serverWanted ||=
-      this.#mode === "session" || this.#host !== undefined || this.#editor !== undefined;
+      this.#rung() === "full" &&
+      (this.#activated || this.#host !== undefined || this.#editor !== undefined);
     return this.#serverWanted;
   }
 
@@ -1804,51 +1814,19 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return this.#wantsServer() ? ["outputs", "lsp"] : ["outputs"];
   }
 
-  /** The server connection for the editor, or for the headless document. */
-  async #connect(l: Connection): Promise<void> {
-    if (this.#mode === "session") return this.#connectSession(l);
-    if (this.#client) return;
-    if (!this.#clientFor) {
-      this.#serverState = "starting";
-      this.#refresh();
-      this.#clientFor = this.#libraryClient(l);
-    }
-    const pending = this.#clientFor;
-    try {
-      const client = await pending;
-      if (pending !== this.#clientFor || this.#disposed) return;
-      this.#client = client;
-      this.#serverState = "ready";
-      this.#attachServer();
-      await this.#syncHeadless();
-    } catch (error) {
-      if (pending !== this.#clientFor) return;
-      this.#clientFor = undefined;
-      this.#serverState = "failed";
-      this.#engineError ??= asError(error);
-    }
-    this.#refresh();
+  /** The `full` rung (D114): the editor has the language server, and so does a model without one. */
+  #rung(): EditorRung {
+    return this.#options.editor ?? "full";
   }
 
-  /**
-   * The editor library's client (until D114): one per engine, shared by its playgrounds, made
-   * once the engine is active. Its queries go through the kernel's transport; each document's
-   * sync through its own playground's connection.
-   */
-  async #libraryClient(l: Connection): Promise<LSPClient> {
-    const why = this.#why("auto");
-    const locale = this.#options.locale;
-    // Without an editor the client has only `initialize` and the document to carry, and the
-    // outputs worker takes them; the language server's worker starts when an editor is wanted (D113).
-    const roles: Role[] = this.#wantsServer() ? ["lsp"] : ["outputs"];
-    await l.start("lsp", why, { roles });
-    return l.shared(roles[0] === "lsp" ? "lsp-client" : "outputs-client", async () => {
-      // Loaded on activation: the client and its Markdown renderer are not needed before (O11).
-      const { languageClient } = await import("./lsp.ts");
-      const client = languageClient(l.transport(why), locale ? { locale } : {});
-      await client.initializing;
-      return client;
-    });
+  /** Whether this playground has a language server: the `full` rung, and a worker that serves `lsp`. */
+  #hasServer(l: Connection): boolean {
+    return this.#rung() === "full" && l.manifest.workers.some((w) => w.serves.includes("lsp"));
+  }
+
+  /** The server connection for the editor, or for the headless document. */
+  async #connect(l: Connection): Promise<void> {
+    if (this.#hasServer(l) && this.#wantsServer()) await this.#connectSession(l);
   }
 
   /** The language-server session's connection (D85): one per engine, shared by its playgrounds. */
@@ -1867,8 +1845,15 @@ export class PlaygroundModel extends EventTarget implements Playground {
         }),
       (connection) => void connection.then((c) => c.close()).catch(() => {}),
     );
+    // The server is initialized, for what asks next (`#initialized`).
+    const initialized = started.then(() => undefined);
+    initialized.catch(() => {});
+    l.shared("lsp-initialized", () => initialized);
     // A connection that failed to start is tried again by the next ask.
-    started.catch(() => l.unshare("lsp-session", started));
+    started.catch(() => {
+      l.unshare("lsp-session", started);
+      l.unshare("lsp-initialized", initialized);
+    });
     return started;
   }
 
@@ -1886,6 +1871,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       // Two callers wait on the same connection: the first to resume opens the document.
       if (pending !== this.#sessionFor || this.#disposed || this.#session) return;
       const why = this.#why("auto");
+      this.#closeHeadless();
       const session = connection.open(
         this.#uri,
         l.manifest.languageId ?? l.manifest.id,
@@ -1896,7 +1882,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       session.applier = (edits) => this.#applyServerEdits(edits);
       this.#offSession = session.onDiagnostics(() => this.#sessionDiagnostics());
       this.#serverState = "ready";
-      this.#attachServer();
+      void this.#attachServer();
       this.#sessionDiagnostics();
     } catch (error) {
       if (pending !== this.#sessionFor) return;
@@ -1942,31 +1928,65 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return this.#conn?.uri ?? `playground:///${this.#id}/main`;
   }
 
-  /** Plugs the editor into the client. */
-  #attachServer(): void {
-    if (this.#mode === "session") {
-      if (this.#editor && this.#session) this.#editor.setSession(this.#session);
-      return;
-    }
-    const l = this.#conn;
+  /** Plugs the editor into the session: the `full` rung's chunk, loaded now. */
+  async #attachServer(): Promise<void> {
     const editor = this.#editor;
-    if (!l || !editor || !this.#client) return;
-    this.#closeHeadless();
-    editor.setLanguageServer(
-      this.#client.plugin(this.#uri, l.manifest.languageId ?? l.manifest.id),
-    );
+    const session = this.#session;
+    if (!editor || !session || this.#rung() !== "full") return;
+    const { sessionExtensions } = await import("./editor-lsp.ts");
+    if (this.#editor !== editor || this.#session !== session || this.#rung() !== "full") return;
+    editor.setServer((start, disable) => sessionExtensions(session, start, disable));
   }
 
-  /** Without an editor the model tells the server its document itself. */
+  /**
+   * The server initialized for what runs without a session (below the `full` rung, or a
+   * package with no `lsp` worker): the host's `initialize` and nothing more, once per engine.
+   * The worker reads the document it runs from what the page told it.
+   */
+  #initialized(l: Connection): Promise<void> {
+    const why = this.#why("auto");
+    const locale = this.#options.locale;
+    return l.shared("lsp-initialized", () => {
+      const made = l
+        .lsp(
+          {
+            processId: null,
+            rootUri: null,
+            ...(isLocaleTag(locale) ? { locale } : {}),
+            capabilities: {
+              experimental: {
+                playground: {
+                  version: PROTOCOL_VERSION,
+                  kinds: Object.keys(KINDS),
+                  features: [...HOST_FEATURES_NAMED],
+                },
+              },
+            },
+          },
+          why,
+          { roles: this.#roles() },
+        )
+        .then(({ link }) => link.close());
+      made.catch(() => l.unshare("lsp-initialized", made));
+      return made;
+    });
+  }
+
+  /**
+   * Tells the server the document before a run. With a session the editor tells it its text
+   * itself, and without an editor the model does; with none the model opens the document
+   * and changes it, as the session would.
+   */
   async #syncHeadless(): Promise<void> {
-    if (this.#mode === "session") {
-      // The editor tells the session its text itself; without one the model does.
-      this.#session?.update(this.#document().text);
-      this.#session?.flush();
+    if (this.#session) {
+      this.#session.update(this.#document().text);
+      this.#session.flush();
       return;
     }
     const l = this.#conn;
-    if (!l || this.#editor || !this.#client || l.state.kind !== "ready") return;
+    if (!l) return;
+    if (l.state.kind !== "ready") return;
+    await this.#initialized(l);
     const text = this.#document().text;
     const why = this.#why("auto");
     if (!this.#headless) {
@@ -2039,6 +2059,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
   }
 
   async activate(): Promise<void> {
+    this.#activated = true;
     const controller = new AbortController();
     const l = await this.#engineReady(START_STEP_MS, controller.signal, "lsp", "host").catch(
       (e) => {
@@ -2047,7 +2068,6 @@ export class PlaygroundModel extends EventTarget implements Playground {
     );
     await this.#needEditor().catch(() => undefined);
     await this.#connect(l);
-    if (this.#clientFor) await this.#clientFor.catch(() => {});
     if (this.#sessionFor) await this.#sessionFor.catch(() => {});
   }
 
@@ -2242,8 +2262,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       }
       await this.#editorMaking?.catch(() => {});
       await this.#connect(conn);
-      if (this.#mode === "client" && this.#client && this.#editor) await flushClient(this.#client);
-      else await this.#syncHeadless();
+      await this.#syncHeadless();
       if (controller.signal.aborted)
         throw controller.signal.reason ?? new DOMException("", "AbortError");
       const limits: RunLimits = {
@@ -2433,22 +2452,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       if (text === "") return null;
       return { text, html, ...(answer.range ? { range: toCode(answer.range, layout) } : {}) };
     }
-    const editor = this.#editor;
-    if (!editor || this.#state.server !== "ready") return null;
-    const layout = this.#layout;
-    const range = resolveRange(
-      typeof at === "number"
-        ? { from: at, to: at, ...(options.part ? { part: options.part } : {}) }
-        : { start: at, end: at, ...(options.part ? { part: options.part } : {}) },
-      layout,
-    );
-    const answer = await editor.hover(toDocumentRange(range, layout).start).catch(() => null);
-    if (!answer) return null;
-    return {
-      text: answer.text,
-      html: answer.html,
-      ...(answer.range ? { range: toCode(answer.range, this.#layout) } : {}),
-    };
+    return null;
   }
 
   async inlayHints(range?: RangeInput): Promise<InlayHint[]> {
@@ -2463,26 +2467,12 @@ export class PlaygroundModel extends EventTarget implements Playground {
           position: { line: h.position.line - first, character: h.position.character },
         }));
     }
-    const editor = this.#editor;
-    if (!editor || this.#state.server !== "ready") return [];
-    const layout = this.#layout;
-    const doc = range ? this.#toDocRange(range) : undefined;
-    const first = firstLineOf(layout);
-    const hints = await editor.inlayHints(doc).catch(() => []);
-    return hints
-      .filter((h) => h.position.line >= first)
-      .map((h) => ({
-        ...h,
-        position: { line: h.position.line - first, character: h.position.character },
-      }));
+    return [];
   }
 
   get capabilities(): Capabilities {
     if (this.#state.server !== "ready") return NO_CAPABILITIES;
-    if (this.#session) return this.#session.capabilities;
-    // The library client answers hover and inlay hints only.
-    const server = capabilitiesOf(this.#client?.serverCapabilities);
-    return { ...NO_CAPABILITIES, hover: server.hover, inlayHints: server.inlayHints };
+    return this.#session ? this.#session.capabilities : NO_CAPABILITIES;
   }
 
   /** The session, with the server's answer to a query ready for it: none unless the model uses one and the server is up. */
@@ -2641,8 +2631,9 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return true;
   }
 
+  /** Read-only, or with no editor to type in (the `none` rung implies it, D114). */
   #readOnly(): boolean {
-    return this.#options.readOnly ?? false;
+    return (this.#options.readOnly ?? false) || this.#options.editor === "none";
   }
 
   async format(options: { range?: RangeInput } = {}): Promise<boolean> {
@@ -2734,18 +2725,16 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   // ---- the editor
 
-  attach(host: HTMLElement, options: { defer?: boolean } = {}): Promise<void> {
+  attach(
+    host: HTMLElement,
+    options: { defer?: boolean; editor?: EditorFactory } = {},
+  ): Promise<void> {
+    if (options.editor) this.#adapter = options.editor;
     if (this.#host !== host) {
       if (this.#editor) this.detach();
-      // A model that ran on the outputs worker alone now has an editor: a client of the
-      // language server's takes over, and the engine starts that worker (D113).
-      if (!this.#wantsServer() && this.#client) {
-        this.#closeHeadless();
-        this.#dropConnection();
-      }
       this.#host = host;
     }
-    if (options.defer) return Promise.resolve();
+    if (options.defer || this.#rung() === "none") return Promise.resolve();
     const mode = this.load;
     if (mode === "eager" || this.#editor) return this.#needEditor().then(() => undefined);
     this.#whenWanted(host, mode);
@@ -2790,6 +2779,49 @@ export class PlaygroundModel extends EventTarget implements Playground {
     } else make();
   }
 
+  /** The editor's rung changed (D114): make, raise, lower or drop the editor, keeping the text. */
+  #rungChanged(): void {
+    const rung = this.#rung();
+    if (rung === "none") {
+      this.#stopWaiting?.();
+      this.#stopWaiting = undefined;
+      this.#dropEditor();
+    } else if (!this.#editor && this.#host) void this.#needEditor().catch(() => {});
+    if (rung === "full") {
+      const conn = this.#conn;
+      if (this.#session) void this.#attachServer();
+      else if (conn?.state.kind === "ready") void this.#connect(conn);
+    } else {
+      this.#editor?.setServer(null);
+      this.#dropServer();
+    }
+    this.#refresh();
+  }
+
+  /** Below the `full` rung nothing keeps a session, and the diagnostics it gave are gone. */
+  #dropServer(): void {
+    // The server is told the document is closed; the next run opens it as the page's own.
+    this.#session?.close();
+    this.#closeSession();
+    this.#serverState = "off";
+    if (this.#diagnostics.length > 0) {
+      this.#diagnostics = [];
+      this.#fire("playground-diagnostics", { diagnostics: [] });
+    }
+  }
+
+  /** The editor goes, its text stays: the page's own code shows again (`editor="none"`). */
+  #dropEditor(): void {
+    const editor = this.#editor;
+    if (!editor) return;
+    this.#offDiagnostics?.();
+    this.#offDiagnostics = undefined;
+    this.#code = editor.text();
+    this.#editor = undefined;
+    this.#editorMaking = undefined;
+    editor.destroy();
+  }
+
   detach(): void {
     this.#stopWaiting?.();
     this.#stopWaiting = undefined;
@@ -2801,14 +2833,16 @@ export class PlaygroundModel extends EventTarget implements Playground {
     this.#editorMaking = undefined;
     editor?.destroy();
     this.#host = undefined;
-    if (this.#client || this.#session) void this.#syncHeadless();
+    if (this.#session || this.#headless) void this.#syncHeadless().catch(() => {});
     this.#sessionDiagnostics();
     this.#refresh();
   }
 
-  async #needEditor(): Promise<Editor> {
+  async #needEditor(): Promise<EditorAdapter> {
     if (this.#editor) return this.#editor;
     const host = this.#host;
+    if (this.#rung() === "none")
+      throw new PlaygroundError("cancelled", 'no editor: this playground has editor="none"');
     if (!host)
       throw new PlaygroundError("cancelled", "no editor: nothing was attached to show one");
     this.#editorMaking ??= this.#makeEditor(host);
@@ -2818,15 +2852,18 @@ export class PlaygroundModel extends EventTarget implements Playground {
   }
 
   async #makeEditor(host: HTMLElement): Promise<void> {
-    const [{ createEditor }] = await Promise.all([
-      import("./editor.ts"),
+    const [createEditor] = await Promise.all([
+      this.#adapter ?? import("./editor.ts").then((m) => m.createEditor),
       this.#ready,
       this.#loaded,
     ]).catch((e) => {
       this.#editorMaking = undefined;
       throw asError(e);
     });
-    if (this.#disposed || this.#host !== host) return;
+    if (this.#disposed || this.#host !== host || this.#rung() === "none") {
+      this.#editorMaking = undefined;
+      return;
+    }
     const conn = this.#conn as Connection;
     const l = conn.package;
     const options = this.#options;
@@ -2840,7 +2877,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       reserve: this.#declared.length > 0,
       highlighter: highlighterOf(l),
       language: l.grammar,
-      readOnly: options.readOnly ?? false,
+      readOnly: this.#readOnly(),
       ...(options.keymap ? { keymap: options.keymap } : {}),
       label: options.label ?? `${l.manifest.name} code`,
       ...(l.manifest.editor?.indentUnit ? { indent: l.manifest.editor.indentUnit } : {}),
@@ -2889,7 +2926,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       editor.focus(this.#focusQueued.at);
       this.#focusQueued = undefined;
     }
-    if (this.#client || this.#session) this.#attachServer();
+    if (this.#session) void this.#attachServer();
     else if (conn.state.kind === "ready") void this.#connect(conn);
     this.#refresh();
   }
@@ -2910,7 +2947,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
   }
 
   /** The editor, once made (for a host that wants CodeMirror's own view). */
-  get editor(): Editor | undefined {
+  get editor(): EditorAdapter | undefined {
     return this.#editor;
   }
 

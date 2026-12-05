@@ -162,7 +162,7 @@ export function toNodes(markup: string): DocumentFragment {
   return fragment;
 }
 
-/** The nodes as HTML: for an API that hands out a string (`Hover.html`) and the library client (until D114). */
+/** The nodes as HTML: for an API that hands out a string (`Hover.html`). */
 export function htmlOf(nodes: DocumentFragment): string {
   const box = inertDocument().createElement("div");
   box.append(nodes.cloneNode(true));

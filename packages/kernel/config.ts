@@ -62,8 +62,6 @@ let indexIntegrity: string | undefined;
 export function configure(given: {
   base?: string | URL;
   messages?: Record<string, Omit<Catalogue, "$lang">>;
-  /** Which language-server client new playgrounds use (D85): `client` (default) or the model's `session`. */
-  lsp?: LspMode;
   /** The sandbox's settings (D105, D109): `network`, `renderers` and `consent`; `autorun` is planned. */
   sandbox?: SandboxOptions;
   /**
@@ -124,21 +122,11 @@ export function configure(given: {
     sandbox = Object.freeze({ ...next, network: Object.freeze(next.network) });
   if (nextSources !== undefined) sources = nextSources;
   configured = nextBase;
-  if (options.lsp !== undefined) lspMode = options.lsp;
   if (options.frames !== undefined) framesMode = options.frames;
   if (options.frameDocument !== undefined) frameDocument = options.frameDocument;
   if (options.integrity !== undefined) indexIntegrity = options.integrity;
   for (const [$lang, texts] of Object.entries(options.messages ?? {}))
     catalogues.push(Object.freeze({ ...texts, $lang }));
-}
-
-/** The language-server client a playground uses: the editor's library client, or the model's session (D85). */
-export type LspMode = "client" | "session";
-let lspMode: LspMode = "client";
-
-/** The mode `configure({ lsp })` set, `client` by default. Only `configure` sets it (D105). */
-export function defaultLsp(): LspMode {
-  return lspMode;
 }
 
 /**
@@ -439,8 +427,6 @@ export interface Settings {
   /** The default base of its playgrounds. */
   readonly base: string;
   readonly sandbox: Readonly<Sandbox>;
-  /** The language-server client new playgrounds use (D85). */
-  readonly lsp: LspMode;
   /** The names of the site's remotes (D93); what they point at stays in the kernel. */
   readonly remotes: readonly string[];
   /** The message catalogues `configure({ messages })` gave, in order (D81). */
@@ -452,7 +438,6 @@ export function settings(): Settings {
   return Object.freeze({
     base: defaultBase(),
     sandbox,
-    lsp: lspMode,
     remotes: Object.freeze([...remotes.keys()]),
     messages: Object.freeze([...catalogues]),
   });

@@ -82,8 +82,8 @@ The setting holds these keys:
 | `network` | `[]` (default), a list of origins | The origins your own programs may reach. See "Network". |
 | `renderers` | `"default"`, `"built-in"` | `"built-in"`: a package's renderers do not run. See "Renderers". |
 
-`?pg-lsp=session` in the page's URL no longer chooses the language-server client: call
-`configure({ lsp: "session" })`.
+No setting is read from the page's URL: `?pg-lsp=session` once chose a language-server client, and
+there is one client now (D114).
 
 ## Network
 

@@ -11,6 +11,7 @@ import { cellsOf } from "../core/cells.ts";
 import { createTranslator, type MessageOverrides, resolveLanguage } from "../core/i18n.ts";
 import {
   createPlayground,
+  type EditorRung,
   type Live,
   type Playground as Model,
   type PlaygroundOptions,
@@ -48,6 +49,11 @@ function tabsOf(value: string | null): "all" | "none" | string[] {
     return "all";
   if (list.length === 1 && list[0] === "none") return "none";
   return list;
+}
+
+/** The `editor` attribute: the rungs of D114; anything else is the default, `full`. */
+function rungOf(value: string | null): EditorRung {
+  return value === "none" || value === "basic" ? value : "full";
 }
 
 function liveOf(value: string | null): Live {
@@ -155,6 +161,7 @@ class PaidiaPlaygroundImpl implements Implementation {
       ...(key && storage ? { storageKey: key } : {}),
       ...(start === "edit" || start === "focus" || start === "run" ? { start } : {}),
       ...(host.hasAttribute("readonly") ? { readOnly: true } : {}),
+      ...(this.#attr("editor") ? { editor: rungOf(this.#attr("editor") ?? null) } : {}),
       ...(this.#attr("keymap") === "vim" ? { keymap: "vim" as Keymap } : {}),
       ...(this.#attr("label") ? { label: this.#attr("label") as string } : {}),
       ...(disable.length > 0 ? { disable } : {}),
@@ -399,6 +406,7 @@ class PaidiaPlaygroundImpl implements Implementation {
     else if (name === "start") model.update({ start: "run" });
     else if (name === "label") model.update(value ? { label: value } : { label: "" });
     else if (name === "readonly") model.update({ readOnly: value !== null });
+    else if (name === "editor") model.update({ editor: rungOf(value) });
     else if (name === "share") model.update(value ? { share: value } : {});
     else if (name === "run-timeout") {
       const ms = Number(value);

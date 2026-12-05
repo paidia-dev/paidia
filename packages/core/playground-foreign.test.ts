@@ -10,14 +10,10 @@ import { createPlayground } from "./playground.ts";
 import { encodeProgram } from "./storage.ts";
 import { type FakeRegistry, fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 
-// The kernel's connection and admission run for real, over the registry each test registers;
-// the editor library's client is a stand-in.
+// The kernel's connection and admission run for real, over the registry each test registers.
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../kernel/registry.ts", () => ({
   registry: (_base: unknown, scope: string) => fakes.get(scope),
-}));
-vi.mock("./lsp.ts", () => ({
-  languageClient: () => ({ plugin: () => [], sync() {}, initializing: Promise.resolve() }),
 }));
 let scopes = 0;
 /** A scope whose registry is `registry`, for `createPlayground`. */
@@ -42,7 +38,24 @@ class FakeEngine {
   /** No worker runs on a remote here (D93). */
   readonly remoteWorkers: string[] = [];
   readonly remote = undefined;
-  readonly channel = { send: () => {}, subscribe: () => {}, unsubscribe: () => {} };
+  /** Answers the host's `initialize`, which a run needs first, and nothing else. */
+  readonly #handlers = new Set<(text: string) => void>();
+  readonly channel = {
+    send: (text: string) => {
+      const message = JSON.parse(text) as { id?: number; method?: string };
+      if (message.method === "initialize" && message.id !== undefined)
+        queueMicrotask(() => {
+          const answer = JSON.stringify({
+            jsonrpc: "2.0",
+            id: message.id,
+            result: { capabilities: {} },
+          });
+          for (const handler of [...this.#handlers]) handler(answer);
+        });
+    },
+    subscribe: (handler: (text: string) => void) => this.#handlers.add(handler),
+    unsubscribe: (handler: (text: string) => void) => this.#handlers.delete(handler),
+  };
   readonly name: string;
   constructor(name: string) {
     this.name = name;

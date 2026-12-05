@@ -27,9 +27,9 @@
  *   editor until the page reloads.
  * - **Outputs.** `produce` and `action` stream items, time out (cancel, wait
  *   250 ms, restart), and fail with `Timeout` when they do. A worker that
- *   announces its steps (`playground/progress`, D57) is timed per step. The editor's
- *   `LSPClient` batches document changes: `await flush(client)` (./lsp.ts)
- *   before `produce`, so the worker has the text the reader sees.
+ *   announces its steps (`playground/progress`, D57) is timed per step. The session
+ *   batches document changes: `session.flush()` before `produce`, so the worker has the
+ *   text the reader sees.
  */
 import {
   blobName,

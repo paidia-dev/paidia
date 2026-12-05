@@ -21,7 +21,7 @@ describe("the editor's phrases", () => {
   });
 
   test("each is a phrase a CodeMirror package asks for", () => {
-    const sources = ["view", "autocomplete", "commands", "lint", "lsp-client"].map((name) =>
+    const sources = ["view", "autocomplete", "commands", "lint"].map((name) =>
       readFileSync(join(root, "node_modules/@codemirror", name, "dist/index.js"), "utf8"),
     );
     for (const phrase of Object.keys(EDITOR_PHRASES))

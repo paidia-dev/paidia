@@ -15,6 +15,7 @@
     live,
     toolbar,
     readonly,
+    editor,
     keymap,
     start,
     label,
@@ -129,6 +130,7 @@
   live={live}
   toolbar={toolbar}
   readonly={readonly ? true : undefined}
+  editor={editor}
   keymap={keymap}
   start={start}
   label={label}

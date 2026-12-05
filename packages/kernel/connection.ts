@@ -17,14 +17,9 @@
  */
 import {
   type ActionParams,
-  ErrorCodes,
-  failure,
-  isNotification,
-  isRequest,
   type Item,
   type Manifest,
   notification,
-  parseMessage,
   PlaygroundError,
   type ProduceParams,
   type ProduceResult,
@@ -122,13 +117,6 @@ export interface QueryLink {
   close(reason?: string): void;
 }
 
-/** The shape `@codemirror/lsp-client` connects to. */
-export interface Transport {
-  send(message: string): void;
-  subscribe(handler: (message: string) => void): void;
-  unsubscribe(handler: (message: string) => void): void;
-}
-
 export interface OpenOptions {
   /** Where the built directory is (default: `settings().base`). */
   base?: string | URL;
@@ -195,8 +183,6 @@ export interface Connection {
     why: Why,
     options?: { timeoutMs?: number; roles?: readonly Role[] },
   ): Promise<{ result: unknown; link: QueryLink }>;
-  /** The editor library's connection to the server (until D114): queries, and its documents' sync through their own connections. */
-  transport(why: Why): Transport;
   produce(
     params: ProduceParams,
     why: Why,
@@ -328,24 +314,11 @@ function connect(
   const offIdle = l.engine.onState((s) => {
     if (s.kind === "idle") startedRoles.clear();
   });
-  /** The last reason given: the library client's sync of this document goes under it. */
-  let lastWhy: Why | undefined;
   const live = () => {
     if (closed) throw new PlaygroundError("cancelled", "the connection is closed");
   };
-  const noted = (why: Why) => {
-    live();
-    lastWhy = why;
-  };
   const send = (message: { method: string; params: unknown }) =>
     l.engine.channel.send(JSON.stringify(notification(message.method, message.params)));
-  /** This document's sync, as it arrives from the library client. */
-  const owned = (text: string) => {
-    if (closed || !lastWhy) return;
-    admission.sync(lastWhy);
-    l.engine.channel.send(text);
-  };
-  l.owners.set(uri, owned);
   /** The engine's query link, shared by its connections until it stops. */
   const queriesLink = () =>
     l.shared(
@@ -363,6 +336,41 @@ function connect(
     index: l.index,
     root: l.root,
   });
+
+  /** Starts the `roles`' workers: a role this connection started and the engine still runs needs no second call; one being started is waited for, not asked for again. */
+  const startRoles = async (roles: readonly Role[]): Promise<void> => {
+    const missing = roles.filter((r) => !(startedRoles.has(r) && l.engine.state.kind === "ready"));
+    const fresh = missing.filter((r) => !starting.has(r));
+    let mine: Promise<void> | undefined;
+    if (fresh.length > 0) {
+      let done = () => {};
+      let fail = (_: unknown) => {};
+      mine = new Promise<void>((resolve, reject) => {
+        done = resolve;
+        fail = reject;
+      });
+      // Marked before the engine is asked: its state may change, and a listener start again, at once.
+      for (const r of fresh) starting.set(r, mine);
+      const settle = () => {
+        for (const r of fresh) starting.delete(r);
+      };
+      l.engine.activate(fresh).then(
+        () => {
+          for (const r of fresh) startedRoles.add(r);
+          settle();
+          done();
+        },
+        (error: unknown) => {
+          settle();
+          fail(error);
+        },
+      );
+    }
+    await Promise.all([
+      ...missing.filter((r) => !fresh.includes(r)).map((r) => starting.get(r)),
+      mine,
+    ]);
+  };
 
   const connection: Connection = {
     manifest: l.manifest,
@@ -396,55 +404,20 @@ function connect(
     suits: (trust) => ownEngine(trust) === foreign,
     onState: (handler) => l.engine.onState(handler),
     admit: (why) => {
-      noted(why);
+      live();
       admission.run(why);
     },
     start: async (role, why, options = {}) => {
-      noted(why);
+      live();
       if (role === "run") admission.run(why);
       else if (role === "action") admission.action(why);
       else admission.lsp(why);
-      const roles = options.roles ?? (role === "lsp" ? ["lsp" as const] : ["outputs" as const]);
-      // A role this connection started and the engine still runs needs no second call; one being
-      // started is waited for, not asked for again.
-      const missing = roles.filter(
-        (r) => !(startedRoles.has(r) && l.engine.state.kind === "ready"),
-      );
-      const fresh = missing.filter((r) => !starting.has(r));
-      let mine: Promise<void> | undefined;
-      if (fresh.length > 0) {
-        let done = () => {};
-        let fail = (_: unknown) => {};
-        mine = new Promise<void>((resolve, reject) => {
-          done = resolve;
-          fail = reject;
-        });
-        // Marked before the engine is asked: its state may change, and a listener start again, at once.
-        for (const r of fresh) starting.set(r, mine);
-        const settle = () => {
-          for (const r of fresh) starting.delete(r);
-        };
-        l.engine.activate(fresh).then(
-          () => {
-            for (const r of fresh) startedRoles.add(r);
-            settle();
-            done();
-          },
-          (error: unknown) => {
-            settle();
-            fail(error);
-          },
-        );
-      }
-      await Promise.all([
-        ...missing.filter((r) => !fresh.includes(r)).map((r) => starting.get(r)),
-        mine,
-      ]);
+      await startRoles(options.roles ?? (role === "lsp" ? ["lsp" as const] : ["outputs" as const]));
     },
     sync: (message, why) => {
       // A closed connection's document is gone with it: a late `didClose` has nowhere to go.
       if (closed) return;
-      noted(why);
+      live();
       if (!SYNC.has(message.method))
         throw new TypeError(`${String(message.method)} is not document sync`);
       if (message.params.textDocument.uri !== uri)
@@ -453,9 +426,9 @@ function connect(
       send(message);
     },
     lsp: async (params, why, options = {}) => {
-      noted(why);
+      live();
       admission.lsp(why);
-      await l.engine.activate(options.roles ?? ["lsp"]);
+      await startRoles(options.roles ?? ["lsp"]);
       const client = new Client(l.engine.channel);
       try {
         const result = await client.request("initialize", params, {
@@ -468,57 +441,8 @@ function connect(
         throw error;
       }
     },
-    transport: (why) => {
-      noted(why);
-      admission.lsp(why);
-      const own = new Set<(message: string) => void>();
-      const answer = (text: string) => {
-        for (const handler of [...own]) handler(text);
-      };
-      return {
-        send: (text) => {
-          const message = parseMessage(text);
-          if (message instanceof Error) return;
-          if (isRequest(message)) {
-            if (
-              queries.has(message.method) ||
-              message.method === "initialize" ||
-              message.method === "shutdown"
-            )
-              l.engine.channel.send(text);
-            else
-              queueMicrotask(() =>
-                answer(
-                  JSON.stringify(
-                    failure(
-                      message.id,
-                      ErrorCodes.MethodNotFound,
-                      `${message.method} is not sent from the page`,
-                    ),
-                  ),
-                ),
-              );
-          } else if (isNotification(message)) {
-            if (SYNC.has(message.method)) {
-              const target = (message.params as { textDocument?: { uri?: unknown } } | undefined)
-                ?.textDocument?.uri;
-              if (typeof target === "string") l.owners.get(target)?.(text);
-            } else if (message.method === "initialized" || queryNotifications.has(message.method))
-              l.engine.channel.send(text);
-          } else l.engine.channel.send(text);
-        },
-        subscribe: (handler) => {
-          own.add(handler);
-          l.engine.channel.subscribe(handler);
-        },
-        unsubscribe: (handler) => {
-          own.delete(handler);
-          l.engine.channel.unsubscribe(handler);
-        },
-      };
-    },
     produce: async (params, why, onItems, signal, limits) => {
-      noted(why);
+      live();
       if (params.textDocument.uri !== uri)
         throw new TypeError(`a connection produces for its own document, ${uri}`);
       admission.produce(why, l.engine.text(uri));
@@ -529,7 +453,7 @@ function connect(
       }
     },
     action: async (params, why, onItems, signal, limits) => {
-      noted(why);
+      live();
       if (params.textDocument.uri !== uri)
         throw new TypeError(`a connection acts on its own document, ${uri}`);
       admission.action(why);
@@ -564,7 +488,6 @@ function connect(
       if (closed) return;
       closed = true;
       offIdle();
-      if (l.owners.get(uri) === owned) l.owners.delete(uri);
       release();
     },
   };

@@ -4,7 +4,8 @@
  * `<out>/index.js` (the classes), `<out>/highlight.js` (`highlight()`, no
  * engine and no Solid), `<out>/items.js` (items without a DOM) and `<out>/loader.js`
  * (`defineFrom()`, D88), with each element's implementation, the
- * editor, the language server client and the item views as chunks beside
+ * editor (`editor`, and `editor-lsp` for the `full` rung), the language-server
+ * session and the item views as chunks beside
  * them; `<out>/playground.css`, the
  * stylesheet a page links to colour `highlight()`'s HTML (D65); and
  * `<out>/static.css`, the static view's sheet (D80). Last, each lazy `import()` is
@@ -14,30 +15,16 @@
 import { copyFile } from "node:fs/promises";
 import { join } from "node:path";
 import solid from "@solidjs/vite-plugin";
-import { build, type Plugin } from "vite";
+import { build } from "vite";
 import { guardDynamicImports, writeChunkTable } from "./chunks.ts";
 import { noNodeEntry } from "./no-node-entry.ts";
-
-/**
- * `@codemirror/lsp-client` imports `marked` at its top; it gets a stand-in that fetches
- * the parser when the library client starts (packages/core/editor/marked.ts, D110).
- */
-const markedStandIn: Plugin = {
-  name: "paidia-marked-stand-in",
-  enforce: "pre",
-  resolveId(source, importer) {
-    if (source === "marked" && importer?.includes("/@codemirror/lsp-client/"))
-      return join(import.meta.dirname, "..", "core", "editor", "marked.ts");
-    return null;
-  },
-};
 
 export async function buildElement(out: string): Promise<void> {
   const minify = process.env["PG_NOMINIFY"] === undefined;
   await build({
     configFile: false,
     logLevel: "warn",
-    plugins: [markedStandIn, solid(), noNodeEntry],
+    plugins: [solid(), noNodeEntry],
     // Module paths in the bundle stay under node_modules, never the store path it links to (D74).
     resolve: { preserveSymlinks: true },
     // The element's files sit in `element/` of the built directory: its packages are one level up.

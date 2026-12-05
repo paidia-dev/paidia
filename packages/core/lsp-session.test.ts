@@ -96,7 +96,7 @@ describe("the session's initialize (D84)", () => {
     return init.params;
   }
 
-  it("names the host's features and gives the page's locale, as the library client does", async () => {
+  it("names the host's features and gives the page's locale", async () => {
     const params = await initializeWith({ locale: "pt-BR" });
     expect(params["locale"]).toBe("pt-BR");
     expect(

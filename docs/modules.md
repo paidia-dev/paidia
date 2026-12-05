@@ -19,11 +19,11 @@ a module only when something declares it, and only when its phase comes. Why and
 | `playground` | the model, the engine, frames, the catalogue and highlighter, the Solid view of `<paidia-playground>` | `<paidia-playground>` | near | `define` | 129.7 kB | kernel |
 | `output` | `<paidia-output>`'s view | `<paidia-output>` | near | `define` | 124.0 kB | page |
 | `items` | `<paidia-items>`'s view | `<paidia-items>` | near | `define` | 121.1 kB | page |
-| `editor` | CodeMirror, its keys and colours, the language-server client's editor parts, the session's editor parts | `<paidia-playground>` (every editable one) | edit | `playground` | 121.7 kB | page |
-| `lsp` | the library client (`@codemirror/lsp-client`) on the kernel's transport (until D114) | a worker serving `lsp`, with `configure({ lsp })` unset or `client` | active | `editor` | 1.2 kB | page |
-| `lsp-session` | the model's language-server session and its queries (D85) | `configure({ lsp: "session" })`, a query method (`hover`, `inlayHints`) | active | `playground` | 4.9 kB | page |
-| `markdown` | `marked`: a server's Markdown as HTML | the library client's start (it renders Markdown synchronously), a Markdown answer to a query method | active | – | 10.9 kB | page |
-| `editor-vim` | Vim's key bindings | `keymap="vim"`, the keymap control | use | `editor` | 36.8 kB | page |
+| `editor-basic` | CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours; read-only in place | `editor="basic"` or `"full"` (the default) on `<paidia-playground>` | edit | `playground` | 103.9 kB | page |
+| `editor-lsp` | the editor as a client of the session: diagnostics, completion, hover, signature help, inlay hints, semantic tokens, keys for format and definition | `editor="full"` and a worker serving `lsp`, minus what `disable` names | active | `editor-basic` | 7.5 kB | page |
+| `lsp-session` | the model's language-server session and its queries (D85) | `editor="full"` and a worker serving `lsp`, a query method (`hover`, `inlayHints`) | active | `playground` | 4.6 kB | page |
+| `markdown` | `marked`: a server's Markdown as HTML | a Markdown answer to a hover, completion or `inspect` | use | – | 10.8 kB | page |
+| `editor-vim` | Vim's key bindings | `keymap="vim"`, the keymap control | use | `editor-basic` | 36.8 kB | page |
 | `launch-remote` | the launcher of a worker on the site's remote (D93) | `configure({ remotes })` and a worker with `remote` | active | `playground` | 2.4 kB | kernel |
 | `dagre` | dagre: the layout of a graph item | a graph item without positions | item | – | 14.6 kB | page |
 | `index` | `paidia/element`: the classes without defining them, `configure`, `upgrade()` | a bundler's `import` of `paidia/element` | parse | – | 7.3 kB | kernel |
@@ -51,11 +51,12 @@ script is within the ceiling below (brotli, every phase).
 | Configuration | Page | Script | Also asserts |
 |---|---|---|---|
 | `static` | a playground's `<pre>` and `static.css`, no script | 0.0 kB | no script is requested |
-| `below-fold` | two playgrounds three viewports below the top | 270.1 kB | nothing but `define` is fetched until a playground comes near (D110) |
-| `upgrade` | one script with `data-upgrade`, blocks three viewports below the top | 271.3 kB | nothing but `define` and `upgrade` is fetched until a block comes near (D110) |
-| `run` | `editor="none"`, code coloured by the build | 270.1 kB | – |
-| `basic` | `editor="basic"`, a language with a server | 270.1 kB | – |
-| `full` | the default, a language with a server | 270.1 kB | – |
-| `headless` | `createPlayground` and one run, bundled by Vite, in a page | 205.3 kB | – |
-| `embed` | `editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers | 275.5 kB | – |
-| `wrappers` | React, Preact, Vue, Svelte and Angular, rendered on a server and hydrated, on `full` | 357.5 kB | – |
+| `below-fold` | two playgrounds three viewports below the top | 253.1 kB | nothing but `define` is fetched until a playground comes near (D110) |
+| `upgrade` | one script with `data-upgrade`, blocks three viewports below the top | 254.3 kB | nothing but `define` and `upgrade` is fetched until a block comes near (D110) |
+| `run` | `editor="none"`, code coloured by the build | 137.2 kB | – |
+| `readonly-none` | `editor="none"` and a site's own Edit button, which clears `readonly` and raises the rung | 253.1 kB | no editor chunk before Edit; Edit loads it once; the code's box does not move (D106) |
+| `basic` | `editor="basic"`, a language with a server | 241.1 kB | no session, completion, lint or `marked` chunk (the `lsp` worker comes with workers by role) |
+| `full` | the default, a language with a server | 253.1 kB | – |
+| `headless` | `createPlayground` and one run, bundled by Vite, in a page | 93.7 kB | – |
+| `embed` | `editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers | 246.3 kB | – |
+| `wrappers` | React, Preact, Vue, Svelte and Angular, rendered on a server and hydrated, on `full` | 337.8 kB | – |

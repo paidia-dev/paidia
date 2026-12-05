@@ -1,8 +1,8 @@
 /**
  * The session's semantic tokens and inlay hints in the editor (docs/plan.md
  * D85): after edits, ask the session and draw the answers with the marks and
- * widgets the library client's extensions draw (`../semantic-tokens.ts`,
- * `../inlay-hints.ts`), placed over what was typed since.
+ * widgets of `../semantic-tokens.ts` and `../inlay-hints.ts`, placed over what was
+ * typed since.
  */
 import { RangeSetBuilder } from "@codemirror/state";
 import {

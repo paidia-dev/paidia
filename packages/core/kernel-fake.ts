@@ -55,7 +55,6 @@ export function fakeLanguage(options: {
     unshare: (key: string, value: unknown) => {
       if (shared.get(key)?.value === value) shared.delete(key);
     },
-    owners: new Map<string, (message: string) => void>(),
   };
 }
 

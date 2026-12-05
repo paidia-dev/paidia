@@ -77,7 +77,14 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "The reader cannot edit."
+              "description": "The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history."
+            },
+            {
+              "name": "editor",
+              "type": {
+                "text": "string"
+              },
+              "description": "How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114)."
             },
             {
               "name": "keymap",
@@ -419,6 +426,14 @@
                 "text": "boolean"
               },
               "description": "As the `readonly` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "editor",
+              "type": {
+                "text": "string"
+              },
+              "description": "As the `editor` attribute."
             },
             {
               "kind": "field",

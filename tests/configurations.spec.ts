@@ -110,7 +110,7 @@ const codeTop = (page: Page, id: string) =>
   }, id);
 
 interface Step {
-  phase: "parse" | "near" | "active";
+  phase: "parse" | "near" | "active" | "edit";
   /** What makes the phase happen, after the previous one ended. */
   act?: (page: Page) => Promise<void>;
   /** What shows the phase's work is done, before waiting for quiet. */
@@ -271,6 +271,38 @@ test("upgrade: `data-upgrade`, blocks out of view", async ({ browser, browserNam
   budget("upgrade", [script]);
 });
 
+test(`readonly-none: ${CONFIGURATIONS["readonly-none"].page}`, async ({ browser, browserName }) => {
+  const found: Record<string, Record<string, string[]>> = {};
+  const scripts: number[] = [];
+  for (const [language, { prints }] of Object.entries(languages())) {
+    const { phases, script } = await record(
+      browser,
+      `${site.url}/readonly-none-${language}.html`,
+      [siteSource],
+      [
+        { phase: "parse", done: mounted("p") },
+        run("p", prints),
+        {
+          phase: "edit",
+          act: (page) => page.locator("#edit").click(),
+          done: (page) => expect(page.locator("#p .cm-content")).toBeVisible(),
+        },
+      ],
+      "p",
+    );
+    // No editor before Edit, then the editor's chunk once (and the language server's with it).
+    const before = [...(phases["parse"] ?? []), ...(phases["active"] ?? [])];
+    expect(before.filter((p) => /\/element\/editor-/.test(p))).toEqual([]);
+    expect((phases["edit"] ?? []).filter((p) => /\/element\/editor-\*\.js$/.test(p))).toHaveLength(
+      1,
+    );
+    found[language] = phases;
+    scripts.push(script);
+  }
+  golden("readonly-none", browserName, found);
+  budget("readonly-none", scripts);
+});
+
 for (const name of ["run", "basic", "full"] as const)
   test(`${name}: ${CONFIGURATIONS[name].page}`, async ({ browser, browserName }) => {
     const found: Record<string, Record<string, string[]>> = {};
@@ -283,6 +315,13 @@ for (const name of ["run", "basic", "full"] as const)
         [{ phase: "parse", done: mounted("p") }, run("p", prints)],
         "p",
       );
+      // The ladder (D114): `run` has no editor; `basic` no session, completion, lint or `marked`.
+      const fetched = Object.values(phases).flat();
+      if (name === "run") expect(fetched.filter((p) => /\/element\/editor-/.test(p))).toEqual([]);
+      if (name === "basic")
+        expect(
+          fetched.filter((p) => /\/element\/(editor-lsp|lsp-session|marked\.esm)-/.test(p)),
+        ).toEqual([]);
       found[language] = phases;
       scripts.push(script);
     }

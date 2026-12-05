@@ -35,8 +35,10 @@ export interface PaidiaPlaygroundAttributes {
   "live"?: string;
   /** The toolbar's items, from `run stop reset examples keymap`, separated by spaces. */
   "toolbar"?: string;
-  /** The reader cannot edit. */
+  /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   "readonly"?: boolean;
+  /** How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). */
+  "editor"?: string;
   /** `vim` for Vim's key bindings; otherwise the default. */
   "keymap"?: string;
   /** `edit` or `focus` starts the language server on the reader's first edit or focus, not only on Run. */
@@ -79,7 +81,7 @@ export interface PaidiaPlaygroundEventMap {
 }
 
 /** The properties of `<paidia-playground>` a page may set. */
-export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "code" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "share" | "precompute" | "readOnly" | "storageKey" | "runTimeout" | "unstyled" | "attach" | "load">>;
+export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "code" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "unstyled" | "attach" | "load">>;
 
 /** An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text; a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests` and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
 export interface PaidiaPlaygroundElement extends HTMLElement {
@@ -145,6 +147,8 @@ export interface PaidiaPlaygroundElement extends HTMLElement {
   precompute: boolean;
   /** As the `readonly` attribute. */
   readOnly: boolean;
+  /** As the `editor` attribute. */
+  editor: string;
   /** As the `storage-key` attribute. */
   storageKey: string;
   /** As the `run-timeout` attribute. */

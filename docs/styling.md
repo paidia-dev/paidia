@@ -626,9 +626,6 @@ The keys:
 | `phraseCompletions` | `Completions` | The editor's own phrase: the name of the list of completions (screen readers). |
 | `phraseSelectionDeleted` | `Selection deleted` | The editor's own phrase: what a screen reader hears when a selection was deleted. |
 | `phraseClose` | `close` | The editor's own phrase: the label of a button that closes a panel or a dialog. |
-| `phraseNewName` | `New name` | The editor's own phrase: the label of the field for a symbol's new name (rename). |
-| `phraseRename` | `rename` | The editor's own phrase: the button that renames a symbol. |
-| `phraseReferenceList` | `Reference list` | The editor's own phrase: the name of the list of places that use a symbol. |
 | `sizeB` | `{n} B` | A size in bytes: {n} is a number. |
 | `sizeKB` | `{n} kB` | A size in kilobytes (1000 bytes). |
 | `sizeMB` | `{n} MB` | A size in megabytes. |
