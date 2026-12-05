@@ -5556,6 +5556,19 @@ whatever it likes. What keeps a hostile document out is where documents come fro
 elements' own release (D68, D88). Foreign code and packages from a directory the site did not
 list run in those documents, at the default.
 
+**Amended 2026-12-05: what freezes with the sandbox, and how hard.** At the first engine,
+`sources`, `base`, `frames`, `frameDocument` and `integrity` freeze with `sandbox` and
+`remotes`: a later call may repeat a value, and a change is `sandbox-frozen`, the call setting
+nothing. `configure()` copies its argument (each getter read once); `sandboxSettings()` and
+`frameSettings()` return frozen snapshots, replaced at each change, never changed in place.
+`catalog(base)` matches a listed source by its resolved directory URL (never a string compare
+with the first source alone, never a prefix) and fetches its index with that source's own pin;
+a directory no source lists keeps `configure({ integrity })`, as before. No host is exempt from
+a pin for being loopback: `checkIntegrity` exempts only the page's own origin, on any host.
+Before, these five settings never froze, the settings were the live objects, and a second
+source reached by a `base` attribute was fetched without its pin. Why: they decide which code
+runs and which frame it runs in, so a value changed after an engine starts would change it
+under running code, and a caller holding the settings could change them.
 
 ### D106. Status in the toolbar, and nothing shifts the code (2026-12-05)
 

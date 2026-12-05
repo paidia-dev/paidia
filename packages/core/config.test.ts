@@ -8,7 +8,15 @@ import { directoryIndex } from "../protocol/directory.ts";
 import { manifestSchema } from "../protocol/manifest.ts";
 import { is, validate } from "../protocol/schema.ts";
 import { listening } from "../frame/messages.ts";
-import { chooseRemote, configure, defaultLsp, freezeSandbox, sandboxSettings } from "./config.ts";
+import {
+  chooseRemote,
+  configure,
+  defaultBase,
+  defaultLsp,
+  frameSettings,
+  freezeSandbox,
+  sandboxSettings,
+} from "./config.ts";
 import { webStorage } from "./storage.ts";
 
 /** What a page that never configured the sandbox has (the default, byte for byte). */
@@ -133,6 +141,66 @@ describe("a package source on another origin (D105)", () => {
     configure({ sources: [{ base: "https://cdn.example/pg/", integrity: "sha384-x" }] });
     configure({ sandbox: { network: ["https://api.example"] } });
     expect(() => configure({ sources: ["https://cdn.example/pg/"] })).toThrow(TypeError);
+  });
+
+  it("exempts no loopback host: only the page's own origin needs no pin", () => {
+    // A public page, and a loopback page with a source on another port.
+    for (const [origin, source] of [
+      ["https://site.example", "http://localhost:9000/"],
+      ["http://localhost:4321", "http://localhost:9000/"],
+      ["http://127.0.0.1:4321", "http://127.0.0.1:9000/"],
+    ] as const) {
+      vi.stubGlobal("location", { origin, href: `${origin}/` });
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      configure({ sources: [source] });
+      expect(warn).toHaveBeenCalledTimes(1);
+      configure({ sources: [], base: "/paidia/" });
+      configure({ sandbox: { network: ["https://api.example"] } });
+      expect(() => configure({ sources: [source] })).toThrow(/a source needs one/);
+      configure({ sandbox: { network: [] } });
+      vi.restoreAllMocks();
+    }
+  });
+});
+
+describe("configure copies its argument and hands out frozen snapshots (D105)", () => {
+  it("reads each value once, and a later change to the argument changes nothing", () => {
+    const network = ["https://api.example"];
+    const given = { sandbox: { network }, sources: [{ base: "/pg/", integrity: "sha384-x" }] };
+    configure(given);
+    network.push("https://evil.example");
+    (given.sources[0] as { base: string }).base = "https://evil.example/";
+    expect(sandboxSettings().network).toEqual(["https://api.example"]);
+    expect(frameSettings().sources).toEqual([{ base: "/pg/", integrity: "sha384-x" }]);
+    let reads = 0;
+    configure({
+      get frames() {
+        reads += 1;
+        return reads === 1 ? "inline" : "https://evil.example/f/";
+      },
+    });
+    expect(reads).toBe(1);
+    expect(frameSettings().frames).toBe("inline");
+    configure({ sandbox: { network: [] }, sources: [], frames: "auto" });
+  });
+
+  it("the settings it returns are frozen to the leaves", () => {
+    configure({ sources: [{ base: "/pg/" }] });
+    const sandbox = sandboxSettings();
+    const frames = frameSettings();
+    expect(() => {
+      (sandbox as { consent: string }).consent = "site";
+    }).toThrow(TypeError);
+    expect(() => (sandbox.network as string[]).push("https://evil.example")).toThrow(TypeError);
+    expect(() => {
+      (frames as { frames: string }).frames = "https://evil.example/f/";
+    }).toThrow(TypeError);
+    expect(() => {
+      (frames.sources[0] as { base: string }).base = "https://evil.example/";
+    }).toThrow(TypeError);
+    expect(sandboxSettings()).toEqual(DEFAULT);
+    expect(frameSettings().sources).toEqual([{ base: "/pg/" }]);
+    configure({ sources: [] });
   });
 });
 
@@ -347,6 +415,24 @@ describe("configure({ remotes }) (D93)", () => {
 
 // Last: it freezes this module's settings for the rest of the file.
 describe("frozen when the first engine starts (D105)", () => {
+  const document = async () => "<doc>";
+  const settled = {
+    base: "https://cdn.example/a/",
+    sources: [
+      { base: "https://cdn.example/a/", integrity: "sha384-a" },
+      { base: "https://cdn.example/b/", integrity: "sha384-b" },
+    ],
+    frames: "inline",
+    frameDocument: document,
+    integrity: "sha384-i",
+  } as const;
+
+  it("takes where packages and frames come from, as often as asked, until then", () => {
+    configure({ base: "/elsewhere/", frames: "/frames/", integrity: "sha384-old" });
+    configure({ ...settled, sources: [...settled.sources] });
+    expect(defaultBase()).toBe(settled.base);
+  });
+
   it("accepts consent until then, and the same values after", () => {
     configure({ sandbox: { consent: "site" } });
     expect(sandboxSettings().consent).toBe("site");
@@ -375,5 +461,32 @@ describe("frozen when the first engine starts (D105)", () => {
       expect.objectContaining({ code: "sandbox-frozen" }),
     );
     expect(chooseRemote(undefined)).toMatchObject({ remote: { host: "one.example.org" } });
+  });
+
+  it("freezes sources, base, frames, frameDocument and integrity: the same pass, a change is sandbox-frozen", () => {
+    configure({ ...settled, sources: settled.sources.map((s) => ({ ...s })) });
+    configure({ base: settled.base, frames: "inline" });
+    const frozen = expect.objectContaining({ code: "sandbox-frozen" });
+    for (const change of [
+      { sources: [settled.sources[1]] },
+      { sources: [...settled.sources, { base: "https://evil.example/p/" }] },
+      { base: "https://evil.example/p/" },
+      { frames: "https://evil.example/f/" },
+      { frames: "auto" },
+      { frameDocument: async () => "<evil>" },
+      { integrity: "sha384-evil" },
+    ])
+      expect(() => configure(change), JSON.stringify(Object.keys(change))).toThrowError(frozen);
+    // A refused call sets nothing, not even its other values.
+    expect(() =>
+      configure({ messages: { de: { run: "Los" } }, lsp: "session", base: "/x/" }),
+    ).toThrowError(frozen);
+    expect(defaultLsp()).toBe("client");
+    expect(defaultBase()).toBe(settled.base);
+    expect(frameSettings()).toMatchObject({
+      frames: "inline",
+      frameDocument: document,
+      integrity: "sha384-i",
+    });
   });
 });

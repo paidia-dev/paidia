@@ -1,6 +1,12 @@
 /**
  * What a page sets once (docs/plan.md D69): where its playgrounds are served.
  * A module of its own, so that setting it loads nothing else.
+ *
+ * When the first engine starts (`freezeSandbox`), what decides where code runs and what it
+ * may reach stops changing: `sandbox`, `remotes`, `sources`, `base`, `frames`,
+ * `frameDocument` and `integrity` (D105). A later call may repeat a value; a change is
+ * `sandbox-frozen`. `configure` copies its argument, and the settings it hands out are
+ * frozen snapshots, never the live values.
  */
 import type { Catalogue } from "../protocol/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
@@ -46,7 +52,7 @@ export interface Source {
   integrity?: string;
 }
 
-let sources: Source[] = [];
+let sources: readonly Readonly<Source>[] = [];
 let framesMode: FramesOption = "auto";
 let frameDocument: FrameDocument | undefined;
 let indexIntegrity: string | undefined;
@@ -58,7 +64,7 @@ let indexIntegrity: string | undefined;
  * an inline frame's document (`embed.js` and `defineFrom` set it), and `integrity`,
  * the Subresource Integrity value `index.json` must match.
  */
-export function configure(options: {
+export function configure(given: {
   base?: string | URL;
   messages?: Record<string, Omit<Catalogue, "$lang">>;
   /** Which language-server client new playgrounds use (D85): `client` (default) or the model's `session`. */
@@ -82,7 +88,9 @@ export function configure(options: {
    */
   sources?: (string | Source)[];
 }): void {
-  // The sandbox and the remotes first: a refused value leaves the rest of this call undone.
+  // A copy, each getter read once: what is checked is what is set.
+  const options = { ...given };
+  // Everything is checked first: a refused value leaves the rest of this call undone.
   const next = options.sandbox === undefined ? undefined : checkSandbox(options.sandbox);
   const named =
     options.remotes !== undefined || options.remote !== undefined
@@ -91,26 +99,36 @@ export function configure(options: {
   const nextSources =
     options.sources === undefined
       ? undefined
-      : options.sources.map((s): Source => (typeof s === "string" ? { base: s } : { ...s }));
+      : Object.freeze(
+          options.sources.map((s) => Object.freeze(typeof s === "string" ? { base: s } : { ...s })),
+        );
   const nextBase =
     options.base !== undefined
       ? String(options.base)
       : options.sources !== undefined && nextSources?.[0]
         ? nextSources[0].base
         : configured;
-  checkIntegrity(
-    next ?? sandbox,
-    nextSources ?? sources,
-    nextBase,
-    options.integrity ?? indexIntegrity,
-  );
-  if (named !== undefined) setRemotes(named);
-  if (next !== undefined) Object.assign(sandbox, next);
-  if (nextSources !== undefined) {
-    sources = nextSources;
-    configured = nextBase;
+  const integrity = options.integrity ?? indexIntegrity;
+  if (frozen) {
+    const changed = Object.entries({
+      sources: nextSources !== undefined && JSON.stringify(nextSources) !== JSON.stringify(sources),
+      base: nextBase !== configured,
+      frames: options.frames !== undefined && options.frames !== framesMode,
+      frameDocument: options.frameDocument !== undefined && options.frameDocument !== frameDocument,
+      integrity: integrity !== indexIntegrity,
+    }).flatMap(([key, differs]) => (differs ? [key] : []));
+    if (changed.length > 0)
+      throw new PlaygroundError(
+        "sandbox-frozen",
+        `configure({ ${changed.join(", ")} }) changed after the first engine started: set it once, before any playground runs`,
+      );
   }
-  if (options.base !== undefined) configured = String(options.base);
+  checkIntegrity(next ?? sandbox, nextSources ?? sources, nextBase, integrity);
+  if (named !== undefined) setRemotes(named);
+  if (next !== undefined)
+    sandbox = Object.freeze({ ...next, network: Object.freeze(next.network) });
+  if (nextSources !== undefined) sources = nextSources;
+  configured = nextBase;
   if (options.lsp !== undefined) lspMode = options.lsp;
   if (options.frames !== undefined) framesMode = options.frames;
   if (options.frameDocument !== undefined) frameDocument = options.frameDocument;
@@ -165,13 +183,14 @@ export interface Sandbox {
   consent: "ask" | "site";
 }
 
-const sandbox: Sandbox = {
+/** The settings, replaced (never changed in place) by `configure`: what callers hold stays as it was. */
+let sandbox: Readonly<Sandbox> = Object.freeze({
   level: "frame",
-  network: [],
+  network: Object.freeze([]),
   renderers: "default",
   autorun: false,
   consent: "ask",
-};
+});
 let frozen = false;
 
 /** The settings a `configure({ sandbox })` value makes, or a `TypeError`; nothing is changed. */
@@ -419,24 +438,24 @@ export function chooseRemote(name: string | undefined): RemoteChoice {
   return name === undefined ? { kind: "none" } : { kind: "unknown", name };
 }
 
-/** The page's sandbox settings (D105). */
+/** The page's sandbox settings (D105): a frozen snapshot. */
 export function sandboxSettings(): Readonly<Sandbox> {
   return sandbox;
 }
 
-/** Called when the first engine starts: the sandbox settings no longer change. */
+/** Called when the first engine starts: the sandbox, the remotes and where packages and frames come from no longer change. */
 export function freezeSandbox(): void {
   frozen = true;
 }
 
-/** What `configure` set about frames and the index's integrity (D88). */
-export function frameSettings(): {
+/** What `configure` set about frames and the index's integrity (D88): a frozen snapshot. */
+export function frameSettings(): Readonly<{
   frames: FramesOption;
   frameDocument: FrameDocument | undefined;
   integrity: string | undefined;
-  sources: readonly Source[];
-} {
-  return { frames: framesMode, frameDocument, integrity: indexIntegrity, sources };
+  sources: readonly Readonly<Source>[];
+}> {
+  return Object.freeze({ frames: framesMode, frameDocument, integrity: indexIntegrity, sources });
 }
 
 /** The default base: configured, else beside the built element, else `/paidia/`. */

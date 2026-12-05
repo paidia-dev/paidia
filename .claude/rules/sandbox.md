@@ -107,7 +107,8 @@ levels and `autorun` are not built.
 - The setting comes only from `configure({ sandbox })` and the matching build flags, never from
   an attribute, `data-pg-*`, a fence, `upgrade()`, `embed.js`'s `data-*`, `index.json`, a
   manifest, a message, the URL or storage (unit tests in `core/config.test.ts` hold each). It
-  is validated at the call and frozen when the first engine starts (`sandbox-frozen`).
+  is validated at the call and frozen when the first engine starts (`sandbox-frozen`), with
+  `remotes`, `sources`, `base`, `frames`, `frameDocument` and `integrity`.
 - Foreign code (a share link, another user's program, a collaborator's `applyChanges`,
   `embed.html`) runs at the default, with no network, in an engine of its own on a lowered
   page. The model records each playground's provenance (`page`, `reader`, `foreign`); foreign

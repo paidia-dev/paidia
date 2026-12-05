@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { Catalog } from "./catalog.ts";
+import { Catalog, catalog } from "./catalog.ts";
+import { configure } from "./config.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -59,5 +60,57 @@ describe("several directories of packages (D88)", () => {
     });
     await catalog.find("nothing");
     expect(seen).toEqual({ "/a/index.json": "sha256-AAA", "/b/index.json": "sha256-BBB" });
+  });
+});
+
+describe("a listed source is found by its directory, with its own pin (D88)", () => {
+  /** Records the integrity each index was fetched with. */
+  const fetches = () => {
+    const seen: Record<string, string | undefined> = {};
+    vi.stubGlobal("fetch", async (url: URL | string, init?: RequestInit) => {
+      seen[String(url)] = init?.integrity;
+      return Response.json(index([]));
+    });
+    return seen;
+  };
+
+  test("a second source reached by a base is fetched with its own pin, however it is spelled", async () => {
+    const seen = fetches();
+    configure({
+      sources: [
+        { base: "https://one.test/a/", integrity: "sha256-AAA" },
+        { base: "https://one.test/b/", integrity: "sha256-BBB" },
+      ],
+    });
+    await catalog("https://one.test/b/").find("x");
+    expect(seen).toEqual({ "https://one.test/b/index.json": "sha256-BBB" });
+    expect(catalog("https://one.test/./b/")).toBe(catalog("https://one.test/b/"));
+    expect(catalog("https://one.test/b/index.json")).toBe(catalog("https://one.test/b/"));
+    // The first source's catalog asks the others, each with its own pin.
+    await catalog("https://one.test/a/").find("x");
+    expect(seen["https://one.test/a/index.json"]).toBe("sha256-AAA");
+  });
+
+  test("a directory inside a listed one is not that source: no pin of its", async () => {
+    const seen = fetches();
+    configure({ sources: [{ base: "https://two.test/a/", integrity: "sha256-AAA" }] });
+    await catalog("https://two.test/a/evil/").find("x");
+    await catalog("https://two.test/ab/").find("x");
+    expect(seen).toEqual({
+      "https://two.test/a/evil/index.json": undefined,
+      "https://two.test/ab/index.json": undefined,
+    });
+  });
+
+  test("a listed source with no pin is fetched with none, never the first source's", async () => {
+    const seen = fetches();
+    configure({
+      sources: [
+        { base: "https://three.test/a/", integrity: "sha256-AAA" },
+        "https://three.test/b/",
+      ],
+    });
+    await catalog("https://three.test/b/").find("x");
+    expect(seen).toEqual({ "https://three.test/b/index.json": undefined });
   });
 });

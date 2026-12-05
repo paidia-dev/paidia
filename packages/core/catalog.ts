@@ -111,9 +111,16 @@ export class Catalog {
   /** Further directories of packages (D88): asked when this one lacks a name. */
   readonly #more: readonly Catalog[];
 
-  constructor(base: string | URL, options: { integrity?: string; more?: readonly Catalog[] } = {}) {
+  /**
+   * `integrity` pins `index.json`: a listed source's own pin, given even when absent; left
+   * out, it is `configure({ integrity })`.
+   */
+  constructor(
+    base: string | URL,
+    options: { integrity?: string | undefined; more?: readonly Catalog[] } = {},
+  ) {
     this.#baseInput = base;
-    this.#integrity = options.integrity ?? frameSettings().integrity;
+    this.#integrity = "integrity" in options ? options.integrity : frameSettings().integrity;
     this.#more = options.more ?? [];
   }
 
@@ -392,23 +399,36 @@ export async function releaseFrames(): Promise<Release> {
   }
 }
 
-/** The page's catalog for `base` (default: `defaultBase()`): one per base, shared. */
+/** The directory `base` names, as the URL its `index.json` is resolved against. */
+function directoryOf(base: string | URL): string {
+  try {
+    return new URL(".", new URL("index.json", new URL(base, globalThis.location?.href))).href;
+  } catch {
+    return String(base);
+  }
+}
+
+/**
+ * The page's catalog for `base` (default: `defaultBase()`): one per directory, shared. A
+ * directory `configure({ sources })` lists (D88), compared as a resolved directory URL, never
+ * by prefix, is fetched with that source's own pin; the first source's catalog also asks the
+ * others. Any other directory has `configure({ integrity })`, the default base's pin.
+ */
 export function catalog(base: string | URL = defaultBase()): Catalog {
-  const key = String(base);
+  const key = directoryOf(base);
   let c = catalogs.get(key);
   if (!c) {
-    // `configure({ sources })` (D88): the first is the page's base, the others join it.
     const [first, ...rest] = frameSettings().sources;
+    const listed = [first, ...rest].find((s) => s !== undefined && directoryOf(s.base) === key);
     c =
-      first !== undefined && first.base === key
-        ? new Catalog(base, {
-            ...(first.integrity === undefined ? {} : { integrity: first.integrity }),
-            more: rest.map(
-              (s) =>
-                new Catalog(s.base, s.integrity === undefined ? {} : { integrity: s.integrity }),
-            ),
-          })
-        : new Catalog(base);
+      listed === undefined
+        ? new Catalog(base)
+        : new Catalog(base, {
+            integrity: listed.integrity,
+            ...(listed === first
+              ? { more: rest.map((s) => new Catalog(s.base, { integrity: s.integrity })) }
+              : {}),
+          });
     catalogs.set(key, c);
   }
   return c;

@@ -178,3 +178,5 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `embed.js` read the `data-*` of the first tag in the document with its `src` | only of its one tag in `<head>`; a second tag with its `src`, or its tag in `<body>`, configures nothing and logs why (D88) | none: keep one tag, in `<head>` |
 | `data-frames="<url>"` on `embed.js`'s tag served the copied frame documents | refused and logged: `data-frames` takes `inline` or `auto`; the site's own script calls `defineFrom()`, then `configure({ frames: "<url>" })` (D88) | none |
 | `data-sources` resolved against `document.baseURI` (a `<base>` element moved it) | against `location.href`, the page's own address (D88) | none |
+| `configure({ sources, base, frames, frameDocument, integrity })` could change after playgrounds ran | they freeze when the first engine starts; a change throws `PlaygroundError` code `sandbox-frozen`, the same value passes (D105) | none: configure them once, before any playground runs |
+| the settings `configure` held could be changed through what the page read back | the page reads frozen snapshots; `configure` copies its argument (D105) | none |

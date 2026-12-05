@@ -68,6 +68,11 @@ script only. A fence, a `data-pg-*` attribute, an element attribute, `upgrade()`
 change it: a page that shows other people's Markdown or merges third parties' indexes could
 otherwise lower its own sandbox. The call is validated (a bad value is a `TypeError` naming it)
 and frozen when the first engine starts: a later call that changes it throws `sandbox-frozen`.
+Where packages and frames come from freezes with it: `sources`, `base`, `frames`,
+`frameDocument` and `integrity` (repeating a value passes). `configure` copies its argument,
+and the settings the page reads back are frozen snapshots, never the live values. A directory
+`sources` lists is matched by its resolved URL, never by prefix, and fetched with that source's
+own pin. No host is exempt from a pin for being loopback: only the page's own origin needs none.
 
 The setting holds these keys:
 
