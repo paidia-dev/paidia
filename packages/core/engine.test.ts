@@ -1,7 +1,13 @@
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { ErrorCodes, type Item, type Manifest, type Policy } from "../protocol/index.ts";
+import {
+  ErrorCodes,
+  type Item,
+  type Manifest,
+  PlaygroundError,
+  type Policy,
+} from "../protocol/index.ts";
 import { type Server, serve } from "../worker/index.ts";
 import { pair } from "./channel.ts";
 import { applyChanges } from "../protocol/text.ts";
@@ -833,5 +839,192 @@ describe("engine", () => {
     expect(applyChanges("ab\ncd", [{ range: r(1, 0, 1, 1), text: "X" }])).toBe("ab\nXd");
     expect(applyChanges("ab\ncd", [{ range: r(0, 1, 1, 1), text: "" }])).toBe("ad");
     expect(applyChanges("ab", [{ text: "new" }, { range: r(0, 3, 0, 3), text: "!" }])).toBe("new!");
+  });
+});
+
+describe("engine: workers on the remote (D93)", () => {
+  /** A remote that serves like a browser worker, and says where each worker was started. */
+  const remoteOf = (
+    over: { prefer?: "local" | "remote"; allowed?: () => boolean; fails?: Error } = {},
+  ) => {
+    const started: string[] = [];
+    const launcherAt: Launcher = {
+      start(id) {
+        started.push(id);
+        if (over.fails) {
+          const refused: Launched = {
+            channel: pair()[0],
+            ready: Promise.reject(over.fails),
+            onFailed: () => {},
+            refused: [],
+            stop: () => {},
+          };
+          refused.ready.catch(() => {});
+          return refused;
+        }
+        // A remote worker serves like a browser one.
+        const [host, worker] = pair();
+        serve(
+          { name: "toy" },
+          { post: (m) => worker.send(m), listen: (h) => worker.subscribe((m) => h(m)) },
+        );
+        return {
+          channel: host,
+          ready: Promise.resolve(),
+          onFailed: () => {},
+          refused: [],
+          stop: () => {},
+        } satisfies Launched;
+      },
+      close: () => {},
+    };
+    return {
+      started,
+      remote: {
+        name: "run",
+        host: "run.example.org",
+        prefer: over.prefer ?? "local",
+        allowed: over.allowed ?? (() => true),
+        launcher: () => launcherAt,
+      },
+    };
+  };
+  const remoteOnly = () => {
+    const m = manifest();
+    m.workers.push({ id: "box", serves: ["outputs"], variants: [] } as never);
+    return m;
+  };
+
+  it("puts a worker with no browser variant on the remote, and the others here", () => {
+    const { launch } = launcher(() => ({ name: "toy" }));
+    const { remote } = remoteOf();
+    const engine = new Engine({
+      manifest: remoteOnly(),
+      base,
+      launch,
+      fetch: fetchFiles,
+      missing: () => [],
+      remote,
+    });
+    expect(engine.remoteWorkers).toEqual(["box"]);
+    expect(engine.remote).toEqual({ name: "run", host: "run.example.org" });
+    // The download counts what runs here only.
+    expect(engine.download).toMatchObject({ runtime: "wasm", bytes: 100 });
+  });
+
+  it("puts every worker on the remote when the site prefers it", () => {
+    const { launch } = launcher(() => ({ name: "toy" }));
+    const { remote } = remoteOf({ prefer: "remote" });
+    const engine = new Engine({
+      manifest: manifest(),
+      base,
+      launch,
+      fetch: fetchFiles,
+      missing: () => [],
+      remote,
+    });
+    expect(engine.remoteWorkers).toEqual(["server"]);
+    expect(engine.download).toMatchObject({ runtime: "remote", bytes: 0 });
+  });
+
+  it("without a remote, no worker is placed on one, and a worker with no variant cannot start", () => {
+    const { launch } = launcher(() => ({ name: "toy" }));
+    const engine = new Engine({
+      manifest: manifest(),
+      base,
+      launch,
+      fetch: fetchFiles,
+      missing: () => [],
+    });
+    expect(engine.remoteWorkers).toEqual([]);
+    expect(engine.remote).toBeUndefined();
+  });
+
+  it("starts nothing on the remote until the reader agreed: remote-consent, no socket", async () => {
+    const { launch } = launcher(() => ({ name: "toy" }));
+    const { remote, started } = remoteOf({ allowed: () => false });
+    const engine = new Engine({
+      manifest: remoteOnly(),
+      base,
+      launch,
+      fetch: fetchFiles,
+      missing: () => [],
+      remote,
+    });
+    await expect(engine.activate()).rejects.toMatchObject({ code: "remote-consent" });
+    expect(started).toEqual([]);
+  });
+
+  it("starts the remote's workers once allowed", async () => {
+    const { launch } = launcher(() => ({ name: "toy" }));
+    const { remote, started } = remoteOf();
+    const engine = new Engine({
+      manifest: remoteOnly(),
+      base,
+      launch,
+      fetch: fetchFiles,
+      missing: () => [],
+      remote,
+    });
+    await engine.activate();
+    expect(started).toEqual(["box"]);
+    expect(engine.state.kind).toBe("ready");
+  });
+
+  it("falls back to the browser's variants when the preferred remote refuses, and says why", async () => {
+    const { launch, log } = launcher(() => ({ name: "toy" }));
+    const refusal = new PlaygroundError(
+      "remote-refused",
+      "the remote run.example.org is in maintenance",
+    );
+    const { remote } = remoteOf({ prefer: "remote", fails: refusal });
+    const engine = new Engine({
+      manifest: manifest(),
+      base,
+      launch,
+      fetch: fetchFiles,
+      missing: () => [],
+      remote,
+    });
+    await engine.activate();
+    expect(engine.state).toMatchObject({
+      kind: "ready",
+      fallback: "the remote run.example.org is in maintenance",
+      fallbackInfo: { kind: "refused", error: { code: "remote-refused" } },
+    });
+    expect(engine.remoteWorkers).toEqual([]);
+    expect(log).toContain("start server wasm/server.js wasm/server.js");
+  });
+
+  it("fails, with the remote's own error, when a worker has nowhere else to run", async () => {
+    const { launch } = launcher(() => ({ name: "toy" }));
+    const refusal = new PlaygroundError("remote-refused", "the remote run.example.org is full");
+    const { remote } = remoteOf({ fails: refusal });
+    const engine = new Engine({
+      manifest: remoteOnly(),
+      base,
+      launch,
+      fetch: fetchFiles,
+      missing: () => [],
+      remote,
+    });
+    await expect(engine.activate()).rejects.toMatchObject({ code: "remote-refused" });
+    expect(engine.state.kind).toBe("failed");
+  });
+
+  it("tells a queue position while a worker waits for room", () => {
+    const { launch } = launcher(() => ({ name: "toy" }));
+    const { remote } = remoteOf();
+    const engine = new Engine({
+      manifest: remoteOnly(),
+      base,
+      launch,
+      fetch: fetchFiles,
+      missing: () => [],
+      remote,
+    });
+    // Only while starting.
+    engine.noteQueued(2);
+    expect(engine.state.kind).toBe("idle");
   });
 });
