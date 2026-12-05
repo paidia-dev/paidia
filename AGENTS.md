@@ -68,7 +68,9 @@ Done (decisions in `docs/plan.md`, by number):
 - Containment fixes (D51, D68, D88, D105 amended): frames only from the elements' release, one
   `embed.js` tag, settings frozen, the hash chain closed. D108 and D109 (approved); W0
   (`modules.ts`, `checks.configurations`) and W1 (D110: load near the viewport, lean builds).
-- Next: D108's work packages W2 to W27 in waves (`autorun` is W17), each under the number its
+- W2 (D111): the kernel behind its wall (`packages/kernel`, one entry), admission inside its
+  connections, one HTML sink (`toNodes`).
+- Next: D108's work packages W3 to W27 in waves (`autorun` is W17), each under the number its
   table gives (reserved D90, D91, D94 to D102 keep their meaning; new ones take D110 to D125);
   the message catalogues in 19 languages; a review panel before 1.0.0.
 
