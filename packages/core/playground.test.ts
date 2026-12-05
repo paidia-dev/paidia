@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Item, Manifest, OutputDecl } from "../protocol/index.ts";
 import { PlaygroundError } from "../protocol/index.ts";
+import { Cells } from "./cells.ts";
 import type { EngineState } from "./engine.ts";
 import { createPlayground, type Playground, type PlaygroundOptions } from "./playground.ts";
 import type { Language, Registry } from "./registry.ts";
@@ -1071,5 +1072,106 @@ describe("the model: load modes", () => {
     const { pg } = rig({ load: "eager" });
     await pg.attach(host().el, { defer: true });
     expect(pg.state.editor).toBe("none");
+  });
+});
+
+describe("the model: cells that build on earlier cells (D92)", () => {
+  const cellOptions = (cells: Cells, id: string, extra: Partial<PlaygroundOptions> = {}) => ({
+    cells,
+    id,
+    ...extra,
+  });
+
+  it("puts the dependencies' documents first, each once, in dependency order", async () => {
+    const cells = new Cells();
+    const a = rig(cellOptions(cells, "a", { setup: "sa", code: "ca" }));
+    const b = rig(cellOptions(cells, "b", { code: "cb\ncb2", dependsOn: ["a"] }));
+    const c = rig(cellOptions(cells, "c", { prelude: "pc", code: "cc", dependsOn: ["b", a.pg] }));
+    await c.pg.run("run");
+    // a (2 lines), b (2 lines): 4 lines come before c's prelude (1 line).
+    expect(c.pg.firstLine).toBe(5);
+    expect(c.engine.produced[0]).toMatchObject({ firstLine: 5 });
+    expect(c.pg.snapshot.uses).toEqual([
+      { id: "b", label: "b" },
+      { id: "a", label: "a" },
+    ]);
+    // Running a cell runs only its own document: the dependencies were not run.
+    expect(a.engine.produced).toHaveLength(0);
+    expect(b.engine.produced).toHaveLength(0);
+  });
+
+  it("marks outputs stale when a dependency, or its own dependency, changes", async () => {
+    const cells = new Cells();
+    const a = rig(cellOptions(cells, "a", { code: "1" }));
+    const b = rig(cellOptions(cells, "b", { dependsOn: ["a"] }));
+    const c = rig(cellOptions(cells, "c", { dependsOn: ["b"] }));
+    await c.pg.run("run");
+    expect(c.pg.state.stale).toEqual([]);
+    a.pg.code = "2";
+    await settle();
+    expect(c.pg.state.stale).toEqual(["run"]);
+    await c.pg.run("run");
+    expect(c.pg.state.stale).toEqual([]);
+    b.pg.prelude = "p";
+    await settle();
+    expect(c.pg.state.stale).toEqual(["run"]);
+  });
+
+  it("fails a run on a cycle, another language or an id with no cell, and recovers", async () => {
+    const cells = new Cells();
+    const a = rig(cellOptions(cells, "a", { dependsOn: ["b"] }));
+    const b = rig(cellOptions(cells, "b", { dependsOn: ["a"] }));
+    await a.pg.ready;
+    await expect(a.pg.run("run")).rejects.toMatchObject({ code: "dependency-cycle" });
+    await expect(b.pg.run("run")).rejects.toMatchObject({ code: "dependency-cycle" });
+    expect(a.pg.snapshot.usesError?.code).toBe("dependency-cycle");
+    b.pg.dependsOn = [];
+    await settle();
+    expect(a.pg.snapshot.usesError).toBeUndefined();
+    await expect(a.pg.run("run")).resolves.toBeDefined();
+
+    const other = rig(cellOptions(cells, "o"), manifest({ id: "other", aliases: [] }));
+    await other.pg.ready;
+    a.pg.dependsOn = ["o"];
+    await expect(a.pg.run("run")).rejects.toMatchObject({ code: "dependency-language" });
+
+    a.pg.dependsOn = ["late"];
+    await expect(a.pg.run("run")).rejects.toMatchObject({ code: "dependency-missing" });
+    // The cell arrives later: the dependent hears of it.
+    const late = rig(cellOptions(cells, "late", { code: "x\ny" }));
+    await late.pg.ready;
+    await settle();
+    expect(a.pg.snapshot.usesError).toBeUndefined();
+    expect(a.pg.firstLine).toBe(2);
+    late.pg.dispose();
+    await settle();
+    expect(a.pg.snapshot.usesError?.code).toBe("dependency-missing");
+  });
+
+  it("refuses the site's run of a cell that builds on foreign code until the reader runs it", async () => {
+    const cells = new Cells();
+    const a = rig(cellOptions(cells, "a", { code: "x" }));
+    const b = rig(cellOptions(cells, "b", { dependsOn: ["a"] }));
+    await a.pg.ready;
+    a.pg.applyChanges([{ from: 0, to: 1, insert: "evil" }]);
+    expect(a.pg.provenance).toBe("foreign");
+    await expect(b.pg.run("run")).rejects.toMatchObject({ code: "foreign-code" });
+    await b.pg.run("run", { by: "reader" });
+    await expect(b.pg.run("run")).resolves.toBeDefined();
+    // Other foreign text in the dependency is a new document: asked for again.
+    a.pg.applyChanges([{ from: 0, to: 4, insert: "worse" }]);
+    await expect(b.pg.run("run")).rejects.toMatchObject({ code: "foreign-code" });
+  });
+
+  it("lets a cell go when it is disposed, only if it still holds its id", async () => {
+    const cells = new Cells();
+    const first = rig(cellOptions(cells, "a"));
+    const second = rig(cellOptions(cells, "a"));
+    await Promise.all([first.pg.ready, second.pg.ready]);
+    expect(cells.get("a")).toBe(second.pg);
+    first.pg.dispose();
+    expect(cells.get("a")).toBe(second.pg);
+    second.pg.dispose();
+    expect(cells.get("a")).toBeUndefined();
   });
 });

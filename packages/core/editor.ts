@@ -185,26 +185,42 @@ class PreludeToggle extends WidgetType {
 
 /**
  * The prefix in the editor (packages/protocol/prefix.ts, D49): read-only, the setup
- * hidden, the prelude folded behind a toggle, the cursor stepping over what
- * is hidden, and line numbers counted from the code.
+ * hidden, the prelude and the documents of the cells this one builds on (D92) folded
+ * behind one toggle, the cursor stepping over what is hidden, and line numbers
+ * counted from the code.
  */
 function prefixExtension(layout: PrefixLayout, t: Translator): Extension {
   const hidden = (state: EditorState, open: boolean) => {
     const ranges = [];
     // A block replacement covers whole lines: up to the line break before the next part.
-    if (layout.setupEnd > 0)
-      ranges.push(Decoration.replace({ block: true }).range(0, layout.setupEnd - 1));
-    if (layout.end > layout.setupEnd) {
-      const toggle = new PreludeToggle(layout.preludeLines, open, t);
-      if (open) {
-        ranges.push(
-          Decoration.widget({ widget: toggle, block: true, side: -1 }).range(layout.setupEnd),
-        );
-        for (let at = layout.setupEnd; at < layout.end; ) {
+    if (layout.setupEnd > layout.usesEnd)
+      ranges.push(Decoration.replace({ block: true }).range(layout.usesEnd, layout.setupEnd - 1));
+    const hasUses = layout.usesEnd > 0;
+    const hasPrelude = layout.end > layout.setupEnd;
+    if (hasUses || hasPrelude) {
+      // One toggle folds the used cells' documents (D92) and the prelude: it stands where the first is.
+      const toggle = new PreludeToggle(layout.usesLines + layout.preludeLines, open, t);
+      const folded = (from: number, to: number) => {
+        for (let at = from; at < to; ) {
           const line = state.doc.lineAt(at);
           ranges.push(Decoration.line({ class: "pg-prelude-line" }).range(line.from));
           at = line.to + 1;
         }
+      };
+      if (open) {
+        ranges.push(
+          Decoration.widget({ widget: toggle, block: true, side: -1 }).range(
+            hasUses ? 0 : layout.setupEnd,
+          ),
+        );
+        folded(0, layout.usesEnd);
+        folded(layout.setupEnd, layout.end);
+      } else if (hasUses) {
+        ranges.push(
+          Decoration.replace({ widget: toggle, block: true }).range(0, layout.usesEnd - 1),
+        );
+        if (hasPrelude)
+          ranges.push(Decoration.replace({ block: true }).range(layout.setupEnd, layout.end - 1));
       } else
         ranges.push(
           Decoration.replace({ widget: toggle, block: true }).range(
@@ -229,7 +245,7 @@ function prefixExtension(layout: PrefixLayout, t: Translator): Extension {
       EditorView.atomicRanges.of((view) => view.state.field(field).decorations),
     ],
   });
-  const prefixLines = layout.setupLines + layout.preludeLines;
+  const prefixLines = layout.usesLines + layout.setupLines + layout.preludeLines;
   return [
     folds,
     // The prefix is not the reader's. A change within it is dropped; one that
@@ -914,7 +930,7 @@ export function createEditor(options: EditorOptions): Editor {
           })),
         });
     },
-    prefixLines: layout.setupLines + layout.preludeLines,
+    prefixLines: layout.usesLines + layout.setupLines + layout.preludeLines,
     link: (ranges, scroll = false) => setMarks(linked.set, ranges, scroll),
     mark: (ranges, scroll = false) => setMarks(marked.set, ranges, scroll),
     text: () => code(view.state.doc),

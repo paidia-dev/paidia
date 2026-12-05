@@ -12,6 +12,8 @@ import { offsetAt } from "../protocol/text.ts";
 
 /** What the document is made of, as far as positions go. */
 export interface DocumentLayout {
+  /** Lines the documents of the cells this one builds on take before the setup (D92). */
+  usesLines?: number | undefined;
   setup?: string | undefined;
   prelude?: string | undefined;
   /** The manifest's `document.terminator`: a line after each non-empty hidden part. */
@@ -82,7 +84,9 @@ function blockLines(text: string | undefined, terminator: string | undefined): n
 /** Where the reader's code starts in the document, in lines. */
 export function firstLineOf(layout: DocumentLayout): number {
   return (
-    blockLines(layout.setup, layout.terminator) + blockLines(layout.prelude, layout.terminator)
+    (layout.usesLines ?? 0) +
+    blockLines(layout.setup, layout.terminator) +
+    blockLines(layout.prelude, layout.terminator)
   );
 }
 
@@ -97,6 +101,7 @@ export function toCodeRange(
   layout: DocumentLayout,
   firstLine: number = firstLineOf(layout),
 ): CodeRange {
+  const uses = layout.usesLines ?? 0;
   const setupLines = blockLines(layout.setup, layout.terminator);
   const inCode = (p: Position) => p.line >= firstLine;
   if (inCode(range.start) || inCode(range.end)) {
@@ -106,8 +111,9 @@ export function toCodeRange(
     return codeRangeOf(text, offsetAt(text, at(range.start)), offsetAt(text, at(range.end)));
   }
   // Wholly hidden: the part its first line lies in.
-  const part: HiddenPart = range.start.line < setupLines ? "setup" : "prelude";
-  const base = part === "setup" ? 0 : setupLines;
+  // Lines of the used cells' documents count as the start of the setup.
+  const part: HiddenPart = range.start.line < uses + setupLines ? "setup" : "prelude";
+  const base = part === "setup" ? uses : uses + setupLines;
   const text = textOf(layout, part);
   const rel = (p: Position): Position => ({
     line: Math.max(0, p.line - base),
@@ -118,9 +124,14 @@ export function toCodeRange(
 
 /** A code range as a place in the document the package sees (what the editor's marks take). */
 export function toDocumentRange(range: CodeRange, layout: DocumentLayout): Range {
+  const uses = layout.usesLines ?? 0;
   const setupLines = blockLines(layout.setup, layout.terminator);
   const base =
-    range.part === "setup" ? 0 : range.part === "prelude" ? setupLines : firstLineOf(layout);
+    range.part === "setup"
+      ? uses
+      : range.part === "prelude"
+        ? uses + setupLines
+        : firstLineOf(layout);
   const at = (p: Position): Position => ({ line: p.line + base, character: p.character });
   return { start: at(range.start), end: at(range.end) };
 }

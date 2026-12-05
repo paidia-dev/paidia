@@ -31,7 +31,7 @@ import {
   applyItems,
   checkItem,
   type CodeRange,
-  composeDocument,
+  composeChain,
   type Diagnostic as ProtocolDiagnostic,
   documentHash,
   type Item,
@@ -49,9 +49,11 @@ import {
   releasedRefs,
   type RunInfo,
   type RunResult,
+  usedDocuments,
   validateSnapshot,
   type Fallback,
 } from "../protocol/index.ts";
+import { type Cell, CELL, type Cells, cellsOf, chainOf, type Use, usesOf } from "./cells.ts";
 import { applyTextChanges, diffText, type TextChange } from "./changes.ts";
 import {
   codeRangesOverlap,
@@ -84,7 +86,16 @@ import {
   webStorage,
 } from "./storage.ts";
 
-export type { CodeRange, RangeInput, OutputSnapshot, RunInfo, RunResult, ItemsDetail, Selection };
+export type {
+  CodeRange,
+  RangeInput,
+  OutputSnapshot,
+  RunInfo,
+  RunResult,
+  ItemsDetail,
+  Selection,
+  Use,
+};
 export { PlaygroundError };
 
 /** `live`: which `change` and `demand` outputs stay current (protocol §5.1). */
@@ -229,6 +240,10 @@ export interface PlaygroundSnapshot {
   readonly setup: string | undefined;
   readonly prelude: string | undefined;
   readonly tests: string | undefined;
+  /** The cells this one builds on that exist now (D92), in the order named. */
+  readonly uses: readonly Use[];
+  /** Why the cells it builds on cannot be joined (D92): a cycle, another language, a missing cell. */
+  readonly usesError: { code: string; message: string } | undefined;
   readonly state: PlaygroundState;
   /** One entry per declared output, and per output a snapshot was given for. */
   readonly outputs: Readonly<Record<string, OutputSnapshot>>;
@@ -294,6 +309,18 @@ export interface PlaygroundOptions {
   prelude?: string;
   /** Tests run after the code, for a check output. */
   tests?: string;
+  /**
+   * This playground's name as a cell (D92): the other cells of its `cells` find it by this id.
+   * Names are plain words (`[A-Za-z][\w-]*`); the last playground to take a name holds it.
+   */
+  id?: string;
+  /**
+   * The cells whose documents come before this one's (D92): models, or ids looked up in `cells`.
+   * Running this cell runs their code first, in dependency order, each once, in the one document.
+   */
+  dependsOn?: readonly (Playground | string)[];
+  /** The cells that `id` and `dependsOn` ids belong to (default: the page's; the element passes its root's). */
+  cells?: Cells;
   /** Where the built directory is (default: `defaultBase()`). Ignored with `registry`. */
   base?: string;
   /** Playgrounds share an engine only within a scope (D63). Ignored with `registry`. */
@@ -364,6 +391,17 @@ export interface Playground extends EventTarget {
   setup: string | undefined;
   prelude: string | undefined;
   tests: string | undefined;
+  /** The name this playground has as a cell (D92). */
+  readonly id: string | undefined;
+  /**
+   * The cells that this one builds on (D92): models, or ids looked up among the cells of its root.
+   * Their documents come before its own, in dependency order, each once; a change in one marks
+   * this one's outputs stale. A cycle, a dependency in another language or an id with no cell
+   * fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing`.
+   */
+  dependsOn: readonly (Playground | string)[];
+  /** The cells it builds on that exist now, as `snapshot.uses`. */
+  readonly uses: readonly Use[];
   /** Which `change` and `demand` outputs stay current; setting it produces what became live. */
   live: Live;
   /** The registry this playground's package and engine come from. */
@@ -497,6 +535,8 @@ interface OutState {
 }
 
 const DEBOUNCE_MS = 500;
+/** How long after a dependency's last change an editor that shows it is made again. */
+const USES_REMAKE_MS = 300;
 const SAVE_MS = 1000;
 /** The limit for a step of starting the engine, which each progress report starts again. */
 const START_STEP_MS = 60_000;
@@ -565,6 +605,16 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #setup: string | undefined;
   #prelude: string | undefined;
   #tests: string | undefined;
+  // Cells that build on earlier cells (D92).
+  readonly #cells: Cells;
+  #declared: (Playground | string)[];
+  #offCell: (() => void) | undefined;
+  #offUses: (() => void)[] = [];
+  /** What the dependencies contributed when last looked at; a change in it is a change of this cell. */
+  #usesKey = "";
+  #usesTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The document (hash) the reader last ran while a dependency was foreign code. */
+  #acknowledgedDocument: string | undefined;
   /** The host wrote the code: a stored or shared program never replaces it. */
   #hostOwned = false;
   /** Who wrote the code (D105), and the code the reader last ran while it was foreign. */
@@ -633,6 +683,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
     this.#setup = options.setup;
     this.#prelude = options.prelude;
     this.#tests = options.tests;
+    this.#cells = options.cells ?? cellsOf();
+    this.#declared = [...(options.dependsOn ?? [])];
     this.#live = options.live ?? "shown";
     this.#state = {
       package: "loading",
@@ -657,6 +709,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
     this.#ready = loadingPackage;
     this.#loaded = this.#loadStored().then(() => {});
     this.#watchPage();
+    if (options.id) this.#offCell = this.#cells.register(options.id, this.#asCell);
+    this.#watchUses();
   }
 
   /** Saves at once when the page becomes hidden, and on `pagehide`: the last events a page reliably sees. */
@@ -954,6 +1008,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
       setup: this.#setup,
       prelude: this.#prelude,
       tests: this.#tests,
+      uses: this.uses,
+      usesError: this.#usesError,
       state: this.#state,
       outputs,
       progress,
@@ -1027,13 +1083,18 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #hidden(parts: { setup?: string | undefined; prelude?: string | undefined }): void {
     if ("setup" in parts) this.#setup = parts.setup;
     if ("prelude" in parts) this.#prelude = parts.prelude;
+    this.#remakeEditor();
+    this.#refresh();
+  }
+
+  /** An editor holds the hidden parts in its document: a new one is made with the code as it is. */
+  #remakeEditor(): void {
     const host = this.#host;
     if (this.#editor && host) {
       this.#code = this.#editor.text();
       this.detach();
       void this.attach(host);
     }
-    this.#refresh();
   }
 
   get #layout(): DocumentLayout {
@@ -1041,16 +1102,140 @@ export class PlaygroundModel extends EventTarget implements Playground {
       setup: this.#setup?.replace(/\n$/, ""),
       prelude: this.#prelude?.replace(/\n$/, ""),
       terminator: this.#language?.manifest.document?.terminator,
+      usesLines: this.#document().usesLines,
       code: this.code,
     };
   }
 
-  #document(): { text: string; firstLine: number; codeStart: number; hash: string } {
-    const composed = composeDocument(
-      { setup: this.#setup, prelude: this.#prelude, code: this.code },
-      this.#language?.manifest,
-    );
+  // ---- cells that build on earlier cells (D92)
+
+  /** This model as the other cells read it. */
+  get #asCell(): Cell {
+    return this as unknown as Cell;
+  }
+
+  get [CELL](): Cell {
+    return this.#asCell;
+  }
+
+  get id(): string | undefined {
+    return this.#options.id;
+  }
+
+  /** The accessible name of the editor, as the cells that build on this one call it. */
+  get label(): string | undefined {
+    return this.#options.label;
+  }
+
+  /** The package's id once it is loaded: dependencies in another language are refused by it. */
+  get languageId(): string | undefined {
+    return this.#language?.manifest.id;
+  }
+
+  get dependsOn(): readonly (Playground | string)[] {
+    return this.#declared;
+  }
+  set dependsOn(value: readonly (Playground | string)[]) {
+    this.#declared = [...value];
+    this.#watchUses();
+    this.#usesChanged(true);
+  }
+
+  get uses(): readonly Use[] {
+    return usesOf(this.#asCell, this.#cells);
+  }
+
+  /** The cells this one builds on, in order, then this one; `error` when they cannot be joined. */
+  #chain(): { cells: Cell[]; error?: PlaygroundError } {
+    return chainOf(this.#asCell, this.#cells);
+  }
+
+  get #usesError(): { code: string; message: string } | undefined {
+    const error = this.#chain().error;
+    return error && { code: error.code, message: error.message };
+  }
+
+  /**
+   * Every cell this one reaches through `dependsOn`, whether or not the chain is valid, to hear
+   * of changes in each (a change in a dependency's own dependencies reaches it through them),
+   * and the page's cells, to hear of an id that comes later.
+   */
+  #watchUses(): void {
+    for (const off of this.#offUses) off();
+    this.#offUses = [];
+    if (this.#disposed) return;
+    const seen = new Set<Cell>([this.#asCell]);
+    const queue: Cell[] = [this.#asCell];
+    while (queue.length > 0) {
+      const cell = queue.shift() as Cell;
+      for (const dep of cell.dependsOn) {
+        const found = typeof dep === "string" ? this.#cells.get(dep) : dep[CELL];
+        if (!found || seen.has(found)) continue;
+        seen.add(found);
+        queue.push(found);
+        this.#offUses.push((found as unknown as Playground).subscribe(() => this.#usesChanged()));
+      }
+    }
+    this.#offUses.push(this.#cells.subscribe(() => this.#usesChanged()));
+    this.#usesKey = this.#currentUsesKey();
+  }
+
+  #currentUsesKey(): string {
+    const doc = this.#document();
+    return JSON.stringify([doc.text.slice(0, doc.usesEnd), this.uses, this.#usesError]);
+  }
+
+  /**
+   * Something this cell builds on changed (or `force`: its list did): when what it contributes to
+   * the document differs, this cell's outputs are stale, its live outputs follow, and an editor
+   * is made again (a moment after the last change: it holds the dependencies' text).
+   * Nothing runs by itself.
+   */
+  #usesChanged(force = false): void {
+    if (this.#disposed) return;
+    const key = this.#currentUsesKey();
+    if (key === this.#usesKey && !force) return;
+    this.#usesKey = key;
+    // A new dependency, or one that went, changes what is reachable.
+    this.#watchUses();
+    clearTimeout(this.#usesTimer);
+    this.#usesTimer = undefined;
+    if (this.#editor)
+      this.#usesTimer = setTimeout(() => {
+        this.#usesTimer = undefined;
+        this.#remakeEditor();
+        this.#refresh();
+      }, USES_REMAKE_MS);
+    this.#scheduleLive();
+    void this.#syncHeadless();
+    this.#refresh();
+  }
+
+  #document(): {
+    text: string;
+    firstLine: number;
+    codeStart: number;
+    usesEnd: number;
+    usesLines: number;
+    hash: string;
+  } {
+    const parts = this.#chain().cells.map((c) => ({
+      setup: c.setup,
+      prelude: c.prelude,
+      code: c.code,
+    }));
+    const composed = composeChain(parts, this.#language?.manifest);
     return { ...composed, hash: documentHash(composed.text) };
+  }
+
+  /** The documents the editor folds before the setup. */
+  #usedDocuments(): string[] {
+    const parts = this.#chain().cells.map((c) => ({
+      setup: c.setup,
+      prelude: c.prelude,
+      code: c.code,
+    }));
+    return usedDocuments(parts, this.#language?.manifest);
   }
 
   #documentChanged(silent: boolean): void {
@@ -1704,6 +1889,22 @@ export class PlaygroundModel extends EventTarget implements Playground {
    * the reader's Run is the consent, for the code as it is then. Throws `foreign-code`.
    */
   #admit(by: "reader" | "host" | "auto"): void {
+    // A cell that builds on foreign code runs that code too: the reader's Run on this cell is
+    // the consent for the document as it is then (D92).
+    const chain = this.#chain();
+    if (
+      chain.cells.some(
+        (c) => c !== this.#asCell && (c as unknown as Playground).provenance === "foreign",
+      )
+    ) {
+      const hash = this.#document().hash;
+      if (by === "reader") this.#acknowledgedDocument = hash;
+      else if (this.#acknowledgedDocument !== hash)
+        throw new PlaygroundError(
+          "foreign-code",
+          "run() was refused: a cell this one builds on holds code from a share link, another user or a remote change, and the reader has not run it yet; it runs when the reader presses Run",
+        );
+    }
     if (this.#provenance !== "foreign") return;
     if (by === "reader") this.#acknowledged = this.code;
     else if (this.#acknowledged !== this.code)
@@ -1738,6 +1939,9 @@ export class PlaygroundModel extends EventTarget implements Playground {
     const l = this.#language as Language;
     const decl = l.manifest.outputs.find((o) => o.id === id) as OutputDecl;
     const kind = trigger ?? this.#ownTrigger(decl);
+    // The cells it builds on must join into one document (D92).
+    const joined = this.#chain().error;
+    if (joined) throw joined;
     const info: RunInfo = extra.run ?? {
       id: `run-${++nextRun}`,
       by,
@@ -1793,6 +1997,13 @@ export class PlaygroundModel extends EventTarget implements Playground {
       await this.#engineReady(limit ?? START_STEP_MS, controller.signal);
       if (controller.signal.aborted)
         throw controller.signal.reason ?? new DOMException("", "AbortError");
+      // A dependency changed a moment ago: the editor holds its text, and the server reads the
+      // document from the editor, so the new editor is made before this run starts (D92).
+      if (this.#usesTimer !== undefined) {
+        clearTimeout(this.#usesTimer);
+        this.#usesTimer = undefined;
+        this.#remakeEditor();
+      }
       await this.#editorMaking?.catch(() => {});
       await this.#connect(l);
       if (this.#mode === "client" && this.#client && this.#editor) await flushClient(this.#client);
@@ -2385,12 +2596,14 @@ export class PlaygroundModel extends EventTarget implements Playground {
     const l = this.#language as Language;
     const options = this.#options;
     const code = this.#code;
+    const uses = this.#usedDocuments();
     const editor = createEditor({
       host,
       doc: code,
-      ...(this.#setup || this.#prelude
+      ...(this.#setup || this.#prelude || uses.length > 0
         ? {
             prefix: {
+              ...(uses.length > 0 ? { uses } : {}),
               ...(this.#setup ? { setup: this.#setup.replace(/\n$/, "") } : {}),
               ...(this.#prelude ? { prelude: this.#prelude.replace(/\n$/, "") } : {}),
               ...(l.manifest.document?.terminator
@@ -2482,6 +2695,11 @@ export class PlaygroundModel extends EventTarget implements Playground {
     this.#disposed = true;
     clearTimeout(this.#changeTimer);
     clearTimeout(this.#saveTimer);
+    clearTimeout(this.#usesTimer);
+    this.#offCell?.();
+    this.#offCell = undefined;
+    for (const off of this.#offUses) off();
+    this.#offUses = [];
     this.cancel();
     this.#stopWaiting?.();
     this.#pageListeners?.();
