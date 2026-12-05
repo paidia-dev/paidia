@@ -234,9 +234,7 @@ const harness = {
     const outcome = await openFrame(new URL(url, location.href).href, { policy }).then(
       () => "opened",
       (e: unknown) =>
-        e instanceof Error
-          ? `${(e as { code?: string }).code ?? e.name}: ${e.message}`
-          : String(e),
+        e instanceof Error ? `${(e as { code?: string }).code ?? e.name}: ${e.message}` : String(e),
     );
     return { outcome, ms: Math.round(performance.now() - start) };
   },

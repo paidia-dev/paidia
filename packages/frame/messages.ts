@@ -47,9 +47,8 @@ export const listening = object(
  */
 export function policyOf(doc: Document | undefined): string {
   return (
-    doc
-      ?.querySelector('meta[http-equiv="Content-Security-Policy" i]')
-      ?.getAttribute("content") ?? ""
+    doc?.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.getAttribute("content") ??
+    ""
   );
 }
 export const connect = object(

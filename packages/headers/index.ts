@@ -90,14 +90,14 @@ export interface RenderOptions {
  * The features a frame document is denied (D105): a `Permissions-Policy` that lists every
  * one a browser documents, since the header has no "all". An opaque origin already lacks the
  * ones whose default allowlist is `'self'`; this closes the ones whose default is `*`
- * (`sync-xhr`, `picture-in-picture`, the advertising APIs) and the rest by name.
+ * (`sync-xhr`, `picture-in-picture`) and the rest by name. A name some browser does not know
+ * logs a console warning on every frame load (Chromium's headless build does not know the
+ * sensor, Bluetooth, Web Share and advertising ones), so only names every engine we test
+ * accepts are listed.
  */
 export const DENY_ALL_FEATURES = [
   "accelerometer",
-  "ambient-light-sensor",
-  "attribution-reporting",
   "autoplay",
-  "bluetooth",
   "browsing-topics",
   "camera",
   "clipboard-read",
@@ -114,7 +114,6 @@ export const DENY_ALL_FEATURES = [
   "identity-credentials-get",
   "idle-detection",
   "interest-cohort",
-  "join-ad-interest-group",
   "keyboard-map",
   "local-fonts",
   "magnetometer",
@@ -127,15 +126,12 @@ export const DENY_ALL_FEATURES = [
   "private-state-token-redemption",
   "publickey-credentials-create",
   "publickey-credentials-get",
-  "run-ad-auction",
   "screen-wake-lock",
   "serial",
-  "shared-storage",
   "speaker-selection",
   "storage-access",
   "sync-xhr",
   "usb",
-  "web-share",
   "window-management",
   "xr-spatial-tracking",
 ];

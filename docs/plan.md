@@ -5131,7 +5131,7 @@ default stays the only level built; the rest is designed here and not built. Ame
   cannot accept that uses no package renderer (`sandbox.renderers: "built-in"`, not built; it is
   added only if the author asks). `rel=dns-prefetch` cannot be seen from a test server, so it is
   unmeasured.
-- **A deny-all `Permissions-Policy`** on frame rules (`packages/headers`, 45 features; the goldens
+- **A deny-all `Permissions-Policy`** on frame rules (`packages/headers`, 38 features, only names every tested engine accepts: an unknown one is a console warning on each frame load; the goldens
   of `packages/headers/golden/` moved in a commit of their own).
 - **`checks.sandbox-default`** (`tests/sandbox-default.ts`): the default build's frame documents
   (script and hash normalised, the hash checked to be the script's) and the header files for the
