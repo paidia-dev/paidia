@@ -1,0 +1,1 @@
+{ "name": "probe", "scopeName": "source.probe", "patterns": [{ "match": "[a-z]+(?==)", "name": "keyword.control.probe" }] }

@@ -69,8 +69,30 @@ export interface Host {
   onLinks(handler: (links: Links) => void): void;
 }
 
+/**
+ * WebRTC is outside Content-Security-Policy in every engine (D105): a renderer that builds
+ * an RTCPeerConnection sends STUN requests to any address. The frame's policy refuses every
+ * nested frame, window and worker, so the renderer has no second realm to take a pristine
+ * constructor from: removing them here, before its module is imported, closes the channel.
+ */
+export function closeWebRtc(frame: Window): void {
+  for (const name of [
+    "RTCPeerConnection",
+    "webkitRTCPeerConnection",
+    "mozRTCPeerConnection",
+    "RTCDataChannel",
+    "RTCIceTransport",
+  ])
+    try {
+      delete (frame as unknown as Record<string, unknown>)[name];
+    } catch {
+      // Not configurable: nothing more can be done from here.
+    }
+}
+
 export function serveRenderer(frame: Window): void {
   if (frame.origin !== "null" || frame.parent === frame) return;
+  closeWebRtc(frame);
   const parent = frame.parent;
   let port: MessagePort | undefined;
   let rendered = false;
@@ -150,10 +172,15 @@ export function serveRenderer(frame: Window): void {
 
 /**
  * The built-in renderer for `text/html`: the HTML set inside the renderer
- * frame, where its scripts never run (innerHTML) and it can reach nothing.
+ * frame, where its scripts never run and it can reach nothing; its `<link>`s are dropped.
  * Handed to the frame as a module's source.
  */
 export const HTML_RENDERER = `export function render(data, element) {
-  element.innerHTML = typeof data === "string" ? data : "";
+  // Parsed inertly, in a template: a <link> is removed before it is in the document, where
+  // WebKit would open a connection for rel=preconnect whatever the policy says (D105).
+  const template = document.createElement("template");
+  template.innerHTML = typeof data === "string" ? data : "";
+  for (const link of template.content.querySelectorAll("link")) link.remove();
+  element.append(template.content);
 }
 `;

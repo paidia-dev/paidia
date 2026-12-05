@@ -1,0 +1,28 @@
+{
+  "id": "escape-renderer",
+  "name": "Escape attempts from a renderer",
+  "version": "1.0.0",
+  "aliases": [],
+  "extensions": [".probe"],
+  "grammar": { "scopeName": "source.probe", "path": "probe.tmLanguage.json" },
+  "workers": [
+    {
+      "id": "server",
+      "serves": ["lsp", "outputs"],
+      "variants": [
+        { "runtime": "js", "entry": "worker.js", "files": ["worker.js"], "policy": "plain" }
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "run",
+      "title": "Probe",
+      "triggers": ["run"],
+      "kinds": ["application/vnd.escape.probe+json", "text/html"]
+    }
+  ],
+  "examples": [],
+  "license": "GPL-3.0-or-later",
+  "renderers": [{ "kind": "application/vnd.escape.probe+json", "module": "renderers/probe.js" }]
+}

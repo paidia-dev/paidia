@@ -49,6 +49,7 @@ await buildElement(element);
 const packages: Record<string, string> = {
   echo: join(root, "packages", "conformance", "fixtures", "echo"),
   escape: join(root, "tests", "packages", "escape"),
+  "escape-renderer": join(root, "tests", "packages", "escape-renderer"),
   checker: join(root, "tests", "packages", "checker"),
   links: join(root, "tests", "packages", "links"),
 };
@@ -133,6 +134,24 @@ for (const lsp of ["client", "session"]) {
     ].join("\n"),
   );
 }
+
+// A hostile renderer in its frame (D105): the probe's ports are the program's text.
+await writeFile(
+  join(out, "escape-renderer.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds renderer escape test</title>',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="p" language="escape-renderer" base="/">',
+    "  udp=0 tcp=0",
+    "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
 
 // Languages: the page's `lang`, an ancestor's, a catalogue from the built directory, and
 // right to left (D81).
