@@ -30,7 +30,7 @@ test("a Solid island hydrates, runs, and takes its props", async ({ page }) => {
   const found = violations(page);
   await page.goto(`${SITE}/`);
   const island = page.locator("astro-island").first();
-  await expect(island.locator(".pg-run")).toHaveText(/^Run \(Echo, \d+ (B|kB)\)$/);
+  await expect(island.locator(".pg-run")).toHaveText(/^Run \(\d+ (B|kB)\)$/);
   // keymap="vim" reached the editor.
   await expect(island.locator(".cm-fat-cursor, .cm-vimMode").first()).toBeAttached();
   await island.locator(".pg-run").click();
@@ -63,7 +63,7 @@ test("a second island, hydrated later, runs; the first keeps the server's HTML",
   expect(await keptServerHtml(first)).toBe(true);
   const island = page.locator("astro-island").nth(1);
   await island.scrollIntoViewIfNeeded();
-  await expect(island.locator(".pg-run")).toHaveText(/^Run \(Echo, \d+ (B|kB)\)$/);
+  await expect(island.locator(".pg-run")).toHaveText(/^Run \(\d+ (B|kB)\)$/);
   await island.locator(".pg-run").click();
   await expect(island.locator(".pg-output")).toContainText('echo "second"');
   await expect(island.locator(".pg")).toHaveCount(1);

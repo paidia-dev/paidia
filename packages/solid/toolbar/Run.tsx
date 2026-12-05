@@ -21,7 +21,14 @@ export function Run(props: ToolbarItemProps) {
   const size = () => {
     const { pg } = ctx();
     return ["idle", "loading", "starting"].includes(pg.state.engine) && pg.language
-      ? t("downloadSize", { name: name(), size: t.bytes(pg.language.download) })
+      ? t("downloadSize", { size: t.bytes(pg.language.download) })
+      : undefined;
+  };
+  /** The full words: the language is named here, not in the visible size. */
+  const words = () => {
+    const { pg } = ctx();
+    return size() && pg.language
+      ? t("downloadWords", { action: label(), name: name(), size: t.bytes(pg.language.download) })
       : undefined;
   };
   return (
@@ -31,6 +38,7 @@ export function Run(props: ToolbarItemProps) {
         part="run"
         label={label()}
         size={size()}
+        words={words()}
         disabled={ctx().running() || ctx().loading()}
         busy={ctx().running() || ctx().loading()}
         onClick={() => {

@@ -5254,8 +5254,10 @@ reserved height) and D81 (the toolbar's items, the status words).
   press, `run-size`; slots `<name>-icon` (before the label) and `<name>-label` (replaces it).
   The pattern of Material Web's icon slot and Web Awesome's start slot. The accessible name and
   `title` are the full words, so an icon-only button is named. `runSized` and `activateSized`
-  became one key, `downloadSize` ("({name}, {size})"), the size in its own part that a site may hide;
-  the button reads "Run (Echo, 2.8 MB)" as before. Parts and slots are documented in `api.ts`
+  became one key, `downloadSize` ("({size})"), the size in its own part that a site may hide; the button reads
+  "Run (2.8 MB)": the toolbar already names the language (`part="language"`; the author, 2026-12-05), so
+  the button's name and tooltip carry it in a second key, `downloadWords` ("Run: downloads Echo, 2.8 MB"),
+  which a site that hides the language and a screen reader still get. Parts and slots are documented in `api.ts`
   (new `slots` in the API, the manifest and `docs/elements.md`); tests hold both equal to the
   markup. The buttons are `inline-flex` with a 4px gap so an icon sits beside the label.
   A page's children that fill a slot are not code (`early.ts`'s plain-text reading skips them).
@@ -5271,7 +5273,7 @@ reserved height) and D81 (the toolbar's items, the status words).
   | Status line above the code during download, start, restart, server start | moved the code, flashed | the indicator; a failure once: in the output when a run's output shows it, else below the code (package, engine, language server) |
   | Running line in the output | moved the items below it | the indicator (and the pane's own toolbar indicator) |
   | The static `<pre>` replaced by the editor | no vertical shift | already measured (D80); the same test checks the toolbar offset of the static and the mounted view are equal |
-  | Run's label ("Run (Echo, 2.8 MB)", then "Run") and Stop appearing | the size text stays through loading and starting and leaves when the engine is ready, so the width changes inside the toolbar's line, never its height on one line; status words are not in the button (the ring has them) | left; a site that wants fixed widths hides `run-size` (`::part(run-size)`) |
+  | Run's label ("Run (2.8 MB)", then "Run") and Stop appearing | the size text stays through loading and starting and leaves when the engine is ready, so the width changes inside the toolbar's line, never its height on one line; status words are not in the button (the ring has them) | left; a site that wants fixed widths hides `run-size` (`::part(run-size)`) |
   | The toolbar wrapping on a narrow screen when the sized label gets shorter | the toolbar may lose a row | not fixed: it depends on the page's width and the language; hiding `run-size` makes the label constant |
   | Gutter with the first diagnostics | none: line numbers are always there, diagnostics are underlines | none needed |
   | The line-number gutter growing a digit (9 to 10 lines) | the code starts a few pixels to the right | inherent to line numbers, not a shift of the box |

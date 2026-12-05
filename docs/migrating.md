@@ -77,7 +77,7 @@ stays AGPL-3.0-or-later and `templates/` 0BSD.
 | The line `part="status"` above the code: the download, the start, the language server | an indicator beside Run (`part="indicator"`, with `indicator-track`, `-arc`, `-cross`); `status` is one line below the code, only for a failure of the package, the engine or the language server that no output shows (a run's failure is in its output only) |
 | The running line (`pg-status-running`) in an output | the indicator (in the toolbar, or the pane's own with `controls`) |
 | `::part(status)` styled to place or hide the download line | `::part(indicator)` |
-| The message keys `runSized` and `activateSized` ("Run ({name}, {size})") | `downloadSize` ("({name}, {size})"), in its own part `run-size`; Run's label is `run` or `activate` |
+| The message keys `runSized` and `activateSized` ("Run ({name}, {size})") | `downloadSize` ("({size})": the language is not in the visible words), in its own part `run-size`; Run's label is `run` or `activate`; its name and tooltip are `downloadWords` ("Run: downloads Echo, 2.8 MB") |
 | Run's, Stop's and Reset's text as one text node | `<part>-label` and, for Run, `<part>-size`; slots `run-icon`, `run-label`, `stop-icon`, `stop-label`, `reset-icon`, `reset-label` (`refresh-…` of an output) |
 | A page's text children of the element that fill a slot were part of plain-text code | children with a `slot` attribute are not code |
 | Run's label turned into "Loading…" while the package loaded; the message key `loading` | Run keeps its label, is disabled and `aria-busy`; the indicator carries the words; `loading` is gone and `loadingLanguage` is speech only |

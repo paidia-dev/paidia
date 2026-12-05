@@ -223,8 +223,8 @@ test("the recipe: icon-only buttons, the site's colours, its own indicator", asy
   await expect(site.locator('svg[slot="run-icon"]')).toBeVisible();
   await expect(site.locator('svg[slot="reset-icon"]')).toBeVisible();
   expect((await run.boundingBox())?.width).toBeLessThan(60);
-  await expect(site.getByRole("button", { name: /^Run \(Echo, / })).toHaveCount(1);
-  await expect(run).toHaveAttribute("title", /^Run \(Echo, /);
+  await expect(site.getByRole("button", { name: /^Run: downloads Echo, / })).toHaveCount(1);
+  await expect(run).toHaveAttribute("title", /^Run: downloads Echo, /);
   await expect(site.getByRole("button", { name: "Reset" })).toBeVisible();
   // The site's colours.
   await expect(run).toHaveCSS("background-color", "rgb(179, 38, 30)");

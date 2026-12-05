@@ -16,12 +16,14 @@ export function Control(props: {
   label: string;
   /** What follows the label, in its own part: the download's size. */
   size?: string | undefined;
+  /** The name and tooltip when they say more than the visible label and size. */
+  words?: string | undefined;
   disabled?: boolean;
   /** Something is going on that the button started: `aria-busy`. */
   busy?: boolean;
   onClick: () => void;
 }): JSX.Element {
-  const words = () => (props.size ? `${props.label} ${props.size}` : props.label);
+  const words = () => props.words ?? (props.size ? `${props.label} ${props.size}` : props.label);
   return (
     <button
       type="button"

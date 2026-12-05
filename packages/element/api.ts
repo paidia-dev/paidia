@@ -291,11 +291,7 @@ export const API: ElementApi[] = [
       m("indicator-cross", "", "The indicator's mark for a failure."),
       m("run", "", "The Run button."),
       m("run-label", "", "Run's label (`Run`, or `Activate`)."),
-      m(
-        "run-size",
-        "",
-        "What follows Run's label before the first press: the language and the download's size.",
-      ),
+      m("run-size", "", "What follows Run's label before the first press: the download's size."),
       m("stop", "", "The Stop button, while a run is in progress."),
       m("stop-label", "", "Stop's label."),
       m("reset", "", "The Reset button."),

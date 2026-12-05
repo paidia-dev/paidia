@@ -36,10 +36,15 @@ msgstr "Run"
 msgid "activate"
 msgstr "Activate"
 
-#. Follows Run or Activate before the download, in a part of its own that a site may hide: {name} is the language, {size} the download ("2.8 MB").
-#, max-length:30, placeholders:"{name}":"{size}", python-brace-format
+#. Follows Run or Activate before the download, in a part of its own that a site may hide: {size} is the download ("2.8 MB").
+#, max-length:14, placeholders:"{size}", python-brace-format
 msgid "downloadSize"
-msgstr "({name}, {size})"
+msgstr "({size})"
+
+#. The Run or Activate button's name and tooltip while a download is due, so that hidden words still say what downloads: {action} is the button's label, {name} the language, {size} the download ("2.8 MB").
+#, max-length:70, placeholders:"{action}":"{name}":"{size}", python-brace-format
+msgid "downloadWords"
+msgstr "{action}: downloads {name}, {size}"
 
 #. What a screen reader hears while the language downloads and starts: {name} is the language.
 #, max-length:40, placeholders:"{name}", python-brace-format

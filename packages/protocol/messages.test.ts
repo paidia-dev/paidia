@@ -46,7 +46,7 @@ describe("placeholdersOf", () => {
 });
 
 describe("checkCatalogue", () => {
-  const ok: Catalogue = { $lang: "de", run: "Ausführen", downloadSize: "({size}, {name})" };
+  const ok: Catalogue = { $lang: "de", run: "Ausführen", downloadSize: "({size})" };
 
   test("accepts a partial catalogue whose placeholders match", () => {
     expect(checkCatalogue(ok)).toEqual([]);

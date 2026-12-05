@@ -9,7 +9,7 @@ import {
 } from "paidia/react";
 import { createElement as h, useRef, useState } from "react";
 
-const MESSAGES = { downloadSize: "[{name}, {size}]" };
+const MESSAGES = { downloadSize: "[{size}]" };
 
 export function App() {
   const [code, setCode] = useState('echo "react"');

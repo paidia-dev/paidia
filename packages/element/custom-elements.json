@@ -798,7 +798,7 @@
             },
             {
               "name": "run-size",
-              "description": "What follows Run's label before the first press: the language and the download's size."
+              "description": "What follows Run's label before the first press: the download's size."
             },
             {
               "name": "stop",

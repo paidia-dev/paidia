@@ -30,10 +30,16 @@
     "flags": "max-length:16"
   },
   "downloadSize": {
-    "note": "Follows Run or Activate before the download, in a part of its own that a site may hide: {name} is the language, {size} the download (\"2.8 MB\").",
-    "max": 30,
-    "placeholders": ["name", "size"],
-    "flags": "max-length:30, placeholders:\"{name}\":\"{size}\""
+    "note": "Follows Run or Activate before the download, in a part of its own that a site may hide: {size} is the download (\"2.8 MB\").",
+    "max": 14,
+    "placeholders": ["size"],
+    "flags": "max-length:14, placeholders:\"{size}\""
+  },
+  "downloadWords": {
+    "note": "The Run or Activate button's name and tooltip while a download is due, so that hidden words still say what downloads: {action} is the button's label, {name} the language, {size} the download (\"2.8 MB\").",
+    "max": 70,
+    "placeholders": ["action", "name", "size"],
+    "flags": "max-length:70, placeholders:\"{action}\":\"{name}\":\"{size}\""
   },
   "loadingLanguage": {
     "note": "What a screen reader hears while the language downloads and starts: {name} is the language.",

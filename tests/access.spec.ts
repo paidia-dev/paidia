@@ -41,7 +41,7 @@ for (const lsp of ["client", "session"] as const)
     await page.goto(`${FULL}/${lsp === "session" ? "access-session" : "access"}.html`);
     const keys = page.locator("#keys");
     const content = keys.locator(".cm-content");
-    await expect(keys.locator(".pg-run")).toHaveText(/^Run \(Echo/);
+    await expect(keys.locator(".pg-run")).toHaveText(/^Run \(/);
     expect(await page.locator("iframe").count()).toBe(0);
 
     // An edit, not Run, starts the engine (start="edit").

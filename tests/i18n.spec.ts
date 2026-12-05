@@ -19,10 +19,10 @@ test("English by default, German from an ancestor's lang, fetched from the direc
   page.on("request", (r) => asked.push(new URL(r.url()).pathname));
   await page.goto(`${FULL}/i18n.html`);
 
-  await expect(page.locator("#page .pg-run")).toHaveText(/^Run \(Echo, \d+ [kK]?B\)$/);
+  await expect(page.locator("#page .pg-run")).toHaveText(/^Run \(\d+ [kK]?B\)$/);
   await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
 
-  await expect(page.locator("#de .pg-run")).toHaveText(/^Ausführen \(Echo, \d+ [kK]?B\)$/);
+  await expect(page.locator("#de .pg-run")).toHaveText(/^Ausführen \(\d+ [kK]?B\)$/);
   await expect(page.locator("#de .pg-reset")).toHaveText("Zurücksetzen");
   // A key the catalogue lacks is English.
   await expect(page.locator("#de .pg-language")).toHaveText("Echo");
@@ -38,11 +38,11 @@ test("English by default, German from an ancestor's lang, fetched from the direc
 
 test("the element's own lang wins; a language with no catalogue is English", async ({ page }) => {
   await page.goto(`${FULL}/i18n.html`);
-  await expect(page.locator("#own .pg-run")).toHaveText(/^Run \(Echo, \d+ [kK]?B\)$/);
+  await expect(page.locator("#own .pg-run")).toHaveText(/^Run \(\d+ [kK]?B\)$/);
   await page.locator("#own").evaluate((el) => el.setAttribute("lang", "de"));
-  await expect(page.locator("#own .pg-run")).toHaveText(/^Ausführen \(Echo,/);
+  await expect(page.locator("#own .pg-run")).toHaveText(/^Ausführen \(/);
   await page.locator("#own").evaluate((el) => el.removeAttribute("lang"));
-  await expect(page.locator("#own .pg-run")).toHaveText(/^Run \(Echo,/);
+  await expect(page.locator("#own .pg-run")).toHaveText(/^Run \(/);
 });
 
 test("a page that switches <html lang> re-renders its playgrounds", async ({ page }) => {

@@ -59,7 +59,7 @@ describe("the translator", () => {
     for (const key of messageKeys.filter((k) => !/_(one|other)$/.test(k)))
       expect(t(key as never, { name: "N", size: "S", n: 1, s: 2, m: 3 })).toBeTruthy();
     expect(t("run")).toBe("Run");
-    expect(t("downloadSize", { name: "Echo", size: "2.8 MB" })).toBe("(Echo, 2.8 MB)");
+    expect(t("downloadSize", { size: "2.8 MB" })).toBe("(2.8 MB)");
   });
 
   test("chooses plurals by Intl.PluralRules", () => {

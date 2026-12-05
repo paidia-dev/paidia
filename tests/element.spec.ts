@@ -25,7 +25,7 @@ test("two playgrounds share one engine, and break no policy", async ({ page }) =
 
   // Before activation: highlighted code, a Run button with the download, no frame.
   await expect(first.locator(".pg-t-keyword").first()).toHaveText("echo");
-  await expect(first.locator(".pg-run")).toHaveText(/^Run \(Echo, \d+ (B|kB)\)$/);
+  await expect(first.locator(".pg-run")).toHaveText(/^Run \(\d+ (B|kB)\)$/);
   expect(await page.locator("iframe").count()).toBe(0);
 
   await first.locator(".pg-run").click();
@@ -137,7 +137,7 @@ test("the page's own run() of a link's program is refused until the reader has r
 test("a check-only language activates instead of running", async ({ page }) => {
   await page.goto(`${FULL}/element.html`);
   const third = page.locator("#third");
-  await expect(third.locator(".pg-run")).toHaveText(/^Activate \(Checker, \d+ (B|kB)\)$/);
+  await expect(third.locator(".pg-run")).toHaveText(/^Activate \(\d+ (B|kB)\)$/);
   await expect(third.locator(".pg-tabs")).toHaveCount(0);
   await third.locator(".pg-run").click();
   await expect(third.locator(".pg-run")).toHaveCount(0);

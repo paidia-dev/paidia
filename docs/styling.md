@@ -280,11 +280,11 @@ them.
   `failed`).
 
 **Buttons have pieces and slots.** Each button (`run`, `stop`, `reset`; an output's `refresh`) has a
-`<name>-label` part for its words and, for Run before the first press, `run-size` for "(Echo,
-2.8 MB)". Fill a slot from the element's light DOM to add content: `run-icon`, `stop-icon`,
+`<name>-label` part for its words and, for Run before the first press, `run-size` for "(2.8
+MB)". Fill a slot from the element's light DOM to add content: `run-icon`, `stop-icon`,
 `reset-icon` come before the label; `run-label`, `stop-label`, `reset-label` replace it. `toolbar`
 adds your own controls at the end. A button's accessible name and tooltip stay its words
-(including the size), so an icon-only button is still named. Slots work in the elements; the Solid
+(with the language and the size), so an icon-only button is still named. Slots work in the elements; the Solid
 components render in your page and are styled by their `pg-*` classes.
 
 ### Fit the toolbar to a site
@@ -554,7 +554,8 @@ The keys:
 |---|---|---|
 | `run` | `Run` | Button that runs the program. |
 | `activate` | `Activate` | Button that starts the language's tools when the language has nothing to run. |
-| `downloadSize` | `({name}, {size})` | Follows Run or Activate before the download, in a part of its own that a site may hide: {name} is the language, {size} the download ("2.8 MB"). |
+| `downloadSize` | `({size})` | Follows Run or Activate before the download, in a part of its own that a site may hide: {size} is the download ("2.8 MB"). |
+| `downloadWords` | `{action}: downloads {name}, {size}` | The Run or Activate button's name and tooltip while a download is due, so that hidden words still say what downloads: {action} is the button's label, {name} the language, {size} the download ("2.8 MB"). |
 | `loadingLanguage` | `Loading {name}…` | What a screen reader hears while the language downloads and starts: {name} is the language. |
 | `stop` | `Stop` | Button that stops a running program. |
 | `reset` | `Reset` | Button that puts the original code back. |

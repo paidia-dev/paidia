@@ -36,10 +36,11 @@ describe("the translator's files (locales/)", () => {
       expect(Array.from(english[key]).length, key).toBeLessThanOrEqual(n?.max ?? 0);
       expect(n?.flags, key).toContain(`max-length:${n?.max}`);
     }
-    expect(notes["downloadSize"]?.placeholders).toEqual(["name", "size"]);
+    expect(notes["downloadSize"]?.placeholders).toEqual(["size"]);
+    expect(notes["downloadWords"]?.placeholders).toEqual(["action", "name", "size"]);
     // A plural's {count} may be said in words.
     expect(notes["graphLabel_other"]?.placeholders).toEqual([]);
-    expect(notes["downloadSize"]?.flags).toContain('placeholders:"{name}":"{size}"');
+    expect(notes["downloadWords"]?.flags).toContain('placeholders:"{action}":"{name}":"{size}"');
   });
 
   test("the notes are read from messages.ts: @max is a limit and not part of the note", () => {
@@ -93,8 +94,8 @@ describe("the test catalogues", () => {
     expect(c["$lang"]).toBe("en-XA");
     expect(c["run"]).toMatch(/^\[.*\]$/);
     expect(c["run"]).not.toBe("Run");
-    expect(c["downloadSize"]).toContain("{name}");
-    expect(c["downloadSize"]).toContain("{size}");
+    expect(c["downloadWords"]).toContain("{name}");
+    expect(c["downloadWords"]).toContain("{size}");
     let english_ = 0;
     let pseudo = 0;
     for (const key of messageKeys) {

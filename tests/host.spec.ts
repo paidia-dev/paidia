@@ -372,7 +372,7 @@ test("a graph output reports its item", async ({ page }) => {
 test("runs under a nested base, from a precompressed directory", async ({ page }) => {
   await page.goto(`${FULL}/nested.html`);
   const el = page.locator("#nested");
-  await expect(el.locator(".pg-run")).toHaveText(/^Run \(Echo, \d+ (B|kB)\)$/);
+  await expect(el.locator(".pg-run")).toHaveText(/^Run \(\d+ (B|kB)\)$/);
   await el.locator(".pg-run").click();
   await expect(el.locator(".pg-output")).toContainText('echo "nested"');
   const response = await page.request.get(`${FULL}/chat/paidia/index.json.br`);

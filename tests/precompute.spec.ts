@@ -12,7 +12,7 @@ test("a precomputed playground shows its outputs before anything runs", async ({
   // The code is the element's text; the template's JSON is no part of it.
   await expect(el.locator(".cm-content")).toHaveText('echo "ahead"');
   await expect(el.locator(".pg-output")).toContainText('echo "ahead"');
-  await expect(el.locator(".pg-run")).toHaveText(/^Run \(Echo, /);
+  await expect(el.locator(".pg-run")).toHaveText(/^Run \(/);
   expect(await page.locator("iframe").count()).toBe(0);
   // The change-triggered output too, from the build.
   await el.locator(".pg-tab", { hasText: "Lines" }).click();
