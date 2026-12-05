@@ -1,0 +1,127 @@
+/**
+ * Engines on a remote the site operates (docs/plan.md D93): nothing is sent before the reader
+ * agrees, a name the site does not have is an error and never a connection, and the remote's
+ * maintenance does not stop a playground that can run in the browser. The remote is the
+ * supervisor with the unsafe-process sandbox, on a loopback port, over the echo package's engine.
+ * Served by the host with no headers: the frame must be contained there too (D6).
+ */
+import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, type Page, test } from "@playwright/test";
+import { writeEngine } from "../packages/build/engines.ts";
+import { type EngineServer, startEngineServer } from "../packages/remote/testing.ts";
+import { NONE } from "./sites.ts";
+
+const root = join(import.meta.dirname, "..");
+const cli = join(root, "packages", "build", "cli.ts");
+let engines: string;
+let server: EngineServer;
+
+test.beforeAll(async () => {
+  engines = await mkdtemp(join(tmpdir(), "e2e-remote-"));
+  // The page reads this package's manifest from the served directory: its build is the engine's.
+  const packages = join(process.env["E2E_DIR"] ?? join(root, ".cache", "e2e"), "packages");
+  const echo = (await readdir(packages)).find((name) => name.startsWith("echo."));
+  if (!echo) throw new Error(`no echo package in ${packages}`);
+  // The served directory keeps worker files in `blobs/`; the engine wants them in the package's
+  // directory, and they are the fixture's bytes (the manifest's hashes say so).
+  const dir = join(engines, "package");
+  await cp(join(packages, echo), dir, { recursive: true });
+  const fixture = join(root, "packages", "conformance", "fixtures", "echo");
+  await cp(join(fixture, "server.js"), join(dir, "server.js"));
+  await cp(join(fixture, "data"), join(dir, "data"), { recursive: true });
+  await writeEngine(dir, engines, { hosted: [process.execPath, cli] });
+  server = await startEngineServer({ engines: [engines], origins: [NONE] });
+});
+
+test.afterAll(async () => {
+  await server?.close();
+  if (engines) await rm(engines, { recursive: true, force: true });
+});
+
+test.afterEach(() => server.setMaintenance(false));
+
+/** Opens the page with the remote's URL and a ticket function, and lists the sockets it opens. */
+async function open(page: Page): Promise<string[]> {
+  const sockets: string[] = [];
+  page.on("websocket", (ws) => sockets.push(ws.url()));
+  await page.exposeFunction("__remoteTicket", () => server.ticket());
+  await page.addInitScript((url) => {
+    (window as unknown as { __remoteTest: { url: string } }).__remoteTest = { url };
+  }, server.url);
+  await page.goto(`${NONE}/remote.html`);
+  return sockets;
+}
+
+test("nothing is sent before the reader agrees; the notice names the host and Cancel sends nothing", async ({
+  page,
+}) => {
+  const sockets = await open(page);
+  const a = page.locator("#a");
+  await a.locator(".pg-run").click();
+  const notice = a.locator(".pg-remote");
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText(new URL(server.url).host);
+  await expect(notice.locator(".pg-remote-send")).toBeFocused();
+  // Escape cancels: the notice goes, the press stays unanswered.
+  await page.keyboard.press("Escape");
+  await expect(notice).toHaveCount(0);
+  expect(sockets).toEqual([]);
+  expect(server.sessions()).toBe(0);
+  // Pressing again asks again.
+  await a.locator(".pg-run").click();
+  await expect(notice).toBeVisible();
+  await notice.locator(".pg-remote-cancel").click();
+  await expect(notice).toHaveCount(0);
+  expect(sockets).toEqual([]);
+});
+
+test("the reader agrees once: the code runs on the remote, over one socket, then runs without asking", async ({
+  page,
+}) => {
+  const sockets = await open(page);
+  const a = page.locator("#a");
+  await a.locator(".pg-run").click();
+  await a.locator(".pg-remote-send").click();
+  await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+  expect(sockets).toHaveLength(1);
+  expect(sockets[0]).toBe(server.url);
+  await a.locator(".pg-run").click();
+  await expect(a.locator(".pg-remote")).toHaveCount(0);
+  await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+});
+
+test("a URL as the remote attribute is the error remote-unknown, and nothing connects", async ({
+  page,
+}) => {
+  const sockets = await open(page);
+  const b = page.locator("#b");
+  await b.locator(".pg-run").click();
+  await expect(b.locator(".pg-remote")).toHaveCount(0);
+  await expect(b.locator(".pg-output")).toContainText(/remote "wss:\/\/evil.example\/" is not one/);
+  expect(sockets).toEqual([]);
+});
+
+test("a playground that names no remote runs in the browser and opens no socket", async ({
+  page,
+}) => {
+  const sockets = await open(page);
+  const c = page.locator("#c");
+  await c.locator(".pg-run").click();
+  await expect(c.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+  await expect(c.locator(".pg-remote")).toHaveCount(0);
+  expect(sockets).toEqual([]);
+});
+
+test("a remote in maintenance is refused, and the playground runs in the browser", async ({
+  page,
+}) => {
+  server.setMaintenance(true);
+  const sockets = await open(page);
+  const a = page.locator("#a");
+  await a.locator(".pg-run").click();
+  await a.locator(".pg-remote-send").click();
+  await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+  expect(sockets).toHaveLength(1);
+});

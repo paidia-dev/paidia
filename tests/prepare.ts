@@ -222,6 +222,44 @@ await writeFile(
   ].join("\n"),
 );
 
+// Engines on a remote the site operates (D93): the site's script names the remote (its URL and
+// ticket come from the test), the page's playgrounds name it or not. `b` names a URL, which is
+// the error `remote-unknown`; `c` names nothing and runs here.
+await writeFile(
+  join(out, "remote.js"),
+  [
+    'import { configure } from "/element/define.js";',
+    "const test = window.__remoteTest;",
+    "configure({",
+    '  remotes: { run: { url: test.url, ticket: () => window.__remoteTicket(), prefer: "remote" } },',
+    "});",
+    "",
+  ].join("\n"),
+);
+await writeFile(
+  join(out, "remote.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds remote test</title>',
+    '<script type="module" src="/remote.js"></script>',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="a" language="echo" base="/" remote="run">',
+    '  echo "a"',
+    "</paidia-playground>",
+    '<paidia-playground id="b" language="echo" base="/" remote="wss://evil.example/">',
+    '  echo "b"',
+    "</paidia-playground>",
+    '<paidia-playground id="c" language="echo" base="/">',
+    '  echo "c"',
+    "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
 // A chat's block (D65, D66): the editor alone, items drawn outside, highlight(), stop(),
 // and an element never shown whose language server the page asks.
 await writeFile(
