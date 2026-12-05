@@ -87,9 +87,7 @@
   },
   "overrides": [
     {
-      "includes": [
-        "tests/consumers/**"
-      ],
+      "includes": ["tests/consumers/**"],
       "linter": {
         "rules": {
           "style": {
@@ -99,9 +97,7 @@
       }
     },
     {
-      "includes": [
-        "packages/adapters/react/**"
-      ],
+      "includes": ["packages/adapters/react/**"],
       "linter": {
         "rules": {
           "style": {
@@ -145,9 +141,7 @@
       }
     },
     {
-      "includes": [
-        "packages/adapters/preact/**"
-      ],
+      "includes": ["packages/adapters/preact/**"],
       "linter": {
         "rules": {
           "style": {
@@ -193,9 +187,7 @@
       }
     },
     {
-      "includes": [
-        "packages/adapters/vue/**"
-      ],
+      "includes": ["packages/adapters/vue/**"],
       "linter": {
         "rules": {
           "style": {
@@ -241,9 +233,7 @@
       }
     },
     {
-      "includes": [
-        "packages/adapters/svelte/**"
-      ],
+      "includes": ["packages/adapters/svelte/**"],
       "linter": {
         "rules": {
           "style": {
@@ -289,9 +279,7 @@
       }
     },
     {
-      "includes": [
-        "packages/adapters/angular/**"
-      ],
+      "includes": ["packages/adapters/angular/**"],
       "linter": {
         "rules": {
           "style": {
@@ -336,9 +324,7 @@
       }
     },
     {
-      "includes": [
-        "packages/protocol/**"
-      ],
+      "includes": ["packages/protocol/**"],
       "linter": {
         "rules": {
           "style": {
@@ -347,12 +333,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": [
-                      "react",
-                      "react/**",
-                      "react-dom",
-                      "react-dom/**"
-                    ],
+                    "group": ["react", "react/**", "react-dom", "react-dom/**"],
                     "message": "Never React here: Solid only, in packages/solid and packages/element."
                   },
                   {
@@ -367,9 +348,7 @@
       }
     },
     {
-      "includes": [
-        "packages/worker/**"
-      ],
+      "includes": ["packages/worker/**"],
       "linter": {
         "rules": {
           "style": {
@@ -378,12 +357,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": [
-                      "react",
-                      "react/**",
-                      "react-dom",
-                      "react-dom/**"
-                    ],
+                    "group": ["react", "react/**", "react-dom", "react-dom/**"],
                     "message": "Never React here: Solid only, in packages/solid and packages/element."
                   },
                   {

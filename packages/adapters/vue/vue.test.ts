@@ -40,9 +40,9 @@ describe("the Vue wrappers, rendered on a server (docs/plan.md D89)", () => {
         examples: [{ id: "e1", label: "One", code: "1 & 2" }],
       }),
     );
-    expect(html).toContain('<template data-setup>s &lt;b&gt;</template>');
-    expect(html).toContain('<template data-prelude>p</template>');
-    expect(html).toContain('<template data-tests>t</template>');
+    expect(html).toContain("<template data-setup>s &lt;b&gt;</template>");
+    expect(html).toContain("<template data-prelude>p</template>");
+    expect(html).toContain("<template data-tests>t</template>");
     expect(html).toContain('data-id="e1"');
     expect(html).toContain('data-label="One"');
     expect(html).toContain("1 &amp; 2</template>");

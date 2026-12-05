@@ -163,18 +163,16 @@
 
       # Angular (D89): its own build, which compiles the templates ahead of time and prerenders
       # the page with its server renderer; the elements are used bare, with the package's signals.
-      packages.angular-site =
-        pkgs.runCommand "angular-site" { nativeBuildInputs = [ config.nodejs ]; }
-          ''
-            cp -r ${angularSource} site
-            chmod -R u+w site
-            cd site
-            mkdir node_modules
-            ln -s ${angularModules}/node_modules/* node_modules/
-            export HOME=$TMPDIR CI=1 NG_CLI_ANALYTICS=false
-            node node_modules/@angular/cli/bin/ng.js build
-            cp -r dist/browser $out
-          '';
+      packages.angular-site = pkgs.runCommand "angular-site" { nativeBuildInputs = [ config.nodejs ]; } ''
+        cp -r ${angularSource} site
+        chmod -R u+w site
+        cd site
+        mkdir node_modules
+        ln -s ${angularModules}/node_modules/* node_modules/
+        export HOME=$TMPDIR CI=1 NG_CLI_ANALYTICS=false
+        node node_modules/@angular/cli/bin/ng.js build
+        cp -r dist/browser $out
+      '';
 
       # Every wrapper's page in one directory, served by tests/frameworks.spec.ts (E2E_FRAMEWORKS):
       # /react/, /preact/, /vue/, /svelte/ and /angular/, with the playgrounds at /paidia/.

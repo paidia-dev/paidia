@@ -107,7 +107,9 @@ export default ${e.component};
 /** \`Name.svelte\` */
 export function svelteComponent(e: ElementModel): string {
   const withCode = hasCode(e);
-  const attributes = e.attributes.map((a) => (a.attribute === "for" ? "for: htmlFor" : camel(a.attribute)));
+  const attributes = e.attributes.map((a) =>
+    a.attribute === "for" ? "for: htmlFor" : camel(a.attribute),
+  );
   const bound = [...attributes];
   const markup: string[] = [];
   for (const a of e.attributes) {

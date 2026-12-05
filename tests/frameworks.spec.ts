@@ -30,7 +30,9 @@ for (const framework of ["react", "preact", "vue", "svelte", "angular"] as const
     const url = `${FRAMEWORKS}/${framework}/`;
     const code = `echo "${framework}"`;
 
-    test("the server's HTML holds the code, and the setup and the example where they are children", async ({ request }) => {
+    test("the server's HTML holds the code, and the setup and the example where they are children", async ({
+      request,
+    }) => {
       const html = await (await request.get(url)).text();
       expect(html).toContain("<paidia-playground ");
       expect(html).toMatch(/<pre><code class="language-echo">echo (&quot;|")/);
