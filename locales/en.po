@@ -270,6 +270,11 @@ msgid_plural "preludeToggle"
 msgstr[0] "Prelude ({count} line)"
 msgstr[1] "Prelude ({count} lines)"
 
+#. Said before the links to the cells that this one builds on (D92), with its colon.
+#, max-length:14
+msgid "uses"
+msgstr "Uses:"
+
 #. Instruction read with the code field: the keys that leave it.
 #, max-length:100
 msgid "keysIndent"

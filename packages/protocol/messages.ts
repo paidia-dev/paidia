@@ -130,6 +130,8 @@ export interface Messages {
   preludeToggle_one: string;
   /** The same, {count} lines. */
   preludeToggle_other: string;
+  /** Said before the links to the cells that this one builds on (D92), with its colon. @max 14 */
+  uses: string;
   /** Instruction read with the code field: the keys that leave it. */
   keysIndent: string;
   /** Instruction: {mod} is the name of the modifier key. */
@@ -253,6 +255,7 @@ export const english: Messages = {
   editorLabel: "Code",
   preludeToggle_one: "Prelude ({count} line)",
   preludeToggle_other: "Prelude ({count} lines)",
+  uses: "Uses:",
   keysIndent: "Tab indents; Escape, then Tab, leaves the editor.",
   keysType: "{mod}+I reads the type at the cursor.",
   keysRun: "{mod}+Enter runs the code.",

@@ -30,6 +30,7 @@ export const paidiaPlayground: ShellSpec = {
     "run-timeout",
     "precompute",
     "attach",
+    "depends-on",
     "unstyled",
   ],
   reflected: [
@@ -50,6 +51,7 @@ export const paidiaPlayground: ShellSpec = {
     { name: "precompute", attribute: "precompute", boolean: true },
     { name: "unstyled", attribute: "unstyled", boolean: true },
     { name: "attach", attribute: "attach", boolean: true },
+    { name: "dependsOn", attribute: "depends-on" },
   ],
   early: {
     code: codeOf,

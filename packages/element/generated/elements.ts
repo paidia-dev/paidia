@@ -41,6 +41,8 @@ export interface PaidiaPlaygroundAttributes {
   "start"?: string;
   /** The accessible name of the editor. */
   "label"?: string;
+  /** The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, a line above it links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92). */
+  "depends-on"?: string;
   /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`. */
   "disable"?: string;
   /** A name under which `#<name>=…` in the address pre-fills this playground. */
@@ -73,7 +75,7 @@ export interface PaidiaPlaygroundEventMap {
 }
 
 /** The properties of `<paidia-playground>` a page may set. */
-export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "code" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "language" | "base" | "scope" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "disable" | "share" | "precompute" | "readOnly" | "storageKey" | "runTimeout" | "unstyled" | "attach">>;
+export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "code" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "language" | "base" | "scope" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "share" | "precompute" | "readOnly" | "storageKey" | "runTimeout" | "unstyled" | "attach">>;
 
 /** An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text; a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests` and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
 export interface PaidiaPlaygroundElement extends HTMLElement {
@@ -127,6 +129,8 @@ export interface PaidiaPlaygroundElement extends HTMLElement {
   start: string;
   /** As the `label` attribute. */
   label: string;
+  /** As the `depends-on` attribute. */
+  dependsOn: string;
   /** As the `disable` attribute. */
   disable: string;
   /** As the `share` attribute. */

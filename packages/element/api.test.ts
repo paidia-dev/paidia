@@ -20,6 +20,7 @@ describe("the elements' documented API", () => {
   test("the documented parts are the ones the markup names, and nothing else", () => {
     const files = [
       "packages/solid/Playground.tsx",
+      "packages/solid/Uses.tsx",
       // One file per toolbar item (D81).
       ...readdirSync(join(root, "packages/solid/toolbar"))
         .filter((f) => f.endsWith(".tsx"))

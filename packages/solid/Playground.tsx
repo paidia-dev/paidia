@@ -43,6 +43,7 @@ import {
 } from "../core/playground.ts";
 import type { CodeRange, ItemsDetail } from "../protocol/index.ts";
 import { trackPlayground } from "./create-playground.ts";
+import { Uses } from "./Uses.tsx";
 import { createMessages, MessagesContext } from "./messages.ts";
 import { PlaygroundOutput } from "./PlaygroundOutput.tsx";
 import { type Activity, formatBytes, playgroundActivity, playgroundFailure } from "./status.ts";
@@ -91,6 +92,8 @@ export interface PlaygroundProps {
   examples?: readonly ExampleEntry[];
   /** Called with the example chosen in the menu, instead of replacing the code. */
   onExample?: (example: ExampleEntry) => void;
+  /** Called with the id of a cell this one builds on when its link is followed (default: the link's `#id`). */
+  onUse?: (id: string) => void;
   onChange?: (detail: { changes: TextChange[]; code: string; by: "reader" | "host" }) => void;
   onItems?: (detail: ItemsDetail) => void;
   onState?: (state: PlaygroundState) => void;
@@ -326,6 +329,16 @@ export function Playground(props: PlaygroundProps) {
       </span>
       <Show when={props.chrome !== "none"}>
         <Toolbar ctx={ctx} items={toolbar()} />
+      </Show>
+      <Show when={props.chrome !== "none" && pg.snapshot.uses.length > 0}>
+        <Uses uses={pg.snapshot.uses} onUse={props.onUse} />
+      </Show>
+      <Show when={pg.snapshot.usesError}>
+        {(error) => (
+          <p class="pg-status pg-status-failed" part="status" role="alert">
+            {error().message}
+          </p>
+        )}
       </Show>
       <div class="pg-editor" part="editor" ref={host}>
         <Show when={pg.state.editor === "none"}>

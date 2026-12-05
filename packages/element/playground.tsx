@@ -7,6 +7,7 @@
 import { render } from "@solidjs/web";
 import { createSignal } from "solid-js";
 import type { EditorFeature, Keymap } from "../core/editor.ts";
+import { cellsOf } from "../core/cells.ts";
 import { createTranslator, type MessageOverrides, resolveLanguage } from "../core/i18n.ts";
 import {
   createPlayground,
@@ -18,7 +19,7 @@ import {
 import type { Storage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { Playground, type ToolbarItem } from "../solid/Playground.tsx";
-import { announce } from "./bind.ts";
+import { announce, modelOf } from "./bind.ts";
 import { adoptElementStyles, fire, messagesOf, setStates, words } from "./common.ts";
 import {
   codeOf,
@@ -139,6 +140,12 @@ class PaidiaPlaygroundImpl implements Implementation {
       ...(setup ? { setup } : {}),
       ...(prelude ? { prelude } : {}),
       ...(tests ? { tests } : {}),
+      ...(host.id ? { id: host.id } : {}),
+      // The cells of this root: `id`s and `depends-on` look in the root the element is in (D92).
+      cells: cellsOf(host.getRootNode()),
+      ...(words(this.#attr("depends-on")).length > 0
+        ? { dependsOn: words(this.#attr("depends-on")) }
+        : {}),
       ...(this.#attr("base") ? { base: this.#attr("base") as string } : {}),
       ...(this.#attr("scope") ? { scope: this.#attr("scope") as string } : {}),
       live: liveOf(this.#attr("live") ?? null),
@@ -294,12 +301,23 @@ class PaidiaPlaygroundImpl implements Implementation {
             this.#indicator = activity.kind;
             this.#sync(model);
           }}
+          onUse={(id) => this.#goTo(id)}
         />
       ),
       mount,
     );
     announce(this.#host, model);
     this.#sync(model);
+  }
+
+  /** A link to a cell this one builds on was followed: bring that cell into view and focus its editor. */
+  #goTo(id: string): void {
+    const root = this.#host.getRootNode();
+    const target =
+      root instanceof Document || root instanceof ShadowRoot ? root.getElementById(id) : null;
+    if (!target) return;
+    target.scrollIntoView({ block: "center" });
+    modelOf(target)?.focus();
   }
 
   /** An example chosen in the menu: kept under its own key where edits are kept, else replacing the code. */
@@ -362,6 +380,9 @@ class PaidiaPlaygroundImpl implements Implementation {
       case "base":
       case "scope":
         if (model && this.#identity() !== this.#made) this.#remake();
+        return;
+      case "depends-on":
+        if (model) model.dependsOn = words(value);
         return;
       default:
     }

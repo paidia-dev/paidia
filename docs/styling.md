@@ -248,6 +248,7 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | `run-label`, `run-size`, `stop-label`, `reset-label` (`refresh`, `refresh-label` of an output) | the pieces of a button: its words, and Run's download size |
 | `indicator`, `indicator-track`, `indicator-arc`, `indicator-cross` | the status indicator beside Run and its drawn pieces |
 | `status` | one line below the code, only for why the package, the engine or the language server failed |
+| `uses`, `uses-link` | the line above the editor that links to the cells this one builds on (`depends-on`), and one link |
 | `editor` | the box that holds the editor |
 | `editor-view`, `editor-scroller`, `editor-content`, `editor-gutters`, `editor-line-numbers`, `editor-tooltip`, `prelude-toggle` | CodeMirror's insides, exported from the editor's own shadow root (`exportparts`) |
 | `tabs`, `tab`, `output`, `placeholder` | the outputs |
@@ -602,6 +603,7 @@ The keys:
 | `editorLabel` | `Code` | Name of the code field (screen readers). |
 | `preludeToggle_one` | `Prelude ({count} line)` | Button that shows or hides the code before the reader's own: one line. |
 | `preludeToggle_other` | `Prelude ({count} lines)` | The same, {count} lines. |
+| `uses` | `Uses:` | Said before the links to the cells that this one builds on (D92), with its colon. |
 | `keysIndent` | `Tab indents; Escape, then Tab, leaves the editor.` | Instruction read with the code field: the keys that leave it. |
 | `keysType` | `{mod}+I reads the type at the cursor.` | Instruction: {mod} is the name of the modifier key. |
 | `keysRun` | `{mod}+Enter runs the code.` | Instruction: {mod} is the name of the modifier key. |

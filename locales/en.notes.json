@@ -317,6 +317,12 @@
     "placeholders": [],
     "flags": "max-length:50"
   },
+  "uses": {
+    "note": "Said before the links to the cells that this one builds on (D92), with its colon.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
   "keysIndent": {
     "note": "Instruction read with the code field: the keys that leave it.",
     "max": 100,

@@ -451,6 +451,44 @@ await writeFile(
     "",
   ].join("\n"),
 );
+// Cells that build on earlier cells (D92): the echo package prints its whole document, so the
+// output shows what each cell was run with; `built` is computed at build time.
+await writeFile(
+  join(out, "cells.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds cells test</title>',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="first" language="echo" base="/" label="First cell" chrome="none">',
+    '  <template data-setup>echo "setup of first"</template>',
+    '  echo "first"',
+    "</paidia-playground>",
+    '<paidia-playground id="second" language="echo" base="/" label="Second cell" depends-on="first">',
+    '  echo "second"',
+    "</paidia-playground>",
+    '<paidia-playground id="third" language="echo" base="/" depends-on="second first">',
+    '  <template data-prelude>echo "prelude of third"</template>',
+    '  echo "third"',
+    "</paidia-playground>",
+    '<paidia-playground id="built" language="echo" base="/" depends-on="second" precompute>',
+    '  echo "built"',
+    "</paidia-playground>",
+    '<paidia-playground id="loop-a" language="echo" base="/" depends-on="loop-b">',
+    '  echo "a"',
+    "</paidia-playground>",
+    '<paidia-playground id="loop-b" language="echo" base="/" depends-on="loop-a">',
+    '  echo "b"',
+    "</paidia-playground>",
+    '<paidia-playground id="lost" language="echo" base="/" depends-on="nowhere">',
+    '  echo "lost"',
+    "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
 await precomputeSite(out, { playgrounds: out, timeoutMs: 20_000 });
 
 // Code before the reader's (D49): a setup and a prelude as child templates.
