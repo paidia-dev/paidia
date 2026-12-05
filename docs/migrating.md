@@ -180,3 +180,5 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `data-sources` resolved against `document.baseURI` (a `<base>` element moved it) | against `location.href`, the page's own address (D88) | none |
 | `configure({ sources, base, frames, frameDocument, integrity })` could change after playgrounds ran | they freeze when the first engine starts; a change throws `PlaygroundError` code `sandbox-frozen`, the same value passes (D105) | none: configure them once, before any playground runs |
 | the settings `configure` held could be changed through what the page read back | the page reads frozen snapshots; `configure` copies its argument (D105) | none |
+| with a loader on the page, a lazy import of a URL no chunk table listed went ahead unchecked | refused (`ChunkError`, code `integrity`) unless the URL is on the page's own origin (D88) | none |
+| a `<link rel="modulepreload">` of a CDN chunk beside `embed.js` or `defineFrom()` | the loader refuses to start unless the link carries the table's `integrity`; never preload a chunk yourself (D88) | none: remove the link |

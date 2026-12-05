@@ -21,6 +21,18 @@
  * message catalogues of the same release; `defineFrom` gives an inline frame its
  * document from that list (`frames: "inline"` or `"auto"`, `configure()`).
  *
+ * The browser keeps one module per URL and answers a second request for it without
+ * looking at `integrity`. So the checks hold only if nothing else loads a chunk's URL
+ * first, and the loader closes the ways it can:
+ *
+ * - the guard refuses a lazy import of a URL no table lists, unless it is on the page's
+ *   own origin; the checks sit on a global slot, one map for every copy of the loader;
+ * - the directory is the URL `chunks.json` came from after redirects, and `define.js`
+ *   must have run from that directory (`paidiaModuleUrl`, `chunks.ts`), else its lazy
+ *   imports would resolve where no table looks;
+ * - a `<link rel="modulepreload">` of a listed chunk without the table's `integrity` stops
+ *   the load. The loader writes no preload itself.
+ *
  * This file imports nothing from the framework: it is one small module under the
  * permissive licence (MIT OR Apache-2.0, docs/plan.md D88), so any page or tool may
  * copy it.
@@ -63,6 +75,8 @@ export interface DefineModule {
   }): void;
   addStyleSheet(sheet: string | CSSStyleSheet): () => void;
   setDefaultStyles(on: boolean): void;
+  /** `import.meta.url` of `define.js`, added by the build (`chunks.ts`). */
+  paidiaModuleUrl?: string;
 }
 
 /** A file whose bytes did not match the table, or that could not be fetched. */
@@ -70,19 +84,45 @@ export class ChunkError extends Error {
   readonly code = "integrity";
 }
 
-/** The guard's symbol (`chunks.ts`' `GUARD`). */
+/** The guard's symbol (`chunks.ts`' `GUARD`), and the checks' (one map for every loader copy). */
 const GUARD = Symbol.for("paidia.guard");
+const CHECKS = Symbol.for("paidia.checks");
 
 type Guard = (spec: string, importer: string) => Promise<void> | undefined;
-type Slot = Record<symbol, Guard | undefined> & { [key: symbol]: unknown };
+type Slot = { [GUARD]?: Guard; [CHECKS]?: Map<string, () => Promise<void>> };
 
-/** Pending checks for lazy chunks, by absolute URL, shared by every loaded base. */
-const checks = new Map<string, () => Promise<void>>();
+/** The checks for lazy chunks, by absolute URL, of every table any loader copy loaded. */
+function checks(): Map<string, () => Promise<void>> {
+  const slot = globalThis as Slot;
+  slot[CHECKS] ??= new Map();
+  return slot[CHECKS];
+}
 
 function installGuard(): void {
-  const slot = globalThis as unknown as Slot;
-  if (slot[GUARD]) return;
-  slot[GUARD] = (spec, importer) => checks.get(new URL(spec, importer).href)?.();
+  const slot = globalThis as Slot;
+  slot[GUARD] ??= (spec, importer) => {
+    const url = new URL(spec, importer);
+    const check = checks().get(url.href);
+    if (check) return check();
+    if (url.origin === globalThis.location?.origin) return undefined;
+    return Promise.reject(
+      new ChunkError(
+        `${url.href} is in no chunk table: a lazy import from another origin is refused`,
+      ),
+    );
+  };
+}
+
+/** Refuses a `<link rel="modulepreload">` of a listed chunk that lacks the table's `integrity`. */
+function preloaded(table: ChunkTable, url: (file: string) => string): void {
+  const listed = new Map(Object.entries(table.chunks).map(([file, e]) => [url(file), e.hash]));
+  for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel~="modulepreload" i]')) {
+    const hash = listed.get(link.href);
+    if (hash !== undefined && link.integrity !== hash)
+      throw new ChunkError(
+        `${link.href} is preloaded without its integrity: the browser would answer the checked load with it unchecked`,
+      );
+  }
 }
 
 /** Loads one module as a script element with `integrity`; rejects when the browser refuses it. */
@@ -146,6 +186,7 @@ export async function defineWith(base: string | URL, table: ChunkTable): Promise
   /** A module and, first, everything it imports. */
   const load = (file: string): Promise<void> => {
     try {
+      preloaded(table, url);
       // Imports before importers (post-order); an import cycle's back edge waits for nothing.
       const seen = new Set<string>();
       const visit = (name: string): void => {
@@ -167,10 +208,16 @@ export async function defineWith(base: string | URL, table: ChunkTable): Promise
     }
   };
   installGuard();
-  // A lazy chunk is checked when something first asks for it.
-  for (const file of Object.keys(table.chunks)) checks.set(url(file), () => load(file));
+  // A lazy chunk is checked when something first asks for it; the first table to list a URL keeps it.
+  const shared = checks();
+  for (const file of Object.keys(table.chunks))
+    if (!shared.has(url(file))) shared.set(url(file), () => load(file));
   await load("define.js");
   const define = (await import(/* @vite-ignore */ url("define.js"))) as DefineModule;
+  if (define.paidiaModuleUrl !== url("define.js"))
+    throw new ChunkError(
+      `define.js ran from ${define.paidiaModuleUrl ?? "an unknown URL"}, not ${url("define.js")}: a redirect moved it, so its lazy imports are in no table; load from the final directory`,
+    );
 
   const documents = new Map<string, Promise<string>>();
   const assets = (
@@ -231,5 +278,6 @@ export async function defineFrom(
   const root = new URL(base, globalThis.location?.href);
   if (!root.pathname.endsWith("/")) root.pathname += "/";
   const response = await checked(new URL("chunks.json", root).href, options.integrity);
-  return defineWith(root, (await response.json()) as ChunkTable);
+  // The directory the table came from after redirects: every module loads from there.
+  return defineWith(new URL(".", response.url || root), (await response.json()) as ChunkTable);
 }

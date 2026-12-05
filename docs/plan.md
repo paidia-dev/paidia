@@ -4797,7 +4797,7 @@ the CDN layout) and D6 (the frame); D78 records the whole design.
   from the table; `defineWith(base, table)` is the same with a table in hand (`embed.js` holds
   one). It returns `define.js`'s exports and `theme(name)`, `language(tag)` and `entry(file)`. A
   catalogue is read as text (`export default <JSON>;`), never run.
-- **`paidia/embed`** (`embed.ts`, 3.4 kB brotli, budget 8 kB) reads its own `data-*`:
+- **`paidia/embed`** (`embed.ts`, 5.2 kB brotli, budget 8 kB) reads its own `data-*`:
   `sources` (`<url> [<SRI of index.json>]`, repeated), `upgrade`, `frames`, `lang`, `theme`.
   Several sources are merged by `Catalog` (the first is the page's base; an id or alias two
   have is the first's; each package's blobs come from the index that lists it, its frames never: amended below).
@@ -4877,6 +4877,26 @@ the CDN layout) and D6 (the frame); D78 records the whole design.
   against the base URL. Why: content placed in a page (Markdown, a comment) can add a tag with
   the same `src` to the body, or a `<base>` element, and the module map runs the script once
   whichever tag asked; a tag in the head is the site's own.
+- **Amended 2026-12-05: the hash chain fails closed.** With a loader installed, the guard
+  refuses a lazy import of a URL no chunk table lists, unless it is on the page's own origin
+  (`ChunkError`, code `integrity`); before, it let the import go ahead unchecked. The checks sit
+  on a global slot (`Symbol.for("paidia.checks")`), one map for every copy of the loader; the
+  first table to list a URL keeps it. `defineFrom()` loads every module from the URL
+  `chunks.json` came from after redirects, and `define.js` exports its own `import.meta.url`
+  (`paidiaModuleUrl`, added by `chunks.ts`), which the loader compares with the table's
+  directory and refuses on a difference. A `<link rel="modulepreload">` of a listed chunk
+  without the table's `integrity` stops the load; the loader writes no preload itself, and
+  `docs/hosts.md` says never to preload or import a chunk URL yourself. The build
+  (`writeChunkTable`) fails on an `import(` not behind the guard (`loader.js` aside) and on an
+  import of a file the table does not list. Why: the module map is keyed by the requested URL
+  and a module's lazy imports resolve against its response URL, so a redirect or a second
+  loader copy made the guard miss, and the map answers a second load of a URL without reading
+  `integrity`. Measured (2026-12-05, `tests/embed.spec.ts`): after a `modulepreload` without
+  `integrity` of a changed chunk, a `<script type="module" integrity>` of the same URL runs the
+  changed bytes in Chromium and Firefox; WebKit refuses it. Not closed: a CDN that redirects a
+  module's request makes that module's static imports resolve under the redirect's directory,
+  fetched without `integrity`; the `define.js` check sees it for `define.js` only, after it ran.
+  Import maps with `integrity` would close it.
 
 ### D89. Vue, Svelte and Angular (2026-12-05)
 

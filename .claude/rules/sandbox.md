@@ -58,7 +58,9 @@ sets `sandbox` changes only what "Levels" below says, and no line here changes b
   `integrity` pins `embed.js`, which holds the SHA-384 of every module, frame document, sheet and
   catalogue of its release. Modules load as `<script type="module" integrity crossorigin>`,
   leaves first, each awaited, stopping at the first refusal, then `import()`; a lazy chunk goes
-  through the same guard before its `import()`. An inline frame's document is fetched with
+  through the same guard before its `import()`, and the guard refuses a URL no table lists
+  unless it is on the page's origin. Nothing preloads a chunk without the table's `integrity`
+  (the module map would answer the checked load with it). An inline frame's document is fetched with
   `integrity`. Data (index, manifest, grammar, workers' files) is checked by the hashes each
   file above it holds. `embed.js` names no language.
 - **The framed embed.** `embed.html` ignores any remote and runs local variants only; it runs

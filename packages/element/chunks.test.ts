@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { guardDynamicImports, importsOf, sri, writeChunkTable } from "./chunks.ts";
+import { guardDynamicImports, importsOf, sri, unguarded, writeChunkTable } from "./chunks.ts";
 import { catalogueOf } from "./loader.ts";
 
 const dir = () => mkdtempSync(join(tmpdir(), "chunks-"));
@@ -42,6 +42,53 @@ describe("the chunk graph", () => {
     expect(importsOf(guarded).static).toEqual(["./s.js"]);
     expect(guardDynamicImports(d)).toEqual([]);
     expect(readFileSync(join(d, "m.js"), "utf8")).toBe(guarded);
+  });
+});
+
+describe("what the table cannot pin fails the build (D88)", () => {
+  /** A directory of `files`, guarded as the build guards it. */
+  const built = (files: Record<string, string>) => {
+    const d = dir();
+    for (const [name, source] of Object.entries(files)) writeFileSync(join(d, name), source);
+    guardDynamicImports(d);
+    return d;
+  };
+
+  it("gives define.js its own URL, once", () => {
+    const d = built({
+      "define.js": 'export { a } from "./a.js";\n',
+      "a.js": "export const a = 1;\n",
+    });
+    const source = readFileSync(join(d, "define.js"), "utf8");
+    expect(source).toContain("export const paidiaModuleUrl = import.meta.url;");
+    guardDynamicImports(d);
+    expect(readFileSync(join(d, "define.js"), "utf8")).toBe(source);
+    expect(Object.keys(writeChunkTable(d).chunks)).toEqual(["a.js", "define.js"]);
+  });
+
+  it("passes guarded lazy imports and the loader's own computed import", () => {
+    const d = built({
+      "m.js": 'import "./s.js";\nconst go = () => import("./lazy.js");\n',
+      "s.js": "export {};\n",
+      "lazy.js": "export {};\n",
+      "loader.js": "export const f = (u) => import(/* @vite-ignore */ u);\n",
+    });
+    expect(unguarded(d, ["lazy.js", "loader.js", "m.js", "s.js"])).toEqual([]);
+  });
+
+  it.each([
+    ["a computed import(", "const go = (u) => import(u);\n", /not behind the loader's guard/],
+    ["an import( written after the build", 'const go = () => import ("./x.js");\n', /not behind/],
+    ["a static import of an unlisted file", 'import "./missing.js";\n', /\.\/missing\.js, which/],
+    [
+      "a static import from another origin",
+      'import { a } from "https://evil.example/a.js";\n',
+      /https:\/\/evil\.example\/a\.js, which/,
+    ],
+    ["a lazy import of an unlisted file", 'const go = () => import("./missing.js");\n', /missing/],
+  ])("refuses %s", (_, source, message) => {
+    const d = built({ "m.js": source });
+    expect(() => writeChunkTable(d)).toThrow(message);
   });
 });
 

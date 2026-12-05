@@ -27,7 +27,17 @@ Two options change what the frames' headers say:
 ## Files from a CDN
 
 A page with no build adds one script (README, "A page with no build"). The files come from a
-CDN that mirrors npm; each is checked by hash. What the page's policy needs:
+CDN that mirrors npm; each is checked by hash.
+
+**Never preload or import a chunk URL yourself.** The browser keeps one module per URL and
+answers a later request for it without looking at `integrity`, so a chunk loaded first by a
+`<link rel="modulepreload">` or an `import()` of the page's would run unchecked. The loader
+(`embed.js`, `defineFrom()`) refuses to start when it finds a `modulepreload` of a listed
+chunk without the table's `integrity`, and writes no preload itself. With a loader on the page,
+a lazy import of a URL that no chunk table lists is refused unless it is on the page's own
+origin, and `defineFrom()` loads from the URL `chunks.json` came from after redirects.
+
+What the page's policy needs:
 
 ```sh
 paidia headers --cdn https://cdn.jsdelivr.net/npm/paidia@1.0.0/ \
