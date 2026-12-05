@@ -61,6 +61,8 @@ export interface PaidiaPlaygroundAttributes {
   "attach"?: boolean;
   /** Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). */
   "unstyled"?: boolean;
+  /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+  "load"?: string;
 }
 
 export interface PaidiaPlaygroundEventMap {
@@ -77,7 +79,7 @@ export interface PaidiaPlaygroundEventMap {
 }
 
 /** The properties of `<paidia-playground>` a page may set. */
-export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "code" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "share" | "precompute" | "readOnly" | "storageKey" | "runTimeout" | "unstyled" | "attach">>;
+export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "code" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "share" | "precompute" | "readOnly" | "storageKey" | "runTimeout" | "unstyled" | "attach" | "load">>;
 
 /** An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text; a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests` and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
 export interface PaidiaPlaygroundElement extends HTMLElement {
@@ -151,6 +153,8 @@ export interface PaidiaPlaygroundElement extends HTMLElement {
   unstyled: boolean;
   /** As the `attach` attribute. */
   attach: boolean;
+  /** As the `load` attribute. */
+  load: string;
   /** Runs, and resolves with the run's result. */
   run(output?: string | string[], options?: RunOptions): Promise<RunInfo>;
   /** An item's action (a proof step, for example). */
@@ -233,6 +237,8 @@ export interface PaidiaOutputAttributes {
   "chrome"?: string;
   /** Leaves out the default look; what function needs stays. */
   "unstyled"?: boolean;
+  /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+  "load"?: string;
 }
 
 export interface PaidiaOutputEventMap {
@@ -243,7 +249,7 @@ export interface PaidiaOutputEventMap {
 }
 
 /** The properties of `<paidia-output>` a page may set. */
-export type PaidiaOutputProperties = Partial<Pick<PaidiaOutputElement, "playground" | "messages" | "htmlFor" | "output" | "controls" | "chrome" | "unstyled">>;
+export type PaidiaOutputProperties = Partial<Pick<PaidiaOutputElement, "playground" | "messages" | "htmlFor" | "output" | "controls" | "chrome" | "unstyled" | "load">>;
 
 /** Shows one output of a `paidia-playground`, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property. */
 export interface PaidiaOutputElement extends HTMLElement {
@@ -263,6 +269,8 @@ export interface PaidiaOutputElement extends HTMLElement {
   chrome: string;
   /** As the attribute. */
   unstyled: boolean;
+  /** As the attribute. */
+  load: string;
   addEventListener<K extends keyof PaidiaOutputEventMap>(
     type: K,
     listener: (this: PaidiaOutputElement, event: PaidiaOutputEventMap[K]) => unknown,
@@ -301,6 +309,8 @@ export interface PaidiaItemsAttributes {
   "base"?: string;
   /** Leaves out the default look; what function needs stays. */
   "unstyled"?: boolean;
+  /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+  "load"?: string;
 }
 
 export interface PaidiaItemsEventMap {
@@ -311,7 +321,7 @@ export interface PaidiaItemsEventMap {
 }
 
 /** The properties of `<paidia-items>` a page may set. */
-export type PaidiaItemsProperties = Partial<Pick<PaidiaItemsElement, "playground" | "messages" | "snapshot" | "items" | "htmlFor" | "output" | "chrome" | "readOnly" | "language" | "base" | "unstyled">>;
+export type PaidiaItemsProperties = Partial<Pick<PaidiaItemsElement, "playground" | "messages" | "snapshot" | "items" | "htmlFor" | "output" | "chrome" | "readOnly" | "language" | "base" | "unstyled" | "load">>;
 
 /** Draws output items: of a `paidia-playground` (by `for`), or the ones it is given in `items` or `snapshot`, with no model at all. */
 export interface PaidiaItemsElement extends HTMLElement {
@@ -337,6 +347,8 @@ export interface PaidiaItemsElement extends HTMLElement {
   base: string;
   /** As the attribute. */
   unstyled: boolean;
+  /** As the attribute. */
+  load: string;
   addEventListener<K extends keyof PaidiaItemsEventMap>(
     type: K,
     listener: (this: PaidiaItemsElement, event: PaidiaItemsEventMap[K]) => unknown,

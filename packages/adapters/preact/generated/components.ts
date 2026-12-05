@@ -219,6 +219,8 @@ export interface PlaygroundProps extends HostProps {
   attach?: boolean;
   /** Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). */
   unstyled?: boolean;
+  /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+  load?: string;
   /** The program, controlled: the element shows it, and `onCodeChange` hears the reader's edits. The server's HTML has it as the static view. */
   code?: string;
   /** The program the editor starts with, not controlled. */
@@ -271,6 +273,7 @@ const playgroundSpec: Spec = {
     precompute: "precompute",
     attach: "attach",
     unstyled: "unstyled",
+    load: "load",
   },
   booleans: ["readOnly", "precompute", "attach", "unstyled"],
   properties: ["messages"],
@@ -307,6 +310,8 @@ export interface PlaygroundOutputProps extends HostProps {
   chrome?: string;
   /** Leaves out the default look; what function needs stays. */
   unstyled?: boolean;
+  /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+  load?: string;
   /** The model or its element. */
   playground?: PlaygroundModel | Element;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
@@ -327,6 +332,7 @@ const playgroundOutputSpec: Spec = {
     controls: "controls",
     chrome: "chrome",
     unstyled: "unstyled",
+    load: "load",
   },
   booleans: ["controls", "unstyled"],
   properties: ["playground", "messages"],
@@ -361,6 +367,8 @@ export interface PlaygroundItemsProps extends HostProps {
   base?: string;
   /** Leaves out the default look; what function needs stays. */
   unstyled?: boolean;
+  /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+  load?: string;
   /** The model or its element. */
   playground?: PlaygroundModel | Element;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
@@ -387,6 +395,7 @@ const playgroundItemsSpec: Spec = {
     language: "language",
     base: "base",
     unstyled: "unstyled",
+    load: "load",
   },
   booleans: ["readOnly", "unstyled"],
   properties: ["playground", "messages", "snapshot", "items"],

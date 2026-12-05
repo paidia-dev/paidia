@@ -11,6 +11,7 @@
     controls,
     chrome,
     unstyled,
+    load,
     playground,
     messages,
     onbind,
@@ -72,6 +73,7 @@
   controls={controls ? true : undefined}
   chrome={chrome}
   unstyled={unstyled ? true : undefined}
+  load={load}
   {...rest}
 >
   {@render children?.()}

@@ -27,9 +27,12 @@ and these `data-pg-*` attributes only: `id`, `depends-on`, `markers` (lines and 
 `remote`, `base`, `scope`, `storage`, `storage-key`, `share` or `load`, and only a language the
 base's index lists is upgraded. This wrap is the only change an element makes to the page's nodes.
 
-Every element answers before its code has loaded: attributes and their properties work at once,
-`queued` methods (`mark`, `seed`, `stop`, …) run when the implementation arrives, and the
-others return a promise that waits for it.
+An element loads its code when it comes within one viewport of the visible area, or when its
+`load` attribute says (`idle`, `click`, `eager`); a page below the fold downloads only
+`define.js` until the reader scrolls near. Every element answers before its code has loaded:
+attributes and their properties work at once, `queued` methods (`mark`, `seed`, `stop`, …)
+run when the implementation arrives, and the others return a promise that waits for it; either
+loads the code at once.
 
 ## `<paidia-playground>`
 
@@ -60,6 +63,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `precompute` : `boolean` | Outputs computed at build time are in a `<template data-outputs>`. |
 | `attach` : `boolean` | The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. |
 | `unstyled` : `boolean` | Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). |
+| `load` : `string` | When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
 
 ### Properties
 
@@ -100,6 +104,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `runTimeout` : `number` | As the `run-timeout` attribute. |
 | `unstyled` : `boolean` | As the `unstyled` attribute. |
 | `attach` : `boolean` | As the `attach` attribute. |
+| `load` : `string` | As the `load` attribute. |
 
 ### Methods
 
@@ -246,6 +251,7 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 | `controls` : `boolean` | A run button and the status. |
 | `chrome` : `string` | `full` or `none`. |
 | `unstyled` : `boolean` | Leaves out the default look; what function needs stays. |
+| `load` : `string` | When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
 
 ### Properties
 
@@ -259,6 +265,7 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 | `controls` : `boolean` | As the attribute. |
 | `chrome` : `string` | As the attribute. |
 | `unstyled` : `boolean` | As the attribute. |
+| `load` : `string` | As the attribute. |
 
 ### Events
 
@@ -336,6 +343,7 @@ Draws output items: of a `paidia-playground` (by `for`), or the ones it is given
 | `language` : `string` | The language whose renderers draw the items, with no playground. |
 | `base` : `string` | Where the packages are served from. |
 | `unstyled` : `boolean` | Leaves out the default look; what function needs stays. |
+| `load` : `string` | When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
 
 ### Properties
 
@@ -352,6 +360,7 @@ Draws output items: of a `paidia-playground` (by `for`), or the ones it is given
 | `language` : `string` | As the attribute. |
 | `base` : `string` | As the attribute. |
 | `unstyled` : `boolean` | As the attribute. |
+| `load` : `string` | As the attribute. |
 
 ### Events
 

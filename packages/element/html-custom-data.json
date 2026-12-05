@@ -205,6 +205,13 @@
             "kind": "markdown",
             "value": "Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md)."
           }
+        },
+        {
+          "name": "load",
+          "description": {
+            "kind": "markdown",
+            "value": "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once."
+          }
         }
       ]
     },
@@ -256,6 +263,13 @@
           "description": {
             "kind": "markdown",
             "value": "Leaves out the default look; what function needs stays."
+          }
+        },
+        {
+          "name": "load",
+          "description": {
+            "kind": "markdown",
+            "value": "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once."
           }
         }
       ]
@@ -322,6 +336,13 @@
           "description": {
             "kind": "markdown",
             "value": "Leaves out the default look; what function needs stays."
+          }
+        },
+        {
+          "name": "load",
+          "description": {
+            "kind": "markdown",
+            "value": "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once."
           }
         }
       ]

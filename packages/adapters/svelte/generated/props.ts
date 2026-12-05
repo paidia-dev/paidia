@@ -50,6 +50,8 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   attach?: boolean;
   /** Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). */
   unstyled?: boolean;
+  /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+  load?: string;
   /** The program, bindable: the element shows it, and `bind:code` or `oncodechange` hears the reader's edits. The server's HTML has it as the static view. */
   code?: string;
   /** The program the editor starts with, not bound. */
@@ -93,6 +95,8 @@ export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputE
   chrome?: string;
   /** Leaves out the default look; what function needs stays. */
   unstyled?: boolean;
+  /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+  load?: string;
   /** The model or its element. */
   playground?: PlaygroundModel | Element;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
@@ -124,6 +128,8 @@ export interface PlaygroundItemsProps extends Omit<HTMLAttributes<PaidiaItemsEle
   base?: string;
   /** Leaves out the default look; what function needs stays. */
   unstyled?: boolean;
+  /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+  load?: string;
   /** The model or its element. */
   playground?: PlaygroundModel | Element;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */

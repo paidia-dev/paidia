@@ -1,0 +1,111 @@
+/**
+ * When an element loads its implementation (docs/plan.md D110): its `load` attribute.
+ * `visible` (the default) within one viewport of the visible area, `idle`, `click` on the
+ * first pointer, focus or key in it, `eager` at once; a method, a view of a playground and a
+ * cell built on another load it at once. The page is the spec's own, on the full-headers
+ * server's origin, so the element and the echo fixture come from the built directory.
+ */
+import { expect, type Page, test } from "@playwright/test";
+import { FULL } from "./sites.ts";
+
+const code = (text: string) => `<pre><code>${text}</code></pre>`;
+
+/** The page: each element given as markup, with gaps between them as tall as `gap` viewports. */
+async function open(page: Page, body: string): Promise<void> {
+  await page.route(`${FULL}/load-test.html`, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: [
+        "<!doctype html>",
+        '<html lang="en"><head><meta charset="utf-8"><title>load</title>',
+        '<link rel="stylesheet" href="/element/static.css">',
+        "<style>.gap { height: 400vh; } .near { height: 50vh; }</style>",
+        '<script type="module" src="/element/define.js"></script></head>',
+        `<body><main>${body}</main></body></html>`,
+      ].join("\n"),
+    }),
+  );
+  await page.goto(`${FULL}/load-test.html`);
+  await page.waitForFunction(() => customElements.get("paidia-playground") !== undefined);
+}
+
+/** Whether the element has made its model: its implementation is there. */
+const loaded = (page: Page, id: string) =>
+  page.evaluate(
+    (id) =>
+      (document.getElementById(id) as { playground?: unknown } | null)?.playground !== undefined,
+    id,
+  );
+
+const playground = (id: string, attributes = "") =>
+  `<paidia-playground id="${id}" language="echo" base="/" ${attributes}>${code(`echo "${id}"`)}</paidia-playground>`;
+
+test("by default an element loads when it comes within one viewport, not before", async ({
+  page,
+}) => {
+  await open(
+    page,
+    [
+      playground("top"),
+      '<div class="near"></div>',
+      playground("close"),
+      '<div class="gap"></div>',
+      playground("far"),
+    ].join("\n"),
+  );
+  await expect.poll(() => loaded(page, "top")).toBe(true);
+  await expect.poll(() => loaded(page, "close")).toBe(true);
+  await page.waitForTimeout(1000);
+  expect(await loaded(page, "far")).toBe(false);
+  await page.locator("#far").scrollIntoViewIfNeeded();
+  await expect.poll(() => loaded(page, "far")).toBe(true);
+  await expect(page.locator("#far .pg-toolbar")).toBeVisible();
+});
+
+test("`idle` and `eager` load far from view; `click` waits for the reader", async ({ page }) => {
+  await open(
+    page,
+    [
+      playground("click", 'load="click"'),
+      '<div class="gap"></div>',
+      playground("idle", 'load="idle"'),
+      playground("eager", 'load="eager"'),
+    ].join("\n"),
+  );
+  await expect.poll(() => loaded(page, "idle")).toBe(true);
+  await expect.poll(() => loaded(page, "eager")).toBe(true);
+  await page.waitForTimeout(1000);
+  expect(await loaded(page, "click")).toBe(false);
+  await page.locator("#click pre").click();
+  await expect.poll(() => loaded(page, "click")).toBe(true);
+});
+
+test("a method, a changed `load`, a view and a cell built on it load an element at once", async ({
+  page,
+}) => {
+  await open(
+    page,
+    [
+      '<paidia-output id="view" for="shown" output="run"></paidia-output>',
+      playground("built", 'depends-on="base"'),
+      '<div class="gap"></div>',
+      playground("shown", "hidden"),
+      playground("base"),
+      playground("called"),
+      playground("changed"),
+    ].join("\n"),
+  );
+  // The view near the top loads the hidden playground it shows; the cell, the one it builds on.
+  await expect.poll(() => loaded(page, "shown")).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => document.getElementById("view")?.matches(":state(bound)")))
+    .toBe(true);
+  await expect.poll(() => loaded(page, "base")).toBe(true);
+  await page.waitForTimeout(500);
+  expect(await loaded(page, "called")).toBe(false);
+  await page.evaluate(() => (document.getElementById("called") as { ready?: unknown }).ready);
+  expect(await loaded(page, "called")).toBe(true);
+  expect(await loaded(page, "changed")).toBe(false);
+  await page.evaluate(() => document.getElementById("changed")?.setAttribute("load", "eager"));
+  await expect.poll(() => loaded(page, "changed")).toBe(true);
+});

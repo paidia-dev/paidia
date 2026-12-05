@@ -1,7 +1,12 @@
 /**
  * An element that answers before its chunk is there (docs/plan.md D69). The
  * three elements are defined by `define.js` as these small shells; each loads
- * its implementation (the model, the Solid UI) with its first instance.
+ * its implementation (the model, the Solid UI) when its `load` attribute says
+ * (D110): `visible` (the default) when it comes within one viewport of the
+ * visible area, `idle` when the browser is idle, `click` on the first pointer,
+ * focus or key in it, `eager` when it is connected. A method, a property it owns
+ * being set, or an element that needs it (a view's playground, a cell's earlier
+ * cells) loads it at once.
  *
  * A shell keeps everything a page may do before then:
  *
@@ -53,6 +58,79 @@ export interface ShellSpec {
   answers: Readonly<Record<string, (host: HTMLElement, args: readonly unknown[]) => unknown>>;
   /** Loads the chunk. */
   load: () => Promise<Factory>;
+  /** Elements whose implementation this one's needs, loaded with it whatever their `load`. */
+  needs?: (host: HTMLElement) => readonly Element[];
+  /** The element that shows in the host's place until it loads, when not the host itself. */
+  placeOf?: (host: HTMLElement) => Element;
+}
+
+/** When an element loads its implementation: its `load` attribute, `visible` unless it names another. */
+export type LoadWhen = "visible" | "idle" | "click" | "eager";
+
+export function loadWhen(host: Element): LoadWhen {
+  const value = host.getAttribute("load");
+  return value === "idle" || value === "click" || value === "eager" ? value : "visible";
+}
+
+/** What loads a shell's implementation now, by element. */
+const loaders = new WeakMap<Element, () => void>();
+
+/** Loads `element`'s implementation now, if it is a shell that has not started to. */
+export function wake(element: Element | null | undefined): void {
+  if (element) loaders.get(element)?.();
+}
+
+/** One observer for every shell that waits to come near: within a viewport of the visible area. */
+let nearby: IntersectionObserver | undefined;
+const whenNear = new WeakMap<Element, () => void>();
+
+/** Calls `then` once `host` is near; returns what stops waiting. At once where nothing can tell. */
+function onceNear(host: Element, then: () => void): () => void {
+  if (typeof IntersectionObserver === "undefined") {
+    then();
+    return () => {};
+  }
+  nearby ??= new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) if (entry.isIntersecting) whenNear.get(entry.target)?.();
+    },
+    { rootMargin: "100%" },
+  );
+  whenNear.set(host, then);
+  nearby.observe(host);
+  return () => {
+    whenNear.delete(host);
+    nearby?.unobserve(host);
+  };
+}
+
+/** Calls `then` once as `when` says of `place`, what shows for the host; returns what stops waiting. */
+function onceWanted(
+  host: HTMLElement,
+  place: Element,
+  when: Exclude<LoadWhen, "eager">,
+  then: () => void,
+) {
+  if (when === "visible") return onceNear(place, then);
+  if (when === "idle") {
+    const g = globalThis as {
+      requestIdleCallback?: (f: () => void) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (g.requestIdleCallback) {
+      const id = g.requestIdleCallback(then);
+      return () => g.cancelIdleCallback?.(id);
+    }
+    const id = setTimeout(then, 1);
+    return () => clearTimeout(id);
+  }
+  const events = ["pointerdown", "focusin", "keydown"] as const;
+  const targets = place === host ? [host] : [host, place];
+  for (const target of targets)
+    for (const type of events) target.addEventListener(type, then, { once: true });
+  return () => {
+    for (const target of targets) for (const type of events) target.removeEventListener(type, then);
+  };
 }
 
 /** Makes the custom element class for a spec. */
@@ -64,9 +142,11 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     readonly #queue: ((impl: Implementation) => void)[] = [];
     readonly #states: Set<string> | undefined;
     readonly #pending = new Map<string, unknown>();
+    #stopWaiting: (() => void) | undefined;
 
     constructor() {
       super();
+      loaders.set(this, () => void this.#load());
       const internals =
         typeof this.attachInternals === "function" ? this.attachInternals() : undefined;
       this.#states = (internals as { states?: Set<string> } | undefined)?.states;
@@ -90,8 +170,26 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       }
     }
 
+    /** Waits for the moment `load` names, or loads now. */
+    #wait(): void {
+      this.#stopWaiting?.();
+      this.#stopWaiting = undefined;
+      const when = loadWhen(this);
+      if (when === "eager") void this.#load();
+      else
+        this.#stopWaiting = onceWanted(
+          this,
+          spec.placeOf?.(this) ?? this,
+          when,
+          () => void this.#load(),
+        );
+    }
+
     #load(): Promise<Implementation> {
-      this.#loading ??= spec.load().then((factory) => {
+      this.#stopWaiting?.();
+      this.#stopWaiting = undefined;
+      if (this.#loading) return this.#loading;
+      this.#loading = spec.load().then((factory) => {
         const impl = factory(this, this.#states);
         this.#impl = impl;
         for (const attribute of spec.attributes) {
@@ -104,6 +202,8 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
         if (this.isConnected) impl.connected();
         return impl;
       });
+      // Set before waking them, so that cells naming each other wake each other once.
+      for (const element of spec.needs?.(this) ?? []) wake(element);
       return this.#loading;
     }
 
@@ -114,10 +214,12 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
 
     connectedCallback(): void {
       if (this.#impl) this.#impl.connected();
-      else void this.#load();
+      else if (!this.#loading) this.#wait();
     }
 
     disconnectedCallback(): void {
+      this.#stopWaiting?.();
+      this.#stopWaiting = undefined;
       this.#impl?.disconnected();
     }
 
@@ -127,6 +229,8 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     }
 
     attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
+      if (name === "load" && this.#stopWaiting) this.#wait();
+      else if (this.#loading) for (const element of spec.needs?.(this) ?? []) wake(element);
       this.#impl?.attribute(name, value);
     }
 

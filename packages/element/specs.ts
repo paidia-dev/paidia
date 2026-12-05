@@ -1,13 +1,26 @@
 /**
  * What each element is, as data: its attributes, properties and methods and
  * how each behaves before the implementation chunk is there (docs/plan.md
- * D69). `shell.ts` makes the classes from these; `api.ts` documents them.
+ * D69), and the elements its implementation needs (D110). `shell.ts` makes the
+ * classes from these; `api.ts` documents them.
  */
 import { codeOf, exampleTemplates, idleSnapshot, initialState, templateText } from "./early.ts";
 import type { ShellSpec } from "./shell.ts";
 
 const none = () => undefined;
 const empty = () => [];
+
+/** The elements of the host's root that an attribute names, one id per word. */
+const named =
+  (attribute: string) =>
+  (host: HTMLElement): Element[] => {
+    const root = host.getRootNode();
+    if (!(root instanceof Document || root instanceof ShadowRoot)) return [];
+    return (host.getAttribute(attribute) ?? "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .flatMap((id) => root.getElementById(id) ?? []);
+  };
 
 export const paidiaPlayground: ShellSpec = {
   tag: "paidia-playground",
@@ -33,6 +46,7 @@ export const paidiaPlayground: ShellSpec = {
     "attach",
     "depends-on",
     "unstyled",
+    "load",
   ],
   reflected: [
     { name: "language", attribute: "language" },
@@ -54,6 +68,7 @@ export const paidiaPlayground: ShellSpec = {
     { name: "unstyled", attribute: "unstyled", boolean: true },
     { name: "attach", attribute: "attach", boolean: true },
     { name: "dependsOn", attribute: "depends-on" },
+    { name: "load", attribute: "load" },
   ],
   early: {
     code: codeOf,
@@ -97,17 +112,22 @@ export const paidiaPlayground: ShellSpec = {
     progressOf: () => ({}),
   },
   load: () => import("./playground.tsx").then((m) => m.create),
+  // A cell's document holds the cells it builds on (D92).
+  needs: named("depends-on"),
+  // With `attach`, the element is hidden and the `<pre>` before it shows (D80).
+  placeOf: (host) => (host.hasAttribute("attach") ? host.previousElementSibling : null) ?? host,
 };
 
 export const paidiaOutput: ShellSpec = {
   tag: "paidia-output",
-  attributes: ["for", "output", "controls", "chrome", "unstyled"],
+  attributes: ["for", "output", "controls", "chrome", "unstyled", "load"],
   reflected: [
     { name: "htmlFor", attribute: "for" },
     { name: "output", attribute: "output" },
     { name: "controls", attribute: "controls", boolean: true },
     { name: "chrome", attribute: "chrome" },
     { name: "unstyled", attribute: "unstyled", boolean: true },
+    { name: "load", attribute: "load" },
   ],
   early: {
     playground: none,
@@ -119,11 +139,12 @@ export const paidiaOutput: ShellSpec = {
   queued: [],
   answers: {},
   load: () => import("./output.tsx").then((m) => m.create),
+  needs: named("for"),
 };
 
 export const paidiaItems: ShellSpec = {
   tag: "paidia-items",
-  attributes: ["for", "output", "chrome", "readonly", "language", "base", "unstyled"],
+  attributes: ["for", "output", "chrome", "readonly", "language", "base", "unstyled", "load"],
   reflected: [
     { name: "htmlFor", attribute: "for" },
     { name: "output", attribute: "output" },
@@ -132,6 +153,7 @@ export const paidiaItems: ShellSpec = {
     { name: "language", attribute: "language" },
     { name: "base", attribute: "base" },
     { name: "unstyled", attribute: "unstyled", boolean: true },
+    { name: "load", attribute: "load" },
   ],
   early: {
     playground: none,
@@ -144,4 +166,5 @@ export const paidiaItems: ShellSpec = {
   queued: [],
   answers: {},
   load: () => import("./items.tsx").then((m) => m.create),
+  needs: named("for"),
 };

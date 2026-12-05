@@ -46,6 +46,9 @@ const m = (name: string, type: string, description: string): Member => ({
 const MESSAGES_DOC =
   "Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: \"Go\" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings).";
 
+const LOAD_DOC =
+  "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once.";
+
 /** The parts every element's items have (docs/plan.md D76). */
 const itemParts = (): Member[] => [
   m("item", "", "One item's container."),
@@ -152,6 +155,7 @@ export const API: ElementApi[] = [
         "boolean",
         "Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md).",
       ),
+      m("load", "string", LOAD_DOC),
     ],
     properties: [
       m("code", "string", "The program."),
@@ -193,6 +197,7 @@ export const API: ElementApi[] = [
       m("runTimeout", "number", "As the `run-timeout` attribute."),
       m("unstyled", "boolean", "As the `unstyled` attribute."),
       m("attach", "boolean", "As the `attach` attribute."),
+      m("load", "string", "As the `load` attribute."),
     ],
     methods: [
       m(
@@ -375,6 +380,7 @@ export const API: ElementApi[] = [
       m("controls", "boolean", "A run button and the status."),
       m("chrome", "string", "`full` or `none`."),
       m("unstyled", "boolean", "Leaves out the default look; what function needs stays."),
+      m("load", "string", LOAD_DOC),
     ],
     properties: [
       m("playground", "Playground | Element", "The model or its element."),
@@ -385,6 +391,7 @@ export const API: ElementApi[] = [
       m("controls", "boolean", "As the attribute."),
       m("chrome", "string", "As the attribute."),
       m("unstyled", "boolean", "As the attribute."),
+      m("load", "string", "As the attribute."),
     ],
     methods: [],
     events: [
@@ -438,6 +445,7 @@ export const API: ElementApi[] = [
       m("language", "string", "The language whose renderers draw the items, with no playground."),
       m("base", "string", "Where the packages are served from."),
       m("unstyled", "boolean", "Leaves out the default look; what function needs stays."),
+      m("load", "string", LOAD_DOC),
     ],
     properties: [
       m("playground", "Playground | Element", "The model or its element."),
@@ -451,6 +459,7 @@ export const API: ElementApi[] = [
       m("language", "string", "As the attribute."),
       m("base", "string", "As the attribute."),
       m("unstyled", "boolean", "As the attribute."),
+      m("load", "string", "As the attribute."),
     ],
     methods: [],
     events: [
@@ -598,9 +607,12 @@ and these \`data-pg-*\` attributes only: \`id\`, \`depends-on\`, \`markers\` (li
 \`remote\`, \`base\`, \`scope\`, \`storage\`, \`storage-key\`, \`share\` or \`load\`, and only a language the
 base's index lists is upgraded. This wrap is the only change an element makes to the page's nodes.
 
-Every element answers before its code has loaded: attributes and their properties work at once,
-\`queued\` methods (\`mark\`, \`seed\`, \`stop\`, …) run when the implementation arrives, and the
-others return a promise that waits for it.
+An element loads its code when it comes within one viewport of the visible area, or when its
+\`load\` attribute says (\`idle\`, \`click\`, \`eager\`); a page below the fold downloads only
+\`define.js\` until the reader scrolls near. Every element answers before its code has loaded:
+attributes and their properties work at once, \`queued\` methods (\`mark\`, \`seed\`, \`stop\`, …)
+run when the implementation arrives, and the others return a promise that waits for it; either
+loads the code at once.
 `,
   ];
   for (const e of API) {

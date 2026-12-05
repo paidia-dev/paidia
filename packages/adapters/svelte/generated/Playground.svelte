@@ -27,6 +27,7 @@
     precompute,
     attach,
     unstyled,
+    load,
     code = $bindable(),
     defaultCode,
     setup,
@@ -140,6 +141,7 @@
   precompute={precompute ? true : undefined}
   attach={attach ? true : undefined}
   unstyled={unstyled ? true : undefined}
+  load={load}
   {...rest}
 >
   {#if children}{@render children()}{:else if shown !== undefined}<pre><code class={language ? `language-${language}` : undefined}>{shown}</code></pre>{/if}

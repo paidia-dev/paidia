@@ -1,7 +1,7 @@
 /**
  * Registers the three elements as small shells (docs/plan.md D69). Each loads
- * its implementation with its first instance; the editor loads when one is
- * first needed.
+ * its implementation when its `load` attribute says, by default when it comes
+ * near the viewport (D110); the editor loads when one is first needed.
  *
  *   <script type="module" src="/paidia/element/define.js"></script>
  *
