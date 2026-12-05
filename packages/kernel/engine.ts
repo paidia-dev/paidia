@@ -183,6 +183,8 @@ export class Engine {
   /** Counts `close()`s: a restart that began before one stops itself. */
   #epoch = 0;
   #initialize: unknown;
+  /** The `initialize` params the activation in progress hands a joining worker (`activate`). */
+  #joinWith: unknown;
   /** The id of the `initialize` request, to know its answer (D84). */
   #initializeId: Id | undefined;
   #workerFeatures: string[] = [];
@@ -333,12 +335,21 @@ export class Engine {
    * Downloads and starts the workers `roles` need (all roles by default); safe to call again (it
    * shares the first call). A role that starts after another joins the running workers and
    * leaves the state as it is; the first start moves it through `loading` and `starting`.
+   * `initialize` is the `initialize` params a late worker is initialized with, in place of the
+   * ones the page sent first (the language-server session's own, D113).
    */
-  activate(roles: readonly Role[] = ROLES): Promise<void> {
+  activate(roles: readonly Role[] = ROLES, options: { initialize?: unknown } = {}): Promise<void> {
     const key = [...new Set(roles)].sort().join();
     let activation = this.#activations.get(key);
     if (!activation) {
-      const run = this.#chain.then(() => this.#activate(roles));
+      const run = this.#chain.then(async () => {
+        this.#joinWith = options.initialize;
+        try {
+          await this.#activate(roles);
+        } finally {
+          this.#joinWith = undefined;
+        }
+      });
       this.#chain = run.catch(() => {});
       activation = run.catch((error: unknown) => {
         this.#activations.delete(key);
@@ -624,6 +635,8 @@ export class Engine {
    */
   async #join(wanted: number[]): Promise<void> {
     const router = this.#router as Router;
+    // The caller's own `initialize` is what the page said last: later workers and restarts get it.
+    if (this.#joinWith !== undefined) this.#initialize = this.#joinWith;
     const workers = wanted.map((i) => this.#routed(i));
     for (const worker of workers) router.add(worker);
     try {

@@ -86,6 +86,15 @@ export class Router implements Channel {
     worker.channel.subscribe(handler);
   }
 
+  /** `initialize` requests that came while a worker joined: sent once it has, so they see it. */
+  #held: string[] = [];
+
+  /** Sends what was held while a worker joined, once none is left joining. */
+  #release(): void {
+    if (this.#pending.size > 0) return;
+    for (const text of this.#held.splice(0)) this.send(text);
+  }
+
   /** The workers broadcasts reach: all but those still joining. */
   #live(): RoutedWorker[] {
     return this.#workers.filter((w) => !this.#pending.has(w));
@@ -130,6 +139,7 @@ export class Router implements Channel {
       }
     }
     this.#pending.delete(worker);
+    this.#release();
   }
 
   /** Sends `text` to one worker only (the engine's replay of documents to a joined worker). */
@@ -145,6 +155,7 @@ export class Router implements Channel {
     this.#pending.delete(worker);
     const at = this.#workers.indexOf(worker);
     if (at >= 0) this.#workers.splice(at, 1);
+    this.#release();
   }
 
   subscribe = (handler: (message: string) => void): void => this.#listeners.add(handler);
@@ -167,6 +178,11 @@ export class Router implements Channel {
     const message = parseMessage(text);
     if (message instanceof Error) return;
     if (isRequest(message)) {
+      // A client that initializes while a worker joins is answered with that worker in it.
+      if (message.method === "initialize" && this.#pending.size > 0) {
+        this.#held.push(text);
+        return;
+      }
       const live = this.#live();
       if (BROADCAST_REQUESTS.has(message.method) && live.length > 1) {
         // A worker that already answered `initialize` is not asked again: its answer stands.

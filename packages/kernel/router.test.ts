@@ -167,6 +167,48 @@ describe("listeners", () => {
       });
     });
 
+    it("holds an initialize that comes while a worker joins, and answers it with the worker in it", async () => {
+      const [outHost, out] = pair();
+      const [lspHost, lsp] = pair();
+      const router = new Router([{ id: "outputs", serves: ["outputs"], channel: outHost }]);
+      const heard: Record<string, unknown>[] = [];
+      router.subscribe((m) => heard.push(JSON.parse(m) as Record<string, unknown>));
+      const toLsp: Record<string, unknown>[] = [];
+      lsp.subscribe((m) => toLsp.push(JSON.parse(m) as Record<string, unknown>));
+      const tick = () => new Promise((r) => setTimeout(r, 0));
+      out.subscribe((m) => {
+        const message = JSON.parse(m) as { id: number; method?: string };
+        if (message.method === "initialize")
+          out.send(
+            JSON.stringify({ jsonrpc: "2.0", id: message.id, result: { capabilities: {} } }),
+          );
+      });
+      router.send(initialize(1));
+      await tick();
+      const joining = { id: "lsp", serves: ["lsp" as const], channel: lspHost };
+      router.add(joining);
+      const done = router.join(joining, { locale: "en" }, 1000);
+      // Held: nothing is answered, and the joiner is asked once, by `join`.
+      router.send(initialize(2));
+      await tick();
+      expect(heard.map((m) => m["id"])).toEqual([1]);
+      expect(toLsp.map((m) => m["method"])).toEqual(["initialize"]);
+      lsp.send(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: toLsp[0]?.["id"],
+          result: { capabilities: { hoverProvider: true } },
+        }),
+      );
+      await done;
+      await tick();
+      expect(toLsp.filter((m) => m["method"] === "initialize")).toHaveLength(1);
+      expect(heard.at(-1)).toMatchObject({
+        id: 2,
+        result: { capabilities: { hoverProvider: true } },
+      });
+    });
+
     it("can be dropped when it fails to join", async () => {
       const [outHost] = pair();
       const [lspHost] = pair();

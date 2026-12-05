@@ -389,7 +389,7 @@ function connect(
   });
 
   /** Starts the `roles`' workers: a role this connection started and the engine still runs needs no second call; one being started is waited for, not asked for again. */
-  const startRoles = async (roles: readonly Role[]): Promise<void> => {
+  const startRoles = async (roles: readonly Role[], initialize?: unknown): Promise<void> => {
     const missing = roles.filter((r) => !(startedRoles.has(r) && l.engine.state.kind === "ready"));
     const fresh = missing.filter((r) => !starting.has(r));
     let mine: Promise<void> | undefined;
@@ -405,7 +405,7 @@ function connect(
       const settle = () => {
         for (const r of fresh) starting.delete(r);
       };
-      l.engine.activate(fresh).then(
+      l.engine.activate(fresh, initialize === undefined ? {} : { initialize }).then(
         () => {
           for (const r of fresh) startedRoles.add(r);
           settle();
@@ -506,7 +506,7 @@ function connect(
     lsp: async (params, why, options = {}) => {
       noted(why);
       admission.admit("check", why);
-      await startRoles(options.roles ?? ["lsp"]);
+      await startRoles(options.roles ?? ["lsp"], params);
       const client = new Client(l.engine.channel);
       try {
         const result = await client.request("initialize", params, {

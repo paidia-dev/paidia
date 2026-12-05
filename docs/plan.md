@@ -6385,17 +6385,21 @@ manifest (`1`) are unchanged; `index.json` gains an optional field.
   `initialized`; the engine then tells it each open document. From then on the router keeps what
   each worker answered to `initialize` and a client that initializes later is answered per
   worker from those, asking none again, so no worker is initialized twice (a language server
-  would refuse it). Limits: the late worker is initialized with the params the first client
-  sent; a client that initializes while one is joining does not see it until it asks again.
+  would refuse it). A late worker is initialized with the params its activation names
+  (`Engine.activate(roles, { initialize })`: `Connection.lsp` passes the session's own, D114), else
+  with the page's last; a client that initializes while one is joining is held until it has
+  joined and is answered with it (`Router`). Limit (2026-12-06): an `initialize` that comes while
+  the late worker's files are still being fetched reaches the running worker alone, which is asked
+  again, as it was before D113; the session sends one `initialize` per engine, so it does not arise.
 - **The connection and the model.** `Connection.start(role, why, { roles })`: `run` and
   `action` start `outputs`, `lsp` starts `lsp`, and `roles` names others; the connection
   remembers the roles it started and waits for one being started, so several callers ask the
   engine once. `lsp(params, why, { roles })` and `downloadOf(roles)` follow. The model wants the
-  language server's worker when an element is attached, an editor exists, or `lsp: "session"`
-  is set (its queries need it), and from then on always; until then it starts `outputs` for Run
+  language server's worker at the `full` rung (D114) when an element is attached, an editor
+  exists, or `activate()` was called (its queries need it), and from then on always; until then it starts `outputs` for Run
   and carries `initialize` and the document through a client of that worker. Attaching an
-  element to a model that ran so closes that client and starts the server's worker (it joins
-  as above). Run's label (`language.download`) is `downloadOf` the model's roles. The editor
+  element to a model that ran so closes its headless document and starts the server's worker
+  (it joins as above), whose session opens the document. Run's label (`language.download`) is `downloadOf` the model's roles. The editor
   rung that skips the server entirely (`editor="none"`) is another package's: its attach does not call
   the model's `attach`, so it takes this path with no change here.
 - **The kit.** Check 8, `outputs alone`: for a package with a worker that does not serve
@@ -6461,8 +6465,9 @@ editor is built in two rungs.
   item kinds, the features; the page's `locale`) once per engine through `Connection.lsp`, and
   `didOpen`, `didChange` and `didClose` itself through `Connection.sync`, as a model with no
   editor did on the old client. Raising the rung to `full` closes that document (`didClose`) before
-  the session opens it. W4 (workers by role) will start only the `outputs` worker on such a run;
-  until it lands every worker starts, so `basic` still downloads the `lsp` worker's files.
+  the session opens it. D113 starts only the `outputs` worker on such a run, so `basic`
+  downloads no `lsp` worker file; the `initialize` goes through `Connection.lsp` with the
+  `outputs` role.
 - **Read-only.** `readOnly` lives in a `Compartment` with `aria-readonly` (`Editor.setReadOnly`),
   reconfigured in place: the selection, scroll position and undo history stay (a change used to
   make the editor again; only `label` and `disable` still do). A read-only `basic` or `full`
@@ -6483,8 +6488,7 @@ in every phase: `run` 134.5 kB (264.9: no editor), `basic` 236.4, `full` 248.1, 
 202.9: no library client), `embed` 241.4, `wrappers` 331.1. Ceilings moved by D108's rule, not to
 its targets: those need W3's highlighter and W4's roles.
 
-**Departures.** D108's `basic` row asserts no `lsp` worker; that waits for W4 (above). The
-rename and references keys are out until W13. No `editor` fence option or `data-pg-editor` (W9
+**Departures.** The rename and references keys are out until W13. No `editor` fence option or `data-pg-editor` (W9
 and W18 own content placement). Facts relied on (2026-12-05): `@codemirror/lint` 6.9.8
 `linter(null)` installs the lint state without a source; `EditorState.readOnly` and
 `EditorView.contentAttributes` are reconfigurable in a compartment.

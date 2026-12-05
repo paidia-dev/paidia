@@ -1967,14 +1967,14 @@ export class PlaygroundModel extends EventTarget implements Playground {
     const locale = this.#options.locale;
     const started = l.shared(
       "lsp-session",
-      () =>
-        l.start("lsp", why).then(async () => {
-          const { LspConnection } = await import("./lsp-session.ts");
-          return LspConnection.start(
-            (params, timeoutMs) => l.lsp(params, why, { timeoutMs }),
-            locale ? { locale } : {},
-          );
-        }),
+      // `Connection.lsp` starts the server's worker with the session's own `initialize` (D113).
+      async () => {
+        const { LspConnection } = await import("./lsp-session.ts");
+        return LspConnection.start(
+          (params, timeoutMs) => l.lsp(params, why, { timeoutMs }),
+          locale ? { locale } : {},
+        );
+      },
       (connection) => void connection.then((c) => c.close()).catch(() => {}),
     );
     // The server is initialized, for what asks next (`#initialized`).

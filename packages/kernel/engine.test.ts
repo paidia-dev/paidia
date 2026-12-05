@@ -1077,6 +1077,8 @@ describe("workers by role (D113)", () => {
   function rig() {
     const initialized: Record<string, number> = { out: 0, lsp: 0 };
     const opened: Record<string, string[]> = { out: [], lsp: [] };
+    /** The params each worker was initialized with. */
+    const initParams: Record<string, unknown> = {};
     const server = (id: "out" | "lsp"): Server => ({
       name: id,
       ...(id === "out"
@@ -1106,8 +1108,10 @@ describe("workers by role (D113)", () => {
               };
               if (message.method === "textDocument/didOpen")
                 opened[id as "out" | "lsp"]?.push(message.params?.textDocument?.text ?? "");
-              if (message.method === "initialize")
+              if (message.method === "initialize") {
                 initialized[id as "out" | "lsp"] = (initialized[id as "out" | "lsp"] ?? 0) + 1;
+                initParams[id] = (message as { params?: unknown }).params;
+              }
               h(m);
             }),
         });
@@ -1136,7 +1140,7 @@ describe("workers by role (D113)", () => {
       fetch: fetchLogged,
       missing: () => [],
     });
-    return { engine, started, fetched, initialized, opened };
+    return { engine, started, fetched, initialized, opened, initParams };
   }
 
   it("says each role's download, a shared file once", () => {
@@ -1202,6 +1206,19 @@ describe("workers by role (D113)", () => {
       status: "ok",
       items: [{ kind: "text/plain", data: "again" }],
     });
+  });
+
+  it("initializes a worker that starts later with the params its activation names, not the first client's", async () => {
+    const { engine, initParams } = rig();
+    await engine.activate(["outputs"]);
+    const first = new Client(engine.channel);
+    await first.request("initialize", { capabilities: {}, marker: "bare" }).result;
+    first.notify("initialized", {});
+    await engine.activate(["lsp"], {
+      initialize: { capabilities: { hover: true }, marker: "session" },
+    });
+    expect(initParams["lsp"]).toEqual({ capabilities: { hover: true }, marker: "session" });
+    expect(initParams["out"]).toEqual({ capabilities: {}, marker: "bare" });
   });
 
   it("fetches a file both workers list once, when both start together", async () => {
