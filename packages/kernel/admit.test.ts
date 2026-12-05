@@ -1,75 +1,100 @@
 import { describe, expect, it } from "vitest";
-import { Admission, byReader, mintToken, type Why, type WhyDocument } from "./admit.ts";
+import { Admission, mintToken, type Why, type WhyDocument } from "./admit.ts";
 
 const doc = (over: Partial<WhyDocument> = {}): WhyDocument => ({
   provenance: "page",
   since: 0,
-  code: "a()",
   text: "a()",
-  builds: "page",
   ...over,
 });
 const why = (by: Why["by"], over: Partial<WhyDocument> = {}): Why => ({ by, document: doc(over) });
+const foreign = (text: string, since = 0) => ({ provenance: "foreign" as const, text, since });
 
-describe("admission (D105, D111)", () => {
-  it("lets the page's own code and the reader's run, whoever asks", () => {
+describe("admission (D105, D111, D115)", () => {
+  it("lets the page's and the reader's text run, whoever asks", () => {
     const a = new Admission();
-    expect(() => a.run(why("host"))).not.toThrow();
-    expect(() => a.run(why("host", { provenance: "reader" }))).not.toThrow();
-    expect(() => a.produce(why("host"), "a()")).not.toThrow();
+    expect(() => a.admit("run", why("host"))).not.toThrow();
+    expect(() => a.admit("run", why("host", { provenance: "reader" }))).not.toThrow();
+    expect(() => a.admit("check", why("host"))).not.toThrow();
   });
 
-  it("refuses the site's run of foreign code until the reader ran that code, under that provenance", () => {
+  it("refuses the site's run of foreign text until the reader admitted that text", () => {
     const a = new Admission();
-    const foreign = { provenance: "foreign" as const, since: 1, code: "evil()" };
-    expect(() => a.run(why("host", foreign))).toThrow(
+    const token = mintToken();
+    const link = foreign("evil()");
+    expect(() => a.admit("run", why("host", link))).toThrow(
       expect.objectContaining({ code: "foreign-code" }),
     );
-    a.run(why("reader", foreign));
-    expect(() => a.run(why("host", foreign))).not.toThrow();
-    // Other code, or the same code after the provenance changed, needs the reader again.
-    expect(() => a.run(why("host", { ...foreign, code: "other()" }))).toThrow(/share link/);
-    expect(() => a.run(why("host", { ...foreign, since: 2 }))).toThrow(/share link/);
+    a.admit("run", why(token, link));
+    expect(() => a.admit("run", why("host", link))).not.toThrow();
+    // Other text needs the reader again, and so does the language server on it.
+    expect(() => a.admit("run", why("host", foreign("other()")))).toThrow(/share link/);
+    expect(() => a.admit("check", why("host", foreign("other()")))).toThrow(/Activate/);
   });
 
-  it("never gates an output that follows the code, an action, sync or the language server", () => {
+  it("admits per class: a check does not let the host run, a run includes a check", () => {
     const a = new Admission();
-    const foreign = why("auto", { provenance: "foreign", builds: "foreign" });
-    expect(() => a.run(foreign)).not.toThrow();
-    expect(() => a.produce(foreign, "x")).not.toThrow();
-    const host = why("host", { provenance: "foreign", builds: "foreign" });
-    expect(() => a.action(host)).not.toThrow();
-    expect(() => a.sync(host)).not.toThrow();
-    expect(() => a.lsp(host)).not.toThrow();
-  });
-
-  it("hashes the composed document of a cell that builds on foreign code, and what the worker holds", () => {
-    const a = new Admission();
-    const built = { builds: "foreign" as const, text: "evil()\nb()" };
-    expect(() => a.run(why("host", built))).toThrow(/a cell this one builds on/);
-    a.produce(why("reader", built), "evil()\nb()");
-    expect(() => a.produce(why("host", built), "evil()\nb()")).not.toThrow();
-    // The caller's document is the one the reader ran, the worker's is not: refused.
-    expect(() => a.produce(why("host", built), "worse()\nb()")).toThrow(
-      /a cell this one builds on/,
-    );
-    // Another composed document needs the reader's run.
-    expect(() => a.run(why("host", { ...built, text: "worse()\nb()" }))).toThrow(
-      /a cell this one builds on/,
-    );
-  });
-
-  it("takes a minted token as the reader, and nothing that only looks like one", () => {
     const token = mintToken();
-    expect(byReader(token)).toBe(true);
-    expect(byReader("reader")).toBe(true);
-    expect(byReader("host")).toBe(false);
-    expect(byReader({ reader: true })).toBe(false);
-    expect(Object.isFrozen(token)).toBe(true);
+    const link = foreign("evil()");
+    a.admit("check", why(token, link));
+    expect(() => a.admit("check", why("host", link))).not.toThrow();
+    expect(() => a.admit("run", why("host", link))).toThrow(/share link/);
+    a.admit("run", why(token, link));
+    expect(() => a.admit("check", why("host", link))).not.toThrow();
+  });
+
+  it("admits the text it hashes, not a name the caller gives it", () => {
     const a = new Admission();
-    const foreign = { provenance: "foreign" as const, code: "evil()" };
-    expect(() => a.run(why({ reader: true }, foreign))).toThrow(/share link/);
-    a.run(why(token, foreign));
-    expect(() => a.run(why("host", foreign))).not.toThrow();
+    a.admit("run", why(mintToken(), foreign("evil()")));
+    expect(a.admitted("run", "evil()")).toBe(true);
+    expect(a.admitted("run", "evil() ")).toBe(false);
+    expect(a.admitted("check", "evil()")).toBe(true);
+  });
+
+  it("refuses the old strings and anything that is not an event", () => {
+    const a = new Admission();
+    expect(() => a.admit("run", why("reader" as never, foreign("x")))).toThrow(/is gone/);
+    expect(() => a.admit("run", why("auto" as never, foreign("x")))).toThrow(/is gone/);
+    for (const forged of [
+      {},
+      { isTrusted: true, type: "click", timeStamp: 0 },
+      { nativeEvent: { isTrusted: true } },
+      { reader: true },
+    ])
+      expect(() => a.admit("run", why(forged as never, foreign("x")))).toThrow(/share link/);
+    expect(a.reader(mintToken())).toBe(true);
+    expect(a.reader("host")).toBe(false);
+  });
+
+  it("carries the admission to the reader's typing after their first press, from the text they admitted", () => {
+    const a = new Admission();
+    a.admit("run", why(mintToken(), foreign("a")));
+    a.carry("a", "ab");
+    expect(a.admitted("run", "ab")).toBe(true);
+    a.carry("ab", "abc");
+    expect(a.admitted("run", "abc")).toBe(true);
+    // Text that did not follow the admitted text carries nothing, and ends the carrying.
+    a.carry("zzz", "zzzz");
+    expect(a.admitted("run", "zzzz")).toBe(false);
+    a.carry("abc", "abcd");
+    expect(a.admitted("run", "abcd")).toBe(false);
+  });
+
+  it("carries only what was admitted: a check does not become a run", () => {
+    const a = new Admission();
+    a.admit("check", why(mintToken(), foreign("a")));
+    a.carry("a", "ab");
+    expect(a.admitted("check", "ab")).toBe(true);
+    expect(a.admitted("run", "ab")).toBe(false);
+  });
+
+  it("stops carrying on a change that is not the reader's typing", () => {
+    const a = new Admission();
+    a.admit("run", why(mintToken(), foreign("a")));
+    a.dropCarry();
+    a.carry("a", "ab");
+    expect(a.admitted("run", "ab")).toBe(false);
+    // Nothing carries before a first press.
+    expect(new Admission().admitted("run", "a")).toBe(false);
   });
 });

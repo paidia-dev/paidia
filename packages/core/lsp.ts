@@ -20,7 +20,7 @@ import {
 /** A client on the kernel's transport for the engine (`Connection.transport`), once it is active. */
 export function languageClient(
   transport: Transport,
-  options: { timeoutMs?: number; locale?: string } = {},
+  options: { timeoutMs?: number; locale?: string; foreign?: () => boolean } = {},
 ): LSPClient {
   // The client renders a server's Markdown synchronously: fetch the parser now, while the
   // server starts, rather than with the editor (./editor/marked.ts).
@@ -28,7 +28,7 @@ export function languageClient(
   return new LSPClient({
     timeout: options.timeoutMs ?? 30_000,
     // The library sets the string as HTML itself (until D114): the kernel's nodes, serialised.
-    sanitizeHTML: (html) => htmlOf(toNodes(html)),
+    sanitizeHTML: (html) => htmlOf(toNodes(html, { foreign: options.foreign?.() === true })),
     extensions: [
       // The editor adds completion, hover, signature help and its own marks, each unless `disable` names it.
       serverDiagnostics(),

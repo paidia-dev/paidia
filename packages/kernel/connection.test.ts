@@ -9,6 +9,7 @@ import type { Why, WhyDocument } from "./admit.ts";
 import { configure } from "./config.ts";
 import type { EngineState } from "./engine.ts";
 import { open } from "./connection.ts";
+import { readerToken } from "./node.ts";
 import { Timeout } from "./rpc.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -99,11 +100,10 @@ async function connection(trust?: "page" | "foreign") {
 const doc = (over: Partial<WhyDocument> = {}): WhyDocument => ({
   provenance: "page",
   since: 0,
-  code: "a()",
   text: "a()",
-  builds: "page",
   ...over,
 });
+const reader = readerToken();
 const why = (by: Why["by"], over: Partial<WhyDocument> = {}): Why => ({ by, document: doc(over) });
 const produce = {
   output: "run",
@@ -124,38 +124,49 @@ describe("a connection (D111)", () => {
 
   it("starts the engine once, and admits a run there (D105)", async () => {
     const { conn, engine } = await connection();
-    const foreign = { provenance: "foreign" as const, code: "evil()" };
+    const foreign = { provenance: "foreign" as const, text: "evil()" };
     await expect(conn.start("run", why("host", foreign))).rejects.toMatchObject({
       code: "foreign-code",
     });
     expect(engine.activations).toBe(0);
-    // An item's action and the language server are not gated.
-    await conn.start("action", why("host", foreign));
+    // An item's action and the language server are gated too (D115): only the reader's press starts them.
+    await expect(conn.start("action", why("host", foreign))).rejects.toMatchObject({
+      code: "foreign-code",
+    });
+    await expect(conn.start("lsp", why("host", foreign))).rejects.toMatchObject({
+      code: "foreign-code",
+    });
+    expect(engine.activations).toBe(0);
+    await conn.start("lsp", why(reader, foreign));
     await conn.start("lsp", why("host", foreign));
     expect(engine.activations).toBe(1);
   });
 
   it("refuses a produce the reader did not consent to, and lets the reader's", async () => {
     const { conn, engine } = await connection();
-    const foreign = { provenance: "foreign" as const, code: "evil()" };
+    const foreign = { provenance: "foreign" as const, text: "evil()" };
     await expect(conn.produce(produce, why("host", foreign))).rejects.toMatchObject({
       code: "foreign-code",
     });
     expect(engine.produced).toEqual([]);
     expect(() => conn.admit(why("host", foreign))).toThrow(/share link/);
-    await conn.produce(produce, why("reader", foreign));
+    await conn.produce(produce, why(reader, foreign));
     await conn.produce(produce, why("host", foreign));
     expect(engine.produced).toHaveLength(2);
+    // Other text the reader did not press on is refused again.
+    await expect(
+      conn.produce(produce, why("host", { ...foreign, text: "other()" })),
+    ).rejects.toMatchObject({ code: "foreign-code" });
   });
 
   it("acts and produces for its own document only", async () => {
     const { conn } = await connection();
     const other = { ...produce, textDocument: { uri: "playground:///2/main.toy" } };
-    await expect(conn.produce(other, why("reader"))).rejects.toThrow(/its own document/);
+    await expect(conn.produce(other, why(reader))).rejects.toThrow(/its own document/);
     await expect(
       conn.action(
         { output: "run", textDocument: other.textDocument, item: "i", action: "a" },
-        why("reader"),
+        why(reader),
       ),
     ).rejects.toThrow(/its own document/);
   });
@@ -165,7 +176,7 @@ describe("a connection (D111)", () => {
     engine.handler = async () => {
       throw new Timeout("compile took longer than 5 ms", "compile", 5);
     };
-    await expect(conn.produce(produce, why("reader"))).rejects.toMatchObject({
+    await expect(conn.produce(produce, why(reader))).rejects.toMatchObject({
       code: "timeout",
       output: "run",
       step: "compile",
@@ -179,7 +190,7 @@ describe("a connection (D111)", () => {
       method: "textDocument/didOpen" as const,
       params: { textDocument: { uri: conn.uri, languageId: "toy", version: 1, text: "a()" } },
     };
-    conn.sync(open, why("auto"));
+    conn.sync(open, why("host"));
     expect(JSON.parse(engine.sent.at(-1) as string)).toMatchObject({
       method: "textDocument/didOpen",
     });
@@ -187,19 +198,19 @@ describe("a connection (D111)", () => {
       ...open,
       params: { textDocument: { ...open.params.textDocument, uri: "playground:///2/main.toy" } },
     };
-    expect(() => conn.sync(elsewhere, why("auto"))).toThrow(/its own document/);
+    expect(() => conn.sync(elsewhere, why("host"))).toThrow(/its own document/);
     expect(() =>
-      conn.sync({ method: "playground/produce", params: {} } as never, why("auto")),
+      conn.sync({ method: "playground/produce", params: {} } as never, why("host")),
     ).toThrow(/not document sync/);
     conn.close();
     const before = engine.sent.length;
-    conn.sync(open, why("auto"));
+    conn.sync(open, why("host"));
     expect(engine.sent).toHaveLength(before);
   });
 
   it("sends through request() and notify() only the queries of its closed list", async () => {
     const { conn, engine } = await connection();
-    await conn.start("lsp", why("auto"));
+    await conn.start("lsp", why("host"));
     expect(() => conn.request("playground/produce" as never)).toThrow(/is not a query/);
     expect(() => conn.request("initialize" as never)).toThrow(/is not a query/);
     expect(() => conn.notify("textDocument/didOpen" as never)).toThrow(/not a query notification/);
@@ -216,7 +227,7 @@ describe("a connection (D111)", () => {
   it("gives the editor library a transport that sends queries, and each document's sync through its own connection", async () => {
     const { conn, engine, scope } = await connection();
     const second = await open("toy", { scope, uri: "playground:///2/main.toy" });
-    const transport = conn.transport(why("auto"));
+    const transport = conn.transport(why("host"));
     const answers: string[] = [];
     transport.subscribe((m) => answers.push(m));
     transport.send(
@@ -226,7 +237,7 @@ describe("a connection (D111)", () => {
       JSON.stringify({ jsonrpc: "2.0", id: 2, method: "playground/produce", params: {} }),
     );
     // The second document's sync goes to the engine only once its connection was given a reason.
-    second.admit(why("auto"));
+    second.admit(why("host"));
     const didOpen = (uri: string) =>
       JSON.stringify({
         jsonrpc: "2.0",
@@ -242,14 +253,13 @@ describe("a connection (D111)", () => {
     second.close();
   });
 
-  it("runs foreign code in an engine of its own when the page lists a network, and carries consents to the connection that follows", async () => {
-    configure({ sandbox: { network: ["https://api.example.org"] } });
+  it("runs foreign code in an engine of its own on every page, and carries consents to the connection that follows", async () => {
     const { conn, engines, scope } = await connection("page");
     expect(conn.foreign).toBe(false);
     expect(conn.suits("page")).toBe(true);
     expect(conn.suits("foreign")).toBe(false);
-    const foreign = { provenance: "foreign" as const, code: "evil()" };
-    conn.admit(why("reader", foreign));
+    const foreign = { provenance: "foreign" as const, text: "evil()" };
+    conn.admit(why(reader, foreign));
     const moved = await open("toy", { scope, uri: conn.uri, trust: "foreign", follows: conn });
     conn.close();
     expect(moved.foreign).toBe(true);

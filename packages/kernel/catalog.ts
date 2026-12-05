@@ -34,6 +34,12 @@ import { type FrameSource, frameSource, type Release } from "./frames.ts";
 import { type Grammar, loadGrammar } from "./grammar.ts";
 import { checkHash, httpError, sha256 } from "./hash.ts";
 
+/** Whether the page lets package `id`'s own renderers run: `renderers: "package"` or a list with it. */
+const rendersFor = (id: string): boolean => {
+  const { renderers } = sandboxSettings();
+  return renderers === "package" || (typeof renderers !== "string" && renderers.includes(id));
+};
+
 export { configure, defaultBase, httpError };
 export type { Grammar };
 
@@ -63,6 +69,13 @@ export interface CatalogEntry {
   /** The `index.json` that lists the package (its blobs and messages), and its URL (D88). */
   index: Index;
   root: URL;
+  /**
+   * Whose package it is (D109 row 9, D115): `site` when its directory is the elements' default
+   * base or one of `configure({ sources })`, `foreign` for any other base (an attribute named
+   * it). A foreign package gets the default launcher in an engine of its own, built-in views, no
+   * grammar run on the page, no renderer, no download, its Markdown as text, and never a remote.
+   */
+  provenance: "site" | "foreign";
 }
 
 /** The frame documents' paths, relative to `index.json`. */
@@ -78,7 +91,7 @@ export interface Index {
    */
   sandbox?: {
     network?: string[];
-    renderers?: "built-in";
+    renderers?: "package" | readonly string[];
     frames?: Partial<Record<Policy, string>>;
   };
   /** The stored files' directory, relative to `index.json`. */
@@ -105,6 +118,8 @@ export class Catalog {
   readonly #catalogues = new Map<string, Promise<Catalogue | undefined>>();
 
   readonly #integrity: string | undefined;
+  /** Whether this directory is one the site named (D115): its packages are `site`'s. */
+  readonly #site: boolean | (() => boolean);
   /** Further directories of packages (D88): asked when this one lacks a name. */
   readonly #more: readonly Catalog[];
 
@@ -114,9 +129,15 @@ export class Catalog {
    */
   constructor(
     base: string | URL,
-    options: { integrity?: string | undefined; more?: readonly Catalog[] } = {},
+    options: {
+      integrity?: string | undefined;
+      more?: readonly Catalog[];
+      /** The site named this directory (default: yes; `catalog()` says no for a base nobody listed). */
+      site?: boolean | (() => boolean);
+    } = {},
   ) {
     this.#baseInput = base;
+    this.#site = options.site ?? true;
     this.#integrity = "integrity" in options ? options.integrity : frameSettings().integrity;
     this.#more = options.more ?? [];
   }
@@ -212,8 +233,9 @@ export class Catalog {
   async renderer(language: CatalogEntry, kind: string): Promise<Blob | undefined> {
     const entry = language.manifest.renderers?.find((r) => r.kind === kind);
     if (!entry) return undefined;
-    // `sandbox.renderers: "built-in"` (D105): a package's own code never runs in a document.
-    if (sandboxSettings().renderers === "built-in") return undefined;
+    // A package's own code runs in a document only if the site said so for it (D109 row 12), and
+    // never for a foreign package (D115).
+    if (language.provenance === "foreign" || !rendersFor(language.manifest.id)) return undefined;
     const url = new URL(entry.module, language.base).href;
     let module = this.#renderers.get(url);
     if (!module) {
@@ -350,7 +372,14 @@ export class Catalog {
         url: manifestUrl.href,
       });
     const manifest = result.value;
-    const grammar = await loadGrammar(manifest, base);
+    // A foreign package's grammar is never fetched: its code shows uncoloured (D109 row 9).
+    const provenance = (typeof this.#site === "function" ? this.#site() : this.#site)
+      ? "site"
+      : "foreign";
+    const grammar: Grammar =
+      provenance === "foreign"
+        ? { name: manifest.id, scopeName: manifest.grammar.scopeName, patterns: [] }
+        : await loadGrammar(manifest, base);
     return {
       manifest,
       build: loaded.build,
@@ -359,6 +388,7 @@ export class Catalog {
       grammarData: grammar,
       index,
       root: new URL("index.json", this.base),
+      provenance,
     };
   }
 }
@@ -407,9 +437,11 @@ export function catalog(base: string | URL = defaultBase()): Catalog {
   if (!c) {
     const [first, ...rest] = frameSettings().sources;
     const listed = [first, ...rest].find((s) => s !== undefined && directoryOf(s.base) === key);
+    // The elements' own directory is the site's too (D115); any other is foreign.
+    const site = () => key === directoryOf(defaultBase());
     c =
       listed === undefined
-        ? new Catalog(base)
+        ? new Catalog(base, { site })
         : new Catalog(base, {
             integrity: listed.integrity,
             ...(listed === first

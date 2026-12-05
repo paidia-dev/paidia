@@ -98,7 +98,9 @@ async function ask(
     return false;
   }
   const active = answer.signatures[answer.activeSignature];
-  const documentation = active?.documentation ? (await render([active.documentation])).nodes : null;
+  const documentation = active?.documentation
+    ? (await render([active.documentation], link.session.foreignMarkup())).nodes
+    : null;
   view.dispatch({
     effects: show.of({ pos: Math.min(current, view.state.doc.length), answer, documentation }),
   });

@@ -91,9 +91,10 @@ class PaidiaPlaygroundImpl implements Implementation {
       const model = this.#model;
       const command = (event as Event & { command?: string }).command;
       if (!model || typeof command !== "string") return;
-      // A button press is the reader's action.
-      if (command === "--run") void model.run(undefined, { by: "reader" }).catch(() => {});
-      else if (command === "--activate") void model.activate().catch(() => {});
+      // A button press is the reader's action: the command event passes the kernel's check when
+      // its source took a trusted click in this task (D115).
+      if (command === "--run") void model.run(undefined, { by: event }).catch(() => {});
+      else if (command === "--activate") void model.activate({ by: event }).catch(() => {});
       else if (command === "--stop") model.stop();
       else if (command === "--reset") void model.reset().catch(() => {});
     });

@@ -1,23 +1,30 @@
 /**
- * Admission (docs/plan.md D105, D111): what lets a connection start, sync and produce. It runs
- * inside `Connection.start`, `sync`, `produce` and `action` (`connection.ts`), so a model that
- * forgets cannot skip it. The rules are D105's:
+ * Admission (docs/plan.md D105, D111, D115): what lets a connection start, sync and produce.
+ * It runs inside `Connection.start`, `sync`, `produce` and `action` (`connection.ts`), so a
+ * model that forgets cannot skip it.
  *
- * - The site's own call (`by: "host"`) does not run foreign code (a share link, storage,
- *   another user, a remote change) before the reader ran that code: the reader's run is the
- *   consent, for the code as it was then, under the provenance it had then (`since`).
- * - A document that builds on a foreign cell (D92) needs the reader's run of that document: the
- *   kernel hashes the composed text the caller is about to send, and, at `produce`, the text
- *   the worker holds.
- * - An output that follows the code (`by: "auto"`), an item's action and document sync are not
- *   gated.
+ * A document that is page or reader text needs nothing: the site's call (`by: "host"`) runs
+ * it. A **foreign** document (a share link, another user, a remote change, a foreign cell it
+ * builds on: the composed document's most foreign part decides) reaches no worker before the
+ * reader's press admits it:
  *
- * `reader` is also a token that `node.ts` mints for tests under Node (never in a browser).
+ * - the kernel hashes what it sends and admits that hash, per class: `check` (the language
+ *   server starts, text is synced) or `run` (produce, an item's action); `run` includes `check`;
+ * - a press admits only if it is the reader's (`reader.ts`), younger than the text (`since`
+ *   before its time stamp), on a control that names the act (`data-pg-act`) or the chord
+ *   Mod+Enter: a click or focus in the editor admits nothing;
+ * - the site's call may repeat only what the reader admitted, for that text;
+ * - after the reader's first press on a foreign document their own typing carries the
+ *   admission to the new text (`carry`); a change that is not theirs drops it (`dropCarry`).
+ *
+ * An event is the reader's for one line of connections only: a second use elsewhere is refused.
+ * `by` may also be a token that `node.ts` mints for tests under Node (never in a browser).
  */
 import { documentHash, PlaygroundError } from "../protocol/index.ts";
+import { eventOf, inspect, type Act, type Press } from "./reader.ts";
 
-/** Who asks: the reader's own control, the site's script, or an output that follows the code. */
-export type By = "reader" | "host" | "auto";
+/** Who asks: an event the reader caused, or the site's script (`"host"`); a token stands for the reader under Node. */
+export type By = Event | { readonly nativeEvent: Event } | "host" | ReaderToken;
 
 /** A stand-in for the reader in tests under Node (`node.ts`); refused where `document` exists. */
 export interface ReaderToken {
@@ -29,86 +36,154 @@ export type Provenance = "page" | "reader" | "foreign";
 
 /** The document an act concerns, as the model composed it. */
 export interface WhyDocument {
-  /** The provenance of the playground's own code. */
+  /** The composed document's provenance: its most foreign part (the cells it builds on count, D92). */
   provenance: Provenance;
-  /** When that provenance began (any number that changes with it): a consent given before does not carry over. */
+  /** When (`performance.now()`) this text became the playground's: a press before it does not admit it. */
   since: number;
-  /** The code the reader's run consents to. */
-  code: string;
   /** The composed document (setup, prelude, the cells it builds on, the code), as it will be sent. */
   text: string;
-  /** The provenance of the cells it builds on (D92): `foreign` if any is. */
-  builds: Provenance;
 }
 
 /** Why a connection is asked to act: who asks, about which document. */
 export interface Why {
-  by: By | ReaderToken;
+  by: By;
   document: WhyDocument;
 }
 
-const tokens = new WeakSet<object>();
+/** What an act is: a check (language server, sync) or a run (produce, an item's action). */
+export type Class = "check" | "run";
+
+/** The tokens `node.ts` minted: whether each stands for a press through an element that names the remote's host too. */
+const tokens = new WeakMap<object, "label" | "question" | undefined>();
 
 /** @internal A new reader token; only `node.ts` calls this. */
-export function mintToken(): ReaderToken {
+export function mintToken(named?: "label" | "question"): ReaderToken {
   const token = Object.freeze({ reader: true as const });
-  tokens.add(token);
+  tokens.set(token, named);
   return token;
 }
 
-/** Whether `by` is the reader: `"reader"`, or a token `node.ts` minted. */
-export function byReader(by: Why["by"]): boolean {
-  return by === "reader" || (typeof by === "object" && by !== null && tokens.has(by));
+const isToken = (by: unknown): by is ReaderToken =>
+  typeof by === "object" && by !== null && tokens.has(by);
+
+/** A set that holds everything: what a token's press shows. */
+class Everything extends Set<string> {
+  override has(): boolean {
+    return true;
+  }
 }
 
-const refusal = (part: "code" | "cells") =>
+/** What a token stands for: every act named; with `named`, every host shown too, by a label or by the question's button. */
+const tokenPress = (named: "label" | "question" | undefined): Press =>
+  Object.freeze({
+    event: {},
+    stamp: Infinity,
+    acts: new Set<Act>(["run", "activate"]),
+    chord: true,
+    hosts: named ? new Everything() : new Set<string>(),
+    asked: named === "question" ? new Everything() : new Set<string>(),
+  });
+const PRESSES = {
+  none: tokenPress(undefined),
+  label: tokenPress("label"),
+  question: tokenPress("question"),
+};
+
+const refusal = (cls: Class) =>
   new PlaygroundError(
     "foreign-code",
-    part === "cells"
-      ? "run() was refused: a cell this one builds on holds code from a share link, another user or a remote change, and the reader has not run it yet; it runs when the reader presses Run"
-      : "run() was refused: the code came from a share link, another user or a remote change, and the reader has not run it yet; it runs when the reader presses Run",
+    cls === "run"
+      ? "run() was refused: the code, or a cell it builds on, came from a share link, another user or a remote change, and the reader has not run it yet; it runs when the reader presses Run"
+      : "the language server was not started: the code, or a cell it builds on, came from a share link, another user or a remote change, and the reader has not activated or run it yet; it starts when the reader presses Activate or Run",
   );
 
-/** One connection's consents: what the reader ran, and under which provenance. */
-export class Admission {
-  #code: { code: string; since: number } | undefined;
-  #document: string | undefined;
-  #sent: string | undefined;
+/** The line an event was first used in: one press, one admission. */
+const claimed = new WeakMap<object, Admission>();
 
-  /** A run (`start("run")`, `produce`): refused with `foreign-code` where D105 says so. */
-  run(why: Why): void {
-    if (why.by === "auto") return;
-    const reader = byReader(why.by);
-    const d = why.document;
-    if (d.builds === "foreign") {
-      const hash = documentHash(d.text);
-      if (reader) this.#document = hash;
-      else if (this.#document !== hash) throw refusal("cells");
-    }
-    if (d.provenance === "foreign") {
-      if (reader) this.#code = { code: d.code, since: d.since };
-      else if (this.#code?.code !== d.code || this.#code.since !== d.since) throw refusal("code");
-    }
+/** One line of connections' consents: what the reader admitted, per hash and class. */
+export class Admission {
+  /** Hashes the reader admitted to run (a run includes a check), and to check. */
+  readonly #ran = new Set<string>();
+  readonly #checked = new Set<string>();
+  /** The hash the reader last admitted in this stretch of a foreign document, and for what. */
+  #carry: { hash: string; run: boolean } | undefined;
+  readonly #presses = new WeakMap<object, Press | undefined>();
+
+  /**
+   * The reader's press behind `by`, verified once and kept for this line: an event another line
+   * used counts for nothing here.
+   */
+  press(by: By): Press | undefined {
+    if (isToken(by)) return PRESSES[tokens.get(by) ?? "none"];
+    if (by === "host") return undefined;
+    if (typeof by === "string")
+      throw new TypeError(
+        `by: ${JSON.stringify(by)} is gone: pass the event that caused the call (run(output, { by: event })), or "host" for the site's own call`,
+      );
+    const event = eventOf(by);
+    if (!event) return undefined;
+    if (this.#presses.has(event)) return this.#presses.get(event);
+    const other = claimed.get(event);
+    // Marked used whenever it is passed, admitted or not.
+    claimed.set(event, other ?? this);
+    const found = other && other !== this ? undefined : inspect(by);
+    const press = typeof found === "string" ? undefined : found;
+    this.#presses.set(event, press);
+    return press;
+  }
+
+  /** Whether `by` is the reader's press. */
+  reader(by: By): boolean {
+    return this.press(by) !== undefined;
+  }
+
+  #has(cls: Class, hash: string): boolean {
+    return this.#ran.has(hash) || (cls === "check" && this.#checked.has(hash));
   }
 
   /**
-   * A produce: the run's rule, then the same on what the worker holds (`sent`, the composed
-   * document as the kernel sent it), for a document that builds on a foreign cell.
+   * An act on `text` of class `cls`: refused with `foreign-code` unless the document is not
+   * foreign, the reader admitted this text for this class, or this press does now.
    */
-  produce(why: Why, sent: string | undefined): void {
-    this.run(why);
-    if (why.by === "auto" || why.document.builds !== "foreign" || sent === undefined) return;
-    const hash = documentHash(sent);
-    if (byReader(why.by)) this.#sent = hash;
-    else if (this.#sent !== undefined && this.#sent !== hash) throw refusal("cells");
+  admit(cls: Class, why: Why, text: string = why.document.text): void {
+    const d = why.document;
+    if (d.provenance !== "foreign") return;
+    const hash = documentHash(text);
+    if (this.#has(cls, hash)) return;
+    const press = this.press(why.by);
+    const names =
+      press !== undefined &&
+      (press.chord || press.acts.has("run") || (cls === "check" && press.acts.has("activate")));
+    if (!press || !names || !(d.since < press.stamp)) throw refusal(cls);
+    (cls === "run" ? this.#ran : this.#checked).add(hash);
+    this.#carry = { hash, run: cls === "run" || (this.#carry?.hash === hash && this.#carry.run) };
   }
 
-  /** The language server's start: not gated (D105); the place W6's rule goes. */
-  lsp(_why: Why): void {}
+  /** Whether `text` of a foreign document is admitted for `cls` (a sync checks without throwing). */
+  admitted(cls: Class, text: string): boolean {
+    return this.#has(cls, documentHash(text));
+  }
 
-  /** Document sync: not gated (D105); the place W6's rule goes. */
-  sync(_why: Why): void {}
+  /**
+   * The reader typed or pasted in the editor, taking the document from `before` to `after`:
+   * after their first press on this foreign document, if `before` is the text they last
+   * admitted, `after` carries the admission (D115). Any other start drops it.
+   */
+  carry(before: string, after: string): void {
+    const from = this.#carry;
+    if (!from) return;
+    if (from.hash !== documentHash(before)) {
+      this.#carry = undefined;
+      return;
+    }
+    const hash = documentHash(after);
+    this.#checked.add(hash);
+    if (from.run) this.#ran.add(hash);
+    this.#carry = { hash, run: from.run };
+  }
 
-  /** An item's action: not gated (D105); the place W6's rule goes. */
-  action(_why: Why): void {}
+  /** A change that is not the reader's typing: the admission no longer follows the text. */
+  dropCarry(): void {
+    this.#carry = undefined;
+  }
 }

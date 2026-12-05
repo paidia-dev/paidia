@@ -522,7 +522,7 @@ export function CustomItem(props: {
   item: Item;
   catalog: CatalogView;
   language?: CatalogEntry | undefined;
-  onAction?: (action: string, args?: unknown) => void;
+  onAction?: (action: string, args?: unknown, event?: Event) => void;
   /** The renderer links document ranges, and hears what is linked and marked (D53). */
   linker?: Linker | undefined;
 }) {
@@ -572,7 +572,7 @@ function RendererFrame(props: {
   module: Blob | "built-in";
   item: Item;
   catalog: CatalogView;
-  onAction?: (action: string, args?: unknown) => void;
+  onAction?: (action: string, args?: unknown, event?: Event) => void;
   linker?: Linker | undefined;
 }) {
   const t = useMessages();
@@ -633,7 +633,7 @@ export function ItemView(props: {
   catalog: CatalogView;
   /** The language that produced it, whose renderers draw its own kinds. */
   language?: CatalogEntry | undefined;
-  onAction?: (action: string, args?: unknown) => void;
+  onAction?: (action: string, args?: unknown, event?: Event) => void;
   linker?: Linker | undefined;
 }) {
   const i = () => props.item;
@@ -742,8 +742,9 @@ export function ItemView(props: {
                 type="button"
                 class="pg-action"
                 part="action"
+                data-pg-act="run"
                 disabled={!props.onAction}
-                onClick={() => props.onAction?.(a.id, a.args)}
+                onClick={(e) => props.onAction?.(a.id, a.args, e)}
               >
                 {a.title}
               </button>

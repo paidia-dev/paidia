@@ -17,7 +17,7 @@ const release = (root: URL, from: FrameIndex = index): Release => ({ index: from
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  configure({ frames: "auto", sandbox: { network: [], renderers: "default" } });
+  configure({ frames: "auto", sandbox: { network: [], renderers: "built-in" } });
 });
 
 const page = (origin: string) => vi.stubGlobal("location", { origin, href: `${origin}/page.html` });
@@ -131,11 +131,11 @@ describe("the frame for a network list (D105)", () => {
 
   it("refuses an index built for other renderers", async () => {
     page("https://site.example");
-    const recorded = release(here, { frames, sandbox: { renderers: "built-in" } });
+    const recorded = release(here, { frames, sandbox: { renderers: "package" } });
     await expect(frameSource("render", recorded)).rejects.toMatchObject({
       code: "sandbox-mismatch",
     });
-    configure({ sandbox: { renderers: "built-in" } });
+    configure({ sandbox: { renderers: "package" } });
     expect(await frameSource("render", recorded)).toHaveProperty("url");
   });
 });

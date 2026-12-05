@@ -4,7 +4,7 @@ import { configure } from "./config.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  configure({ sandbox: { renderers: "default" } });
+  configure({ sandbox: { renderers: "built-in" } });
 });
 
 const hash = async (text: string) =>
@@ -12,27 +12,46 @@ const hash = async (text: string) =>
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 
-describe("a package's renderer under sandbox.renderers (D105)", () => {
+describe("a package's renderer under sandbox.renderers (D109 row 12, D115)", () => {
   const module = "export default () => {};";
-  const entry = async () =>
+  const entry = async (provenance: "site" | "foreign" = "site") =>
     ({
-      manifest: { renderers: [{ kind: "x/y", module: "r.js", hash: await hash(module) }] },
+      manifest: {
+        id: "toy",
+        renderers: [{ kind: "x/y", module: "r.js", hash: await hash(module) }],
+      },
       base: new URL("https://site.test/pg/toy/"),
+      provenance,
     }) as unknown as CatalogEntry;
+  const catalog = () => new Catalog("https://site.test/pg/");
 
-  it("is fetched and checked at the default", async () => {
+  it('is fetched and checked with renderers "package"', async () => {
     vi.stubGlobal("fetch", async () => new Response(module));
-    const blob = await new Catalog("https://site.test/pg/").renderer(await entry(), "x/y");
-    expect(await blob?.text()).toBe(module);
+    configure({ sandbox: { renderers: "package" } });
+    expect(await (await catalog().renderer(await entry(), "x/y"))?.text()).toBe(module);
   });
 
-  it('is never fetched with renderers "built-in": the output shows its text instead', async () => {
+  it("is never fetched at the default: the output shows its text instead", async () => {
     const fetched = vi.fn(async () => new Response(module));
     vi.stubGlobal("fetch", fetched);
-    configure({ sandbox: { renderers: "built-in" } });
-    expect(await new Catalog("https://site.test/pg/").renderer(await entry(), "x/y")).toBe(
-      undefined,
-    );
+    expect(await catalog().renderer(await entry(), "x/y")).toBe(undefined);
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
+  it("is fetched for a package the list names, and for no other", async () => {
+    vi.stubGlobal("fetch", async () => new Response(module));
+    configure({ sandbox: { renderers: ["toy"] } });
+    expect(await catalog().renderer(await entry(), "x/y")).toBeInstanceOf(Blob);
+    const other = await entry();
+    other.manifest = { ...other.manifest, id: "other" };
+    expect(await catalog().renderer(other, "x/y")).toBe(undefined);
+  });
+
+  it('is never fetched for a foreign package, whatever "package" says', async () => {
+    const fetched = vi.fn(async () => new Response(module));
+    vi.stubGlobal("fetch", fetched);
+    configure({ sandbox: { renderers: "package" } });
+    expect(await catalog().renderer(await entry("foreign"), "x/y")).toBe(undefined);
     expect(fetched).not.toHaveBeenCalled();
   });
 });

@@ -30,8 +30,10 @@ export interface Program {
   /** The backend's own: title, author, visibility…; passed through untouched. */
   meta?: Record<string, unknown>;
   /**
-   * Whose program a load returns (D105): a backend that serves other users' programs says
-   * `"foreign"`; without it the program is the reader's own. A save never needs it.
+   * Whose program a load returns (D105, D115): `"reader"` for the reader's own, `"foreign"` for
+   * another user's. A backend of the site's own that says neither is foreign: the framework
+   * cannot tell whose entry it read (the built-in `local`, `session` and `indexeddb` backends are
+   * the reader's). A save never needs it.
    */
   provenance?: "reader" | "foreign";
 }

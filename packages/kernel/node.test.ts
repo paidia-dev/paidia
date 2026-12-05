@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { byReader } from "./admit.ts";
+import { Admission } from "./admit.ts";
 import { initializeOver, NODE_ENTRY, pair, readerToken } from "./node.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the kernel's Node entry (D111)", () => {
   it("mints a reader token under Node, and refuses one where a document exists", () => {
-    expect(byReader(readerToken())).toBe(true);
+    expect(new Admission().reader(readerToken())).toBe(true);
     vi.stubGlobal("document", {});
     expect(() => readerToken()).toThrow(/tests under Node/);
   });

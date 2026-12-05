@@ -41,11 +41,16 @@ export function Run(props: ToolbarItemProps) {
         words={words()}
         disabled={ctx().running() || ctx().loading()}
         busy={ctx().running() || ctx().loading()}
-        onClick={() => {
+        act={ctx().runs() ? "run" : "activate"}
+        onClick={(event) => {
           // A press kept on the island (see Playground) is this one.
           ctx().host().closest("astro-island")?.removeAttribute("data-pg-pressed");
           ctx().showRunTab();
-          void ctx().pg.run(undefined, { by: "reader" }).catch(() => {});
+          // The event is the reader's action (D115); a check-only package's button activates.
+          const { pg } = ctx();
+          void (ctx().runs() ? pg.run(undefined, { by: event }) : pg.activate({ by: event })).catch(
+            () => {},
+          );
         }}
       />
     </Show>

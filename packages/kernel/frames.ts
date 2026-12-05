@@ -25,6 +25,7 @@
  * (`embed.js` and `defineFrom` set it, each checking the text against a hash).
  */
 import { PlaygroundError } from "../protocol/error.ts";
+import { renderersKey } from "../protocol/directory.ts";
 import { withNetwork } from "../frame/policy.ts";
 import { type FrameKind, frameSettings, sandboxSettings } from "./config.ts";
 
@@ -37,7 +38,7 @@ export interface FrameIndex {
   sandbox?:
     | {
         network?: readonly string[] | undefined;
-        renderers?: "built-in" | undefined;
+        renderers?: "package" | readonly string[] | undefined;
         /** The worker frames made for `network`, in the directory `frame/network/`. */
         frames?: Partial<Record<"wasm" | "eval" | "plain", string>> | undefined;
       }
@@ -64,16 +65,16 @@ export function checkIndexSandbox(index: FrameIndex, served: boolean): void {
   const recorded = index.sandbox;
   if (recorded === undefined && !served) return;
   const network = [...(recorded?.network ?? [])].sort().join(" ");
-  const renderers = recorded?.renderers ?? "default";
+  const renderers = renderersKey(recorded?.renderers);
   if (network !== page.network.join(" "))
     throw new PlaygroundError(
       "sandbox-mismatch",
       `the directory was built with network [${network}] and the page's configure({ sandbox }) says [${page.network.join(" ")}]: give \`paidia site\` (\`--network\`) and configure the same list`,
     );
-  if (renderers !== page.renderers)
+  if (renderers !== renderersKey(page.renderers))
     throw new PlaygroundError(
       "sandbox-mismatch",
-      `the directory was built with renderers "${renderers}" and the page's configure({ sandbox }) says "${page.renderers}": give \`paidia site --renderers\` and configure the same value`,
+      `the directory was built with renderers "${renderers}" and the page's configure({ sandbox }) says "${renderersKey(page.renderers)}": give \`paidia site --renderers\` and configure the same value`,
     );
 }
 

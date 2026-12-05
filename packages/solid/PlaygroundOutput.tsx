@@ -142,7 +142,8 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
               label={t("run")}
               disabled={status() === "running" || loading()}
               busy={status() === "running" || loading()}
-              onClick={() => void pg().run(props.output, { by: "reader" }).catch(() => {})}
+              act="run"
+              onClick={(e) => void pg().run(props.output, { by: e }).catch(() => {})}
             />
           </Show>
           <Show when={refreshable()}>
@@ -152,7 +153,8 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
               label={t("refresh")}
               disabled={status() === "running" || loading()}
               busy={status() === "running" || loading()}
-              onClick={() => void pg().run(props.output, { by: "reader" }).catch(() => {})}
+              act="run"
+              onClick={(e) => void pg().run(props.output, { by: e }).catch(() => {})}
             />
           </Show>
           <Show when={status() === "running"}>
@@ -182,9 +184,9 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
       <For each={snapshot().items}>
         {(item) => {
           // One function per item: a new one at every read would redraw it.
-          const act = (action: string, args?: unknown) =>
+          const act = (action: string, args?: unknown, event?: Event) =>
             void pg()
-              .act(props.output, item.id ?? "", action, args)
+              .act(props.output, item.id ?? "", action, args, { by: event ?? "host" })
               .catch(() => {});
           return (
             <ItemView

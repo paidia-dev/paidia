@@ -132,9 +132,9 @@ export function PlaygroundItems(props: PlaygroundItemsProps) {
       <For each={content().items}>
         {(item) => {
           // One function per item: a new one at every read would redraw it.
-          const act = (action: string, args?: unknown) =>
+          const act = (action: string, args?: unknown, event?: Event) =>
             void props.playground
-              ?.act(output() as string, item.id as string, action, args)
+              ?.act(output() as string, item.id as string, action, args, { by: event ?? "host" })
               .catch(() => {});
           return (
             <ItemView

@@ -77,6 +77,7 @@ import {
   type CatalogView,
   catalog,
   type Connection,
+  type DocumentSync,
   type EngineState,
   type LspMode,
   open,
@@ -328,14 +329,14 @@ export interface RunOptions {
   /** The limit per step, in ms (default: each output's own). */
   timeout?: number;
   signal?: AbortSignal;
-  /** Who asks: `reader` for a button or key, `host` (default) for a call. */
-  by?: "reader" | "host";
   /**
-   * The reader agreed that the code goes to the site's remote (D93), from a control that names its
-   * host (the consent notice's button). Honoured only with `by: "reader"`, and only where the
-   * site left `sandbox.consent` at `"ask"`; the agreement holds for this playground from then on.
+   * Who asks (D115): the event that caused the call (`run(output, { by: event })`), or `"host"`
+   * (default) for the site's own call. The kernel counts an event as the reader's only if it is a
+   * trusted click, Enter, Space or Mod+Enter keydown, or `command` from a trusted click, younger
+   * than 5 s, and used once; a foreign document runs only on a press of a control that names the
+   * act. `"reader"` and `remote: true` are gone (a `TypeError` says so).
    */
-  remote?: boolean;
+  by?: By;
 }
 
 export interface PlaygroundOptions {
@@ -455,11 +456,30 @@ export interface Playground extends EventTarget {
   /** The catalogue this playground's package comes from: its renderers, frames and messages. */
   readonly catalog: CatalogView;
   applyChanges(changes: readonly TextChange[], options?: { as?: "host" | "reader" }): void;
+  /**
+   * Puts `text` in the editor as the site's own: its provenance is `page`, or `foreign` where the
+   * site says the text is not its own (a stranger's program it fetched). `code =` is `loadText(text)`.
+   */
+  loadText(text: string, options?: { provenance?: "page" | "foreign" }): void;
   insertText(text: string, options?: { at?: "cursor" | "end" }): Promise<boolean>;
-  /** Starts the engine and the language server; no output. */
-  activate(): Promise<void>;
+  /** Starts the engine and the language server; no output. `by`: the press of an Activate control (D115). */
+  activate(options?: { by?: By }): Promise<void>;
   run(outputs?: string | readonly string[], options?: RunOptions): Run;
-  act(output: string, item: string, action: string, args?: unknown): Promise<RunResult>;
+  /** An item's button (D115: `by` is the press that caused it; a foreign document needs a press on a control that names the act). */
+  act(
+    output: string,
+    item: string,
+    action: string,
+    args?: unknown,
+    options?: { by?: By },
+  ): Promise<RunResult>;
+  /**
+   * Registers an element that names the remote's host (D115): a press through it, connected,
+   * visible and showing the host, may send code to the site's remote; with `question`, it is the
+   * blocking question's button, the only agreement a foreign document takes. The function
+   * returned unregisters it. Nothing without a remote.
+   */
+  nameRemoteHost(element: Element, options?: { question?: boolean }): () => void;
   /** Ends runs, keeps the engine. */
   cancel(output?: string): void;
   /** Ends runs and lets go of the engine. */
@@ -642,6 +662,9 @@ function storageOf(option: StorageOption | undefined): Storage | undefined {
   return undefined;
 }
 
+/** When each model's composed text last changed, for the cells that build on it (D115). */
+const sinces = new WeakMap<object, () => number>();
+
 export class PlaygroundModel extends EventTarget implements Playground {
   readonly #options: PlaygroundOptions;
   readonly #catalog: CatalogView;
@@ -665,7 +688,12 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #hostOwned = false;
   /** Who wrote the code (D105), and how many times that changed: a consent is for one stretch. */
   #provenance: Provenance = "page";
+  /** When (`performance.now()`) the composed text or its provenance last changed: a press before it admits nothing (D115). */
   #since = 0;
+  #textKey = "";
+  /** The composed text as of the last change and the one before it: the reader's typing carries the admission from one to the other. */
+  #composed = "";
+  #lastTyped = false;
   /** The kernel's connection to the engine (D111): admission happens inside it. */
   #conn: Connection | undefined;
   /** The connection is moving to the engine the code's provenance calls for (D105). */
@@ -673,8 +701,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #packageError: PlaygroundError | undefined;
   /** `remote` named a remote the site does not have (`remote-unknown`). */
   #remoteError: PlaygroundError | undefined;
-  /** The reader agreed to send the code to the remote (D93), and the presses held back for it. */
-  #remoteAllowed = false;
+  /** The presses held back until the reader agrees to send the code to the remote (D93). */
   #remoteAsks = 0;
   #state: PlaygroundState;
   #engineError: PlaygroundError | undefined;
@@ -750,6 +777,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     };
     this.#storage = storageOf(options.storage);
     this.#store = createStore<PlaygroundSnapshot>(this.#buildSnapshot());
+    sinces.set(this, () => this.#since);
     const loadingPackage = this.#connectEngine().then(
       () => {},
       (error: unknown) => {
@@ -849,7 +877,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
         : o.remote === undefined
           ? {}
           : { remote: o.remote }),
-      trust: this.#provenance,
+      trust: this.#trust(),
       uri: (manifest) => `playground:///${id}/main${manifest.extensions[0] ?? ""}`,
       ...(follows ? { follows } : {}),
     });
@@ -862,7 +890,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
    */
   async #connectEngine(from?: Connection): Promise<void> {
     let conn = from ?? (await this.#openConnection());
-    while (!this.#disposed && (conn === from || !conn.suits(this.#provenance))) {
+    while (!this.#disposed && (conn === from || !conn.suits(this.#trust()))) {
       const next = await this.#openConnection(conn);
       if (conn !== from) conn.close();
       conn = next;
@@ -876,6 +904,10 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   #bind(conn: Connection): void {
     this.#conn = conn;
+    for (const entry of this.#named) {
+      entry.off?.();
+      entry.off = conn.names(entry.element, { question: entry.question });
+    }
     this.#offEngine = conn.onState((s) => this.#engineChanged(conn, s));
     this.#engineChanged(conn, conn.state);
   }
@@ -883,7 +915,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
   /** Moves the code to the engine its provenance calls for, when that changed. */
   #placeEngine(): void {
     const current = this.#conn;
-    if (!current || this.#disposed || this.#placing || current.suits(this.#provenance)) return;
+    if (!current || this.#disposed || this.#placing || current.suits(this.#trust())) return;
     this.#offEngine?.();
     this.#offEngine = undefined;
     this.#dropConnection();
@@ -1008,14 +1040,34 @@ export class PlaygroundModel extends EventTarget implements Playground {
     };
   }
 
-  /** Whether the code may go to the remote: the site said so for its readers, or this one did (D93). */
+  /** Whether the code may go to the remote: the site said so for its readers, or this one did (D93, D115). */
   #remoteConsented(): boolean {
-    return settings().sandbox.consent === "site" || this.#remoteAllowed;
+    return this.#conn?.consented ?? false;
   }
 
-  /** The engine would start a worker on the remote, and this playground's reader has not agreed. */
+  /** The engine would start a worker on the remote, and the reader has not agreed (for this text, if it is foreign). */
   #remoteBlocked(conn: Connection | undefined = this.#conn): boolean {
-    return conn !== undefined && conn.remoteWorkers.length > 0 && !this.#remoteConsented();
+    return conn !== undefined && conn.remoteWorkers.length > 0 && !conn.consented;
+  }
+
+  /** Elements named for the remote's host, kept to be registered again when the connection moves. */
+  readonly #named = new Set<{
+    element: Element;
+    question: boolean;
+    off: (() => void) | undefined;
+  }>();
+
+  nameRemoteHost(element: Element, options: { question?: boolean } = {}): () => void {
+    const entry = {
+      element,
+      question: options.question === true,
+      off: this.#conn?.names(element, { question: options.question === true }),
+    };
+    this.#named.add(entry);
+    return () => {
+      entry.off?.();
+      this.#named.delete(entry);
+    };
   }
 
   #remoteState(): RemoteState | undefined {
@@ -1073,6 +1125,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   /** Tells the listeners something besides the state changed. */
   #touched(): void {
+    this.#trackText();
     this.#refresh();
   }
 
@@ -1160,21 +1213,74 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return this.#provenance;
   }
 
+  /**
+   * The composed document's provenance: its most foreign part (D109 row 8, D115). The cells it
+   * builds on count, so a page cell that builds on a link's code runs where that code does.
+   */
+  #trust(): Provenance {
+    if (this.#provenance === "foreign") return "foreign";
+    for (const c of this.#chain().cells)
+      if (c !== this.#asCell && (c as unknown as Playground).provenance === "foreign")
+        return "foreign";
+    return this.#provenance;
+  }
+
+  /** When the composed text, or what it builds on, last changed: the latest over the cells. */
+  #sinceNow(): number {
+    let latest = this.#since;
+    for (const c of this.#chain().cells)
+      latest = Math.max(latest, sinces.get((c as unknown as { [CELL]: object })[CELL])?.() ?? 0);
+    return latest;
+  }
+
+  /**
+   * Notes that the composed text or its provenance may have changed: `since` becomes now when it
+   * did. Gives the text before and after, for the admission the reader's typing carries.
+   */
+  #trackText(): { before: string; after: string } {
+    const doc = this.#document();
+    const key = JSON.stringify([doc.text, this.#provenance]);
+    const before = this.#composed;
+    if (key !== this.#textKey) {
+      this.#textKey = key;
+      this.#composed = doc.text;
+      this.#since = performance.now();
+    }
+    return { before, after: this.#composed };
+  }
+
   /** Records who wrote the code now; the snapshot follows. */
   #provenanceIs(provenance: Provenance): void {
     if (this.#provenance === provenance) return;
     this.#provenance = provenance;
-    // A consent the reader gave was for the code while it had the provenance it had then.
-    this.#since++;
+    this.#trackText();
     this.#placeEngine();
     this.#touched();
   }
 
+  /** The reader typed here: foreign text stays foreign (D115), any other becomes theirs. */
+  #readerWrote(): void {
+    if (this.#provenance !== "foreign") this.#provenanceIs("reader");
+  }
+
   set code(value: string) {
-    const next = String(value);
+    this.loadText(value);
+  }
+
+  loadText(text: string, options: { provenance?: "page" | "foreign" } = {}): void {
+    const next = String(text);
+    const as = options.provenance ?? "page";
+    if (as !== "page" && as !== "foreign")
+      throw new TypeError(
+        `loadText(text, { provenance }): "page" or "foreign", not ${JSON.stringify(as)}`,
+      );
     this.#hostOwned = true;
-    // The site wrote all of it.
-    this.#provenanceIs("page");
+    // The site wrote all of it, unless it says the text is not its own, or it sets the foreign
+    // text it already holds (`code = code` keeps `foreign`, D115).
+    if (as === "foreign" || (this.#provenance === "foreign" && next === this.code))
+      this.#provenanceIs("foreign");
+    else this.#provenanceIs("page");
+    this.#conn?.dropCarry();
     if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), next));
     else {
       this.#code = next;
@@ -1305,7 +1411,12 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   #currentUsesKey(): string {
     const doc = this.#document();
-    return JSON.stringify([doc.text.slice(0, doc.usesEnd), this.uses, this.#usesError]);
+    return JSON.stringify([
+      doc.text.slice(0, doc.usesEnd),
+      this.uses,
+      this.#usesError,
+      this.#trust(),
+    ]);
   }
 
   /**
@@ -1329,6 +1440,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
         this.#editor?.setPrefix(this.#prefix() ?? {});
         this.#refresh();
       }, USES_QUIET_MS);
+    // A dependency that turned foreign (or stopped being) moves the cell to the engine it calls for.
+    this.#placeEngine();
     this.#scheduleLive();
     void this.#syncHeadless();
     this.#refresh();
@@ -1382,7 +1495,9 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   applyChanges(changes: readonly TextChange[], options: { as?: "host" | "reader" } = {}): void {
     if (options.as === "reader") {
-      this.#provenanceIs("reader");
+      // A server's edit or the site's call for the reader: not typing, so no admission follows it.
+      this.#readerWrote();
+      this.#conn?.dropCarry();
       this.#nextBy = "host";
       if (this.#editor) this.#editor.applyLocal(changes);
       else {
@@ -1395,7 +1510,10 @@ export class PlaygroundModel extends EventTarget implements Playground {
     }
     this.#hostOwned = true;
     // A remote change is somebody else's text in the code (D105).
-    if (changes.length > 0) this.#provenanceIs("foreign");
+    if (changes.length > 0) {
+      this.#provenanceIs("foreign");
+      this.#conn?.dropCarry();
+    }
     if (this.#editor) this.#editor.applyRemote(changes);
     else {
       this.#code = applyTextChanges(this.#code, changes);
@@ -1426,11 +1544,18 @@ export class PlaygroundModel extends EventTarget implements Playground {
   /** The editor's callback after every update that changed the code. */
   #codeChanged(code: string, remote: boolean): void {
     this.#code = code;
+    const typed = this.#lastTyped && this.#nextBy !== "host";
+    this.#lastTyped = false;
+    const { before, after } = this.#trackText();
     if (!remote) {
       this.#edited = true;
-      // The reader's own typing, pasting or fix makes the code theirs; the site's
-      // `insertText()` does not (D105).
-      if (this.#nextBy !== "host") this.#provenanceIs("reader");
+      // The reader's own typing, pasting or fix makes the code theirs, unless it is foreign: a
+      // foreign document stays foreign through edits (D115). Typing after their first press
+      // carries the admission to the new text; any other edit stops it. The site's
+      // `insertText()` does not make the code theirs (D105).
+      if (this.#nextBy !== "host") this.#readerWrote();
+      if (typed) this.#conn?.carry(before, after);
+      else this.#conn?.dropCarry();
       this.#scheduleSave();
       if (this.#options.start === "edit" && this.#conn?.state.kind === "idle")
         void this.activate().catch(() => {});
@@ -1471,11 +1596,15 @@ export class PlaygroundModel extends EventTarget implements Playground {
     if (text === undefined && this.#storage && options.storageKey) {
       const found = await this.#storage.load(options.storageKey).catch(() => undefined);
       text = found && names.has(found.language) ? found.files[0]?.text : undefined;
-      from = found?.provenance === "foreign" ? "foreign" : "reader";
+      // A built-in backend keeps this reader's own edits; an entry from the site's own adapter is
+      // foreign unless the adapter says it is the reader's (D115).
+      const own = typeof options.storage === "string" || found?.provenance === "reader";
+      from = found?.provenance !== "foreign" && own ? "reader" : "foreign";
     }
     if (text === undefined || this.#disposed) return false;
     if (!force && (this.#hostOwned || this.#edited)) return true;
     this.#provenanceIs(from);
+    this.#conn?.dropCarry();
     this.#code = text;
     if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), text));
     this.#touched();
@@ -1720,7 +1849,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     limit: number,
     signal: AbortSignal,
     role: "run" | "action" | "lsp",
-    by: By,
+    by: By | "auto",
   ): Promise<Connection> {
     await this.#ready;
     const l = await this.#placed();
@@ -1729,7 +1858,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     if (this.#remoteBlocked(l))
       throw new PlaygroundError(
         "remote-consent",
-        `running ${l.manifest.name} sends the code to ${l.remote?.host ?? "the site's remote"}: the reader has to agree first, with a run that carries remote: true from the control that names it`,
+        `running ${l.manifest.name} sends the code to ${l.remote?.host ?? "the site's remote"}: the reader has to agree first, with a press on a control that names the host`,
       );
     const engine = l;
     const stepName = (s: EngineState): string =>
@@ -1822,7 +1951,11 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return l.shared("lsp-client", async () => {
       // Loaded on activation: the client and its Markdown renderer are not needed before (O11).
       const { languageClient } = await import("./lsp.ts");
-      const client = languageClient(l.transport(why), locale ? { locale } : {});
+      const client = languageClient(l.transport(why), {
+        ...(locale ? { locale } : {}),
+        // A foreign package's or document's server shows words only (D115).
+        foreign: () => l.foreign,
+      });
       await client.initializing;
       return client;
     });
@@ -1862,15 +1995,15 @@ export class PlaygroundModel extends EventTarget implements Playground {
       const connection = await pending;
       // Two callers wait on the same connection: the first to resume opens the document.
       if (pending !== this.#sessionFor || this.#disposed || this.#session) return;
-      const why = this.#why("auto");
       const session = connection.open(
         this.#uri,
         l.manifest.languageId ?? l.manifest.id,
         this.#document().text,
-        (message) => l.sync(message, why),
+        (message) => this.#sync(l, message),
       );
       this.#session = session;
       session.applier = (edits) => this.#applyServerEdits(edits);
+      session.foreignMarkup = () => (this.#conn ?? l).foreign;
       this.#offSession = session.onDiagnostics(() => this.#sessionDiagnostics());
       this.#serverState = "ready";
       this.#attachServer();
@@ -1945,36 +2078,41 @@ export class PlaygroundModel extends EventTarget implements Playground {
     const l = this.#conn;
     if (!l || this.#editor || !this.#client || l.state.kind !== "ready") return;
     const text = this.#document().text;
-    const why = this.#why("auto");
     if (!this.#headless) {
       this.#headless = { version: 1, text };
-      l.sync(
-        {
-          method: "textDocument/didOpen",
-          params: {
-            textDocument: {
-              uri: this.#uri,
-              languageId: l.manifest.languageId ?? l.manifest.id,
-              version: 1,
-              text,
-            },
+      this.#sync(l, {
+        method: "textDocument/didOpen",
+        params: {
+          textDocument: {
+            uri: this.#uri,
+            languageId: l.manifest.languageId ?? l.manifest.id,
+            version: 1,
+            text,
           },
         },
-        why,
-      );
+      });
     } else if (this.#headless.text !== text) {
       this.#headless.version++;
       this.#headless.text = text;
-      l.sync(
-        {
-          method: "textDocument/didChange",
-          params: {
-            textDocument: { uri: this.#uri, version: this.#headless.version },
-            contentChanges: [{ text }],
-          },
+      this.#sync(l, {
+        method: "textDocument/didChange",
+        params: {
+          textDocument: { uri: this.#uri, version: this.#headless.version },
+          contentChanges: [{ text }],
         },
-        why,
-      );
+      });
+    }
+  }
+
+  /**
+   * Tells the worker about this document's text. Text the reader has not admitted (a foreign
+   * change after their press) is not sent: the kernel refuses it, and the worker keeps the text it has (D115).
+   */
+  #sync(l: Connection, message: DocumentSync): void {
+    try {
+      l.sync(message, this.#why("auto"));
+    } catch (error) {
+      if (!(error instanceof PlaygroundError && error.code === "foreign-code")) throw error;
     }
   }
 
@@ -1982,17 +2120,18 @@ export class PlaygroundModel extends EventTarget implements Playground {
     const l = this.#conn;
     if (!this.#headless || !l) return;
     this.#headless = undefined;
-    l.sync(
-      { method: "textDocument/didClose", params: { textDocument: { uri: this.#uri } } },
-      this.#why("auto"),
-    );
+    this.#sync(l, {
+      method: "textDocument/didClose",
+      params: { textDocument: { uri: this.#uri } },
+    });
   }
 
   /** Why the model asks its connection (D105): who asks, about the document as it is when the kernel looks. */
-  #why(by: By): Why {
+  #why(by: By | "auto"): Why {
     const model = this;
     return {
-      by,
+      // An output that follows the code is the site's own call: it runs what the reader admitted.
+      by: by === "auto" ? "host" : by,
       get document(): WhyDocument {
         return model.#whyDocument();
       },
@@ -2002,26 +2141,24 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #whyDocument(): WhyDocument {
     const chain = this.#chain();
     const parts = chain.cells.map((c) => ({ setup: c.setup, prelude: c.prelude, code: c.code }));
-    // A cell that builds on foreign code runs that code too (D92).
-    const builds = chain.cells.some(
-      (c) => c !== this.#asCell && (c as unknown as Playground).provenance === "foreign",
-    );
     return {
-      provenance: this.#provenance,
-      since: this.#since,
-      code: this.code,
+      // The composed document's most foreign part decides: a cell that builds on foreign code runs that code too (D92, D115).
+      provenance: this.#trust(),
+      since: this.#sinceNow(),
       text: composeChain(parts, this.#conn?.manifest).text,
-      builds: builds ? "foreign" : "page",
     };
   }
 
-  async activate(): Promise<void> {
+  async activate(options: { by?: By } = {}): Promise<void> {
     const controller = new AbortController();
-    const l = await this.#engineReady(START_STEP_MS, controller.signal, "lsp", "host").catch(
-      (e) => {
-        throw asError(e);
-      },
-    );
+    const l = await this.#engineReady(
+      START_STEP_MS,
+      controller.signal,
+      "lsp",
+      options.by ?? "host",
+    ).catch((e) => {
+      throw asError(e);
+    });
     await this.#needEditor().catch(() => undefined);
     await this.#connect(l);
     if (this.#clientFor) await this.#clientFor.catch(() => {});
@@ -2029,9 +2166,18 @@ export class PlaygroundModel extends EventTarget implements Playground {
   }
 
   run(outputs?: string | readonly string[], options: RunOptions = {}): Run {
+    // The old flags are gone: say so, rather than run as the site's own call (D115).
+    if ((options as { by?: unknown }).by === "reader")
+      throw new TypeError(
+        'run(output, { by: "reader" }) is gone: pass the event that caused the call, run(output, { by: event }); a script has no reader\'s action to pass',
+      );
+    if ((options as { remote?: unknown }).remote !== undefined)
+      throw new TypeError(
+        "run(output, { remote }) is gone: the reader agrees to send code to the remote with a press on a control that names its host (pg.nameRemoteHost)",
+      );
     const run: RunInfo = {
       id: `run-${++nextRun}`,
-      by: options.by ?? "host",
+      by: "host",
       trigger: "run",
     };
     const serial = ++this.#serial;
@@ -2056,17 +2202,18 @@ export class PlaygroundModel extends EventTarget implements Playground {
     await this.#loaded;
     const conn = this.#placing ? await this.#placed() : (this.#conn as Connection);
     // Foreign code waits for the reader's own Run (D105): the kernel refuses, before anything starts.
-    conn.admit(this.#why(run.by));
-    // The reader's agreement to send the code to the site's remote (D93): only their own control's run
-    // carries it. A press without it is held back, and the view asks.
-    if (options.remote === true && run.by === "reader" && !this.#remoteAllowed) {
-      this.#remoteAllowed = true;
-      conn.allowRemote();
-      this.#refresh();
-    } else if (run.by === "reader" && this.#remoteBlocked()) {
-      this.#remoteAsks++;
-      this.#refresh();
-      return { run, outputs: {} };
+    const by = options.by ?? "host";
+    conn.admit(this.#why(by));
+    run.by = conn.reader(by) ? "reader" : "host";
+    // The reader's agreement to send the code to the site's remote (D93, D115): only a press through
+    // an element that names its host carries it. A press without it is held back, and the view asks.
+    if (this.#remoteBlocked(conn)) {
+      if (run.by === "reader" && conn.allowRemote(by)) this.#refresh();
+      else if (run.by === "reader") {
+        this.#remoteAsks++;
+        this.#refresh();
+        return { run, outputs: {} };
+      }
     }
     const manifest = (this.#conn as Connection).manifest;
     const ids =
@@ -2107,12 +2254,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
           result.outputs[id] = { ...this.#snapshotOf(id), status: "cancelled" };
           continue;
         }
-        result.outputs[id] = await this.#produce(
-          id,
-          run.by === "reader" ? "reader" : "host",
-          undefined,
-          { options, run, ceiling },
-        );
+        result.outputs[id] = await this.#produce(id, by, undefined, { options, run, ceiling });
       }
     } finally {
       clearTimeout(timer);
@@ -2130,7 +2272,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
    */
   async #produce(
     id: string,
-    by: "reader" | "host" | "auto",
+    by: By | "auto",
     trigger?: "run" | "change" | "demand",
     extra: {
       options?: RunOptions;
@@ -2152,7 +2294,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     if (joined) throw joined;
     const info: RunInfo = extra.run ?? {
       id: `run-${++nextRun}`,
-      by,
+      by: by === "auto" ? "auto" : l.reader(by) ? "reader" : "host",
       trigger: kind,
       ...(extra.action ? { action: { id: extra.action.id, item: extra.action.item } } : {}),
     };
@@ -2316,7 +2458,14 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return decl.needs === "position" ? { start: doc.end, end: doc.end } : doc;
   }
 
-  act(output: string, item: string, action: string, args?: unknown): Promise<RunResult> {
+  act(
+    output: string,
+    item: string,
+    action: string,
+    args?: unknown,
+    options: { by?: By } = {},
+  ): Promise<RunResult> {
+    const by = options.by ?? "host";
     const o = this.#outs.get(output);
     if (!o || o.seeded || !o.run || this.#staleness(o))
       return Promise.reject(
@@ -2328,11 +2477,11 @@ export class PlaygroundModel extends EventTarget implements Playground {
       );
     const run: RunInfo = {
       id: `run-${++nextRun}`,
-      by: "reader",
+      by: this.#conn?.reader(by) ? "reader" : "host",
       trigger: "demand",
       action: { id: action, item },
     };
-    return this.#produce(output, "reader", "demand", {
+    return this.#produce(output, by, "demand", {
       run,
       action: { id: action, item, ...(args === undefined ? {} : { args }) },
     }).then((snapshot) => ({ run, outputs: { [output]: snapshot } }));
@@ -2406,7 +2555,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       const layout = this.#layout;
       const answer = await this.#ask(null, (s) => s.hover(position));
       if (!answer) return null;
-      const { text, html } = await render(answer.contents);
+      const { text, html } = await render(answer.contents, this.#conn?.foreign ?? false);
       if (text === "") return null;
       return { text, html, ...(answer.range ? { range: toCode(answer.range, layout) } : {}) };
     }
@@ -2823,7 +2972,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
           : this.#state.server === "starting"
             ? "The language server is starting."
             : "Nothing yet: the language server is not started.",
-      onRun: () => void this.run(undefined, { by: "reader" }).catch(() => {}),
+      onRun: (event) => void this.run(undefined, { by: event ?? "host" }).catch(() => {}),
       onHover: (position) => {
         this.#hovered = position
           ? toCode({ start: position, end: position }, this.#layout)
@@ -2837,7 +2986,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
             },
           }
         : {}),
-      onLocalChange: (changes, text) => {
+      onLocalChange: (changes, text, typed) => {
+        this.#lastTyped = typed;
         this.#localChange(changes, text, this.#nextBy ?? "reader");
       },
       onChange: (text, remote) => this.#codeChanged(text, remote),

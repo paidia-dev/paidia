@@ -11,6 +11,7 @@ export const ERROR_CODES = [
   "package-invalid",
   "network",
   "integrity",
+  "integrity-required",
   "frame-headers",
   "frame-blocked",
   "frame-silent",
