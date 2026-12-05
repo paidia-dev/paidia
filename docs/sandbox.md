@@ -163,7 +163,10 @@ again. After the reader agrees, that playground runs on the remote without askin
 unloads. Your own `run()` never agrees for the reader (`remote-consent`), and an output that
 follows the code never starts the remote. If the remote is full, down for maintenance or does not
 have the package, a playground whose workers all have a browser variant runs there and says why;
-one that does not shows the remote's reason.
+one that does not shows the remote's reason. While the remote connects or has no room, the
+toolbar's indicator says so ("Waiting for room on *host*: place 2…"); a refusal, maintenance
+included, puts it in its problem state with the same words, and writes them once below the code
+(docs/styling.md, "The toolbar").
 
 ## Planned levels, not usable yet
 

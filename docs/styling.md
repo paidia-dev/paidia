@@ -273,7 +273,13 @@ them.
 - **Failures stay words.** A package, engine or language-server failure is a line (part `status`)
   below the code, and only when no output shows it; a run's failure or timeout is the line in the
   output pane, and then nothing repeats it below the code. The indicator shows a cross with the same
-  words in its tooltip.
+  words in its tooltip. The same holds for a chain of cells that cannot be built (`depends-on`: a
+  cycle, a cell that is not there) and for the remote's refusals; the remote's waiting ("queued",
+  "connecting") is the indicator's busy words, and its consent notice is in the output pane.
+- **A cell's "Uses" and its folded part take no new line.** "Uses" is in the toolbar's own line. A
+  cell with `depends-on` keeps the line above its code, where the fold's toggle will stand, free
+  from the first paint (the static view, `static.css`, and the editor alike): the code never moves
+  when its dependencies resolve.
 - **Tokens:** `--pg-indicator-size`, `-width` (in sixteenths of the size), `-color`, `-track`,
   `-error`, `-duration`.
 - **States** on the host, for rules of your own: `:state(busy)` while the indicator shows activity,

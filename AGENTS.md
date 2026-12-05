@@ -39,8 +39,9 @@ Done (decisions in `docs/plan.md`, by number):
   and its three elements (D69; not done: workers by role, lazy files, queries without a view),
   the flake's partition and one engine vocabulary (D70).
 - Engines on a remote the site operates (D71): the wire, `stdioEndpoint()`, `packages/remote`
-  (AGPL-3.0-or-later), the jail, `nixosModules.default`, `checks.remote-vm`; the page's side (S2, D93: `configure({ remotes })`, the `remote`
-  attribute, consent, wire `.2`, floors, drain). Not built: native engines (S4).
+  (AGPL-3.0-or-later), the jail, `nixosModules.default`, `checks.remote-vm`. The page's side
+  (D93): `configure({ remotes })`, the `remote` attribute, the reader's consent, lowered limits,
+  drain. Not built: native engines (S4).
 - A language package depends on the protocol layer only (D77); a native default look, every
   part restylable (D76); licences by part (D73). The languages and the demo site live in
   `paidia-dev/languages` (D72); what couples the two is listed there.
@@ -56,10 +57,17 @@ Done (decisions in `docs/plan.md`, by number):
 - Sandbox levels (D105), wave 1: provenance, a host `run()` of foreign code refused,
   `configure({ sandbox })` validated and frozen, the frame's policy checked, the escape suite
   as tables, a deny-all Permissions-Policy, WebRTC removed in renderer frames,
-  `checks.sandbox-default`. Not built: `network`, `autorun`, `cross-site`, `page-origin`.
-- Next: sandbox levels, waves 2 to 5 (D105); the rest of the next API (D89 to D102) in waves;
-  the message catalogues in 19 languages; a review panel before 1.0.0. Each work package n
-  records D(78 + n).
+  `checks.sandbox-default`. Not built: `autorun`, `cross-site`, `page-origin`.
+- Sandbox levels (D105), wave 2: `network` (exact origins, frames per list, `sandbox-mismatch`),
+  `renderers: "built-in"`, the integrations take `sandbox`. Not built: `autorun`,
+  `cross-site`, `page-origin`.
+- Wave 3, first part: Vue, Svelte and Angular wrappers (D89); cells that build on earlier
+  cells (D92); the toolbar's status indicator, nothing shifting the code, parts and slots for
+  every control (D106); the compatibility shims removed (D78); the framework under MIT OR
+  Apache-2.0 (D73).
+- Next: the rest of the next API (D90, D91, D94 to D102) in waves; sandbox levels, waves 3 to 5
+  (D105); the message catalogues in 19 languages; a review panel before 1.0.0. Each work
+  package n records D(78 + n).
 
 ## Hard rules
 
