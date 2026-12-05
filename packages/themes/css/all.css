@@ -2,7 +2,8 @@
  * packages/core/tokens.ts; do not edit. Sets --pgt-* (never --pg-*): a page's own
  * --pg-* tokens win. See docs/styling.md. */
 @layer paidia.themes {
-  [data-pg-theme="native"], .pg-theme-native {
+  [data-pg-theme="native"],
+  .pg-theme-native {
     --pgt-red: light-dark(#97423e, #eea099);
     --pgt-orange: light-dark(#914b0e, #e7a77c);
     --pgt-yellow: light-dark(#7a5b00, #d3b36e);
@@ -28,12 +29,14 @@
     --pgt-ansi-14: light-dark(#00717a, #65dfed);
     --pgt-ansi-15: light-dark(#424242, #eeeeee);
     --pgt-radius: 8px;
-    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono:
+      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }
 
 @layer paidia.themes {
-  [data-pg-theme="paper"], .pg-theme-paper {
+  [data-pg-theme="paper"],
+  .pg-theme-paper {
     --pgt-red: light-dark(#a23b2f, #e29a8c);
     --pgt-orange: light-dark(#945414, #e5a870);
     --pgt-yellow: light-dark(#7b5f06, #d9bd6a);
@@ -46,8 +49,14 @@
     --pgt-surface: light-dark(#ebe6dc, #292723);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
     --pgt-muted: color-mix(in oklab, currentColor 70%, transparent);
-    --pgt-gutter: light-dark(color-mix(in oklab, currentColor 68%, transparent), color-mix(in oklab, currentColor 66%, transparent));
-    --pgt-token-comment: light-dark(color-mix(in oklab, currentColor 68%, transparent), color-mix(in oklab, currentColor 66%, transparent));
+    --pgt-gutter: light-dark(
+      color-mix(in oklab, currentColor 68%, transparent),
+      color-mix(in oklab, currentColor 66%, transparent)
+    );
+    --pgt-token-comment: light-dark(
+      color-mix(in oklab, currentColor 68%, transparent),
+      color-mix(in oklab, currentColor 66%, transparent)
+    );
     --pgt-ansi-0: light-dark(#433f3c, #d1cbbf);
     --pgt-ansi-7: light-dark(#66625d, #a49f95);
     --pgt-ansi-8: light-dark(#63605b, #b0aba1);
@@ -59,12 +68,14 @@
     --pgt-ansi-14: light-dark(#23605f, #98cec8);
     --pgt-ansi-15: light-dark(#53504b, #c0bbb0);
     --pgt-radius: 2px;
-    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono:
+      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }
 
 @layer paidia.themes {
-  [data-pg-theme="ink"], .pg-theme-ink {
+  [data-pg-theme="ink"],
+  .pg-theme-ink {
     --pgt-red: light-dark(#b3261e, #ff8a80);
     --pgt-orange: light-dark(#a8480a, #ffa766);
     --pgt-yellow: light-dark(#7c5a00, #e8c25a);
@@ -90,12 +101,14 @@
     --pgt-ansi-14: light-dark(#065c64, #7bd6e0);
     --pgt-ansi-15: light-dark(#3b3b3c, #bfbfc3);
     --pgt-radius: 6px;
-    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono:
+      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }
 
 @layer paidia.themes {
-  [data-pg-theme="contrast"], .pg-theme-contrast {
+  [data-pg-theme="contrast"],
+  .pg-theme-contrast {
     --pgt-red: light-dark(#8c0000, #ff9d94);
     --pgt-orange: light-dark(#7a3300, #ffb36b);
     --pgt-yellow: light-dark(#5c4400, #ffe066);
@@ -108,8 +121,14 @@
     --pgt-surface: light-dark(#f0f0f0, #0f0f0f);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
     --pgt-muted: color-mix(in oklab, currentColor 70%, transparent);
-    --pgt-gutter: light-dark(color-mix(in oklab, currentColor 68%, transparent), color-mix(in oklab, currentColor 66%, transparent));
-    --pgt-token-comment: light-dark(color-mix(in oklab, currentColor 68%, transparent), color-mix(in oklab, currentColor 66%, transparent));
+    --pgt-gutter: light-dark(
+      color-mix(in oklab, currentColor 68%, transparent),
+      color-mix(in oklab, currentColor 66%, transparent)
+    );
+    --pgt-token-comment: light-dark(
+      color-mix(in oklab, currentColor 68%, transparent),
+      color-mix(in oklab, currentColor 66%, transparent)
+    );
     --pgt-ansi-0: light-dark(#1f1f1f, #e0e0e0);
     --pgt-ansi-7: light-dark(#4c4c4c, #a8a8a8);
     --pgt-ansi-8: light-dark(#474747, #b8b8b8);
@@ -121,12 +140,14 @@
     --pgt-ansi-14: light-dark(#004247, #97f5ff);
     --pgt-ansi-15: light-dark(#333333, #cccccc);
     --pgt-radius: 0;
-    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono:
+      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }
 
 @layer paidia.themes {
-  [data-pg-theme="mono"], .pg-theme-mono {
+  [data-pg-theme="mono"],
+  .pg-theme-mono {
     --pgt-red: light-dark(#404040, #bdbdbd);
     --pgt-orange: light-dark(#4d4d4d, #c9c9c9);
     --pgt-yellow: light-dark(#595959, #d4d4d4);
@@ -152,12 +173,14 @@
     --pgt-ansi-14: light-dark(#575757, #aaaaaa);
     --pgt-ansi-15: light-dark(#474747, #bebebe);
     --pgt-radius: 4px;
-    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono:
+      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }
 
 @layer paidia.themes {
-  [data-pg-theme="solarized"], .pg-theme-solarized {
+  [data-pg-theme="solarized"],
+  .pg-theme-solarized {
     --pgt-red: light-dark(#ce2022, #ff655a);
     --pgt-orange: light-dark(#bd3e00, #f47042);
     --pgt-yellow: light-dark(#8c6200, #be9218);
@@ -169,9 +192,18 @@
     --pgt-fg: light-dark(#566b72, #93a1a1);
     --pgt-surface: light-dark(#f3eedc, #09323c);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
-    --pgt-muted: light-dark(color-mix(in oklab, currentColor 100%, transparent), color-mix(in oklab, currentColor 94%, transparent));
-    --pgt-gutter: light-dark(color-mix(in oklab, currentColor 100%, transparent), color-mix(in oklab, currentColor 94%, transparent));
-    --pgt-token-comment: light-dark(color-mix(in oklab, currentColor 100%, transparent), color-mix(in oklab, currentColor 94%, transparent));
+    --pgt-muted: light-dark(
+      color-mix(in oklab, currentColor 100%, transparent),
+      color-mix(in oklab, currentColor 94%, transparent)
+    );
+    --pgt-gutter: light-dark(
+      color-mix(in oklab, currentColor 100%, transparent),
+      color-mix(in oklab, currentColor 94%, transparent)
+    );
+    --pgt-token-comment: light-dark(
+      color-mix(in oklab, currentColor 100%, transparent),
+      color-mix(in oklab, currentColor 94%, transparent)
+    );
     --pgt-ansi-0: light-dark(#596d74, #8b9b9b);
     --pgt-ansi-7: light-dark(#586d74, #8b9b9b);
     --pgt-ansi-8: light-dark(#596d74, #8c9b9c);
@@ -183,12 +215,14 @@
     --pgt-ansi-14: light-dark(#11746f, #47a79f);
     --pgt-ansi-15: light-dark(#596d74, #8b9b9b);
     --pgt-radius: 4px;
-    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono:
+      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }
 
 @layer paidia.themes {
-  [data-pg-theme="nord"], .pg-theme-nord {
+  [data-pg-theme="nord"],
+  .pg-theme-nord {
     --pgt-red: light-dark(#a04550, #f6939a);
     --pgt-orange: light-dark(#93503b, #e89d85);
     --pgt-yellow: light-dark(#7b5e1c, #ebcb8b);
@@ -200,9 +234,18 @@
     --pgt-fg: light-dark(#2e3440, #d8dee9);
     --pgt-surface: light-dark(#e1e4e9, #383e4a);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
-    --pgt-muted: light-dark(color-mix(in oklab, currentColor 74%, transparent), color-mix(in oklab, currentColor 70%, transparent));
-    --pgt-gutter: light-dark(color-mix(in oklab, currentColor 74%, transparent), color-mix(in oklab, currentColor 70%, transparent));
-    --pgt-token-comment: light-dark(color-mix(in oklab, currentColor 74%, transparent), color-mix(in oklab, currentColor 70%, transparent));
+    --pgt-muted: light-dark(
+      color-mix(in oklab, currentColor 74%, transparent),
+      color-mix(in oklab, currentColor 70%, transparent)
+    );
+    --pgt-gutter: light-dark(
+      color-mix(in oklab, currentColor 74%, transparent),
+      color-mix(in oklab, currentColor 70%, transparent)
+    );
+    --pgt-token-comment: light-dark(
+      color-mix(in oklab, currentColor 74%, transparent),
+      color-mix(in oklab, currentColor 70%, transparent)
+    );
     --pgt-ansi-0: light-dark(#454a56, #c4cad5);
     --pgt-ansi-7: light-dark(#5d626c, #a9afba);
     --pgt-ansi-8: light-dark(#5d626c, #a9afbb);
@@ -214,12 +257,14 @@
     --pgt-ansi-14: light-dark(#3c5f61, #98c6d5);
     --pgt-ansi-15: light-dark(#545964, #b6bcc7);
     --pgt-radius: 6px;
-    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono:
+      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }
 
 @layer paidia.themes {
-  [data-pg-theme="dracula"], .pg-theme-dracula {
+  [data-pg-theme="dracula"],
+  .pg-theme-dracula {
     --pgt-red: light-dark(#bd3829, #fd8381);
     --pgt-orange: light-dark(#a34d14, #ffb86c);
     --pgt-yellow: light-dark(#7a6616, #f1fa8c);
@@ -245,12 +290,14 @@
     --pgt-ansi-14: light-dark(#095b7e, #a1ecfb);
     --pgt-ansi-15: light-dark(#4c4b48, #cecfcc);
     --pgt-radius: 6px;
-    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono:
+      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }
 
 @layer paidia.themes {
-  [data-pg-theme="gruvbox"], .pg-theme-gruvbox {
+  [data-pg-theme="gruvbox"],
+  .pg-theme-gruvbox {
     --pgt-red: light-dark(#9d0006, #f57e61);
     --pgt-orange: light-dark(#af3a03, #fe8019);
     --pgt-yellow: light-dark(#825c22, #fabd2f);
@@ -262,9 +309,18 @@
     --pgt-fg: light-dark(#3c3836, #ebdbb2);
     --pgt-surface: light-dark(#f0e6be, #343330);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
-    --pgt-muted: light-dark(color-mix(in oklab, currentColor 76%, transparent), color-mix(in oklab, currentColor 70%, transparent));
-    --pgt-gutter: light-dark(color-mix(in oklab, currentColor 76%, transparent), color-mix(in oklab, currentColor 66%, transparent));
-    --pgt-token-comment: light-dark(color-mix(in oklab, currentColor 76%, transparent), color-mix(in oklab, currentColor 66%, transparent));
+    --pgt-muted: light-dark(
+      color-mix(in oklab, currentColor 76%, transparent),
+      color-mix(in oklab, currentColor 70%, transparent)
+    );
+    --pgt-gutter: light-dark(
+      color-mix(in oklab, currentColor 76%, transparent),
+      color-mix(in oklab, currentColor 66%, transparent)
+    );
+    --pgt-token-comment: light-dark(
+      color-mix(in oklab, currentColor 76%, transparent),
+      color-mix(in oklab, currentColor 66%, transparent)
+    );
     --pgt-ansi-0: light-dark(#534e47, #d4c6a1);
     --pgt-ansi-7: light-dark(#686358, #aba185);
     --pgt-ansi-8: light-dark(#686257, #b4a98b);
@@ -276,12 +332,14 @@
     --pgt-ansi-14: light-dark(#40624c, #a1c587);
     --pgt-ansi-15: light-dark(#625d53, #c4b796);
     --pgt-radius: 4px;
-    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono:
+      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }
 
 @layer paidia.themes {
-  [data-pg-theme="catppuccin"], .pg-theme-catppuccin {
+  [data-pg-theme="catppuccin"],
+  .pg-theme-catppuccin {
     --pgt-red: light-dark(#c7143d, #f38ba8);
     --pgt-orange: light-dark(#8c5747, #fab387);
     --pgt-yellow: light-dark(#756154, #f9e2af);
@@ -293,9 +351,18 @@
     --pgt-fg: light-dark(#4c4f69, #cdd6f4);
     --pgt-surface: light-dark(#e5e7ed, #29293a);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
-    --pgt-muted: light-dark(color-mix(in oklab, currentColor 86%, transparent), color-mix(in oklab, currentColor 70%, transparent));
-    --pgt-gutter: light-dark(color-mix(in oklab, currentColor 86%, transparent), color-mix(in oklab, currentColor 66%, transparent));
-    --pgt-token-comment: light-dark(color-mix(in oklab, currentColor 86%, transparent), color-mix(in oklab, currentColor 66%, transparent));
+    --pgt-muted: light-dark(
+      color-mix(in oklab, currentColor 86%, transparent),
+      color-mix(in oklab, currentColor 70%, transparent)
+    );
+    --pgt-gutter: light-dark(
+      color-mix(in oklab, currentColor 86%, transparent),
+      color-mix(in oklab, currentColor 66%, transparent)
+    );
+    --pgt-token-comment: light-dark(
+      color-mix(in oklab, currentColor 86%, transparent),
+      color-mix(in oklab, currentColor 66%, transparent)
+    );
     --pgt-ansi-0: light-dark(#60627a, #b8c0dc);
     --pgt-ansi-7: light-dark(#61647b, #9297b1);
     --pgt-ansi-8: light-dark(#61647b, #9ca2bd);
@@ -307,12 +374,14 @@
     --pgt-ansi-14: light-dark(#3a667a, #9fe0db);
     --pgt-ansi-15: light-dark(#61647b, #aab1cc);
     --pgt-radius: 8px;
-    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono:
+      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }
 
 @layer paidia.themes {
-  [data-pg-theme="tokyo-night"], .pg-theme-tokyo-night {
+  [data-pg-theme="tokyo-night"],
+  .pg-theme-tokyo-night {
     --pgt-red: light-dark(#a0315f, #f7768e);
     --pgt-orange: light-dark(#824f21, #ff9e64);
     --pgt-yellow: light-dark(#695848, #e0af68);
@@ -324,9 +393,18 @@
     --pgt-fg: light-dark(#343b58, #c0caf5);
     --pgt-surface: light-dark(#d7d8de, #242632);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
-    --pgt-muted: light-dark(color-mix(in oklab, currentColor 80%, transparent), color-mix(in oklab, currentColor 70%, transparent));
-    --pgt-gutter: light-dark(color-mix(in oklab, currentColor 80%, transparent), color-mix(in oklab, currentColor 66%, transparent));
-    --pgt-token-comment: light-dark(color-mix(in oklab, currentColor 80%, transparent), color-mix(in oklab, currentColor 66%, transparent));
+    --pgt-muted: light-dark(
+      color-mix(in oklab, currentColor 80%, transparent),
+      color-mix(in oklab, currentColor 70%, transparent)
+    );
+    --pgt-gutter: light-dark(
+      color-mix(in oklab, currentColor 80%, transparent),
+      color-mix(in oklab, currentColor 66%, transparent)
+    );
+    --pgt-token-comment: light-dark(
+      color-mix(in oklab, currentColor 80%, transparent),
+      color-mix(in oklab, currentColor 66%, transparent)
+    );
     --pgt-ansi-0: light-dark(#494f69, #acb5dc);
     --pgt-ansi-7: light-dark(#555b73, #8a91b1);
     --pgt-ansi-8: light-dark(#555b73, #9299bb);
@@ -338,12 +416,14 @@
     --pgt-ansi-14: light-dark(#165a7c, #8acefd);
     --pgt-ansi-15: light-dark(#555b73, #9fa7cc);
     --pgt-radius: 6px;
-    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono:
+      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }
 
 @layer paidia.themes {
-  [data-pg-theme="one"], .pg-theme-one {
+  [data-pg-theme="one"],
+  .pg-theme-one {
     --pgt-red: light-dark(#aa4c47, #c195a0);
     --pgt-orange: light-dark(#89610b, #d19a66);
     --pgt-yellow: light-dark(#85631e, #e5c07b);
@@ -355,9 +435,18 @@
     --pgt-fg: light-dark(#383a42, #abb2bf);
     --pgt-surface: light-dark(#eeeeef, #30343c);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
-    --pgt-muted: light-dark(color-mix(in oklab, currentColor 74%, transparent), color-mix(in oklab, currentColor 86%, transparent));
-    --pgt-gutter: light-dark(color-mix(in oklab, currentColor 74%, transparent), color-mix(in oklab, currentColor 86%, transparent));
-    --pgt-token-comment: light-dark(color-mix(in oklab, currentColor 74%, transparent), color-mix(in oklab, currentColor 86%, transparent));
+    --pgt-muted: light-dark(
+      color-mix(in oklab, currentColor 74%, transparent),
+      color-mix(in oklab, currentColor 86%, transparent)
+    );
+    --pgt-gutter: light-dark(
+      color-mix(in oklab, currentColor 74%, transparent),
+      color-mix(in oklab, currentColor 86%, transparent)
+    );
+    --pgt-token-comment: light-dark(
+      color-mix(in oklab, currentColor 74%, transparent),
+      color-mix(in oklab, currentColor 86%, transparent)
+    );
     --pgt-ansi-0: light-dark(#4f5158, #9ba2ae);
     --pgt-ansi-7: light-dark(#67696f, #9aa1ad);
     --pgt-ansi-8: light-dark(#68696f, #9aa1ad);
@@ -369,6 +458,7 @@
     --pgt-ansi-14: light-dark(#186488, #67b5c1);
     --pgt-ansi-15: light-dark(#5f6067, #9aa1ad);
     --pgt-radius: 4px;
-    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono:
+      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }

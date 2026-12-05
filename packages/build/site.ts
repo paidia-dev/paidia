@@ -262,6 +262,9 @@ export async function networkFrames(
   prefix = "frame/",
 ): Promise<Record<"wasm" | "eval" | "plain", { path: string; header: string }>> {
   const made = {} as Record<"wasm" | "eval" | "plain", { path: string; header: string }>;
+  // A frame directory copied from the Nix store keeps its read-only mode.
+  const { mode } = await stat(join(out, prefix));
+  if (!(mode & 0o200)) await chmod(join(out, prefix), mode | 0o200);
   for (const kind of ["wasm", "eval", "plain"] as const) {
     const html = withNetwork(await readFile(join(out, frames[kind].path), "utf8"), kind, network);
     const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)?.[1];

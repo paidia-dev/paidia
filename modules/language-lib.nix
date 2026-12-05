@@ -69,6 +69,7 @@ let
     ../packages/build
     ../packages/core
     ../packages/frame/world.ts
+    ../packages/frame/policy.ts
     ../packages/conformance
     # `paidia theme' (D83): the preset code, not the builder page or the generated CSS.
     ../packages/themes/theme.ts

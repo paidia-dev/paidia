@@ -2,7 +2,15 @@
  * packages/core/tokens.ts; do not edit. Sets --pgt-* (never --pg-*): a page's own
  * --pg-* tokens win. See docs/styling.md. */
 @layer paidia.themes {
-  :where(paidia-playground, paidia-output, paidia-items, .pg, .pg-code, .pg-static, .pg-theme-contrast) {
+  :where(
+    paidia-playground,
+    paidia-output,
+    paidia-items,
+    .pg,
+    .pg-code,
+    .pg-static,
+    .pg-theme-contrast
+  ) {
     --pgt-red: light-dark(#8c0000, #ff9d94);
     --pgt-orange: light-dark(#7a3300, #ffb36b);
     --pgt-yellow: light-dark(#5c4400, #ffe066);
@@ -15,8 +23,14 @@
     --pgt-surface: light-dark(#f0f0f0, #0f0f0f);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
     --pgt-muted: color-mix(in oklab, currentColor 70%, transparent);
-    --pgt-gutter: light-dark(color-mix(in oklab, currentColor 68%, transparent), color-mix(in oklab, currentColor 66%, transparent));
-    --pgt-token-comment: light-dark(color-mix(in oklab, currentColor 68%, transparent), color-mix(in oklab, currentColor 66%, transparent));
+    --pgt-gutter: light-dark(
+      color-mix(in oklab, currentColor 68%, transparent),
+      color-mix(in oklab, currentColor 66%, transparent)
+    );
+    --pgt-token-comment: light-dark(
+      color-mix(in oklab, currentColor 68%, transparent),
+      color-mix(in oklab, currentColor 66%, transparent)
+    );
     --pgt-ansi-0: light-dark(#1f1f1f, #e0e0e0);
     --pgt-ansi-7: light-dark(#4c4c4c, #a8a8a8);
     --pgt-ansi-8: light-dark(#474747, #b8b8b8);
@@ -28,6 +42,7 @@
     --pgt-ansi-14: light-dark(#004247, #97f5ff);
     --pgt-ansi-15: light-dark(#333333, #cccccc);
     --pgt-radius: 0;
-    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono:
+      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }
