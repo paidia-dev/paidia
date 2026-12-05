@@ -5,8 +5,8 @@ language package's workers when the reader's browser cannot. The wire is `docs/p
 §8; this is the machine's side. The language packages come from anywhere: a flake of their
 own, a directory built by `paidia engines`. Nothing here names a language.
 
-**Not built yet: the page's side** (D71, S2), which connects a playground on a page to a
-remote. Today a remote serves the conformance kit (`paidia check <dir> --remote <url>`).
+The page's side, which connects a playground to a remote the site names, is in
+`docs/sandbox.md` (the reader's consent) and below (what a page may ask for).
 
 ## What you are taking on
 
@@ -82,8 +82,8 @@ cannot live with (`modules/_remote/service.nix` lists it); do not add it, and ex
 `checks.remote-vm` to fail when you do. `nginx.virtualHost` adds the proxy location below.
 
 Options: `listen` (default `127.0.0.1:8081`), `trustedProxies` (CIDRs whose `X-Forwarded-For`
-is believed; loopback by default), `limits` (below), `extraInstances` (more instances of the
-service on other addresses).
+is believed; loopback by default), `limits` (below), `maintenance` (start refusing new
+sessions), `extraInstances` (more instances of the service on other addresses).
 
 ## Without NixOS
 
@@ -160,12 +160,52 @@ and the page is told which: close code 4507 with the word `memory`, `cpu`, `proc
 | wall clock | 30 min | 2 h | per session |
 | idle | 10 min | 1 h | no frame either way |
 
+### What a page may ask for
+
+A page (wire `paidia-remote.2`) may lower a jail's memory, CPU seconds, wall clock and idle
+time, never raise one, and never below the operator's floor. Each limit is
+`max(floor, min(page, engine, cap))`: the page's request, what the engine asks for (else the
+default), the cap above, the floor below. `limits.floors` is the least a jail gets, whatever
+anyone asks:
+
+```nix
+services.paidia-remote.limits = {
+  caps.memoryMiB = 2048;
+  floors = { memoryMiB = 64; cpuSeconds = 2; wallSeconds = 10; };
+};
+```
+
+A floor above its cap fails the start, naming it. The welcome tells the page what applies
+(`memoryMiB`, `cpuSeconds`, `sessionMs`, `idleMs`). A page on wire `.1` asks for nothing and
+gets what the engine does.
+
 Admission is one decision per hello: `jails` at once (default the lesser of twice the CPU
 count and the memory over 512 MiB, and never more than `MemoryMax` allows), `perClient` 8 and
 `perMinute` 30 per address, a queue of 16 that waits at most 20 s (the page is told its place),
 and sockets before their hello capped per address and in all. Set any of them in `limits`
 (NixOS) or `--limits-file`: the fields of `RemoteLimits` in `packages/remote/server.ts`, with
 `defaults` and `caps` as partial objects.
+
+## Maintenance
+
+To take a remote out of service without cutting readers off, turn maintenance on: new
+sessions are refused with close 4503 `maintenance; retry=30` (`maintenanceRetrySeconds` in
+`limits`) and `GET /info` says `"maintenance": true`, while the sessions that run finish. The
+page tells its reader and, where the package has a browser variant, uses it.
+
+- At run time, `paidia remote drain` (on), `resume` (off) and `status` talk to the **control
+  socket**, a Unix socket in the service's runtime directory (`/run/paidia-remote/control.sock`
+  under the module; `--socket <path>` or `PAIDIA_REMOTE_SOCKET` names another). It is made with
+  mode 0600 in a directory only the service's user may enter, so only that user (and root) can
+  use it. It answers one line of JSON per request, `{"command":"status"|"drain"|"resume"}`;
+  nothing else is reachable through it.
+- At start, `maintenance = true` in the module (a restart), or `--maintenance`.
+- The socket's path is `--control <socket>` of `paidia-remote` and of `paidia serve --engines`;
+  without it there is no control socket.
+
+Draining a machine for a deploy is `paidia remote drain`, waiting until `status` shows no
+sessions, then stopping the service. Stopping does what the unit's `TimeoutStopSec` allows:
+SIGTERM turns maintenance on, waits a few seconds and closes the sessions left with 4512.
 
 ## What a jail cannot do, and what tests it
 
@@ -179,7 +219,9 @@ file descriptors, the cgroup files; seeing another process; writing outside `/wo
 abstract Unix socket, or to DNS; seeing a network interface; and 23 system
 calls the filter refuses. It also ends each limit (memory, a fork bomb, output, busy), checks
 that two sessions share nothing, that the queue admits in order, that nothing outlives a
-session, and that killing the supervisor leaves no process and no cgroup. A second instance
+session, and that killing the supervisor leaves no process and no cgroup. It also checks that a
+page lowers its limits and cannot raise them or go below the floor, and that a drain refuses a
+new session (4503) while `resume` takes sessions again. A second instance
 with a filter that allows sockets shows that the empty namespace and `IPAddressDeny=` hold
 without it.
 
@@ -191,8 +233,8 @@ package's own checks decide that it runs hosted (`paidia check <dir> --engines`)
 - **Logs** are one line per session: package, build, worker, time, CPU, peak memory, bytes each way,
   how it ended and what the process wrote to stderr (the engine's, up to 4 KiB). Never an
   address, a ticket, a session id or a message. `GET /info` says what the remote serves.
-- **Updates.** `systemctl stop` drains: no new sessions, then 4512 to the rest after a few
-  seconds. A new build of an engine is a new directory; list both while pages that name the old
+- **Updates.** `paidia remote drain` first (above); `systemctl stop` then drains: no new
+  sessions, then 4512 to the rest after a few seconds. A new build of an engine is a new directory; list both while pages that name the old
   build exist.
 - **The ticket secret** signs what the site's backend hands a page. Rotate it by changing the
   file and restarting; a ticket's `aud` is `publicUrl`, so one remote's tickets do not open another.

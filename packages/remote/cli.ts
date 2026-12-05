@@ -18,6 +18,9 @@
  *   --trusted-proxy <cidr>…   whose `X-Forwarded-For` is believed
  *   --public-url <url>   where readers reach it (a ticket's audience)
  *   --limits-file <file>   `RemoteLimits` as JSON (docs/remote.md)
+ *   --control <socket>   the control socket (mode 0600) `paidia remote
+ *                          status|drain|resume` talks to
+ *   --maintenance   start refusing new sessions (4503 `maintenance`)
  */
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
@@ -25,7 +28,7 @@ import { listen } from "./listen.ts";
 import { readLimits, sandboxFromFlags } from "./sandboxes.ts";
 
 const USAGE =
-  "usage: cli.ts <engines-dir>… --sandbox bubblewrap|unsafe-process [--seccomp <file>] [--bwrap <path>] [--cgroup <dir>] [--origin <origin>]… [--listen <host:port>] [--secret-file <file>] [--tickets required|optional] [--trusted-proxy <cidr>]… [--public-url <url>] [--limits-file <file>]";
+  "usage: cli.ts <engines-dir>… --sandbox bubblewrap|unsafe-process [--seccomp <file>] [--bwrap <path>] [--cgroup <dir>] [--origin <origin>]… [--listen <host:port>] [--secret-file <file>] [--tickets required|optional] [--trusted-proxy <cidr>]… [--public-url <url>] [--limits-file <file>] [--control <socket>] [--maintenance]";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -42,6 +45,8 @@ const { positionals, values } = parseArgs({
     "trusted-proxy": { type: "string", multiple: true },
     "public-url": { type: "string" },
     "limits-file": { type: "string" },
+    control: { type: "string" },
+    maintenance: { type: "boolean" },
   },
 });
 const sandboxName = values.sandbox ?? (values["unsafe-process"] ? "unsafe-process" : undefined);
@@ -74,6 +79,8 @@ try {
     ...(secret ? { token: { secret, required: values.tickets !== "optional" } } : {}),
     ...(values["public-url"] ? { publicUrl: values["public-url"] } : {}),
     ...(values["trusted-proxy"] ? { trustedProxies: values["trusted-proxy"] } : {}),
+    ...(values.control ? { control: values.control } : {}),
+    ...(values.maintenance ? { maintenance: true } : {}),
     ...(values["limits-file"] ? { limits: await readLimits(values["limits-file"]) } : {}),
     log: (event) => console.error(JSON.stringify(event)),
   });

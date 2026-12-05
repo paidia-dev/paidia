@@ -15,6 +15,8 @@
  *       a probe that ends the session: the close
  *   client.ts sessions <url> <package> <build> --token <word>
  *       session a plants a file in its jail and stays; b, a second session, looks for it
+ *   client.ts limits  <url> <package> <build> <worker> --limits <json>
+ *       hello with the page's limits (wire .2): the welcome's limits, or the close
  *   client.ts queue   <url> <package> <build> --jails <n>
  *       n sessions hold their jails; one more is told its place, then admitted
  *       when one leaves
@@ -24,7 +26,7 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import WebSocket from "ws";
-import { REMOTE_SUBPROTOCOL, signRemoteToken } from "../../protocol/index.ts";
+import { REMOTE_SUBPROTOCOLS, remoteVersion, signRemoteToken } from "../../protocol/index.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -44,6 +46,7 @@ const { positionals, values } = parseArgs({
     jails: { type: "string" },
     seconds: { type: "string" },
     worker: { type: "string" },
+    limits: { type: "string" },
   },
 });
 const [command, url = "", pkg = "", build = ""] = positionals;
@@ -62,6 +65,7 @@ interface Frame {
   id?: number;
   session?: string;
   queued?: number;
+  limits?: Record<string, number>;
   result?: { escaped?: boolean; detail?: string };
 }
 
@@ -80,7 +84,7 @@ class Session {
   #id = 0;
 
   constructor(origin?: string) {
-    this.ws = new WebSocket(url, [REMOTE_SUBPROTOCOL], origin ? { origin } : {});
+    this.ws = new WebSocket(url, [...REMOTE_SUBPROTOCOLS], origin ? { origin } : {});
     this.closed = new Promise((resolve) => {
       this.ws.on("close", (code, reason) => resolve({ code, reason: reason.toString() }));
       this.ws.on("error", () => resolve({ code: -1, reason: "handshake failed" }));
@@ -94,13 +98,22 @@ class Session {
     });
   }
 
-  async hello(worker: string, token?: string): Promise<void> {
+  async hello(worker: string, token?: string, limits?: object): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       this.ws.once("open", resolve);
       this.ws.once("error", reject);
     });
+    // The version the handshake settled (the remote picks the newest it knows).
+    const version = remoteVersion(this.ws.protocol) ?? 1;
     this.ws.send(
-      JSON.stringify({ paidia: 1, package: pkg, build, worker, ...(token ? { token } : {}) }),
+      JSON.stringify({
+        paidia: version,
+        package: pkg,
+        build,
+        worker,
+        ...(token ? { token } : {}),
+        ...(limits ? { limits } : {}),
+      }),
     );
   }
 
@@ -185,6 +198,19 @@ switch (command) {
     session.close();
     out({ ok: !isClose(answer) && answer.result !== undefined, answer });
     process.exit(isClose(answer) || answer.result === undefined ? 1 : 0);
+    break;
+  }
+  case "limits": {
+    const session = new Session(values.origin);
+    await session.hello(
+      positionals[4] ?? "server",
+      await ticket(),
+      JSON.parse(values.limits ?? "{}") as object,
+    );
+    const welcome = await session.welcome();
+    if (isClose(welcome)) out({ closed: welcome });
+    else out({ limits: welcome.limits });
+    session.close();
     break;
   }
   case "origin": {

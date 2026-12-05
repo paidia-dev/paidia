@@ -22,6 +22,10 @@
 # `IPAddressAllow=` the proxy's address only, which covers the supervisor and
 # the jails' cgroups, a second line behind the jail's empty network namespace.
 #
+# The control socket (`paidia remote status | drain | resume`) is a Unix socket
+# in the unit's runtime directory, /run/<unit name>/control.sock, mode 0600 in a
+# 0700 directory the service's user owns (D93).
+#
 # `Delegate=yes` with `DelegateSubgroup=supervisor` gives the supervisor the
 # unit's cgroup to divide: it lives in the leaf `supervisor`, and each jail gets
 # a cgroup beside it (cgroup v2 allows a cgroup that holds processes no
@@ -37,7 +41,7 @@ let
   cfg = config.services.paidia-remote;
   inherit (lib) mkOption types;
   limitsFile = pkgs.writeText "paidia-remote-limits.json" (builtins.toJSON cfg.limits);
-  unit = extraArgs: {
+  unit = name: extraArgs: {
     description = "Paidia remote: engines in jails";
     wantedBy = [ "multi-user.target" ];
     after = [ "network.target" ];
@@ -71,6 +75,11 @@ let
           "--secret-file"
           "%d/ticket-secret"
         ]
+        ++ [
+          "--control"
+          "/run/${name}/control.sock"
+        ]
+        ++ lib.optional cfg.maintenance "--maintenance"
         ++ extraArgs
       );
       LoadCredential = lib.optional (cfg.tokenSecretFile != null) "ticket-secret:${cfg.tokenSecretFile}";
@@ -79,6 +88,9 @@ let
       TimeoutStopSec = 30;
 
       DynamicUser = true;
+      # The control socket's directory: the service's user owns it, nobody else enters.
+      RuntimeDirectory = name;
+      RuntimeDirectoryMode = "0700";
       Delegate = "memory pids cpu";
       DelegateSubgroup = "supervisor";
       MemoryMax = cfg.memoryMax;
@@ -182,9 +194,25 @@ in
       default = { };
       example = {
         defaults.memoryMiB = 1024;
+        caps.memoryMiB = 2048;
+        floors.memoryMiB = 64;
         perClient = 4;
       };
-      description = "`RemoteLimits` as JSON (docs/remote.md); fields not given keep their defaults.";
+      description = ''
+        `RemoteLimits` as JSON (docs/remote.md); fields not given keep their defaults.
+        `caps` is the most a jail may get, `floors` the least (a page may lower its limits
+        down to them, never below; a floor above its cap fails the start).
+      '';
+    };
+
+    maintenance = mkOption {
+      type = types.bool;
+      default = false;
+      description = ''
+        Start refusing new sessions (4503 `maintenance`); sessions that run finish. Setting
+        it takes a restart; `paidia remote drain` and `resume` switch it at run time through
+        the control socket, /run/paidia-remote/control.sock.
+      '';
     };
 
     memoryMax = mkOption {
@@ -270,12 +298,12 @@ in
     ];
 
     systemd.services = {
-      paidia-remote = unit [ ];
+      paidia-remote = unit "paidia-remote" [ ];
     }
     // lib.mapAttrs' (
       name: instance:
       lib.nameValuePair "paidia-remote-${name}" (
-        unit (
+        unit "paidia-remote-${name}" (
           [
             "--listen"
             instance.listen

@@ -7,6 +7,7 @@ CLIENT = "remote-vm-client"
 SECRET = "--secret-file /etc/paidia-ticket-secret"
 UNIT_CGROUP = "/sys/fs/cgroup/system.slice/paidia-remote.service"
 PLAYGROUNDS = "@kit@"
+CONTROL = "/run/paidia-remote/control.sock"
 
 
 def results(machine, command, timeout=900):
@@ -30,6 +31,7 @@ server.wait_for_unit("paidia-remote.service")
 server.wait_for_unit("paidia-remote-nofilter.service")
 server.wait_for_open_port(8081)
 server.wait_for_open_port(8082)
+server.wait_for_file(CONTROL)
 server.wait_for_unit("nginx.service")
 client.wait_for_unit("multi-user.target")
 
@@ -150,5 +152,35 @@ with subtest("a crashed supervisor leaves nothing"):
     server.wait_for_open_port(8081)
     nothing_left("after the supervisor was killed")
     # And it starts a jail again.
+    again = results(client, f"{CLIENT} smoke {URL} echo {builds['echo']} server {SECRET}")
+    assert again[0]["ok"], again
+
+with subtest("a page lowers its limits (wire .2), never raises them, and never goes below the floor"):
+    def applied(limits):
+        out = results(client, f"{CLIENT} limits {URL} echo {builds['echo']} server {SECRET} --limits '{json.dumps(limits)}'")
+        assert "closed" not in out[0], out
+        return out[0]["limits"]
+
+    # The unit gives a jail 1024 MiB by default, caps at 4096 and floors at 64 (modules/dev/remote-vm.nix).
+    assert applied({})["memoryMiB"] == 1024
+    lowered = applied({"memoryMiB": 128, "wallSeconds": 20})
+    assert lowered["memoryMiB"] == 128 and lowered["sessionMs"] == 20000, lowered
+    assert applied({"memoryMiB": 8192})["memoryMiB"] == 1024, "a page raised a limit"
+    assert applied({"memoryMiB": 16})["memoryMiB"] == 64, "a page went below the floor"
+
+with subtest("maintenance: a drain refuses new sessions (4503) and a resume takes them again"):
+    status = server.succeed(f"{PLAYGROUNDS} remote status --socket {CONTROL}")
+    assert "serving" in status, status
+    assert json.loads(client.succeed("curl -sf http://server/remote/info")).get("maintenance") is None
+    server.succeed(f"{PLAYGROUNDS} remote drain --socket {CONTROL}")
+    assert "maintenance" in server.succeed(f"{PLAYGROUNDS} remote status --socket {CONTROL}")
+    client.wait_until_succeeds("curl -sf http://server/remote/info | grep -q '\"maintenance\":true'")
+    refused = results(client, f"{CLIENT} origin {URL} echo {builds['echo']} server {SECRET}")
+    assert refused[0]["closed"] == {"code": 4503, "reason": "maintenance; retry=30"}, refused
+    # The socket is the service user's alone.
+    mode = server.succeed(f"stat -c %a {CONTROL}").strip()
+    assert mode == "600", mode
+    server.succeed(f"{PLAYGROUNDS} remote resume --socket {CONTROL}")
+    server.wait_until_succeeds(f"{PLAYGROUNDS} remote status --socket {CONTROL} | grep -q serving")
     again = results(client, f"{CLIENT} smoke {URL} echo {builds['echo']} server {SECRET}")
     assert again[0]["ok"], again

@@ -13,6 +13,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { signRemoteToken } from "../protocol/index.ts";
 import { isLoopbackHost } from "./address.ts";
+import { type Control, listenControl } from "./control.ts";
 import { type Remote, type RemoteOptions, serveEngines } from "./server.ts";
 
 export interface ListenOptions extends Omit<RemoteOptions, "audience"> {
@@ -25,6 +26,11 @@ export interface ListenOptions extends Omit<RemoteOptions, "audience"> {
   host?: string;
   /** The port (default 0: one the system picks). */
   port?: number;
+  /**
+   * The path of the control socket (`paidia remote status | drain | resume`,
+   * ./control.ts): a Unix socket made with mode 0600. Default: none.
+   */
+  control?: string;
   /** Answers every HTTP request that is not the remote's own (default: 404). */
   fallback?: (request: IncomingMessage, response: ServerResponse) => void;
 }
@@ -42,7 +48,7 @@ export interface Listening {
 
 export async function listen(options: ListenOptions): Promise<Listening> {
   const host = options.host ?? "127.0.0.1";
-  const { sandbox, fallback, publicUrl, ...remoteOptions } = options;
+  const { sandbox, fallback, publicUrl, control: controlPath, ...remoteOptions } = options;
   if (sandbox.unsafe && !isLoopbackHost(host))
     throw new Error(
       `the ${sandbox.name} sandbox listens on loopback only, not on ${host}: it contains nothing`,
@@ -67,6 +73,14 @@ export async function listen(options: ListenOptions): Promise<Listening> {
       audience: publicUrl ?? url,
     });
   } catch (error) {
+    server.close();
+    throw error;
+  }
+  let controlSocket: Control | undefined;
+  try {
+    if (controlPath !== undefined) controlSocket = await listenControl(controlPath, remote);
+  } catch (error) {
+    await remote.close();
     server.close();
     throw error;
   }
@@ -103,6 +117,7 @@ export async function listen(options: ListenOptions): Promise<Listening> {
       });
     },
     close: async () => {
+      await controlSocket?.close();
       await remote.close();
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));

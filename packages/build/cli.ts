@@ -59,7 +59,8 @@
  *                     [--precompressed] [--engines <dir>… [--origin <origin>…]
  *                     [--listen <host:port>] --sandbox bubblewrap|unsafe-process [--seccomp <file>]
  *                     [--bwrap <path>] [--cgroup <dir>] [--trusted-proxy <cidr>…]
- *                     [--public-url <url>] [--limits-file <file>] [--secret-file <file>]]
+ *                     [--public-url <url>] [--limits-file <file>] [--secret-file <file>]
+ *                     [--control <socket>] [--maintenance]]
  *       Serves a playgrounds directory with its headers (packages/serve).
  *       `--engines` also runs the engine server of packages/remote, over
  *       directories of engines (`paidia engines`), on the same port: the
@@ -71,7 +72,14 @@
  *       and the ticket secret is made at start and printed once as
  *       `secret <hex>`. `--secret-file` reads a secret (hex) and makes tickets
  *       required.
+ *       `--control` makes the control socket (mode 0600) that `paidia remote` talks
+ *       to; `--maintenance` starts the remote refusing new sessions.
  *       packages/remote is AGPL-3.0-or-later and not in the npm package.
+ *   paidia remote status|drain|resume [--socket <path>]
+ *       Asks a running remote, over its control socket, whether it takes new
+ *       sessions, or turns maintenance on (`drain`: new sessions are refused with
+ *       4503, the ones that run finish) or off (`resume`). The socket is `--socket`,
+ *       else `$PAIDIA_REMOTE_SOCKET`, else /run/paidia-remote/control.sock (D93).
  *   paidia theme [<preset>] [--set <token>=<value>…] [--values <file.json>] [--name <name>] [--out <file>]
  *       The CSS of a theme: a preset (default `native`; `--list` names them) with
  *       tokens set from `--set` or a JSON object of token names to values
@@ -113,6 +121,13 @@ import { validateNetwork } from "../frame/policy.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 import { customValues, PRESETS, scopedCss, themeCss } from "../themes/theme.ts";
 import { writeEngine } from "./engines.ts";
+import {
+  DEFAULT_CONTROL_SOCKET,
+  describeStatus,
+  REMOTE_COMMANDS,
+  type RemoteCommand,
+  remoteControl,
+} from "./remote-control.ts";
 import { precomputeSite } from "./precompute.ts";
 import { assembleSite, networkFrames } from "./site.ts";
 import { verifySite } from "./verify.ts";
@@ -135,7 +150,9 @@ const USAGE = `usage: paidia <command> …
   verify <site-dir> --base <base> [--host cloudflare|netlify|nginx|caddy|none] [--frame-ancestors <sources>] [--x-frame-options keep|detach]
   serve [<dir>] [--base <base>] [--port <n>] [--html-handling none|cloudflare] [--precompressed]
         [--engines <dir>… [--origin <origin>…] [--listen <host:port>] --sandbox bubblewrap|unsafe-process
-         [--seccomp <file>] [--bwrap <path>] [--cgroup <dir>] [--trusted-proxy <cidr>…] [--public-url <url>] [--limits-file <file>] [--secret-file <file>]]
+         [--seccomp <file>] [--bwrap <path>] [--cgroup <dir>] [--trusted-proxy <cidr>…] [--public-url <url>] [--limits-file <file>] [--secret-file <file>]
+         [--control <socket>] [--maintenance]]
+  remote status|drain|resume [--socket <path>]
   theme [<preset>] [--list] [--set <token>=<value>…] [--values <file.json>] [--name <name>] [--out <file>]
   compose <package-dir> (--code <file> [--setup <file>] [--prelude <file>] | --exercise <dir> [--part template|solution]) [--json]
 
@@ -169,6 +186,8 @@ interface RemoteModule {
     trustedProxies?: string[];
     publicUrl?: string;
     limits?: unknown;
+    control?: string;
+    maintenance?: boolean;
     fallback?: (request: IncomingMessage, response: ServerResponse) => void;
     log(event: unknown): void;
   }): Promise<Listening>;
@@ -537,6 +556,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             "limits-file": { type: "string" },
             "public-url": { type: "string" },
             "secret-file": { type: "string" },
+            control: { type: "string" },
+            maintenance: { type: "boolean" },
           },
         });
         const [dir] = positionals;
@@ -566,6 +587,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             "limits-file",
             "public-url",
             "secret-file",
+            "control",
+            "maintenance",
           ] as const)
             if (values[flag] !== undefined) return usage(`--${flag} needs --engines`);
           const server = createServer((request, response) => handler?.(request, response));
@@ -611,6 +634,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           ...(values["limits-file"]
             ? { limits: await remote.readLimits(values["limits-file"]) }
             : {}),
+          ...(values.control ? { control: values.control } : {}),
+          ...(values.maintenance ? { maintenance: true } : {}),
           ...(handler ? { fallback: handler } : {}),
           log: (event) => console.error(JSON.stringify(event)),
         });
@@ -627,6 +652,20 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         };
         process.on("SIGTERM", stop);
         process.on("SIGINT", stop);
+        return 0;
+      }
+      case "remote": {
+        const { positionals, values } = parseArgs({
+          args: rest,
+          allowPositionals: true,
+          options: { socket: { type: "string" } },
+        });
+        const [what, ...more] = positionals;
+        if (!REMOTE_COMMANDS.includes(what as RemoteCommand) || more.length > 0)
+          return usage("remote takes status, drain or resume");
+        const socket =
+          values.socket ?? process.env["PAIDIA_REMOTE_SOCKET"] ?? DEFAULT_CONTROL_SOCKET;
+        io.out(describeStatus(await remoteControl(socket, what as RemoteCommand)));
         return 0;
       }
       case "compose": {

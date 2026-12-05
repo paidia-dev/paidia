@@ -21,6 +21,8 @@ export interface EngineServer {
   ticket(options?: { subject?: string; ttlSeconds?: number }): Promise<string>;
   /** Sessions open now. */
   sessions(): number;
+  /** Maintenance on or off (D93). */
+  setMaintenance(on: boolean): void;
   close(): Promise<void>;
 }
 
@@ -39,6 +41,7 @@ export async function startEngineServer(options: EngineServerOptions): Promise<E
     secret,
     ticket: listening.ticket,
     sessions: () => listening.remote.sessions(),
+    setMaintenance: (on) => listening.remote.setMaintenance(on),
     close: listening.close,
   };
 }

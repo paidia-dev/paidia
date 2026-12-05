@@ -722,3 +722,163 @@ describe("the limits the supervisor enforces from outside", () => {
     expect(closed).toEqual({ code: 4507, reason: "output" });
   }, 20_000);
 });
+
+describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
+  const hello2 = async (remote: { ticket(): Promise<string> }, over: object = {}) =>
+    JSON.stringify({
+      paidia: 2,
+      package: "native",
+      build: nativeBuild,
+      worker: "silent",
+      token: await remote.ticket(),
+      ...over,
+    });
+
+  /** A remote that records the limits each jail was started with. */
+  async function recording(options: { limits?: object }) {
+    const base = unsafeProcess();
+    const seen: Record<string, number>[] = [];
+    const remote = await listen({
+      engines: [engines],
+      origins: [],
+      sandbox: {
+        ...base,
+        spawn: async (spec, jailLimits) => {
+          seen.push({ ...jailLimits });
+          return base.spawn(spec, jailLimits);
+        },
+      },
+      ...options,
+    });
+    return { remote, seen };
+  }
+
+  const welcomeOf = async (client: Client) =>
+    JSON.parse(await client.frame(0)) as {
+      paidia: number;
+      limits: Record<string, number>;
+    };
+
+  it("picks .2 when offered both, .1 when only that is offered", async () => {
+    const both = new Client(server.url, { protocols: ["paidia-remote.2", "paidia-remote.1"] });
+    await both.opened();
+    expect(both.ws.protocol).toBe("paidia-remote.2");
+    both.ws.close();
+    await both.closed;
+    const old = new Client(server.url, { protocols: ["paidia-remote.1"] });
+    await old.opened();
+    expect(old.ws.protocol).toBe("paidia-remote.1");
+    old.ws.close();
+    await old.closed;
+  });
+
+  it("refuses a hello whose version is not the handshake's, and limits in a version 1 hello", async () => {
+    const one = new Client(server.url, { protocols: ["paidia-remote.1"] });
+    await one.opened();
+    one.send(await hello2(server, { paidia: 2 }));
+    expect(await one.closed).toEqual({ code: 4400, reason: "bad-hello" });
+    const limited = new Client(server.url, { protocols: ["paidia-remote.1"] });
+    await limited.opened();
+    limited.send(await hello2(server, { paidia: 1, limits: { memoryMiB: 64 } }));
+    expect(await limited.closed).toEqual({ code: 4400, reason: "bad-hello" });
+    const two = new Client(server.url, { protocols: ["paidia-remote.2"] });
+    await two.opened();
+    two.send(await hello2(server, { paidia: 1 }));
+    expect(await two.closed).toEqual({ code: 4400, reason: "bad-hello" });
+  });
+
+  it("lowers a limit at the page's request and says what applies; never raises one", async () => {
+    const { remote, seen } = await recording({
+      limits: { defaults: { memoryMiB: 256, wallSeconds: 100 }, caps: { memoryMiB: 512 } },
+    });
+    const low = new Client(remote.url, { protocols: ["paidia-remote.2"] });
+    await low.opened();
+    low.send(await hello2(remote, { limits: { memoryMiB: 64, cpuSeconds: 3, wallSeconds: 20 } }));
+    const welcome = await welcomeOf(low);
+    expect(welcome.paidia).toBe(2);
+    expect(welcome.limits).toMatchObject({ memoryMiB: 64, cpuSeconds: 3, sessionMs: 20_000 });
+    expect(seen[0]).toMatchObject({ memoryMiB: 64, cpuSeconds: 3, wallSeconds: 20 });
+    low.ws.close();
+    await low.closed;
+    // A request above the engine's value (its default here) or the cap changes nothing.
+    const high = new Client(remote.url, { protocols: ["paidia-remote.2"] });
+    await high.opened();
+    high.send(await hello2(remote, { limits: { memoryMiB: 4096, wallSeconds: 100_000 } }));
+    const raised = await welcomeOf(high);
+    expect(raised.limits).toMatchObject({ memoryMiB: 256, sessionMs: 100_000 });
+    expect(seen[1]).toMatchObject({ memoryMiB: 256, wallSeconds: 100 });
+    high.ws.close();
+    await high.closed;
+    await remote.close();
+  }, 20_000);
+
+  it("holds a limit at the operator's floor, and a version 1 welcome says nothing of limits", async () => {
+    const { remote, seen } = await recording({
+      limits: { floors: { memoryMiB: 128, wallSeconds: 30 } },
+    });
+    const low = new Client(remote.url, { protocols: ["paidia-remote.2"] });
+    await low.opened();
+    low.send(await hello2(remote, { limits: { memoryMiB: 16, wallSeconds: 1 } }));
+    const welcome = await welcomeOf(low);
+    expect(welcome.limits).toMatchObject({ memoryMiB: 128, sessionMs: 30_000 });
+    expect(seen[0]).toMatchObject({ memoryMiB: 128, wallSeconds: 30 });
+    low.ws.close();
+    await low.closed;
+    const old = new Client(remote.url, { protocols: ["paidia-remote.1"] });
+    await old.opened();
+    old.send(await hello2(remote, { paidia: 1 }));
+    const first = await welcomeOf(old);
+    expect(first.paidia).toBe(1);
+    expect(first.limits).not.toHaveProperty("memoryMiB");
+    old.ws.close();
+    await old.closed;
+    await remote.close();
+  }, 20_000);
+
+  it("fails at start when a floor is above its cap, or is no limit of a jail", async () => {
+    await expect(
+      listen({
+        engines: [engines],
+        origins: [],
+        sandbox: unsafeProcess(),
+        limits: { caps: { memoryMiB: 64 } as never, floors: { memoryMiB: 128 } },
+      }),
+    ).rejects.toThrow(/floors\.memoryMiB \(128\) is above its cap limits\.caps\.memoryMiB \(64\)/);
+    await expect(
+      listen({
+        engines: [engines],
+        origins: [],
+        sandbox: unsafeProcess(),
+        limits: { floors: { cpus: 1 } as never },
+      }),
+    ).rejects.toThrow(/floors\.cpus is not a limit/);
+  });
+
+  it("in maintenance refuses a new hello with 4503 and a retry time, and lets running sessions finish", async () => {
+    const remote = await startEngineServer({ engines: [engines] });
+    const running = new Client(remote.url, { protocols: ["paidia-remote.2"] });
+    await running.opened();
+    running.send(await hello2(remote));
+    await running.frame(0);
+    const info = async () =>
+      (await (await fetch(`${remote.url.replace("ws:", "http:")}info`)).json()) as {
+        maintenance?: boolean;
+      };
+    expect((await info()).maintenance).toBeUndefined();
+    remote.setMaintenance(true);
+    expect((await info()).maintenance).toBe(true);
+    const refused = new Client(remote.url, { protocols: ["paidia-remote.2"] });
+    expect(await refused.closed).toEqual({ code: 4503, reason: "maintenance; retry=30" });
+    // The running session still works, and a version 1 page is refused the same way.
+    expect(running.ws.readyState).toBe(running.ws.OPEN);
+    const old = new Client(remote.url, { protocols: ["paidia-remote.1"] });
+    expect((await old.closed).code).toBe(4503);
+    remote.setMaintenance(false);
+    const again = new Client(remote.url, { protocols: ["paidia-remote.2"] });
+    await again.opened();
+    again.send(await hello2(remote));
+    await again.frame(0);
+    expect(remote.sessions()).toBe(2);
+    await remote.close();
+  }, 20_000);
+});

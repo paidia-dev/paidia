@@ -16,6 +16,7 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { type RawData, type WebSocket, WebSocketServer } from "ws";
 import {
+  applyLimit,
   type CloseWord,
   CloseCodes,
   closeReason,
@@ -23,8 +24,9 @@ import {
   FrameDecoder,
   helloSchema,
   type Info,
-  REMOTE_PROTOCOL,
-  REMOTE_SUBPROTOCOL,
+  REMOTE_PROTOCOL_2,
+  REMOTE_SUBPROTOCOLS,
+  remoteVersion,
   type Welcome,
   validate,
   verifyRemoteToken,
@@ -73,6 +75,13 @@ export interface RemoteLimits extends AdmissionLimits {
   caps: JailLimits;
   /** What a jail gets when its engine asks for nothing. */
   defaults: JailLimits;
+  /**
+   * The least a jail gets, whatever the page or the engine asks (D93): a floor
+   * keeps a page from starving the engine it runs. Each is at most its cap.
+   */
+  floors: Partial<JailLimits>;
+  /** What a refusal in maintenance tells the page to wait, in seconds. */
+  maintenanceRetrySeconds: number;
 }
 
 const MiB = 1024 * 1024;
@@ -113,7 +122,26 @@ export function defaultLimits(cpus: number, memoryBytes: number): RemoteLimits {
       busyMs: 600_000,
     },
     defaults,
+    floors: {},
+    maintenanceRetrySeconds: 30,
   };
+}
+
+/**
+ * Fails, naming the limit, when a floor is above its cap or is not a number of 0 or
+ * more: a configuration that could never be met.
+ */
+export function checkFloors(limits: Pick<RemoteLimits, "caps" | "floors">): void {
+  for (const [key, floor] of Object.entries(limits.floors) as [keyof JailLimits, number][]) {
+    if (!(key in limits.caps)) throw new Error(`limits.floors.${key} is not a limit of a jail`);
+    if (!Number.isFinite(floor) || floor < 0)
+      throw new Error(`limits.floors.${key} is ${floor}: a floor is a number, 0 or more`);
+    const cap = limits.caps[key];
+    if (floor > cap)
+      throw new Error(
+        `limits.floors.${key} (${floor}) is above its cap limits.caps.${key} (${cap})`,
+      );
+  }
 }
 
 /** One line per session: never an address, a ticket, a session id or a message's content. */
@@ -150,6 +178,8 @@ export interface RemoteOptions {
   source?: string | false;
   /** The path the remote answers on (default `/`). */
   path?: string;
+  /** Start in maintenance: new hellos are refused with 4503 `maintenance` (D93). */
+  maintenance?: boolean;
   log?: (event: LogEvent) => void;
 }
 
@@ -160,7 +190,17 @@ export interface Remote {
   handle(request: Request): Promise<Response | undefined>;
   /** Sessions open now. */
   sessions(): number;
-  /** Stops taking sessions, waits up to `graceMs` for the rest, then ends them with 4512. */
+  /** Whether new sessions are refused (maintenance, D93). */
+  maintenance(): boolean;
+  /**
+   * Turns maintenance on or off at run time: while on, a new connection is closed
+   * 4503 `maintenance; retry=<s>` and `GET info` says so; running sessions finish.
+   */
+  setMaintenance(on: boolean): void;
+  /**
+   * Maintenance on, then waits up to `graceMs` for the sessions to end and closes the
+   * rest with 4512: the end of a deploy or a shutdown. It stays in maintenance.
+   */
   drain(graceMs?: number): Promise<void>;
   /** Ends every session at once and stops. */
   close(): Promise<void>;
@@ -200,7 +240,9 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
     // What an engine asks for and what it may ask for merge field by field.
     caps: { ...base.caps, ...options.limits?.caps },
     defaults: { ...base.defaults, ...options.limits?.defaults },
+    floors: { ...base.floors, ...options.limits?.floors },
   };
+  checkFloors(limits);
   // Jails are admitted so that their default memory fits the service's.
   if (options.limits?.jails === undefined)
     limits.jails = Math.max(
@@ -219,11 +261,11 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
     noServer: true,
     maxPayload: limits.up,
     perMessageDeflate: false,
-    handleProtocols: (protocols) =>
-      protocols.has(REMOTE_SUBPROTOCOL) ? REMOTE_SUBPROTOCOL : false,
+    // The newest version both sides know.
+    handleProtocols: (protocols) => REMOTE_SUBPROTOCOLS.find((p) => protocols.has(p)) ?? false,
   });
   const open = new Set<Session>();
-  let draining = false;
+  let maintenance = options.maintenance === true;
 
   const audience = () =>
     typeof options.audience === "function" ? options.audience() : (options.audience as string);
@@ -231,6 +273,8 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
   /** One connection, from its handshake to its close. */
   class Session {
     readonly ws: WebSocket;
+    /** The wire's version the handshake settled (D93). */
+    readonly version: 1 | 2;
     readonly started = Date.now();
     #state: "hello" | "queued" | "starting" | "open" | "closed" = "hello";
     #jail: Jail | undefined;
@@ -256,6 +300,7 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
 
     constructor(ws: WebSocket, request: IncomingMessage) {
       this.ws = ws;
+      this.version = remoteVersion(ws.protocol) ?? 1;
       open.add(this);
       ws.on("close", (code, reason) => this.#onClose(code, reason.toString("utf8")));
       ws.on("error", () => {});
@@ -264,8 +309,8 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
         this.#missed = 0;
       });
 
-      if (draining) {
-        this.#close(CloseCodes.draining, "draining", 30);
+      if (maintenance) {
+        this.#close(CloseCodes.full, "maintenance", limits.maintenanceRetrySeconds);
         return;
       }
       const peer = request.socket.remoteAddress ?? "unknown";
@@ -353,6 +398,9 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
         return this.#close(CloseCodes.badHello, "bad-hello");
       }
       const { token: ticket, package: id, build, worker } = hello.value;
+      // The hello speaks the version the handshake settled; lowered limits are version 2's.
+      if (hello.value.paidia !== this.version || (this.version === 1 && hello.value.limits))
+        return this.#close(CloseCodes.badHello, "bad-hello");
       let subject: string | undefined;
       if (token && (ticket !== undefined || token.required)) {
         if (ticket === undefined) return this.#close(CloseCodes.badTicket, "ticket");
@@ -379,7 +427,7 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
       if (entry.place() > 0) {
         this.#state = "queued";
         const tell = (place: number) => {
-          if (place > 0) this.#send(JSON.stringify({ paidia: REMOTE_PROTOCOL, queued: place }));
+          if (place > 0) this.#send(JSON.stringify({ paidia: this.version, queued: place }));
         };
         tell(entry.place());
         entry.onPlace(tell);
@@ -394,9 +442,17 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
       if (this.#isClosed()) return;
       this.#state = "starting";
 
+      // Each limit is `max(floor, min(page, engine, cap))`; the engine's value is what it
+      // asked for, or the default (D93).
       const asked = spec.limits ?? {};
+      const page: Partial<JailLimits> = hello.value.limits ?? {};
       const ask = <K extends keyof JailLimits>(key: K, requested: number | undefined) =>
-        requested === undefined ? limits.defaults[key] : Math.min(requested, limits.caps[key]);
+        applyLimit({
+          floor: limits.floors[key],
+          page: page[key],
+          engine: requested ?? limits.defaults[key],
+          cap: limits.caps[key],
+        });
       const jailLimits: JailLimits = {
         memoryMiB: ask("memoryMiB", asked.memoryMiB),
         cpuSeconds: ask("cpuSeconds", asked.cpuSeconds),
@@ -423,7 +479,7 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
       this.#attach(jail);
       this.#watch(jail, jailLimits);
       const welcome: Welcome = {
-        paidia: REMOTE_PROTOCOL,
+        paidia: this.version,
         session: randomBytes(16).toString("hex"),
         resumed: false,
         received: 0,
@@ -433,6 +489,10 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
           idleMs: Math.min(limits.idleMs, jailLimits.idleSeconds * 1000),
           sessionMs: Math.min(limits.sessionMs, jailLimits.wallSeconds * 1000),
           resumeMs: 0,
+          // What applies to the jail: version 2 says it.
+          ...(this.version >= REMOTE_PROTOCOL_2
+            ? { memoryMiB: jailLimits.memoryMiB, cpuSeconds: jailLimits.cpuSeconds }
+            : {}),
         },
         features: [],
         ...(source === undefined ? {} : { source }),
@@ -606,7 +666,7 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
       const offered = (headerOf(request, "sec-websocket-protocol") ?? "")
         .split(",")
         .map((p) => p.trim());
-      if (!offered.includes(REMOTE_SUBPROTOCOL)) {
+      if (!REMOTE_SUBPROTOCOLS.some((p) => offered.includes(p))) {
         abort(socket, "400 Bad Request");
         return true;
       }
@@ -624,16 +684,21 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
       const url = new URL(request.url);
       if (request.method !== "GET" || url.pathname !== `${path}info`) return undefined;
       const info: Info = {
-        "paidia-remote": REMOTE_PROTOCOL,
+        "paidia-remote": 1,
         version: VERSION,
         engines: [...engines.values()].map((e) => ({ id: e.id, build: e.build })),
         ...(source === undefined ? {} : { source }),
+        ...(maintenance ? { maintenance: true } : {}),
       };
       return Response.json(info, { headers: { "Cache-Control": "no-store" } });
     },
     sessions: () => open.size,
+    maintenance: () => maintenance,
+    setMaintenance(on) {
+      maintenance = on;
+    },
     async drain(graceMs = 30_000) {
-      draining = true;
+      maintenance = true;
       const deadline = Date.now() + graceMs;
       while (open.size > 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
       const rest = [...open];
@@ -641,7 +706,7 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
       await Promise.all(rest.map((s) => s.finished()));
     },
     async close() {
-      draining = true;
+      maintenance = true;
       const rest = [...open];
       for (const s of rest) s.shutdown(CloseCodes.goingAway, "");
       await Promise.all(rest.map((s) => s.finished()));

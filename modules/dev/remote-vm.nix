@@ -182,6 +182,7 @@
                   perMinute = 1000;
                   monitorMs = 1000;
                   defaults.memoryMiB = 1024;
+                  floors.memoryMiB = 64;
                 };
               };
 
