@@ -566,6 +566,7 @@ The keys:
 | `loadingLanguage` | `Loading {name}…` | What a screen reader hears while the language downloads and starts: {name} is the language. |
 | `stop` | `Stop` | Button that stops a running program. |
 | `reset` | `Reset` | Button that puts the original code back. |
+| `edit` | `Edit` | Button that makes read-only code editable, for a site that offers it. |
 | `examples` | `Examples` | Name of the menu of example programs, and its first entry. |
 | `vimKeys` | `Vim keys` | Checkbox: use Vim's key bindings in the editor. |
 | `jsFallback` | `JavaScript fallback` | Note: the engine runs as plain JavaScript because this browser lacks something. |

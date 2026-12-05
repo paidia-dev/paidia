@@ -5,7 +5,7 @@
  */
 import type { Keymap } from "../../core/editor.ts";
 import type { Playground } from "../../core/playground.ts";
-import type { Activity } from "../status.ts";
+import type { Activity } from "../../core/controls/index.ts";
 
 /** The built-in toolbar items. */
 export type ToolbarItem = "run" | "stop" | "reset" | "examples" | "keymap";

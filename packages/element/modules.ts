@@ -76,11 +76,24 @@ export const MODULES = {
     budget: 10500,
     reach: "page",
   },
+  controls: {
+    holds:
+      "`paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116)",
+    by: [
+      "a view with controls (`<paidia-playground>`, `<paidia-output controls>`)",
+      "a bundler's `import` of `paidia/controls`",
+    ],
+    loads: "near",
+    needs: [],
+    files: ["controls.js"],
+    budget: 9400,
+    reach: "page",
+  },
   playground: {
     holds: "the model, the engine, frames, the catalogue, the Solid view of `<paidia-playground>`",
     by: ["`<paidia-playground>`"],
     loads: "near",
-    needs: ["define"],
+    needs: ["define", "controls"],
     files: ["playground"],
     budget: 81000,
     reach: "kernel",
@@ -89,7 +102,7 @@ export const MODULES = {
     holds: "`<paidia-output>`'s view",
     by: ["`<paidia-output>`"],
     loads: "near",
-    needs: ["define"],
+    needs: ["define", "controls"],
     files: ["output"],
     budget: 75300,
     reach: "page",
@@ -234,7 +247,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["../embed.js"],
-    budget: 4600,
+    budget: 4800,
     reach: "kernel",
   },
 } as const satisfies Record<string, ModuleSpec>;

@@ -61,6 +61,11 @@ msgstr "Stop"
 msgid "reset"
 msgstr "Reset"
 
+#. Button that makes read-only code editable, for a site that offers it.
+#, max-length:14
+msgid "edit"
+msgstr "Edit"
+
 #. Name of the menu of example programs, and its first entry.
 #, max-length:18
 msgid "examples"

@@ -1,0 +1,284 @@
+import { describe, expect, test, vi } from "vitest";
+import { createTranslator, type MessageKey } from "../i18n.ts";
+import type { Playground } from "../playground.ts";
+import { english } from "../../protocol/messages.ts";
+import {
+  BUILT_IN,
+  type ControlSnapshot,
+  control,
+  controlNamed,
+  controlNames,
+  controlSnapshot,
+  defineControl,
+} from "./index.ts";
+
+const t = createTranslator("en");
+type State = ControlSnapshot["state"];
+
+/** A snapshot by hand: a package that runs, loaded and idle, unless the test says otherwise. */
+function snap(
+  over: Omit<Partial<ControlSnapshot>, "state"> & { state?: Partial<State> } = {},
+): ControlSnapshot {
+  const { state, ...rest } = over;
+  return {
+    phase: "mounted",
+    outputs: {},
+    progress: {},
+    usesError: undefined,
+    declared: [{ id: "run", triggers: ["run"] }],
+    language: { name: "Echo", download: 840_000 },
+    state: {
+      package: "loaded",
+      editor: "ready",
+      engine: "idle",
+      server: "none",
+      running: [],
+      stale: [],
+      ...state,
+    },
+    ...rest,
+  };
+}
+const stateOf = (name: string, s: ControlSnapshot) => {
+  const definition = controlNamed(name);
+  if (!definition) throw new Error(name);
+  return definition.state(s, t);
+};
+
+describe("the built-in definitions", () => {
+  test("names never contain a dot and every message key exists", () => {
+    expect(BUILT_IN.map((c) => c.name)).toEqual([
+      "run",
+      "stop",
+      "reset",
+      "activate",
+      "refresh",
+      "keymap",
+      "examples",
+      "edit",
+    ]);
+    for (const c of BUILT_IN) {
+      expect(c.name).not.toContain(".");
+      for (const key of c.messages ?? []) expect(english).toHaveProperty(key as MessageKey);
+    }
+  });
+
+  test("state is pure: the same input, the same answer", () => {
+    const s = snap();
+    for (const c of BUILT_IN) expect(c.state(s, t)).toEqual(c.state(s, t));
+  });
+
+  test("Run shows its label and the download until the engine has loaded", () => {
+    const idle = stateOf("run", snap());
+    expect(idle).toMatchObject({ label: "Run", disabled: false, busy: false });
+    expect(idle.detail).toBe("(840 kB)");
+    expect(idle.words).toBe("Run: downloads Echo, 840 kB");
+    const ready = stateOf("run", snap({ state: { engine: "ready" } }));
+    expect(ready).toEqual({ label: "Run", disabled: false, busy: false });
+  });
+
+  test("Run is disabled and busy while the engine loads, starts and runs", () => {
+    for (const engine of ["loading", "starting"] as const)
+      expect(stateOf("run", snap({ state: { engine } }))).toMatchObject({
+        disabled: true,
+        busy: true,
+      });
+    expect(stateOf("run", snap({ state: { engine: "ready", running: ["run"] } }))).toMatchObject({
+      label: "Run",
+      disabled: true,
+      busy: true,
+    });
+  });
+
+  test("a package with nothing to run has Activate until its server runs", () => {
+    const check = snap({ declared: [{ id: "check", triggers: ["change"] }] });
+    expect(stateOf("run", check).label).toBe("Activate");
+    expect(stateOf("activate", check).label).toBe("Activate");
+    const served = snap({ declared: check.declared, state: { server: "ready", engine: "ready" } });
+    expect(stateOf("run", served).hidden).toBe(true);
+    expect(stateOf("activate", served).hidden).toBe(true);
+    expect(stateOf("activate", snap()).hidden).toBe(true);
+  });
+
+  test("Stop is there only while a run is in progress", () => {
+    expect(stateOf("stop", snap()).hidden).toBe(true);
+    expect(stateOf("stop", snap({ state: { running: ["run"] } }))).toEqual({ label: "Stop" });
+  });
+
+  test("Reset is always there", () => {
+    expect(stateOf("reset", snap())).toEqual({ label: "Reset" });
+  });
+
+  test("an output's own Run, Refresh and Stop", () => {
+    const declared = [
+      { id: "a", triggers: ["run"] },
+      { id: "b", triggers: ["demand"] },
+      { id: "c", triggers: ["change"] },
+    ];
+    const of = (output: string, running: string[] = []) =>
+      snap({ declared, output, state: { engine: "ready", running } });
+    expect(stateOf("run", of("a"))).toMatchObject({ label: "Run" });
+    expect(stateOf("run", of("b")).hidden).toBe(true);
+    expect(stateOf("run", of("c")).hidden).toBe(true);
+    expect(stateOf("refresh", of("b")).label).toBe("Refresh");
+    expect(stateOf("refresh", of("a")).hidden).toBe(true);
+    expect(stateOf("stop", of("a")).hidden).toBe(true);
+    expect(stateOf("stop", of("a", ["a"])).label).toBe("Stop");
+    expect(stateOf("stop", of("a", ["b"])).hidden).toBe(true);
+    expect(stateOf("refresh", of("b", ["b"]))).toMatchObject({ disabled: true, busy: true });
+    // No size beside an output's own Run.
+    expect(stateOf("run", snap({ declared, output: "a" })).detail).toBeUndefined();
+  });
+
+  test("the keymap toggle is pressed with Vim's keys", () => {
+    expect(stateOf("keymap", snap())).toEqual({ label: "Vim keys", pressed: false });
+    expect(stateOf("keymap", snap({ keymap: "vim" })).pressed).toBe(true);
+  });
+
+  test("the examples menu is there when there are examples", () => {
+    expect(stateOf("examples", snap()).hidden).toBe(true);
+    expect(stateOf("examples", snap({ examples: 0 })).hidden).toBe(true);
+    expect(stateOf("examples", snap({ examples: 3 }))).toEqual({ label: "Examples" });
+  });
+
+  test("Edit is hidden while the code is editable", () => {
+    expect(stateOf("edit", snap()).hidden).toBe(true);
+    expect(stateOf("edit", snap({ readOnly: false })).hidden).toBe(true);
+    expect(stateOf("edit", snap({ readOnly: true }))).toEqual({ label: "Edit" });
+  });
+
+  test("the toolbar's default items never include Edit", async () => {
+    const source = await import("node:fs").then((fs) =>
+      fs.readFileSync(new URL("../../solid/Playground.tsx", import.meta.url), "utf8"),
+    );
+    expect(source).toContain('["run", "stop", "reset"]');
+  });
+});
+
+/** Just enough of a playground to bind a control to. */
+function fakePlayground(over: Record<string, unknown> = {}) {
+  const calls: unknown[][] = [];
+  const record =
+    (name: string, result: unknown = undefined) =>
+    (...args: unknown[]) => {
+      calls.push([name, ...args]);
+      return result;
+    };
+  const listeners = new Set<() => void>();
+  const pg = {
+    snapshot: snap(),
+    language: { name: "Echo", download: 840_000 },
+    outputs: [{ id: "run", triggers: ["run"] }],
+    run: record("run", Promise.resolve({})),
+    cancel: record("cancel"),
+    reset: record("reset", Promise.resolve()),
+    activate: record("activate", Promise.resolve()),
+    update: record("update"),
+    setKeymap: record("setKeymap"),
+    subscribe: (l: () => void) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    ...over,
+  } as unknown as Playground;
+  return { pg, calls, listeners };
+}
+
+describe("control(pg, name)", () => {
+  test("states come from the playground's snapshot and what it declares", () => {
+    const { pg } = fakePlayground();
+    const snapshot = controlSnapshot(pg, { keymap: "vim" });
+    expect(snapshot.declared).toEqual([{ id: "run", triggers: ["run"] }]);
+    expect(snapshot.language).toEqual({ name: "Echo", download: 840_000 });
+    expect(snapshot.keymap).toBe("vim");
+    expect(control(pg, "run").state(t).label).toBe("Run");
+  });
+
+  test("the view's facts are read at every call", () => {
+    const { pg } = fakePlayground();
+    let keymap: "vim" | "default" = "default";
+    const bound = control(pg, "keymap", () => ({ keymap }));
+    expect(bound.state(t).pressed).toBe(false);
+    keymap = "vim";
+    expect(bound.state(t).pressed).toBe(true);
+  });
+
+  test("presses do what the control does, as the reader's", async () => {
+    const { pg, calls } = fakePlayground();
+    const event = new Event("click");
+    await control(pg, "run").press(event);
+    await control(pg, "stop", () => ({ output: "a" })).press(event);
+    await control(pg, "reset").press(event);
+    await control(pg, "activate").press(event);
+    await control(pg, "refresh", () => ({ output: "b" })).press(event);
+    await control(pg, "keymap", () => ({ keymap: "default" })).press(event);
+    await control(pg, "keymap", () => ({ keymap: "vim" })).press(event);
+    await control(pg, "edit").press(event);
+    expect(calls).toEqual([
+      ["run", undefined, { by: "reader" }],
+      ["cancel", "a"],
+      ["reset"],
+      ["activate"],
+      ["run", "b", { by: "reader" }],
+      ["setKeymap", "vim"],
+      ["setKeymap", "default"],
+      ["update", { readOnly: false }],
+    ]);
+  });
+
+  test("a press never rejects: a failed run is the output's status", async () => {
+    const { pg } = fakePlayground({ run: () => Promise.reject(new Error("refused")) });
+    await expect(control(pg, "run").press()).resolves.toBeUndefined();
+  });
+
+  test("a control with no press does nothing", async () => {
+    const { pg, calls } = fakePlayground();
+    await control(pg, "examples").press();
+    expect(calls).toEqual([]);
+  });
+
+  test("subscribe follows the playground and stops", () => {
+    const { pg, listeners } = fakePlayground();
+    const listener = vi.fn();
+    const off = control(pg, "run").subscribe(listener);
+    expect(listeners.size).toBe(1);
+    off();
+    expect(listeners.size).toBe(0);
+  });
+
+  test("an unknown name is an error", () => {
+    const { pg } = fakePlayground();
+    expect(() => control(pg, "nope")).toThrow(/No control/);
+  });
+});
+
+describe("defineControl", () => {
+  test("a third party's control has a dot, is found by name and draws and presses", async () => {
+    const press = vi.fn();
+    defineControl({
+      name: "acme.submit",
+      state: (s) => ({ label: "Submit", disabled: s.state.running.length > 0 }),
+      press,
+    });
+    expect(controlNames()).toContain("acme.submit");
+    const { pg } = fakePlayground();
+    const bound = control(pg, "acme.submit");
+    expect(bound.state(t)).toEqual({ label: "Submit", disabled: false });
+    const event = new Event("click");
+    await bound.press(event);
+    expect(press).toHaveBeenCalledWith(
+      pg,
+      event,
+      expect.objectContaining({ declared: [expect.anything()] }),
+    );
+  });
+
+  test("a name without a dot, a built-in's and a second definition are refused", () => {
+    const state = () => ({ label: "x" });
+    expect(() => defineControl({ name: "submit", state })).toThrow(/dot/);
+    expect(() => defineControl({ name: "run", state })).toThrow(/dot|exists/);
+    expect(() => defineControl({ name: "acme.run.", state })).toThrow(/dot/);
+    defineControl({ name: "acme.once", state });
+    expect(() => defineControl({ name: "acme.once", state })).toThrow(/exists/);
+  });
+});

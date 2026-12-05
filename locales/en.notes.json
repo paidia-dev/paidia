@@ -59,6 +59,12 @@
     "placeholders": [],
     "flags": "max-length:16"
   },
+  "edit": {
+    "note": "Button that makes read-only code editable, for a site that offers it.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
   "examples": {
     "note": "Name of the menu of example programs, and its first entry.",
     "max": 18,

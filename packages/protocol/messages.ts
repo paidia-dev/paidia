@@ -36,6 +36,8 @@ export interface Messages {
   stop: string;
   /** Button that puts the original code back. @max 16 */
   reset: string;
+  /** Button that makes read-only code editable, for a site that offers it. @max 14 */
+  edit: string;
   /** Name of the menu of example programs, and its first entry. @max 18 */
   examples: string;
   /** Checkbox: use Vim's key bindings in the editor. @max 18 */
@@ -214,6 +216,7 @@ export const english: Messages = {
   loadingLanguage: "Loading {name}…",
   stop: "Stop",
   reset: "Reset",
+  edit: "Edit",
   examples: "Examples",
   vimKeys: "Vim keys",
   jsFallback: "JavaScript fallback",

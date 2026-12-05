@@ -43,7 +43,12 @@ export {
   registerLocale,
   type Translator,
 } from "../core/i18n.ts";
-export { failureText, formatBytes, formatSeconds, playgroundStatus } from "./status.ts";
+export {
+  failureText,
+  formatBytes,
+  formatSeconds,
+  playgroundStatus,
+} from "../core/controls/index.ts";
 export { configure } from "../kernel/index.ts";
 export type { TextChange } from "../core/changes.ts";
 export { PlaygroundError } from "../protocol/index.ts";

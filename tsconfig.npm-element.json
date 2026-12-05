@@ -9,6 +9,7 @@
     "packages/element/define.ts",
     "packages/element/highlight.ts",
     "packages/element/items-api.ts",
+    "packages/element/controls.ts",
     "packages/element/loader.ts"
   ]
 }

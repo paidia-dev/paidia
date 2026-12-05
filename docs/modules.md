@@ -16,8 +16,9 @@ a module only when something declares it, and only when its phase comes. Why and
 | `define` | the three elements as shells, `configure`, the style registry | the page's script | parse | – | 6.8 kB | kernel |
 | `static-sheet` | the static view: the page's `<pre>` in the code's box, the toolbar's reserved row | the page's `<link>` | parse | – | 1.5 kB | data |
 | `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 10.5 kB | page |
-| `playground` | the model, the engine, frames, the catalogue, the Solid view of `<paidia-playground>` | `<paidia-playground>` | near | `define` | 81.0 kB | kernel |
-| `output` | `<paidia-output>`'s view | `<paidia-output>` | near | `define` | 75.3 kB | page |
+| `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 9.4 kB | page |
+| `playground` | the model, the engine, frames, the catalogue, the Solid view of `<paidia-playground>` | `<paidia-playground>` | near | `define`, `controls` | 81.0 kB | kernel |
+| `output` | `<paidia-output>`'s view | `<paidia-output>` | near | `define`, `controls` | 75.3 kB | page |
 | `items` | `<paidia-items>`'s view | `<paidia-items>` | near | `define` | 72.4 kB | page |
 | `highlighter` | the highlighter (D112): Shiki's tokenizer primitives and JavaScript regex engine, over a package's grammar | the editor, uncoloured static code in a mounted view (`tokens()`), a code item, `paidia/highlight` | mount | `playground` | 34.3 kB | page |
 | `editor-basic` | CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours; read-only in place | `editor="basic"` or `"full"` (the default) on `<paidia-playground>` | edit | `playground`, `highlighter` | 103.9 kB | page |
@@ -32,7 +33,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `items-api` | `paidia/items`: items checked and printed, no DOM | a bundler's `import` of `paidia/items` | parse | – | 7.5 kB | page |
 | `highlight-sheet` | the colours of `highlight()`'s HTML | the page's `<link>` | parse | – | 5.6 kB | data |
 | `loader` | `defineFrom()`: the elements from a CDN, every file checked by hash (D88) | the page's script | parse | – | 1.5 kB | kernel |
-| `embed` | the one-script embed: the loader with the chunk table inside (D88), in `cdn/` | the page's script | parse | – | 4.6 kB | kernel |
+| `embed` | the one-script embed: the loader with the chunk table inside (D88), in `cdn/` | the page's script | parse | – | 4.8 kB | kernel |
 
 **Loads:** `parse` with the page's script; `near` when its element comes within one
 viewport of the visible area; `mount` when the view draws; `edit` when the editor is

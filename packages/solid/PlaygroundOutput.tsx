@@ -26,8 +26,8 @@ import { linkerFor } from "./linker.ts";
 import { useLanguage } from "./language.ts";
 import { createMessages, MessagesContext } from "./messages.ts";
 import { RemoteNotice } from "./RemoteNotice.tsx";
-import { failureText, outputActivity } from "./status.ts";
-import { Control } from "./toolbar/Control.tsx";
+import { failureText, outputActivity } from "../core/controls/index.ts";
+import { BoundControl } from "./toolbar/Control.tsx";
 import { Indicator } from "./toolbar/Indicator.tsx";
 
 export interface PlaygroundOutputProps {
@@ -87,9 +87,6 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
   );
 
   const triggers = () => decl()?.triggers ?? [];
-  const runnable = () => triggers().includes("run") || triggers().includes("demand");
-  const refreshable = () => triggers().includes("demand") && !triggers().includes("run");
-  const loading = () => ["loading", "starting"].includes(pg().state.engine);
   const empty = () => snapshot().items.length === 0 && status() !== "running";
   const { t, watch, attrs } = createMessages({
     inherit: true,
@@ -135,34 +132,27 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
             {decl()?.title}
           </span>
           <Indicator activity={() => outputActivity(pg(), props.output, now(), t)} />
-          <Show when={runnable() && !refreshable()}>
-            <Control
-              class="pg-run"
-              part="run"
-              label={t("run")}
-              disabled={status() === "running" || loading()}
-              busy={status() === "running" || loading()}
-              onClick={() => void pg().run(props.output, { by: "reader" }).catch(() => {})}
-            />
-          </Show>
-          <Show when={refreshable()}>
-            <Control
-              class="pg-run"
-              part="refresh"
-              label={t("refresh")}
-              disabled={status() === "running" || loading()}
-              busy={status() === "running" || loading()}
-              onClick={() => void pg().run(props.output, { by: "reader" }).catch(() => {})}
-            />
-          </Show>
-          <Show when={status() === "running"}>
-            <Control
-              class="pg-stop"
-              part="stop"
-              label={t("stop")}
-              onClick={() => pg().cancel(props.output)}
-            />
-          </Show>
+          <BoundControl
+            class="pg-run"
+            part="run"
+            name="run"
+            pg={pg()}
+            facts={() => ({ output: props.output })}
+          />
+          <BoundControl
+            class="pg-run"
+            part="refresh"
+            name="refresh"
+            pg={pg()}
+            facts={() => ({ output: props.output })}
+          />
+          <BoundControl
+            class="pg-stop"
+            part="stop"
+            name="stop"
+            pg={pg()}
+            facts={() => ({ output: props.output })}
+          />
         </div>
       </Show>
       <Show when={status() === "running"}>

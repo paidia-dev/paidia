@@ -40,6 +40,7 @@ export async function buildElement(out: string): Promise<void> {
           index: join(import.meta.dirname, "index.ts"),
           highlight: join(import.meta.dirname, "highlight.ts"),
           items: join(import.meta.dirname, "items-api.ts"),
+          controls: join(import.meta.dirname, "controls.ts"),
           loader: join(import.meta.dirname, "loader.ts"),
         },
         formats: ["es"],

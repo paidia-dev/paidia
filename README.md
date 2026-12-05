@@ -144,6 +144,20 @@ const errors = pg.select((s) => s.diagnostics);      // one part, identical unti
 errors.subscribe(() => show(errors.get()));
 ```
 
+A site that draws its own buttons reads the toolbar's logic from `paidia/controls`: Run's
+label, its download size, when it is disabled or busy, and what a press does, each one
+definition the toolbar uses too (docs/plan.md D116). A press passes the reader's event on:
+
+```ts
+import { control, defineControl } from "paidia/controls";
+
+const run = control(pg, "run");                      // also stop, reset, activate, refresh, keymap, edit
+const draw = () => { button.textContent = run.state(translator).label; };
+run.subscribe(draw);
+button.onclick = (event) => run.press(event);
+defineControl({ name: "acme.submit", state: () => ({ label: "Submit" }), press: (pg) => send(pg.code) });
+```
+
 `pg.snapshot` (also `pg.getSnapshot()`) is immutable and the same object until something changes
 (`Object.is`; parts that did not change keep their identity). `pg.subscribe(listener)` is one
 stable function; the listener gets no argument and runs at most once per microtask, so
@@ -348,7 +362,7 @@ Its exports: `paidia` (the framework-free model, an alias of `/core`); `paidia/s
 `paidia/astro` (the integration) and `/astro/Playground.astro`; `paidia/static` (`renderStatic`, `itemsToHtml`: a playground as HTML, no DOM); `paidia/remark`, `/rehype`, `/markdown-it` and `/vite` (Markdown and Vite plugins, docs/fences.md); `paidia/element` and `/element/define`;
 `paidia/loader` (`defineFrom()`: the elements from a CDN, each file checked by hash) and
 `/embed` (the one script for a page with no build);
-`paidia/highlight`; `paidia/items`; `paidia/core` and
+`paidia/highlight`; `paidia/items`; `paidia/controls`; `paidia/core` and
 `/protocol`; `paidia/i18n` (`registerLocale`, `createTranslator`) and
 `paidia/locales/<language>` (a message catalogue to register); `paidia/headers`; `paidia/serve` (`serveDirectory`, a built
 directory with its headers); `paidia/build` (`assembleSite`, `verifySite`),
