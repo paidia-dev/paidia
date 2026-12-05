@@ -1,0 +1,128 @@
+{
+  "react": {
+    "parse": [
+      "/assets/PlaygroundOutput-*.js",
+      "/assets/catalog-*.js",
+      "/assets/common-*.js",
+      "/assets/define-*.js",
+      "/assets/editor-*.js",
+      "/assets/marked.esm-*.js",
+      "/assets/output-*.js",
+      "/assets/playground-*.js",
+      "/assets/preload-helper-*.js",
+      "/assets/react-client.js",
+      "/assets/rolldown-runtime-*.js",
+      "/assets/semantic-tokens-*.js",
+      "/paidia/index.json",
+      "/paidia/packages/echo.*/echo.tmLanguage.json",
+      "/paidia/packages/echo.*/manifest.json",
+      "/react/"
+    ],
+    "active": [
+      "/assets/lsp-*.js",
+      "/assets/negotiation-*.js",
+      "/assets/sanitize-*.js",
+      "/paidia/blobs/*.js",
+      "/paidia/blobs/*.txt",
+      "/paidia/frame/wasm/*.html"
+    ]
+  },
+  "preact": {
+    "parse": [
+      "/assets/PlaygroundOutput-*.js",
+      "/assets/catalog-*.js",
+      "/assets/common-*.js",
+      "/assets/define-*.js",
+      "/assets/editor-*.js",
+      "/assets/marked.esm-*.js",
+      "/assets/output-*.js",
+      "/assets/playground-*.js",
+      "/assets/preact-client.js",
+      "/assets/preload-helper-*.js",
+      "/assets/rolldown-runtime-*.js",
+      "/assets/semantic-tokens-*.js",
+      "/paidia/index.json",
+      "/paidia/packages/echo.*/echo.tmLanguage.json",
+      "/paidia/packages/echo.*/manifest.json",
+      "/preact/"
+    ],
+    "active": [
+      "/assets/lsp-*.js",
+      "/assets/negotiation-*.js",
+      "/assets/sanitize-*.js",
+      "/paidia/blobs/*.js",
+      "/paidia/blobs/*.txt",
+      "/paidia/frame/wasm/*.html"
+    ]
+  },
+  "vue": {
+    "parse": [
+      "/assets/PlaygroundOutput-*.js",
+      "/assets/catalog-*.js",
+      "/assets/common-*.js",
+      "/assets/define-*.js",
+      "/assets/editor-*.js",
+      "/assets/marked.esm-*.js",
+      "/assets/output-*.js",
+      "/assets/playground-*.js",
+      "/assets/preload-helper-*.js",
+      "/assets/semantic-tokens-*.js",
+      "/assets/vue-client.js",
+      "/paidia/index.json",
+      "/paidia/packages/echo.*/echo.tmLanguage.json",
+      "/paidia/packages/echo.*/manifest.json",
+      "/vue/"
+    ],
+    "active": [
+      "/assets/lsp-*.js",
+      "/assets/negotiation-*.js",
+      "/assets/sanitize-*.js",
+      "/paidia/blobs/*.js",
+      "/paidia/blobs/*.txt",
+      "/paidia/frame/wasm/*.html"
+    ]
+  },
+  "svelte": {
+    "parse": [
+      "/assets/PlaygroundOutput-*.js",
+      "/assets/catalog-*.js",
+      "/assets/common-*.js",
+      "/assets/define-*.js",
+      "/assets/editor-*.js",
+      "/assets/marked.esm-*.js",
+      "/assets/output-*.js",
+      "/assets/playground-*.js",
+      "/assets/preload-helper-*.js",
+      "/assets/semantic-tokens-*.js",
+      "/assets/svelte-client.js",
+      "/paidia/index.json",
+      "/paidia/packages/echo.*/echo.tmLanguage.json",
+      "/paidia/packages/echo.*/manifest.json",
+      "/svelte/"
+    ],
+    "active": [
+      "/assets/lsp-*.js",
+      "/assets/negotiation-*.js",
+      "/assets/sanitize-*.js",
+      "/paidia/blobs/*.js",
+      "/paidia/blobs/*.txt",
+      "/paidia/frame/wasm/*.html"
+    ]
+  },
+  "angular": {
+    "parse": [
+      "/angular/",
+      "/angular/chunk-*.js",
+      "/angular/main-*.js",
+      "/paidia/index.json",
+      "/paidia/packages/echo.*/echo.tmLanguage.json",
+      "/paidia/packages/echo.*/manifest.json"
+    ],
+    "active": [
+      "/angular/chunk-*.js",
+      "/paidia/blobs/*.js",
+      "/paidia/blobs/*.txt",
+      "/paidia/frame/wasm/*.html"
+    ]
+  }
+}

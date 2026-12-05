@@ -4,8 +4,12 @@
 #
 #   unit        vitest: the logic under packages/ (*.test.ts)
 #   typecheck   tsc --noEmit: strict TypeScript over the repository
-#   element-size   the elements' downloads (brotli), the loader and the embed script within
-#               packages/element/size-budget.json
+#   element-size   each module a page can download (brotli) within its budget,
+#               and every built file claimed by a row of packages/element/modules.ts
+#   configurations   the tested configurations (docs/plan.md D108) in Chromium,
+#               Firefox and WebKit: each page works, the files it fetches in each
+#               phase equal tests/golden/configurations/, its script is within
+#               budget, the code's box does not move
 #   lint        biome lint, from biome.json
 #   deadnix     no unused nix bindings or arguments
 #   docs        docs/elements.md has a section per element, docs/styling.md its table
@@ -19,6 +23,8 @@
 #               (D77): evaluation and a read of derivation files, no build
 #   remote-license   the AGPL's SPDX header on every file of packages/remote,
 #               and its LICENSE
+#
+# The dev shell's `configurations' runs the same against .cache/configurations.
 #
 # Elsewhere: claude-hooks (claude-hooks.nix), e2e and embed (e2e.nix),
 # consumer and frameworks (consumer.nix), npm (npm.nix), remote-vm
@@ -79,6 +85,7 @@ in
         # Generated documents that tests hold equal to their source.
         ../../docs/elements.md
         ../../docs/styling.md
+        ../../docs/modules.md
         ../../tests
         ../../vitest.config.ts
         ../../playwright.config.ts
@@ -101,8 +108,8 @@ in
           sources = typescriptSources;
         };
 
-        # What a page downloads for the elements, brotli, against the ceilings
-        # in packages/element/size-budget.json (docs/plan.md D69).
+        # What a page downloads for the elements, brotli, module by module,
+        # against the budgets in packages/element/modules.ts (docs/plan.md D108).
         element-size = config.npmTask {
           name = "element-size";
           sources = lib.fileset.unions [
@@ -115,6 +122,34 @@ in
             node packages/element/embed-build.ts dist frames
             node packages/element/sizes.ts dist/cdn/element --check
           '';
+        };
+
+        # The pages of CONFIGURATIONS (packages/element/modules.ts) in three
+        # browsers; tests/configurations-prepare.ts builds them, with the built
+        # templates and the wrappers' site.
+        configurations = config.npmTask {
+          name = "configurations";
+          sources = lib.fileset.unions [
+            fileSets.npm
+            fileSets.packages
+            ../../packages/conformance/fixtures
+            ../../tests
+            ../../playwright.configurations.config.ts
+          ];
+          script = ''
+            export HOME=$TMPDIR
+            node tests/configurations-prepare.ts $TMPDIR/configurations
+            E2E_CONFIGURATIONS=$TMPDIR/configurations npx playwright test -c playwright.configurations.config.ts --reporter=line || {
+              for f in test-results/*/error-context.md; do
+                [ -e "$f" ] && { echo "== $f"; cat "$f"; }
+              done
+              exit 1
+            }
+          '';
+          env = config.playwrightEnv // {
+            PLAYGROUND_PACKAGES = config.packages.e2e-packages;
+            E2E_FRAMEWORKS = config.packages.frameworks-site;
+          };
         };
 
         lint = pkgs.runCommand "check-lint" { nativeBuildInputs = [ pkgs.biome ]; } ''
@@ -230,5 +265,21 @@ in
           touch $out
         '';
       };
+
+      devshells.default.commands = [
+        {
+          category = "verify";
+          name = "configurations";
+          help = "The tested configurations in Chromium, Firefox and WebKit (UPDATE_GOLDEN=1 rewrites the lists)";
+          command = ''
+            cd "$PRJ_ROOT"
+            : "''${PLAYGROUND_PACKAGES:=$(nix build --no-link --print-out-paths ".#e2e-packages")}"
+            export PLAYGROUND_PACKAGES
+            : "''${E2E_FRAMEWORKS:=$(nix build --no-link --print-out-paths ".#frameworks-site")}"
+            export E2E_FRAMEWORKS
+            node tests/configurations-prepare.ts .cache/configurations && E2E_CONFIGURATIONS=$PWD/.cache/configurations exec playwright test -c playwright.configurations.config.ts "$@"
+          '';
+        }
+      ];
     };
 }

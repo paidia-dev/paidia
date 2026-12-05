@@ -1,0 +1,39 @@
+{
+  "echo": {
+    "parse": [
+      "/configurations.css",
+      "/element/PlaygroundOutput-*.js",
+      "/element/catalog-*.js",
+      "/element/changes-*.js",
+      "/element/common-*.js",
+      "/element/config-*.js",
+      "/element/define.js",
+      "/element/graph-*.js",
+      "/element/playground-*.js",
+      "/element/protocol-*.js",
+      "/element/rolldown-runtime-*.js",
+      "/element/sandbox-*.js",
+      "/element/shells-*.js",
+      "/element/snapshot-*.js",
+      "/element/static.css",
+      "/element/upgrade-*.js",
+      "/index.json",
+      "/packages/echo.*/echo.tmLanguage.json",
+      "/packages/echo.*/manifest.json",
+      "/upgrade.html"
+    ],
+    "near": [
+      "/element/editor-*.js",
+      "/element/marked.esm-*.js",
+      "/element/semantic-tokens-*.js"
+    ],
+    "active": [
+      "/blobs/*.js",
+      "/blobs/*.txt",
+      "/element/lsp-*.js",
+      "/element/negotiation-*.js",
+      "/element/sanitize-*.js",
+      "/frame/wasm/*.html"
+    ]
+  }
+}

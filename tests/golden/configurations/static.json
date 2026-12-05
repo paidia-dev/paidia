@@ -1,0 +1,9 @@
+{
+  "echo": {
+    "parse": [
+      "/configurations.css",
+      "/element/static.css",
+      "/static.html"
+    ]
+  }
+}

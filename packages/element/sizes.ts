@@ -1,70 +1,112 @@
 /**
- * What a page downloads for the elements (docs/plan.md D69): the brotli size
- * of every file in a built `element/` directory, and, for each entry, of the
- * files it loads with it (static imports) and of each chunk it loads later
- * (dynamic imports), by first use.
+ * What a page downloads for the elements (docs/plan.md D69, D108): the brotli size
+ * (quality 11) of each module of `modules.ts` in a built `element/` directory, which
+ * is what it adds to the modules it needs.
  *
- *   node packages/element/sizes.ts <dir>            print the table
- *   node packages/element/sizes.ts <dir> --check    fail when a budget is exceeded
- *
- * The budgets are `size-budget.json`: bytes (brotli) a page may download for
- * `define` (the shells), and for each group a page loads on first use. They
- * are ceilings with room to grow a little, not records: raise one with a
- * reason in the commit.
+ *   node packages/element/sizes.ts <dir>            print each module's size and budget
+ *   node packages/element/sizes.ts <dir> --check    fail when a module exceeds its budget,
+ *                                                   a built file belongs to no module, or a
+ *                                                   row names a file that was not built
+ *   node packages/element/sizes.ts <dir> --budgets  print each module's ceiling by the rule
+ *                                                   of `modules.ts` (`ceiling`)
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliCompressSync, constants } from "node:zlib";
 import { importsOf } from "./chunks.ts";
+import { MODULES, type ModuleSpec } from "./modules.ts";
 
-const brotli = (file: string): number =>
-  brotliCompressSync(readFileSync(file), {
+export const brotli = (bytes: Uint8Array | string): number =>
+  brotliCompressSync(bytes, {
     params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: 0 },
   }).length;
 
-export interface Report {
-  files: Record<string, number>;
-  /** An entry's own and statically imported files, summed. */
-  entries: Record<string, number>;
-  /** Each chunk a dynamic import loads, with what it pulls in statically beyond the page's earlier loads. */
-  lazy: Record<string, number>;
+/** The built file a row's name stands for: an entry as is, a chunk with its hash. */
+export function fileOf(name: string, built: readonly string[]): string | undefined {
+  if (/\.(js|css)$/.test(name)) return built.includes(name) ? name : undefined;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const chunk = new RegExp(`^${escaped}-[A-Za-z0-9_-]{8}\\.js$`);
+  return built.find((f) => chunk.test(f));
 }
 
-export function measure(dir: string, entries = ["define.js", "index.js"]): Report {
+export interface ModuleSize {
+  /** Brotli bytes beyond its needs. */
+  size: number;
+  /** The files that make it up: its own and the static imports its needs do not load. */
+  files: string[];
+  /** Row names with no built file. */
+  missing: string[];
+}
+
+export interface Report {
+  /** Brotli bytes of every file in the directory (and `../embed.js` when there). */
+  files: Record<string, number>;
+  modules: Record<string, ModuleSize>;
+  /** Built files no module claims. */
+  unclaimed: string[];
+}
+
+const ALL = MODULES as Record<string, ModuleSpec>;
+
+/** The ceiling for a measured size: 2 % above it, rounded up to 100 B (`modules.ts`). */
+export const ceiling = (size: number): number => Math.ceil((size * 1.02) / 100) * 100;
+
+export function measure(dir: string, modules: Record<string, ModuleSpec> = ALL): Report {
+  const built = readdirSync(dir).filter((n) => /\.(js|css)$/.test(n));
+  if (existsSync(join(dir, "..", "embed.js"))) built.push("../embed.js");
   const files: Record<string, number> = {};
   const source: Record<string, string> = {};
-  for (const name of readdirSync(dir).filter((n) => n.endsWith(".js"))) {
-    files[name] = brotli(join(dir, name));
-    source[name] = readFileSync(join(dir, name), "utf8");
+  for (const name of built) {
+    const bytes = readFileSync(join(dir, name));
+    files[name] = brotli(bytes);
+    if (name.endsWith(".js")) source[name] = bytes.toString("utf8");
   }
-  // The sheets a page links: only their sizes.
-  for (const name of readdirSync(dir).filter((n) => n.endsWith(".css")))
-    files[name] = brotli(join(dir, name));
-  const closure = (start: string, seen = new Set<string>()): Set<string> => {
-    if (seen.has(start) || !source[start]) return seen;
+  const closure = (start: string, seen: Set<string>): Set<string> => {
+    if (seen.has(start) || files[start] === undefined) return seen;
     seen.add(start);
-    for (const next of importsOf(source[start] as string).static)
-      closure(next.replace("./", ""), seen);
+    for (const next of importsOf(source[start] ?? "").static) closure(next.slice(2), seen);
     return seen;
   };
-  const sum = (names: Iterable<string>) =>
-    [...names].reduce((total, name) => total + (files[name] ?? 0), 0);
-  const report: Report = { files, entries: {}, lazy: {} };
-  for (const entry of entries) report.entries[entry] = sum(closure(entry));
-  // The chunks an entry or a chunk loads later, each with what it needs that is not already loaded.
-  const loaded = new Set(entries.flatMap((e) => [...closure(e)]));
-  const queue = [...loaded];
-  while (queue.length > 0) {
-    const name = queue.shift() as string;
-    for (const next of importsOf(source[name] ?? "").dynamic) {
-      const chunk = next.replace("./", "");
-      if (report.lazy[chunk] !== undefined || !source[chunk]) continue;
-      const group = closure(chunk);
-      report.lazy[chunk] = sum([...group].filter((f) => !loaded.has(f)));
-      queue.push(...group);
-    }
+  const named = (names: readonly string[]) =>
+    names.map((n) => fileOf(n, built)).filter((f): f is string => f !== undefined);
+  const needed = (name: string, seen = new Set<string>()): Set<string> => {
+    for (const need of modules[name]?.needs ?? [])
+      if (!seen.has(need)) {
+        seen.add(need);
+        needed(need, seen);
+      }
+    return seen;
+  };
+  const report: Report = { files, modules: {}, unclaimed: [] };
+  const claimed = new Set<string>();
+  for (const [name, spec] of Object.entries(modules)) {
+    const before = new Set<string>();
+    for (const need of needed(name))
+      for (const f of named(modules[need]?.files ?? [])) closure(f, before);
+    const own = new Set<string>();
+    for (const f of named(spec.files)) closure(f, own);
+    const mine = [...own].filter((f) => !before.has(f)).sort();
+    for (const f of mine) claimed.add(f);
+    report.modules[name] = {
+      size: mine.reduce((total, f) => total + (files[f] ?? 0), 0),
+      files: mine,
+      missing: spec.files.filter((n) => fileOf(n, built) === undefined),
+    };
   }
+  report.unclaimed = built.filter((f) => !claimed.has(f)).sort();
   return report;
+}
+
+/** What `--check` finds wrong: a module over budget, a file no module claims, a row with no file. */
+export function problems(report: Report, modules: Record<string, ModuleSpec> = ALL): string[] {
+  const found: string[] = [];
+  for (const [name, { size, missing }] of Object.entries(report.modules)) {
+    const budget = modules[name]?.budget ?? 0;
+    if (size > budget) found.push(`${name}: ${size} B > ${budget} B`);
+    for (const file of missing) found.push(`${name}: no built file for ${file}`);
+  }
+  for (const file of report.unclaimed) found.push(`${file}: no module of modules.ts claims it`);
+  return found;
 }
 
 if (import.meta.main) {
@@ -75,37 +117,16 @@ if (import.meta.main) {
   }
   const report = measure(dir);
   const kB = (n: number) => `${(n / 1000).toFixed(1)} kB`;
-  for (const [name, size] of Object.entries(report.entries)) console.log(`${name}: ${kB(size)}`);
-  for (const [name, size] of Object.entries(report.lazy).sort((a, b) => b[1] - a[1]))
-    console.log(`  later ${name}: ${kB(size)}`);
+  for (const [name, { size, files }] of Object.entries(report.modules))
+    console.log(
+      flag === "--budgets"
+        ? `${name}: ${ceiling(size)}`
+        : `${name}: ${kB(size)} of ${kB(ALL[name]?.budget ?? 0)}  (${files.join(" ")})`,
+    );
   if (flag === "--check") {
-    const budget = JSON.parse(
-      readFileSync(join(import.meta.dirname, "size-budget.json"), "utf8"),
-    ) as {
-      define: number;
-      index: number;
-      "static.css": number;
-      "loader.js": number;
-      "embed.js": number;
-      chunks: Record<string, number>;
-    };
-    const failures: string[] = [];
-    const over = (what: string, size: number, max: number | undefined) => {
-      if (max !== undefined && size > max) failures.push(`${what}: ${size} B > ${max} B`);
-    };
-    over("define.js", report.entries["define.js"] ?? 0, budget.define);
-    over("index.js", report.entries["index.js"] ?? 0, budget.index);
-    over("static.css", report.files["static.css"] ?? 0, budget["static.css"]);
-    over("loader.js", report.files["loader.js"] ?? 0, budget["loader.js"]);
-    // The embed script sits in `cdn/`, beside this directory (embed-build.ts, D88).
-    const embed = join(dir, "..", "embed.js");
-    if (existsSync(embed)) over("embed.js", brotli(embed), budget["embed.js"]);
-    for (const [name, size] of Object.entries(report.lazy)) {
-      const key = name.replace(/-[A-Za-z0-9_-]{8}\.js$/, "");
-      over(name, size, budget.chunks[key]);
-    }
-    if (failures.length > 0) {
-      console.error(failures.join("\n"));
+    const found = problems(report);
+    if (found.length > 0) {
+      console.error(found.join("\n"));
       process.exit(1);
     }
   }

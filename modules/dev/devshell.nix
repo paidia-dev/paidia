@@ -14,7 +14,8 @@
 # git index, which only a jj command writes, so `check' snapshots the working
 # copy first. Command names avoid shell builtins (`test'), hence `tests'.
 #
-#   tests, lint, check   the verify commands; `e2e' is defined in e2e.nix
+#   tests, lint, check   the verify commands; `e2e' and `embed' are defined in
+#                        e2e.nix, `configurations' in checks.nix
 #   paidia               the package author's command (packages/build/cli.ts)
 #   up                   update flake.lock and nix/inputs/flake.lock and commit them with jj
 { inputs, ... }:
