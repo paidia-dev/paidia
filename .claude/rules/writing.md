@@ -41,7 +41,7 @@ A change to one of these updates every place that lists it. `rg` finds the rest.
 | A part's licence, or a part added | README ("Licence"), AGENTS.md rule 7 and layout, `REUSE.toml`, `LICENSES/`, `docs/plan.md` D73, `packages/build/npm.ts`, the `license` of `package.json` and each `source.json` |
 | A framework wrapper added, or the element's API (`packages/element/api.ts`) | the generated files (wrappers, JSX and framework types, `custom-elements.json`, `html-custom-data.json`, `web-types.json`: regenerate), README's per-framework install table, `docs/elements.md`, `docs/migrating.md` |
 | A theme preset added, or a token | `packages/themes`, `docs/styling.md` (tokens, presets), every preset (a test checks it), the builder |
-| A message key, or a message catalogue | the `Messages` type, every catalogue (a check compares keys), `docs/styling.md` (strings table), `docs/elements.md` |
+| A message key, or a message catalogue | the `Messages` type and the note above the key (`@max N` is its limit), every catalogue (a check compares keys), `locales/en.json`, `en.notes.json`, `en.po` (`node packages/core/locales-gen.ts --write`), `docs/styling.md` (strings table: `node packages/core/strings-gen.ts --write`), `docs/elements.md` |
 | A protocol addition | the table of additions in `docs/protocol.md` and in `docs/plan.md` D78, plus the row for "The protocol" above |
 | A change anyone using the package sees | `changes/<slug>.md` (`changes/README.md`), and `docs/migrating.md` for a rename or removal |
 | Commands, layout, tools | AGENTS.md's tables, README ("Development"), `modules/dev/devshell.nix`'s menu |

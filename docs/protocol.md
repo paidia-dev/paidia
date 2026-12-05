@@ -41,7 +41,7 @@ each manifest against it, and the manifest checks every file (D88). `paidia site
 not part of a package): an object from a language tag (`de`, `pt-BR`) to `{ path, hash }`, where
 `path` is relative to `index.json` (`messages/de.js`) and `hash` the sha256 of that file. The
 file is `export default` followed by one JSON object and `;`: a flat record from a key to a
-text, with `$lang` its language (`Messages` in `packages/protocol/messages.ts`; a key it lacks is
+text, with `$lang` its language and optionally `@name` and `@dir` (`Messages` in `packages/protocol/messages.ts`; a key it lacks is
 English). The host reads the file as text, checks the hash, parses the JSON and never runs it.
 A package is not involved: the host's words are the site's, a package's titles its manifest's.
 

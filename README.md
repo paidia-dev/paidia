@@ -199,7 +199,9 @@ is built in. A playground speaks its own `lang`, else an ancestor's, else `<html
 never the browser's language). `registerLocale(catalogue)` from `paidia/i18n` adds a
 language for the page, `el.messages = { run: "Go" }` overrides texts for one element, and
 `paidia site --messages <dir>` puts catalogues in the built directory for the elements to
-fetch. The format, the keys and right-to-left are in [docs/styling.md](docs/styling.md#strings-and-languages).
+fetch. The catalogue is found by CLDR's rules (`zh-TW` reads `zh-Hant`, `es-MX` reads `es-419`).
+The format, the keys, right-to-left, the files a translator starts from (`locales/`) and how to
+contribute a translation are in [docs/styling.md](docs/styling.md#strings-and-languages).
 
 A page that draws its own controls and outputs (a chat, say) uses `chrome="none"`, the editor
 alone, with `run()`, `stop()` and the events; `<paidia-items for="p1" output="run">`

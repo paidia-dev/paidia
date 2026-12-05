@@ -4868,6 +4868,125 @@ now use the new names.
   author decides. The languages repository and the site follow in changes of their own, with
   their locks moved to this repository's.
 
+### D103. The translation rework (2026-12-05)
+
+Amends D81. A review of the comparable libraries (Shoelace and Web Awesome, Video.js 10, Lit
+Localize, Vaadin, CodeMirror; the Unicode, Weblate, MDN and TC39 pages named below, all read on
+2026-12-05) kept D81's design and found these gaps: the translators' notes lived in comments only
+a developer reads; a catalogue was found by cutting subtags off (`zh-TW` never reached
+`zh-Hant`); the generated text carried no `lang` or `dir` of its own; the editor read its
+language once; the renderer frame's one sentence was English; nothing checked a translation
+beyond its keys and placeholders.
+
+**Kept from D81.** A flat typed record, `{name}` placeholders, plural suffixes chosen by
+`Intl.PluralRules`, no parser, English built in, catalogues as hash-checked JSON read as data,
+key-by-key fallback to English, the page's language and never the browser's. Why no MessageFormat 2
+runtime: the specification is stable (UTS #35 part 9, CLDR 49, 2026-10-21), but the TC39
+`Intl.MessageFormat` proposal is at Stage 1 (last change 2024-02), so no browser has it; the
+reference runtime is a library of tens of kilobytes; Weblate, Crowdin, Lokalise, Phrase and Pontoon
+list no MF2 format; plural suffixes are what every tool reads. The door stays open: the translator
+makes text through one internal function `(key, params) => string` (`Formatter` in
+`core/i18n.ts`), so a catalogue that declares another syntax later can select another formatter
+without a change of keys. Revisit when `Intl.MessageFormat` reaches Stage 2.7 and Weblate or
+Crowdin lists MF2.
+
+**Translator files are generated** (`packages/core/locales-gen.ts`, `--write`, a test holds them
+equal, like the themes and the schemas), into `locales/` at the repository root:
+
+- `en.json`: the English catalogue as flat JSON, plurals as `_one`/`_other` (the i18next v4 layout;
+  Weblate, Crowdin and most tools read it), with the metadata `$lang`, `@name`, `@dir` first. A
+  translation is a copy named `<tag>.json`.
+- `en.notes.json`: for each key its note, its longest text, its `{names}` (a plural's `{count}` may
+  be said in words, so it is not required) and the Weblate flags that follow (`max-length:N`,
+  `placeholders:"{a}":"{b}"`).
+- `en.po`: the same as monolingual gettext: `#.` notes, `#,` flags, plural families as `msgid_plural`
+  with `Plural-Forms` for English. A translator may use either file.
+
+The notes are the comments above the keys of `Messages`; `@max N` at the end of one sets the limit
+(the toolbar's buttons, which have room for little); any other key may be about twice the English
+text, at least 40 characters. Weblate reads flags from the translation file itself (its
+documentation, checked 2026-12-05); native per-key descriptions it has for gettext PO but not for
+flat JSON, which is why the notes file and the PO export exist beside the JSON. The directory: the
+files are data a person edits and a tool reads, not code of a package, so `locales/` at the root
+(i18next's and Weblate's usual place), replacing the `packages/locales` D81 named; `paidia/locales/<tag>`
+still builds from it, and `en.notes.json` is never a catalogue.
+
+**The catalogue is found by CLDR's rules** (`localeChain` in `core/i18n.ts`):
+`new Intl.Locale(tag).maximize()` supplies the script, then language-script-region,
+language-script, language-region, CLDR's parent, the language, then English. The tags that CLDR
+connects without a script are a small table: an `es-` region other than `ES` to `es-419`;
+`pt-AO`, `-CH`, `-CV`, `-FR`, `-GQ`, `-GW`, `-LU`, `-MO`, `-MZ`, `-ST`, `-TL` to `pt-PT`; `zh-HK`
+and `zh-MO` to `zh-Hant`; the language `no` to `nb`, `iw` to `he`. A page that says `zh` reads
+`zh-Hans`; a script already in the tag is kept (`sr-Latn`). The script comes from the tag's
+own language and region, not from a catalogue found, so `pt` does not pick up a `pt-BR` file.
+Ship `zh-Hans`, `zh-Hant`, `pt-BR` and `pt-PT` as files of their own. RFC 4647 "lookup" (truncation,
+what D81 did and Shoelace and Video.js do) lacks the script step; there is no
+`Intl.LocaleMatcher` in the platform, and `Intl.Locale.maximize()` is in every browser.
+
+**`lang` and `dir` of the view.** A catalogue names its direction (`@dir`, else what CLDR says of the
+language) and its own name (`@name`, for a language switcher). A translator reports `lang`, the
+language its texts are in (the closest catalogue's, else `en`), and `dir` for it. The view's root
+(`<Playground>`, `<PlaygroundOutput>`, `<PlaygroundItems>`) sets `lang` and `dir` only when that
+language differs from the page's (same language and script is the same: `pt` and `pt-BR`). A
+page with `lang="fr"` and no French catalogue shows English, and says `lang="en"`: a screen reader
+then reads English with an English voice. The view reads the page's language from its
+parent, never from itself, since its own `lang` would feed back.
+
+**Formatting.** Every `Intl` formatter (numbers, lists, plural rules, durations) takes one tag,
+`Translator.locale`: the tag asked for when a catalogue speaks that language (so `de-CH` formats Swiss
+numbers with German words), else the texts' (English words get English numbers; D81 formatted
+them in the asked language, so a French page without a French catalogue read "2,8 MB"). Durations
+use `Intl.DurationFormat` where the browser has it and the catalogue has no `durationSeconds` or
+`durationMinutes` of its own; English keeps its own texts so that it reads "1 min 5 s" in every
+browser. `Intl.DurationFormat` is Baseline newly available since March 2025 (MDN, 2026-12-05); the
+two catalogue keys stay as the fallback until Baseline calls it widely available, thirty months
+later, **September 2027**, and go then (or sooner if the author moves the browser floor).
+
+**Checks.** `checkCatalogue(c, { maxLength })` names: an unknown key, a text that is no string,
+markup (a tag or a character reference), placeholders that differ from English's, a text over its
+key's limit (in code points, from `en.notes.json`), a `$lang` that is no tag, a `@dir` that is not
+`ltr` or `rtl`, and a plural family that lacks a category its language uses
+(`Intl.PluralRules(tag).resolvedOptions().pluralCategories`: Arabic has six, Japanese one).
+`catalogueWarnings(c)` reports what does not stop a locale shipping: a missing key, a text equal to
+English's in another language (a text of placeholders and signs only is exempt), no `@name`. D81's
+`complete` option is gone: a partial locale ships, falling back key by key. The pseudo-locales are
+generated by `core/testing-locales.ts` and are never files (a test holds `locales/` to that): `en-XA`
+(accented letters, vowels repeated for about 40 % more length, in brackets) and `ar-XB`
+(English in Arabic letters, right to left, six plural categories). `tests/i18n.spec.ts` shows a
+playground with every toolbar item in each, at 1100 and 420 pixels, and fails when a toolbar or status
+text is cut off or sticks out of the playground or the page, in the three browsers.
+
+**The editor and the frame.** The editor's own words are CodeMirror's "phrases" (the English text
+of each, `EditorState.phrases`); seven can be reached in our editor (`Control character`,
+`Completions`, `Selection deleted`, `close`, `New name`, `rename`, `Reference list`), now message keys
+(`phrase…`) mapped in `core/editor/phrases.ts`. They sit in a compartment together with the
+field's accessible name, and the editor follows its host's language and the page's catalogues (a
+`watchLanguage` and an `onLocales` listener), so a switch of `<html lang>` or a fetched catalogue
+applies at once; the editor's host was read once before, at its creation. A caller that
+passes its own translator (`text`) keeps it and may replace it with `setTranslator()`. The renderer
+frame, which has no catalogue and fetches nothing, gets its one sentence (`couldNotDraw`, with a
+`{message}`), its `lang` and its `dir` in the `render` message (`frameTexts` in
+`frame/messages.ts`, strict), in the language of the view that shows the output; a switch draws the
+frame again.
+
+**Size.** The runtime in the element's first chunk (`localeChain`, the metadata, the formatter seam,
+the editor's phrases follow) grew by a little: see `packages/element/size-budget.json`. The checks
+(`catalogueWarnings`, `categoriesOf`) are not imported by the page.
+
+**Not done here.** The real translations (`zh-Hans`, `ja`, and the rest): each is its own task, checked
+by a reader of that language. Lazy catalogue files and a language switcher are D69's open items.
+`Intl.RelativeTimeFormat` is not used: no output shows an elapsed time ("5 minutes ago").
+
+**Facts relied on (checked 2026-12-05).** UTS #35 part 9 (MessageFormat 2) stable in CLDR 49
+(2026-10-21); TC39 `proposal-intl-messageformat` Stage 1, last update 2024-02; Weblate: native
+descriptions for PO, XLIFF 1.x, ARB and a few more, not for flat JSON; its `max-length`,
+`placeholders`, `plurals` and `same-plurals` checks; flags may be set in the translation file;
+`Intl.DurationFormat` Baseline 2025; `Intl.Locale.prototype.maximize()` in every browser;
+CodeMirror's `EditorState.phrases` is an object from the English phrase to its translation, and
+a missing entry means the original; Shoelace requires `lang` on the component and shows the
+fallback `es-PE`, `es`, `en`; Video.js 10 derives `dir` from `lang` unless set and falls back the
+same way.
+
 ## 4. Repository layout
 
 ```
