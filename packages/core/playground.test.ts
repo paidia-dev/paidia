@@ -674,6 +674,140 @@ describe("the model: storage", () => {
   });
 });
 
+describe("the model: provenance and the site's run() of foreign code (D105)", () => {
+  const link = async (text: string) => {
+    const { encodeProgram } = await import("./storage.ts");
+    const packed = await encodeProgram({ language: "toy", files: [{ name: "main", text }] });
+    vi.stubGlobal("location", { href: "https://site.test/", hash: `#pg.a=${packed}` });
+  };
+  const refused = expect.objectContaining({ code: "foreign-code" });
+
+  it("starts as the page's, and the site's own writes keep it so", async () => {
+    const { pg } = rig();
+    expect(pg.provenance).toBe("page");
+    expect(pg.snapshot.provenance).toBe("page");
+    pg.code = "host's";
+    expect(pg.provenance).toBe("page");
+    await expect(pg.run()).resolves.toMatchObject({ outputs: { run: { status: "ok" } } });
+  });
+
+  it("makes a share link's program foreign, and refuses the site's run until the reader runs it", async () => {
+    await link("evil()");
+    const { pg, engine } = rig({ share: "a" });
+    await pg.ready;
+    await vi.waitFor(() => expect(pg.code).toBe("evil()"));
+    expect(pg.provenance).toBe("foreign");
+    expect(pg.snapshot.provenance).toBe("foreign");
+    // Straight after the link filled the editor: refused, and nothing ran.
+    await expect(pg.run()).rejects.toEqual(refused);
+    await expect(pg.run("run", { by: "host" })).rejects.toEqual(refused);
+    expect(engine.produced).toEqual([]);
+    // The reader's Run is the consent, for this code.
+    await expect(pg.run(undefined, { by: "reader" })).resolves.toMatchObject({
+      outputs: { run: { status: "ok" } },
+    });
+    expect(pg.provenance).toBe("foreign");
+    await expect(pg.run()).resolves.toMatchObject({ outputs: { run: { status: "ok" } } });
+    expect(engine.produced.filter((p) => p.output === "run")).toHaveLength(2);
+  });
+
+  it("waits for the link before the site's run, which then finds foreign code", async () => {
+    await link("evil()");
+    const { pg, engine } = rig({ share: "a" });
+    // Called before the link is read: still refused.
+    await expect(pg.run()).rejects.toEqual(refused);
+    expect(engine.produced).toEqual([]);
+  });
+
+  it("asks for the reader again when the foreign code changes after the reader ran it", async () => {
+    await link("evil()");
+    const { pg } = rig({ share: "a" });
+    await pg.ready;
+    await vi.waitFor(() => expect(pg.code).toBe("evil()"));
+    await pg.run(undefined, { by: "reader" });
+    pg.applyChanges([{ from: 0, to: 0, insert: "more " }]);
+    expect(pg.provenance).toBe("foreign");
+    await expect(pg.run()).rejects.toEqual(refused);
+  });
+
+  it("is sticky against the site's insertText and a stored copy, and ends with reset() or the site's code", async () => {
+    await link("evil()");
+    const { pg } = rig({ share: "a", code: "start" });
+    await pg.ready;
+    await vi.waitFor(() => expect(pg.code).toBe("evil()"));
+    await pg.insertText("x").catch(() => {});
+    expect(pg.provenance).toBe("foreign");
+    pg.code = "mine";
+    expect(pg.provenance).toBe("page");
+    await expect(pg.run()).resolves.toMatchObject({ outputs: { run: { status: "ok" } } });
+    pg.applyChanges([{ from: 0, to: 0, insert: "a" }]);
+    expect(pg.provenance).toBe("foreign");
+    await pg.reset();
+    expect(pg.provenance).toBe("page");
+    expect(pg.code).toBe("start");
+  });
+
+  it("makes a collaborator's change foreign, and the reader's own edit theirs", async () => {
+    const { pg } = rig();
+    pg.applyChanges([]);
+    expect(pg.provenance).toBe("page");
+    pg.applyChanges([{ from: 0, to: 0, insert: "a" }]);
+    expect(pg.provenance).toBe("foreign");
+    await expect(pg.run()).rejects.toEqual(refused);
+    pg.applyChanges([{ from: 0, to: 0, insert: "b" }], { as: "reader" });
+    expect(pg.provenance).toBe("reader");
+    await expect(pg.run()).resolves.toMatchObject({ outputs: { run: { status: "ok" } } });
+  });
+
+  it("takes a stored program as the reader's own, unless the backend says it is another user's", async () => {
+    const own = memory({ k: "mine" });
+    const a = rig({ storage: own.storage, storageKey: "k" });
+    await a.pg.ready;
+    await settle();
+    expect(a.pg.code).toBe("mine");
+    expect(a.pg.provenance).toBe("reader");
+    await expect(a.pg.run()).resolves.toMatchObject({ outputs: { run: { status: "ok" } } });
+
+    const other = memory({ k: "theirs" });
+    const stored = other.map.get("k") as Program;
+    other.map.set("k", { ...stored, provenance: "foreign" });
+    const b = rig({ storage: other.storage, storageKey: "k" });
+    await b.pg.ready;
+    await settle();
+    expect(b.pg.code).toBe("theirs");
+    expect(b.pg.provenance).toBe("foreign");
+    await expect(b.pg.run()).rejects.toEqual(refused);
+    // openKey of one of the reader's own programs, and the site's fallback text.
+    other.map.set("own", { language: "toy", files: [{ name: "main", text: "own" }] });
+    await b.pg.openKey("own", "fallback");
+    expect(b.pg.provenance).toBe("reader");
+    await b.pg.openKey("nothing", "fallback");
+    expect(b.pg.provenance).toBe("page");
+    expect(b.pg.code).toBe("fallback");
+  });
+
+  it("does not count a link the site's code wrote over", async () => {
+    await link("evil()");
+    const { pg } = rig({ share: "a" });
+    pg.code = "site's";
+    await pg.ready;
+    await settle();
+    expect(pg.code).toBe("site's");
+    expect(pg.provenance).toBe("page");
+  });
+
+  it("lets live outputs follow foreign code as before, in the default engine", async () => {
+    await link("evil()");
+    const { pg, engine } = rig({ share: "a", live: "all" });
+    await pg.ready;
+    await vi.waitFor(() => expect(pg.code).toBe("evil()"));
+    await pg.activate();
+    await settle();
+    expect(pg.provenance).toBe("foreign");
+    expect(engine.produced.some((p) => p.trigger === "change")).toBe(true);
+  });
+});
+
 describe("the model: examples", () => {
   it("fetches the package's examples", async () => {
     vi.stubGlobal("fetch", async (url: URL) => new Response(`code of ${url.pathname}`));

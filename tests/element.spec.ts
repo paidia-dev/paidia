@@ -99,6 +99,41 @@ test("a share link pre-fills one playground and runs nothing", async ({ page }) 
   expect(await page.locator("iframe").count()).toBe(0);
 });
 
+test("the page's own run() of a link's program is refused until the reader has run it (D105)", async ({
+  page,
+}) => {
+  await page.goto(`${SITE}/element.html`);
+  const payload = await page.evaluate(async () => {
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({ language: "echo", files: [{ name: "main", text: "echo from a link" }] }),
+    );
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+    const out = new Uint8Array(await new Response(stream).arrayBuffer());
+    return btoa(String.fromCharCode(...out))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replace(/=+$/, "");
+  });
+  await page.goto("about:blank");
+  await page.goto(`${SITE}/element.html#pg.first=${payload}`);
+  await expect(page.locator("#first .cm-content")).toContainText("echo from a link");
+  type El = HTMLElement & { run(): Promise<unknown> };
+  const call = () =>
+    page.evaluate(() =>
+      (document.getElementById("first") as El).run().then(
+        () => "ran",
+        (e: { code?: string }) => e.code ?? String(e),
+      ),
+    );
+  expect(await call()).toBe("foreign-code");
+  // Nothing started: no frame.
+  expect(await page.locator("iframe").count()).toBe(0);
+  // The reader's own Run is the consent; the page's calls work after it.
+  await page.locator("#first .pg-run").click();
+  await expect(page.locator("#first .pg-output")).toContainText("from a link");
+  expect(await call()).toBe("ran");
+});
+
 test("a check-only language activates instead of running", async ({ page }) => {
   await page.goto(`${FULL}/element.html`);
   const third = page.locator("#third");

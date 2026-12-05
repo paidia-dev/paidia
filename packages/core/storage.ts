@@ -10,8 +10,18 @@
  *   httpStorage(url)       a small JSON API any backend can implement
  *
  * A program loaded from a link or from another user is untrusted input: it
- * fills the editor and runs only when the reader presses Run (D5).
+ * fills the editor and runs only when the reader presses Run (D5, D105).
  */
+
+/**
+ * Who wrote the code a playground holds (D105): `page` (the site: an attribute,
+ * a template, a `<pre>`, the `code` its script set), `reader` (typed over it, or
+ * kept from the reader's own earlier edits) or `foreign` (a share link, another
+ * user's stored program, a collaborator's change, `embed.html`). Foreign code
+ * stays foreign until `reset()`, or until the reader edits it; the site's own
+ * `run()` of it waits for the reader.
+ */
+export type Provenance = "page" | "reader" | "foreign";
 
 export interface Program {
   /** A package id. */
@@ -19,6 +29,11 @@ export interface Program {
   files: { name: string; text: string }[];
   /** The backend's own: title, author, visibility…; passed through untouched. */
   meta?: Record<string, unknown>;
+  /**
+   * Whose program a load returns (D105): a backend that serves other users' programs says
+   * `"foreign"`; without it the program is the reader's own. A save never needs it.
+   */
+  provenance?: "reader" | "foreign";
 }
 
 export interface Entry {
@@ -105,6 +120,7 @@ export function browserStorage(name = "paidia"): Storage {
           files: p.files,
           version: p.version,
           ...(p.meta ? { meta: p.meta } : {}),
+          ...(p.provenance ? { provenance: p.provenance } : {}),
         }
       );
     },
@@ -239,6 +255,7 @@ export function webStorage(options: WebStorageOptions = {}): Storage {
         language: program.language,
         files: program.files,
         ...(program.meta ? { meta: program.meta } : {}),
+        ...(program.provenance ? { provenance: program.provenance } : {}),
         ...(version ? { version } : {}),
       };
     },

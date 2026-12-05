@@ -79,6 +79,7 @@ import {
   decodeProgram,
   encodeProgram,
   type Program,
+  type Provenance,
   type Storage,
   webStorage,
 } from "./storage.ts";
@@ -223,6 +224,8 @@ export interface PlaygroundSnapshot {
    */
   readonly phase: Phase;
   readonly code: string;
+  /** Who wrote the code (D105): the site, the reader, or a foreign source (a share link, another user). */
+  readonly provenance: Provenance;
   readonly setup: string | undefined;
   readonly prelude: string | undefined;
   readonly tests: string | undefined;
@@ -354,6 +357,12 @@ export interface Playground extends EventTarget {
   readonly selection: CodeRange;
   /** Set: the host's write, silent. */
   code: string;
+  /**
+   * Who wrote the code (D105). Foreign code (a share link, another user's program, a
+   * collaborator's `applyChanges`) is foreign until `reset()` or the reader's edit; the
+   * site's `run()` of it fails with `foreign-code` until the reader has pressed Run on it.
+   */
+  readonly provenance: Provenance;
   setup: string | undefined;
   prelude: string | undefined;
   tests: string | undefined;
@@ -560,6 +569,9 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #tests: string | undefined;
   /** The host wrote the code: a stored or shared program never replaces it. */
   #hostOwned = false;
+  /** Who wrote the code (D105), and the code the reader last ran while it was foreign. */
+  #provenance: Provenance = "page";
+  #acknowledged: string | undefined;
   #language: Language | undefined;
   #packageError: PlaygroundError | undefined;
   #state: PlaygroundState;
@@ -886,6 +898,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return {
       phase: this.#phase(),
       code: this.code,
+      provenance: this.#provenance,
       setup: this.#setup,
       prelude: this.#prelude,
       tests: this.#tests,
@@ -913,9 +926,23 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return this.#editor?.text() ?? this.#code;
   }
 
+  get provenance(): Provenance {
+    return this.#provenance;
+  }
+
+  /** Records who wrote the code now; the snapshot follows. */
+  #provenanceIs(provenance: Provenance): void {
+    if (this.#provenance === provenance) return;
+    this.#provenance = provenance;
+    if (provenance !== "foreign") this.#acknowledged = undefined;
+    this.#touched();
+  }
+
   set code(value: string) {
     const next = String(value);
     this.#hostOwned = true;
+    // The site wrote all of it.
+    this.#provenanceIs("page");
     if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), next));
     else {
       this.#code = next;
@@ -981,6 +1008,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   applyChanges(changes: readonly TextChange[], options: { as?: "host" | "reader" } = {}): void {
     if (options.as === "reader") {
+      this.#provenanceIs("reader");
       this.#nextBy = "host";
       if (this.#editor) this.#editor.applyLocal(changes);
       else {
@@ -992,6 +1020,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
       return;
     }
     this.#hostOwned = true;
+    // A remote change is somebody else's text in the code (D105).
+    if (changes.length > 0) this.#provenanceIs("foreign");
     if (this.#editor) this.#editor.applyRemote(changes);
     else {
       this.#code = applyTextChanges(this.#code, changes);
@@ -1024,6 +1054,9 @@ export class PlaygroundModel extends EventTarget implements Playground {
     this.#code = code;
     if (!remote) {
       this.#edited = true;
+      // The reader's own typing, pasting or fix makes the code theirs; the site's
+      // `insertText()` does not (D105).
+      if (this.#nextBy !== "host") this.#provenanceIs("reader");
       this.#scheduleSave();
       if (this.#options.start === "edit" && this.#language?.engine.state.kind === "idle")
         void this.activate().catch(() => {});
@@ -1059,6 +1092,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
     const names = new Set([options.language, l.manifest.id, ...l.manifest.aliases]);
     const fromLink = force ? undefined : await this.#sharedProgram(names);
     let text = fromLink;
+    // A share link is foreign; a stored program is the reader's own unless the backend says it is not (D105).
+    let from: Provenance = "foreign";
     if (text === undefined && this.#storage && options.storageKey) {
       const program = await this.#storage.load(options.storageKey).catch(() => undefined);
       let found = program;
@@ -1073,9 +1108,11 @@ export class PlaygroundModel extends EventTarget implements Playground {
           break;
         }
       text = found && names.has(found.language) ? found.files[0]?.text : undefined;
+      from = found?.provenance === "foreign" ? "foreign" : "reader";
     }
     if (text === undefined || this.#disposed) return false;
     if (!force && (this.#hostOwned || this.#edited)) return true;
+    this.#provenanceIs(from);
     this.#code = text;
     if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), text));
     this.#touched();
@@ -1088,6 +1125,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     this.#edited = false;
     if (await this.#loadStored(true)) return;
     // Nothing is kept under this key yet: it starts as `fallback`, which only a reader's edit saves.
+    this.#provenanceIs("page");
     if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), fallback));
     else this.#code = fallback;
     this.#touched();
@@ -1564,6 +1602,9 @@ export class PlaygroundModel extends EventTarget implements Playground {
     await this.#ready.catch((e) => {
       throw asError(e);
     });
+    // The code to run is what a link or the store put in the editor, if either did (D105).
+    await this.#loaded;
+    this.#admit(run.by);
     const manifest = (this.#language as Language).manifest;
     const ids =
       wanted === undefined
@@ -1614,6 +1655,20 @@ export class PlaygroundModel extends EventTarget implements Playground {
       clearTimeout(timer);
     }
     return result;
+  }
+
+  /**
+   * Foreign code is not run by the site's own call before the reader has run it (D105):
+   * the reader's Run is the consent, for the code as it is then. Throws `foreign-code`.
+   */
+  #admit(by: "reader" | "host" | "auto"): void {
+    if (this.#provenance !== "foreign") return;
+    if (by === "reader") this.#acknowledged = this.code;
+    else if (this.#acknowledged !== this.code)
+      throw new PlaygroundError(
+        "foreign-code",
+        "run() was refused: the code came from a share link, another user or a remote change, and the reader has not run it yet; it runs when the reader presses Run",
+      );
   }
 
   #ownTrigger(o: OutputDecl): "run" | "change" | "demand" {
@@ -1848,6 +1903,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
       this.#code = this.#original;
       this.#documentChanged(true);
     }
+    // After the editor's own change event, which counts as the reader's.
+    this.#provenanceIs("page");
     await this.clearStored();
     this.#touched();
   }
