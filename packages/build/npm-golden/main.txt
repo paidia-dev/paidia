@@ -34,6 +34,7 @@ build/engines.js
 build/index.js
 build/precompute.js
 build/remote-control.js
+build/sandbox-record.js
 build/site.js
 build/verify.js
 cdn/element/PlaygroundOutput-HASH.js
@@ -158,6 +159,7 @@ serve/index.js
 solid/Playground.jsx
 solid/PlaygroundItems.jsx
 solid/PlaygroundOutput.jsx
+solid/RemoteNotice.jsx
 solid/Uses.jsx
 solid/create-playground.js
 solid/hold.js
