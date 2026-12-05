@@ -105,4 +105,80 @@ describe("listeners", () => {
     }
     expect(got).toEqual(["x"]);
   });
+
+  describe("a worker that joins later (D113)", () => {
+    const initialize = (id: number) =>
+      JSON.stringify({ jsonrpc: "2.0", id, method: "initialize", params: { locale: "en" } });
+
+    it("is initialized with the page's own initialize, and gets no broadcast before", async () => {
+      const [outHost, out] = pair();
+      const [lspHost, lsp] = pair();
+      const router = new Router([{ id: "outputs", serves: ["outputs"], channel: outHost }]);
+      const heard: Record<string, unknown>[] = [];
+      router.subscribe((m) => heard.push(JSON.parse(m) as Record<string, unknown>));
+      const toOut: Record<string, unknown>[] = [];
+      out.subscribe((m) => toOut.push(JSON.parse(m) as Record<string, unknown>));
+      const toLsp: Record<string, unknown>[] = [];
+      lsp.subscribe((m) => toLsp.push(JSON.parse(m) as Record<string, unknown>));
+      const tick = () => new Promise((r) => setTimeout(r, 0));
+      // The page initializes with one worker.
+      router.send(initialize(1));
+      await tick();
+      out.send(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { capabilities: {} } }));
+      router.send(JSON.stringify({ jsonrpc: "2.0", method: "initialized", params: {} }));
+      // The second worker joins.
+      const joining = { id: "lsp", serves: ["lsp" as const], channel: lspHost };
+      router.add(joining);
+      router.send(
+        JSON.stringify({ jsonrpc: "2.0", method: "textDocument/didOpen", params: { x: 1 } }),
+      );
+      await tick();
+      expect(toLsp).toEqual([]);
+      const done = router.join(joining, { locale: "en" }, 1000);
+      await tick();
+      expect(toLsp.map((m) => m["method"])).toEqual(["initialize"]);
+      lsp.send(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: toLsp[0]?.["id"],
+          result: { capabilities: { hoverProvider: true } },
+        }),
+      );
+      await done;
+      expect(toLsp.map((m) => m["method"])).toEqual(["initialize", "initialized"]);
+      // Now it takes broadcasts and its requests.
+      router.send(
+        JSON.stringify({ jsonrpc: "2.0", method: "textDocument/didChange", params: { x: 2 } }),
+      );
+      router.send(JSON.stringify({ jsonrpc: "2.0", id: 9, method: "textDocument/hover" }));
+      await tick();
+      expect(toLsp.map((m) => m["method"]).slice(2)).toEqual(["textDocument/didChange", "textDocument/hover"]);
+      // A client that initializes later is answered from both workers' answers, asking neither again.
+      const before = toOut.length + toLsp.length;
+      router.send(initialize(2));
+      await tick();
+      expect(toOut.length + toLsp.length).toBe(before);
+      expect(heard.at(-1)).toMatchObject({
+        id: 2,
+        result: { capabilities: { hoverProvider: true } },
+      });
+    });
+
+    it("can be dropped when it fails to join", async () => {
+      const [outHost] = pair();
+      const [lspHost] = pair();
+      const router = new Router([{ id: "outputs", serves: ["outputs"], channel: outHost }]);
+      const joining = { id: "lsp", serves: ["lsp" as const], channel: lspHost };
+      router.add(joining);
+      await expect(router.join(joining, {}, 20)).rejects.toThrow(/did not answer initialize/);
+      router.drop(joining);
+      const heard: string[] = [];
+      router.subscribe((m) => heard.push(m));
+      router.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "textDocument/hover" }));
+      // With the joiner gone, the outputs worker is the one that gets it.
+      await new Promise((r) => setTimeout(r, 0));
+      expect(heard).toEqual([]);
+    });
+  });
 });
+

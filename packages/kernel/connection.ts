@@ -5,7 +5,8 @@
  * (`admit.ts`) inside each path that sends a document or makes a worker evaluate it:
  *
  * - `admit(why)`: a run's admission alone, before anything starts (a refused run touches nothing).
- * - `start(role, why)`: activates the engine, for a run, an item's action or the language server.
+ * - `start(role, why)`: starts the workers of the role (D113): `outputs` for a run or an item's
+ *   action, `lsp` for the language server; a package's other workers stay unstarted until asked.
  * - `sync(message, why)`: `didOpen`, `didChange`, `didClose` of this connection's document.
  * - `lsp(params, why)`: the language server's `initialize`, and a link for its queries.
  * - `produce`, `action`: an output, an item's button.
@@ -27,6 +28,7 @@ import {
   PlaygroundError,
   type ProduceParams,
   type ProduceResult,
+  type Role,
 } from "../protocol/index.ts";
 import { Admission, type Provenance, type Why } from "./admit.ts";
 import type { CatalogEntry } from "./catalog.ts";
@@ -159,6 +161,8 @@ export interface Connection {
   /** Why the engine failed, when its state is `failed`. */
   readonly failure: unknown;
   readonly download: Readonly<{ variant: number; runtime: string; bytes: number }>;
+  /** What the reader downloads for these roles, a file two workers list counted once (D113). */
+  downloadOf(roles: readonly Role[]): Readonly<{ variant: number; runtime: string; bytes: number }>;
   readonly negotiated: Readonly<{ host: readonly string[]; worker: readonly string[] }>;
   /** The site's remote this engine may use (D93): its name and host. */
   readonly remote: Readonly<{ name: string; host: string }> | undefined;
@@ -173,15 +177,23 @@ export interface Connection {
   onState(handler: (state: EngineState) => void): () => void;
   /** A run's admission (D105), alone: refused with `foreign-code`; the reader's run is recorded as consent. */
   admit(why: Why): void;
-  /** Activates the engine for a run, an item's action or the language server; a run is admitted first. */
-  start(role: "run" | "action" | "lsp", why: Why): Promise<void>;
+  /**
+   * Starts the workers for a run, an item's action (the `outputs` role) or the language server
+   * (the `lsp` role), or the `roles` named; a run is admitted first. Roles started earlier are
+   * left running (D113).
+   */
+  start(
+    role: "run" | "action" | "lsp",
+    why: Why,
+    options?: { roles?: readonly Role[] },
+  ): Promise<void>;
   /** Sends this connection's document to the workers; nothing once the connection is closed. */
   sync(message: DocumentSync, why: Why): void;
   /** The language server's `initialize` and `initialized`; the server's answer, and a link for its queries. */
   lsp(
     params: Record<string, unknown>,
     why: Why,
-    options?: { timeoutMs?: number },
+    options?: { timeoutMs?: number; roles?: readonly Role[] },
   ): Promise<{ result: unknown; link: QueryLink }>;
   /** The editor library's connection to the server (until D114): queries, and its documents' sync through their own connections. */
   transport(why: Why): Transport;
@@ -309,6 +321,13 @@ function connect(
   const id = l.manifest.id;
   const release = holder.hold(id);
   let closed = false;
+  /** The roles this connection started (D113); an engine that stops forgets them. */
+  const startedRoles = new Set<Role>();
+  /** The roles being started now, each with the start that has it. */
+  const starting = new Map<Role, Promise<void>>();
+  const offIdle = l.engine.onState((s) => {
+    if (s.kind === "idle") startedRoles.clear();
+  });
   /** The last reason given: the library client's sync of this document goes under it. */
   let lastWhy: Why | undefined;
   const live = () => {
@@ -359,6 +378,7 @@ function connect(
     get download() {
       return Object.freeze({ ...l.engine.download });
     },
+    downloadOf: (roles) => Object.freeze({ ...l.engine.downloadOf(roles) }),
     get negotiated() {
       const n = l.engine.negotiated;
       return Object.freeze({ host: [...n.host], worker: [...n.worker] });
@@ -379,12 +399,45 @@ function connect(
       noted(why);
       admission.run(why);
     },
-    start: async (role, why) => {
+    start: async (role, why, options = {}) => {
       noted(why);
       if (role === "run") admission.run(why);
       else if (role === "action") admission.action(why);
       else admission.lsp(why);
-      if (l.engine.state.kind !== "ready") await l.engine.activate();
+      const roles = options.roles ?? (role === "lsp" ? ["lsp" as const] : ["outputs" as const]);
+      // A role this connection started and the engine still runs needs no second call; one being
+      // started is waited for, not asked for again.
+      const missing = roles.filter((r) => !(startedRoles.has(r) && l.engine.state.kind === "ready"));
+      const fresh = missing.filter((r) => !starting.has(r));
+      let mine: Promise<void> | undefined;
+      if (fresh.length > 0) {
+        let done = () => {};
+        let fail = (_: unknown) => {};
+        mine = new Promise<void>((resolve, reject) => {
+          done = resolve;
+          fail = reject;
+        });
+        // Marked before the engine is asked: its state may change, and a listener start again, at once.
+        for (const r of fresh) starting.set(r, mine);
+        const settle = () => {
+          for (const r of fresh) starting.delete(r);
+        };
+        l.engine.activate(fresh).then(
+          () => {
+            for (const r of fresh) startedRoles.add(r);
+            settle();
+            done();
+          },
+          (error: unknown) => {
+            settle();
+            fail(error);
+          },
+        );
+      }
+      await Promise.all([
+        ...missing.filter((r) => !fresh.includes(r)).map((r) => starting.get(r)),
+        mine,
+      ]);
     },
     sync: (message, why) => {
       // A closed connection's document is gone with it: a late `didClose` has nowhere to go.
@@ -400,7 +453,7 @@ function connect(
     lsp: async (params, why, options = {}) => {
       noted(why);
       admission.lsp(why);
-      if (l.engine.state.kind !== "ready") await l.engine.activate();
+      await l.engine.activate(options.roles ?? ["lsp"]);
       const client = new Client(l.engine.channel);
       try {
         const result = await client.request("initialize", params, {
@@ -508,6 +561,7 @@ function connect(
     close: () => {
       if (closed) return;
       closed = true;
+      offIdle();
       if (l.owners.get(uri) === owned) l.owners.delete(uri);
       release();
     },

@@ -5,9 +5,12 @@
  * - **Variant.** The first index whose probes all pass, for every worker
  *   (a worker with fewer variants keeps its last). If a worker turns out
  *   unavailable while starting, the next index, for the rest of the page.
- * - **Activation.** Fetches the variant's files from the package, checks
- *   each sha256, and starts the workers in one sandbox (`Launcher`): the
- *   `eval` frame if any variant needs it, else the `wasm` one.
+ * - **Activation, by role (D113).** `activate(roles)` fetches the files of the workers
+ *   those roles need (`outputs`: Run and the other outputs; `lsp`: the editor's server), checks
+ *   each sha256, and starts them in one sandbox (`Launcher`): the `eval` frame if any variant
+ *   needs it, else the `wasm` one. A file two workers list is fetched once, by hash. A role
+ *   that starts later joins the router (`Router.join`): it is initialized with the page's
+ *   `initialize` and sent the open documents, and the engine's state stays `ready`.
  * - **Placement (D93).** Each worker runs in the sandbox or on the site's
  *   remote, by the worker: one with no variant runs only on the remote; with
  *   `prefer: "remote"` every worker tries it first and a browser variant takes
@@ -53,10 +56,16 @@ import {
   type Probe,
   type ProduceResult,
   produceParams,
+  type FileEntry,
+  type Role,
+  ROLES,
+  roleBytes,
+  storedPieces,
   type Trigger,
   type Variant,
   validate,
   workerFeatures,
+  workersFor,
 } from "../protocol/index.ts";
 import { applyChanges, type Position as Pos } from "../protocol/text.ts";
 import { type Channel, Listeners } from "./channel.ts";
@@ -65,7 +74,7 @@ import { sha256 } from "./hash.ts";
 import { decodeBlob } from "../core/encoding.ts";
 import { streamedItems } from "../core/items.ts";
 import { missingProbes } from "./probes.ts";
-import { Router } from "./router.ts";
+import { Router, type RoutedWorker } from "./router.ts";
 import { Client, RpcError, Timeout } from "./rpc.ts";
 import type { Launched, Launcher } from "./sandbox.ts";
 
@@ -151,15 +160,22 @@ export class Engine {
   #fallbackInfo: Fallback | undefined;
   #launcher: Launcher | undefined;
   #launcherPolicy: Policy | undefined;
-  #launched: Launched[] = [];
+  /** The launched workers, by their index in the manifest: those whose role started. */
+  #launched: (Launched | undefined)[] = [];
+  /** The workers that ran since the engine was last closed: a restart starts these again. */
+  readonly #ran = new Set<number>();
   /** The remote's launcher, once a worker went there. */
   #remoteLauncher: Launcher | undefined;
   /** Every worker goes to the remote: `prefer: "remote"`, or a package no browser variant runs on. */
   #remoteAll: boolean;
   #router: Router | undefined;
   #client: Client | undefined;
-  #files = new Map<string, Record<string, Blob>[]>();
-  #activating: Promise<void> | undefined;
+  /** Each file fetched, by what is stored (D113): a file two workers list is one Blob. */
+  readonly #fileBlobs = new Map<string, Promise<Blob>>();
+  /** The activation of each set of roles, shared by every call for it. */
+  readonly #activations = new Map<string, Promise<void>>();
+  /** The activations run one after another: they share the sandbox and the router. */
+  #chain: Promise<void> = Promise.resolve();
   /** The restart in progress: runs wait for it. */
   #restarting: Promise<void> | undefined;
   /** Whether the workers ever ran: only then can a failed restart be retried. */
@@ -285,16 +301,26 @@ export class Engine {
       this.#set({ kind: "starting", queued: place });
   }
 
-  /** The variant the reader would get, and its download in bytes (compressed): the workers that run here only. */
+  /** The variant the reader would get, and its download in bytes (compressed) for every role. */
   get download(): { variant: number; runtime: string; bytes: number } {
+    return this.downloadOf(ROLES);
+  }
+
+  /**
+   * What the reader downloads for `roles` (D113): the workers that run here only, each file
+   * counted once. Run's label says the `outputs` role's, or both when the editor has a server.
+   */
+  downloadOf(roles: readonly Role[]): { variant: number; runtime: string; bytes: number } {
     const placement = this.#placement();
-    const local = this.#variantsAt(this.#variant).filter(
-      (v, i): v is Variant => v !== undefined && !placement[i],
-    );
+    const variants = this.#variantsAt(this.#variant);
+    const local = workersFor(this.manifest, roles).flatMap((i) => {
+      const v = variants[i];
+      return v !== undefined && !placement[i] ? [v] : [];
+    });
     return {
       variant: this.#variant,
       runtime: local.length === 0 ? "remote" : local.map((v) => v.runtime).join("+"),
-      bytes: local.reduce((n, v) => n + v.files.reduce((m, f) => m + f.compressed, 0), 0),
+      bytes: roleBytes(this.manifest, this.#variant, roles, (i) => placement[i] === true).bytes,
     };
   }
 
@@ -303,37 +329,65 @@ export class Engine {
     return this.#failure;
   }
 
-  /** Downloads and starts the workers; safe to call again (it shares the first call). */
-  activate(): Promise<void> {
-    this.#activating ??= this.#activate().catch((error: unknown) => {
-      this.#activating = undefined;
-      this.#failure = error;
-      this.#set({ kind: "failed", reason: error instanceof Error ? error.message : String(error) });
-      throw error;
-    });
-    return this.#activating;
+  /**
+   * Downloads and starts the workers `roles` need (all roles by default); safe to call again (it
+   * shares the first call). A role that starts after another joins the running workers and
+   * leaves the state as it is; the first start moves it through `loading` and `starting`.
+   */
+  activate(roles: readonly Role[] = ROLES): Promise<void> {
+    const key = [...new Set(roles)].sort().join();
+    let activation = this.#activations.get(key);
+    if (!activation) {
+      const run = this.#chain.then(() => this.#activate(roles));
+      this.#chain = run.catch(() => {});
+      activation = run.catch((error: unknown) => {
+        this.#activations.delete(key);
+        throw error;
+      });
+      this.#activations.set(key, activation);
+    }
+    return activation;
   }
 
-  async #activate(): Promise<void> {
+  /** Whether the workers `role` needs are running. */
+  #has(role: Role): boolean {
+    return workersFor(this.manifest, [role]).every((i) => this.#launched[i] !== undefined);
+  }
+
+  async #activate(roles: readonly Role[]): Promise<void> {
+    await this.#restarting;
     for (;;) {
+      // Nothing of this engine runs yet: a first start, with a state of its own and a variant to fall back from.
+      const first = !this.#started;
       const placement = this.#placement();
-      const files = await this.#fetch(this.#variant, placement);
+      const wanted = workersFor(this.manifest, roles).filter((i) => !this.#ran.has(i));
+      if (wanted.length === 0 && !first) return;
+      // A file that does not come is no reason for another variant: that is for a worker that will not start.
+      const files = await this.#fetch(this.#variant, placement, wanted, first).catch(
+        (error: unknown) => {
+          if (first) return this.#fail(error);
+          throw error;
+        },
+      );
       try {
-        this.#set({ kind: "starting" });
-        await this.#start(files, placement);
-        this.#set({
-          kind: "ready",
-          variant: this.#variant,
-          ...this.#fallbackFields(),
-        });
+        if (first) this.#set({ kind: "starting" });
+        await this.#start(files, placement, wanted);
+        if (first)
+          this.#set({
+            kind: "ready",
+            variant: this.#variant,
+            ...this.#fallbackFields(),
+          });
         return;
       } catch (error) {
+        // A role that starts later fails on its own: what runs goes on.
+        if (!first) throw error;
         const reason = error instanceof Error ? error.message : String(error);
         if (error instanceof PlaygroundError && error.code.startsWith("remote-")) {
           // The remote said no (maintenance, no room, a build it lacks) or went away. Where every
           // worker has a browser variant, those take over for the rest of the page's life.
           const only = this.manifest.workers.some((w) => w.variants.length === 0);
-          if (error.code === "remote-consent" || !this.#remoteAll || only) throw error;
+          if (error.code === "remote-consent" || !this.#remoteAll || only) return this.#fail(error);
           this.#remoteAll = false;
           this.#fallback = reason;
           this.#fallbackInfo = { kind: "refused", error };
@@ -342,7 +396,7 @@ export class Engine {
         if (this.#variant + 1 >= this.#count) {
           // No browser variant runs here: the remote is on offer at the next press, which asks first.
           if (this.#options.remote && !this.#remoteAll) this.#remoteAll = true;
-          throw error;
+          return this.#fail(error);
         }
         // Unavailable here: the next variant, for the rest of the page's life.
         this.#fallback = reason;
@@ -358,102 +412,149 @@ export class Engine {
     }
   }
 
+  /** A first start failed: the state says so, and the caller gets the error. */
+  #fail(error: unknown): never {
+    this.#failure = error;
+    this.#set({ kind: "failed", reason: error instanceof Error ? error.message : String(error) });
+    throw error;
+  }
+
   /**
-   * The files of the variant at `index` for the workers that run here, `{}` for the others (they
-   * run on the remote, which holds the package).
+   * The files of the variant at `index` for the `wanted` workers that run here, `{}` for the
+   * others (they run on the remote, which holds the package, or are not wanted). Each stored
+   * piece is fetched once, by hash, whichever file or worker lists it, and a file already
+   * fetched for another worker is not fetched again (D113).
    */
-  async #fetch(index: number, placement: boolean[]): Promise<Record<string, Blob>[]> {
-    const key = `${index}:${placement.map((p) => (p ? "r" : "l")).join("")}`;
-    const cached = this.#files.get(key);
-    if (cached) return cached;
-    const variants = this.#variantsAt(index).map((v, i) => (placement[i] ? undefined : v));
-    const total = variants.reduce(
-      (n, v) => n + (v?.files.reduce((m, f) => m + f.compressed, 0) ?? 0),
-      0,
+  async #fetch(
+    index: number,
+    placement: boolean[],
+    wanted: number[],
+    report: boolean,
+  ): Promise<Record<string, Blob>[]> {
+    const variants = this.#variantsAt(index).map((v, i) =>
+      wanted.includes(i) && !placement[i] ? v : undefined,
     );
-    if (total === 0 && variants.every((v) => v === undefined))
-      return this.#files
-        .set(
-          key,
-          variants.map(() => ({})),
-        )
-        .get(key) as Record<string, Blob>[];
-    let loaded = 0;
-    this.#set({ kind: "loading", loaded, total });
+    const key = (f: FileEntry) =>
+      `${f.encoding ?? ""}:${f.decoded ?? ""}:${extensionOf(f.path)}:${storedPieces(f)
+        .map((p) => p.hash)
+        .join(",")}`;
+    const todo = new Map<string, FileEntry>();
+    for (const v of variants)
+      for (const f of v?.files ?? []) {
+        const k = key(f);
+        if (!this.#fileBlobs.has(k) && !todo.has(k)) todo.set(k, f);
+      }
     const doFetch = this.#options.fetch ?? ((url: URL) => fetch(url));
-    const result = await Promise.all(
+    // The pieces of the files still to fetch, each once.
+    const pieces = new Map<string, Promise<ArrayBuffer>>();
+    const sizes = new Map<string, number>();
+    for (const f of todo.values())
+      for (const piece of f.parts ?? [{ path: f.path, hash: f.hash, compressed: f.compressed }])
+        sizes.set(piece.hash, piece.compressed);
+    const total = [...sizes.values()].reduce((n, m) => n + m, 0);
+    let loaded = 0;
+    if (report && todo.size > 0) this.#set({ kind: "loading", loaded, total });
+    const piece = (
+      file: FileEntry,
+      part: { path: string; hash: string; compressed: number },
+    ): Promise<ArrayBuffer> => {
+      let pending = pieces.get(part.hash);
+      if (!pending) {
+        pending = this.#piece(doFetch, file, part).then((buffer) => {
+          loaded += part.compressed;
+          if (report) this.#set({ kind: "loading", loaded, total });
+          return buffer;
+        });
+        pieces.set(part.hash, pending);
+      }
+      return pending;
+    };
+    for (const [k, file] of todo) {
+      const made = this.#file(file, (part) => piece(file, part));
+      this.#fileBlobs.set(k, made);
+      made.catch(() => {
+        if (this.#fileBlobs.get(k) === made) this.#fileBlobs.delete(k);
+      });
+    }
+    return Promise.all(
       variants.map(async (variant) => {
         if (!variant) return {};
         const entries = await Promise.all(
-          variant.files.map(async (file) => {
-            // A file stored in parts: each part checked against the manifest, then
-            // one Blob of them all, with no joined copy (Haskell's is 128 MiB). The
-            // whole needs no hash of its own here: its parts' come from the same
-            // manifest, and the conformance kit checks the whole at build time.
-            // An encoded file is then decoded, as a stream, into the Blob the
-            // worker gets under the file's own path.
-            const pieces = file.parts ?? [
-              { path: file.path, hash: file.hash, compressed: file.compressed },
-            ];
-            const buffers = await Promise.all(
-              pieces.map(async (piece) => {
-                const url = this.#options.blobs
-                  ? new URL(blobName(piece.hash, file.path), this.#options.blobs)
-                  : new URL(piece.path, this.#options.base);
-                const response = await doFetch(url).catch((cause: unknown) => {
-                  throw new PlaygroundError(
-                    "network",
-                    `${piece.path}: ${cause instanceof Error ? cause.message : String(cause)}`,
-                    { url: url.href },
-                    { cause },
-                  );
-                });
-                if (!response.ok)
-                  throw new PlaygroundError("network", `${piece.path}: HTTP ${response.status}`, {
-                    url: url.href,
-                  });
-                const part = await response.arrayBuffer();
-                const hash = await sha256(part);
-                if (hash !== undefined && hash !== piece.hash)
-                  throw new PlaygroundError(
-                    "integrity",
-                    `${piece.path} is not the file the manifest lists (sha256 differs)`,
-                    { url: url.href },
-                  );
-                loaded += piece.compressed;
-                this.#set({ kind: "loading", loaded, total });
-                return part;
-              }),
-            );
-            const extension = file.path.slice(file.path.lastIndexOf(".") + 1);
-            const type = TYPES[extension] ?? "application/octet-stream";
-            if (file.encoding === undefined)
-              return [file.path, new Blob(buffers, { type })] as const;
-            const decoded = await decodeBlob(new Blob(buffers), file.encoding, type);
-            if (decoded.size !== file.decoded)
-              throw new Error(
-                `${file.path} decodes to ${decoded.size} bytes, the manifest lists ${file.decoded}`,
-              );
-            return [file.path, decoded] as const;
-          }),
+          variant.files.map(
+            async (file) => [file.path, await this.#fileBlobs.get(key(file))] as const,
+          ),
         );
-        return Object.fromEntries(entries);
+        return Object.fromEntries(entries) as Record<string, Blob>;
       }),
     );
-    this.#files.set(key, result);
-    return result;
   }
 
-  async #start(files: Record<string, Blob>[], placement: boolean[]): Promise<void> {
+  /** One stored piece, fetched and checked against the manifest's hash. */
+  async #piece(
+    doFetch: (url: URL) => Promise<Response>,
+    file: FileEntry,
+    piece: { path: string; hash: string },
+  ): Promise<ArrayBuffer> {
+    const url = this.#options.blobs
+      ? new URL(blobName(piece.hash, file.path), this.#options.blobs)
+      : new URL(piece.path, this.#options.base);
+    const response = await doFetch(url).catch((cause: unknown) => {
+      throw new PlaygroundError(
+        "network",
+        `${piece.path}: ${cause instanceof Error ? cause.message : String(cause)}`,
+        { url: url.href },
+        { cause },
+      );
+    });
+    if (!response.ok)
+      throw new PlaygroundError("network", `${piece.path}: HTTP ${response.status}`, {
+        url: url.href,
+      });
+    const part = await response.arrayBuffer();
+    const hash = await sha256(part);
+    if (hash !== undefined && hash !== piece.hash)
+      throw new PlaygroundError(
+        "integrity",
+        `${piece.path} is not the file the manifest lists (sha256 differs)`,
+        { url: url.href },
+      );
+    return part;
+  }
+
+  /**
+   * A file stored in parts: each part checked against the manifest, then one Blob of them all,
+   * with no joined copy (Haskell's is 128 MiB). The whole needs no hash of its own here: its
+   * parts' come from the same manifest, and the conformance kit checks the whole at build time.
+   * An encoded file is then decoded, as a stream, into the Blob the worker gets under the
+   * file's own path.
+   */
+  async #file(
+    file: FileEntry,
+    piece: (part: { path: string; hash: string; compressed: number }) => Promise<ArrayBuffer>,
+  ): Promise<Blob> {
+    const parts = file.parts ?? [
+      { path: file.path, hash: file.hash, compressed: file.compressed },
+    ];
+    const buffers = await Promise.all(parts.map((part) => piece(part)));
+    const type = TYPES[extensionOf(file.path)] ?? "application/octet-stream";
+    if (file.encoding === undefined) return new Blob(buffers, { type });
+    const decoded = await decodeBlob(new Blob(buffers), file.encoding, type);
+    if (decoded.size !== file.decoded)
+      throw new Error(
+        `${file.path} decodes to ${decoded.size} bytes, the manifest lists ${file.decoded}`,
+      );
+    return decoded;
+  }
+
+  /** Starts the `wanted` workers (the files are in `files`, by worker); the first start also makes the connection. */
+  async #start(files: Record<string, Blob>[], placement: boolean[], wanted: number[]): Promise<void> {
     // The page's sandbox settings stop changing with the first engine (D105).
     freezeSandbox();
     const variants = this.#variantsAt(this.#variant);
     const remote = this.#options.remote;
-    if (placement.some(Boolean)) {
-      const names = this.manifest.workers
-        .filter((_, i) => placement[i])
-        .map((w) => w.id)
-        .join(", ");
+    const away = wanted.filter((i) => placement[i]);
+    if (away.length > 0) {
+      const names = away.map((i) => (this.manifest.workers[i] as { id: string }).id).join(", ");
       if (!remote)
         throw new PlaygroundError(
           "remote-unavailable",
@@ -466,7 +567,8 @@ export class Engine {
           `running ${this.manifest.name} sends the code to ${remote.host}: the reader has not agreed yet`,
         );
     }
-    // The most a variant that runs here may do: eval, else WebAssembly, else neither.
+    // The most a variant that runs here may do: eval, else WebAssembly, else neither. Over every
+    // worker that runs here, whichever role starts: one frame serves the engine (D113).
     const here = variants.filter((v, i): v is Variant => v !== undefined && !placement[i]);
     const policy: Policy = here.some((v) => v.policy === "eval")
       ? "eval"
@@ -474,7 +576,7 @@ export class Engine {
         ? "plain"
         : "wasm";
     let launcher: Launcher | undefined;
-    if (here.length > 0) {
+    if (wanted.some((i) => !placement[i])) {
       if (this.#launcher && this.#launcherPolicy !== policy) this.#closeLauncher();
       if (!this.#launcher) {
         this.#launcher = await this.#options.launch(policy);
@@ -483,23 +585,73 @@ export class Engine {
       launcher = this.#launcher;
     }
     // The remote's code loads here, when a worker goes there: a page with no remote never has it.
-    if (placement.some(Boolean)) this.#remoteLauncher ??= await (remote as EngineRemote).launcher();
-    const launched = this.manifest.workers.map((w, i) => {
+    if (away.length > 0) this.#remoteLauncher ??= await (remote as EngineRemote).launcher();
+    const launched = wanted.map((i) => {
+      const w = this.manifest.workers[i] as Manifest["workers"][number];
       if (placement[i]) return (this.#remoteLauncher as Launcher).start(w.id, "", false, {});
       const v = variants[i] as Variant;
       return (launcher as Launcher).start(w.id, v.entry, v.module ?? false, files[i] ?? {});
     });
-    this.#launched = launched;
+    wanted.forEach((i, k) => {
+      this.#launched[i] = launched[k];
+    });
     try {
       await Promise.all(launched.map((l) => l.ready));
     } catch (error) {
       for (const l of launched) l.stop();
+      for (const i of wanted) this.#launched[i] = undefined;
       throw error;
     }
     for (const l of launched)
       l.onFailed((message) => void this.restart(`a worker failed: ${message}`));
-    this.#connect();
+    if (this.#router) await this.#join(wanted);
+    else this.#connect();
+    for (const i of wanted) this.#ran.add(i);
     this.#started = true;
+  }
+
+  /** A worker of the manifest as the router sees it. */
+  #routed(i: number): RoutedWorker {
+    const w = this.manifest.workers[i] as Manifest["workers"][number];
+    return { id: w.id, serves: w.serves, channel: (this.#launched[i] as Launched).channel };
+  }
+
+  /**
+   * The workers of a role that started after the others join the router: initialized with what
+   * the page sent at `initialize`, then told the open documents (D113).
+   */
+  async #join(wanted: number[]): Promise<void> {
+    const router = this.#router as Router;
+    const workers = wanted.map((i) => this.#routed(i));
+    for (const worker of workers) router.add(worker);
+    try {
+      for (const worker of workers) {
+        await router.join(worker, this.#initialize, RESTART_TIMEOUT_MS);
+        for (const [uri, doc] of this.#documents)
+          router.sendTo(
+            worker,
+            JSON.stringify({
+              jsonrpc: "2.0",
+              method: "textDocument/didOpen",
+              params: {
+                textDocument: {
+                  uri,
+                  languageId: doc.languageId,
+                  version: doc.version,
+                  text: doc.text,
+                },
+              },
+            }),
+          );
+      }
+    } catch (error) {
+      for (const [k, worker] of workers.entries()) {
+        router.drop(worker);
+        this.#launched[wanted[k] as number]?.stop();
+        this.#launched[wanted[k] as number] = undefined;
+      }
+      throw error;
+    }
   }
 
   #closeLauncher(): void {
@@ -512,11 +664,7 @@ export class Engine {
     this.#router?.close();
     this.#client?.close();
     const router = new Router(
-      this.manifest.workers.map((w, i) => ({
-        id: w.id,
-        serves: w.serves,
-        channel: (this.#launched[i] as Launched).channel,
-      })),
+      this.manifest.workers.flatMap((_, i) => (this.#launched[i] ? [this.#routed(i)] : [])),
     );
     router.onMalformed = (worker, reason) => this.onMalformed(`${worker}: ${reason}`);
     router.subscribe(this.#fromWorkers);
@@ -648,7 +796,10 @@ export class Engine {
 
   /** Never rejects: a failure is the state `failed`. */
   async #restart(reason: string): Promise<void> {
-    for (const l of this.#launched) l.stop();
+    // The workers that ran start again; roles that never started stay so.
+    const running = [...this.#ran].sort((a, b) => a - b);
+    for (const l of this.#launched) l?.stop();
+    this.#launched = [];
     this.#router?.close();
     this.#client?.close(reason);
     this.#router = undefined;
@@ -660,7 +811,11 @@ export class Engine {
     const epoch = this.#epoch;
     try {
       const placement = this.#placement();
-      await this.#start(await this.#fetch(this.#variant, placement), placement);
+      await this.#start(
+        await this.#fetch(this.#variant, placement, running, false),
+        placement,
+        running,
+      );
       if (epoch !== this.#epoch) return this.close();
       const client = this.#client as Client;
       if (this.#initialize !== undefined) {
@@ -680,7 +835,7 @@ export class Engine {
         ...this.#fallbackFields(),
       });
     } catch (error) {
-      for (const l of this.#launched) l.stop();
+      for (const l of this.#launched) l?.stop();
       this.#set({ kind: "failed", reason: error instanceof Error ? error.message : String(error) });
     }
   }
@@ -711,19 +866,21 @@ export class Engine {
 
   /** Forgets every session in the workers. */
   async reset(): Promise<void> {
-    await this.#client?.request(METHODS.reset).result;
+    // Only the outputs worker holds sessions; one that never started has none to forget.
+    if (this.#has("outputs")) await this.#client?.request(METHODS.reset).result;
   }
 
   /** The host no longer shows items holding these refs. */
   release(refs: string[]): void {
-    if (refs.length > 0) this.#client?.notify(METHODS.release, { refs });
+    if (refs.length > 0 && this.#has("outputs")) this.#client?.notify(METHODS.release, { refs });
   }
 
   /** The client of workers that are ready: after a restart in progress, or a first start. */
   async #running(): Promise<Client> {
     await this.#restarting;
     if (this.#state.kind === "failed" && this.#started) await this.restart("a run after a failure");
-    if (this.#state.kind !== "ready" && this.#state.kind !== "restarting") await this.activate();
+    // The outputs worker runs (it may start after the language server did); a start is shared.
+    await this.activate(["outputs"]);
     await this.#restarting;
     const client = this.#client;
     if (this.#state.kind !== "ready" || !client) {
@@ -814,7 +971,9 @@ export class Engine {
   close(): void {
     for (const timer of this.#watch.values()) clearTimeout(timer);
     this.#watch.clear();
-    for (const l of this.#launched) l.stop();
+    for (const l of this.#launched) l?.stop();
+    this.#launched = [];
+    this.#ran.clear();
     this.#router?.close();
     this.#client?.close();
     this.#closeLauncher();
@@ -822,7 +981,8 @@ export class Engine {
     this.#remoteLauncher = undefined;
     this.#router = undefined;
     this.#client = undefined;
-    this.#activating = undefined;
+    this.#activations.clear();
+    this.#chain = Promise.resolve();
     this.#restarting = undefined;
     this.#started = false;
     // A later activation is a fresh start: its language client initialises and opens its documents.
@@ -833,5 +993,7 @@ export class Engine {
     this.#set({ kind: "idle" });
   }
 }
+
+const extensionOf = (path: string): string => path.slice(path.lastIndexOf(".") + 1);
 
 const isEmptyList = (value: unknown): boolean => Array.isArray(value) && value.length === 0;

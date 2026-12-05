@@ -1028,3 +1028,196 @@ describe("engine: workers on the remote (D93)", () => {
     expect(engine.state.kind).toBe("idle");
   });
 });
+
+describe("workers by role (D113)", () => {
+  const ROLE_FILES: Record<string, string> = {
+    "out.js": "outputs worker",
+    "lsp.js": "language server",
+    "shared.txt": "a file both list",
+  };
+  const entry = (path: string, compressed: number) => ({
+    path,
+    hash: hex(ROLE_FILES[path] as string),
+    bytes: 4,
+    compressed,
+  });
+  function twoWorkers(): Manifest {
+    const m = manifest();
+    return {
+      ...m,
+      workers: [
+        {
+          id: "out",
+          serves: ["outputs"],
+          variants: [
+            {
+              runtime: "js",
+              entry: "out.js",
+              files: [entry("out.js", 10), entry("shared.txt", 1000)],
+              policy: "wasm",
+            },
+          ],
+        },
+        {
+          id: "lsp",
+          serves: ["lsp"],
+          variants: [
+            {
+              runtime: "js",
+              entry: "lsp.js",
+              files: [entry("lsp.js", 20), entry("shared.txt", 1000)],
+              policy: "wasm",
+            },
+          ],
+        },
+      ],
+    };
+  }
+  /** Each worker's own server, the initializations each saw, and the fetches. */
+  function rig() {
+    const initialized: Record<string, number> = { out: 0, lsp: 0 };
+    const opened: Record<string, string[]> = { out: [], lsp: [] };
+    const server = (id: "out" | "lsp"): Server => ({
+      name: id,
+      ...(id === "out"
+        ? {
+            outputs: manifest().outputs,
+            produce: { run: (ctx) => ({ status: "ok", items: [{ kind: "text/plain", data: ctx.document.text }] }) },
+          }
+        : { hover: (doc) => `hover ${doc.text}` }),
+    });
+    const started: string[] = [];
+    const launch = async (): Promise<Launcher> => ({
+      start(id, _entry, _module, _files) {
+        started.push(id);
+        const [host, worker] = pair();
+        serve(server(id as "out" | "lsp"), {
+          post: (m) => worker.send(m),
+          listen: (h) =>
+            worker.subscribe((m) => {
+              const message = JSON.parse(m) as { method?: string; params?: { textDocument?: { text?: string } } };
+              if (message.method === "textDocument/didOpen")
+                opened[id as "out" | "lsp"]?.push(message.params?.textDocument?.text ?? "");
+              if (message.method === "initialize")
+                initialized[id as "out" | "lsp"] = (initialized[id as "out" | "lsp"] ?? 0) + 1;
+              h(m);
+            }),
+        });
+        return {
+          channel: host,
+          ready: Promise.resolve(),
+          onFailed: () => {},
+          refused: [],
+          stop: () => {
+            started.splice(started.indexOf(id), 1);
+          },
+        };
+      },
+      close: () => {},
+    });
+    const fetched: string[] = [];
+    const fetchLogged = async (url: URL) => {
+      fetched.push(url.pathname.replace(/^\//, ""));
+      const body = ROLE_FILES[url.pathname.replace(/^\//, "")];
+      return body === undefined ? new Response("", { status: 404 }) : new Response(body);
+    };
+    const engine = new Engine({
+      manifest: twoWorkers(),
+      base,
+      launch,
+      fetch: fetchLogged,
+      missing: () => [],
+    });
+    return { engine, started, fetched, initialized, opened };
+  }
+
+  it("says each role's download, a shared file once", () => {
+    const { engine } = rig();
+    expect(engine.downloadOf(["outputs"]).bytes).toBe(1010);
+    expect(engine.downloadOf(["lsp"]).bytes).toBe(1020);
+    expect(engine.downloadOf(["outputs", "lsp"]).bytes).toBe(1030);
+    expect(engine.download.bytes).toBe(1030);
+  });
+
+  it("starts the outputs worker alone, and fetches only its files", async () => {
+    const { engine, started, fetched } = rig();
+    await engine.activate(["outputs"]);
+    expect(started).toEqual(["out"]);
+    expect(fetched.sort()).toEqual(["out.js", "shared.txt"]);
+    expect(engine.state.kind).toBe("ready");
+    const client = new Client(engine.channel);
+    await client.request("initialize", { capabilities: {} }).result;
+    client.notify("initialized", {});
+    client.notify("textDocument/didOpen", {
+      textDocument: { uri, languageId: "toy", version: 1, text: "hello" },
+    });
+    expect(await engine.produce({ output: "run", textDocument: { uri }, trigger: "run" })).toEqual({
+      status: "ok",
+      items: [{ kind: "text/plain", data: "hello" }],
+    });
+  });
+
+  it("starts the language server later: joined, initialized once, told the document, state untouched", async () => {
+    const { engine, started, fetched, initialized, opened } = rig();
+    await engine.activate(["outputs"]);
+    const client = new Client(engine.channel);
+    await client.request("initialize", { capabilities: {} }).result;
+    client.notify("initialized", {});
+    client.notify("textDocument/didOpen", {
+      textDocument: { uri, languageId: "toy", version: 1, text: "hello" },
+    });
+    const states: string[] = [];
+    engine.onState((s) => states.push(s.kind));
+    await engine.activate(["lsp"]);
+    expect(started.sort()).toEqual(["lsp", "out"]);
+    // The shared file was fetched before: only the server's own script comes now.
+    expect(fetched.sort()).toEqual(["lsp.js", "out.js", "shared.txt"]);
+    expect(states).toEqual([]);
+    expect(initialized).toEqual({ out: 1, lsp: 1 });
+    expect(opened["lsp"]).toEqual(["hello"]);
+    // A client that initialises now is answered from what each worker said: nobody is asked twice.
+    const late = new Client(engine.channel);
+    await late.request("initialize", { capabilities: {} }).result;
+    expect(initialized).toEqual({ out: 1, lsp: 1 });
+    // The language server answers; the outputs worker still does.
+    await expect(late.request("textDocument/hover", { textDocument: { uri }, position: { line: 0, character: 0 } }).result).resolves.toMatchObject({});
+    client.notify("textDocument/didChange", {
+      textDocument: { uri, version: 2 },
+      contentChanges: [{ text: "again" }],
+    });
+    expect(await engine.produce({ output: "run", textDocument: { uri }, trigger: "run" })).toEqual({
+      status: "ok",
+      items: [{ kind: "text/plain", data: "again" }],
+    });
+  });
+
+  it("fetches a file both workers list once, when both start together", async () => {
+    const { engine, started, fetched } = rig();
+    await engine.activate();
+    expect(started.sort()).toEqual(["lsp", "out"]);
+    expect(fetched.sort()).toEqual(["lsp.js", "out.js", "shared.txt"]);
+  });
+
+  it("runs a produce on an engine whose language server started first", async () => {
+    const { engine, started } = rig();
+    await engine.activate(["lsp"]);
+    expect(started).toEqual(["lsp"]);
+    const client = new Client(engine.channel);
+    await client.request("initialize", { capabilities: {} }).result;
+    client.notify("textDocument/didOpen", {
+      textDocument: { uri, languageId: "toy", version: 1, text: "x" },
+    });
+    // Run starts the outputs worker by itself.
+    const result = await engine.produce({ output: "run", textDocument: { uri }, trigger: "run" });
+    expect(started.sort()).toEqual(["lsp", "out"]);
+    expect(result.items).toEqual([{ kind: "text/plain", data: "x" }]);
+  });
+
+  it("restarts the workers that ran, no others", async () => {
+    const { engine, started } = rig();
+    await engine.activate(["outputs"]);
+    await engine.restart("test");
+    expect(engine.state.kind).toBe("ready");
+    expect(started).toEqual(["out"]);
+  });
+});

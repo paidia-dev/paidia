@@ -131,8 +131,9 @@ describe("a connection (D111)", () => {
     expect(engine.activations).toBe(0);
     // An item's action and the language server are not gated.
     await conn.start("action", why("host", foreign));
+    // Each start names its role: the engine shares an activation it already has (D113).
     await conn.start("lsp", why("host", foreign));
-    expect(engine.activations).toBe(1);
+    expect(engine.activations).toBe(2);
   });
 
   it("refuses a produce the reader did not consent to, and lets the reader's", async () => {
