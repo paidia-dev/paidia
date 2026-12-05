@@ -170,12 +170,20 @@ export function englishPo(notes = keyNotes()): string {
   return out.join("\n");
 }
 
+/** A short list of words on one line, as the formatter writes it, so the file is already formatted. */
+function inlineLists(json: string): string {
+  return json.replace(
+    /\[\n\s+("[^"\n]*"(?:,\n\s+"[^"\n]*")*)\n\s+\]/g,
+    (_, items: string) => `[${items.replace(/,\n\s+/g, ", ")}]`,
+  );
+}
+
 /** The generated files: a path from the root, and what it holds. */
 export function localeFiles(): Record<string, string> {
   const notes = keyNotes();
   return {
     "locales/en.json": `${JSON.stringify(englishCatalogue(), null, 2)}\n`,
-    "locales/en.notes.json": `${JSON.stringify(notes, null, 2)}\n`,
+    "locales/en.notes.json": `${inlineLists(JSON.stringify(notes, null, 2))}\n`,
     "locales/en.po": englishPo(notes),
   };
 }

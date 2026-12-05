@@ -85,6 +85,7 @@ core/editor/completion.js
 core/editor/hover.js
 core/editor/index.js
 core/editor/link.js
+core/editor/phrases.js
 core/editor/signature.js
 core/editor/tokens.js
 core/encoding.js
@@ -98,6 +99,7 @@ core/i18n.js
 core/index.js
 core/inlay-hints.js
 core/items.js
+core/locales-gen.js
 core/lsp-session.js
 core/lsp.js
 core/markdown.js

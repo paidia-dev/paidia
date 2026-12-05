@@ -64,7 +64,9 @@ describe("checkCatalogue", () => {
     expect(catalogueWarnings({ $lang: "de", run: "Run", stop: "Stopp" })).toContain(
       "run: same as English",
     );
-    expect(catalogueWarnings({ $lang: "de", stop: "Stopp" })).not.toContain("stop: same as English");
+    expect(catalogueWarnings({ $lang: "de", stop: "Stopp" })).not.toContain(
+      "stop: same as English",
+    );
     expect(catalogueWarnings({ $lang: "en-GB", run: "Run" })).not.toContain("run: same as English");
   });
 

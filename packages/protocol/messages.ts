@@ -414,7 +414,10 @@ export function catalogueWarnings(catalogue: Catalogue): string[] {
     for (const [key, value] of Object.entries(catalogue)) {
       if (isMetaKey(key) || typeof value !== "string") continue;
       // A text of placeholders and signs only ("{what}…") is the same in every language.
-      if (englishFor(key, known, families) === value && /\p{L}/u.test(value.replace(/\{[^}]*\}/g, "")))
+      if (
+        englishFor(key, known, families) === value &&
+        /\p{L}/u.test(value.replace(/\{[^}]*\}/g, ""))
+      )
         warnings.push(`${key}: same as English`);
     }
   if (catalogue["@name"] === undefined) warnings.push("@name: missing");

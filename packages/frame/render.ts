@@ -126,10 +126,9 @@ export function serveRenderer(frame: Window): void {
       await mod.render(data, element, host);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
-      element.textContent = (texts?.couldNotDraw ?? "This output could not be drawn: {message}").replace(
-        "{message}",
-        () => why,
-      );
+      element.textContent = (
+        texts?.couldNotDraw ?? "This output could not be drawn: {message}"
+      ).replace("{message}", () => why);
     } finally {
       URL.revokeObjectURL(url);
     }

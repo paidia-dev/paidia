@@ -1,11 +1,11 @@
 {
   "main": {
-    "packed": 796672,
-    "unpacked": 2998272
+    "packed": 806912,
+    "unpacked": 3019776
   },
   "protocol": {
-    "packed": 74752,
-    "unpacked": 305152
+    "packed": 76800,
+    "unpacked": 312320
   },
   "worker": {
     "packed": 11264,

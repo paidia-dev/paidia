@@ -117,7 +117,8 @@ function partsOf(tag: string): { language: string; script?: string; region?: str
   const language = LANGUAGE_ALIASES[locale.language] ?? locale.language;
   const { region } = locale;
   const script =
-    locale.script ?? new Intl.Locale([language, region].filter(Boolean).join("-")).maximize().script;
+    locale.script ??
+    new Intl.Locale([language, region].filter(Boolean).join("-")).maximize().script;
   return {
     language,
     ...(script ? { script } : {}),
@@ -305,8 +306,9 @@ export function createTranslator(tag: string, overrides?: MessageOverrides): Tra
     }
     return formatMessage(text ?? lookup(key), params, locale);
   };
-  const t = ((key: MessageKey, params?: Params): string =>
-    format(key, params)) as Translator & { -readonly [K in keyof Translator]: Translator[K] };
+  const t = ((key: MessageKey, params?: Params): string => format(key, params)) as Translator & {
+    -readonly [K in keyof Translator]: Translator[K];
+  };
   const numbers = new Map<string, Intl.NumberFormat>();
   const number = (value: number, options?: Intl.NumberFormatOptions) => {
     const id = JSON.stringify(options ?? {});

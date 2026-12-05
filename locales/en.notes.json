@@ -32,27 +32,19 @@
   "runSized": {
     "note": "The Run button before the download: {name} is the language, {size} the download (\"2.8 MB\").",
     "max": 40,
-    "placeholders": [
-      "name",
-      "size"
-    ],
+    "placeholders": ["name", "size"],
     "flags": "max-length:40, placeholders:\"{name}\":\"{size}\""
   },
   "activateSized": {
     "note": "The Activate button before the download: {name} is the language, {size} the download.",
     "max": 50,
-    "placeholders": [
-      "name",
-      "size"
-    ],
+    "placeholders": ["name", "size"],
     "flags": "max-length:50, placeholders:\"{name}\":\"{size}\""
   },
   "loadingLanguage": {
     "note": "The button while the language downloads and starts: {name} is the language.",
     "max": 40,
-    "placeholders": [
-      "name"
-    ],
+    "placeholders": ["name"],
     "flags": "max-length:40, placeholders:\"{name}\""
   },
   "stop": {
@@ -88,9 +80,7 @@
   "missingFeatures": {
     "note": "Tooltip of that note: {features} is a list of browser features.",
     "max": 60,
-    "placeholders": [
-      "features"
-    ],
+    "placeholders": ["features"],
     "flags": "max-length:60, placeholders:\"{features}\""
   },
   "outputsLabel": {
@@ -102,9 +92,7 @@
   "exampleN": {
     "note": "Name of an example without a title: {n} is its place in the list.",
     "max": 40,
-    "placeholders": [
-      "n"
-    ],
+    "placeholders": ["n"],
     "flags": "max-length:40, placeholders:\"{n}\""
   },
   "theLanguage": {
@@ -122,34 +110,25 @@
   "downloading": {
     "note": "The language downloads: {name} is the language.",
     "max": 40,
-    "placeholders": [
-      "name"
-    ],
+    "placeholders": ["name"],
     "flags": "max-length:40, placeholders:\"{name}\""
   },
   "downloadingPercent": {
     "note": "The same with progress: {percent} is a percentage (\"42%\").",
     "max": 60,
-    "placeholders": [
-      "name",
-      "percent"
-    ],
+    "placeholders": ["name", "percent"],
     "flags": "max-length:60, placeholders:\"{name}\":\"{percent}\""
   },
   "starting": {
     "note": "The engine starts: {name} is the language.",
     "max": 40,
-    "placeholders": [
-      "name"
-    ],
+    "placeholders": ["name"],
     "flags": "max-length:40, placeholders:\"{name}\""
   },
   "restarting": {
     "note": "The engine starts again after a stop: {name} is the language.",
     "max": 40,
-    "placeholders": [
-      "name"
-    ],
+    "placeholders": ["name"],
     "flags": "max-length:40, placeholders:\"{name}\""
   },
   "engineFailed": {
@@ -179,18 +158,13 @@
   "progress": {
     "note": "A step in progress: {what} is its name.",
     "max": 40,
-    "placeholders": [
-      "what"
-    ],
+    "placeholders": ["what"],
     "flags": "max-length:40, placeholders:\"{what}\""
   },
   "progressTime": {
     "note": "A step in progress for a while: {what} is its name, {time} how long (\"12 s\").",
     "max": 40,
-    "placeholders": [
-      "time",
-      "what"
-    ],
+    "placeholders": ["time", "what"],
     "flags": "max-length:40, placeholders:\"{time}\":\"{what}\""
   },
   "timedOut": {
@@ -202,26 +176,19 @@
   "timedOutOver": {
     "note": "A run was stopped: {time} is the limit.",
     "max": 135,
-    "placeholders": [
-      "time"
-    ],
+    "placeholders": ["time"],
     "flags": "max-length:135, placeholders:\"{time}\""
   },
   "timedOutStep": {
     "note": "A run was stopped: {step} is the step that took too long.",
     "max": 115,
-    "placeholders": [
-      "step"
-    ],
+    "placeholders": ["step"],
     "flags": "max-length:115, placeholders:\"{step}\""
   },
   "timedOutStepOver": {
     "note": "A run was stopped: {step} is the step, {time} the limit.",
     "max": 140,
-    "placeholders": [
-      "step",
-      "time"
-    ],
+    "placeholders": ["step", "time"],
     "flags": "max-length:140, placeholders:\"{step}\":\"{time}\""
   },
   "couldNotRun": {
@@ -233,9 +200,7 @@
   "couldNotRunWhy": {
     "note": "The same with the reason: {message} is what went wrong.",
     "max": 50,
-    "placeholders": [
-      "message"
-    ],
+    "placeholders": ["message"],
     "flags": "max-length:50, placeholders:\"{message}\""
   },
   "stopped": {
@@ -331,17 +296,13 @@
   "needsRenderer": {
     "note": "An output of a kind the page cannot draw: {kind} is the kind (a MIME type).",
     "max": 125,
-    "placeholders": [
-      "kind"
-    ],
+    "placeholders": ["kind"],
     "flags": "max-length:125, placeholders:\"{kind}\""
   },
   "couldNotDraw": {
     "note": "Shown in an output's frame when its renderer failed: {message} is the renderer's error.",
     "max": 85,
-    "placeholders": [
-      "message"
-    ],
+    "placeholders": ["message"],
     "flags": "max-length:85, placeholders:\"{message}\""
   },
   "editorLabel": {
@@ -371,17 +332,13 @@
   "keysType": {
     "note": "Instruction: {mod} is the name of the modifier key.",
     "max": 75,
-    "placeholders": [
-      "mod"
-    ],
+    "placeholders": ["mod"],
     "flags": "max-length:75, placeholders:\"{mod}\""
   },
   "keysRun": {
     "note": "Instruction: {mod} is the name of the modifier key.",
     "max": 55,
-    "placeholders": [
-      "mod"
-    ],
+    "placeholders": ["mod"],
     "flags": "max-length:55, placeholders:\"{mod}\""
   },
   "modControl": {
@@ -447,42 +404,31 @@
   "sizeB": {
     "note": "A size in bytes: {n} is a number.",
     "max": 40,
-    "placeholders": [
-      "n"
-    ],
+    "placeholders": ["n"],
     "flags": "max-length:40, placeholders:\"{n}\""
   },
   "sizeKB": {
     "note": "A size in kilobytes (1000 bytes).",
     "max": 40,
-    "placeholders": [
-      "n"
-    ],
+    "placeholders": ["n"],
     "flags": "max-length:40, placeholders:\"{n}\""
   },
   "sizeMB": {
     "note": "A size in megabytes.",
     "max": 40,
-    "placeholders": [
-      "n"
-    ],
+    "placeholders": ["n"],
     "flags": "max-length:40, placeholders:\"{n}\""
   },
   "durationSeconds": {
     "note": "A time under a minute: {s} seconds. Used when the browser has no `Intl.DurationFormat`.",
     "max": 40,
-    "placeholders": [
-      "s"
-    ],
+    "placeholders": ["s"],
     "flags": "max-length:40, placeholders:\"{s}\""
   },
   "durationMinutes": {
     "note": "A time from a minute: {m} minutes, {s} seconds.",
     "max": 40,
-    "placeholders": [
-      "m",
-      "s"
-    ],
+    "placeholders": ["m", "s"],
     "flags": "max-length:40, placeholders:\"{m}\":\"{s}\""
   }
 }
