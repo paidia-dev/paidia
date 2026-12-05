@@ -162,15 +162,17 @@ answers nothing before the engine runs. The editor is a client of the same sessi
 still the editor's library client until the session replaces it (docs/plan.md D85).
 
 **Frameworks.** Each wrapper is the three elements as components with typed props and events,
-printed from the elements' API (`packages/element/api.ts`, D87). The framework is an optional peer
-dependency of `paidia`.
+printed from the elements' API (`packages/element/api.ts`, D87, D89). The framework is an optional
+peer dependency of `paidia`.
 
 | Framework | Install | Use |
 |---|---|---|
 | React 18, 19; Next.js, React Router | `npm i paidia react` | `import { Playground, PlaygroundOutput } from "paidia/react"` |
 | Preact 11 | `npm i paidia preact` | `import { Playground } from "paidia/preact"` |
 | Solid 2 | `npm i paidia solid-js` | `paidia/solid` (the components), or the bare elements with `import "paidia/types/solid"` |
-| Vue 3.5, Svelte 5 | `npm i paidia` | the bare elements; `paidia/types/vue` and `/types/svelte` type them in templates |
+| Vue 3.5; Nuxt | `npm i paidia vue` | `import { Playground } from "paidia/vue"` |
+| Svelte 5; SvelteKit | `npm i paidia svelte` | `import { Playground } from "paidia/svelte"` (components as source: your build compiles them) |
+| Angular 20 and later | `npm i paidia @angular/core` | the bare elements with `CUSTOM_ELEMENTS_SCHEMA`; `import { playgroundSignal } from "paidia/angular"` |
 
 ```tsx
 import { Playground, PlaygroundOutput } from "paidia/react";
@@ -191,6 +193,48 @@ the page's own does not come back as an edit (`defaultCode` is the uncontrolled 
 Component, pass `<StaticCode language code html? />` from `paidia/react/server` as the
 children of `<Playground>`: the code reaches the page as HTML, none of it as JavaScript. A wrapper
 renders no `style` attribute, so a strict page policy holds.
+
+Vue and Svelte are the same wrapper in their own spelling (docs/plan.md D89). Props keep the
+attributes' names, camelCased (`readonly`, `storageKey`, `for`), as a template spells them.
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue";
+import { Playground } from "paidia/vue";
+const code = ref('print("hi")');
+</script>
+<template>
+  <Playground language="python" v-model:code="code" @items="log" />
+</template>
+```
+
+```svelte
+<script lang="ts">
+  import { Playground } from "paidia/svelte";
+  let code = $state('print("hi")');
+</script>
+<Playground language="python" bind:code onitems={(d) => log(d)} />
+```
+
+In Vue, `code` with `@code-change(code, detail)` is the same controlled form, `@state`, `@items`,
+`@diagnostics`, `@link`, `@bind` and `@render` are the other events, the default slot is the static
+view, and `usePlaygroundState(model, pick?)` (a `ShallowRef`) and `useElementPlayground(ref)` read
+the model; a component exposes its `element`. In Svelte the handlers are the props `oncodechange(code,
+detail)`, `onstate`, `onitems`, `ondiagnostics`, `onlink`, `onbind` and `onrender`, `children` is the
+static view, `bind:element` is the custom element, and `playgroundState(() => model)` (a read in
+an effect or a template follows the snapshot), `elementPlayground(() => element)` and
+`playgroundStore(model)` (a `Readable`, for `$store`) read the model. The Svelte components ship as
+source, as Svelte libraries do; their types are in the package. Server rendering (Nuxt, SvelteKit)
+prints the element and its static view, and the client hydrates it with no warning.
+
+Angular uses the elements as they are, so there is no component: `[code]`, `[messages]` and
+`(playground-change)` bind on `<paidia-playground>` with `schemas: [CUSTOM_ELEMENTS_SCHEMA]`, and
+the static view is the element's child. `paidia/angular` has `playgroundSignal(source, pick?)`
+(a `Signal` of the snapshot or a part; `source` is the model, the element or a `viewChild()`'s
+`ElementRef`, in an injection context), `elementPlayground(source)`, `defineElements()` (call it
+from `afterNextRender`: the definition extends `HTMLElement`, which a server lacks) and the elements'
+types (`PaidiaPlaygroundElement`, `PaidiaPlaygroundEventMap`). It works zoneless or not and with
+Angular's prerendering and server rendering. Directives for template type checking are not built.
 
 Editors: `paidia/html-custom-data.json` (VS Code: `"html.customData"`),
 `paidia/web-types.json` (JetBrains) and `paidia/custom-elements.json`.
@@ -290,7 +334,7 @@ directory with its headers); `paidia/build` (`assembleSite`, `verifySite`),
 `/precompute` and `/exercises`; `@paidia/worker` (`serve()`, for a language's worker);
 `paidia/testing` (a server and a handle for browser tests, docs/guide.md);
 `paidia/conformance` (the engine, client and router a language's own checks drive);
-`paidia/react`, `/react/server` and `/preact` (wrappers), `/types/solid`, `/types/vue` and
+`paidia/react`, `/react/server`, `/preact`, `/vue`, `/svelte` and `/angular` (wrappers), `/types/solid`, `/types/vue` and
 `/types/svelte` (types of the bare elements), `/html-custom-data.json`, `/web-types.json` and
 `/custom-elements.json` (editor data). It also
 installs the `paidia` command as a bin. A site built with nixpkgs' `importNpmLock`

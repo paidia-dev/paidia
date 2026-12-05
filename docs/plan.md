@@ -5338,6 +5338,113 @@ reserved height) and D81 (the toolbar's items, the status words).
   English); a determinate arc while a single file downloads (the host reports whole files, so a
   one-file package jumps from 0 to 100%).
 
+### D89. Vue, Svelte and Angular (2026-12-05)
+
+The wrappers of D87 for the three frameworks left, from the same description of the elements
+(`packages/element/api.ts`), each in the way its framework is written. Part of D78. Breaks nothing:
+the exports are new.
+
+- **One writer, three shapes.** `node packages/adapters/gen/write.ts --write` also prints
+  `packages/adapters/vue/generated/components.ts` and `packages/adapters/svelte/generated/`
+  (`Playground.svelte`, `PlaygroundOutput.svelte`, `PlaygroundItems.svelte`, a `.svelte.d.ts` for
+  each, and `props.ts`); `gen.test.ts` holds each equal to the print, as for React. Angular prints
+  nothing: it has no component (below). The printed files are `MIT OR Apache-2.0` with the
+  generator's header; `REUSE.toml` lists `packages/adapters/{vue,svelte,angular}/**`. Biome's
+  `noRestrictedImports` has an override per new directory (its own framework, the generated types,
+  `paidia/element/define`, `paidia/loader`; no other framework, no `rxjs` outside Angular), and the
+  React and Preact overrides now also refuse `vue/**`, `svelte/**` and `rxjs`.
+- **Props keep the attributes' names, camelCased, in Vue and Svelte** (`readonly`, `storageKey`,
+  `for`, `runTimeout`), not React's `readOnly` and `htmlFor`: that is how a Vue template and a Svelte
+  element spell them, and neither framework has React's clash with `for` or `readonly`. In Svelte
+  `for` is destructured as `htmlFor`, since `for` is reserved. An event `playground-x` is Vue's
+  `@x` and Svelte's prop `onx`; `playground-change` is `@code-change(code, detail)` with
+  `update:code`, and `oncodechange(code, detail)`. The other rules are D87's: the code is a
+  `<pre><code class="language-x">` child unless the default slot or `children` is given (that is the
+  static view, D80), `defaultCode` is the uncontrolled form, `code` is controlled (`v-model:code`,
+  `bind:code`) with the page's own write not coming back as an edit (`by: "host"`), properties that
+  are not text (`messages`, `playground`, `snapshot`, `items`) and the listeners are set after
+  mounting, a state reached before the listeners is told once, no `style` (a `style` passed is
+  dropped), `class`, `id`, `data-*` and `aria-*` pass through, and the definition is loaded in the
+  browser only.
+- **Vue.** Plain `defineComponent` with `h()`, so no template compiler runs in the package and a
+  site needs no `isCustomElement`. `inheritAttrs: false`; props are declared (so text attributes
+  render on the server) with `default: undefined`, which keeps an absent `Boolean` from becoming
+  `false`. The component exposes `element`. `usePlaygroundState(model, pick?)` is a `ShallowRef`
+  updated by `model.select()` and released with the scope; `useElementPlayground(ref)` takes a
+  template ref of the component or of the bare element. **The templates are one static node.**
+  `h("template")` cannot hydrate: Vue reads a real `<template>` element's content as the children
+  of a conditional (`hydrateElement` takes `el.content.firstChild`), so hydrating the first
+  version threw `Cannot read properties of undefined (reading 'includes')`. The `setup`, `prelude`,
+  `tests` and `examples` markup is made with `createStaticVNode`, keyed by its text so that a change
+  replaces it.
+- **Svelte 5.** The components ship as source (the site's build compiles them; the export has the
+  `svelte` condition), with a printed `.svelte.d.ts` each, because no `svelte-package` runs here;
+  the generated imports of `.svelte` files end in `.js` (a shipped `.svelte` is not rewritten by
+  `tsc`). `$bindable` `code` and `element`, `$props()` with a rest spread to the element, a
+  `children` snippet as the static view. A boolean attribute is passed as `true` or not at all
+  (Svelte sets a property that the element has, and `""` would switch it off). The templates are
+  `{@html}` of escaped text: a `<template>` child made with text interpolation does not hydrate.
+  `scope` carries `svelte-ignore a11y_misplaced_scope`. `state.ts` is plain TypeScript (no rune, so
+  `tsc` compiles it): `playgroundState(getModel)` is a proxy of the snapshot whose reads make an
+  effect or template follow it (`createSubscriber`, one per model), `elementPlayground(getElement)`
+  gives the model once the element has made it, and `playgroundStore(model)` is a `Readable` whose
+  `subscribe` calls `run` at once.
+- **Angular: no component.** `[prop]` and `(event)` on the bare element with
+  `CUSTOM_ELEMENTS_SCHEMA` do what a wrapper would, so `paidia/angular` is `index.ts` over
+  `signal`, `effect` and `ElementRef`, compiled by `tsc`: `playgroundSignal(source, pick?)`,
+  `elementPlayground(source)` (a signal of the model), `defineElements()` and the elements' types
+  with their event maps (Angular types an element's events as `Event`; `event as
+  PaidiaPlaygroundEventMap["playground-change"]` types a handler). **A getter of the model alone is not enough:**
+  `playgroundSignal(() => pg()?.nativeElement.playground)` reads a property that is `undefined`
+  until the element is defined and has made its model, and nothing would read it again; so `source`
+  may be the model, the element or the `ElementRef`, and an element is waited for (`whenDefined`,
+  `ready`). On a server there is no registry, and the effect returns at once. Generated standalone
+  directives (`input()`, `output()`, for template type checking) are not built, as decided.
+  Angular's template compiler gives a `<template>` child its children as child nodes, not as
+  content, so the consumer binds `setup` and `examples` as properties; the code is the element's
+  `<pre><code>` child.
+- **The package.** Exports `./vue`, `./svelte` and `./angular` (`./svelte` with `types`, `svelte`
+  and `default` conditions); `vue` (>=3.5), `svelte` (>=5) and `@angular/core` (>=20) are optional
+  peers beside React and Preact. `npm.ts` copies the `.svelte` and `.svelte.d.ts` files, which `tsc`
+  does not emit. `npm-check` reads an SPDX line that ends in `-->` (an HTML comment), lists
+  `./svelte` as resolved but not loaded under Node, and the golden list and budget moved (main:
+  813056 to 828416 bytes packed). `attw` skips `./svelte`, like the Astro component: Node16
+  resolution has no extension for `.svelte`. The repository's dev dependencies gain `vue`, `svelte`,
+  `@angular/core` and `rxjs`, which the adapters compile against (`tsc` and the npm build need
+  them; none ships).
+- **The consumers.** `tests/consumers/vite` has a Vue page (a single-file component) and a Svelte
+  page beside React and Preact: Vite builds the clients and a server build of `src/server.ts`
+  (what a framework's own build does), Node prints the HTML, `vue-tsc` and `svelte-check
+  --fail-on-warnings` check the pages as a site's type check sees them. Vue and Svelte clients are
+  built in development mode (the production build of neither reports a hydration mismatch, and the
+  page's test fails on any console warning). `tests/consumers/angular` is an Angular project
+  (`@angular/build:application`, zoneless, `outputMode: "static"`) that prerenders the page with the
+  server renderer and hydrates it; Angular's build runs in the Nix sandbox. `packages.frameworks-site`
+  joins both under `/react/`, `/preact/`, `/vue/`, `/svelte/` and `/angular/`;
+  `tests/frameworks.spec.ts` runs the same four tests on each page in three browsers (the server's
+  HTML has the code; hydration logs no warning, error or policy report and the properties are set;
+  the controlled code round-trips from the page and from the reader; each event arrives and the
+  output element follows). The Angular page needs `withNoIncrementalHydration()`: the default
+  hydration writes an inline `<script>` (the event contract), which the page's policy refuses; and
+  its bindings need the effect not to throw while rendering on a server (it did, on `customElements`,
+  and left the page's text empty). Each page sets its own policy in a `<meta>` element, with no
+  `style` attribute and no inline script, which `checks.frameworks` greps for.
+- **Not built.** Nuxt, SvelteKit and Angular's server (not only prerender) were not run: a
+  framework's server entry calls the same renderer the consumers do, but their routers and adapters
+  are not exercised. Directives for Angular; `usePlayground(options)` (as in D87).
+- **Facts relied on (checked 2026-12-05).** Vue 3.5.47, Svelte 5.60.2 (`createSubscriber` since
+  5.7), `@sveltejs/vite-plugin-svelte` 7.3.3 (it forces `compilerOptions.dev` off while `NODE_ENV` is
+  `production`, which Vite sets once for the process), `@vitejs/plugin-vue` 6.1.1, `vue-tsc` 3.4.0,
+  `svelte-check` 4.7.9, Angular 22.3.2 with `@angular/build` and the CLI 22.3.0 (needs TypeScript
+  `>=6.0 <6.1`), Vite 8.3.8; Svelte 5 `{@html}` hydrates when the server's hash matches. Each is a
+  dependency of the consumers or a dev dependency of the repository, all MIT (`rxjs` is Apache-2.0),
+  within the `.npmrc` gate's exception for releases before 2027; none is in the package's
+  `dependencies`.
+- **Tests:** `vue.test.ts` (server rendering of each component, the escaping, the slot, no
+  handler or object prop in the HTML), `svelte.test.ts` (each printed component compiles for the
+  client and the server with no warning, `playgroundStore`), `gen.test.ts` (the new files equal the
+  print), `tests/frameworks.spec.ts` (60 runs: five pages, four tests, three browsers).
+
 ## 4. Repository layout
 
 ```
@@ -5366,8 +5473,8 @@ packages/
   element/                <paidia-playground>, <paidia-output> and <paidia-items>: shells that
                           load their code with the first instance; the API as data (D69); the loader and the embed
                           (D88; the loader MIT OR Apache-2.0)
-  adapters/               the generators printed from the API, and the React and Preact
-                          wrappers (D87; the wrappers MIT OR Apache-2.0)
+  adapters/               the generators printed from the API, and the React, Preact, Vue,
+                          Svelte and Angular wrappers (D87, D89; the wrappers MIT OR Apache-2.0)
   markdown/               the remark, rehype, markdown-it and Vite plugins over one fence
                           transform (D86)
   static/                 renderStatic: a playground as HTML, no DOM (D86)
@@ -5380,7 +5487,8 @@ templates/typescript/     the λ-calculus on serve(): the template for a server 
 templates/rust/           the same in Rust: the template for a server built to WebAssembly
                           (package `lambda-template-rust`); 0BSD (D73)
 tests/consumer/           an Astro site that installs the npm package, as a consumer would
-tests/consumers/vite/     React and Preact pages rendered on a server and hydrated (D87)
+tests/consumers/vite/     React, Preact, Vue and Svelte pages rendered on a server and hydrated (D87, D89)
+tests/consumers/angular/  an Angular page prerendered by Angular's build and hydrated (D89)
 schemas/                  JSON Schemas generated from packages/protocol; MIT OR Apache-2.0 (D73)
 LICENSES/, REUSE.toml     the licence texts and the licence of each path (D73)
 tests/                    Playwright specs, their harness page and test packages
