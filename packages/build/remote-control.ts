@@ -2,7 +2,8 @@
  * `paidia remote status | drain | resume` (docs/plan.md D93): the client of the
  * remote's control socket. The socket and its one-line JSON are the remote's
  * (`packages/remote/control.ts`, AGPL); this side only speaks them, so it is
- * GPL and in the npm package, and imports nothing of the remote.
+ * MIT OR Apache-2.0 like the rest of the framework, is in the npm package, and
+ * imports nothing of the remote.
  */
 import { createConnection } from "node:net";
 
