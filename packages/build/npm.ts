@@ -27,7 +27,7 @@ import {
   walk,
   writeLicences,
 } from "./npm-common.ts";
-import { type Catalogue, checkCatalogue, english } from "../protocol/messages.ts";
+import { type Catalogue, checkCatalogue } from "../protocol/messages.ts";
 
 const [dir] = process.argv.slice(2);
 if (!dir) {
@@ -190,18 +190,21 @@ for (const file of ["solid.d.ts", "vue.d.ts", "svelte.d.ts"])
     join(root, "packages", "element", "generated", file),
     join(dir, "element", "generated", file),
   );
-// Message catalogues, `paidia/locales/<tag>` (D81): English, as the one to copy, and
-// each reviewed catalogue in packages/locales/<tag>.json. A bundler imports one and passes it
-// to `registerLocale`.
+// Message catalogues, `paidia/locales/<tag>` (D81, D103): English, as the one to copy, and
+// each reviewed catalogue, all in locales/<tag>.json (not the notes file). A bundler imports
+// one and passes it to `registerLocale`.
 await mkdir(join(dir, "locales"), { recursive: true });
-const catalogues: Record<string, unknown> = { en: { $lang: "en", ...english } };
-for (const name of await readdir(join(root, "packages", "locales")).catch(() => [] as string[]))
-  if (name.endsWith(".json"))
-    catalogues[name.slice(0, -5)] = JSON.parse(
-      await readFile(join(root, "packages", "locales", name), "utf8"),
-    );
+const catalogues: Record<string, unknown> = {};
+for (const name of await readdir(join(root, "locales")))
+  if (name.endsWith(".json") && !name.endsWith(".notes.json"))
+    catalogues[name.slice(0, -5)] = JSON.parse(await readFile(join(root, "locales", name), "utf8"));
+const notes = JSON.parse(await readFile(join(root, "locales", "en.notes.json"), "utf8")) as Record<
+  string,
+  { max: number }
+>;
+const maxLength = Object.fromEntries(Object.entries(notes).map(([key, n]) => [key, n.max]));
 for (const [tag, catalogue] of Object.entries(catalogues)) {
-  const problems = checkCatalogue(catalogue as Catalogue, { complete: true });
+  const problems = checkCatalogue(catalogue as Catalogue, { maxLength });
   if (problems.length > 0) throw new Error(`locales/${tag}: ${problems.join("; ")}`);
   await writeFile(
     join(dir, "locales", `${tag}.js`),

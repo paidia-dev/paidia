@@ -187,7 +187,10 @@ export async function writeMessages(
 ): Promise<NonNullable<DirectoryIndex["messages"]>> {
   const listed: NonNullable<DirectoryIndex["messages"]> = {};
   await mkdir(join(out, "messages"), { recursive: true });
-  for (const name of (await readdir(dir)).filter((f) => f.endsWith(".json")).sort()) {
+  // `en.notes.json` and the like are notes for translators, not catalogues.
+  for (const name of (await readdir(dir))
+    .filter((f) => f.endsWith(".json") && !f.endsWith(".notes.json"))
+    .sort()) {
     const tag = name.slice(0, -".json".length);
     const catalogue = JSON.parse(await readFile(join(dir, name), "utf8")) as Catalogue;
     const problems = checkCatalogue(catalogue);

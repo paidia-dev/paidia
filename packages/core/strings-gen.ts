@@ -9,17 +9,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { english, messageKeys } from "../protocol/messages.ts";
+import { parseNotes } from "./locales-gen.ts";
 
 const root = join(import.meta.dirname, "..", "..");
 
-/** The note above each key of `Messages`. */
-export function notes(
-  source = readFileSync(join(root, "packages/protocol/messages.ts"), "utf8"),
-): Record<string, string> {
-  const found: Record<string, string> = {};
-  for (const [, note, key] of source.matchAll(/\/\*\* (.+?) \*\/\n\s+(\w+): string;/g))
-    found[key as string] = (note as string).replace(/\s+/g, " ");
-  return found;
+/** The note above each key of `Messages`, without its `@max N`. */
+export function notes(source?: string): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(parseNotes(source)).map(([key, entry]) => [key, entry.note]),
+  );
 }
 
 /** The table: key, English text, note. */

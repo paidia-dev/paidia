@@ -1,0 +1,438 @@
+{
+  "$lang": {
+    "note": "The language's BCP 47 tag, as in the file name: de, pt-BR, zh-Hans.",
+    "max": 35,
+    "placeholders": [],
+    "flags": "max-length:35"
+  },
+  "@name": {
+    "note": "The language's name in itself, as its speakers write it: Deutsch, Português (Brasil).",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
+  "@dir": {
+    "note": "The way the language is written: ltr (left to right) or rtl (right to left).",
+    "max": 3,
+    "placeholders": [],
+    "flags": "max-length:3"
+  },
+  "run": {
+    "note": "Button that runs the program.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "activate": {
+    "note": "Button that starts the language's tools when the language has nothing to run.",
+    "max": 16,
+    "placeholders": [],
+    "flags": "max-length:16"
+  },
+  "runSized": {
+    "note": "The Run button before the download: {name} is the language, {size} the download (\"2.8 MB\").",
+    "max": 40,
+    "placeholders": [
+      "name",
+      "size"
+    ],
+    "flags": "max-length:40, placeholders:\"{name}\":\"{size}\""
+  },
+  "activateSized": {
+    "note": "The Activate button before the download: {name} is the language, {size} the download.",
+    "max": 50,
+    "placeholders": [
+      "name",
+      "size"
+    ],
+    "flags": "max-length:50, placeholders:\"{name}\":\"{size}\""
+  },
+  "loadingLanguage": {
+    "note": "The button while the language downloads and starts: {name} is the language.",
+    "max": 40,
+    "placeholders": [
+      "name"
+    ],
+    "flags": "max-length:40, placeholders:\"{name}\""
+  },
+  "stop": {
+    "note": "Button that stops a running program.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "reset": {
+    "note": "Button that puts the original code back.",
+    "max": 16,
+    "placeholders": [],
+    "flags": "max-length:16"
+  },
+  "examples": {
+    "note": "Name of the menu of example programs, and its first entry.",
+    "max": 18,
+    "placeholders": [],
+    "flags": "max-length:18"
+  },
+  "vimKeys": {
+    "note": "Checkbox: use Vim's key bindings in the editor.",
+    "max": 18,
+    "placeholders": [],
+    "flags": "max-length:18"
+  },
+  "jsFallback": {
+    "note": "Note: the engine runs as plain JavaScript because this browser lacks something.",
+    "max": 36,
+    "placeholders": [],
+    "flags": "max-length:36"
+  },
+  "missingFeatures": {
+    "note": "Tooltip of that note: {features} is a list of browser features.",
+    "max": 60,
+    "placeholders": [
+      "features"
+    ],
+    "flags": "max-length:60, placeholders:\"{features}\""
+  },
+  "outputsLabel": {
+    "note": "Name of the row of tabs, one per output.",
+    "max": 18,
+    "placeholders": [],
+    "flags": "max-length:18"
+  },
+  "exampleN": {
+    "note": "Name of an example without a title: {n} is its place in the list.",
+    "max": 40,
+    "placeholders": [
+      "n"
+    ],
+    "flags": "max-length:40, placeholders:\"{n}\""
+  },
+  "theLanguage": {
+    "note": "{name} in a sentence when the language's name is not known yet.",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
+  "packageNotLoaded": {
+    "note": "The language package could not be fetched or is not valid.",
+    "max": 50,
+    "placeholders": [],
+    "flags": "max-length:50"
+  },
+  "downloading": {
+    "note": "The language downloads: {name} is the language.",
+    "max": 40,
+    "placeholders": [
+      "name"
+    ],
+    "flags": "max-length:40, placeholders:\"{name}\""
+  },
+  "downloadingPercent": {
+    "note": "The same with progress: {percent} is a percentage (\"42%\").",
+    "max": 60,
+    "placeholders": [
+      "name",
+      "percent"
+    ],
+    "flags": "max-length:60, placeholders:\"{name}\":\"{percent}\""
+  },
+  "starting": {
+    "note": "The engine starts: {name} is the language.",
+    "max": 40,
+    "placeholders": [
+      "name"
+    ],
+    "flags": "max-length:40, placeholders:\"{name}\""
+  },
+  "restarting": {
+    "note": "The engine starts again after a stop: {name} is the language.",
+    "max": 40,
+    "placeholders": [
+      "name"
+    ],
+    "flags": "max-length:40, placeholders:\"{name}\""
+  },
+  "engineFailed": {
+    "note": "The engine did not start.",
+    "max": 55,
+    "placeholders": [],
+    "flags": "max-length:55"
+  },
+  "serverStarting": {
+    "note": "The language server (the part that gives hints and errors) starts.",
+    "max": 60,
+    "placeholders": [],
+    "flags": "max-length:60"
+  },
+  "serverFailed": {
+    "note": "The language server stopped working.",
+    "max": 55,
+    "placeholders": [],
+    "flags": "max-length:55"
+  },
+  "running": {
+    "note": "The step a run is in when it has not named one.",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
+  "progress": {
+    "note": "A step in progress: {what} is its name.",
+    "max": 40,
+    "placeholders": [
+      "what"
+    ],
+    "flags": "max-length:40, placeholders:\"{what}\""
+  },
+  "progressTime": {
+    "note": "A step in progress for a while: {what} is its name, {time} how long (\"12 s\").",
+    "max": 40,
+    "placeholders": [
+      "time",
+      "what"
+    ],
+    "flags": "max-length:40, placeholders:\"{time}\":\"{what}\""
+  },
+  "timedOut": {
+    "note": "A run was stopped because it took too long, step and time unknown.",
+    "max": 105,
+    "placeholders": [],
+    "flags": "max-length:105"
+  },
+  "timedOutOver": {
+    "note": "A run was stopped: {time} is the limit.",
+    "max": 135,
+    "placeholders": [
+      "time"
+    ],
+    "flags": "max-length:135, placeholders:\"{time}\""
+  },
+  "timedOutStep": {
+    "note": "A run was stopped: {step} is the step that took too long.",
+    "max": 115,
+    "placeholders": [
+      "step"
+    ],
+    "flags": "max-length:115, placeholders:\"{step}\""
+  },
+  "timedOutStepOver": {
+    "note": "A run was stopped: {step} is the step, {time} the limit.",
+    "max": 140,
+    "placeholders": [
+      "step",
+      "time"
+    ],
+    "flags": "max-length:140, placeholders:\"{step}\":\"{time}\""
+  },
+  "couldNotRun": {
+    "note": "A run could not start or crashed.",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
+  "couldNotRunWhy": {
+    "note": "The same with the reason: {message} is what went wrong.",
+    "max": 50,
+    "placeholders": [
+      "message"
+    ],
+    "flags": "max-length:50, placeholders:\"{message}\""
+  },
+  "stopped": {
+    "note": "The reader stopped a run.",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
+  "srRunning": {
+    "note": "What a screen reader hears while a run is in progress.",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
+  "srTimedOut": {
+    "note": "What a screen reader hears when a run was stopped for taking too long.",
+    "max": 50,
+    "placeholders": [],
+    "flags": "max-length:50"
+  },
+  "srError": {
+    "note": "What a screen reader hears when a run ended with an error.",
+    "max": 50,
+    "placeholders": [],
+    "flags": "max-length:50"
+  },
+  "srFinished": {
+    "note": "What a screen reader hears when a run ended well.",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
+  "loading": {
+    "note": "The button of an output while the language loads.",
+    "max": 16,
+    "placeholders": [],
+    "flags": "max-length:16"
+  },
+  "refresh": {
+    "note": "Button that computes an output again.",
+    "max": 16,
+    "placeholders": [],
+    "flags": "max-length:16"
+  },
+  "pressRun": {
+    "note": "Shown in an output that Run has not filled yet.",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
+  "layingOutGraph": {
+    "note": "Shown while a graph is laid out.",
+    "max": 45,
+    "placeholders": [],
+    "flags": "max-length:45"
+  },
+  "downloadSvg": {
+    "note": "Button that saves a graph as an image file.",
+    "max": 22,
+    "placeholders": [],
+    "flags": "max-length:22"
+  },
+  "graphLabel_one": {
+    "note": "Screen-reader name of a graph: one node.",
+    "max": 50,
+    "placeholders": [],
+    "flags": "max-length:50"
+  },
+  "graphLabel_other": {
+    "note": "Screen-reader name of a graph: {count} nodes.",
+    "max": 50,
+    "placeholders": [],
+    "flags": "max-length:50"
+  },
+  "passed": {
+    "note": "A test that passed, said before its name (screen readers).",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "failed": {
+    "note": "A test that failed, said before its name (screen readers).",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "prelude": {
+    "note": "The place of a message that is in the code shown before the reader's own.",
+    "max": 16,
+    "placeholders": [],
+    "flags": "max-length:16"
+  },
+  "needsRenderer": {
+    "note": "An output of a kind the page cannot draw: {kind} is the kind (a MIME type).",
+    "max": 125,
+    "placeholders": [
+      "kind"
+    ],
+    "flags": "max-length:125, placeholders:\"{kind}\""
+  },
+  "editorLabel": {
+    "note": "Name of the code field (screen readers).",
+    "max": 18,
+    "placeholders": [],
+    "flags": "max-length:18"
+  },
+  "preludeToggle_one": {
+    "note": "Button that shows or hides the code before the reader's own: one line.",
+    "max": 45,
+    "placeholders": [],
+    "flags": "max-length:45"
+  },
+  "preludeToggle_other": {
+    "note": "The same, {count} lines.",
+    "max": 50,
+    "placeholders": [],
+    "flags": "max-length:50"
+  },
+  "keysIndent": {
+    "note": "Instruction read with the code field: the keys that leave it.",
+    "max": 100,
+    "placeholders": [],
+    "flags": "max-length:100"
+  },
+  "keysType": {
+    "note": "Instruction: {mod} is the name of the modifier key.",
+    "max": 75,
+    "placeholders": [
+      "mod"
+    ],
+    "flags": "max-length:75, placeholders:\"{mod}\""
+  },
+  "keysRun": {
+    "note": "Instruction: {mod} is the name of the modifier key.",
+    "max": 55,
+    "placeholders": [
+      "mod"
+    ],
+    "flags": "max-length:55, placeholders:\"{mod}\""
+  },
+  "modControl": {
+    "note": "The Control key's name.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "modCommand": {
+    "note": "The Command key's name (Apple keyboards).",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "nothingYet": {
+    "note": "What a screen reader hears when the type at the cursor is asked for and the language server is not running.",
+    "max": 100,
+    "placeholders": [],
+    "flags": "max-length:100"
+  },
+  "sizeB": {
+    "note": "A size in bytes: {n} is a number.",
+    "max": 40,
+    "placeholders": [
+      "n"
+    ],
+    "flags": "max-length:40, placeholders:\"{n}\""
+  },
+  "sizeKB": {
+    "note": "A size in kilobytes (1000 bytes).",
+    "max": 40,
+    "placeholders": [
+      "n"
+    ],
+    "flags": "max-length:40, placeholders:\"{n}\""
+  },
+  "sizeMB": {
+    "note": "A size in megabytes.",
+    "max": 40,
+    "placeholders": [
+      "n"
+    ],
+    "flags": "max-length:40, placeholders:\"{n}\""
+  },
+  "durationSeconds": {
+    "note": "A time under a minute: {s} seconds. Used when the browser has no `Intl.DurationFormat`.",
+    "max": 40,
+    "placeholders": [
+      "s"
+    ],
+    "flags": "max-length:40, placeholders:\"{s}\""
+  },
+  "durationMinutes": {
+    "note": "A time from a minute: {m} minutes, {s} seconds.",
+    "max": 40,
+    "placeholders": [
+      "m",
+      "s"
+    ],
+    "flags": "max-length:40, placeholders:\"{m}\":\"{s}\""
+  }
+}

@@ -68,12 +68,13 @@ in
         ];
       };
 
-      # Everything TypeScript reads: the sources with their tests, and the
-      # JSON Schemas a test holds equal to the protocol's.
+      # Everything TypeScript reads: the sources with their tests, the JSON
+      # Schemas a test holds equal to the protocol's, and the message catalogues.
       typescriptSources = lib.fileset.unions [
         fileSets.npm
         ../../packages
         ../../schemas
+        ../../locales
         # Generated documents that tests hold equal to their source.
         ../../docs/elements.md
         ../../docs/styling.md

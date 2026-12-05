@@ -5,6 +5,7 @@
  * for CSS (`:state(name)`).
  */
 import type { MessageOverrides } from "../core/i18n.ts";
+import { isMetaKey } from "../protocol/messages.ts";
 import { adoptStyles, sheetOf } from "../core/styles.ts";
 import css from "../solid/playground.css?raw";
 
@@ -66,7 +67,7 @@ export function setStates(states: Set<string> | undefined, wanted: Iterable<stri
 export function messagesOf(value: unknown): MessageOverrides | undefined {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return undefined;
   const texts = Object.entries(value).filter(
-    ([key, text]) => key !== "$lang" && typeof text === "string",
+    ([key, text]) => !isMetaKey(key) && typeof text === "string",
   );
   return texts.length > 0 ? (Object.fromEntries(texts) as MessageOverrides) : undefined;
 }

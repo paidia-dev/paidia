@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { checkCatalogue, english, messageKeys } from "../protocol/messages.ts";
+import { catalogueWarnings, checkCatalogue, english, messageKeys } from "../protocol/messages.ts";
 import { configure } from "./config.ts";
 import {
   clearLocales,
@@ -29,7 +29,8 @@ function node(lang: string | undefined, parent?: object, host?: object) {
 describe("the test catalogues", () => {
   test("are sound, and the pseudo one is complete", () => {
     expect(checkCatalogue(german)).toEqual([]);
-    expect(checkCatalogue(pseudoRtl(), { complete: true })).toEqual([]);
+    expect(checkCatalogue(pseudoRtl())).toEqual([]);
+    expect(catalogueWarnings(pseudoRtl())).toEqual([]);
   });
 
   test("the pseudo catalogue has the six Arabic categories for every family", () => {

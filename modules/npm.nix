@@ -69,6 +69,7 @@
         [
           config.fileSets.npm
           config.fileSets.packages
+          ../locales
           ../tsconfig.npm.json
           ../tsconfig.npm-element.json
         ]
