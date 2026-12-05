@@ -1419,7 +1419,7 @@ Answers O6. `packages.npm` is the npm package `paidia`, for sites that build wit
   `tsc -p tsconfig.npm.json` compiles `packages/` to JavaScript with types; the Solid
   components stay JSX under the `solid` export condition, for the site's Solid plugin to
   compile, as Solid libraries ship. `packages/build/npm.ts` writes `package.json`. Licences
-  are per file (D73): `protocol/` and `worker/` are MIT OR Apache-2.0, the rest GPL-3.0-or-later.
+  are per file (D73): `protocol/` and `worker/` are MIT OR Apache-2.0, the rest GPL-3.0-or-later (all MIT OR Apache-2.0 since the D73 amendment of 2026-12-05).
 - **Peers and dependencies.** What a page must hold once (Solid, CodeMirror, Lezer) is a peer
   dependency; the rest (Shiki, dagre, codemirror-vim) are dependencies. Ranges from this
   repository's exact versions.
@@ -3377,8 +3377,8 @@ the plan) holds; the author answered the open questions on 2026-12-04.
 - **One jail per connection** (S3): bubblewrap for namespaces, cgroups the supervisor owns for
   limits, a seccomp filter, no network, the engine's closure read-only. gVisor later (S5).
 - **Licence.** `packages/remote` is AGPL-3.0-or-later: a network service owes its source to its
-  users, which the GPL's duty on distribution does not give. Everything else stays
-  GPL-3.0-or-later, apart from the protocol layer (D73); the wire, `stdioEndpoint()`, the token
+  users, which the GPL's duty on distribution does not give. Everything else was
+  GPL-3.0-or-later apart from the protocol layer (MIT OR Apache-2.0 throughout since D73's amendment); the wire, `stdioEndpoint()`, the token
   signer and the ready-made workers stay in it, so a client or another remote owes nothing to
   the AGPL. The welcome's `source`
   is the repository URL unless the operator sets another. It stays out of the `paidia` npm
@@ -3629,7 +3629,7 @@ with what you think is best", 2026-12-04). Four licences by part, marked the REU
 | `templates/typescript`, `templates/rust`, `packages/conformance/fixtures/echo` | `0BSD` |
 | `packages/remote` | `AGPL-3.0-or-later` |
 | the documentation: `README.md`, `CONTRIBUTING.md`, `llms.txt`, `docs/*.md` | `MIT OR Apache-2.0` |
-| everything else (core, frame, front ends, build, tests, the logo, the Nix library) | `GPL-3.0-or-later` |
+| everything else (core, frame, front ends, build, tests, the logo, the Nix library) | `GPL-3.0-or-later` (until the amendment of 2026-12-05, below: `MIT OR Apache-2.0`) |
 
 **Why.**
 
@@ -3684,6 +3684,28 @@ keeps its own licence and says so in `REUSE.toml`.
   MIT OR Apache-2.0, like the element types printed from it; `REUSE.toml` lists the paths.
 - **Added by D88 (2026-12-05).** The loader (`packages/element/loader.ts`,
   `paidia/loader`) is MIT OR Apache-2.0; it imports nothing of the framework.
+
+- **Amended 2026-12-05 (the author): the framework is MIT OR Apache-2.0.** Every
+  GPL-3.0-or-later part (core, frame, front ends, elements, build tools, the Nix library, tests,
+  the logos) is `MIT OR Apache-2.0`, which replaces the GPL default and the planned GPLv3
+  section 7 permission for pages. `packages/remote` stays `AGPL-3.0-or-later` (and
+  `@paidia/remote` out of the `paidia` package); the templates and the echo fixture stay `0BSD`;
+  the theme palettes keep their MIT notice. Why: it is the licence of comparable front-end and
+  web-component libraries (Lit, Web Awesome, CodeMirror, Solid, Astro, Vite, Sandpack,
+  LiveCodes); a standard SPDX expression that scanners and company policies accept, with no
+  custom exception to explain. Checked the same day: every commit is the author's, the runtime
+  dependencies in `package-lock.json` are 73 MIT and 1 ISC, no file is vendored, and nothing is
+  published. Consequences: `REUSE.toml`'s default is the dual licence and its permissive
+  overrides are gone; `LICENSES/GPL-3.0-or-later.txt` is removed; the root `LICENSE` (the GPL
+  text) is replaced by `LICENSE-MIT` and `LICENSE-APACHE`, the layout GitHub's licence detection
+  lists as both licences (Rust's convention) and `reuse lint` takes as ordinary files covered by
+  `REUSE.toml`, the texts staying in `LICENSES/`; the `paidia` package's `license` is
+  `MIT OR Apache-2.0`; `checks.license-headers` fails any GPL header or GPL `license` value
+  outside `packages/remote`. The import boundaries stay for architecture (protocol and worker
+  stand alone, D77; wrappers import the elements by package name, D87), not for licence.
+  New dependencies of the permissive code are permissive (AGENTS.md rule 7); the remote may take
+  GPL-compatible ones. The earlier records above (D77, D87, D88, D103) describe the licences as
+  they were then.
 
 **Contributions.** Inbound is outbound per directory: a contribution is under the licence of
 the part it changes, with a Developer Certificate of Origin (`Signed-off-by`), in
@@ -3908,13 +3930,13 @@ Lezer and Solid stay in the elements' chunks, so a site never holds two copies o
 |---|---|---|---|
 | `@paidia/protocol` | `packages/protocol`: manifest, JSON-RPC, `playground/*`, items, snapshots, `composeDocument`, `parseFence`, `resolveMarkers`, `itemsToHtml`, `Messages` | MIT OR Apache-2.0 | nothing |
 | `@paidia/worker` | `packages/worker` | MIT OR Apache-2.0 | protocol |
-| `paidia` | the model, elements, view, wrappers, pipelines, static view, themes, locales, build tools, the `paidia` command, `cdn/` | GPL-3.0-or-later | protocol |
+| `paidia` | the model, elements, view, wrappers, pipelines, static view, themes, locales, build tools, the `paidia` command, `cdn/` | MIT OR Apache-2.0 (D73, amended) | protocol |
 | `@paidia/remote` | `packages/remote` | AGPL-3.0-or-later | protocol, `ws` |
 
 Why: a language package needs only the protocol layer (D77), and a scoped package says so.
 `paidia/protocol` and `/worker` stay as re-exports of the two scoped packages through
 the release candidates. Adapter files take the `GPL-3.0-or-later` header until the author
-decides their licence (call 1).
+decides their licence (call 1; settled by D73's amendment).
 
 **Elements and wrappers.** `packages/element/api.ts` is the one description. It already prints
 `docs/elements.md` and `custom-elements.json`; the same generator prints each wrapper (React,
@@ -4124,8 +4146,8 @@ The languages repository follows in steps of its own: its imports move to the sc
 after WP4 (one `sed`; nothing else is required of an existing language), `lib.mkLanguageNpm`
 after WP10, then `takes`, input, sessions and the Rocq mappings as their packages land.
 
-**Open calls (the author's).** 1. The licence of sites that bundle the elements' chunks (D73
-stands; the recommendation is a GPLv3 section 7 permission for pages using the unchanged
+**Open calls (the author's).** 1. The licence of sites that bundle the elements' chunks (settled by D73's amendment of
+2026-12-05: the framework is MIT OR Apache-2.0; the recommendation had been a GPLv3 section 7 permission for pages using the unchanged
 elements through their documented interface, and MIT OR Apache-2.0 for the wrappers, `/loader`,
 the embed client and the types, decided before the first publish and before outside
 contributions). 2. npm names: `paidia` was free on the registry on 2026-12-05;
@@ -4301,7 +4323,7 @@ Extends D35 (the full package), D73 (licences by part) and D77 (the workers' par
 
 | Package | Output | Licence | Holds |
 |---|---|---|---|
-| `paidia` | `packages.npm` | GPL-3.0-or-later AND (MIT OR Apache-2.0) | the framework, the elements, `cdn/`; depends on the two below |
+| `paidia` | `packages.npm` | MIT OR Apache-2.0 (D73, amended) | the framework, the elements, `cdn/`; depends on the two below |
 | `@paidia/protocol` | `packages.npm-protocol` | MIT OR Apache-2.0 | `packages/protocol`; each module is a subpath (`/text`, `/schema`, …), `schemas/*.json` |
 | `@paidia/worker` | `packages.npm-worker` | MIT OR Apache-2.0 | `packages/worker`; depends on the protocol |
 | `@paidia/remote` | `packages.npm-remote` | AGPL-3.0-or-later | `packages/remote`, `jail/seccomp-gen.c`; for operators, never a dependency of another package |
@@ -4599,7 +4621,7 @@ the Markdown processors that write it. Part of D78.
   layout shift); while the package that declares the outputs loads, a tab-row skeleton and the
   pane hold the copy in its place; "Press Run" is not shown while a copy is there. `static.css` draws the marks and
   the copy's box until the element mounts.
-- **`packages/markdown`** (GPL-3.0-or-later): `fences.ts` (the directory's languages, one
+- **`packages/markdown`**: `fences.ts` (the directory's languages, one
   highlighter, `Fences`, one `Document` per page: the element's script once, part fences handed
   to the next playground of their language) and the shells `remark`, `rehype` (a `raw` node; reads
   `code.data.meta`, `data-meta` and the allowlisted `data-pg-*`), `markdown-it` and `vite` (the
@@ -4686,12 +4708,11 @@ Part of D78.
   gives them the same licence. They import the element only by package name
   (`paidia/element/define`; types from `paidia/core` and `/i18n`, resolved in the
   repository by `paths` in `tsconfig.json`; `@paidia/protocol` by relative path as the
-  permissive layer does), never a GPL file by relative path. The generators (`packages/adapters/gen`)
-  read the GPL element description and stay `GPL-3.0-or-later`; a tool's output takes the licence the
-  header says. The editor data printed from the same description (`packages/element/custom-elements.json`,
+  permissive layer does), never the elements' files by relative path: one copy of the elements.
+  The generators (`packages/adapters/gen`) read the element description; a tool's output takes the
+  licence the header says. The editor data printed from the same description (`packages/element/custom-elements.json`,
   `html-custom-data.json`, `web-types.json`) is `MIT OR Apache-2.0` too (the author, 2026-12-05).
-  A GPLv3 section 7 permission for pages that use the elements is a later step.
-  Breaking changes are allowed (no site or package outside the author's own): this package
+    Breaking changes are allowed (no site or package outside the author's own): this package
   keeps no shim or alias, and removes no name; `outputs`, the deprecated attribute, is not a wrapper
   prop.
 - **The rule per adapter.** Biome's `noRestrictedImports`, per adapter directory: its framework, the
@@ -4800,8 +4821,8 @@ the CDN layout) and D6 (the frame); D78 records the whole design.
 - **Licence and breaks (the author, 2026-12-05).** `loader.ts` and its types are MIT OR Apache-2.0
   (the protocol layer's SPDX header; `REUSE.toml`, the tarball's `REUSE.toml` and
   `checks.license-headers` say so), and import nothing of the framework by relative path: it
-  declares the table and `define.js`'s shape itself, and `chunks.ts` (GPL) imports the table's
-  types from it. `embed.js` bundles the elements and stays GPL-3.0-or-later. Breaking changes are
+  declares the table and `define.js`'s shape itself, and `chunks.ts` imports the table's
+  types from it. `embed.js` bundles the elements (MIT OR Apache-2.0, D73). Breaking changes are
   allowed (no site or package outside the author's own): no shim or alias is kept for an old name,
   and each removal or rename is a row of `docs/migrating.md`. This package removes none; the part
   size default changes (a row).
@@ -4919,7 +4940,7 @@ catalogues mirror the permissive `packages/protocol/messages.ts`, so another hos
 package may reuse the translations. `REUSE.toml` covers the JSON files; the generated `en.po`
 says it in an SPDX header; the npm package's own `REUSE.toml` marks `locales/**` the same. A
 translation is contributed under it. The permissive layer's rule of importing no other package
-does not apply to data. The generator `core/locales-gen.ts` stays GPL.
+does not apply to data. The generator `core/locales-gen.ts` is MIT OR Apache-2.0 like the rest.
 
 **Not done here.** The real translations (`zh-Hans`, `ja`, and the rest): each is its own task, checked
 by a reader of that language. Lazy catalogue files and a language switcher are D69's open items.

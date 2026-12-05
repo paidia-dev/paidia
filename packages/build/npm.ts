@@ -35,9 +35,8 @@ if (!dir) {
 }
 const repo = await readRepo();
 
-// The framework (GPL) and the protocol layer's code that the element's chunks
-// bundle (MIT OR Apache-2.0, docs/plan.md D73); `packages/remote` (AGPL) is
-// not in it.
+// The framework and the protocol layer's code that the element's chunks bundle
+// (MIT OR Apache-2.0, docs/plan.md D73); `packages/remote` (AGPL) is not in it.
 const license = licenses.main.expression;
 
 const shared = (name: string) =>
@@ -209,22 +208,9 @@ await copyFile(
   join(root, "packages", "astro", "Playground.astro"),
   join(dir, "astro", "Playground.astro"),
 );
-await copyFile(join(root, "LICENSE"), join(dir, "LICENSE"));
-await writeLicences(dir, "main", [
-  {
-    path: [
-      "adapters/**",
-      "element/generated/**",
-      "cdn/element/loader.js",
-      "element/loader.d.ts",
-      "element/custom-elements.json",
-      "element/html-custom-data.json",
-      "element/web-types.json",
-      "locales/**",
-    ],
-    license: "MIT OR Apache-2.0",
-  },
-]);
+await copyFile(join(root, "LICENSE-MIT"), join(dir, "LICENSE-MIT"));
+await copyFile(join(root, "LICENSE-APACHE"), join(dir, "LICENSE-APACHE"));
+await writeLicences(dir, "main");
 await writeFile(
   join(dir, "README.md"),
   `# paidia
@@ -249,8 +235,7 @@ Built from https://github.com/paidia-dev/paidia, whose README says how to use it
 
 ## Licence
 
-GPL-3.0-or-later, except the protocol layer's code the elements bundle, which are MIT OR Apache-2.0 (\`@paidia/protocol\` and \`/worker\` are
-that alone, so a worker or a server may link them whatever its own licence). Each file's SPDX
-header or \`REUSE.toml\` says which; the texts are in \`LICENSES/\`.
+MIT OR Apache-2.0, at your option (\`LICENSE-MIT\`, \`LICENSE-APACHE\`; the texts are also in
+\`LICENSES/\`). \`@paidia/protocol\` and \`@paidia/worker\` are the same.
 `,
 );

@@ -87,37 +87,21 @@ Done (decisions in `docs/plan.md`, by number):
 6. **No language name in the core, frame or UI** (D1).
 7. **Licences by part** (D73; each file's SPDX header or `REUSE.toml` says which; `reuse lint`
    is a check):
-   - `packages/protocol`, `packages/worker` and `schemas/`: **MIT OR Apache-2.0.** They import
-     nothing from another package of this repository (`worker` imports `protocol` only;
-     Biome's `noRestrictedImports` enforces it) and hold no vendored code. A new file there
-     starts with the SPDX header of its neighbours.
-   - `locales/` (the message catalogues, D103): **MIT OR Apache-2.0** through `REUSE.toml`
-     (the author, 2026-12-05); data, so the import rule above does not apply.
-   - The documentation (`README.md`, `CONTRIBUTING.md`, `llms.txt`, `docs/*.md`): **MIT OR
-     Apache-2.0**, through `REUSE.toml`, so its snippets can be copied anywhere.
-   - `templates/` and `packages/conformance/fixtures/echo`: **0BSD**, same
-     header rule (copy a neighbour's).
-   - `packages/adapters/react`, `packages/adapters/preact`, `packages/element/generated` (D87),
-     the editor data printed from the element description (`packages/element/custom-elements.json`,
-     `html-custom-data.json`, `web-types.json`; the author, 2026-12-05) and
-     `packages/element/loader.ts` (D88): **MIT OR Apache-2.0**, each file with the header of its
-     neighbours (printed files get it from the generator; the JSON files through `REUSE.toml`).
-     The wrappers import the elements by package name only (`paidia/element/define`,
-     `paidia/loader`, `paidia/core` for types), never a GPL file by a relative path (Biome's
-     `noRestrictedImports` enforces it). The loader declares its own types. The generators in
-     `packages/adapters/gen` read the GPL element description and are GPL.
-   - `packages/remote`: **AGPL-3.0-or-later** (its own `LICENSE`, an SPDX header in each file; a
-     network service owes its source to its users). Keep it out of the `paidia` npm
-     package.
-   - Everything else: **GPL-3.0-or-later.** It may import the permissive layer.
-   - `LICENSES/` holds exactly the five texts used; a new licence in the tree adds its text.
-   - A new dependency or vendored file must be compatible with where it lands (a vendored file
-     keeps its licence, noted in `REUSE.toml`; the permissive set takes none). For GPL code:
-     MIT, BSD, Apache-2.0, LGPL, GPL-3.0, EUPL-1.2, MPL-2.0, and permissive ones like them (ISC,
-     Zlib, 0BSD, BSL-1.0, Unicode-3.0, CC0-1.0, Unlicense); for fonts also OFL-1.1, for data
-     also the W3C Document licence (the author, 2026-12-02). EPL, GPL-2.0-only and any other:
-     ask first.
-   - A contribution is under its directory's licence, with `Signed-off-by` (`CONTRIBUTING.md`).
+   - **MIT OR Apache-2.0** everywhere, **AGPL-3.0-or-later** for `packages/remote` (its own
+     `LICENSE`, an SPDX header in each file; keep it out of the `paidia` npm package),
+     **0BSD** for `templates/` and `packages/conformance/fixtures/echo`. A new file in
+     `packages/protocol`, `packages/worker`, the wrappers, generated files and the templates
+     copies the SPDX header of its neighbours; a GPL header outside the remote fails
+     `checks.license-headers`.
+   - Import boundaries (architecture, not licence): `packages/protocol` imports nothing else
+     of this repository, `packages/worker` only `protocol` (D77); the wrappers import the
+     elements by package name only (D87). Biome's `noRestrictedImports` enforces them.
+   - Dependencies of the permissive code: permissive only (MIT, BSD, Apache-2.0, ISC, Zlib,
+     0BSD, BSL-1.0, Unicode-3.0, CC0-1.0, Unlicense); fonts also OFL-1.1, data also the W3C
+     Document licence. A vendored file keeps its licence, noted in `REUSE.toml`. The remote
+     may also take GPL-compatible dependencies. Anything else: ask first.
+   - `LICENSES/` holds exactly the texts used; a contribution is under its directory's
+     licence, with `Signed-off-by` (`CONTRIBUTING.md`).
 
 ## Writing
 

@@ -23,6 +23,6 @@
     }
   ],
   "examples": [],
-  "license": "GPL-3.0-or-later",
+  "license": "MIT OR Apache-2.0",
   "renderers": [{ "kind": "application/vnd.escape.probe+json", "module": "renderers/probe.js" }]
 }

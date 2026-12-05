@@ -434,30 +434,26 @@ Version control is Jujutsu. `docs/plan.md` records the architecture and its deci
 
 ## Licence
 
-Four licences, by part (REUSE 3.3: each file's SPDX header or `REUSE.toml` says which; the texts
-are in `LICENSES/`):
+MIT OR Apache-2.0, at your option (`LICENSE-MIT`, `LICENSE-APACHE`), for the framework: the
+core, the frame, the front ends, the elements and their wrappers, the protocol layer, the
+build tools, the Nix library and the documentation. Two parts differ (REUSE 3.3: each file's
+SPDX header or `REUSE.toml` says which; the texts are in `LICENSES/`):
 
 | Part | Licence |
 |---|---|
-| `packages/protocol`, `packages/worker`, `schemas/`: the protocol layer a worker or a server links | MIT OR Apache-2.0 |
-| `locales/`: the message catalogues, which another host or a language package may reuse | MIT OR Apache-2.0 |
-| `packages/adapters/react`, `packages/adapters/preact` (the framework wrappers), `packages/element/generated` (the elements' TypeScript types), the editor data printed from the element description (`custom-elements.json`, `html-custom-data.json`, `web-types.json` in `packages/element`) and `packages/element/loader.ts` (`paidia/loader`): a site of any licence uses them; they import the elements by package name only, the loader nothing of the framework | MIT OR Apache-2.0 |
-| `README.md`, `CONTRIBUTING.md`, `llms.txt`, `docs/*.md`: the documentation, whose snippets go into sites, server configurations and language packages | MIT OR Apache-2.0 |
+| everything else | MIT OR Apache-2.0 |
 | `templates/`, the conformance kit's echo fixture: made to be copied | 0BSD |
 | `packages/remote`: the engine server | AGPL-3.0-or-later |
-| everything else: the core, the frame, the front ends, the build tools, the Nix library | GPL-3.0-or-later (`LICENSE`) |
 
-A language package that bundles the protocol layer into its workers owes the GPL nothing for
-that part; a copy of a template owes nothing at all, but a copy that depends on the protocol
-package takes its licence for that dependency. The `paidia` npm package holds the
-GPL and, bundled in the elements, permissive code, each file marked; `@paidia/protocol`
-and `@paidia/worker` are packages of their own, permissive alone (D82). See
-`CONTRIBUTING.md` to contribute.
+The theme presets' palettes follow public colour schemes under the MIT licence, whose notice
+stays in `REUSE.toml`. A copy of a template owes nothing at all, but a copy that depends on the
+protocol package takes its licence for that dependency. The `paidia` npm package, `@paidia/protocol`
+and `@paidia/worker` are MIT OR Apache-2.0 (D82). See `CONTRIBUTING.md` to contribute.
 
 `packages/remote`, the supervisor that runs a site's engines on a machine the site operates, is
 AGPL-3.0-or-later (`packages/remote/LICENSE`): a network service owes its source to its
-users, which the GPL's duties on distribution do not give. It combines with the rest by
-section 13 of both licences. The wire it speaks, `stdioEndpoint()`, the token signer and the
+users, which the permissive licences' duties on distribution do not give. It combines with the
+rest by section 13 of the AGPL. The wire it speaks, `stdioEndpoint()`, the token signer and the
 ready-made workers are in the permissive layer, so a client, another remote or a worker in any
 language owes nothing to it. The `paidia` npm package does not contain it. An operator who changes it sets
 `source`, the URL its welcome gives to its users.

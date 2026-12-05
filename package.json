@@ -26,7 +26,7 @@
     "typescript",
     "nix"
   ],
-  "license": "GPL-3.0-or-later AND AGPL-3.0-or-later AND (MIT OR Apache-2.0) AND 0BSD",
+  "license": "(MIT OR Apache-2.0) AND AGPL-3.0-or-later AND 0BSD",
   "repository": {
     "type": "git",
     "url": "git+ssh://git@github.com/paidia-dev/paidia.git"

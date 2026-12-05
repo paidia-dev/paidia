@@ -59,6 +59,17 @@ By hand: the flake's `outputs = { playgrounds, … }` argument and a link direct
 ignore lists (`.playgrounds` in `.gitignore`, Biome, treefmt, `tsconfig.json`); re-link
 `nix build .#npm` to `.paidia` and run `npm install` (the lock only).
 
+## The licence (D73)
+
+The framework is MIT OR Apache-2.0 (2026-12-05), where it was GPL-3.0-or-later. `packages/remote`
+stays AGPL-3.0-or-later and `templates/` 0BSD.
+
+| Before | Now |
+|---|---|
+| the `paidia` npm package `GPL-3.0-or-later AND (MIT OR Apache-2.0)`; a root `LICENSE` with the GPL | `MIT OR Apache-2.0`; `LICENSE-MIT` and `LICENSE-APACHE` |
+| a language package or site that bundled the elements under the GPL's terms | no copyleft duty: keep the copyright notice (MIT) or the licence and notices (Apache-2.0) |
+| `GPL-3.0-or-later` in a `source.json` or `package.json` of a package that copies the framework's files | `MIT OR Apache-2.0` |
+
 ## The new elements
 
 Nothing keeps an old name working (2026-12-05): the attributes and methods below are read no

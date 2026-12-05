@@ -185,7 +185,7 @@
                   },
                   {
                     "group": ["../**", "paidia", "paidia/**"],
-                    "message": "The protocol layer is MIT OR Apache-2.0 and imports nothing from another package of this repository (docs/plan.md D73)."
+                    "message": "The protocol layer imports nothing from another package of this repository: the scoped packages stand alone (docs/plan.md D77)."
                   }
                 ]
               }
@@ -209,7 +209,7 @@
                   },
                   {
                     "group": ["../**", "!../protocol", "!../protocol/**", "paidia", "paidia/**"],
-                    "message": "The worker library is MIT OR Apache-2.0 and imports only packages/protocol from this repository (docs/plan.md D73)."
+                    "message": "The worker library imports only packages/protocol from this repository: the scoped packages stand alone (docs/plan.md D77)."
                   }
                 ]
               }

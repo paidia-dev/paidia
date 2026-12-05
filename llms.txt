@@ -35,7 +35,7 @@ on this repository, read AGENTS.md.
 
 ## Licences
 
-- [README.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/README.md): the protocol layer (`packages/protocol`, `packages/worker`, `schemas/`), the framework wrappers, the elements' generated types, the loader and the documentation are MIT OR Apache-2.0, the templates 0BSD, `packages/remote` AGPL-3.0-or-later, the rest GPL-3.0-or-later (section "Licence")
+- [README.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/README.md): MIT OR Apache-2.0, except `templates/` and the echo fixture (0BSD) and `packages/remote` (AGPL-3.0-or-later) (section "Licence")
 
 ## Optional
 

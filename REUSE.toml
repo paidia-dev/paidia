@@ -1,17 +1,18 @@
 version = 1
 
-# Licences by part (REUSE 3.3; docs/plan.md D73). A source file of the
-# permissive set or of the 0BSD set also says so in an SPDX header; the entries
+# Licences by part (REUSE 3.3; docs/plan.md D73). A source file of the protocol
+# layer, the wrappers or the 0BSD set also says so in an SPDX header; the entries
 # here cover the files that cannot carry one (JSON, data, lock files, images,
 # generated files) and the default. `reuse lint` is the `reuse` flake check.
 # Nothing in this repository is vendored.
 
-# The default: the framework.
+# The default: the framework, its wrappers, the protocol layer, the message
+# catalogues, the documentation and the logos.
 [[annotations]]
 path = "**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 The Paidia contributors"
-SPDX-License-Identifier = "GPL-3.0-or-later"
+SPDX-License-Identifier = "MIT OR Apache-2.0"
 
 # The remote: AGPL. Its source files say so in a header too.
 [[annotations]]
@@ -19,53 +20,6 @@ path = "packages/remote/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 The Paidia contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
-
-# The protocol layer, its JSON Schemas and the message catalogues (the translations mirror
-# `packages/protocol/messages.ts`, so another host or a language package may reuse them; D103).
-[[annotations]]
-path = [
-  "packages/protocol/**",
-  "packages/worker/**",
-  "schemas/**",
-  "locales/**",
-]
-precedence = "override"
-SPDX-FileCopyrightText = "2026 The Paidia contributors"
-SPDX-License-Identifier = "MIT OR Apache-2.0"
-
-# The framework wrappers, their JSX and element types, what they print (and the editor data
-# printed from the element description: `custom-elements.json`, `html-custom-data.json`,
-# `web-types.json`), and the loader that takes the elements from a CDN: permissive, so a site
-# of any licence may use them. The wrappers
-# import the elements by package name only (`paidia/element/define`, the loader), the
-# loader nothing of the framework; each carries an SPDX header. The generators in `gen/` read
-# the GPL element description and stay GPL.
-[[annotations]]
-path = [
-  "packages/adapters/react/**",
-  "packages/adapters/preact/**",
-  "packages/element/generated/**",
-  "packages/element/custom-elements.json",
-  "packages/element/html-custom-data.json",
-  "packages/element/web-types.json",
-  "packages/element/loader.ts",
-]
-precedence = "override"
-SPDX-FileCopyrightText = "2026 The Paidia contributors"
-SPDX-License-Identifier = "MIT OR Apache-2.0"
-
-# The documentation: its snippets go into sites, server configurations and
-# language packages. Not docs/logo/ (the marks and their generator).
-[[annotations]]
-path = [
-  "README.md",
-  "CONTRIBUTING.md",
-  "llms.txt",
-  "docs/*.md",
-]
-precedence = "override"
-SPDX-FileCopyrightText = "2026 The Paidia contributors"
-SPDX-License-Identifier = "MIT OR Apache-2.0"
 
 # The theme presets' palettes follow the public colour schemes of the same names
 # (Solarized, Nord, Dracula, gruvbox, Catppuccin, Tokyo Night, One), all MIT. The

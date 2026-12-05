@@ -175,7 +175,7 @@ interface RemoteModule {
 }
 
 /**
- * `packages/remote`, which is AGPL-3.0-or-later while the rest is GPL, and so is
+ * `packages/remote`, which is AGPL-3.0-or-later while the rest is MIT OR Apache-2.0, and so is
  * not in the npm package. The specifier is computed so that the npm build, which
  * leaves it out, does not pull it in.
  */

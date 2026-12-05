@@ -13,7 +13,7 @@ paths:
 - **A file in `packages/protocol` or `packages/worker` starts with the
   SPDX header of an MIT OR Apache-2.0 file (copy one) and imports nothing from another package
   of the repository (`worker` may import `protocol`): Biome's `noRestrictedImports` fails on
-  it (`docs/plan.md` D73).
+  it (`docs/plan.md` D77).
 - **No framework in `packages/protocol`, `core`, `frame`, `worker`, `conformance`, `build`.**
   Solid lives only in `packages/solid` and `packages/element`. Another framework's code (React,
   Preact, Vue, Svelte, Angular) lives only in `packages/adapters/<name>`, and each adapter has a

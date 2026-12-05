@@ -3,8 +3,8 @@
  * The wire between a host and a remote, the machine a site operates to run
  * engines (docs/plan.md D71, docs/protocol.md §8): pure data and checks, no
  * Node API, so the remote, the page and the conformance kit share one
- * definition. It stays in the protocol layer (GPL), so that another remote or
- * a client in any language owes nothing to `packages/remote` (AGPL).
+ * definition. It stays in the protocol layer (MIT OR Apache-2.0), so that another
+ * remote or a client in any language owes nothing to `packages/remote` (AGPL).
  *
  * One WebSocket carries one worker. The page sends a `Hello`; the remote
  * answers with `queued` frames while it waits for room, then a `welcome`;

@@ -4,8 +4,7 @@
 # through nixpkgs' importNpmLock (`packageSourceOverrides'); the registry gets
 # the tarballs.
 #
-#   packages.npm            `paidia' (GPL-3.0-or-later AND
-#                           (MIT OR Apache-2.0)): JavaScript and types from
+#   packages.npm            `paidia' (MIT OR Apache-2.0): JavaScript and types from
 #                           `tsc -p tsconfig.npm.json', the Solid components as
 #                           JSX, the elements built by packages/element/build.ts
 #                           into `cdn/element/' (the one physical copy; the
@@ -51,7 +50,8 @@
             ]
           );
       licenseTexts = [
-        ../LICENSE
+        ../LICENSE-MIT
+        ../LICENSE-APACHE
         ../LICENSES
       ];
 

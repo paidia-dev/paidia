@@ -198,7 +198,7 @@ if (import.meta.main) {
       if (!isText(f)) continue;
       const text = readFileSync(join(dir, f), "utf8");
       if (text.includes("/nix/store")) fail(id, `${f}: a /nix/store path`);
-      if (f.startsWith("LICENSES/") || f === "LICENSE") continue;
+      if (f.startsWith("LICENSES/") || /^LICENSE(-MIT|-APACHE)?$/.test(f)) continue;
       for (const found of identifiers(text))
         if (!allowed.has(found)) fail(id, `${f}: licence ${found}`);
     }

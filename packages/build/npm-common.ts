@@ -43,10 +43,9 @@ const permissive = "MIT OR Apache-2.0";
 
 /** The `license` field of each package (what the check compares), and the texts it holds. */
 export const licenses: Record<PackageId, { expression: string; texts: string[] }> = {
-  // The element's chunks bundle the protocol layer, so the framework's package holds both.
   main: {
-    expression: `GPL-3.0-or-later AND (${permissive})`,
-    texts: ["GPL-3.0-or-later", "MIT", "Apache-2.0"],
+    expression: permissive,
+    texts: ["MIT", "Apache-2.0"],
   },
   protocol: { expression: permissive, texts: ["MIT", "Apache-2.0"] },
   worker: { expression: permissive, texts: ["MIT", "Apache-2.0"] },

@@ -10,8 +10,9 @@
 #   deadnix     no unused nix bindings or arguments
 #   docs        docs/elements.md has a section per element, docs/styling.md its table
 #   reuse       reuse lint: REUSE 3.3 compliance (REUSE.toml, LICENSES/)
-#   license-headers   the SPDX header of the permissive set (MIT OR Apache-2.0)
-#               and of the 0BSD set on every source file of each
+#   license-headers   the SPDX header of the protocol layer (MIT OR Apache-2.0)
+#               and of the 0BSD set on every source file of each, and no GPL
+#               header on any file outside packages/remote
 #   language-inputs   a package from `lib.mkLanguage' (the echo fixture, the two
 #               templates) and the scoped npm packages depend on no framework file
 #               but the protocol layer, the worker library and the builder
@@ -157,18 +158,19 @@ in
           touch $out
         '';
 
-        # The permissive set and the 0BSD set carry their licence in a header
-        # (docs/plan.md D73). The mapping of the other files is REUSE.toml's.
+        # The protocol layer and the 0BSD set carry their licence in a header, and
+        # no file outside the remote has a GPL one (docs/plan.md D73). The mapping
+        # of the other files is REUSE.toml's.
         license-headers =
           let
             sources = lib.fileset.toSource {
               root = ../../.;
               fileset = lib.fileset.unions [
-                ../../packages/protocol
-                ../../packages/worker
-                ../../packages/element/loader.ts
-                ../../packages/conformance/fixtures/echo
+                ../../packages
                 ../../templates
+                ../../tests
+                ../../docs
+                ../../modules
               ];
             };
           in
@@ -189,6 +191,13 @@ in
               || { echo "templates/rust/Cargo.toml: no 0BSD header"; fail=1; }
             head -n 1 packages/element/loader.ts | grep -qx '// SPDX-License-Identifier: MIT OR Apache-2.0' \
               || { echo "packages/element/loader.ts: no MIT OR Apache-2.0 header"; fail=1; }
+            # A GPL header, or a GPL licence value in a manifest, outside the remote (the AGPL's
+            # own marks are checked below).
+            for f in $(grep -rIE '(License-Identifier:|"license":) *"?[^"]*GPL' . \
+                --exclude-dir=node_modules --exclude-dir=remote --exclude=checks.nix --exclude=plan.md --exclude=package-lock.json \
+                | grep -v AGPL | cut -d: -f1 | sort -u); do
+              echo "$f: a GPL licence outside packages/remote"; fail=1
+            done
             # REUSE-IgnoreEnd
             [ $fail = 0 ] && touch $out
           '';

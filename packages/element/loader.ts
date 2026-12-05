@@ -23,7 +23,7 @@
  *
  * This file imports nothing from the framework: it is one small module under the
  * permissive licence (MIT OR Apache-2.0, docs/plan.md D88), so any page or tool may
- * copy it. The elements it loads are GPL-3.0-or-later.
+ * copy it.
  */
 
 /** What the table says of one module. */
