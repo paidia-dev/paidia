@@ -137,9 +137,6 @@ its rows here as it lands: a `sed` line a site or a language can run.
 | `packages/locales/<tag>.json` for a shipped catalogue | `locales/<tag>.json` at the repository root, beside the generated `en.json`, `en.notes.json` and `en.po`; `*.notes.json` is never a catalogue | `git mv packages/locales locales` |
 | `Translator.locale` the asked tag, `Translator.dir` the asked language's direction | `locale` is the tag every `Intl` formatter takes: the asked tag when a catalogue speaks that language, else the texts' (English: `fr` without a catalogue formats as `en`); `dir` is the catalogue's `@dir`, else CLDR's for the texts' language; `lang` is new | none |
 | `MessageOverrides` of an element, `$lang` only left out | `@name` and `@dir` are left out too | none |
-
 | `?pg-lsp=session` in the page URL (chose the language-server client for a visit) | `configure({ lsp: "session" })` in the site's script; no setting is read from the URL (D105) | none: call `configure` |
 | `consent: "site"` as a top-level setting (named for the remote, D78; not read by any code yet) | `configure({ sandbox: { consent: "site" } })`: every setting that lowers a protection sits under `sandbox` (D105) | none |
-
 | the site's `run()` of code from a share link, another user's program or a remote change, before the reader ran it (it ran) | rejects with `PlaygroundError` code `foreign-code`; the reader's Run lifts it for that code; `code = …` is the site's own text and is never refused (D105) | none: run it from the reader's control, or set `code` |
-
