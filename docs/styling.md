@@ -98,6 +98,12 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-radius-small` | `calc(var(--pg-radius, var(--pgd-radius, 8px)) / 4)` |  | Corner radius of a highlighted span. |
 | `--pg-radius-control` | `calc(var(--pg-radius, var(--pgd-radius, 8px)) * 0.75)` |  | Corner radius of buttons, menus and tooltips. |
 | `--pg-control-height` | `28px` |  | Height of a button (44px with a coarse pointer). |
+| `--pg-indicator-size` | `16px` |  | Size of the status indicator beside Run. |
+| `--pg-indicator-width` | `2` |  | Stroke width of the indicator's ring, in sixteenths of its size. |
+| `--pg-indicator-color` | `--pg-accent` |  | The indicator's arc. |
+| `--pg-indicator-track` | `color-mix(in oklab, currentColor 20%, transparent)` |  | The indicator's ring behind the arc. |
+| `--pg-indicator-error` | `--pg-error` |  | The indicator's mark for a failure. |
+| `--pg-indicator-duration` | `1.5s` |  | One turn of the indicator while the size is unknown (6s with reduced motion, which slows it instead of stopping it). |
 | `--pg-font` | `inherit` |  | Interface font: the page's. |
 | `--pg-font-mono` | `ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace` |  | Code font. |
 | `--pg-font-size-ui` | `0.875em` |  | Size of the toolbar, tabs and status. |
@@ -238,13 +244,103 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | Part | Is |
 |---|---|
 | `root` | the outer container (all three elements); re-lay it out here |
-| `toolbar`, `language`, `run`, `stop`, `reset`, `examples`, `keymap`, `note`, `status` | the toolbar and what is in it, and the status line |
+| `toolbar`, `language`, `run`, `stop`, `reset`, `examples`, `keymap`, `note` | the toolbar and what is in it |
+| `run-label`, `run-size`, `stop-label`, `reset-label` (`refresh`, `refresh-label` of an output) | the pieces of a button: its words, and Run's download size |
+| `indicator`, `indicator-track`, `indicator-arc`, `indicator-cross` | the status indicator beside Run and its drawn pieces |
+| `status` | one line below the code, only for why the package, the engine or the language server failed |
 | `editor` | the box that holds the editor |
 | `editor-view`, `editor-scroller`, `editor-content`, `editor-gutters`, `editor-line-numbers`, `editor-tooltip`, `prelude-toggle` | CodeMirror's insides, exported from the editor's own shadow root (`exportparts`) |
 | `tabs`, `tab`, `output`, `placeholder` | the outputs |
 | `item`, `item-text`, `item-ansi`, `item-code`, `item-tree`, `item-table`, `item-diagnostics`, `item-verdicts`, `item-graph`, `item-svg`, `item-custom`, `actions`, `action`, `graph-save` | items |
 
 A part can be styled from a state: `paidia-playground:state(running)::part(run) { … }`.
+
+## The toolbar: status, buttons, and fitting it to a site
+
+**Status is an indicator, not a line.** A download, a start, the language server's start and a run
+draw one small ring (part `indicator`) on Run's line. Its box is always in the toolbar, so the toolbar
+never changes size and the code never moves. The ring is a drawn shape, not an icon: an inline SVG
+in `currentColor` made of a `indicator-track`, an `indicator-arc` (the fraction downloaded when the
+size is known, else a turning quarter) and, for a failure, an `indicator-cross`. Paidia ships no icon
+set. The status words are the indicator's accessible name and tooltip, and the live region says
+them.
+
+- **No flash.** The ring shows after 500 ms and, once shown, stays at least 600 ms; a quick download
+  shows nothing (Run's label already says "Loading" at once). A failure shows at once and stays.
+- **Reduced motion** slows the turn to four times its duration (6 s) instead of stopping it.
+- **Failures stay words.** A package, engine or language-server failure is a line (part `status`)
+  below the code; a run's failure or timeout is the line in the output pane. The indicator shows a
+  cross with the same words in its tooltip.
+- **Tokens:** `--pg-indicator-size`, `-width` (in sixteenths of the size), `-color`, `-track`,
+  `-error`, `-duration`.
+- **States** on the host, for rules of your own: `:state(busy)` while the indicator shows activity,
+  `:state(problem)` while it shows a failure (and the existing `loading`, `activating`, `running`,
+  `failed`).
+
+**Buttons have pieces and slots.** Each button (`run`, `stop`, `reset`; an output's `refresh`) has a
+`<name>-label` part for its words and, for Run before the first press, `run-size` for "(Echo,
+2.8 MB)". Fill a slot from the element's light DOM to add content: `run-icon`, `stop-icon`,
+`reset-icon` come before the label; `run-label`, `stop-label`, `reset-label` replace it. `toolbar`
+adds your own controls at the end. A button's accessible name and tooltip stay its words
+(including the size), so an icon-only button is still named. Slots work in the elements; the Solid
+components render in your page and are styled by their `pg-*` classes.
+
+### Fit the toolbar to a site
+
+Icon-only Run and Reset in the site's colours, with its own indicator
+(`tests/pages/recipe.css`, held working by `tests/indicator.spec.ts`):
+
+```html
+<paidia-playground language="rust">
+  <svg slot="run-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+    <path d="M4 2l10 6-10 6z" fill="currentColor" />
+  </svg>
+  <svg slot="reset-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+    <path d="M3 8a5 5 0 1 0 2-4M3 2v3h3" fill="none" stroke="currentColor" stroke-width="1.5" />
+  </svg>
+  fn main() {}
+</paidia-playground>
+```
+
+```css
+paidia-playground {
+  /* The site's colours and corners: tokens. */
+  --pg-accent: #b3261e;
+  --pg-accent-fg: #ffffff;
+  --pg-radius: 4px;
+  /* Its own indicator: bigger, in its own colour. */
+  --pg-indicator-size: 20px;
+  --pg-indicator-color: #b3261e;
+}
+
+/* Icon only: hide the words; the name and tooltip stay. */
+paidia-playground::part(run-label),
+paidia-playground::part(run-size),
+paidia-playground::part(reset-label) {
+  display: none;
+}
+paidia-playground::part(run),
+paidia-playground::part(reset) {
+  min-width: 32px;
+  padding-inline: 8px;
+}
+
+/* A bare arc without its ring, and a mark on Run while the indicator is busy. */
+paidia-playground::part(indicator-track) {
+  display: none;
+}
+paidia-playground::part(indicator-arc) {
+  stroke-linecap: round;
+}
+paidia-playground:state(busy)::part(run) {
+  outline: 2px dashed #b3261e;
+  outline-offset: 2px;
+}
+```
+
+Other fits: your own words in Run (`<span slot="run-label">Go</span>`), no indicator
+(`::part(indicator) { display: none }`; it keeps its box, so nothing shifts), or no size beside Run
+(`::part(run-size) { display: none }`).
 
 ## Adding a stylesheet
 
@@ -455,8 +551,7 @@ The keys:
 |---|---|---|
 | `run` | `Run` | Button that runs the program. |
 | `activate` | `Activate` | Button that starts the language's tools when the language has nothing to run. |
-| `runSized` | `Run ({name}, {size})` | The Run button before the download: {name} is the language, {size} the download ("2.8 MB"). |
-| `activateSized` | `Activate ({name}, {size})` | The Activate button before the download: {name} is the language, {size} the download. |
+| `downloadSize` | `({name}, {size})` | Follows Run or Activate before the download, in a part of its own that a site may hide: {name} is the language, {size} the download ("2.8 MB"). |
 | `loadingLanguage` | `Loading {name}…` | The button while the language downloads and starts: {name} is the language. |
 | `stop` | `Stop` | Button that stops a running program. |
 | `reset` | `Reset` | Button that puts the original code back. |

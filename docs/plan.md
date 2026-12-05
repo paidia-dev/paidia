@@ -5195,6 +5195,99 @@ Vite options); `index.json`'s `sandbox` record; `sandbox-headers` and `sandbox-s
 lowered levels. A foreign engine of its own on a lowered page comes with the first level that
 lowers anything (wave 2).
 
+### D106. Status in the toolbar, and nothing shifts the code (2026-12-05)
+
+The author's request: pressing Run showed a line "Downloading <language>: n%" above the code, which
+jumped down while it showed (and flashed for a small download). One small indicator on Run's line
+instead; the rest of what moves the code dealt with the same way; a site can fit the buttons to
+its own without reimplementing them. Amends D76 (parts, states, tokens), D80 (the toolbar's
+reserved height) and D81 (the toolbar's items, the status words).
+
+- **One indicator, `part="indicator"`, in the toolbar.** The status that was a line above the code
+  (`playgroundStatus`: download with percent, start, restart, the language server's start) and an
+  output's running line (`runningStatus`) are an `Activity` (`playgroundActivity`, `outputActivity`
+  in `packages/solid/status.ts`: `none`, `busy` with an optional fraction, `failed`, and the words).
+  The indicator (`toolbar/Indicator.tsx`) draws it; a `<paidia-output controls>` has one in its own
+  toolbar. The words stay: the indicator's accessible name and tooltip, a `progressbar` with
+  `aria-valuenow` when a download's size is known (a failure is `role="img"`), and the existing
+  polite live region (`said()`), which now also says a restart, the language server's start and a
+  failure. The box is always in the toolbar (16px by token, never above the control height), idle
+  and out of the accessibility tree, so the toolbar's size and the static view's reserved bar
+  (D80) do not change. A page can hide it (`::part(indicator) { display: none }`); the box stays.
+- **A drawn shape, not an icon.** No rule against icons existed in the plan; none is adopted
+  either, and no icon set ships (the author's research, 2026-12-05: design systems keep a small
+  inline set for their own chrome and leave content icons to the site: Web Awesome's system
+  library, Spectrum's UI icons, Lumo; a framework that goes on other people's sites should impose
+  none). The indicator is an inline SVG with presentation attributes (no `style` attribute, no
+  file, no font), `currentColor`, a track, an arc and, for a failure, a cross; each is a part
+  (`indicator-track`, `-arc`, `-cross`) so a site restyles or hides it. Chosen over a native
+  `<progress>`, whose ring is not styleable across the three browsers. Stroke width is in
+  sixteenths of the size (`--pg-indicator-width`), which keeps the ring's proportions when the size
+  token changes. Tokens: `indicator-size`, `-width`, `-color` (the accent), `-track`, `-error`
+  (the error colour), `-duration` (1.5 s). They follow every preset (each derives from the accent
+  or the error colour or is neutral); a test checks all twelve and that the arc and the cross
+  reach 3:1 (WCAG 1.4.11) on the ground.
+- **No flash: 500 ms before it shows, 600 ms at least once shown** (`hold.ts`, `createHold`).
+  Facts relied on (read 2026-12-05): Nielsen Norman Group's response-time limits (0.1 s feels
+  instant, 1 s keeps the flow of thought, so an indicator before about a second adds noise);
+  Spectrum's pending buttons show their spinner after a 1 s delay, Spectrum Web Components make it
+  `--pending-delay`, and React Aria offers no minimum time (they suggest hiding the spinner with
+  opacity); Chrome's spinner guide gives no delay or minimum. Run's label changes to "Loading <name>"
+  at once, so the ring may wait; 500 ms is where a small download stays silent and a slow one
+  is not left bare, 600 ms keeps a ring long enough to be read as a state, not a blink. The numbers
+  are constants (`INDICATOR_DELAY`, `INDICATOR_MINIMUM`), tested with fake timers: a short wait
+  shows nothing, a long one shows then stays its minimum, progress updates what shows without a new
+  delay, a failure shows at once and stays, a new busy period clears it.
+- **Reduced motion slows the turn, it does not stop it.** `prefers-reduced-motion: reduce` makes
+  the turn of an indeterminate ring four times as slow (6 s), as Chrome's spinner guide says
+  ("slow down the animation significantly rather than stopping it"); a determinate arc does not
+  move. Tested through the computed animation duration in all three browsers.
+- **Failures stay words, below the code.** A package, engine or language-server failure is the line
+  `part="status"` after the editor (not between the toolbar and the code), in the error colour, and
+  stays; a run's failure or timeout is the line in the output pane, as before (the tab view shows
+  it in the pane below the code; with `tabs="none"` the words are the indicator's tooltip and the
+  live region's). The indicator shows a cross in the error colour with the same words and stays
+  until the next run starts. A stop and a program's own error are not failures. The running line
+  of an output is gone; the pane keeps a hidden "Running…" for screen readers.
+- **Buttons have pieces and slots** (`toolbar/Control.tsx`). `run`, `stop`, `reset` (and an output's
+  `refresh`) are `[icon slot][label][size]`: parts `<name>-label` and, for Run before the first
+  press, `run-size`; slots `<name>-icon` (before the label) and `<name>-label` (replaces it).
+  The pattern of Material Web's icon slot and Web Awesome's start slot. The accessible name and
+  `title` are the full words, so an icon-only button is named. `runSized` and `activateSized`
+  became one key, `downloadSize` ("({name}, {size})"), the size in its own part that a site may hide;
+  the button reads "Run (Echo, 2.8 MB)" as before. Parts and slots are documented in `api.ts`
+  (new `slots` in the API, the manifest and `docs/elements.md`); tests hold both equal to the
+  markup. The buttons are `inline-flex` with a 4px gap so an icon sits beside the label.
+  A page's children that fill a slot are not code (`early.ts`'s plain-text reading skips them).
+- **States** `busy` (the indicator shows activity) and `problem` (it shows a failure) on the host,
+  from what the indicator draws (after its delay), next to the model's `loading`, `activating`,
+  `running`, `failed`; so a site styles `paidia-playground:state(busy)::part(run)`. Custom states
+  are what Web Awesome and the platform use for a component's states (`CustomStateSet`).
+- **The audit of what shifts the code** (everything checked in Chromium, Firefox and WebKit by
+  `tests/indicator.spec.ts` where it can be measured, and `tests/static.spec.ts` before):
+
+  | What | Found | Done |
+  |---|---|---|
+  | Status line above the code during download, start, restart, server start | moved the code, flashed | the indicator; failures below the code |
+  | Running line in the output | moved the items below it | the indicator (and the pane's own toolbar indicator) |
+  | The static `<pre>` replaced by the editor | no vertical shift | already measured (D80); the same test checks the toolbar offset of the static and the mounted view are equal |
+  | Run's label ("Run (Echo, 2.8 MB)", "Loading…", "Run") and Stop appearing | changes the buttons' widths inside the toolbar's line, never its height on one line | left; a site that wants fixed widths hides `run-size` (`::part(run-size)`) |
+  | The toolbar wrapping on a narrow screen when the sized label gets shorter | the toolbar may lose a row | not fixed: it depends on the page's width and the language; hiding `run-size` makes the label constant |
+  | Gutter with the first diagnostics | none: line numbers are always there, diagnostics are underlines | none needed |
+  | The line-number gutter growing a digit (9 to 10 lines) | the code starts a few pixels to the right | inherent to line numbers, not a shift of the box |
+  | The tabs row appearing when the package's outputs are known | below the code only | below the code, not the code; `tabs="none"` or a reserved row for a page that cares (D80) |
+  | Fonts | the code uses the page's monospace; a web font swapping in changes the page's own text equally | the page's `font-display`; not ours |
+  | Reset, a second run, a failure | the code's box is the same | measured |
+  | The language server starting | was a line above the code | the indicator |
+  | Toolbar items appearing or leaving (Stop, Activate) | width inside the line only | left, as above |
+
+  Measured: the code's top, left and height (and the toolbar's height) are the same before Run,
+  during the download (the indicator showing, `busy`), after the output, on a second run, after
+  Reset, and after a failed download; a fast download never shows the indicator or a line.
+- **Not done:** the translations (D103 holds the rule that a catalogue's new key falls back to
+  English); a determinate arc while a single file downloads (the host reports whole files, so a
+  one-file package jumps from 0 to 100%).
+
 ## 4. Repository layout
 
 ```
