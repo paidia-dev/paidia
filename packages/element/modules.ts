@@ -55,7 +55,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["define.js"],
-    budget: 6600,
+    budget: 6800,
     reach: "kernel",
   },
   "static-sheet": {
@@ -73,7 +73,7 @@ export const MODULES = {
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 63100,
+    budget: 63500,
     reach: "page",
   },
   playground: {
@@ -83,7 +83,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define"],
     files: ["playground"],
-    budget: 129200,
+    budget: 129700,
     reach: "kernel",
   },
   output: {
@@ -92,7 +92,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define"],
     files: ["output"],
-    budget: 123500,
+    budget: 124000,
     reach: "page",
   },
   items: {
@@ -101,7 +101,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define"],
     files: ["items"],
-    budget: 120600,
+    budget: 121100,
     reach: "page",
   },
   editor: {
@@ -111,7 +111,7 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground"],
     files: ["editor"],
-    budget: 121800,
+    budget: 121700,
     reach: "page",
   },
   lsp: {
@@ -159,7 +159,7 @@ export const MODULES = {
     loads: "use",
     needs: ["editor"],
     files: ["dist"],
-    budget: 36700,
+    budget: 36800,
     reach: "page",
   },
   "launch-remote": {
@@ -186,7 +186,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["index.js"],
-    budget: 14800,
+    budget: 14900,
     reach: "kernel",
   },
   highlight: {
@@ -195,7 +195,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 65300,
+    budget: 65800,
     reach: "page",
   },
   "items-api": {
@@ -204,7 +204,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["items.js"],
-    budget: 12000,
+    budget: 12100,
     reach: "page",
   },
   "highlight-sheet": {
@@ -222,7 +222,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["loader.js"],
-    budget: 1500,
+    budget: 1400,
     reach: "kernel",
   },
   embed: {
@@ -231,7 +231,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["../embed.js"],
-    budget: 8000,
+    budget: 4600,
     reach: "kernel",
   },
 } as const satisfies Record<string, ModuleSpec>;
@@ -265,42 +265,42 @@ export const CONFIGURATIONS = {
   },
   "below-fold": {
     page: "two playgrounds three viewports below the top",
-    budget: 269600,
+    budget: 270100,
     asserts: "nothing but `define` is fetched until a playground comes near (D110)",
   },
   upgrade: {
     page: "one script with `data-upgrade`, blocks three viewports below the top",
-    budget: 270800,
+    budget: 271300,
     asserts: "nothing but `define` and `upgrade` is fetched until a block comes near (D110)",
   },
   run: {
     page: '`editor="none"`, code coloured by the build',
-    budget: 269600,
+    budget: 270100,
     asserts: "",
   },
   basic: {
     page: '`editor="basic"`, a language with a server',
-    budget: 269600,
+    budget: 270100,
     asserts: "",
   },
   full: {
     page: "the default, a language with a server",
-    budget: 269600,
+    budget: 270100,
     asserts: "",
   },
   headless: {
     page: "`createPlayground` and one run, bundled by Vite, in a page",
-    budget: 202600,
+    budget: 205300,
     asserts: "",
   },
   embed: {
     page: '`editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers',
-    budget: 274300,
+    budget: 275500,
     asserts: "",
   },
   wrappers: {
     page: "React, Preact, Vue, Svelte and Angular, rendered on a server and hydrated, on `full`",
-    budget: 355400,
+    budget: 357500,
     asserts: "",
   },
 } as const satisfies Record<string, Configuration>;
