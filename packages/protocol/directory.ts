@@ -120,20 +120,7 @@ export const directoryIndex = object({
   remote: optional(unknown()),
 });
 
-/**
- * Whose own renderers may run (D109 row 12): `"package"` for every site package, or package
- * ids; a build and a page that name none have built-in renderers only.
- */
-export type Renderers = "package" | readonly string[];
-
-/** `"built-in"` (none), `"package"`, or the ids joined: one string to compare and print. */
-export function renderersKey(value: Renderers | "built-in" | undefined): string {
-  return value === undefined
-    ? "built-in"
-    : typeof value === "string"
-      ? value
-      : [...value].sort().join(",");
-}
+export { type Renderers, renderersKey } from "./renderers.ts";
 
 export type IndexPackage = Infer<typeof indexPackage>;
 export type DirectoryIndex = Infer<typeof directoryIndex>;

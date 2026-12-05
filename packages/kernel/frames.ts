@@ -25,7 +25,7 @@
  * (`embed.js` and `defineFrom` set it, each checking the text against a hash).
  */
 import { PlaygroundError } from "../protocol/error.ts";
-import { renderersKey } from "../protocol/directory.ts";
+import { renderersKey } from "../protocol/renderers.ts";
 import { withNetwork } from "../frame/policy.ts";
 import { type FrameKind, frameSettings, sandboxSettings } from "./config.ts";
 

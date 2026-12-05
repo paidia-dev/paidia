@@ -6345,6 +6345,20 @@ D109's rows 5 to 8, 12 and 22 (the kernel's part), built. The frame documents, h
   the host; consent is per host, and a foreign document asks its question in a session of its own,
   per hash.
 
+**Measured** (2026-12-05, brotli). `define` 6.4 → 7.9 kB (the reader's listener and the settings'
+validation; D108's target was 6), `index` 7.3 → 8.3, `playground` 128.0 → 129.6, `output` 122.4 →
+124.0, `items` 119.5 → 121.1, `editor` 119.4 (ceiling only), `upgrade` 10.3 → 10.4, `highlight`
+61.3 → 62.7; the ceilings in `modules.ts` moved by their rule (2 % over, to 100 B). `headless`
+measures 205.8 kB, its ceiling 210.0 (was 205.3). The configurations' other ceilings and file
+lists do not move. The `paidia` npm package packs to 870 kB (ceiling 870.4), `@paidia/protocol`
+to 83 kB; new files `kernel/reader.js` and `renderers.js`. `renderersKey` is in
+`packages/protocol/renderers.ts`, not `directory.ts`: `configure` needs it without the validators.
+
+**Tests.** `tests/reader-action.spec.ts` (forgeries and presses, three browsers, on
+`reader.html`); the hostile renderer and the linked outputs moved to the directory built with
+`renderers: "package"` (the one built for a network list; `element.spec.ts` and
+`hostile-index.spec.ts` hold the built-in default); `editor.spec.ts` holds the link rule.
+
 **Departures and open points.** The model's `load` is `Playground.loadText` (the name `load`
 belongs to the view's loader). `consent: "notice"` (the default's non-blocking notice) is left to
 W9; until then the question is blocking. A foreign document runs on Mod+Enter in the editor: the

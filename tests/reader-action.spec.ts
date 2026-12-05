@@ -4,9 +4,10 @@
  * is a page's script trying to pass for the reader; none may start an engine (no frame). The
  * positives are real presses made by the browser (Playwright's input is trusted).
  */
+import { FULL } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
-const SITE = `http://localhost:${process.env["E2E_PORT"] ?? "4640"}`;
+const SITE = FULL;
 
 async function link(page: Page, id: string, text: string): Promise<string> {
   const fragment = await page.evaluate(async (code) => {

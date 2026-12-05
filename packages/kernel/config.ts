@@ -8,7 +8,7 @@
  * `sandbox-frozen`. `configure` copies its argument, and the settings it hands out are
  * frozen snapshots, never the live values.
  */
-import { renderersKey } from "../protocol/directory.ts";
+import { renderersKey } from "../protocol/renderers.ts";
 import type { Catalogue } from "../protocol/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import { type FrameKind, validateNetwork } from "../frame/policy.ts";

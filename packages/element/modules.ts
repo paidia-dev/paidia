@@ -55,7 +55,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["define.js"],
-    budget: 6800,
+    budget: 8100,
     reach: "kernel",
   },
   "static-sheet": {
@@ -73,7 +73,7 @@ export const MODULES = {
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 10500,
+    budget: 10700,
     reach: "page",
   },
   playground: {
@@ -83,7 +83,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define"],
     files: ["playground"],
-    budget: 129700,
+    budget: 132300,
     reach: "kernel",
   },
   output: {
@@ -92,7 +92,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define"],
     files: ["output"],
-    budget: 124000,
+    budget: 126500,
     reach: "page",
   },
   items: {
@@ -101,7 +101,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define"],
     files: ["items"],
-    budget: 121100,
+    budget: 123600,
     reach: "page",
   },
   editor: {
@@ -111,7 +111,7 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground"],
     files: ["editor"],
-    budget: 121700,
+    budget: 121800,
     reach: "page",
   },
   lsp: {
@@ -177,7 +177,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["index.js"],
-    budget: 7300,
+    budget: 8600,
     reach: "kernel",
   },
   highlight: {
@@ -186,7 +186,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 62600,
+    budget: 64000,
     reach: "page",
   },
   "items-api": {
@@ -281,7 +281,7 @@ export const CONFIGURATIONS = {
   },
   headless: {
     page: "`createPlayground` and one run, bundled by Vite, in a page",
-    budget: 205300,
+    budget: 210000,
     asserts: "",
   },
   embed: {
