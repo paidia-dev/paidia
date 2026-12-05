@@ -8,6 +8,9 @@
  * reader's Run replaces them. Nothing runs in the reader's browser by itself
  * (D5).
  *
+ * An element's `depends-on` names elements of the same page (by `id`) whose
+ * documents come before its own, as in the editor (`composeChain`, D92).
+ *
  * Outputs that run on Run or on change are produced; demand outputs, which
  * need the reader's selection, are not. An output that fails or takes longer
  * than `timeoutMs` is left out (and its workers started again for the next).
@@ -25,8 +28,9 @@ import { Client } from "../core/rpc.ts";
 import {
   applyItems,
   checkItem,
-  composeDocument,
+  composeChain,
   type DocumentParts,
+  dependencyOrder,
   formatIssues,
   type Item,
   KINDS,
@@ -109,28 +113,74 @@ const attr = (attrs: string, name: string) =>
     ?.slice(1)
     .find((v) => v !== undefined);
 
+/** A cell the playground builds on (`depends-on`, D92): its language as written, and its parts. */
+export interface Used {
+  language: string;
+  parts: DocumentParts;
+}
+
 /**
  * The page with each `<paidia-playground precompute>` given its outputs, by
- * `compute(language, parts)` (the element's setup, prelude and code, which
- * the language's manifest composes into a document); elements that have
- * them already, or for which `compute` gives none, stay as they are.
+ * `compute(language, parts, uses)`: the element's setup, prelude and code,
+ * which the language's manifest composes into a document, after the documents
+ * of the elements of the page that its `depends-on` names (`uses`, in
+ * dependency order, each once; D92). Elements that have outputs already, or
+ * for which `compute` gives none, stay as they are. An element whose
+ * dependencies cannot be ordered (a cycle, an id no element has) stays as it
+ * is, and `problem` hears why.
  */
 export async function precomputePage(
   html: string,
-  compute: (language: string, parts: DocumentParts) => Promise<Outputs | undefined>,
+  compute: (
+    language: string,
+    parts: DocumentParts,
+    uses: readonly Used[],
+  ) => Promise<Outputs | undefined>,
+  problem: (message: string) => void = () => {},
 ): Promise<string> {
+  interface Cell {
+    id: string | undefined;
+    language: string | undefined;
+    deps: string[];
+    parts: DocumentParts;
+  }
+  const cells = [...html.matchAll(ELEMENT)].map((match): [RegExpMatchArray, Cell] => {
+    const [, attrs = "", inner = ""] = match;
+    return [
+      match,
+      {
+        id: attr(attrs, "id"),
+        language: attr(attrs, "language"),
+        deps: (attr(attrs, "depends-on") ?? "").split(/\s+/).filter(Boolean),
+        parts: partsOf(inner),
+      },
+    ];
+  });
+  const byId = new Map<string, Cell>();
+  for (const [, cell] of cells) if (cell.id !== undefined) byId.set(cell.id, cell);
   let out = "";
   let at = 0;
-  for (const match of html.matchAll(ELEMENT)) {
+  for (const [match, cell] of cells) {
     const [whole, attrs = "", inner = ""] = match;
-    const language = attr(attrs, "language");
+    const language = cell.language;
     if (
       !/\sprecompute(\s|=|$)/i.test(attrs) ||
       !language ||
       /<template\s+data-outputs/i.test(inner)
     )
       continue;
-    const outputs = await compute(language, partsOf(inner));
+    const chain = dependencyOrder<Cell>(cell, (c) => c.deps.map((d) => byId.get(d) ?? d), {
+      name: (c) => c.id ?? "this playground",
+    });
+    if ("failure" in chain) {
+      problem(`precompute: ${chain.failure.message}`);
+      continue;
+    }
+    const uses = chain.order.slice(0, -1).map((c) => ({
+      language: c.language ?? language,
+      parts: c.parts,
+    }));
+    const outputs = await compute(language, cell.parts, uses);
     if (!outputs || Object.keys(outputs).length === 0) continue;
     const start = match.index ?? 0;
     out +=
@@ -337,22 +387,38 @@ export class Precomputer {
    * The outputs of a playground's parts in `language`, composed as its
    * manifest says, or undefined if the language is missing or fails.
    */
-  compute(language: string, parts: DocumentParts): Promise<Outputs | undefined> {
-    const key = `${language}\0${JSON.stringify([parts.setup, parts.prelude, parts.code])}`;
+  compute(
+    language: string,
+    parts: DocumentParts,
+    uses: readonly Used[] = [],
+  ): Promise<Outputs | undefined> {
+    const key = `${language}\0${JSON.stringify([parts, uses])}`;
     let done = this.#done.get(key);
     if (!done) {
-      done = this.#compute(language, parts);
+      done = this.#compute(language, parts, uses);
       this.#done.set(key, done);
     }
     return done;
   }
 
-  async #compute(language: string, parts: DocumentParts): Promise<Outputs | undefined> {
+  async #compute(
+    language: string,
+    parts: DocumentParts,
+    uses: readonly Used[],
+  ): Promise<Outputs | undefined> {
     const { timeoutMs, warn } = this.#options;
     const entry = await this.#entry(language);
     if (!entry) {
       warn(`precompute: no package for ${language}`);
       return undefined;
+    }
+    // A cell builds only on cells of its own package (D92): an alias is the package.
+    for (const used of uses) {
+      const other = await this.#entry(used.language);
+      if (other?.id !== entry.id) {
+        warn(`precompute: a ${used.language} cell cannot be used by a ${language} cell`);
+        return undefined;
+      }
     }
     let session = this.#sessions.get(entry.id);
     if (!session) {
@@ -361,7 +427,10 @@ export class Precomputer {
     }
     try {
       const ready = await session;
-      const { text, firstLine } = composeDocument(parts, ready.manifest);
+      const { text, firstLine } = composeChain(
+        [...uses.map((u) => u.parts), parts],
+        ready.manifest,
+      );
       return await ready.outputs(text, timeoutMs, warn, firstLine);
     } catch (error) {
       warn(`precompute: ${entry.id}: ${String(error)}`);
@@ -396,11 +465,15 @@ export async function precomputeSite(
       const html = await readFile(file, "utf8");
       if (!/<paidia-playground\b[^>]*\sprecompute/i.test(html)) continue;
       let filled = 0;
-      const next = await precomputePage(html, async (language, parts) => {
-        const outputs = await precomputer.compute(language, parts);
-        if (outputs) filled++;
-        return outputs;
-      });
+      const next = await precomputePage(
+        html,
+        async (language, parts, uses) => {
+          const outputs = await precomputer.compute(language, parts, uses);
+          if (outputs) filled++;
+          return outputs;
+        },
+        options.warn ?? ((m) => console.warn(m)),
+      );
       if (filled > 0) {
         await writeFile(file, next);
         pages++;

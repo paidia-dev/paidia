@@ -85,6 +85,33 @@ describe("outputs computed at build time", () => {
     expect(page).toContain('echo "skip"</paidia-playground>');
   });
 
+  it("gives an element the elements it depends on, in dependency order, each once (D92)", async () => {
+    const seen: string[] = [];
+    const problems: string[] = [];
+    const page = [
+      '<paidia-playground id="a" language="echo">A</paidia-playground>',
+      '<paidia-playground id="b" language="echo" depends-on="a">B</paidia-playground>',
+      '<paidia-playground language="echo" depends-on="b a" precompute>C</paidia-playground>',
+      '<paidia-playground language="echo" depends-on="nope" precompute>D</paidia-playground>',
+      '<paidia-playground id="x" language="echo" depends-on="y" precompute>X</paidia-playground>',
+      '<paidia-playground id="y" language="echo" depends-on="x">Y</paidia-playground>',
+    ].join("\n");
+    const out = await precomputePage(
+      page,
+      async (_language, parts, uses) => {
+        seen.push(`${parts.code}<-${uses.map((u) => `${u.language}:${u.parts.code}`).join(",")}`);
+        return { run: [{ kind: "text/plain", data: parts.code }] };
+      },
+      (m) => problems.push(m),
+    );
+    expect(seen).toEqual(["C<-echo:A,echo:B"]);
+    expect(problems).toEqual([
+      'precompute: this playground depends on "nope", which is not a cell here',
+      "precompute: cells depend on each other: x -> y -> x",
+    ]);
+    expect(out.match(/<template data-outputs>/g)).toHaveLength(1);
+  });
+
   it.each([
     ["a package's own directory", playgrounds],
     ["a built directory with blobs (D68)", () => echoDirectory()],

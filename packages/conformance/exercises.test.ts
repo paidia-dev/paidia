@@ -182,3 +182,57 @@ describe("gap exercises, and the document an exercise is run on (D67)", () => {
     );
   });
 });
+
+describe("cells that build on cells (D92)", () => {
+  // The echo's Run answers ok for a document with "use" only when "lib" comes before it.
+  const accepts =
+    'text.indexOf("use") < 0 || (text.indexOf("lib") >= 0 && text.indexOf("lib") < text.indexOf("use"))';
+
+  async function run(files: Record<string, string>, mode: "tests" | "gaps" = "gaps") {
+    const dir = await mkdtemp(join(tmpdir(), "exercises-"));
+    await cp(join(import.meta.dirname, "fixtures", "echo"), dir, { recursive: true });
+    const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
+    const server = (await readFile(join(dir, "server.js"), "utf8")).replace(
+      'result: { status: "ok", items: [{ kind: "text/x-ansi"',
+      `result: { status: (${accepts}) ? "ok" : "error", items: [{ kind: "text/x-ansi"`,
+    );
+    await writeFile(join(dir, "server.js"), server);
+    await assemble(dir, source);
+    const src = await mkdtemp(join(tmpdir(), "exercise-src-"));
+    for (const [path, text] of Object.entries(files)) {
+      await mkdir(join(src, dirname(path)), { recursive: true });
+      await writeFile(join(src, path), text);
+    }
+    return report(await checkExercises(dir, src, { mode, patienceMs: 5000 }));
+  }
+
+  it("composes a cell after the cells its depends-on file lists, and an exercise too", {
+    timeout: 30_000,
+  }, async () => {
+    const files = {
+      "lib.echo": "lib",
+      "use.echo": "use",
+      "use.echo.depends-on": "lib.echo\n",
+      "ex/template.echo": "use",
+      "ex/solution.echo": "use",
+      "ex/depends-on": "lib.echo",
+    };
+    expect(await run(files)).not.toContain("FAIL");
+    // Without the file, the cell's document has no "lib" before "use".
+    const { "use.echo.depends-on": _, ...without } = files;
+    expect(await run(without)).toMatch(/FAIL server:js: cell use\.echo/);
+  });
+
+  it("fails a check on a cycle or a path that is no cell", { timeout: 30_000 }, async () => {
+    const out = await run({
+      "a.echo": "a",
+      "a.echo.depends-on": "b.echo",
+      "b.echo": "b",
+      "b.echo.depends-on": "a.echo",
+      "c.echo": "c",
+      "c.echo.depends-on": "nope.echo",
+    });
+    expect(out).toMatch(/FAIL server:js: cell a\.echo: cells depend on each other/);
+    expect(out).toMatch(/FAIL server:js: cell c\.echo: this one depends on "nope\.echo"/);
+  });
+});

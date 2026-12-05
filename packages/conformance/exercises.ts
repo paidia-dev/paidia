@@ -19,10 +19,16 @@
  *   - `gaps`: the template must run (its `run` outputs end with status
  *     `ok`), and the solution must run clean, as a cell does. No tests file.
  *
- * The document is composed as the host does (`composeDocument`: setup and
+ * The document is composed as the host does (`composeChain`: setup and
  * prelude first, each closed by the manifest's terminator), `firstLine` says
  * where the code starts, and the tests go in `context` as a file of role
  * `tests`.
+ *
+ * A cell or an exercise may build on other cells (D92, the page's `depends-on`):
+ * a file `<cell file>.depends-on` beside a cell, or `depends-on` in an exercise's
+ * directory, lists the cells (paths under `<dir>`, separated by white space)
+ * whose documents come before its own, in dependency order, each once, as the
+ * host composes them. A cycle or a path that is no cell is a failed check.
  */
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
@@ -32,7 +38,9 @@ import { Client } from "../core/rpc.ts";
 import {
   applyItems,
   checkItem,
-  composeDocument,
+  composeChain,
+  type DocumentParts,
+  dependencyOrder,
   formatIssues,
   type Item,
   type Manifest,
@@ -101,6 +109,46 @@ export async function discover(dir: string, extensions: string[]): Promise<Found
   };
   await walk("");
   return found;
+}
+
+// --- Cells that build on cells (D92)
+
+/** The cell files a cell or an exercise lists in its `depends-on` file (none without one). */
+async function dependsListed(src: string, file: string): Promise<string[]> {
+  const text = await readFile(join(src, file), "utf8").catch(() => "");
+  return text
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((p) => join(p));
+}
+
+/**
+ * The documents `root`'s dependencies contribute, in order: each cell's parts
+ * (a cell file has only code). A string is why they cannot be ordered.
+ */
+async function usedParts(
+  src: string,
+  cells: readonly string[],
+  listed: ReadonlyMap<string, string[]>,
+  root: string[],
+): Promise<DocumentParts[] | string> {
+  interface Node {
+    path: string;
+  }
+  const nodes = new Map(cells.map((path): [string, Node] => [path, { path }]));
+  const top: Node = { path: "this one" };
+  const result = dependencyOrder<Node>(
+    top,
+    (node) =>
+      (node === top ? root : (listed.get(node.path) ?? [])).map((p) => nodes.get(p) ?? p),
+    { name: (node) => node.path },
+  );
+  if ("failure" in result) return result.failure.message;
+  return Promise.all(
+    result.order.slice(0, -1).map(async (node) => ({
+      code: await readFile(join(src, node.path), "utf8"),
+    })),
+  );
 }
 
 // --- The verdicts on what the package answered ------------------------------
@@ -344,6 +392,9 @@ export async function checkExercises(
     );
 
   const text = (path: string) => readFile(join(src, path), "utf8");
+  // What each cell lists in its `depends-on` file (D92).
+  const listed = new Map<string, string[]>();
+  for (const cell of found.cells) listed.set(cell, await dependsListed(src, `${cell}.depends-on`));
   const count = Math.max(...manifest.workers.map((w) => w.variants.length));
   for (let i = 0; i < count; i++) {
     const chosen = manifest.workers.map((w) => ({
@@ -379,8 +430,13 @@ export async function checkExercises(
       for (const cell of found.cells) {
         await attempt(`${label}: cell ${cell}`, async () => {
           const code = await text(cell);
+          const uses = await usedParts(src, found.cells, listed, listed.get(cell) ?? []);
+          if (typeof uses === "string") return uses;
+          const doc = composeChain([...uses, { code }], manifest);
           for (const output of runOutputs) {
-            const why = judgeCell(await session.produce(output, code));
+            const why = judgeCell(
+              await session.produce(output, doc.text, { firstLine: doc.firstLine }),
+            );
             if (why) return runOutputs.length > 1 ? `${output.id}: ${why}` : why;
           }
           return undefined;
@@ -406,7 +462,18 @@ export async function checkExercises(
         }
         if (mode === "tests" && !checkOutput) continue;
         const [setup, prelude, template, solution, tests] = await Promise.all(ROLES.map(read));
-        const documentOf = (code: string) => composeDocument({ setup, prelude, code }, manifest);
+        const uses = await usedParts(
+          src,
+          found.cells,
+          listed,
+          await dependsListed(src, join(exercise.path, "depends-on")),
+        );
+        if (typeof uses === "string") {
+          note(`${label}: exercise ${exercise.path}`, false, uses);
+          continue;
+        }
+        const documentOf = (code: string) =>
+          composeChain([...uses, { setup, prelude, code }], manifest);
         const run = async (code: string, output: OutputDecl, withTests: boolean) => {
           const doc = documentOf(code);
           return session.produce(output, doc.text, {

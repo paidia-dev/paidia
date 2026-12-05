@@ -399,6 +399,12 @@ checks.gaps = inputs.paidia.lib.checkExercises pkgs {
 };
 ```
 
+A cell or an exercise may build on other cells, as a page's `depends-on` does (D92): a file
+`<cell file>.depends-on` beside a cell, or `depends-on` in an exercise's directory, lists cells
+(paths under `src`, separated by white space) whose documents come first, in dependency order,
+each once (`composeChain`). A cycle or a path that is no cell fails the check. `precompute` of
+a page does the same with the `id`s of its elements.
+
 Setup and prelude go at the start of the document as the host composes it (`composeDocument`,
 protocol §4.2): each closed by the manifest's `document.terminator`, if it has one, and the
 request carries `firstLine`, the line where the code starts. `paidia compose <package-dir>
