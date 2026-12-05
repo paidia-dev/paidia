@@ -7,6 +7,7 @@
  * what is linked and marked now.
  */
 import { type FrameTexts, listening } from "../frame/messages.ts";
+import { expectedPolicy, policyMatches } from "../frame/policy.ts";
 import { HTML_RENDERER, type Links } from "../frame/render.ts";
 import { range, type Range } from "../protocol/outputs.ts";
 import {
@@ -100,6 +101,15 @@ export function renderInFrame(options: {
   let count = 0;
   const onWindow = (event: MessageEvent) => {
     if (port || event.source !== iframe.contentWindow || !is(listening, event.data)) return;
+    // A renderer frame under another policy than its own gets nothing to draw (D105).
+    if (!policyMatches("render", event.data.policy)) {
+      console.error(
+        `the renderer frame reports the policy "${event.data.policy.slice(0, 300)}", expected "${expectedPolicy("render")}" (its script hash apart): nothing is drawn in it`,
+      );
+      window.removeEventListener("message", onWindow);
+      iframe.remove();
+      return;
+    }
     const channel = new MessageChannel();
     port = channel.port1;
     port.onmessage = (e: MessageEvent) => {

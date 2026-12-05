@@ -14,6 +14,7 @@ import { LspConnection, type LspSession } from "../../packages/core/lsp-session.
 import { Client } from "../../packages/core/rpc.ts";
 import { addStyleSheet, setDefaultStyles } from "../../packages/core/styles.ts";
 import { openFrame } from "../../packages/core/sandbox.ts";
+import type { FrameKind } from "../../packages/frame/policy.ts";
 import { browserStorage } from "../../packages/core/storage.ts";
 import {
   formatIssues,
@@ -75,7 +76,7 @@ async function load(id: string, options: { jsFallback?: boolean; brokenWasm?: bo
             url.pathname.endsWith(".wasm") ? new Response(garbage) : fetch(url),
         }
       : {}),
-    launch: (policy) => openFrame(new URL(known[policy], location.href).href),
+    launch: (policy) => openFrame(new URL(known[policy], location.href).href, { policy }),
     ...(options.jsFallback ? { missing: (probes: readonly string[]) => probes } : {}),
   });
   const client = new Client(engine.channel);
@@ -227,12 +228,15 @@ const harness = {
   },
   state: (id: string) => get(id).engine.state,
   frames: () => document.querySelectorAll("iframe").length,
-  /** Opens a frame at `url` and says how it went, and how long it took. */
-  async frameAt(url: string) {
+  /** Opens a frame at `url`, expected to carry the policy of `policy`, and says how it went, and how long it took. */
+  async frameAt(url: string, policy: FrameKind = "wasm") {
     const start = performance.now();
-    const outcome = await openFrame(new URL(url, location.href).href).then(
+    const outcome = await openFrame(new URL(url, location.href).href, { policy }).then(
       () => "opened",
-      (e: unknown) => (e instanceof Error ? e.message : String(e)),
+      (e: unknown) =>
+        e instanceof Error
+          ? `${(e as { code?: string }).code ?? e.name}: ${e.message}`
+          : String(e),
     );
     return { outcome, ms: Math.round(performance.now() - start) };
   },

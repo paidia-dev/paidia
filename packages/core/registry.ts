@@ -171,7 +171,9 @@ export class Registry {
           ...(blobs === undefined ? {} : { blobs: new URL(blobs, root) }),
           launch: async (policy) => {
             const source = await frameSource(policy, frames[policy], root);
-            return "url" in source ? openFrame(source.url) : openInlineFrame(source.srcdoc);
+            return "url" in source
+              ? openFrame(source.url, { policy })
+              : openInlineFrame(source.srcdoc, { policy });
           },
         });
         // A stopped engine's client goes with its connection: the next activation makes a new one.

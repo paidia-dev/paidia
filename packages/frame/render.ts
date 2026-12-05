@@ -23,7 +23,7 @@ import {
   string,
   unknown,
 } from "../protocol/schema.ts";
-import { FRAME_PROTOCOL, frameTexts } from "./messages.ts";
+import { FRAME_PROTOCOL, frameTexts, policyOf } from "./messages.ts";
 
 const connect = object(
   { type: literal("connect"), protocol: literal(FRAME_PROTOCOL) },
@@ -142,7 +142,10 @@ export function serveRenderer(frame: Window): void {
     port = event.ports[0] as MessagePort;
     port.onmessage = (e) => void onPage(e);
   });
-  parent.postMessage({ type: "listening", protocol: FRAME_PROTOCOL }, "*");
+  parent.postMessage(
+    { type: "listening", protocol: FRAME_PROTOCOL, policy: policyOf(frame.document) },
+    "*",
+  );
 }
 
 /**

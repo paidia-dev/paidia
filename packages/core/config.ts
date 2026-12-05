@@ -4,7 +4,7 @@
  */
 import type { Catalogue } from "../protocol/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
-import type { Policy } from "../protocol/manifest.ts";
+import type { FrameKind } from "../frame/policy.ts";
 
 /** Catalogues `configure` was given, until the translation module takes them. */
 const pending: Catalogue[] = [];
@@ -27,7 +27,7 @@ declare const __PAIDIA_BUILT__: boolean | undefined;
 let configured: string | undefined;
 
 /** The frame documents a page may ask for: the worker policies, and the renderer frame (D13). */
-export type FrameKind = Policy | "render";
+export type { FrameKind };
 
 /**
  * Where frame documents come from (docs/plan.md D88): `"auto"` (the default), `"inline"`,

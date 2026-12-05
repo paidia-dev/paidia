@@ -15,7 +15,7 @@
  */
 import { is } from "../protocol/schema.ts";
 import { bootstrap } from "./bootstrap.ts";
-import { connect, FRAME_PROTOCOL, type FromFrame, toFrame } from "./messages.ts";
+import { connect, FRAME_PROTOCOL, type FromFrame, policyOf, toFrame } from "./messages.ts";
 import { installWorld } from "./world.ts";
 
 const WORKER_SOURCE = `(${bootstrap.toString()})(${installWorld.toString()});\n`;
@@ -113,5 +113,8 @@ export function serve(frame: Window): void {
     port = event.ports[0] as MessagePort;
     port.onmessage = onPage;
   });
-  parent.postMessage({ type: "listening", protocol: FRAME_PROTOCOL }, "*");
+  parent.postMessage(
+    { type: "listening", protocol: FRAME_PROTOCOL, policy: policyOf(frame.document) },
+    "*",
+  );
 }

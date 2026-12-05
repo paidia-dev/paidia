@@ -8,6 +8,7 @@
  * tested without a browser.
  */
 import { fromFrame, listening } from "../frame/messages.ts";
+import { expectedPolicy, type FrameKind, policyMatches } from "../frame/policy.ts";
 import { PlaygroundError } from "../protocol/snapshot.ts";
 import { is } from "../protocol/schema.ts";
 import { type Channel, Listeners } from "./channel.ts";
@@ -97,7 +98,7 @@ export const INLINE_HELLO_MS = 2_000;
  */
 export async function openInlineFrame(
   html: string,
-  options: { parent?: HTMLElement; timeoutMs?: number } = {},
+  options: { policy: FrameKind; parent?: HTMLElement; timeoutMs?: number },
 ): Promise<Launcher> {
   try {
     return await openFrameOnce(
@@ -120,7 +121,7 @@ export async function openInlineFrame(
 /** Opens a frame document and waits until it listens. */
 export async function openFrame(
   url: string,
-  options: { parent?: HTMLElement; timeoutMs?: number; loadGraceMs?: number } = {},
+  options: { policy: FrameKind; parent?: HTMLElement; timeoutMs?: number; loadGraceMs?: number },
 ): Promise<Launcher> {
   // Failures are reported as the three frame codes: the cause goes to the console once.
   try {
@@ -135,7 +136,7 @@ export async function openFrame(
 
 async function openFrameOnce(
   source: { url: string } | { srcdoc: string },
-  options: { parent?: HTMLElement; timeoutMs?: number; loadGraceMs?: number },
+  options: { policy: FrameKind; parent?: HTMLElement; timeoutMs?: number; loadGraceMs?: number },
 ): Promise<Launcher> {
   const url = "url" in source ? source.url : "about:srcdoc";
   const iframe = document.createElement("iframe");
@@ -151,13 +152,14 @@ async function openFrameOnce(
   const port = await new Promise<MessagePort>((resolve, reject) => {
     let grace: ReturnType<typeof setTimeout> | undefined;
     let answered = false;
-    const fail = (message: string) => {
+    const end = (error: Error) => {
       window.removeEventListener("message", onMessage);
       clearTimeout(timer);
       clearTimeout(grace);
       iframe.remove();
-      reject(new FrameError(message));
+      reject(error);
     };
+    const fail = (message: string) => end(new FrameError(message));
     const timer = setTimeout(
       () => fail(`the sandbox frame did not answer (${url})`),
       options.timeoutMs ?? 10_000,
@@ -179,6 +181,17 @@ async function openFrameOnce(
     const onMessage = (event: MessageEvent) => {
       if (event.source !== iframe.contentWindow || !is(listening, event.data)) return;
       answered = true;
+      // A frame that runs under another policy than its kind's is not connected (D105).
+      if (!policyMatches(options.policy, event.data.policy)) {
+        const failure = new PlaygroundError(
+          "sandbox-mismatch",
+          `the sandbox frame ${url} reports the policy "${event.data.policy.slice(0, 300)}", expected "${expectedPolicy(options.policy)}" (its script hash apart): the wrong document is served, or it was changed`,
+          "url" in source ? { url } : {},
+        );
+        console.error(failure.message);
+        end(failure);
+        return;
+      }
       window.removeEventListener("message", onMessage);
       clearTimeout(timer);
       clearTimeout(grace);

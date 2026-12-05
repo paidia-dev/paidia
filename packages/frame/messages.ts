@@ -6,7 +6,8 @@
  * only as a string.
  *
  * Window messages (one each way, then a MessagePort carries the rest):
- *   frame → parent  { type: "listening", protocol: 1 }
+ *   frame → parent  { type: "listening", protocol: 1, policy }, `policy` being the
+ *                   Content-Security-Policy of the frame's own document (D105)
  *   parent → frame  { type: "connect", protocol: 1 }, with the port
  * Port messages:
  *   page → frame    start, send, stop
@@ -30,9 +31,27 @@ const workerId = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
 const text = string({ maxLength: 16 * 1024 * 1024 });
 
 export const listening = object(
-  { type: literal("listening"), protocol: literal(FRAME_PROTOCOL) },
+  {
+    type: literal("listening"),
+    protocol: literal(FRAME_PROTOCOL),
+    // The policy the frame's document carries, which the page compares with its own (D105).
+    policy: string({ maxLength: 4096 }),
+  },
   { strict: true },
 );
+
+/**
+ * The policy a frame document says it runs under: its `<meta http-equiv>` policy, the one
+ * the build wrote (a header's policy adds `sandbox` and `frame-ancestors`, which a meta
+ * tag cannot carry). Empty when there is none.
+ */
+export function policyOf(doc: Document | undefined): string {
+  return (
+    doc
+      ?.querySelector('meta[http-equiv="Content-Security-Policy" i]')
+      ?.getAttribute("content") ?? ""
+  );
+}
 export const connect = object(
   { type: literal("connect"), protocol: literal(FRAME_PROTOCOL) },
   { strict: true },

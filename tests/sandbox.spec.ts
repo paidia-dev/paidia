@@ -134,6 +134,30 @@ test("a frame refused by its headers fails at once, saying why", async ({ page }
   expect(ms).toBeLessThan(10_000);
 });
 
+test("a frame whose policy is not its kind's is refused, and left unconnected (D105)", async ({
+  page,
+}) => {
+  await page.goto(`${SITES["no headers"]}/`);
+  await expect(page.locator("html[data-ready=true]")).toBeAttached();
+  const { frames } = (await (await fetch(`${SITES["no headers"]}/index.json`)).json()) as {
+    frames: Record<string, string>;
+  };
+  // The right document for each kind opens; any other kind's document does not.
+  for (const kind of ["wasm", "eval", "plain", "render"] as const) {
+    const right = await page.evaluate(([url, k]) => window.harness.frameAt(`/${url}`, k), [
+      frames[kind] as string,
+      kind,
+    ] as const);
+    expect(right.outcome, kind).toBe("opened");
+    const wrong = await page.evaluate(([url, k]) => window.harness.frameAt(`/${url}`, k), [
+      frames[kind] as string,
+      kind === "eval" ? "wasm" : "eval",
+    ] as const);
+    expect(wrong.outcome, kind).toMatch(/^sandbox-mismatch: .*reports the policy/);
+    expect(wrong.ms).toBeLessThan(5_000);
+  }
+});
+
 test("the frame document runs nothing when opened by itself", async ({ page }) => {
   const { frames } = (await (await fetch(`${SITES["no headers"]}/index.json`)).json()) as {
     frames: Record<string, string>;

@@ -22,6 +22,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { build } from "vite";
 import type { Policy } from "../protocol/manifest.ts";
+import { policies, renderPolicy } from "./policy.ts";
+
+export { policies, renderPolicy };
 
 type FramePolicy = Policy;
 
@@ -65,44 +68,6 @@ export async function bundle(entry = "main.ts"): Promise<string> {
 
 const sha256 = (text: string, encoding: "base64" | "hex") =>
   createHash("sha256").update(text).digest(encoding);
-
-/** The worker policies, in their meta and header forms. */
-export function policies(
-  scriptHash: string,
-): Record<FramePolicy, { meta: string; header: string }> {
-  const base = (evaluates: boolean, wasm = true) =>
-    [
-      "default-src 'none'",
-      `script-src 'sha256-${scriptHash}' blob:${wasm ? " 'wasm-unsafe-eval'" : ""}${evaluates ? " 'unsafe-eval'" : ""}`,
-      "worker-src blob:",
-      "base-uri 'none'",
-      "form-action 'none'",
-    ].join("; ");
-  return {
-    wasm: { meta: base(false), header: `${base(false)}; sandbox allow-scripts` },
-    eval: { meta: base(true), header: `${base(true)}; sandbox allow-scripts` },
-    // Plain JavaScript: no WebAssembly either.
-    plain: { meta: base(false, false), header: `${base(false, false)}; sandbox allow-scripts` },
-  };
-}
-
-/**
- * The renderer frame's policy: its script and the renderer module (blob:);
- * styles, images and fonts from inside it; nothing over the network, no
- * eval, no WebAssembly.
- */
-export function renderPolicy(scriptHash: string): { meta: string; header: string } {
-  const meta = [
-    "default-src 'none'",
-    `script-src 'sha256-${scriptHash}' blob:`,
-    "style-src 'unsafe-inline'",
-    "img-src data: blob:",
-    "font-src data:",
-    "base-uri 'none'",
-    "form-action 'none'",
-  ].join("; ");
-  return { meta, header: `${meta}; sandbox allow-scripts` };
-}
 
 export function documentFor(code: string, meta: string): string {
   if (/<\/script|<!--/i.test(code))
