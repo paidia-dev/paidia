@@ -202,3 +202,60 @@ test.describe("a document from a link", () => {
     await expect(page.locator("#a .pg-output")).toContainText("from a");
   });
 });
+
+test.describe("a document from a link, at every rung of the editor (D105, D114)", () => {
+  const rungs = [
+    ["a", "full"],
+    ["c", "basic"],
+    ["d", "none"],
+  ] as const;
+  for (const [id, rung] of rungs)
+    test(`${rung}: no worker before the reader's press, none for a script, then the press runs it`, async ({
+      page,
+    }) => {
+      const fetched: string[] = [];
+      page.on("request", (request) => {
+        const path = new URL(request.url()).pathname;
+        if (/^\/(blobs|frame)\//.test(path)) fetched.push(path);
+      });
+      await page.goto(`${SITE}/reader.html`);
+      const hash = (await Promise.all(rungs.map(([i]) => link(page, i, `echo from ${i}`)))).join(
+        "&",
+      );
+      await page.goto("about:blank");
+      await page.goto(`${SITE}/reader.html#${hash}`);
+      await expect(page.locator(`#${id}`)).toContainText(`echo from ${id}`);
+      await page.waitForTimeout(1500);
+      expect(fetched).toEqual([]);
+      // A script's own start of the engine (no reader's event): refused at every rung.
+      const outcomes = await page.evaluate(async (target) => {
+        const el = document.getElementById(target) as El & {
+          activate(options?: unknown): Promise<unknown>;
+        };
+        const code = async (f: () => Promise<unknown>) => {
+          try {
+            await f();
+            return "ran";
+          } catch (e) {
+            return (e as { code?: string }).code ?? (e as Error).name;
+          }
+        };
+        return [
+          await code(() => el.run("run", { by: "host" })),
+          await code(() => el.activate({ by: "host" })),
+        ];
+      }, id);
+      expect(outcomes).not.toContain("ran");
+      // The reader's typing before a press lifts nothing.
+      if (rung !== "none") {
+        await page.locator(`#${id} .cm-content`).click();
+        await page.keyboard.type(" ");
+      }
+      await page.waitForTimeout(500);
+      expect(fetched).toEqual([]);
+      expect(await page.locator("iframe").count()).toBe(0);
+      // The reader's press runs it.
+      await page.locator(`#${id} .pg-run`).click();
+      await expect(page.locator(`#${id} .pg-output`)).toContainText(`from ${id}`);
+    });
+});
