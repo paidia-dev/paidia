@@ -8,13 +8,7 @@ import { directoryIndex } from "../protocol/directory.ts";
 import { manifestSchema } from "../protocol/manifest.ts";
 import { is, validate } from "../protocol/schema.ts";
 import { listening } from "../frame/messages.ts";
-import {
-  chooseRemote,
-  configure,
-  defaultLsp,
-  freezeSandbox,
-  sandboxSettings,
-} from "./config.ts";
+import { chooseRemote, configure, defaultLsp, freezeSandbox, sandboxSettings } from "./config.ts";
 import { webStorage } from "./storage.ts";
 
 /** What a page that never configured the sandbox has (the default, byte for byte). */
@@ -275,15 +269,15 @@ describe("configure({ remotes }) (D93)", () => {
     ],
     [{ Run: { url: "wss://run.example.org/" } }, /a remote's name is lowercase/],
     [{ off: { url: "wss://run.example.org/" } }, /not "off"/],
-    [
-      { "https://evil.example": { url: "wss://run.example.org/" } },
-      /a remote's name is lowercase/,
-    ],
-  ])("refuses %j with a TypeError, naming what is wrong, and changes nothing", (remotes, message) => {
-    expect(() => configure({ remotes: remotes as never })).toThrow(TypeError);
-    expect(() => configure({ remotes: remotes as never })).toThrow(message);
-    expect(chooseRemote("run")).toEqual({ kind: "unknown", name: "run" });
-  });
+    [{ "https://evil.example": { url: "wss://run.example.org/" } }, /a remote's name is lowercase/],
+  ])(
+    "refuses %j with a TypeError, naming what is wrong, and changes nothing",
+    (remotes, message) => {
+      expect(() => configure({ remotes: remotes as never })).toThrow(TypeError);
+      expect(() => configure({ remotes: remotes as never })).toThrow(message);
+      expect(chooseRemote("run")).toEqual({ kind: "unknown", name: "run" });
+    },
+  );
 
   it("refuses a bad remote before it touches the sandbox: the call is all or nothing", () => {
     expect(() =>

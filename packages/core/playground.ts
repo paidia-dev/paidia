@@ -356,14 +356,14 @@ export interface PlaygroundOptions {
   dependsOn?: readonly (Playground | string)[];
   /** The cells that `id` and `dependsOn` ids belong to (default: the page's; the element passes its root's). */
   cells?: Cells;
-  /** Where the built directory is (default: `defaultBase()`). Ignored with `registry`. */
+  /** Where the built directory is (default: `defaultBase()`). With `registry`, the name is still checked but the registry decides where code runs. */
   base?: string;
-  /** Playgrounds share an engine only within a scope (D63). Ignored with `registry`. */
+  /** Playgrounds share an engine only within a scope (D63). With `registry`, the name is still checked but the registry decides where code runs. */
   scope?: string;
   /**
    * Where this playground's code runs (D93): `"off"`, or the name of a remote in
    * `configure({ remotes })`; absent, the site's `default` remote if it set one. Another
-   * string, a URL included, is the error `remote-unknown`. Ignored with `registry`.
+   * string, a URL included, is the error `remote-unknown`. With `registry`, the name is still checked but the registry decides where code runs.
    */
   remote?: string;
   registry?: Registry;
@@ -724,7 +724,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     this.#options = options;
     this.#mode = options.lsp ?? defaultLsp();
     // The remote is the site's: a name of its `configure({ remotes })`, never a URL (D93).
-    const remote = options.registry ? ({ kind: "none" } as const) : chooseRemote(options.remote);
+    const remote = chooseRemote(options.remote);
     if (remote.kind === "unknown")
       this.#remoteError = new PlaygroundError(
         "remote-unknown",

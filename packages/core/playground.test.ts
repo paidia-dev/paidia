@@ -1184,3 +1184,65 @@ describe("the model: cells that build on earlier cells (D92)", () => {
     expect(cells.get("a")).toBeUndefined();
   });
 });
+
+describe("the model: the remote's consent (D93)", () => {
+  const withRemote = async (options: Partial<PlaygroundOptions> = {}, workers = ["server"]) => {
+    const r = rig(options);
+    r.engine.remote = { name: "run", host: "run.example.org" };
+    r.engine.remoteWorkers = workers;
+    await r.pg.ready;
+    return r;
+  };
+
+  it("holds the reader's press back, counts it, and asks; nothing starts", async () => {
+    const { pg, engine } = await withRemote();
+    expect(pg.state.remote).toEqual({ name: "run", host: "run.example.org", status: "consent" });
+    const result = await pg.run(undefined, { by: "reader" });
+    expect(result.outputs).toEqual({});
+    expect(engine.activations).toHaveLength(0);
+    await pg.run(undefined, { by: "reader" });
+    expect(pg.state.remote).toMatchObject({ status: "consent", asks: 2 });
+  });
+
+  it("takes the agreement from a reader's run that says remote: true, once, then runs", async () => {
+    const { pg, engine, allowed } = await withRemote();
+    await pg.run(undefined, { by: "reader", remote: true });
+    expect(allowed()).toBe(1);
+    expect(engine.activations).toHaveLength(1);
+    expect(pg.state.remote?.status).not.toBe("consent");
+    await pg.run(undefined, { by: "reader", remote: true });
+    expect(allowed()).toBe(1);
+  });
+
+  it("never takes it from a host's call: remote-consent, and the engine stays off", async () => {
+    const { pg, engine, allowed } = await withRemote();
+    for (const options of [{ remote: true }, { by: "host" as const, remote: true }]) {
+      const { outputs } = await pg.run(undefined, options);
+      expect(outputs["run"]?.error?.code).toBe("remote-consent");
+    }
+    expect(allowed()).toBe(0);
+    expect(engine.activations).toHaveLength(0);
+  });
+
+  it("an engine with no worker on the remote is unused: no consent, no notice", async () => {
+    const { pg, engine } = await withRemote({}, []);
+    expect(pg.state.remote?.status).toBe("unused");
+    await pg.run(undefined, { by: "reader" });
+    expect(engine.activations).toHaveLength(1);
+  });
+
+  it("a playground without a remote has no remote state; a remote attribute that is not a name is remote-unknown", async () => {
+    const plain = rig();
+    await plain.pg.ready;
+    expect(plain.pg.state.remote).toBeUndefined();
+    const url = rig({ remote: "wss://evil.example/" });
+    await url.pg.ready;
+    expect(url.pg.state.error?.code).toBe("remote-unknown");
+    const { outputs } = await url.pg.run();
+    expect(outputs["run"]?.error?.code).toBe("remote-unknown");
+    expect(url.engine.activations).toHaveLength(0);
+    const off = rig({ remote: "off" });
+    await off.pg.ready;
+    expect(off.pg.state.error).toBeUndefined();
+  });
+});
