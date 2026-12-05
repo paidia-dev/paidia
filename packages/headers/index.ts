@@ -86,6 +86,61 @@ export interface RenderOptions {
   xFrameOptions?: "keep" | "detach";
 }
 
+/**
+ * The features a frame document is denied (D105): a `Permissions-Policy` that lists every
+ * one a browser documents, since the header has no "all". An opaque origin already lacks the
+ * ones whose default allowlist is `'self'`; this closes the ones whose default is `*`
+ * (`sync-xhr`, `picture-in-picture`, the advertising APIs) and the rest by name.
+ */
+export const DENY_ALL_FEATURES = [
+  "accelerometer",
+  "ambient-light-sensor",
+  "attribution-reporting",
+  "autoplay",
+  "bluetooth",
+  "browsing-topics",
+  "camera",
+  "clipboard-read",
+  "clipboard-write",
+  "compute-pressure",
+  "cross-origin-isolated",
+  "display-capture",
+  "encrypted-media",
+  "fullscreen",
+  "gamepad",
+  "geolocation",
+  "gyroscope",
+  "hid",
+  "identity-credentials-get",
+  "idle-detection",
+  "interest-cohort",
+  "join-ad-interest-group",
+  "keyboard-map",
+  "local-fonts",
+  "magnetometer",
+  "microphone",
+  "midi",
+  "otp-credentials",
+  "payment",
+  "picture-in-picture",
+  "private-state-token-issuance",
+  "private-state-token-redemption",
+  "publickey-credentials-create",
+  "publickey-credentials-get",
+  "run-ad-auction",
+  "screen-wake-lock",
+  "serial",
+  "shared-storage",
+  "speaker-selection",
+  "storage-access",
+  "sync-xhr",
+  "usb",
+  "web-share",
+  "window-management",
+  "xr-spatial-tracking",
+];
+const PERMISSIONS_POLICY = DENY_ALL_FEATURES.map((feature) => `${feature}=()`).join(", ");
+
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const REVALIDATE = "public, max-age=0, must-revalidate";
 
@@ -114,6 +169,7 @@ export function headersData(options: DataOptions): HeadersData {
       set: {
         ...common,
         "Content-Security-Policy": frame.header,
+        "Permissions-Policy": PERMISSIONS_POLICY,
         "Cache-Control": IMMUTABLE,
       },
       frame: true,

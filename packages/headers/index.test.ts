@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  DENY_ALL_FEATURES,
   headersData,
   mergeCsp,
   pageAdditions,
@@ -44,6 +45,23 @@ describe("headers", () => {
     expect(
       fixture.some((r) => "X-Frame-Options" in r.set || r.detach.includes("X-Frame-Options")),
     ).toBe(false);
+  });
+
+  it("deny every feature to a frame document, and only to those (D105)", () => {
+    for (const rule of fixture) {
+      const policy = rule.set["Permissions-Policy"];
+      if (!rule.pattern.includes("/frame/")) {
+        expect(policy, rule.pattern).toBeUndefined();
+        continue;
+      }
+      // Each directive is `feature=()`: an empty allowlist, no origin, no `*`, no `self`.
+      expect(policy, rule.pattern).toBeDefined();
+      const directives = (policy as string).split(", ");
+      expect(directives).toHaveLength(DENY_ALL_FEATURES.length);
+      for (const directive of directives) expect(directive).toMatch(/^[a-z-]+=\(\)$/);
+      for (const feature of ["camera", "microphone", "geolocation", "sync-xhr", "payment"])
+        expect(directives).toContain(`${feature}=()`);
+    }
   });
 
   it("take frame-ancestors and X-Frame-Options at render time", () => {
