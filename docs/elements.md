@@ -50,7 +50,8 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `tabs` : `string` | The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. |
 | `live` : `string` | Which outputs follow the code: `shown` (default), `all`, `none`, or ids. |
 | `toolbar` : `string` | The toolbar's items, from `run stop reset examples keymap`, separated by spaces. |
-| `readonly` : `boolean` | The reader cannot edit. |
+| `readonly` : `boolean` | The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. |
+| `editor` : `string` | How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). |
 | `keymap` : `string` | `vim` for Vim's key bindings; otherwise the default. |
 | `start` : `string` | `edit` or `focus` starts the language server on the reader's first edit or focus, not only on Run. |
 | `label` : `string` | The accessible name of the editor. |
@@ -100,6 +101,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `share` : `string` | As the `share` attribute. |
 | `precompute` : `boolean` | As the `precompute` attribute. |
 | `readOnly` : `boolean` | As the `readonly` attribute. |
+| `editor` : `string` | As the `editor` attribute. |
 | `storageKey` : `string` | As the `storage-key` attribute. |
 | `runTimeout` : `number` | As the `run-timeout` attribute. |
 | `unstyled` : `boolean` | As the `unstyled` attribute. |

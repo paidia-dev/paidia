@@ -151,16 +151,22 @@ stable function; the listener gets no argument and runs at most once per microta
 `static`, `mounted`, `active`, `running` or `ended`. `createPlayground({ load })` says when
 `attach()` makes the editor: `eager` (default), `visible`, `idle` or `click`.
 
-**Queries without a view.** With `createPlayground({ lsp: "session" })` (or `configure({ lsp:
-"session" })` for the page) the model keeps the document open on the language server itself, so no
-editor or element is needed: `await pg.activate()`, then `pg.hover(at)`, `pg.complete(at)`,
+**Queries without a view.** The model keeps the document open on the language server itself (the
+`editor` option's default rung, `full`), so no editor or element is needed: `await pg.activate()`, then `pg.hover(at)`, `pg.complete(at)`,
 `pg.signatureHelp(at)`, `pg.definition(at)`, `pg.references(at)`, `pg.highlights(at)`,
 `pg.foldingRanges()`, `pg.inlayHints()`, `pg.codeActions(range)`, `pg.format()`, `pg.rename(at, name)`
 and `await pg.diagnosticsSettled()` (the server's diagnostics for the document as it is now).
 Positions are in the reader's code; an edit that reaches hidden code is refused. A query asks only
 what the server offers (`pg.capabilities`, also in the snapshot, all false until it is ready) and
-answers nothing before the engine runs. The editor is a client of the same session. The default is
-still the editor's library client until the session replaces it (docs/plan.md D85).
+answers nothing before the engine runs. The editor is a client of the same session (docs/plan.md
+D85, D114); with `editor: "basic"` or `"none"` there is no session and the queries answer nothing.
+
+**How much editor.** `editor` (an option, and the attribute on `<paidia-playground>`) is `none`
+(the page's own code stays, read-only, and no editor is downloaded), `basic` (CodeMirror without
+the language server) or `full` (the default: the server's diagnostics, hover, completion and the
+rest, as a chunk of its own). It is live: `pg.update({ editor: "full" })` raises the rung and
+loads what it needs then, lowering it keeps the text. `readOnly` is live too: it changes the editor
+in place, so the selection, the scroll position and the undo history stay.
 
 **Frameworks.** Each wrapper is the three elements as components with typed props and events,
 printed from the elements' API (`packages/element/api.ts`, D87, D89). The framework is an optional
@@ -275,7 +281,8 @@ string), and each scope gets an engine of its own (docs/plan.md D63). An engine 
 its last playground leaves the page.
 
 It fits any width down to 320 px and is sized for touch. Add `keymap="vim"` for Vim's key
-bindings, `readonly`, `label` (the editor's accessible name), `start="edit"` or
+bindings, `readonly`, `editor="none"`, `"basic"` or `"full"` (how much editor to download; `none`
+keeps your `<pre>` and ships none), `label` (the editor's accessible name), `start="edit"` or
 `start="focus"` to start the language server on the reader's first edit or focus, not only on
 Run, or `storage="indexeddb"` or `storage="local"` (localStorage) to keep the reader's edits
 in this browser (`storage-key` names them; by default the page and the `share` name); `share`

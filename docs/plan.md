@@ -5967,7 +5967,7 @@ kept):
 | `wrappers` | five frameworks, rendered on a server, hydrated, on `full` | 348.4 kB | `full` + 2 kB of wrapper |
 | `readonly-none` | `editor="none"` and an Edit control | – | `run` until Edit |
 
-Today `run`, `basic` and `full` cost the same: every page loads the playground chunk and the
+Until D114 `run`, `basic` and `full` cost the same: every page loads the playground chunk and the
 editor. Each package lowers its rows' budgets to what it measures.
 
 **Work packages and numbers.** A package records its decision under its number; a reserved
@@ -6308,6 +6308,81 @@ configurations stay within their ceilings, which do not move: `below-fold`, `run
 `full` 264.9 kB; `upgrade` 266.1; `headless` 202.9 (about 1.6 more: the connection and
 admission); `embed` 270.1; `wrappers` 350.1. The `paidia` npm package packs to 775 kB; its ceilings in
 `npm-budget.json` moved down.
+
+### D114. The editor ladder, one language-server client, read-only in place (2026-12-05)
+
+The fifth work package of D108 (W5). D85's criteria hold (the languages' 45 browser tests pass
+on the session in Chromium, Firefox and WebKit, 2026-12-05), so the library client goes and the
+editor is built in two rungs.
+
+- **The ladder.** The `editor` attribute (and `PlaygroundOptions.editor`, the property
+  `editor`, `pg.update({ editor })`): `none` keeps the page's `<pre>` and downloads no editor
+  (the model shows `.pg-static`, as before the editor loads), `basic` is CodeMirror alone (chunk
+  `editor`, module `editor-basic`), `full` (the default) adds the language server's session and
+  what the editor draws of it (chunk `editor-lsp`). `plain` comes in W14. A value that is none
+  of the three is `full`. It is live: raising it loads the chunk then (`#rungChanged`), lowering
+  it keeps the text (`setServer(null)` empties the compartment, so the underlines, tokens and
+  hints go with it; `none` destroys the editor and keeps `editor.text()`). Below `full` the model
+  keeps no session and `state.server` is `none`; the queries answer nothing. A package without a
+  worker that serves `lsp` has no session at any rung (its `state.server` was `none` already).
+- **`EditorAdapter`.** The interface the model needs of an editor (`core/editor.ts`: `setServer`,
+  `setReadOnly`, `setKeymap`, `applyRemote`, `applyLocal`, `selection`, `setText`, `setPrefix`,
+  `link`, `mark`, `text`, `diagnostics`, `onDiagnostics`, `insert`, `focus`, `setTranslator`,
+  `destroy`), the `EditorFactory` that makes one, and `attach(host, { editor })` taking a site's own.
+  `Editor` (CodeMirror's) extends it with `view`. W14's `plain` editor is the first other one.
+- **One client.** `core/lsp.ts`, `core/flush.ts`, `@codemirror/lsp-client`, `configure({ lsp })`,
+  `PlaygroundOptions.lsp`, `Settings.lsp`, the kernel's `Connection.transport()` and its guarded
+  routing of document sync (`Registry.owners`), `withLocale()` and the element build's stand-in for
+  the client's `marked` import are gone. `htmlOf` stays for `Hover.html` (`queries/markup.ts`).
+  The session now draws diagnostics through `linter(null)` inside the `editor-lsp` compartment, so
+  that lowering the rung removes the lint state; the editor's own field (`reportDiagnostics`)
+  keeps what `Editor.diagnostics()` and the model's `playground-diagnostics` read, mapped over
+  typing. `@codemirror/lint`, which the library client brought in, is a direct dependency now
+  (6.9.8, the version locked); `vscode-languageserver-protocol` and its two packages left the
+  lock. The keys that went with the client are the rename key (F2) and the references list (their
+  three phrases left `messages.ts` and the catalogues); format (Shift+Alt+F) and definition (F12)
+  stay, the model's `rename()` and `references()` work. W13 (D94) brings them back as controls
+  and keys. `markdown` (`marked`) loads at first use, only when a server's Markdown is rendered.
+- **A run below `full`.** The worker reads the document it runs from what the page told it, and
+  needs an `initialize` first; the session did both. Below `full` (or for a package with no `lsp`
+  worker) the model sends the host's own `initialize` (`experimental.playground`: the version, the
+  item kinds, the features; the page's `locale`) once per engine through `Connection.lsp`, and
+  `didOpen`, `didChange` and `didClose` itself through `Connection.sync`, as a model with no
+  editor did on the old client. Raising the rung to `full` closes that document (`didClose`) before
+  the session opens it. W4 (workers by role) will start only the `outputs` worker on such a run;
+  until it lands every worker starts, so `basic` still downloads the `lsp` worker's files.
+- **Read-only.** `readOnly` lives in a `Compartment` with `aria-readonly` (`Editor.setReadOnly`),
+  reconfigured in place: the selection, scroll position and undo history stay (a change used to
+  make the editor again; only `label` and `disable` still do). A read-only `basic` or `full`
+  editor keeps selection, copy, hover and diagnostics; it refuses typing (CodeMirror), format
+  (`applyEdits`, `format()`), rename and code actions (`#readOnly()`). `editor="none"` implies it.
+- **Modules** (`packages/element/modules.ts`): `editor` is `editor-basic`; `lsp` is gone;
+  `editor-lsp` (needs `editor-basic`, loads at `active`); `lsp-session` is declared by `full` and a
+  server, or a query; `markdown` loads at `use`. A new configuration `readonly-none`: `editor="none"`
+  with a site's own Edit button (a script that clears `readonly` and sets `editor="full"`; the
+  stock toolbar has none, W9 adds the control): no editor chunk before Edit, one after, the code's
+  box does not move.
+
+**Measured** (2026-12-05, brotli, echo fixture, three browsers for the lists, Chromium for the
+bytes). Modules: `editor-basic` 119.4 to 101.8 kB, `editor-lsp` 7.0, `lsp-session` 4.9 to 4.5,
+`markdown` 10.9 to 10.6; `lsp` (1.2 kB) is gone. Configurations, the script a reader downloads
+in every phase: `run` 134.5 kB (264.9: no editor), `basic` 236.4, `full` 248.1, `readonly-none`
+248.1 after Edit (134.5 before), `below-fold` 248.1, `upgrade` 249.3, `headless` 91.8 (was
+202.9: no library client), `embed` 241.4, `wrappers` 331.1. Ceilings moved by D108's rule, not to
+its targets: those need W3's highlighter and W4's roles.
+
+**Departures.** D108's `basic` row asserts no `lsp` worker; that waits for W4 (above). The
+rename and references keys are out until W13. No `editor` fence option or `data-pg-editor` (W9
+and W18 own content placement). Facts relied on (2026-12-05): `@codemirror/lint` 6.9.8
+`linter(null)` installs the lint state without a source; `EditorState.readOnly` and
+`EditorView.contentAttributes` are reconfigurable in a compartment.
+
+Tests: `tests/editor-rung.spec.ts` (the rung up and down with the text kept, no `editor-lsp`,
+`lsp-session` or `marked` chunk on `basic`; read-only in place with the same `.cm-editor`, the
+selection kept, typing, format and rename refused), `tests/configurations.spec.ts` (`readonly-none`;
+`run` fetches no editor chunk, `basic` no session chunk), `core/playground.test.ts` (the host's
+`initialize` below `full`, one per engine, the rung lowered live), and the old specs, now on the
+session alone.
 
 ## 4. Repository layout
 

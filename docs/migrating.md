@@ -1,12 +1,26 @@
 # Migrating
 
+## The editor ladder, one language-server client, read-only in place (D114)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `configure({ lsp: "client" })`, `configure({ lsp: "session" })`, the playground option `lsp`, `settings().lsp` | gone: the model's language-server session is the only client | delete the key |
+| `core/lsp.ts` (`languageClient`), `core/flush.ts`, the `lsp` chunk, `@codemirror/lsp-client` | gone; `Connection.transport()` and `withLocale()` of the kernel with them | none: the session sends `didOpen`, `didChange` and `didClose` itself, and `session.flush()` takes the place of `flush(client)` |
+| a headless model's queries on the default client answered only `hover` and `inlayHints` | all the session's queries (`complete`, `signatureHelp`, `definition`, …) work with no editor, on the default rung | none |
+| `Editor.setLanguageServer(extension)`, `Editor.setSession(session)` | `Editor.setServer(extensions)`, given the extensions of `core/editor-lsp.ts` (`sessionExtensions`) | `setSession(s)` becomes `setServer((start, disable) => sessionExtensions(s, start, disable))` |
+| `Editor.hover(position)`, `Editor.inlayHints(range)`, `HoverInfo`, `HintInfo` | gone: ask the model (`pg.hover(at)`, `pg.inlayHints(range)`) | none |
+| the rename key (F2) and the references list of the library client; the phrases `New name`, `rename` and `Reference list` | gone with it; format (Shift+Alt+F) and definition (F12) stay. The model's `rename()` and `references()` work | none (rename and references come back as controls and keys in a later package) |
+| a playground always had the editor, CodeMirror and the language server together | `editor="none"` keeps the page's `<pre>` and downloads no editor (read-only is implied), `editor="basic"` is CodeMirror alone, `editor="full"` (the default) adds the server's diagnostics, hover, completion and the rest in the chunk `editor-lsp`; the attribute, the property `editor` and `pg.update({ editor })` are live | none: nothing changes at the default |
+| changing `readonly` (or `readOnly`) at run time made the editor again | it reconfigures the editor in place: the selection, scroll position and history stay; a read-only editor refuses edits, format, rename and code actions | none |
+| module names `editor` and `lsp` in `modules.ts` and `docs/modules.md` | `editor-basic` and `editor-lsp`; `lsp` is gone, `markdown` loads at first use | none |
+
 ## Loading near the viewport (D110)
 
 | Before | Now |
 |---|---|
 | Each element loaded its code (the model, the view, the editor) when it was connected, on or off screen | when it comes within one viewport of the visible area; `load="eager"` on the element gives the old behaviour, `load="idle"` and `load="click"` load later still |
 | A test or script that waited for an element below the fold to mount (`:state(mounted)`, `.pg-toolbar`) | scroll it near first, or ask for `ready` (`await el.ready`), which loads it at once; the editor still waits until the element is seen, as before |
-| `@codemirror/lsp-client` rendered a server's Markdown with `marked` from the editor's chunk | `marked` is a chunk of its own, fetched when the language-server client starts; until it arrives a Markdown answer shows as text |
+| `@codemirror/lsp-client` rendered a server's Markdown with `marked` from the editor's chunk | `marked` is a chunk of its own, fetched when a server's Markdown first needs it (a hover, a completion's documentation, `inspect`): a Markdown answer waits for it, and a page that never shows one never downloads it (D114) |
 
 ## The name Paidia (D104)
 
@@ -174,7 +188,7 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `packages/locales/<tag>.json` for a shipped catalogue | `locales/<tag>.json` at the repository root, beside the generated `en.json`, `en.notes.json` and `en.po`; `*.notes.json` is never a catalogue | `git mv packages/locales locales` |
 | `Translator.locale` the asked tag, `Translator.dir` the asked language's direction | `locale` is the tag every `Intl` formatter takes: the asked tag when a catalogue speaks that language, else the texts' (English: `fr` without a catalogue formats as `en`); `dir` is the catalogue's `@dir`, else CLDR's for the texts' language; `lang` is new | none |
 | `MessageOverrides` of an element, `$lang` only left out | `@name` and `@dir` are left out too | none |
-| `?pg-lsp=session` in the page URL (chose the language-server client for a visit) | `configure({ lsp: "session" })` in the site's script; no setting is read from the URL (D105) | none: call `configure` |
+| `?pg-lsp=session` in the page URL (chose the language-server client for a visit) | no setting is read from the URL (D105); there is one client (D114) | none |
 | `consent: "site"` as a top-level setting (named for the remote, D78; not read by any code yet) | `configure({ sandbox: { consent: "site" } })`: every setting that lowers a protection sits under `sandbox` (D105) | none |
 | sandbox consent for a remote read by no code (D105) | `sandbox.consent` is read: `"ask"` (default) holds a press of Run back and shows the notice until the reader agrees; `"site"` skips it (D93) | set `consent: "site"` only where your readers were told; otherwise nothing |
 | the site's `run()` of code from a share link, another user's program or a remote change, before the reader ran it (it ran) | rejects with `PlaygroundError` code `foreign-code`; the reader's Run lifts it for that code; `code = …` is the site's own text and is never refused (D105) | none: run it from the reader's control, or set `code` |
