@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { checkNames, precompress, writeMessages } from "./site.ts";
+import type { Manifest } from "../protocol/index.ts";
+import { checkNames, indexEntry, precompress, writeMessages } from "./site.ts";
 
 describe("a site's package names", () => {
   it("accept distinct ids and aliases, and a package's alias equal to its own id", () => {
@@ -102,5 +103,48 @@ describe("precompress", () => {
     const br = await readFile(join(dir, "packages/p.0123/server.js.br"));
     expect(brotliDecompressSync(br).toString()).toBe(text);
     expect((await readdir(join(dir, "headers"))).sort()).toEqual(["_headers"]);
+  });
+});
+
+describe("a package's index entry (D113)", () => {
+  const hash = (n: number) => String(n).repeat(64).slice(0, 64);
+  const file = (path: string, n: number, compressed: number, lazy = false) => ({
+    path,
+    hash: hash(n),
+    bytes: compressed,
+    compressed,
+    ...(lazy ? { lazy } : {}),
+  });
+  const worker = (id: string, serves: ("lsp" | "outputs")[], files: ReturnType<typeof file>[]) => ({
+    id,
+    serves,
+    variants: [{ runtime: "js" as const, entry: files[0]?.path ?? "", files, policy: "wasm" as const }],
+  });
+  const manifest = (workers: Manifest["workers"]) => ({ id: "p", name: "P", aliases: [], license: "MIT", outputs: [], workers }) as unknown as Manifest;
+
+  it("counts a file two workers list once, and gives each role's bytes", () => {
+    const shared = file("shared.txt", 3, 1000);
+    const entry = indexEntry(
+      manifest([
+        worker("out", ["outputs"], [file("out.js", 1, 10), shared]),
+        worker("lsp", ["lsp"], [file("lsp.js", 2, 20), shared]),
+      ]),
+      "packages/p/",
+    );
+    expect(entry.variants[0]).toMatchObject({
+      bytes: 1030,
+      runBytes: 1030,
+      roles: { outputs: 1010, lsp: 1020 },
+    });
+  });
+
+  it("names the same bytes for both roles when one worker serves both, and only the roles served", () => {
+    const one = indexEntry(
+      manifest([worker("s", ["lsp", "outputs"], [file("s.js", 1, 10), file("d.bin", 4, 90, true)])]),
+      "packages/p/",
+    );
+    expect(one.variants[0]).toMatchObject({ bytes: 100, runBytes: 10, roles: { outputs: 100, lsp: 100 } });
+    const checkOnly = indexEntry(manifest([worker("s", ["lsp"], [file("s.js", 1, 10)])]), "packages/p/");
+    expect(checkOnly.variants[0]?.roles).toEqual({ lsp: 10 });
   });
 });

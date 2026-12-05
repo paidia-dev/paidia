@@ -22,6 +22,7 @@ export * from "./markdown.ts";
 export * from "./outputs.ts";
 export * from "./prefix.ts";
 export * from "./remote.ts";
+export * from "./roles.ts";
 export * from "./snapshot.ts";
 export * from "./text.ts";
 export {

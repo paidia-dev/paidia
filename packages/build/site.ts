@@ -58,12 +58,16 @@ import {
   type Catalogue,
   checkCatalogue,
   type DirectoryIndex,
+  distinctBytes,
   formatIssues,
   type IndexPackage,
   type Manifest,
   manifestSchema,
+  roleBytes,
+  rolesServed,
   validate,
   validateIndex,
+  variantsAt,
 } from "../protocol/index.ts";
 
 export interface SiteOptions {
@@ -170,15 +174,18 @@ export function pieces(manifest: Manifest): { path: string; file: string; hash: 
 /** The index's entry for a package: what a host shows before it loads the manifest. */
 export function indexEntry(manifest: Manifest, path: string): IndexPackage {
   const count = Math.max(...manifest.workers.map((w) => w.variants.length));
+  const served = rolesServed(manifest);
   // The i-th way to run: each worker's i-th variant, or its last (the engine's choice).
   const variants = Array.from({ length: count }, (_, i) => {
-    const chosen = manifest.workers.map((w) => w.variants[Math.min(i, w.variants.length - 1)]);
-    const all = chosen.flatMap((v) => v?.files ?? []);
+    const chosen = variantsAt(manifest, i);
+    // A file two workers list is stored once, so it counts once (D113).
+    const all = distinctBytes(chosen);
     return {
       runtime: chosen.some((v) => v?.runtime === "wasm") ? ("wasm" as const) : ("js" as const),
       probes: [...new Set(chosen.flatMap((v) => v?.probes ?? []))],
-      bytes: all.reduce((n, f) => n + f.compressed, 0),
-      runBytes: all.filter((f) => !f.lazy).reduce((n, f) => n + f.compressed, 0),
+      bytes: all.bytes,
+      runBytes: all.runBytes,
+      roles: Object.fromEntries(served.map((role) => [role, roleBytes(manifest, i, [role]).bytes])),
     };
   });
   return {

@@ -59,10 +59,21 @@ export const indexPackage = object({
     object({
       runtime: oneOf(["wasm", "js"] as const),
       probes: array(string()),
-      /** The compressed size of every file of the variant. */
+      /** The compressed size of every file of the variant, a file two workers list counted once (D113). */
       bytes: number({ integer: true, minimum: 0 }),
       /** The part of it fetched before the first Run: the files not marked `lazy`. */
       runBytes: number({ integer: true, minimum: 0 }),
+      /**
+       * What each role downloads (D113), by the roles some worker serves: the compressed size of
+       * the files of the workers that role needs, each file once. A package whose one worker
+       * serves both roles names the same number twice. An index built before D113 has none.
+       */
+      roles: optional(
+        object({
+          outputs: optional(number({ integer: true, minimum: 0 })),
+          lsp: optional(number({ integer: true, minimum: 0 })),
+        }),
+      ),
     }),
   ),
   /** Reserved (D71): where the engine may run besides the page. */
