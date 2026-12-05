@@ -43,9 +43,14 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   worker; never before `activate()` or `run()`.
 - **The site names the remote.** Its URL comes from `configure({ remotes })` (D93); never from a
   manifest, an element or a message.
-- **The reader consents first.** Code goes to a remote only through a call that carries
-  `remote: true` from a control naming the host, unless the site set
-  `sandbox: { consent: "site" }`.
+- **The reader consents first.** Code goes to a remote only through a press (`by: event`) on a
+  control, connected and visible, with the host in its text, unless the site set
+  `sandbox: { consent: "site" }`; a foreign document takes only its blocking question's button
+  (`kernel/reader.ts`, D115).
+- **The reader's action is an event.** `by` is a trusted, recent (5 s), unused `click`, Enter,
+  Space or Mod+Enter, or a `command` from such a click, read through the platform's getters; never
+  a string, a flag or an object that only looks like one (D115). A test that needs a press uses
+  `paidia/testing` or the browser's own input, never a synthetic event.
 - **A remote's words are a worker's.** Checked the same way; text, never markup.
 - **A remote worker has no network** and sees only its own closure and its session's directory.
 - **No page, element or manifest names a remote** (`docs/plan.md` D78). `remote` is `"off"` or
@@ -117,9 +122,12 @@ The design is `docs/plan.md` D105, amended by D108 and D109 (levels became switc
   is validated at the call and frozen when the first engine starts (`sandbox-frozen`), with
   `remotes`, `sources`, `base`, `frames`, `frameDocument` and `integrity`.
 - Foreign code (a share link, another user's program, a collaborator's `applyChanges`,
-  `embed.html`) runs at the default, with no network, in an engine of its own on a lowered
-  page. The model records each playground's provenance (`page`, `reader`, `foreign`); foreign
-  is sticky until `reset()`, the site's `code` or the reader's edit. The site's `run()` of
-  foreign code waits for the reader with every switch, the default included (`foreign-code`).
+  `embed.html`, a package from outside `sources` or without a required `integrity`) runs at the
+  default, with no network, in an engine of its own on every page (D115). The model records each
+  playground's provenance (`page`, `reader`, `foreign`), the composed document's most foreign
+  part deciding; foreign is sticky until `reset()` or other text from the site (`code = <same
+  text>` keeps it). The site's `run()` of foreign code, and any worker's receipt of it, the
+  language server included, wait for a press that names the act (`foreign-code`), with every
+  switch, the default included. A foreign package has no grammar or renderer and is never remote.
 - Examples, templates, the test harness's default page and docs snippets use the default; a
   lowered sandbox appears only in its own tests and in `docs/sandbox.md`.
