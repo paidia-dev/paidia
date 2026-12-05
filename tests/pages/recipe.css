@@ -4,7 +4,7 @@ paidia-playground {
   --pg-accent: #b3261e;
   --pg-accent-fg: #ffffff;
   --pg-radius: 4px;
-  /* Its own indicator: bigger, in its own colour, track hidden below. */
+  /* Its own indicator: bigger, in its own colour, ring and arc below. */
   --pg-indicator-size: 20px;
   --pg-indicator-color: #b3261e;
 }
@@ -21,9 +21,10 @@ paidia-playground::part(reset) {
   padding-inline: 8px;
 }
 
-/* A bare arc without the ring behind it, and a pulse on the Run button while busy. */
+/* Round caps on the arc, a faint ring behind it (the arc keeps a visible length at 0 %), and a
+   dashed outline on the Run button while busy. */
 paidia-playground::part(indicator-track) {
-  display: none;
+  stroke: #e8c9c6;
 }
 paidia-playground::part(indicator-arc) {
   stroke-linecap: round;
@@ -31,7 +32,4 @@ paidia-playground::part(indicator-arc) {
 paidia-playground:state(busy)::part(run) {
   outline: 2px dashed #b3261e;
   outline-offset: 2px;
-}
-paidia-playground:state(problem)::part(indicator) {
-  color: #8c1d18;
 }

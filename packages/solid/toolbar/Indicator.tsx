@@ -13,6 +13,9 @@ import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { createHold } from "../hold.ts";
 import { type Activity, NO_ACTIVITY } from "../status.ts";
 
+/** The shortest arc, in percent of the ring: 0 % still reads as a ring that turns, not a dot, with round caps too. */
+const MINIMUM_ARC = 10;
+
 export function Indicator(props: {
   /** What is going on now; the indicator holds it back and forward by its own rules. */
   activity: () => Activity;
@@ -88,7 +91,7 @@ export function Indicator(props: {
               fill="none"
               stroke-width="2"
               pathLength="100"
-              stroke-dasharray={`${known() === undefined ? 28 : Math.max(2, percent())} 100`}
+              stroke-dasharray={`${known() === undefined ? 28 : Math.max(MINIMUM_ARC, percent())} 100`}
               transform="rotate(-90 8 8)"
             />
           </Show>

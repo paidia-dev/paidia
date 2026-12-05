@@ -36,7 +36,7 @@
     "flags": "max-length:30, placeholders:\"{name}\":\"{size}\""
   },
   "loadingLanguage": {
-    "note": "The button while the language downloads and starts: {name} is the language.",
+    "note": "What a screen reader hears while the language downloads and starts: {name} is the language.",
     "max": 40,
     "placeholders": ["name"],
     "flags": "max-length:40, placeholders:\"{name}\""
@@ -226,12 +226,6 @@
     "max": 40,
     "placeholders": [],
     "flags": "max-length:40"
-  },
-  "loading": {
-    "note": "The button of an output while the language loads.",
-    "max": 16,
-    "placeholders": [],
-    "flags": "max-length:16"
   },
   "refresh": {
     "note": "Button that computes an output again.",

@@ -266,11 +266,13 @@ set. The status words are the indicator's accessible name and tooltip, and the l
 them.
 
 - **No flash.** The ring shows after 500 ms and, once shown, stays at least 600 ms; a quick download
-  shows nothing (Run's label already says "Loading" at once). A failure shows at once and stays.
+  shows nothing. Run keeps its own label while the package loads and while a run goes (it is disabled
+  and `aria-busy`); only the ring carries the status words. A failure shows at once and stays.
 - **Reduced motion** slows the turn to four times its duration (6 s) instead of stopping it.
 - **Failures stay words.** A package, engine or language-server failure is a line (part `status`)
-  below the code; a run's failure or timeout is the line in the output pane. The indicator shows a
-  cross with the same words in its tooltip.
+  below the code, and only when no output shows it; a run's failure or timeout is the line in the
+  output pane, and then nothing repeats it below the code. The indicator shows a cross with the same
+  words in its tooltip.
 - **Tokens:** `--pg-indicator-size`, `-width` (in sixteenths of the size), `-color`, `-track`,
   `-error`, `-duration`.
 - **States** on the host, for rules of your own: `:state(busy)` while the indicator shows activity,
@@ -325,9 +327,10 @@ paidia-playground::part(reset) {
   padding-inline: 8px;
 }
 
-/* A bare arc without its ring, and a mark on Run while the indicator is busy. */
+/* Round caps on the arc, a faint ring behind it (the arc keeps a visible length at 0 %), and a
+   dashed outline on Run while the indicator is busy. */
 paidia-playground::part(indicator-track) {
-  display: none;
+  stroke: #e8c9c6;
 }
 paidia-playground::part(indicator-arc) {
   stroke-linecap: round;
@@ -552,7 +555,7 @@ The keys:
 | `run` | `Run` | Button that runs the program. |
 | `activate` | `Activate` | Button that starts the language's tools when the language has nothing to run. |
 | `downloadSize` | `({name}, {size})` | Follows Run or Activate before the download, in a part of its own that a site may hide: {name} is the language, {size} the download ("2.8 MB"). |
-| `loadingLanguage` | `Loading {name}…` | The button while the language downloads and starts: {name} is the language. |
+| `loadingLanguage` | `Loading {name}…` | What a screen reader hears while the language downloads and starts: {name} is the language. |
 | `stop` | `Stop` | Button that stops a running program. |
 | `reset` | `Reset` | Button that puts the original code back. |
 | `examples` | `Examples` | Name of the menu of example programs, and its first entry. |
@@ -584,7 +587,6 @@ The keys:
 | `srTimedOut` | `Stopped: it ran too long.` | What a screen reader hears when a run was stopped for taking too long. |
 | `srError` | `Finished with an error.` | What a screen reader hears when a run ended with an error. |
 | `srFinished` | `Finished.` | What a screen reader hears when a run ended well. |
-| `loading` | `Loading…` | The button of an output while the language loads. |
 | `refresh` | `Refresh` | Button that computes an output again. |
 | `pressRun` | `Press Run.` | Shown in an output that Run has not filled yet. |
 | `layingOutGraph` | `Laying out the graph…` | Shown while a graph is laid out. |

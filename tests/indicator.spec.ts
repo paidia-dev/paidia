@@ -60,6 +60,10 @@ test("the code's box stays through download, run, output and Reset; the indicato
   await expect(indicator).toHaveAttribute("role", "progressbar");
   await expect(indicator).toHaveAttribute("title", /^Downloading Echo…/);
   await expect(indicator).toHaveAttribute("aria-label", /^Downloading Echo…/);
+  // Run keeps its own words and is busy: the status words are the ring's alone.
+  await expect(a.locator(".pg-run [part=run-label]")).toHaveText("Run");
+  await expect(a.locator(".pg-run")).toHaveAttribute("aria-busy", "true");
+  await expect(a.locator(".pg-run")).toBeDisabled();
   // Nothing was added above the code: no status line, the same boxes.
   await expect(a.locator(".pg-toolbar ~ .pg-status")).toHaveCount(0);
   expect(await boxes(page, "a")).toEqual(before);
@@ -97,9 +101,15 @@ test("a failure is words below the code and a cross on the indicator, and nothin
   await expect(indicator.locator("svg path")).toHaveCount(1);
   const words = (await indicator.getAttribute("title")) ?? "";
   expect(words.length).toBeGreaterThan(3);
-  // The same words, persistent, below the editor: never between the toolbar and the code.
-  await expect(a.locator(".pg-editor + .pg-status")).toHaveText(words);
-  await expect(a.locator(".pg-toolbar ~ .pg-status")).toHaveCount(1);
+  // The failure shows once: in the output when the run's output has it, else (here, no output
+  // does) one line below the editor, never between the toolbar and the code.
+  const output = a.locator(".pg-output .pg-status-failed");
+  if (await output.count()) {
+    await expect(a.locator(".pg-editor + .pg-status")).toHaveCount(0);
+  } else {
+    await expect(a.locator(".pg-editor + .pg-status")).toHaveText(words);
+  }
+  await expect(a.locator(".pg-status-failed")).toHaveCount(1);
   expect(await boxes(page, "a")).toEqual(before);
   await expect(a.locator('[role="status"]')).toHaveText(words);
   // It stays: no minimum or delay is going to take it away.
@@ -224,7 +234,7 @@ test("the recipe: icon-only buttons, the site's colours, its own indicator", asy
   await run.click();
   // Its own look while busy, from the host's state.
   await expect(run).toHaveCSS("outline-style", "dashed", { timeout: 5000 });
-  await expect(site.locator(".pg-indicator-track")).toBeHidden();
+  await expect(site.locator(".pg-indicator-track")).toHaveCSS("stroke", "rgb(232, 201, 198)");
   expect(await boxes(page, "site")).toEqual(before);
   await expect(site.locator(".pg-output")).toContainText('echo "recipe"', { timeout: 15000 });
   await expect(run).not.toHaveCSS("outline-style", "dashed", { timeout: 5000 });

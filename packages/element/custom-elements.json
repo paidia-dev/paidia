@@ -794,7 +794,7 @@
             },
             {
               "name": "run-label",
-              "description": "Run's label (`Run`, `Loading Echo…`)."
+              "description": "Run's label (`Run`, or `Activate`)."
             },
             {
               "name": "run-size",

@@ -133,8 +133,9 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
             <Control
               class="pg-run"
               part="run"
-              label={loading() ? t("loading") : t("run")}
+              label={t("run")}
               disabled={status() === "running" || loading()}
+              busy={status() === "running" || loading()}
               onClick={() => void pg().run(props.output, { by: "reader" }).catch(() => {})}
             />
           </Show>
@@ -144,6 +145,7 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
               part="refresh"
               label={t("refresh")}
               disabled={status() === "running" || loading()}
+              busy={status() === "running" || loading()}
               onClick={() => void pg().run(props.output, { by: "reader" }).catch(() => {})}
             />
           </Show>

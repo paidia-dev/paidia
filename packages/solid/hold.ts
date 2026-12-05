@@ -9,7 +9,7 @@ import { type Activity, NO_ACTIVITY } from "./status.ts";
  * The delay before a busy indicator shows, in ms. Below one second a reader
  * keeps their flow without feedback (Nielsen Norman Group's response-time
  * limits) and Spectrum shows a pending spinner after one second; the Run
- * button's own label already says "Loading" at once, so the ring may wait.
+ * button is disabled and `aria-busy` at once, so the ring may wait.
  */
 export const INDICATOR_DELAY = 500;
 /** How long a shown busy indicator stays at least, in ms: long enough to read as a state, not a blink. */

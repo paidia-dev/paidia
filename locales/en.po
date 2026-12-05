@@ -41,7 +41,7 @@ msgstr "Activate"
 msgid "downloadSize"
 msgstr "({name}, {size})"
 
-#. The button while the language downloads and starts: {name} is the language.
+#. What a screen reader hears while the language downloads and starts: {name} is the language.
 #, max-length:40, placeholders:"{name}", python-brace-format
 msgid "loadingLanguage"
 msgstr "Loading {name}…"
@@ -200,11 +200,6 @@ msgstr "Finished with an error."
 #, max-length:40
 msgid "srFinished"
 msgstr "Finished."
-
-#. The button of an output while the language loads.
-#, max-length:16
-msgid "loading"
-msgstr "Loading…"
 
 #. Button that computes an output again.
 #, max-length:16

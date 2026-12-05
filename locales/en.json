@@ -37,7 +37,6 @@
   "srTimedOut": "Stopped: it ran too long.",
   "srError": "Finished with an error.",
   "srFinished": "Finished.",
-  "loading": "Loading…",
   "refresh": "Refresh",
   "pressRun": "Press Run.",
   "layingOutGraph": "Laying out the graph…",

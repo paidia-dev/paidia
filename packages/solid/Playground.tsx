@@ -208,6 +208,12 @@ export function Playground(props: PlaygroundProps) {
     if (statuses.includes("ok")) return t("srFinished");
     return "";
   };
+  /** Whether the selected output already says why a run failed: then no line below the code repeats it (D106). */
+  const outputSaysFailure = () => {
+    const id = current();
+    const status = id === undefined ? undefined : pg.output(id).status;
+    return status === "failed" || status === "timeout";
+  };
   const running = () => pg.state.running.length > 0;
   // The time a run has taken shows in the indicator's tooltip: a clock, only while one runs.
   const [now, setNow] = createSignal(Date.now());
@@ -326,7 +332,7 @@ export function Playground(props: PlaygroundProps) {
           <pre class="pg-static" innerHTML={staticCode()} />
         </Show>
       </div>
-      <Show when={props.chrome !== "none" && playgroundFailure(pg, t)}>
+      <Show when={props.chrome !== "none" && !outputSaysFailure() && playgroundFailure(pg, t)}>
         {(words) => (
           <p class="pg-status pg-status-failed" part="status">
             {words()}

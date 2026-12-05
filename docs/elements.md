@@ -165,7 +165,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `indicator-arc` | The indicator's arc: the fraction downloaded, or a turning quarter. |
 | `indicator-cross` | The indicator's mark for a failure. |
 | `run` | The Run button. |
-| `run-label` | Run's label (`Run`, `Loading Echo…`). |
+| `run-label` | Run's label (`Run`, or `Activate`). |
 | `run-size` | What follows Run's label before the first press: the language and the download's size. |
 | `stop` | The Stop button, while a run is in progress. |
 | `stop-label` | Stop's label. |

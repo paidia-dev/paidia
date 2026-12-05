@@ -5232,8 +5232,8 @@ reserved height) and D81 (the toolbar's items, the status words).
   instant, 1 s keeps the flow of thought, so an indicator before about a second adds noise);
   Spectrum's pending buttons show their spinner after a 1 s delay, Spectrum Web Components make it
   `--pending-delay`, and React Aria offers no minimum time (they suggest hiding the spinner with
-  opacity); Chrome's spinner guide gives no delay or minimum. Run's label changes to "Loading <name>"
-  at once, so the ring may wait; 500 ms is where a small download stays silent and a slow one
+  opacity); Chrome's spinner guide gives no delay or minimum. Run keeps its label ("Run") while loading
+  and running (disabled, `aria-busy`), so the ring may wait; 500 ms is where a small download stays silent and a slow one
   is not left bare, 600 ms keeps a ring long enough to be read as a state, not a blink. The numbers
   are constants (`INDICATOR_DELAY`, `INDICATOR_MINIMUM`), tested with fake timers: a short wait
   shows nothing, a long one shows then stays its minimum, progress updates what shows without a new
@@ -5268,10 +5268,10 @@ reserved height) and D81 (the toolbar's items, the status words).
 
   | What | Found | Done |
   |---|---|---|
-  | Status line above the code during download, start, restart, server start | moved the code, flashed | the indicator; failures below the code |
+  | Status line above the code during download, start, restart, server start | moved the code, flashed | the indicator; a failure once: in the output when a run's output shows it, else below the code (package, engine, language server) |
   | Running line in the output | moved the items below it | the indicator (and the pane's own toolbar indicator) |
   | The static `<pre>` replaced by the editor | no vertical shift | already measured (D80); the same test checks the toolbar offset of the static and the mounted view are equal |
-  | Run's label ("Run (Echo, 2.8 MB)", "Loading…", "Run") and Stop appearing | changes the buttons' widths inside the toolbar's line, never its height on one line | left; a site that wants fixed widths hides `run-size` (`::part(run-size)`) |
+  | Run's label ("Run (Echo, 2.8 MB)", then "Run") and Stop appearing | the size text stays through loading and starting and leaves when the engine is ready, so the width changes inside the toolbar's line, never its height on one line; status words are not in the button (the ring has them) | left; a site that wants fixed widths hides `run-size` (`::part(run-size)`) |
   | The toolbar wrapping on a narrow screen when the sized label gets shorter | the toolbar may lose a row | not fixed: it depends on the page's width and the language; hiding `run-size` makes the label constant |
   | Gutter with the first diagnostics | none: line numbers are always there, diagnostics are underlines | none needed |
   | The line-number gutter growing a digit (9 to 10 lines) | the code starts a few pixels to the right | inherent to line numbers, not a shift of the box |

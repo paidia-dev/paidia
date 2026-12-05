@@ -290,7 +290,7 @@ export const API: ElementApi[] = [
       m("indicator-arc", "", "The indicator's arc: the fraction downloaded, or a turning quarter."),
       m("indicator-cross", "", "The indicator's mark for a failure."),
       m("run", "", "The Run button."),
-      m("run-label", "", "Run's label (`Run`, `Loading Echo…`)."),
+      m("run-label", "", "Run's label (`Run`, or `Activate`)."),
       m(
         "run-size",
         "",

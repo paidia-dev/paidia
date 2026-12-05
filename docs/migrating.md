@@ -74,12 +74,13 @@ stays AGPL-3.0-or-later and `templates/` 0BSD.
 
 | Before | Now |
 |---|---|
-| The line `part="status"` above the code: the download, the start, the language server | an indicator beside Run (`part="indicator"`, with `indicator-track`, `-arc`, `-cross`); `status` is one line below the code, only for a failure of the package, the engine or the language server |
+| The line `part="status"` above the code: the download, the start, the language server | an indicator beside Run (`part="indicator"`, with `indicator-track`, `-arc`, `-cross`); `status` is one line below the code, only for a failure of the package, the engine or the language server that no output shows (a run's failure is in its output only) |
 | The running line (`pg-status-running`) in an output | the indicator (in the toolbar, or the pane's own with `controls`) |
 | `::part(status)` styled to place or hide the download line | `::part(indicator)` |
 | The message keys `runSized` and `activateSized` ("Run ({name}, {size})") | `downloadSize` ("({name}, {size})"), in its own part `run-size`; Run's label is `run` or `activate` |
 | Run's, Stop's and Reset's text as one text node | `<part>-label` and, for Run, `<part>-size`; slots `run-icon`, `run-label`, `stop-icon`, `stop-label`, `reset-icon`, `reset-label` (`refresh-…` of an output) |
 | A page's text children of the element that fill a slot were part of plain-text code | children with a `slot` attribute are not code |
+| Run's label turned into "Loading…" while the package loaded; the message key `loading` | Run keeps its label, is disabled and `aria-busy`; the indicator carries the words; `loading` is gone and `loadingLanguage` is speech only |
 | `pg-run`, `pg-stop`, `pg-reset` as `inline-block` buttons | the same classes, `inline-flex` with a 4px gap |
 | `playgroundStatus(pg, t)` for the status line | still the words; `playgroundActivity`, `outputActivity` and `playgroundFailure` give what the indicator shows |
 | states: `loading`, `activating`, `running`, `failed` | the same, plus `busy` and `problem` (what the indicator shows) |

@@ -17,6 +17,8 @@ export function Control(props: {
   /** What follows the label, in its own part: the download's size. */
   size?: string | undefined;
   disabled?: boolean;
+  /** Something is going on that the button started: `aria-busy`. */
+  busy?: boolean;
   onClick: () => void;
 }): JSX.Element {
   const words = () => (props.size ? `${props.label} ${props.size}` : props.label);
@@ -28,6 +30,7 @@ export function Control(props: {
       aria-label={words()}
       title={words()}
       disabled={props.disabled ?? false}
+      aria-busy={props.busy ? "true" : undefined}
       onClick={() => props.onClick()}
     >
       <slot name={`${props.part}-icon`} />

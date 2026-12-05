@@ -28,7 +28,7 @@ export interface Messages {
   activate: string;
   /** Follows Run or Activate before the download, in a part of its own that a site may hide: {name} is the language, {size} the download ("2.8 MB"). @max 30 */
   downloadSize: string;
-  /** The button while the language downloads and starts: {name} is the language. */
+  /** What a screen reader hears while the language downloads and starts: {name} is the language. */
   loadingLanguage: string;
   /** Button that stops a running program. @max 14 */
   stop: string;
@@ -98,8 +98,6 @@ export interface Messages {
   srFinished: string;
 
   // ---- An output
-  /** The button of an output while the language loads. @max 16 */
-  loading: string;
   /** Button that computes an output again. @max 16 */
   refresh: string;
   /** Shown in an output that Run has not filled yet. */
@@ -237,7 +235,6 @@ export const english: Messages = {
   srError: "Finished with an error.",
   srFinished: "Finished.",
 
-  loading: "Loading…",
   refresh: "Refresh",
   pressRun: "Press Run.",
   layingOutGraph: "Laying out the graph…",
