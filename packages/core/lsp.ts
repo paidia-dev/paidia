@@ -10,6 +10,7 @@ import { HOST_FEATURES_NAMED, withLocale } from "./negotiation.ts";
 import { semanticTokens } from "./semantic-tokens.ts";
 import { inlayHints } from "./inlay-hints.ts";
 import type { Engine } from "./engine.ts";
+import { loadMarked } from "./editor/marked.ts";
 import { sanitize } from "./sanitize.ts";
 
 /** A client on the engine's connection; call after `engine.activate()`. */
@@ -17,6 +18,9 @@ export function languageClient(
   engine: Engine,
   options: { timeoutMs?: number; locale?: string } = {},
 ): LSPClient {
+  // The client renders a server's Markdown synchronously: fetch the parser now, while the
+  // server starts, rather than with the editor (./editor/marked.ts).
+  void loadMarked();
   return new LSPClient({
     timeout: options.timeoutMs ?? 30_000,
     sanitizeHTML: sanitize,
