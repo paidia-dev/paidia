@@ -9,6 +9,7 @@
     language,
     base,
     scope,
+    remote,
     chrome,
     tabs,
     live,
@@ -17,6 +18,7 @@
     keymap,
     start,
     label,
+    dependsOn,
     disable,
     share,
     storage,
@@ -120,6 +122,7 @@
   language={language}
   base={base}
   scope={scope}
+  remote={remote}
   chrome={chrome}
   tabs={tabs}
   live={live}
@@ -128,6 +131,7 @@
   keymap={keymap}
   start={start}
   label={label}
+  depends-on={dependsOn}
   disable={disable}
   share={share}
   storage={storage}

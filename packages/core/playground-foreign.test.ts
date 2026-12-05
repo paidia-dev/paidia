@@ -22,6 +22,9 @@ class FakeEngine {
   readonly listeners = new Set<(s: EngineState) => void>();
   readonly download = { variant: 0, runtime: "wasm", bytes: 1 };
   negotiated = { host: [] as string[], worker: [] as string[] };
+  /** No worker runs on a remote here (D93). */
+  readonly remoteWorkers: string[] = [];
+  readonly remote = undefined;
   readonly channel = { send: () => {}, subscribe: () => {}, unsubscribe: () => {} };
   readonly name: string;
   constructor(name: string) {
