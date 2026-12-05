@@ -78,10 +78,10 @@ function toCompletion(
     ...(documentation
       ? {
           info: async () => {
-            const { html } = await render([documentation]);
+            const { nodes } = await render([documentation]);
             const dom = document.createElement("div");
             dom.className = "cm-lsp-documentation";
-            dom.innerHTML = html;
+            if (nodes) dom.append(nodes);
             return dom;
           },
         }

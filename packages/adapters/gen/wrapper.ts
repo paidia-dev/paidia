@@ -190,9 +190,6 @@ function same(a: unknown, b: unknown): boolean {
   }
 }
 
-const escapeText = (text: string) =>
-  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\\u00a0", "&nbsp;");
-
 /** The code as the element's static view: \`<pre><code class="language-x">\`. */
 function staticView(language: string | undefined, code: string | undefined): ${fw === "react" ? "ReactNode" : "ComponentChildren"}[] {
   if (code === undefined) return [];
@@ -205,20 +202,24 @@ function staticView(language: string | undefined, code: string | undefined): ${f
   ];
 }
 
-/** A \`<template data-role>\` child that holds text; the element reads its content. */
+/**
+ * A \`<template data-role>\` child that holds text, as a text child: no HTML sink. Parsed from
+ * the server's HTML the text is the template's content; made on the client it is the
+ * template's own child. The element reads either. Hydration leaves the parsed content as it
+ * is (the template's own text differs: the warning is suppressed).
+ */
 function template(role: string, text: string | undefined): ${fw === "react" ? "ReactNode" : "ComponentChildren"}[] {
   if (text === undefined) return [];
-  return [createElement("template", { [\`data-\${role}\`]: "", dangerouslySetInnerHTML: { __html: escapeText(text) } })];
+  return [createElement("template", { [\`data-\${role}\`]: "", suppressHydrationWarning: true }, text)];
 }
 
 function examples(list: readonly { id: string; label: string; code: string }[] | undefined): ${fw === "react" ? "ReactNode" : "ComponentChildren"}[] {
   return (list ?? []).map((x) =>
-    createElement("template", {
-      "data-example": "",
-      "data-id": x.id,
-      "data-label": x.label,
-      dangerouslySetInnerHTML: { __html: escapeText(x.code) },
-    }),
+    createElement(
+      "template",
+      { "data-example": "", "data-id": x.id, "data-label": x.label, suppressHydrationWarning: true },
+      x.code,
+    ),
   );
 }
 

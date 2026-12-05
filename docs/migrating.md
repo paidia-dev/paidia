@@ -167,7 +167,7 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 
 | Before | Now | `sed` |
 |---|---|---|
-| `sanitize` imported from `core/lsp.ts` (internal; the library client module) | `core/sanitize.ts`, so the session does not load the client; no alias is left | none: change the import path by hand |
+| `sanitize` imported from `core/lsp.ts` or `core/sanitize.ts` (internal) | gone: markup from a server becomes nodes only through the kernel's `toNodes` (`kernel/html.ts`, internal), which returns the cleaned nodes, never a string to parse again (D111) | none: show text with `textContent` |
 | `assemble` stores a file over 25 MiB as parts of 24 MiB | a file over 16 MiB, as parts of at most 16 MiB; `--part-bytes <size>` or `mkLanguage { partBytes }` says another size, so a package with a file between 16 and 25 MiB gets a new manifest | |
 | `fallbackChain(tag)` in `core/i18n.ts` (`pt-BR`, then `pt`) | `localeChain(tag)`: CLDR's order, script found by `maximize()` (`pt-BR` is `pt-Latn-BR`, `pt-Latn`, `pt-BR`, `pt`; `zh-TW` reads a `zh-Hant` catalogue; `no` reads `nb`) | none |
 | `checkCatalogue(c, { complete: true })` | the option is gone; `catalogueWarnings(c)` lists missing keys, texts equal to English's and a missing `@name`; `checkCatalogue(c, { maxLength })` also refuses markup, a text over its limit and a plural family without every category its language uses (a catalogue with `graphLabel_one` and `graphLabel_other` only fails for Arabic) | none |

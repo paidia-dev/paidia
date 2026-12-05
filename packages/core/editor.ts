@@ -24,6 +24,7 @@ import {
   watchLanguage,
 } from "./i18n.ts";
 import { editorPhrases } from "./editor/phrases.ts";
+import { toNodes } from "../kernel/index.ts";
 import {
   autocompletion,
   closeBrackets,
@@ -709,9 +710,7 @@ async function hoverAt(view: EditorView, position: Position): Promise<HoverInfo 
     )
     .join("\n");
   // Fences are markup, not words: a screen reader would say them.
-  const text = (new DOMParser().parseFromString(html, "text/html").body.textContent ?? "")
-    .replace(/^\s*```.*$/gm, "")
-    .trim();
+  const text = (toNodes(html).textContent ?? "").replace(/^\s*```.*$/gm, "").trim();
   if (text === "") return null;
   return { text, html, ...(hover.range ? { range: hover.range } : {}) };
 }

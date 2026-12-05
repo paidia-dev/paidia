@@ -11,7 +11,7 @@ import { semanticTokens } from "./semantic-tokens.ts";
 import { inlayHints } from "./inlay-hints.ts";
 import type { Engine } from "../kernel/engine.ts";
 import { loadMarked } from "./editor/marked.ts";
-import { sanitize } from "../kernel/sanitize.ts";
+import { htmlOf, toNodes } from "../kernel/index.ts";
 
 /** A client on the engine's connection; call after `engine.activate()`. */
 export function languageClient(
@@ -23,7 +23,8 @@ export function languageClient(
   void loadMarked();
   return new LSPClient({
     timeout: options.timeoutMs ?? 30_000,
-    sanitizeHTML: sanitize,
+    // The library sets the string as HTML itself (until D114): the kernel's nodes, serialised.
+    sanitizeHTML: (html) => htmlOf(toNodes(html)),
     extensions: [
       // The editor adds completion, hover, signature help and its own marks, each unless `disable` names it.
       serverDiagnostics(),

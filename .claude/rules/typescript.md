@@ -29,6 +29,13 @@ paths:
   Biome plugin (`biome-plugins/`) fails literal JSX text and literal `aria-label`, `title`,
   `placeholder` and `alt`. A new key goes in `Messages` and `english`; `strings-gen.ts --write`
   updates the table in `docs/styling.md` (`docs/plan.md` D81).
+- **One HTML sink** (`docs/plan.md` D111). Markup becomes nodes only through the kernel's
+  `toNodes` (`packages/kernel/html.ts`); text goes in with `textContent`. A Biome plugin
+  (`biome-plugins/no-html-sink.grit`) fails `innerHTML`, `outerHTML`, `srcdoc`,
+  `insertAdjacentHTML`, `DOMParser`, `createContextualFragment`, `setHTMLUnsafe`,
+  `document.write`, `dangerouslySetInnerHTML`, `v-html`, `{@html}` and `[innerHTML]` elsewhere;
+  the plugin lists the files it exempts, each with a reason. Add an exemption only with a reason
+  there.
 - **Untrusted data is validated before use** with `packages/protocol/schema.ts`: every
   message from a frame or worker, every output item, every manifest. Never zod (it probes
   `new Function`, which the CSP reports).

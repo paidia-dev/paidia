@@ -1,9 +1,10 @@
 /**
- * A server's words for a reader (docs/plan.md D85): `Markup` as plain text
- * and as HTML made safe. Where there is a DOM the Markdown is rendered
- * (`marked`, loaded on first use) and sanitised (`../sanitize.ts`); with none
- * (Node, a worker) the HTML is the escaped plain text, which is also safe.
+ * A server's words for a reader (docs/plan.md D85): `Markup` as plain text, as nodes made
+ * safe and as their HTML. Where there is a DOM the Markdown is rendered (`marked`, loaded on
+ * first use) and made into nodes by the kernel's one HTML sink (`toNodes`); with none (Node,
+ * a worker) the HTML is the escaped plain text, which is also safe, and there are no nodes.
  */
+import { htmlOf, toNodes } from "../../kernel/index.ts";
 import type { Markup } from "./shape.ts";
 
 const escapeHtml = (text: string) =>
@@ -15,31 +16,34 @@ const withoutFences = (text: string) => text.replace(/^\s*```.*$/gm, "").trim();
 const paragraphs = (parts: readonly Markup[]) =>
   parts.map((p) => `<p>${escapeHtml(p.value).replace(/\n/g, "<br>")}</p>`).join("\n");
 
-/** The text a reader gets, and the same as safe HTML. */
-export async function render(parts: readonly Markup[]): Promise<{ text: string; html: string }> {
+/** What a reader gets: the text, the nodes to show (null without a DOM) and their HTML. */
+export interface Rendered {
+  text: string;
+  nodes: DocumentFragment | null;
+  html: string;
+}
+
+/** The text a reader gets, and the same as safe nodes and HTML. */
+export async function render(parts: readonly Markup[]): Promise<Rendered> {
   if (typeof document === "undefined") {
     return {
       text: parts
         .map((p) => withoutFences(p.value))
         .filter(Boolean)
         .join("\n\n"),
+      nodes: null,
       html: paragraphs(parts),
     };
   }
-  const [{ marked }, { sanitize }] = await Promise.all([
-    import("marked"),
-    import("../../kernel/sanitize.ts"),
-  ]);
-  const html = parts
-    .map((p) =>
-      p.kind === "plaintext"
-        ? escapeHtml(p.value).replace(/\n/g, "<br>")
-        : (marked.parse(p.value, { async: false }) as string),
-    )
-    .map(sanitize)
-    .join("\n");
-  const text = withoutFences(
-    new DOMParser().parseFromString(html, "text/html").body.textContent ?? "",
+  const { marked } = await import("marked");
+  const nodes = toNodes(
+    parts
+      .map((p) =>
+        p.kind === "plaintext"
+          ? escapeHtml(p.value).replace(/\n/g, "<br>")
+          : (marked.parse(p.value, { async: false }) as string),
+      )
+      .join("\n"),
   );
-  return { text, html };
+  return { text: withoutFences(nodes.textContent ?? ""), nodes, html: htmlOf(nodes) };
 }

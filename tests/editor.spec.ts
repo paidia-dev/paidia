@@ -6,6 +6,7 @@
  */
 import { FULL } from "./sites.ts";
 import { expect, test } from "@playwright/test";
+import fc from "fast-check";
 
 const SITE = FULL;
 const URI = "playground:///ed/main.echo";
@@ -63,7 +64,8 @@ for (const mode of ["client", "session"] as const)
 test("a server's Markdown is reduced to formatting and safe links", async ({ page }) => {
   await page.goto(`${SITE}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
-  const clean = (html: string) => page.evaluate((h) => window.harness.sanitize(h), html);
+  const clean = async (html: string) =>
+    (await page.evaluate((h) => window.harness.toNodes(h), html)).html;
 
   expect(await clean('<p>a <em>b</em> <code class="x" style="color:red">c</code></p>')).toBe(
     "<p>a <em>b</em> <code>c</code></p>",
@@ -97,13 +99,97 @@ test("a server's Markdown is reduced to formatting and safe links", async ({ pag
   expect(
     await clean('<noscript><p title="</noscript><img src=x onerror=x()>"></p></noscript>'),
   ).not.toMatch(/<img|<noscript/);
-  // Unknown elements lose their markup and keep their text.
-  expect(await clean("<custom-tag>kept <b>bold</b></custom-tag>")).toBe("kept <b>bold</b>");
+  // Unknown elements become spans (blocks: divs) and keep their text; their attributes go.
+  expect(await clean('<custom-tag is="x">kept <b>bold</b></custom-tag>')).toBe(
+    "<span>kept <b>bold</b></span>",
+  );
+  expect(await clean("<section>s</section>")).toBe("<div>s</div>");
   // Whatever comes out has no script, handler or style attribute when parsed again.
   const out = await clean(
     '<b onmouseover="x()" style="a:b">x</b><a ping="https://evil.test/" href="#f">y</a>',
   );
   expect(out).not.toMatch(/onmouseover|style=|ping=/);
+});
+
+/** Markup a server could send: nested tags of every kind the parser treats apart, attributes and awkward text. */
+const markup = (() => {
+  const tags = fc.constantFrom(
+    ..."a b p div span pre listing li ul ol dl dd dt h1 h2 table caption colgroup col tbody tr td th".split(
+      " ",
+    ),
+    ..."section address custom-tag font nobr ruby rt marquee template select option form".split(
+      " ",
+    ),
+    ..."textarea xmp noscript style script iframe object button img image svg math mi foreignobject".split(
+      " ",
+    ),
+    ..."desc title body html head frameset details summary blockquote br hr".split(" "),
+  );
+  const attribute = fc.tuple(
+    fc.constantFrom(
+      ..."href title onclick style src srcdoc is xmlns lang colspan start target".split(" "),
+    ),
+    fc.constantFrom(
+      "https://example.org/",
+      "javascript:x()",
+      " JaVaScRiPt:x()",
+      "#f",
+      "x.html",
+      'a"b',
+      "</noscript><img src=x onerror=x()>",
+      "a&#13;b",
+      "",
+    ),
+  );
+  const text = fc.constantFrom(
+    "x",
+    " ",
+    "\n",
+    "\n\n",
+    "<",
+    ">",
+    "&",
+    "&lt;",
+    '"',
+    "</p>",
+    "<!--",
+    "-->",
+    "<![CDATA[x]]>",
+    "</",
+    "\u00a0",
+    "&#13;",
+    "a\r\nb",
+  );
+  const { node } = fc.letrec<{ node: string; element: string }>((tie) => ({
+    node: fc.oneof({ depthSize: "small" }, text, tie("element")),
+    element: fc
+      .record({
+        tag: tags,
+        attributes: fc.array(attribute, { maxLength: 2 }),
+        children: fc.array(tie("node"), { maxLength: 4 }),
+        close: fc.boolean(),
+      })
+      .map(
+        ({ tag, attributes, children, close }) =>
+          `<${tag}${attributes.map(([n, v]) => ` ${n}="${v}"`).join("")}>${children.join("")}${close ? `</${tag}>` : ""}`,
+      ),
+  }));
+  return fc.array(node, { maxLength: 5 }).map((parts) => parts.join(""));
+})();
+
+test("the HTML sink's nodes parse again to the same tree, and hold only listed elements and attributes", async ({
+  page,
+}) => {
+  await page.goto(`${SITE}/`);
+  await expect(page.locator("html[data-ready=true]")).toBeAttached();
+  await fc.assert(
+    fc.asyncProperty(markup, async (input) => {
+      const out = await page.evaluate((m) => window.harness.toNodes(m), input);
+      expect(out.outside, out.html).toEqual([]);
+      expect(out.stable, out.html).toBe(true);
+    }),
+    { numRuns: 400 },
+  );
 });
 
 test("browser storage keeps programs, and of two saves from one version only one wins", async ({

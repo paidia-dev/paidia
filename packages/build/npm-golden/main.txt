@@ -64,7 +64,6 @@ cdn/element/playground.css
 cdn/element/protocol-HASH.js
 cdn/element/rolldown-runtime-HASH.js
 cdn/element/sandbox-HASH.js
-cdn/element/sanitize-HASH.js
 cdn/element/semantic-tokens-HASH.js
 cdn/element/shells-HASH.js
 cdn/element/snapshot-HASH.js
@@ -139,7 +138,10 @@ kernel/channel.js
 kernel/config.js
 kernel/engine.js
 kernel/frames.js
+kernel/grammar.js
 kernel/hash.js
+kernel/html.js
+kernel/index.js
 kernel/launch-remote.js
 kernel/negotiation.js
 kernel/probes.js
@@ -148,7 +150,6 @@ kernel/render-host.js
 kernel/router.js
 kernel/rpc.js
 kernel/sandbox.js
-kernel/sanitize.js
 locales/en.js
 markdown/fences.js
 markdown/markdown-it.js

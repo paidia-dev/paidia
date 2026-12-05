@@ -1,0 +1,50 @@
+language js;
+
+// One HTML sink on the page (docs/plan.md D111): markup becomes nodes only through the
+// kernel's `toNodes`, a frame's inline document only through `setFrameDocument`
+// (packages/kernel/html.ts). Every other way to parse a string as HTML is refused, also
+// inside a string that generates a framework's template.
+//
+// Files exempt (biome.json, the plugin's `includes`), each with its reason:
+// - packages/kernel/html.ts: the sink itself.
+// - packages/frame/**: the frame's own files run inside the sandboxed frame, on its origin.
+// - packages/solid/Playground.tsx, packages/solid/items.tsx: the static code and the code
+//   item set highlighted HTML the highlighter made from escaped text (spans from D118).
+// - packages/adapters/react/server.ts: `StaticCode` takes HTML the site's build made,
+//   documented as trusted, never a reader's.
+// - packages/adapters/gen/svelte.ts, packages/adapters/gen/vue.ts: a `<template>` child made
+//   of escaped text; neither framework can give a template element a text child.
+// - tests/**, **/*.test.ts: tests build pages and inputs.
+or {
+  `$x.innerHTML = $y`,
+  `$x.innerHTML += $y`,
+  `$x.outerHTML = $y`,
+  `$x.outerHTML += $y`,
+  `$x.srcdoc = $y`,
+  `$x.insertAdjacentHTML($a, $b)`,
+  `$x.createContextualFragment($a)`,
+  `$x.setHTMLUnsafe($a)`,
+  `Document.parseHTMLUnsafe($a)`,
+  `document.write($a)`,
+  `document.writeln($a)`,
+  `new DOMParser()`,
+  `$x.setAttribute($n, $v)` where { $n <: r"[\x22\x27`](?:srcdoc|innerHTML|outerHTML)[\x22\x27`]" },
+  JsxAttribute() as $a where {
+    $a <: r"(?s)(?:innerHTML|outerHTML|srcdoc|dangerouslySetInnerHTML)\b.*"
+  },
+  JsPropertyObjectMember() as $m where {
+    $m <: r"(?s)[\x22\x27]?(?:dangerouslySetInnerHTML|innerHTML)[\x22\x27]?\s*:.*"
+  },
+  JsStringLiteralExpression() as $s where {
+    $s <: r"(?s).*(?:v-html|\{@html|\[innerHTML\]|createStaticVNode).*"
+  },
+  JsTemplateExpression() as $s where {
+    $s <: r"(?s).*(?:v-html|\{@html|\[innerHTML\]|createStaticVNode).*"
+  }
+} as $found where {
+  register_diagnostic(
+    span = $found,
+    message = "An HTML sink: make nodes with the kernel's toNodes (packages/kernel/html.ts, docs/plan.md D111), or text with textContent.",
+    severity = "error"
+  )
+}

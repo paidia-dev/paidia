@@ -144,15 +144,6 @@ export const MODULES = {
     budget: 10900,
     reach: "page",
   },
-  sanitize: {
-    holds: "the sanitiser of a server's HTML",
-    by: ["a Markdown hover, completion or signature help"],
-    loads: "use",
-    needs: [],
-    files: ["sanitize"],
-    budget: 700,
-    reach: "kernel",
-  },
   "editor-vim": {
     holds: "Vim's key bindings",
     by: ['`keymap="vim"`', "the keymap control"],

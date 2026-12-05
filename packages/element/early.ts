@@ -12,11 +12,18 @@ export interface ExampleItem {
   code: string;
 }
 
+/**
+ * A template's text: its content when parsed from HTML, its own text when a framework made it
+ * with a text child (the React and Preact wrappers, which use no HTML sink).
+ */
+const templateContent = (template: HTMLTemplateElement) =>
+  template.content.textContent || template.textContent || "";
+
 /** The text of the first `<template data-role>` child, dedented; undefined if there is none or it is empty. */
 export function templateText(host: Element, role: string): string | undefined {
   const template = host.querySelector(`:scope > template[data-${role}]`);
   if (!(template instanceof HTMLTemplateElement)) return undefined;
-  return dedent(template.content.textContent ?? "") || undefined;
+  return dedent(templateContent(template)) || undefined;
 }
 
 /** The `<template data-example data-label="…">` children, as a menu's entries. */
@@ -27,7 +34,7 @@ export function exampleTemplates(host: Element): ExampleItem[] {
     found.push({
       id: template.dataset["id"] ?? `t${found.length}`,
       label: template.dataset["label"] ?? `Example ${found.length + 1}`,
-      code: dedent(template.content.textContent ?? ""),
+      code: dedent(templateContent(template)),
     });
   }
   return found;

@@ -23,6 +23,7 @@ import {
   unknown,
 } from "../protocol/schema.ts";
 import { tokenAt } from "../core/svg.ts";
+import { setFrameDocument } from "./html.ts";
 
 const height = object(
   { type: literal("height"), value: number({ minimum: 0, maximum: 4000 }) },
@@ -94,7 +95,7 @@ export function renderInFrame(options: {
   iframe.setAttribute("title", options.title ?? "Output");
   iframe.className = "pg-render-frame";
   if ("url" in options.frame) iframe.src = options.frame.url;
-  else iframe.srcdoc = options.frame.srcdoc;
+  else setFrameDocument(iframe, options.frame.srcdoc);
   let port: MessagePort | undefined;
   let latest: Links = { linked: [], marked: [] };
   let window0 = 0;

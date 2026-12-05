@@ -20,8 +20,8 @@ import { linkOf, positionOf } from "./link.ts";
 interface Shown {
   pos: number;
   answer: SignatureAnswer;
-  /** The active signature's documentation as HTML made safe. */
-  documentation: string;
+  /** The active signature's documentation as nodes made safe (D111); copied into each tooltip. */
+  documentation: DocumentFragment | null;
 }
 
 const show = StateEffect.define<Shown | null>();
@@ -68,10 +68,10 @@ const shownField = StateField.define<Shown | null>({
             line.append(strong, label.slice(range[1]));
           } else line.textContent = label;
           dom.append(line);
-          if (shown.documentation) {
+          if (shown.documentation?.hasChildNodes()) {
             const docs = document.createElement("div");
             docs.className = "cm-lsp-documentation";
-            docs.innerHTML = shown.documentation;
+            docs.append(shown.documentation.cloneNode(true));
             dom.append(docs);
           }
           return { dom };
@@ -98,7 +98,7 @@ async function ask(
     return false;
   }
   const active = answer.signatures[answer.activeSignature];
-  const documentation = active?.documentation ? (await render([active.documentation])).html : "";
+  const documentation = active?.documentation ? (await render([active.documentation])).nodes : null;
   view.dispatch({
     effects: show.of({ pos: Math.min(current, view.state.doc.length), answer, documentation }),
   });

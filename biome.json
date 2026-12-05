@@ -1,7 +1,23 @@
 {
   "plugins": [
     "./biome-plugins/no-literal-ui-text.grit",
-    "./biome-plugins/no-literal-ui-attribute.grit"
+    "./biome-plugins/no-literal-ui-attribute.grit",
+    {
+      "path": "./biome-plugins/no-html-sink.grit",
+      "includes": [
+        "**",
+        "!packages/kernel/html.ts",
+        "!packages/frame/**",
+        "!packages/solid/Playground.tsx",
+        "!packages/solid/items.tsx",
+        "!packages/adapters/react/server.ts",
+        "!packages/adapters/gen/svelte.ts",
+        "!packages/adapters/gen/vue.ts",
+        "!tests/**",
+        "!**/*.test.ts",
+        "!**/*.test.tsx"
+      ]
+    }
   ],
   "files": {
     "includes": [
@@ -238,7 +254,8 @@
         "packages/kernel/launch-remote.ts",
         "packages/kernel/negotiation.ts",
         "packages/kernel/probes.ts",
-        "packages/kernel/sanitize.ts",
+        "packages/kernel/html.ts",
+        "packages/kernel/index.ts",
         "packages/kernel/catalog.ts",
         "packages/kernel/grammar.ts",
         "!**/*.test.ts",
@@ -282,7 +299,7 @@
                       "!./launch-remote.ts",
                       "!./negotiation.ts",
                       "!./probes.ts",
-                      "!./sanitize.ts",
+                      "!./html.ts",
                       "!./catalog.ts",
                       "!./grammar.ts",
                       "!./registry.ts",

@@ -23,7 +23,6 @@ a module only when something declares it, and only when its phase comes. Why and
 | `lsp` | the library client (`@codemirror/lsp-client`) on an engine's connection | a worker serving `lsp`, with `configure({ lsp })` unset or `client` | active | `editor` | 1.2 kB | page |
 | `lsp-session` | the model's language-server session and its queries (D85) | `configure({ lsp: "session" })`, a query method (`hover`, `inlayHints`) | active | `playground` | 4.9 kB | page |
 | `markdown` | `marked`: a server's Markdown as HTML | the library client's start (it renders Markdown synchronously), a Markdown answer to a query method | active | – | 10.9 kB | page |
-| `sanitize` | the sanitiser of a server's HTML | a Markdown hover, completion or signature help | use | – | 0.7 kB | kernel |
 | `editor-vim` | Vim's key bindings | `keymap="vim"`, the keymap control | use | `editor` | 36.8 kB | page |
 | `launch-remote` | the launcher of a worker on the site's remote (D93) | `configure({ remotes })` and a worker with `remote` | active | `playground` | 1.6 kB | kernel |
 | `dagre` | dagre: the layout of a graph item | a graph item without positions | item | – | 14.6 kB | page |

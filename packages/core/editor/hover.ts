@@ -1,6 +1,6 @@
 /**
  * The session's hover in the editor (docs/plan.md D85): a tooltip with the
- * server's words as HTML made safe, and the plain text for a screen reader
+ * server's words as nodes made safe (D111), and the plain text for a screen reader
  * (Control or Command+I).
  */
 import { hoverTooltip } from "@codemirror/view";
@@ -26,7 +26,7 @@ export const hoverExtension = hoverTooltip(async (view, pos) => {
   const version = link.sync();
   const answer = await link.session.hover(positionOf(view.state.doc, pos)).catch(() => null);
   if (!answer) return null;
-  const { html } = await render(answer.contents);
+  const { nodes } = await render(answer.contents);
   const from = answer.range ? link.place(version, answer.range.start, 1) : null;
   const to = answer.range ? link.place(version, answer.range.end, -1) : null;
   return {
@@ -36,7 +36,7 @@ export const hoverExtension = hoverTooltip(async (view, pos) => {
     create: () => {
       const dom = document.createElement("div");
       dom.className = "cm-lsp-documentation";
-      dom.innerHTML = html;
+      if (nodes) dom.append(nodes.cloneNode(true));
       return { dom };
     },
   };

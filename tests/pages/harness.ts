@@ -9,7 +9,7 @@ import { Engine } from "../../packages/kernel/engine.ts";
 import { type Grammar, Highlighter } from "../../packages/core/highlight.ts";
 import { flush } from "../../packages/core/flush.ts";
 import { languageClient } from "../../packages/core/lsp.ts";
-import { sanitize } from "../../packages/kernel/sanitize.ts";
+import { ALLOWED, ATTRIBUTES, htmlOf, toNodes } from "../../packages/kernel/html.ts";
 import { LspConnection, type LspSession } from "../../packages/core/lsp-session.ts";
 import { Client } from "../../packages/kernel/rpc.ts";
 import { addStyleSheet, setDefaultStyles } from "../../packages/core/styles.ts";
@@ -227,7 +227,38 @@ const harness = {
       position: { line, character },
     });
   },
-  sanitize,
+  /**
+   * The kernel's HTML sink (D111): the cleaned nodes as HTML, whether parsing that HTML again
+   * gives the same tree, and each element or attribute outside the lists, in the nodes or in
+   * the second parse.
+   */
+  toNodes(markup: string) {
+    const nodes = toNodes(markup);
+    const html = htmlOf(nodes);
+    const inert = document.implementation.createHTMLDocument("");
+    const first = inert.createElement("div");
+    first.append(inert.importNode(nodes, true));
+    const again = inert.createElement("div");
+    again.innerHTML = html;
+    const outside = [first, again].flatMap((box) =>
+      [...box.querySelectorAll("*")].flatMap((el) => {
+        const name = el.localName;
+        if (el.namespaceURI !== "http://www.w3.org/1999/xhtml" || !ALLOWED.has(name))
+          return [`<${name}>`];
+        const keep = [
+          ...(ATTRIBUTES["*"] ?? []),
+          ...(ATTRIBUTES[name] ?? []),
+          ...(name === "a" ? ["rel", "target"] : []),
+        ];
+        return [...el.attributes].flatMap((a) =>
+          !keep.includes(a.name) || (a.name === "href" && !/^(https?:|#)/i.test(a.value.trim()))
+            ? [`<${name} ${a.name}="${a.value}">`]
+            : [],
+        );
+      }),
+    );
+    return { html, stable: first.isEqualNode(again), outside };
+  },
   browserStorage,
   text: (id: string) => editors.get(id)?.text(),
   trace: () => [...trace],
