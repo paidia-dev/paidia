@@ -29,6 +29,21 @@ describe("the chunk graph", () => {
     expect(JSON.parse(readFileSync(join(d, "chunks.json"), "utf8"))).toEqual(table);
   });
 
+  it("reads minified code: every import on one line, a lazy one also imported statically", () => {
+    const source =
+      'import{a as e}from"./a-1.js";import{b as t}from"./b-2.js";export*from"./c-3.js";const n=()=>import(`./a-1.js`);';
+    expect(importsOf(source)).toEqual({
+      static: ["./a-1.js", "./b-2.js", "./c-3.js"],
+      dynamic: ["./a-1.js"],
+    });
+  });
+
+  it("takes no word inside a string for an import", () => {
+    expect(importsOf('const k=["import","export"],m="exported from \'./x.js\'";').static).toEqual(
+      [],
+    );
+  });
+
   it("wraps each lazy import in the guard once, leaving static imports alone", () => {
     const d = dir();
     const source = 'import "./s.js";\nconst go = () => import("./lazy.js");\n';
@@ -66,6 +81,26 @@ describe("what the table cannot pin fails the build (D88)", () => {
     expect(Object.keys(writeChunkTable(d).chunks)).toEqual(["a.js", "define.js"]);
   });
 
+  // The minifier writes a lazy import's specifier as a template literal.
+  it.each([
+    ["double quotes", '"./lazy.js"'],
+    ["single quotes", "'./lazy.js'"],
+    ["a template literal", "`./lazy.js`"],
+  ])("guards a lazy import in %s and pins it", (_, literal) => {
+    const d = built({
+      "m.js": `import"./s.js";const go=()=>import(${literal}),k=1;`,
+      "s.js": "export {};\n",
+      "lazy.js": "export {};\n",
+    });
+    const source = readFileSync(join(d, "m.js"), "utf8");
+    expect(source).toContain(
+      `Promise.resolve(globalThis[Symbol.for("paidia.guard")]?.(${literal}, import.meta.url)).then(() => import(${literal}))`,
+    );
+    expect(importsOf(source)).toEqual({ static: ["./s.js"], dynamic: ["./lazy.js"] });
+    expect(unguarded(d, ["lazy.js", "m.js", "s.js"])).toEqual([]);
+    expect(writeChunkTable(d).chunks["m.js"]?.imports).toEqual(["s.js"]);
+  });
+
   it("passes guarded lazy imports and the loader's own computed import", () => {
     const d = built({
       "m.js": 'import "./s.js";\nconst go = () => import("./lazy.js");\n',
@@ -78,6 +113,17 @@ describe("what the table cannot pin fails the build (D88)", () => {
 
   it.each([
     ["a computed import(", "const go = (u) => import(u);\n", /not behind the loader's guard/],
+    ["a computed specifier", 'const go = (u) => import("./x-" + u);\n', /not behind/],
+    [
+      "an interpolated template literal",
+      `const go = (u) => import(\`./x-\${u}.js\`);\n`,
+      /not behind/,
+    ],
+    [
+      "a template literal with an escape",
+      "const go = () => import(`./x\\u002ejs`);\n",
+      /not behind/,
+    ],
     ["an import( written after the build", 'const go = () => import ("./x.js");\n', /not behind/],
     ["a static import of an unlisted file", 'import "./missing.js";\n', /\.\/missing\.js, which/],
     [
@@ -86,6 +132,16 @@ describe("what the table cannot pin fails the build (D88)", () => {
       /https:\/\/evil\.example\/a\.js, which/,
     ],
     ["a lazy import of an unlisted file", 'const go = () => import("./missing.js");\n', /missing/],
+    [
+      "a lazy import of an unlisted file, in a template literal",
+      "const go = () => import(`./missing.js`);\n",
+      /\.\/missing\.js, which/,
+    ],
+    [
+      "a static import from another origin, after another import on the same line",
+      'import"./m.js";import{a}from"https://evil.example/a.js";\n',
+      /https:\/\/evil\.example\/a\.js, which/,
+    ],
   ])("refuses %s", (_, source, message) => {
     const d = built({ "m.js": source });
     expect(() => writeChunkTable(d)).toThrow(message);

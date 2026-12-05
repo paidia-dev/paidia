@@ -4898,15 +4898,18 @@ the CDN layout) and D6 (the frame); D78 records the whole design.
   without the table's `integrity` stops the load; the loader writes no preload itself, and
   `docs/hosts.md` says never to preload or import a chunk URL yourself. The build
   (`writeChunkTable`) fails on an `import(` not behind the guard (`loader.js` aside) and on an
-  import of a file the table does not list. Why: the module map is keyed by the requested URL
-  and a module's lazy imports resolve against its response URL, so a redirect or a second
-  loader copy made the guard miss, and the map answers a second load of a URL without reading
-  `integrity`. Measured (2026-12-05, `tests/embed.spec.ts`): after a `modulepreload` without
-  `integrity` of a changed chunk, a `<script type="module" integrity>` of the same URL runs the
-  changed bytes in Chromium and Firefox; WebKit refuses it. Not closed: a CDN that redirects a
-  module's request makes that module's static imports resolve under the redirect's directory,
-  fetched without `integrity`; the `define.js` check sees it for `define.js` only, after it ran.
-  Import maps with `integrity` would close it.
+  import of a file the table does not list. The guard wraps an `import(` whose specifier is a
+  literal in `"`, `'` or a template literal without `${` (which minifiers write); a computed or
+  interpolated specifier is left unwrapped and fails the build. Static imports are read
+  wherever they sit on a line, since minified code is one line. Why: the module map is keyed by
+  the requested URL and a module's lazy imports resolve against its response URL, so a redirect
+  or a second loader copy made the guard miss, and the map answers a second load of a URL
+  without reading `integrity`. Measured (2026-12-05, `tests/embed.spec.ts`): after a
+  `modulepreload` without `integrity` of a changed chunk, a `<script type="module" integrity>`
+  of the same URL runs the changed bytes in Chromium and Firefox; WebKit refuses it. Not
+  closed: a CDN that redirects a module's request makes that module's static imports resolve
+  under the redirect's directory, fetched without `integrity`; the `define.js` check sees it for
+  `define.js` only, after it ran. Import maps with `integrity` would close it.
 
 ### D89. Vue, Svelte and Angular (2026-12-05)
 
@@ -6177,11 +6180,11 @@ The first work package of D108 (W1): three changes that need no new seam.
   `minify: true` on the output when it minifies: about 8 % less script (the playground module
   from about 138 to 126.6 kB). `PG_NOMINIFY` still turns minifying off. `embed.js` is built
   by its own script and keeps its whitespace for now. The minifier writes a lazy import's
-  specifier as a template literal, which the loader's guard (D88) did not read: the build
-  quotes them before wrapping, then fails if any lazy import is left unchecked (the embed's
-  tampered-lazy-chunk test caught it); `checks.sandbox-default` finds the frame's
-  `allow-scripts` in any of JavaScript's quotes. The default's documents, headers and goldens
-  are unchanged.
+  specifier as a template literal, which the loader's guard (D88) did not read (the embed's
+  tampered-lazy-chunk test caught it): `chunks.ts` reads a specifier in any of JavaScript's
+  quotes, a template literal without `${` included, and the build fails on any other form of
+  `import(`; `checks.sandbox-default` finds the frame's `allow-scripts` in any of JavaScript's
+  quotes. The default's documents, headers and goldens are unchanged.
 - **`marked` off the editor's static path.** `@codemirror/lsp-client` imports `marked` at its
   top and renders a server's Markdown synchronously. The element's build resolves that import to
   a stand-in (`packages/core/editor/marked.ts`): a `Marked` class that keeps the client's options

@@ -9,13 +9,15 @@
  * upgrader) go through a guard the loader installs: the build rewrites each
  * `import("./x.js")` into `guard("./x.js", import.meta.url)`, then `import()`,
  * so a lazy chunk is checked before it is fetched. Without a loader the guard
- * is absent and the import is as it was. `define.js` also exports its own
- * `import.meta.url` (`paidiaModuleUrl`): the loader refuses a `define.js` that ran
- * from another directory than the table's, where its lazy imports would be in no table.
+ * is absent and the import is as it was. The specifier may be in any of
+ * JavaScript's quotes: `"`, `'`, or a template literal without a substitution, which
+ * the minifier writes. `define.js` also exports its own `import.meta.url`
+ * (`paidiaModuleUrl`): the loader refuses a `define.js` that ran from another
+ * directory than the table's, where its lazy imports would be in no table.
  *
  * `writeChunkTable` fails the build on an `import(` that is not behind the guard
- * (`loader.js`, which checks what it imports itself, aside) and on an import of a
- * file the table does not list.
+ * (a computed or interpolated specifier among them; `loader.js`, which checks what it
+ * imports itself, aside) and on an import of a file the table does not list.
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -33,20 +35,34 @@ const MODULE_URL = "\nexport const paidiaModuleUrl = import.meta.url;\n";
 export const sri = (bytes: Uint8Array | string, algorithm: "sha256" | "sha384" = "sha384") =>
   `${algorithm}-${createHash(algorithm).update(bytes).digest("base64")}`;
 
-/** `import("./x.js")`'s specifiers, and those of the other imports, in a built module. */
+/**
+ * A literal naming a module of the directory: `"./x.js"`, `'./x.js'` or `` `./x.js` ``,
+ * with no `${`, escape or line break. Group 1 is the quote, group 2 the specifier.
+ */
+const SPECIFIER = String.raw`(["'\x60])(\.\/(?:(?!\$\{)[^"'\x60\\\n])+)\1`;
+
+/** `import(<SPECIFIER>)`, not part of a longer name. */
+const LAZY = new RegExp(String.raw`(?<![\w$.])import\(\s*${SPECIFIER}\s*\)`, "g");
+
+/**
+ * A static `import` or `export … from` anywhere on a line (minified code is one line),
+ * not a word inside a string; group 2 is the specifier, which may be any string.
+ */
+const STATIC = /(?<![\w$."'`])(?:import|export)\b\s*(?:[^;"'`()]*?\bfrom\s*)?(["'])([^"'\n]*)\1/g;
+
+/** The specifiers of a built module's static imports and of its lazy imports of sibling files. */
 export function importsOf(source: string): { static: string[]; dynamic: string[] } {
-  const dynamic = [...source.matchAll(/import\(\s*["'](\.\/[^"']+)["']\s*\)/g)].map((m) => m[1]);
-  const all = [...source.matchAll(/(?:from|import)\s*["'](\.\/[^"']+)["']/g)].map((m) => m[1]);
-  const dyn = new Set(dynamic);
-  return {
-    static: all.filter((s): s is string => s !== undefined && !dyn.has(s)),
-    dynamic: dynamic.filter((s): s is string => s !== undefined),
-  };
+  const siblings = (pattern: RegExp) =>
+    [...source.matchAll(pattern)]
+      .map((m) => m[2])
+      .filter((s): s is string => s?.startsWith("./") === true);
+  return { static: siblings(STATIC), dynamic: siblings(LAZY) };
 }
 
 /**
- * Rewrites each `import("./x.js")` of the built modules in `dir` to ask the
- * guard first. Returns the files it changed.
+ * Rewrites each `import("./x.js")` of the built modules in `dir` (in any quote of
+ * `SPECIFIER`) to ask the guard first. Returns the files it changed. Another form of
+ * `import(` is left as it is, for `unguarded` to refuse.
  */
 export function guardDynamicImports(dir: string): string[] {
   const changed: string[] = [];
@@ -60,7 +76,7 @@ export function guardDynamicImports(dir: string): string[] {
     }
     if (source.includes(GUARD)) continue;
     const guarded = source.replace(
-      /(?<![\w$.])import\(\s*(["'])(\.\/[^"']+)\1\s*\)/g,
+      LAZY,
       (_all, quote: string, spec: string) =>
         `Promise.resolve(${guard}(${quote}${spec}${quote}, import.meta.url)).then(() => import(${quote}${spec}${quote}))`,
     );
@@ -73,8 +89,10 @@ export function guardDynamicImports(dir: string): string[] {
 }
 
 /** A lazy import in the form `guardDynamicImports` writes; group 2 is the specifier. */
-const GUARDED =
-  /Promise\.resolve\(globalThis\[Symbol\.for\("paidia\.guard"\)\]\?\.\((["'])(\.\/[^"']+)\1, import\.meta\.url\)\)\.then\(\(\) => import\(\1\2\1\)\)/g;
+const GUARDED = new RegExp(
+  String.raw`Promise\.resolve\(globalThis\[Symbol\.for\("paidia\.guard"\)\]\?\.\(${SPECIFIER}, import\.meta\.url\)\)\.then\(\(\) => import\(\1\2\1\)\)`,
+  "g",
+);
 
 /**
  * What in the modules of `dir` escapes the table: an `import(` not behind the guard, and an
@@ -96,10 +114,7 @@ export function unguarded(dir: string, names: readonly string[]): string[] {
     });
     if (/(?<![\w$.])import\s*\(/.test(rest))
       problems.push(`${name} has an import( that is not behind the loader's guard`);
-    for (const match of rest.matchAll(
-      /^\s*(?:import|export)\b[^;"'`]*?\bfrom\s*["']([^"']+)["']|^\s*import\s*["']([^"']+)["']/gm,
-    ))
-      unlisted(name, match[1] ?? match[2] ?? "");
+    for (const match of rest.matchAll(STATIC)) unlisted(name, match[2] ?? "");
   }
   return problems;
 }
