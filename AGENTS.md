@@ -65,9 +65,10 @@ Done (decisions in `docs/plan.md`, by number):
   cells (D92); the toolbar's status indicator, nothing shifting the code, parts and slots for
   every control (D106); the compatibility shims removed (D78); the framework under MIT OR
   Apache-2.0 (D73).
-- Next: the rest of the next API (D90, D91, D94 to D102) in waves; sandbox levels, waves 3 to 5
-  (D105); the message catalogues in 19 languages; a review panel before 1.0.0. Each work
-  package n records D(78 + n).
+- Next: a review panel on modularity (D107, pay for what you use); then the rest of the next
+  API (D90, D91, D94 to D102) in waves; sandbox levels, waves 3 to 5 (D105); the message
+  catalogues in 19 languages; a review panel before 1.0.0. Each work package n records
+  D(78 + n).
 
 ## Hard rules
 

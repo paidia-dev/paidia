@@ -5596,6 +5596,32 @@ reserved height) and D81 (the toolbar's items, the status words).
   English); a determinate arc while a single file downloads (the host reports whole files, so a
   one-file package jumps from 0 to 100%).
 
+### D107. Pay for what you use (2026-12-05) *(the author's request)*
+
+A page that wants less downloads less: the code of a feature it does not use never reaches the
+reader. Why: the author asked that a site wanting less functionality get it without the code
+the rich features need.
+
+- **Declared, then loaded.** Each optional feature (an output kind, a toolbar control, the
+  language server's requests, cells, the remote, markers, input) is declared by the page (an
+  attribute, a fence, `configure()`) or by the language (its server's capabilities, its
+  manifest). Its code is a chunk of its own, loaded on first declared use through `import()`
+  and the loader's hash check (D88), with its own row in `packages/element/size-budget.json`.
+- **Dropped by a bundler.** In `paidia/core` an optional feature is a module of its own, not a
+  method on the model's class; a bundler drops it when nothing imports it.
+- **A small core.** `define`, `index` and the playground chunk grow only by the lines that
+  declare and load a feature.
+- **Sandbox levels are the exception to "declared anywhere."** A feature may be switched on by
+  an attribute or a fence; a sandbox level only by `configure({ sandbox })` and the build flags
+  (D105).
+- **Measured** (brotli, 2026-12-05): `define` about 6.5 kB; the playground chunk 122 kB, all or
+  nothing (the model and every toolbar and output feature); the editor 254 kB and the language
+  server's client about 120 kB, each loaded only when needed; vim keys, the graph layout,
+  Markdown in hovers and the remote's launcher on first use.
+- **Next:** a review panel decides how the existing code splits and which seams the
+  architecture offers; its decision amends this one. Until then the work packages D90, D91
+  and D94 wait.
+
 ## 4. Repository layout
 
 ```
