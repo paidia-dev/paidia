@@ -1,5 +1,5 @@
 /**
- * Translation (docs/plan.md D81): which language a playground speaks, the
+ * Translation (docs/plan.md D81, D103): which language a playground speaks, the
  * catalogues a page registered, and `Translator`, the function that turns a key
  * into text. A catalogue is a flat record (`packages/protocol/messages.ts`):
  * `{name}` placeholders, plurals as `key_one`/`key_other` chosen by
@@ -8,8 +8,9 @@
  * The language is the page's, never the browser's: the element's own `lang`,
  * else the nearest ancestor's (across shadow roots), else `<html lang>`, else
  * `en`. `navigator.language` is not read, so a server renders what the browser
- * will. A language falls back to its base (`pt-BR`, then `pt`), then English,
- * key by key. Catalogues are page-wide and shared by copies of the library.
+ * will. A catalogue is found by CLDR's rules (`localeChain`): `zh-TW` is `zh-Hant-TW`,
+ * `zh-Hant`, `zh-TW`, `zh`; then English, key by key. Catalogues are page-wide and
+ * shared by copies of the library.
  */
 import {
   type Catalogue,
@@ -29,9 +30,11 @@ export type Params = Readonly<Record<string, string | number>>;
 /** Turns a key into text in one language. */
 export interface Translator {
   (key: MessageKey, params?: Params): string;
-  /** The language as `Intl` takes it (`en`, `pt-BR`). */
+  /** The tag every `Intl` formatter takes: the language asked for, or the text's when no catalogue has it. */
   readonly locale: string;
-  /** The way the language is written: the toolbar and the texts follow it. */
+  /** The language the texts are in: the closest catalogue's `$lang`, else `en`. */
+  readonly lang: string;
+  /** The way the texts' language is written (the catalogue's `@dir`, else CLDR's). */
   readonly dir: "ltr" | "rtl";
   /** A number for the reader (`Intl.NumberFormat`). */
   number(value: number, options?: Intl.NumberFormatOptions): string;
@@ -89,12 +92,68 @@ export function onLocales(listener: () => void): () => void {
   return () => s.listeners.delete(listener);
 }
 
-/** `pt-BR` is `["pt-BR", "pt"]`: the tag, then each shorter one. */
-export function fallbackChain(tag: string): string[] {
-  const parts = tag.split(/[-_]/);
-  const chain: string[] = [];
-  for (let n = parts.length; n > 0; n--) chain.push(parts.slice(0, n).join("-"));
-  return chain;
+/** Language subtags that CLDR names otherwise. */
+const LANGUAGE_ALIASES: Record<string, string> = { no: "nb", iw: "he" };
+
+/** Regions whose Portuguese is `pt-PT`'s (CLDR's parent locales). */
+const PORTUGAL = new Set(["AO", "CH", "CV", "FR", "GQ", "GW", "LU", "MO", "MZ", "ST", "TL"]);
+
+/** CLDR's parent of a language-region, where it is not the language: `es-MX` is `es-419`. */
+function parentOf(language: string, region: string | undefined): string | undefined {
+  if (language === "es" && region && region !== "ES") return "es-419";
+  if (language === "pt" && region && PORTUGAL.has(region)) return "pt-PT";
+  if (language === "zh" && (region === "HK" || region === "MO")) return "zh-Hant";
+  return undefined;
+}
+
+/** A tag's language (renamed as CLDR does), script (found by `maximize()` where the tag has none) and region. */
+function partsOf(tag: string): { language: string; script?: string; region?: string } | undefined {
+  let locale: Intl.Locale;
+  try {
+    locale = new Intl.Locale(tag.replaceAll("_", "-"));
+  } catch {
+    return undefined;
+  }
+  const language = LANGUAGE_ALIASES[locale.language] ?? locale.language;
+  const { region } = locale;
+  const script =
+    locale.script ?? new Intl.Locale([language, region].filter(Boolean).join("-")).maximize().script;
+  return {
+    language,
+    ...(script ? { script } : {}),
+    ...(region ? { region } : {}),
+  };
+}
+
+/**
+ * The tags a catalogue for `tag` may be registered under, closest first: with
+ * `Intl.Locale.maximize()` finding the script (`zh-TW` is `zh-Hant-TW`), language-script-region,
+ * language-script, language-region, CLDR's parent (`es-MX`: `es-419`), the language. A language
+ * CLDR renames is renamed first (`no` is `nb`). Empty for a tag that is none.
+ */
+export function localeChain(tag: string): string[] {
+  const parts = partsOf(tag);
+  if (!parts) return [];
+  const { language, script, region } = parts;
+  const chain = [
+    script && region ? `${language}-${script}-${region}` : undefined,
+    script ? `${language}-${script}` : undefined,
+    region ? `${language}-${region}` : undefined,
+    parentOf(language, region),
+    language,
+  ].filter((t): t is string => t !== undefined);
+  return [...new Set(chain)];
+}
+
+/** The language and script of a tag (`zh-Hant`, `pt-Latn`): what makes two tags one language. */
+function scriptLanguage(tag: string): string {
+  const parts = partsOf(tag);
+  return (parts ? [parts.language, parts.script].filter(Boolean).join("-") : tag).toLowerCase();
+}
+
+/** Whether two tags are one language and script, whatever their regions: `pt-BR` and `pt`. */
+export function sameLanguage(a: string, b: string): boolean {
+  return scriptLanguage(a) === scriptLanguage(b);
 }
 
 /** What the language resolution needs of a node: both elements and shadow roots have these. */
@@ -145,10 +204,10 @@ export function watchLanguage(node: Node, onChange: (language: string) => void):
   return () => observer.disconnect();
 }
 
-/** The catalogues for a language and its shorter forms, closest first. */
+/** The catalogues for a language and its fallbacks, closest first. */
 function catalogueChain(tag: string): Catalogue[] {
   const found = state().catalogues;
-  return fallbackChain(tag).flatMap((t) => {
+  return localeChain(tag).flatMap((t) => {
     const c = found.get(keyOf(t));
     return c ? [c] : [];
   });
@@ -200,13 +259,30 @@ type DurationFormatCtor = new (
 ) => { format(parts: { minutes?: number; seconds: number }): string };
 
 /**
+ * The one place a key and its values become text: `(key, params) => string`. A
+ * catalogue syntax other than `{name}` and plural suffixes (MessageFormat 2, once a
+ * browser has it) would be another formatter behind this seam, chosen by the
+ * catalogue, with the keys unchanged.
+ */
+type Formatter = (key: string, params?: Params) => string;
+
+/**
  * A translator for a language. `overrides` (an element's `messages`) win over
  * the registered catalogues, which win over English.
+ *
+ * Every `Intl` formatter takes `locale`: the tag asked for when a catalogue speaks that
+ * language (script included, region free), else the language of the texts, so English words
+ * are not set with another language's numbers.
  */
 export function createTranslator(tag: string, overrides?: MessageOverrides): Translator {
-  const locale = intlTag(tag);
   const chain = catalogueChain(tag);
-  const speaksEnglish = fallbackChain(tag).at(-1)?.toLowerCase() === "en";
+  const parts = partsOf(tag);
+  const speaksEnglish = parts?.language === "en";
+  const lang = chain[0]?.$lang ?? "en";
+  const asked = intlTag(tag);
+  const locale = sameLanguage(asked, lang) ? asked : intlTag(lang);
+  const dir =
+    chain.map((c) => c["@dir"]).find((d) => d === "ltr" || d === "rtl") ?? directionOf(lang);
   const plural = new Intl.PluralRules(locale);
   const english_ = english as unknown as Record<string, string>;
   /** A text from the element, the catalogues, and English only for an English language. */
@@ -220,7 +296,7 @@ export function createTranslator(tag: string, overrides?: MessageOverrides): Tra
     return speaksEnglish ? english_[key] : undefined;
   };
   const lookup = (key: string) => own(key) ?? (english_[key] as string);
-  const t = ((key: MessageKey, params?: Params): string => {
+  const format: Formatter = (key, params) => {
     let text: string | undefined;
     const count = params?.["count"];
     if (typeof count === "number") {
@@ -228,7 +304,9 @@ export function createTranslator(tag: string, overrides?: MessageOverrides): Tra
       text ??= english_[`${key}_${plural.select(count) === "one" ? "one" : "other"}`];
     }
     return formatMessage(text ?? lookup(key), params, locale);
-  }) as Translator & { -readonly [K in keyof Translator]: Translator[K] };
+  };
+  const t = ((key: MessageKey, params?: Params): string =>
+    format(key, params)) as Translator & { -readonly [K in keyof Translator]: Translator[K] };
   const numbers = new Map<string, Intl.NumberFormat>();
   const number = (value: number, options?: Intl.NumberFormatOptions) => {
     const id = JSON.stringify(options ?? {});
@@ -239,7 +317,8 @@ export function createTranslator(tag: string, overrides?: MessageOverrides): Tra
   };
   Object.defineProperties(t, {
     locale: { value: locale },
-    dir: { value: directionOf(tag) },
+    lang: { value: lang },
+    dir: { value: dir },
     number: { value: number },
     list: {
       value: (items: readonly string[]) =>
@@ -262,7 +341,9 @@ export function createTranslator(tag: string, overrides?: MessageOverrides): Tra
         const total = Math.max(0, Math.round(ms / 1000));
         const m = Math.floor(total / 60);
         const s = total % 60;
-        // The language's own texts first; else the platform's formatter where it has one; else English's.
+        // The language's own texts first; else `Intl.DurationFormat` where the browser has it;
+        // else English's. The texts (`durationSeconds`, `durationMinutes`) stay until the
+        // browser floor includes `Intl.DurationFormat` (docs/plan.md D103).
         const own_ = own(m > 0 ? "durationMinutes" : "durationSeconds");
         const Format = (Intl as unknown as { DurationFormat?: DurationFormatCtor }).DurationFormat;
         if (own_ === undefined && typeof Format === "function") {
@@ -291,15 +372,18 @@ export interface CatalogueSource {
 }
 
 /**
- * Loads and registers the catalogue for a language, or the closest shorter one,
- * from a built directory. English and a language already registered are not
- * fetched. A failure leaves English: a missing catalogue is not an error.
+ * Loads and registers the catalogue for a language, or the closest one by `localeChain`,
+ * from a built directory. Plain English (built in) and a language already registered are
+ * not fetched; a regional English (`en-GB`, `en-XA`) may have a catalogue of its own, but
+ * `en` itself is never asked for. A failure leaves English: a missing catalogue is not an error.
  */
 export async function ensureLocale(tag: string, source: CatalogueSource): Promise<void> {
-  if (fallbackChain(tag).at(-1)?.toLowerCase() === "en") return;
+  const parts = partsOf(tag);
+  if (parts?.language === "en" && !parts.region) return;
+  const chain = localeChain(tag).filter((t) => t !== "en");
   const found = state().catalogues;
-  if (fallbackChain(tag).some((t) => found.has(keyOf(t)))) return;
-  for (const candidate of fallbackChain(tag)) {
+  if (chain.some((t) => found.has(keyOf(t)))) return;
+  for (const candidate of chain) {
     try {
       const catalogue = await source.messages(candidate);
       if (catalogue) {
@@ -307,7 +391,7 @@ export async function ensureLocale(tag: string, source: CatalogueSource): Promis
         return;
       }
     } catch {
-      // Not there, or not valid: the next shorter tag, then English.
+      // Not there, or not valid: the next candidate, then English.
     }
   }
 }

@@ -185,7 +185,7 @@ export function Playground(props: PlaygroundProps) {
   const runs = () => runOutputs().length > 0;
   const loading = () => ["loading", "starting"].includes(pg.state.engine);
   const toolbar = () => props.toolbar ?? (["run", "stop", "reset"] as const);
-  const { t, watch } = createMessages({
+  const { t, watch, attrs } = createMessages({
     lang: () => props.lang,
     overrides: () => props.messages,
     source: () => pg.registry,
@@ -204,6 +204,7 @@ export function Playground(props: PlaygroundProps) {
   };
   const running = () => pg.state.running.length > 0;
   let host!: HTMLDivElement;
+  let root!: HTMLDivElement;
   /**
    * The slot of a copy of an output the page wrote beside its code (D86), while the
    * package that declares the outputs is still loading: the copy keeps its place.
@@ -214,7 +215,7 @@ export function Playground(props: PlaygroundProps) {
     if (isServer) return;
     const element = (host.getRootNode() as ShadowRoot).host;
     setPendingCopy(element?.querySelector(':scope > [slot^="output-"]')?.getAttribute("slot") ?? undefined);
-    watch(host);
+    watch(root);
     void pg.attach(host, { defer: true });
     const show = () => void pg.attach(host).catch(() => {});
     // The editor loads when first seen, focused or typed into.
@@ -290,9 +291,12 @@ export function Playground(props: PlaygroundProps) {
   return (
     <MessagesContext value={t}>
     <div
+      ref={root}
       class={["pg", { "pg-bare": props.chrome === "none" }, props.class]}
       part="root"
       data-language={props.language ?? pg.language?.id}
+      lang={attrs().lang}
+      dir={attrs().dir}
     >
       <span class="pg-sr" role="status">
         {said()}

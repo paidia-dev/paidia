@@ -4,7 +4,8 @@
  * through. The language is the `lang` prop, else the page's (the node's own
  * `lang`, an ancestor's across shadow roots, `<html lang>`, watched), else
  * English. A catalogue the page registers re-renders the view; one the built
- * directory lists is fetched when the language needs it.
+ * directory lists is fetched when the language needs it. When the texts' language
+ * is not the page's, the view's root says its own `lang` and `dir` (`attrs`).
  */
 import {
   type Accessor,
@@ -23,6 +24,7 @@ import {
   type MessageOverrides,
   onLocales,
   resolveLanguage,
+  sameLanguage,
   type Translator,
   watchLanguage,
 } from "../core/i18n.ts";
@@ -32,6 +34,7 @@ export function delegate(get: Accessor<Translator>): Translator {
   const t = ((key, params) => get()(key, params)) as Translator;
   Object.defineProperties(t, {
     locale: { get: () => get().locale },
+    lang: { get: () => get().lang },
     dir: { get: () => get().dir },
     number: { value: (...args: Parameters<Translator["number"]>) => get().number(...args) },
     list: { value: (items: readonly string[]) => get().list(items) },
@@ -75,10 +78,12 @@ export interface MessagesOptions {
 export function createMessages(options: MessagesOptions = {}): {
   t: Translator;
   watch: (node: Node) => void;
+  /** `lang` and `dir` for the view's root: set only where the texts' language differs from the page's. */
+  attrs: () => { lang?: string; dir?: "ltr" | "rtl" };
 } {
   const parent = options.inherit ? useContext(MessagesContext) : null;
   if (parent && !untrack(() => options.lang?.() || options.overrides?.()))
-    return { t: parent, watch: () => {} };
+    return { t: parent, watch: () => {}, attrs: () => ({}) };
   const [detected, setDetected] = createSignal(resolveLanguage());
   const [version, setVersion] = createSignal(0);
   const language = () => options.lang?.() || detected();
@@ -96,9 +101,15 @@ export function createMessages(options: MessagesOptions = {}): {
   });
   return {
     t: delegate(translator),
+    attrs: () => {
+      const spoken = translator();
+      return sameLanguage(spoken.lang, detected()) ? {} : { lang: spoken.lang, dir: spoken.dir };
+    },
     watch(node) {
-      setDetected(resolveLanguage(node));
-      onCleanup(watchLanguage(node, setDetected));
+      // From the view's parent: the view's own root may carry the `lang` it sets itself (`attrs`).
+      const from = node.parentNode ?? node;
+      setDetected(resolveLanguage(from));
+      onCleanup(watchLanguage(from, setDetected));
     },
   };
 }

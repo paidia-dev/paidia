@@ -110,7 +110,7 @@ export function PlaygroundItems(props: PlaygroundItemsProps) {
     return pg ? linkerFor(pg, () => content().snapshot?.firstLine) : undefined;
   });
   const output = () => props.output ?? content().snapshot?.output;
-  const { t, watch } = createMessages({
+  const { t, watch, attrs } = createMessages({
     inherit: true,
     lang: () => props.lang,
     overrides: () => props.messages,
@@ -126,6 +126,8 @@ export function PlaygroundItems(props: PlaygroundItemsProps) {
       ref={root}
       class={["pg", "pg-items", { "pg-bare": props.chrome === "none" }, props.class]}
       part="root items"
+      lang={attrs().lang}
+      dir={attrs().dir}
     >
       <For each={content().items}>
         {(item) => {

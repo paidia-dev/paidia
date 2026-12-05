@@ -6,12 +6,13 @@ import {
   createTranslator,
   directionOf,
   ensureLocale,
-  fallbackChain,
+  localeChain,
   formatMessage,
   onLocales,
   registerLocale,
   registeredLocales,
   resolveLanguage,
+  sameLanguage,
 } from "./i18n.ts";
 import { german, pseudoRtl } from "./testing-locales.ts";
 
@@ -86,7 +87,7 @@ describe("the translator", () => {
     expect(t("run")).toBe("Executar");
     expect(t("reset")).toBe("Reset");
     expect(t.locale).toBe("pt-BR");
-    expect(fallbackChain("pt-BR")).toEqual(["pt-BR", "pt"]);
+    expect(t.lang).toBe("pt-BR");
   });
 
   test("matches a language tag in any case", () => {
@@ -107,10 +108,31 @@ describe("the translator", () => {
     expect(createTranslator("not a tag!!").locale).toBe("en");
   });
 
-  test("an unknown language shows English, with its own number formats", () => {
+  test("an unknown language shows English, in English's number formats", () => {
     const t = createTranslator("fr");
     expect(t("run")).toBe("Run");
-    expect(t.number(1234.5)).toBe(new Intl.NumberFormat("fr").format(1234.5));
+    expect(t.lang).toBe("en");
+    expect(t.locale).toBe("en");
+    expect(t.number(1234.5)).toBe("1,234.5");
+    expect(t.dir).toBe("ltr");
+  });
+
+  test("formats with the asked tag when a catalogue speaks the language", () => {
+    registerLocale({ $lang: "de", run: "Los" });
+    const t = createTranslator("de-CH");
+    expect(t.lang).toBe("de");
+    expect(t.locale).toBe("de-CH");
+    expect(t.number(1234.5)).toBe(new Intl.NumberFormat("de-CH").format(1234.5));
+    expect(createTranslator("en-GB").locale).toBe("en-GB");
+  });
+
+  test("the texts' direction is the catalogue's @dir, else the language's", () => {
+    registerLocale({ $lang: "xx", "@dir": "rtl", run: "x" });
+    expect(createTranslator("xx").dir).toBe("rtl");
+    registerLocale({ $lang: "he", run: "x" });
+    expect(createTranslator("he").dir).toBe("rtl");
+    registerLocale({ $lang: "de", "@dir": "ltr", run: "x" });
+    expect(createTranslator("de").dir).toBe("ltr");
   });
 
   test("lists with Intl.ListFormat", () => {
@@ -123,6 +145,7 @@ describe("the translator", () => {
     expect(t.bytes(840_000)).toBe("840 kB");
     expect(t.bytes(2_800_000)).toBe("2.8 MB");
     expect(t.bytes(12_400_000)).toBe("12 MB");
+    registerLocale(german);
     expect(createTranslator("de").bytes(2_800_000)).toBe("2,8 MB");
   });
 
@@ -138,6 +161,7 @@ describe("right to left", () => {
     expect(directionOf("he")).toBe("rtl");
     expect(directionOf("en")).toBe("ltr");
     expect(directionOf("de")).toBe("ltr");
+    registerLocale(pseudoRtl());
     expect(createTranslator("ar-XB").dir).toBe("rtl");
   });
 
@@ -200,6 +224,71 @@ describe("durations", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("localeChain", () => {
+  const rows: [string, string[]][] = [
+    ["pt-BR", ["pt-Latn-BR", "pt-Latn", "pt-BR", "pt"]],
+    ["pt", ["pt-Latn", "pt"]],
+    ["pt_br", ["pt-Latn-BR", "pt-Latn", "pt-BR", "pt"]],
+    ["zh-TW", ["zh-Hant-TW", "zh-Hant", "zh-TW", "zh"]],
+    ["zh-CN", ["zh-Hans-CN", "zh-Hans", "zh-CN", "zh"]],
+    ["zh", ["zh-Hans", "zh"]],
+    ["zh-Hant", ["zh-Hant", "zh"]],
+    ["zh-HK", ["zh-Hant-HK", "zh-Hant", "zh-HK", "zh"]],
+    ["zh-MO", ["zh-Hant-MO", "zh-Hant", "zh-MO", "zh"]],
+    ["sr-Latn", ["sr-Latn", "sr"]],
+    ["sr-Latn-RS", ["sr-Latn-RS", "sr-Latn", "sr-RS", "sr"]],
+    ["es-MX", ["es-Latn-MX", "es-Latn", "es-MX", "es-419", "es"]],
+    ["es-ES", ["es-Latn-ES", "es-Latn", "es-ES", "es"]],
+    ["pt-AO", ["pt-Latn-AO", "pt-Latn", "pt-AO", "pt-PT", "pt"]],
+    ["pt-MZ", ["pt-Latn-MZ", "pt-Latn", "pt-MZ", "pt-PT", "pt"]],
+    ["no", ["nb-Latn", "nb"]],
+    ["no-NO", ["nb-Latn-NO", "nb-Latn", "nb-NO", "nb"]],
+    ["iw", ["he-Hebr", "he"]],
+    ["en-GB", ["en-Latn-GB", "en-Latn", "en-GB", "en"]],
+    ["ar-XB", ["ar-Arab-XB", "ar-Arab", "ar-XB", "ar"]],
+  ];
+  test.each(rows)("%s", (tag, chain) => {
+    expect(localeChain(tag)).toEqual(chain);
+  });
+
+  test("is empty for what is no tag", () => {
+    expect(localeChain("not a tag!!")).toEqual([]);
+    expect(localeChain("")).toEqual([]);
+  });
+
+  test("finds a catalogue by script and by parent", () => {
+    registerLocale({ $lang: "zh-Hant", run: "執行" });
+    registerLocale({ $lang: "es-419", run: "Ejecutar" });
+    registerLocale({ $lang: "pt-PT", run: "Executar" });
+    registerLocale({ $lang: "nb", run: "Kjør" });
+    expect(createTranslator("zh-TW")("run")).toBe("執行");
+    expect(createTranslator("zh-HK")("run")).toBe("執行");
+    expect(createTranslator("zh-CN")("run")).toBe("Run");
+    expect(createTranslator("es-MX")("run")).toBe("Ejecutar");
+    expect(createTranslator("es-AR")("run")).toBe("Ejecutar");
+    expect(createTranslator("es-ES")("run")).toBe("Run");
+    expect(createTranslator("pt-AO")("run")).toBe("Executar");
+    expect(createTranslator("pt-BR")("run")).toBe("Run");
+    expect(createTranslator("no")("run")).toBe("Kjør");
+  });
+
+  test("a language with a catalogue of its own region wins over the parent", () => {
+    registerLocale({ $lang: "es-419", run: "Ejecutar" });
+    registerLocale({ $lang: "es-MX", run: "Correr" });
+    registerLocale({ $lang: "es", run: "Ejecutar (es)" });
+    expect(createTranslator("es-MX")("run")).toBe("Correr");
+    expect(createTranslator("es")("run")).toBe("Ejecutar (es)");
+  });
+
+  test("one language, whatever the region", () => {
+    expect(sameLanguage("pt-BR", "pt")).toBe(true);
+    expect(sameLanguage("zh-TW", "zh-Hant")).toBe(true);
+    expect(sameLanguage("zh-TW", "zh-CN")).toBe(false);
+    expect(sameLanguage("no", "nb")).toBe(true);
+    expect(sameLanguage("de", "en")).toBe(false);
   });
 });
 
@@ -282,20 +371,29 @@ describe("ensureLocale", () => {
       },
     };
     await ensureLocale("pt-BR", source);
-    expect(asked).toEqual(["pt-BR", "pt"]);
+    expect(asked).toEqual(["pt-Latn-BR", "pt-Latn", "pt-BR", "pt"]);
     expect(createTranslator("pt-BR")("run")).toBe("Executar");
     await ensureLocale("pt-BR", source);
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(4);
   });
 
-  test("does not fetch English, and leaves English on a failure", async () => {
+  test("does not fetch plain English, and leaves English on a failure", async () => {
     const messages = vi.fn(async () => {
       throw new Error("down");
     });
-    await ensureLocale("en-GB", { messages });
+    await ensureLocale("en", { messages });
+    await ensureLocale("EN", { messages });
     expect(messages).not.toHaveBeenCalled();
+    // A regional English may have a catalogue of its own; `en` itself is never asked for.
+    await ensureLocale("en-GB", { messages });
+    expect(messages.mock.calls.map((c) => (c as unknown[])[0])).toEqual([
+      "en-Latn-GB",
+      "en-Latn",
+      "en-GB",
+    ]);
+    messages.mockClear();
     await ensureLocale("fr", { messages });
-    expect(messages).toHaveBeenCalledTimes(1);
+    expect(messages).toHaveBeenCalledTimes(2);
     expect(createTranslator("fr")("run")).toBe("Run");
   });
 });

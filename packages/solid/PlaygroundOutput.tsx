@@ -85,7 +85,7 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
   const refreshable = () => triggers().includes("demand") && !triggers().includes("run");
   const loading = () => ["loading", "starting"].includes(pg().state.engine);
   const empty = () => snapshot().items.length === 0 && status() !== "running";
-  const { t, watch } = createMessages({
+  const { t, watch, attrs } = createMessages({
     inherit: true,
     lang: () => props.lang,
     overrides: () => props.messages,
@@ -113,6 +113,8 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
       part="output"
       data-output={props.output}
       data-status={status()}
+      lang={attrs().lang}
+      dir={attrs().dir}
       id={props.id}
       role={props.role}
       {...(props.labelledBy ? { "aria-labelledby": props.labelledBy } : {})}
