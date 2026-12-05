@@ -132,6 +132,27 @@ const harness = {
     client.notify("initialized", {});
     return engine.state;
   },
+  /**
+   * Starts the workers of `roles` only (D113), through the engine, and initializes the page's
+   * client on the first call; a later call for another role must not initialize again.
+   */
+  async activateRoles(id: string, roles: ("outputs" | "lsp")[], initialize = false) {
+    const { engine, client } = get(id);
+    await engine.activate(roles);
+    if (initialize) {
+      await client.request("initialize", {
+        processId: null,
+        rootUri: null,
+        capabilities: { experimental: { playground: { version: 1, kinds: [] } } },
+      }).result;
+      client.notify("initialized", {});
+    }
+    return engine.state;
+  },
+  /** A request through the page's client of an engine: an editor query, say. */
+  request(id: string, method: string, params: unknown) {
+    return get(id).client.request(method, params).result;
+  },
   open(id: string, uri: string, text: string) {
     get(id).client.notify("textDocument/didOpen", {
       textDocument: { uri, languageId: id, version: 1, text },

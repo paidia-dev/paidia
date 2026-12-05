@@ -58,6 +58,7 @@ const packages: Record<string, string> = {
   "escape-renderer": join(root, "tests", "packages", "escape-renderer"),
   checker: join(root, "tests", "packages", "checker"),
   links: join(root, "tests", "packages", "links"),
+  roles: join(root, "tests", "packages", "roles"),
 };
 const dirs: string[] = [];
 for (const [id, dir] of Object.entries(packages)) {
