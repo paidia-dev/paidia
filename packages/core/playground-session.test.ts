@@ -82,7 +82,6 @@ function rig(
     language: "toy",
     code: "let x = 1",
     scope,
-    lsp: "session",
     ...options,
   });
   cleanups.push(() => pg.dispose());

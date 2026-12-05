@@ -419,24 +419,6 @@
     "placeholders": [],
     "flags": "max-length:16"
   },
-  "phraseNewName": {
-    "note": "The editor's own phrase: the label of the field for a symbol's new name (rename).",
-    "max": 24,
-    "placeholders": [],
-    "flags": "max-length:24"
-  },
-  "phraseRename": {
-    "note": "The editor's own phrase: the button that renames a symbol.",
-    "max": 16,
-    "placeholders": [],
-    "flags": "max-length:16"
-  },
-  "phraseReferenceList": {
-    "note": "The editor's own phrase: the name of the list of places that use a symbol.",
-    "max": 30,
-    "placeholders": [],
-    "flags": "max-length:30"
-  },
   "sizeB": {
     "note": "A size in bytes: {n} is a number.",
     "max": 40,

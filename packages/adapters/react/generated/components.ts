@@ -194,8 +194,10 @@ export interface PlaygroundProps extends HostProps {
   live?: string;
   /** The toolbar's items, from `run stop reset examples keymap`, separated by spaces. */
   toolbar?: string;
-  /** The reader cannot edit. */
+  /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   readOnly?: boolean;
+  /** How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). */
+  editor?: string;
   /** `vim` for Vim's key bindings; otherwise the default. */
   keymap?: string;
   /** `edit` or `focus` starts the language server on the reader's first edit or focus, not only on Run. */
@@ -262,6 +264,7 @@ const playgroundSpec: Spec = {
     live: "live",
     toolbar: "toolbar",
     readOnly: "readonly",
+    editor: "editor",
     keymap: "keymap",
     start: "start",
     label: "label",

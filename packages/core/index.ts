@@ -18,11 +18,18 @@ export {
   diagnoseSandbox,
   type RemoteConfig,
 } from "../kernel/index.ts";
-export type { EditorFeature, Keymap } from "./editor.ts";
+export type {
+  EditorAdapter,
+  EditorFactory,
+  EditorFeature,
+  EditorOptions,
+  Keymap,
+} from "./editor.ts";
 export { escapeHtml, type Grammar, Highlighter, highlighterOf, type Token } from "./highlight.ts";
 export {
   createPlayground,
   type Diagnostic,
+  type EditorRung,
   type Hover,
   type InlayHint,
   type LanguageInfo,

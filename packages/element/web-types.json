@@ -76,9 +76,17 @@
             },
             {
               "name": "readonly",
-              "description": "The reader cannot edit.",
+              "description": "The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history.",
               "value": {
                 "kind": "no-value"
+              }
+            },
+            {
+              "name": "editor",
+              "description": "How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114).",
+              "value": {
+                "kind": "plain",
+                "type": "string"
               }
             },
             {
@@ -339,6 +347,11 @@
                 "name": "readOnly",
                 "description": "As the `readonly` attribute.",
                 "type": "boolean"
+              },
+              {
+                "name": "editor",
+                "description": "As the `editor` attribute.",
+                "type": "string"
               },
               {
                 "name": "storageKey",

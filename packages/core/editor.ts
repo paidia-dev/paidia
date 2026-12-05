@@ -8,10 +8,13 @@
  *   the page's tokens theme it.
  * - **Highlighting** from the package's TextMate grammar before any engine
  *   loads (`textmate`), line by line with the grammar's state carried over.
- * - **LSP** through `@codemirror/lsp-client` on the engine's connection,
- *   once activated: diagnostics, hover, completion and the rest.
- *   `@codemirror/lint` draws diagnostics with a `data:` image, which
- *   `img-src 'self'` refuses; the theme below draws a plain underline.
+ * - **The language server** is not here (D114): this is the `basic` rung, and CodeMirror
+ *   only. `setServer()` takes the extensions of `editor-lsp.ts` (the `full` rung, its own
+ *   chunk), which make the editor a client of the model's session (D85): diagnostics, hover,
+ *   completion and the rest. `@codemirror/lint` draws diagnostics with a `data:` image,
+ *   which `img-src 'self'` refuses; the theme below draws a plain underline.
+ * - **Read-only** is a compartment, reconfigured in place (`setReadOnly`): the selection,
+ *   the scroll position and the history stay.
  * - **Remote changes** (`applyRemote`, D37) are transactions marked
  *   `Transaction.remote`, outside the undo history; the selection maps
  *   through them. `onLocalChange` reports every other change.
@@ -24,7 +27,6 @@ import {
   watchLanguage,
 } from "./i18n.ts";
 import { editorPhrases } from "./editor/phrases.ts";
-import { toNodes } from "../kernel/index.ts";
 import {
   autocompletion,
   closeBrackets,
@@ -39,17 +41,6 @@ import {
   simplifySelection,
 } from "@codemirror/commands";
 import {
-  formatKeymap,
-  hoverTooltips,
-  jumpToDefinitionKeymap,
-  findReferencesKeymap,
-  LSPPlugin,
-  renameKeymap,
-  serverCompletion,
-  signatureHelp,
-} from "@codemirror/lsp-client";
-import { forEachDiagnostic, setDiagnosticsEffect } from "@codemirror/lint";
-import {
   bracketMatching,
   indentUnit,
   StreamLanguage,
@@ -63,6 +54,7 @@ import {
   EditorSelection,
   EditorState,
   type Extension,
+  Facet,
   Prec,
   StateEffect,
   StateField,
@@ -85,33 +77,11 @@ import type { Diagnostic, Position, Range } from "../protocol/index.ts";
 import { checkChanges, diffText, type TextChange } from "./changes.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { ROLES } from "./highlight.ts";
-import { hoverTextAtCursor, linkOf, sessionExtensions } from "./editor/index.ts";
-import { hintText, inlayHintsExtension, requestHints } from "./inlay-hints.ts";
-import type { LspSession } from "./lsp-session.ts";
 import { adoptStyles, sheetOf } from "./styles.ts";
 import { fallback } from "./tokens.ts";
-import { semanticTokensExtension } from "./semantic-tokens.ts";
 import { type Prefix, type PrefixLayout, prefixLayout } from "./prefix.ts";
 
 export type { Diagnostic, Position, Range };
-
-/** The language server's hover (D66): its text, as HTML made safe, and as plain text. */
-export interface HoverInfo {
-  text: string;
-  html: string;
-  /** The range it is about, when the server says. */
-  range?: Range;
-}
-
-/** An inlay hint (D66): its label as one string. */
-export interface HintInfo {
-  position: Position;
-  label: string;
-  /** 1: a type, 2: a parameter. */
-  kind?: number;
-  paddingLeft?: boolean;
-  paddingRight?: boolean;
-}
 
 /** The offset of a position, clamped to the document. */
 export function offsetOf(doc: Text, p: Position): number {
@@ -596,34 +566,63 @@ export const EDITOR_FEATURES: readonly EditorFeature[] = [
   "hover",
 ];
 
-/** The extensions that go with a language server, each unless disabled. */
-function serverFeatures(disable: ReadonlySet<EditorFeature>): Extension[] {
-  return [
-    disable.has("completion") ? [] : serverCompletion(),
-    disable.has("hover") ? [] : hoverTooltips(),
-    keymap.of([
-      ...formatKeymap,
-      ...renameKeymap,
-      ...jumpToDefinitionKeymap,
-      ...findReferencesKeymap,
-    ]),
-    disable.has("signature-help") ? [] : signatureHelp(),
-    disable.has("semantic-tokens") ? [] : semanticTokensExtension,
-    disable.has("inlay-hints") ? [] : inlayHintsExtension,
-  ];
+/**
+ * What the `full` rung adds (D114): the extensions of a language-server client, given where
+ * the reader's code starts (it moves with the prefix) and the features `disable` names.
+ */
+export type ServerExtensions = (
+  codeStart: number,
+  disable: ReadonlySet<EditorFeature>,
+) => Extension;
+
+/** Reads the hover at the cursor as text for a screen reader; the language-server extensions provide it. */
+export const hoverReader = Facet.define<
+  (view: EditorView) => Promise<string | null>,
+  ((view: EditorView) => Promise<string | null>) | undefined
+>({
+  combine: (values) => values[0],
+});
+
+/** A diagnostic as the editor keeps it: offsets in the document. */
+export interface ShownDiagnostic {
+  from: number;
+  to: number;
+  severity: "error" | "warning" | "info" | "hint";
+  message: string;
+  source?: string;
 }
 
-export interface Editor {
-  view: EditorView;
-  /** Connects or disconnects language-server support (from `LSPClient.plugin`). */
-  setLanguageServer(extension: Extension | null): void;
+/** The diagnostics the editor shows now; the language-server extensions set them (`reportDiagnostics`). */
+export const reportDiagnostics = StateEffect.define<readonly ShownDiagnostic[]>();
+
+const reported = StateField.define<readonly ShownDiagnostic[]>({
+  create: () => [],
+  update(value, tr) {
+    for (const effect of tr.effects) if (effect.is(reportDiagnostics)) return effect.value;
+    if (!tr.docChanged || value.length === 0) return value;
+    return value.map((d) => ({
+      ...d,
+      from: tr.changes.mapPos(d.from, 1),
+      to: tr.changes.mapPos(d.to, -1),
+    }));
+  },
+});
+
+/**
+ * What the model needs of an editor (D114): the interface a site's own editor implements
+ * (`attach(host, { editor })`); the built-in one is `createEditor`. An adapter that has no
+ * language server takes `setServer()` and does nothing with it.
+ */
+export interface EditorAdapter {
   /**
-   * Makes the editor a client of the model's language-server session (D85) in
-   * place of the library client, or disconnects it (`null`). The session owns
-   * the document on the server; the editor tells it the text and draws what it
+   * Makes the editor a client of a language server (the `full` rung, `editor-lsp.ts`, D85):
+   * the extensions that link it to the model's session, or `null` to disconnect it. The
+   * session owns the document on the server; the editor tells it the text and draws what it
    * answers.
    */
-  setSession(session: LspSession | null): void;
+  setServer(extensions: ServerExtensions | null): void;
+  /** Allows or refuses the reader's edits, in place: the selection, scroll and history stay. */
+  setReadOnly(readOnly: boolean): void;
   /** Switches the key bindings; Vim's load on first use. */
   setKeymap(keymap: Keymap): Promise<void>;
   /**
@@ -653,13 +652,6 @@ export interface Editor {
   mark(ranges: readonly Range[], scroll?: boolean): void;
   /** The reader's code, without the prefix. */
   text(): string;
-  /**
-   * The language server's hover at a document position (D66); null when it
-   * says nothing, or before the editor is connected to it.
-   */
-  hover(position: Position): Promise<HoverInfo | null>;
-  /** The server's inlay hints over a document range (all by default); none before it is connected. */
-  inlayHints(range?: Range): Promise<HintInfo[]>;
   /** The diagnostics the server gave last, mapped over edits since, in document positions. */
   diagnostics(): Diagnostic[];
   /** Calls `listener` each time the server gives new diagnostics; returns the unsubscribe. */
@@ -676,6 +668,14 @@ export interface Editor {
   destroy(): void;
 }
 
+/** Makes an editor in `options.host` (what `attach(host, { editor })` takes). */
+export type EditorFactory = (options: EditorOptions) => EditorAdapter;
+
+/** The built-in editor: CodeMirror, whose view a host may use. */
+export interface Editor extends EditorAdapter {
+  readonly view: EditorView;
+}
+
 /** What a screen reader hears about the editor's keys: Tab indents, and does not trap (D61). */
 function keysDescription(run: boolean, t: Translator): string {
   const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? t("modCommand") : t("modControl");
@@ -684,64 +684,30 @@ function keysDescription(run: boolean, t: Translator): string {
   );
 }
 
-type Marked = string | { language: string; value: string } | { kind: string; value: string };
-
-/** The language server's hover at a position; null when it says nothing or is not connected. */
-async function hoverAt(view: EditorView, position: Position): Promise<HoverInfo | null> {
-  const plugin = LSPPlugin.get(view);
-  if (!plugin) return null;
-  plugin.client.sync();
-  const hover = await plugin.client.request<
-    { textDocument: { uri: string }; position: Position },
-    { contents: Marked | Marked[]; range?: Range } | null
-  >("textDocument/hover", { textDocument: { uri: plugin.uri }, position });
-  if (!hover) return null;
-  const parts = Array.isArray(hover.contents) ? hover.contents : [hover.contents];
-  const html = parts
-    .map((p) =>
-      typeof p === "string"
-        ? plugin.docToHTML(p, "markdown")
-        : "kind" in p
-          ? plugin.docToHTML({
-              kind: p.kind === "markdown" ? "markdown" : "plaintext",
-              value: p.value,
-            })
-          : plugin.docToHTML(`\`\`\`${p.language}\n${p.value}\n\`\`\``, "markdown"),
-    )
-    .join("\n");
-  // Fences are markup, not words: a screen reader would say them.
-  const text = (toNodes(html).textContent ?? "").replace(/^\s*```.*$/gm, "").trim();
-  if (text === "") return null;
-  return { text, html, ...(hover.range ? { range: hover.range } : {}) };
-}
-
 /** The language server's hover at the cursor, as plain text for a screen reader. */
 async function hoverText(view: EditorView, unavailable: () => string): Promise<string> {
-  if (linkOf(view))
-    return (await hoverTextAtCursor(view).catch(() => null)) ?? "Nothing to say here.";
-  if (!LSPPlugin.get(view)) return unavailable();
-  const hover = await hoverAt(
-    view,
-    positionAt(view.state.doc, view.state.selection.main.head),
-  ).catch(() => null);
-  return hover?.text ?? "Nothing to say here.";
+  const read = view.state.facet(hoverReader);
+  if (!read) return unavailable();
+  return (await read(view).catch(() => null)) ?? "Nothing to say here.";
 }
 
 const SEVERITY = { error: 1, warning: 2, info: 3, hint: 4 } as const;
 
 /** The diagnostics the editor shows, as LSP gives them, in document positions. */
 function diagnosticsIn(state: EditorState): Diagnostic[] {
-  const out: Diagnostic[] = [];
-  forEachDiagnostic(state, (d, from, to) => {
-    out.push({
-      range: { start: positionAt(state.doc, from), end: positionAt(state.doc, to) },
-      severity: SEVERITY[d.severity],
-      message: d.message,
-      ...(d.source ? { source: d.source } : {}),
-    });
-  });
-  return out;
+  return state.field(reported).map((d) => ({
+    range: { start: positionAt(state.doc, d.from), end: positionAt(state.doc, d.to) },
+    severity: SEVERITY[d.severity],
+    message: d.message,
+    ...(d.source ? { source: d.source } : {}),
+  }));
 }
+
+/** Read-only, as CodeMirror and as a screen reader know it. */
+const accessExtension = (readOnly: boolean): Extension =>
+  readOnly
+    ? [EditorState.readOnly.of(true), EditorView.contentAttributes.of({ "aria-readonly": "true" })]
+    : [];
 
 export function createEditor(options: EditorOptions): Editor {
   const root = options.host.shadowRoot ?? options.host.attachShadow({ mode: "open" });
@@ -768,6 +734,7 @@ export function createEditor(options: EditorOptions): Editor {
   root.append(description, said, parent);
 
   const lsp = new Compartment();
+  const access = new Compartment();
   // What a language switch changes: CodeMirror's phrases and the field's name.
   const phrases = new Compartment();
   const field = new Compartment();
@@ -782,7 +749,7 @@ export function createEditor(options: EditorOptions): Editor {
   const diagnosticListeners = new Set<(diagnostics: Diagnostic[]) => void>();
   let layout = prefixLayout(options.prefix);
   let start = layout.end;
-  let session: LspSession | undefined;
+  let server: ServerExtensions | undefined;
   const code = (doc: Text) => doc.sliceString(start);
   const view = new EditorView({
     parent,
@@ -803,7 +770,8 @@ export function createEditor(options: EditorOptions): Editor {
           ? EditorState.languageData.of(() => [{ wordChars: options.wordChars }])
           : [],
         textmate(options.highlighter, options.language),
-        EditorState.readOnly.of(options.readOnly ?? false),
+        reported,
+        access.of(accessExtension(options.readOnly ?? false)),
         EditorView.editorAttributes.of({ part: "editor-view" }),
         phrases.of(EditorState.phrases.of(editorPhrases(t))),
         field.of(fieldAttributes()),
@@ -850,7 +818,7 @@ export function createEditor(options: EditorOptions): Editor {
         EditorView.updateListener.of((u) => {
           if (
             diagnosticListeners.size > 0 &&
-            u.transactions.some((tr) => tr.effects.some((e) => e.is(setDiagnosticsEffect)))
+            u.transactions.some((tr) => tr.effects.some((e) => e.is(reportDiagnostics)))
           ) {
             const now = diagnosticsIn(u.state);
             for (const listener of diagnosticListeners) listener(now);
@@ -955,16 +923,18 @@ export function createEditor(options: EditorOptions): Editor {
 
   return {
     view,
-    setLanguageServer: (extension) =>
+    setServer: (next) => {
+      server = next ?? undefined;
       view.dispatch({
-        effects: lsp.reconfigure(extension ? [extension, serverFeatures(disabled)] : []),
-      }),
-    setSession: (next) => {
-      session = next ?? undefined;
-      view.dispatch({
-        effects: lsp.reconfigure(session ? sessionExtensions(session, start, disabled) : []),
+        effects: [
+          lsp.reconfigure(server ? server(start, disabled) : []),
+          // Without a server there are no diagnostics to show.
+          ...(server ? [] : [reportDiagnostics.of([])]),
+        ],
       });
     },
+    setReadOnly: (readOnly) =>
+      view.dispatch({ effects: access.reconfigure(accessExtension(readOnly)) }),
     setPrefix: (prefix) => {
       const next = prefixLayout(prefix);
       if (next.text === layout.text) return;
@@ -982,7 +952,7 @@ export function createEditor(options: EditorOptions): Editor {
         selection: view.state.selection.map(ChangeSet.of(change, doc.length), 1),
         effects: [
           setLayout.of(next),
-          ...(session ? [lsp.reconfigure(sessionExtensions(session, start, disabled))] : []),
+          ...(server ? [lsp.reconfigure(server(start, disabled))] : []),
         ],
         annotations: [
           prefixChange.of(true),
@@ -1037,19 +1007,6 @@ export function createEditor(options: EditorOptions): Editor {
     link: (ranges, scroll = false) => setMarks(linked.set, ranges, scroll),
     mark: (ranges, scroll = false) => setMarks(marked.set, ranges, scroll),
     text: () => code(view.state.doc),
-    hover: (position) => hoverAt(view, position),
-    inlayHints: async (range) => {
-      const plugin = LSPPlugin.get(view);
-      if (!plugin) return [];
-      const { hints } = await requestHints(plugin, range);
-      return hints.map((h) => ({
-        position: h.position,
-        label: hintText({ ...h, paddingLeft: false, paddingRight: false }),
-        ...(h.kind === undefined ? {} : { kind: h.kind }),
-        ...(h.paddingLeft ? { paddingLeft: true } : {}),
-        ...(h.paddingRight ? { paddingRight: true } : {}),
-      }));
-    },
     diagnostics: () => diagnosticsIn(view.state),
     onDiagnostics: (listener) => {
       diagnosticListeners.add(listener);

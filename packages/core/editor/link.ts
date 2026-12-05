@@ -7,9 +7,10 @@
  * hints are for a past version) in the document as it is now.
  */
 import { type Diagnostic, setDiagnostics } from "@codemirror/lint";
-import { ChangeSet, Facet, type Text } from "@codemirror/state";
+import { ChangeSet, Facet, type StateEffect, type Text } from "@codemirror/state";
 import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { Position } from "../../protocol/index.ts";
+import { reportDiagnostics } from "../editor.ts";
 import type { LspSession } from "../lsp-session.ts";
 import type { DiagnosticAnswer } from "../queries/shape.ts";
 
@@ -125,7 +126,10 @@ export class SessionLink {
         ? []
         : [lintDiagnostic(d, from, Math.min(Math.max(to, from), length))];
     });
-    this.view.dispatch(setDiagnostics(this.view.state, shown));
+    // The lint state draws them; the editor's own field reports them (`Editor.diagnostics`).
+    const spec = setDiagnostics(this.view.state, shown);
+    const effects = [spec.effects ?? []].flat() as StateEffect<unknown>[];
+    this.view.dispatch({ ...spec, effects: [...effects, reportDiagnostics.of(shown)] });
   }
 }
 

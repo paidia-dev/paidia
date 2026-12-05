@@ -8,20 +8,13 @@ import { Timeout } from "../kernel/rpc.ts";
 import type { Program, Storage } from "./storage.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 
-// The kernel's connection and admission run for real, over each rig's registry (by scope), and
-// the editor library's client is a stand-in that records its options.
+// The kernel's connection and admission run for real, over each rig's registry (by scope); the
+// engine's channel answers the session's `initialize` and nothing else.
 const fakes = vi.hoisted(() => ({
   registries: new Map<string, unknown>(),
-  clients: [] as unknown[],
 }));
 vi.mock("../kernel/registry.ts", () => ({
   registry: (_base: unknown, scope: string) => fakes.registries.get(scope),
-}));
-vi.mock("./lsp.ts", () => ({
-  languageClient: (_transport: unknown, options: unknown) => {
-    fakes.clients.push(options);
-    return { plugin: () => [], sync() {}, initializing: Promise.resolve() };
-  },
 }));
 
 afterEach(() => vi.useRealTimers());
@@ -54,10 +47,23 @@ class FakeEngine {
       items: [{ kind: "text/plain", data: `${p.output}:${p.trigger}` }],
     });
   activateError: Error | undefined;
+  readonly #handlers = new Set<(text: string) => void>();
   readonly channel = {
-    send: (text: string) => this.sent.push(text),
-    subscribe: () => {},
-    unsubscribe: () => {},
+    send: (text: string) => {
+      this.sent.push(text);
+      const message = JSON.parse(text) as { id?: number; method?: string };
+      if (message.method === "initialize" && message.id !== undefined)
+        queueMicrotask(() => {
+          const answer = JSON.stringify({
+            jsonrpc: "2.0",
+            id: message.id,
+            result: { capabilities: {} },
+          });
+          for (const handler of [...this.#handlers]) handler(answer);
+        });
+    },
+    subscribe: (handler: (text: string) => void) => this.#handlers.add(handler),
+    unsubscribe: (handler: (text: string) => void) => this.#handlers.delete(handler),
   };
   onState(h: (s: EngineState) => void) {
     this.listeners.add(h);
@@ -130,8 +136,6 @@ function manifest(extra: Partial<Manifest> = {}): Manifest {
 interface Rig {
   pg: Playground;
   engine: FakeEngine;
-  /** The options each library client made since the rig got. */
-  readonly clients: unknown[];
   /** How many times the playground told the language the reader agreed to a remote (D93). */
   allowed(): number;
 }
@@ -140,7 +144,6 @@ let rigs = 0;
 
 function rig(options: Partial<PlaygroundOptions> = {}, m: Manifest = manifest()): Rig {
   const engine = new FakeEngine();
-  const from = fakes.clients.length;
   let allowed = 0;
   const language = fakeLanguage({
     manifest: m,
@@ -167,9 +170,6 @@ function rig(options: Partial<PlaygroundOptions> = {}, m: Manifest = manifest())
   return {
     pg,
     engine,
-    get clients() {
-      return fakes.clients.slice(from);
-    },
     allowed: () => allowed,
   };
 }
@@ -303,17 +303,22 @@ describe("the model: running", () => {
     expect(pg.outputs[0]).toMatchObject({ takes: ["stdin", "argv"] });
   });
 
-  it("gives the starting client the page's locale, and the worker's features (D81, D84)", async () => {
+  it("gives the session the page's locale, and exposes the worker's features (D81, D84)", async () => {
+    const initializes = (engine: FakeEngine) =>
+      engine.sent
+        .map((text) => JSON.parse(text) as { method?: string; params?: { locale?: string } })
+        .filter((m) => m.method === "initialize");
     const german = rig({ locale: "de" });
     const { pg, engine } = german;
     expect(pg.workerFeatures).toEqual([]);
     await pg.run("run");
-    expect(german.clients).toEqual([{ locale: "de" }]);
+    expect(initializes(engine)).toHaveLength(1);
+    expect(initializes(engine)[0]?.params?.locale).toBe("de");
     engine.negotiated = { host: [], worker: ["steps"] };
     expect(pg.workerFeatures).toEqual(["steps"]);
     const none = rig();
     await none.pg.run("run");
-    expect(none.clients).toEqual([{}]);
+    expect(initializes(none.engine)[0]?.params).not.toHaveProperty("locale");
   });
 
   it("keeps the whole run to its ceiling, and says which step", async () => {
@@ -408,18 +413,82 @@ describe("the model: running", () => {
     const { pg, engine } = rig({ setup: "S" });
     await pg.activate();
     await settle();
-    const opened = engine.sent.map((s) => JSON.parse(s) as { method: string; params: never });
+    const sent = () => engine.sent.map((s) => JSON.parse(s) as { method: string; params: never });
+    const opened = sent().filter((m) => m.method === "textDocument/didOpen");
     expect(opened[0]).toMatchObject({
       method: "textDocument/didOpen",
       params: { textDocument: { text: "S\nlet x = 1" } },
     });
     pg.code = "let y = 2";
     await pg.run("run");
-    const last = JSON.parse(engine.sent.at(-1) as string) as { method: string; params: never };
+    const last = sent().at(-1);
     expect(last).toMatchObject({
       method: "textDocument/didChange",
       params: { contentChanges: [{ text: "S\nlet y = 2" }] },
     });
+  });
+});
+
+describe("the model: the editor ladder (D114)", () => {
+  const sent = (engine: FakeEngine) =>
+    engine.sent.map(
+      (text) => JSON.parse(text) as { method?: string; params?: Record<string, unknown> },
+    );
+
+  it("runs below `full` with the host's initialize and the document, and no session", async () => {
+    for (const editor of ["basic", "none"] as const) {
+      const { pg, engine } = rig({ editor });
+      const result = await pg.run("run");
+      expect(result.outputs["run"]?.status).toBe("ok");
+      const messages = sent(engine);
+      const initialize = messages.filter((m) => m.method === "initialize");
+      expect(initialize).toHaveLength(1);
+      // The host's own words only: no feature of the session is asked for.
+      expect(initialize[0]?.params?.["capabilities"]).not.toHaveProperty("textDocument");
+      expect(messages.filter((m) => m.method === "textDocument/didOpen")).toHaveLength(1);
+      expect(pg.state.server).toBe("none");
+      expect(pg.capabilities.hover).toBe(false);
+      expect(await pg.hover(0)).toBeNull();
+      pg.code = "let y = 2";
+      await pg.run("run");
+      expect(sent(engine).at(-1)).toMatchObject({
+        method: "textDocument/didChange",
+        params: { contentChanges: [{ text: "let y = 2" }] },
+      });
+      // One initialize for the engine, however many runs.
+      expect(sent(engine).filter((m) => m.method === "initialize")).toHaveLength(1);
+    }
+  });
+
+  it("implies read-only with no editor, and refuses format and rename there", async () => {
+    const { pg } = rig({ editor: "none" });
+    await pg.ready;
+    expect(await pg.format()).toBe(false);
+    expect(await pg.rename(0, "x")).toBe(0);
+    expect(
+      await pg.applyCodeAction({
+        title: "t",
+        kind: "quickfix",
+        code: pg.code,
+        changes: [],
+      } as never),
+    ).toBe(false);
+  });
+
+  it("lowers the rung live: the session closes, the document goes on as the page's own", async () => {
+    const { pg, engine } = rig();
+    await pg.run("run");
+    expect(pg.state.server).toBe("ready");
+    pg.update({ editor: "basic" });
+    expect(pg.state.server).toBe("none");
+    expect(sent(engine).filter((m) => m.method === "textDocument/didClose")).toHaveLength(1);
+    pg.code = "let z = 3";
+    await pg.run("run");
+    expect(sent(engine).at(-1)?.method).toBe("textDocument/didOpen");
+    // And back up: the session opens the document again.
+    pg.update({ editor: "full" });
+    await pg.run("run");
+    expect(pg.state.server).toBe("ready");
   });
 });
 

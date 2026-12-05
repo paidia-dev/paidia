@@ -1,7 +1,6 @@
 /**
  * The session's completion in the editor (docs/plan.md D85): a completion
- * source that asks the model's `LspSession`, as `@codemirror/lsp-client`'s
- * `serverCompletion` asks its client.
+ * source that asks the model's `LspSession`.
  */
 import type {
   Completion,

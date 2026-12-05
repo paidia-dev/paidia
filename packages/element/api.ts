@@ -106,7 +106,16 @@ export const API: ElementApi[] = [
         "string",
         "The toolbar's items, from `run stop reset examples keymap`, separated by spaces.",
       ),
-      m("readonly", "boolean", "The reader cannot edit."),
+      m(
+        "readonly",
+        "boolean",
+        "The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history.",
+      ),
+      m(
+        "editor",
+        "string",
+        "How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114).",
+      ),
       m("keymap", "string", "`vim` for Vim's key bindings; otherwise the default."),
       m(
         "start",
@@ -193,6 +202,7 @@ export const API: ElementApi[] = [
       m("share", "string", "As the `share` attribute."),
       m("precompute", "boolean", "As the `precompute` attribute."),
       m("readOnly", "boolean", "As the `readonly` attribute."),
+      m("editor", "string", "As the `editor` attribute."),
       m("storageKey", "string", "As the `storage-key` attribute."),
       m("runTimeout", "number", "As the `run-timeout` attribute."),
       m("unstyled", "boolean", "As the `unstyled` attribute."),

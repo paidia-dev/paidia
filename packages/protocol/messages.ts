@@ -164,12 +164,6 @@ export interface Messages {
   phraseSelectionDeleted: string;
   /** The editor's own phrase: the label of a button that closes a panel or a dialog. @max 16 */
   phraseClose: string;
-  /** The editor's own phrase: the label of the field for a symbol's new name (rename). @max 24 */
-  phraseNewName: string;
-  /** The editor's own phrase: the button that renames a symbol. @max 16 */
-  phraseRename: string;
-  /** The editor's own phrase: the name of the list of places that use a symbol. @max 30 */
-  phraseReferenceList: string;
 
   // ---- Numbers
   /** A size in bytes: {n} is a number. */
@@ -284,9 +278,6 @@ export const english: Messages = {
   phraseCompletions: "Completions",
   phraseSelectionDeleted: "Selection deleted",
   phraseClose: "close",
-  phraseNewName: "New name",
-  phraseRename: "rename",
-  phraseReferenceList: "Reference list",
 
   sizeB: "{n} B",
   sizeKB: "{n} kB",

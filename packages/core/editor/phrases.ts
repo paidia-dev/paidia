@@ -11,9 +11,6 @@ export const EDITOR_PHRASES = {
   Completions: "phraseCompletions",
   "Selection deleted": "phraseSelectionDeleted",
   close: "phraseClose",
-  "New name": "phraseNewName",
-  rename: "phraseRename",
-  "Reference list": "phraseReferenceList",
 } as const satisfies Record<string, MessageKey>;
 
 /** The value of `EditorState.phrases`: each phrase as the translator says it. */
