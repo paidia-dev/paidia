@@ -99,6 +99,7 @@ core/editor/phrases.js
 core/editor/signature.js
 core/editor/tokens.js
 core/encoding.js
+core/escape.js
 core/flush.js
 core/graph.js
 core/highlight.js

@@ -84,6 +84,7 @@
     "@replit/codemirror-vim": "6.4.0",
     "@shikijs/core": "4.6.0",
     "@shikijs/engine-javascript": "4.6.0",
+    "@shikijs/primitive": "4.6.0",
     "@solidjs/web": "2.0.4",
     "marked": "15.0.12",
     "solid-js": "2.0.4"
