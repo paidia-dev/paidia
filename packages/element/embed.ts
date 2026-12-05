@@ -15,15 +15,18 @@
  * same way. No language is named here: a language's own embed supplies the table
  * of its languages.
  *
- * It reads its own `data-*`:
+ * It reads its own `data-*`, only when exactly one script in the document has its
+ * `src` and that script is in `document.head` (content placed in the page cannot put
+ * one there; a second tag, or one in the body, configures nothing and says why):
  *
  * - `sources`: directories of built language packages (each has an `index.json`), each
  *   optionally followed by the Subresource Integrity value of that `index.json`; several
- *   are merged, and a language two have is the first one's;
+ *   are merged, and a language two have is the first one's. Resolved against the page's
+ *   own address, never `document.baseURI`, which a `<base>` element moves;
  * - `upgrade`: a selector; matching `<pre><code class="language-x">` blocks become
  *   playgrounds (`upgrade()`, docs/plan.md D80);
- * - `frames`: `inline`, `auto` (the default) or the URL of a directory of frame
- *   documents (`configure({ frames })`);
+ * - `frames`: `inline` or `auto` (the default). A URL of frame documents is the site
+ *   script's own `configure({ frames })`, never an attribute;
  * - `lang`: language tags (space-separated) whose message catalogue to load;
  * - `theme`: a theme preset's name, linked as a stylesheet with its hash.
  */
@@ -33,35 +36,94 @@ import { defineWith } from "./loader.ts";
 /** Written in by the build (`embed-build.ts`). */
 declare const __PG_TABLE__: ChunkTable;
 
-const here = import.meta.url;
-const tag = [...document.querySelectorAll<HTMLScriptElement>("script[type=module]")].find(
-  (s) => s.src === here,
-);
-const data = (name: string): string | null => tag?.getAttribute(`data-${name}`) ?? null;
-
-const loaded = await defineWith(new URL("element/", here), __PG_TABLE__);
-
-// `data-sources`: `<url> [<SRI>]`, repeated: a directory of packages and the hash of its
-// `index.json`; the first is the page's base, a name two have is the first one's.
-const sources: { base: string; integrity?: string }[] = [];
-for (const token of (data("sources") ?? "").trim().split(/\s+/).filter(Boolean)) {
-  const last = sources[sources.length - 1];
-  if (/^sha(256|384|512)-/.test(token) && last && last.integrity === undefined)
-    last.integrity = token;
-  else sources.push({ base: new URL(token, document.baseURI).href });
+/** What the embed's own tag says. */
+export interface EmbedSettings {
+  sources: { base: string; integrity?: string }[];
+  frames?: "inline" | "auto";
+  upgrade: string | null;
+  lang: string[];
+  theme?: string;
 }
-loaded.configure({
-  ...(sources[0] ? { base: sources[0].base, sources } : {}),
-  ...(data("frames")?.trim() ? { frames: data("frames")?.trim() as string } : {}),
-});
-for (const language of (data("lang") ?? "").split(/\s+/).filter(Boolean))
-  await loaded.language(language);
-const theme = data("theme")?.trim();
-if (theme) await loaded.theme(theme);
 
-const selector = data("upgrade");
-if (selector !== null) {
-  // The upgrader is part of `index.js`; its chunk is checked like the others.
-  const index = await loaded.entry<{ upgrade(selector?: string): Promise<unknown> }>("index.js");
-  await index.upgrade(selector.trim() || undefined);
+/** The part of a document `embedSettings` reads. */
+interface Page {
+  head: unknown;
+  querySelectorAll(selector: "script"): Iterable<{
+    src: string;
+    parentElement: unknown;
+    getAttribute(name: string): string | null;
+  }>;
+}
+
+/**
+ * The settings of the one tag whose `src` is `here`, in the head; or why there are none.
+ * Sources resolve against `href`, the page's own address. `problems` are what the tag got
+ * wrong and was left out.
+ */
+export function embedSettings(
+  page: Page,
+  here: string,
+  href: string,
+): { settings: EmbedSettings; problems: string[] } | { refused: string } {
+  const tags = [...page.querySelectorAll("script")].filter((s) => s.src === here);
+  if (tags.length !== 1)
+    return {
+      refused: `${tags.length} scripts load ${here}; its data-* are read from exactly one, in <head>`,
+    };
+  const [tag] = tags as [(typeof tags)[number]];
+  if (tag.parentElement !== page.head)
+    return {
+      refused: `the script that loads ${here} is not in <head>, so its data-* are not read`,
+    };
+  const data = (name: string): string | null => tag.getAttribute(`data-${name}`);
+  const problems: string[] = [];
+  // `<url> [<SRI>]`, repeated: a directory of packages and the hash of its `index.json`.
+  const sources: EmbedSettings["sources"] = [];
+  for (const token of (data("sources") ?? "").trim().split(/\s+/).filter(Boolean)) {
+    const last = sources[sources.length - 1];
+    if (/^sha(256|384|512)-/.test(token) && last && last.integrity === undefined)
+      last.integrity = token;
+    else sources.push({ base: new URL(token, href).href });
+  }
+  const frames = data("frames")?.trim();
+  const theme = data("theme")?.trim();
+  if (frames && frames !== "inline" && frames !== "auto")
+    problems.push(
+      `data-frames is "inline" or "auto"; frame documents at a URL come only from configure({ frames }) in the site's own script`,
+    );
+  return {
+    settings: {
+      sources,
+      ...(frames === "inline" || frames === "auto" ? { frames } : {}),
+      upgrade: data("upgrade"),
+      lang: (data("lang") ?? "").split(/\s+/).filter(Boolean),
+      ...(theme ? { theme } : {}),
+    },
+    problems,
+  };
+}
+
+// On a page (a test imports the function alone).
+if (typeof document !== "undefined") {
+  const here = import.meta.url;
+  const read = embedSettings(document, here, location.href);
+  const loaded = await defineWith(new URL("element/", here), __PG_TABLE__);
+  if ("refused" in read) console.error(`embed.js: ${read.refused}; nothing is configured`);
+  else {
+    const { sources, frames, upgrade, lang, theme } = read.settings;
+    for (const problem of read.problems) console.error(`embed.js: ${problem}`);
+    loaded.configure({
+      ...(sources[0] ? { base: sources[0].base, sources } : {}),
+      ...(frames ? { frames } : {}),
+    });
+    for (const language of lang) await loaded.language(language);
+    if (theme) await loaded.theme(theme);
+    if (upgrade !== null) {
+      // The upgrader is part of `index.js`; its chunk is checked like the others.
+      const index = await loaded.entry<{ upgrade(selector?: string): Promise<unknown> }>(
+        "index.js",
+      );
+      await index.upgrade(upgrade.trim() || undefined);
+    }
+  }
 }

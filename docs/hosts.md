@@ -49,12 +49,12 @@ that each carries exactly the recorded list and no `*`. If a CDN serves them, pa
 
 **The sandbox frame.** No CDN can be relied on to serve a frame document: jsDelivr serves `.html`
 as `text/plain`, and a CDN may add a policy that forbids scripts. So `configure({ frames })`
-(`data-frames` on the script) chooses:
+chooses (`data-frames` on the embed's script takes `inline` or `auto` only):
 
 | `frames` | The frame document | Works when |
 |---|---|---|
 | `"inline"` | `srcdoc` of `<iframe sandbox="allow-scripts">`, its text fetched from the CDN with its hash | the page's policy does not restrict scripts or `default-src`: an inline frame inherits it |
-| a URL | `<url><policy>/<hash>.html`: a copy that the site serves (`paidia frames <dir>`) or a frame host serves as `text/html` | always; the page's policy adds `frame-src 'self'` (or the host) |
+| a URL | `<url><policy>/<hash>.html`: a copy that the site serves (`paidia frames <dir>`) or a frame host serves as `text/html`; set by the site's own script, never an attribute (with no build: `defineFrom()`, then `configure({ frames })`) | always; the page's policy adds `frame-src 'self'` (or the host) |
 | `"auto"` (default) | the URL form when the elements' own directory is on the page's own origin, else inline; with no pinned text, the error `frame-blocked` | |
 
 The frame documents are always the elements' own: those of the default base (the built directory
@@ -63,6 +63,12 @@ or the text `embed.js` and `defineFrom()` pin. A language package's `index.json`
 them, so a package from a third party, or from a `base` attribute, runs in your frames. A page
 never opens a frame document from another origin by URL unless `frames` names that host: it
 cannot check it, since a fetch and the frame's own request are two requests.
+
+**The embed's own tag.** `embed.js` reads its `data-*` only when exactly one script in the
+document loads it and that script is in `<head>`. A second tag with its `src`, or its tag in
+`<body>`, configures nothing and logs why: content placed in a page (Markdown, a comment) can add
+a tag to the body, never to the head. `data-sources` resolve against the page's address, never a
+`<base>` element's.
 
 A frame is never assumed to work inline: it must say `hello` within two seconds, else it is
 removed and the error `frame-policy` names the two fixes and prints this command. `about:srcdoc`

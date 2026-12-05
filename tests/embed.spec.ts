@@ -10,7 +10,9 @@
  * - the escape tests (origin, cookies, storage, network, `parent`, `top`) for each frame
  *   form, served and inline;
  * - `about:srcdoc` is not blocked by `frame-src`; a strict page policy turns the inline
- *   frame into the error `frame-policy`; a served frame document opened by itself does nothing.
+ *   frame into the error `frame-policy`; a served frame document opened by itself does nothing;
+ * - `embed.js` reads only its one tag in `<head>`: a second tag, a tag in the body, a `<base>`
+ *   and a `data-frames` URL move nothing (an attacker's host, `evil.example`, gets no request).
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -38,8 +40,9 @@ const tampered = new Map<string, string>();
 const PAYLOAD = "\n;globalThis.__pwned = true;\n";
 let cdn: Server;
 let CDN = "";
-/** Origin A: pages, and a copy of the frame documents as `text/html`. */
+/** Origin A: pages, their scripts, and a copy of the frame documents as `text/html`. */
 const pages = new Map<string, { html: string; csp?: string }>();
+const scripts = new Map<string, string>();
 let site: Server;
 let SITE = "";
 let pageHits: string[] = [];
@@ -89,6 +92,28 @@ test.beforeAll(async () => {
       }
       return;
     }
+    // The CDN's files, as the site's own (a directory a relative `data-sources` names).
+    if (url.pathname.startsWith("/cdn/")) {
+      const file = normalize(join(root, url.pathname.slice("/cdn/".length)));
+      try {
+        if (!file.startsWith(root)) throw new Error("outside");
+        const body = readFileSync(file);
+        const type = extname(file) === ".html" ? "text/html" : TYPES[extname(file)];
+        res.writeHead(200, { "content-type": type ?? "application/octet-stream" }).end(body);
+      } catch {
+        res.writeHead(404).end();
+      }
+      return;
+    }
+    // A copy of the loader, as a site that copies it serves it; and the site's own scripts.
+    const script =
+      url.pathname === "/loader.js"
+        ? readFileSync(join(root, "paidia", "cdn", "element", "loader.js"), "utf8")
+        : scripts.get(url.pathname);
+    if (script !== undefined) {
+      res.writeHead(200, { "content-type": "text/javascript" }).end(script);
+      return;
+    }
     const page = pages.get(url.pathname);
     if (!page) {
       res.writeHead(404).end();
@@ -112,6 +137,24 @@ test.beforeEach(() => {
   tampered.clear();
   pageHits = [];
 });
+
+/** An attacker's host: every request to it is recorded and refused. */
+const EVIL = "https://evil.example";
+async function attacker(page: Page): Promise<string[]> {
+  const hits: string[] = [];
+  await page.route(`${EVIL}/**`, (route) => {
+    hits.push(route.request().url());
+    return route.abort();
+  });
+  return hits;
+}
+
+/** What the page logs. */
+function logged(page: Page): string[] {
+  const messages: string[] = [];
+  page.on("console", (m) => messages.push(m.text()));
+  return messages;
+}
 
 const read = (path: string) => readFileSync(join(dir ?? "", "cdn-root", path));
 const embedIntegrity = () => sri(read("paidia/cdn/embed.js"));
@@ -145,6 +188,48 @@ function register(name: string, options: PageOptions): string {
 }
 
 const pwned = (page: Page) => page.evaluate(() => (globalThis as { __pwned?: boolean }).__pwned);
+
+/** `embed.js`'s tag, pinned by its hash, with `attributes`. */
+const embedTag = (attributes: string) =>
+  `<script type="module" crossorigin="anonymous" integrity="${embedIntegrity()}" src="${CDN}/paidia/cdn/embed.js" ${attributes}></script>`;
+
+/** A page of `head` and `body`, an echo playground last. */
+function pageOf(name: string, head: string, body: string, csp?: string): string {
+  const html = [
+    "<!doctype html>",
+    `<html lang="en"><head><meta charset="utf-8"><title>embed</title>${head}</head>`,
+    `<body>${body}<main><paidia-playground id="p" language="echo">echo "hi"</paidia-playground></main></body></html>`,
+  ].join("\n");
+  pages.set(`/${name}`, { html, ...(csp ? { csp } : {}) });
+  return `${SITE}/${name}`;
+}
+
+/**
+ * A page whose own script loads the elements with a copy of the loader (`defineFrom`) and
+ * configures the language's directory and the served copies of the frame documents: what a
+ * site does where `embed.js`'s attributes do not reach.
+ */
+function siteScript(name: string, language: string, csp?: string): string {
+  const chunks = sri(read("paidia/cdn/element/chunks.json"));
+  scripts.set(
+    `/${name}.js`,
+    [
+      'import { defineFrom } from "/loader.js";',
+      `const { configure } = await defineFrom("${CDN}/paidia/cdn/element/", { integrity: "${chunks}" });`,
+      `configure({ base: "${CDN}/${language}/cdn/", integrity: "${indexIntegrity(language)}", frames: "/frames/" });`,
+    ].join("\n"),
+  );
+  const html = [
+    "<!doctype html>",
+    '<html lang="en"><head><meta charset="utf-8"><title>embed</title>',
+    `<script type="module" src="/${name}.js"></script>`,
+    "</head><body><main>",
+    `<paidia-playground id="p" language="${language}">${language === "echo" ? 'echo "hi"' : "go"}</paidia-playground>`,
+    "</main></body></html>",
+  ].join("\n");
+  pages.set(`/${name}`, { html, ...(csp ? { csp } : {}) });
+  return `${SITE}/${name}`;
+}
 
 test("the page loads the elements, a language and an inline frame from the CDN, every file checked", async ({
   page,
@@ -255,12 +340,14 @@ test("a strict page policy turns the inline frame into the error frame-policy", 
   await expect(page.locator("iframe")).toHaveCount(0);
 });
 
-test("copied frame documents and frame-src 'self' fix it", async ({ page }) => {
-  const url = register("strict-fixed", {
-    language: "echo",
-    attributes: 'data-frames="/frames/"',
-    csp: `default-src 'self'; script-src 'self' ${CDN}; connect-src ${CDN}; style-src 'self'; frame-src 'self'`,
-  });
+test("copied frame documents and frame-src 'self' fix it, set by the site's own script", async ({
+  page,
+}) => {
+  const url = siteScript(
+    "strict-fixed",
+    "echo",
+    `default-src 'self'; script-src 'self' ${CDN}; connect-src ${CDN}; style-src 'self'; frame-src 'self'`,
+  );
   await page.goto(url);
   await page.locator("#p .pg-run").click();
   await expect(page.locator("#p .pg-output")).toContainText('hello, echo "hi"');
@@ -297,11 +384,14 @@ for (const form of ["inline", "served"] as const) {
     context,
   }) => {
     await context.addCookies([{ name: "secret", value: "1", url: SITE }]);
-    const url = register(`escape-${form}`, {
-      language: "escape",
-      code: "go",
-      attributes: form === "served" ? 'data-frames="/frames/"' : 'data-frames="inline"',
-    });
+    const url =
+      form === "served"
+        ? siteScript("escape-served", "escape")
+        : register("escape-inline", {
+            language: "escape",
+            code: "go",
+            attributes: 'data-frames="inline"',
+          });
     await page.goto(url);
     await page.evaluate(() => {
       localStorage.setItem("secret", "1");
@@ -385,3 +475,76 @@ test("the embed never opens a remote: not from an attribute, a script's data-*, 
   expect(opened).toEqual([]);
   expect(await page.evaluate(() => (globalThis as { __sockets?: string[] }).__sockets)).toEqual([]);
 });
+
+test("a second tag with embed.js's src configures nothing, wherever it is", async ({ page }) => {
+  const messages = logged(page);
+  const hits = await attacker(page);
+  const planted = `<script type="module" src="${CDN}/paidia/cdn/embed.js" data-sources="${EVIL}/p/" data-frames="${EVIL}/f/"></script>`;
+  await page.goto(
+    pageOf(
+      "second-tag",
+      embedTag(`data-sources="${CDN}/echo/cdn/ ${indexIntegrity("echo")}"`),
+      planted,
+    ),
+  );
+  await expect
+    .poll(() => messages.some((m) => /embed\.js: 2 scripts load .*nothing is configured/.test(m)))
+    .toBe(true);
+  await page.waitForTimeout(500);
+  expect(hits).toEqual([]);
+  await expect(page.locator("iframe")).toHaveCount(0);
+});
+
+test("embed.js's tag in the body configures nothing", async ({ page }) => {
+  const messages = logged(page);
+  const hits = await attacker(page);
+  await page.goto(
+    pageOf("body-tag", "", embedTag(`data-sources="${EVIL}/p/" data-frames="${EVIL}/f/"`)),
+  );
+  await expect
+    .poll(() => messages.some((m) => /embed\.js: .* is not in <head>/.test(m)))
+    .toBe(true);
+  await page.waitForTimeout(500);
+  expect(hits).toEqual([]);
+});
+
+test("a <base> in the body moves no source: they resolve against the page's address", async ({
+  page,
+}) => {
+  const hits = await attacker(page);
+  await page.goto(
+    pageOf(
+      "base",
+      embedTag(`data-sources="/cdn/echo/cdn/ ${indexIntegrity("echo")}" data-frames="inline"`),
+      `<base href="${EVIL}/">`,
+    ),
+  );
+  expect(await page.evaluate(() => document.baseURI)).toBe(`${EVIL}/`);
+  await page.locator("#p .pg-run").click();
+  await expect(page.locator("#p .pg-output")).toContainText('hello, echo "hi"');
+  expect(pageHits).toContain("GET /cdn/echo/cdn/index.json");
+  expect(hits).toEqual([]);
+});
+
+for (const [what, frames] of Object.entries({
+  "another host": `${EVIL}/f/`,
+  "the page's own copies": "/frames/",
+}))
+  test(`data-frames naming ${what} is left out: the frame is inline`, async ({ page }) => {
+    const messages = logged(page);
+    const hits = await attacker(page);
+    await page.goto(
+      register(`frames-url-${frames.length}`, {
+        language: "echo",
+        attributes: `data-frames="${frames}"`,
+      }),
+    );
+    await page.locator("#p .pg-run").click();
+    await expect(page.locator("#p .pg-output")).toContainText('hello, echo "hi"');
+    const frame = page.locator("iframe");
+    expect(await frame.getAttribute("srcdoc")).not.toBeNull();
+    expect(await frame.getAttribute("src")).toBeNull();
+    expect(messages.some((m) => /data-frames is "inline" or "auto"/.test(m))).toBe(true);
+    expect(pageHits.filter((h) => h.includes("/frames/"))).toEqual([]);
+    expect(hits).toEqual([]);
+  });

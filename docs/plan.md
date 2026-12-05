@@ -4866,6 +4866,17 @@ the CDN layout) and D6 (the frame); D78 records the whole design.
   opens only when that directory is its own default base on its own origin. Why: a page cannot
   check a document on another origin, since a fetch and the navigation are two requests and a
   hostile server answers them differently.
+- **Amended 2026-12-05: `embed.js` reads one tag, in `<head>`.** It reads its `data-*` only when
+  exactly one script in the document has its `src` and that script is in `document.head`;
+  otherwise it configures nothing and logs why (`embedSettings` in `embed.ts`, tested with
+  `embed.test.ts` and `tests/embed.spec.ts`). `data-frames` takes `inline` or `auto`; a URL is
+  logged and left out, and a site that serves copies of the frame documents sets
+  `configure({ frames })` from its own script (with no build, through `defineFrom()`).
+  `data-sources` resolve against `location.href`, never `document.baseURI`. Before, the first
+  matching tag in document order was read, its frames URL was passed on, and sources resolved
+  against the base URL. Why: content placed in a page (Markdown, a comment) can add a tag with
+  the same `src` to the body, or a `<base>` element, and the module map runs the script once
+  whichever tag asked; a tag in the head is the site's own.
 
 ### D89. Vue, Svelte and Angular (2026-12-05)
 
@@ -5544,6 +5555,7 @@ wrong file or strips the frame's header; it cannot catch a hostile document, whi
 whatever it likes. What keeps a hostile document out is where documents come from: only the
 elements' own release (D68, D88). Foreign code and packages from a directory the site did not
 list run in those documents, at the default.
+
 
 ### D106. Status in the toolbar, and nothing shifts the code (2026-12-05)
 

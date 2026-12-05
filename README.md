@@ -419,8 +419,9 @@ is a list: the directory of a language's packages and, after a space, the hash o
 repeated for each language package (a name two have is the first's); `data-frames`, `data-lang` (message catalogues) and `data-theme` (a preset) are the
 others. The script holds the SHA-384 of every module, so one `integrity` pins the whole graph; a
 changed byte anywhere runs nothing. Under a strict page policy, `paidia headers --cdn …`
-prints the lines to add; the sandbox frame is made inline unless the page serves copies
-(`paidia frames`), see `docs/hosts.md`. The same loader is `defineFrom(base, { integrity })`
+prints the lines to add; the sandbox frame is made inline. A page that serves copies
+(`paidia frames`) loads the elements with `defineFrom()` and calls `configure({ frames })`, see
+`docs/hosts.md`. The script's `data-*` are read only from its one tag in `<head>`. The same loader is `defineFrom(base, { integrity })`
 of `paidia/loader`. A language's own embed, which names its languages, belongs to the
 languages repository.
 
