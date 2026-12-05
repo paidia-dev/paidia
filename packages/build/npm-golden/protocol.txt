@@ -4,6 +4,7 @@ README.md
 REUSE.toml
 ansi.js
 blobs.js
+chain.js
 directory.js
 error.js
 features.js

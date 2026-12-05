@@ -139,8 +139,7 @@ async function usedParts(
   const top: Node = { path: "this one" };
   const result = dependencyOrder<Node>(
     top,
-    (node) =>
-      (node === top ? root : (listed.get(node.path) ?? [])).map((p) => nodes.get(p) ?? p),
+    (node) => (node === top ? root : (listed.get(node.path) ?? [])).map((p) => nodes.get(p) ?? p),
     { name: (node) => node.path },
   );
   if ("failure" in result) return result.failure.message;

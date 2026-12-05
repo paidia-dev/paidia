@@ -83,6 +83,7 @@ conformance/session.js
 conformance/world-host.js
 core/ansi.js
 core/catalog.js
+core/cells.js
 core/changes.js
 core/channel.js
 core/code-range.js
@@ -154,6 +155,7 @@ serve/index.js
 solid/Playground.jsx
 solid/PlaygroundItems.jsx
 solid/PlaygroundOutput.jsx
+solid/Uses.jsx
 solid/create-playground.js
 solid/hold.js
 solid/index.js

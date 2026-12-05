@@ -321,7 +321,11 @@ export const API: ElementApi[] = [
       m("editor-gutters", "", "The editor's gutters."),
       m("editor-line-numbers", "", "The line numbers' column."),
       m("editor-tooltip", "", "A tooltip: hover, diagnostics, completion."),
-      m("prelude-toggle", "", "The button that folds the prelude and the code of the cells this one builds on."),
+      m(
+        "prelude-toggle",
+        "",
+        "The button that folds the prelude and the code of the cells this one builds on.",
+      ),
       m("uses", "", "The line that links to the cells this one builds on (`depends-on`)."),
       m("uses-link", "", "One of those links."),
       m("tabs", "", "The row of tabs."),

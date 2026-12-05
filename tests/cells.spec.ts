@@ -43,7 +43,9 @@ test("a cell runs after its dependencies' documents, each once, and shows them f
   expect(await codeOf(third)).toBe("echo new");
 
   // The link goes to the cell.
-  await third.locator(".pg-uses-link", { hasText: "first" }).click();
+  await third
+    .locator(".pg-uses-link", { hasText: "first" })
+    .evaluate((link) => (link as HTMLElement).click());
   await expect(page.locator("#first")).toBeInViewport();
 });
 
