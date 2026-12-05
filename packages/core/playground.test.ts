@@ -1,3 +1,4 @@
+import { readerToken } from "../kernel/node.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Item, Manifest, OutputDecl } from "../protocol/index.ts";
 import { PlaygroundError } from "../protocol/index.ts";
@@ -7,6 +8,9 @@ import { createPlayground, type Playground, type PlaygroundOptions } from "./pla
 import { Timeout } from "../kernel/rpc.ts";
 import type { Program, Storage } from "./storage.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
+
+/** Stands for the reader's press under Node (D115). */
+const reader = readerToken();
 
 // The kernel's connection and admission run for real, over each rig's registry (by scope); the
 // engine's channel answers the session's `initialize` and nothing else.
@@ -259,7 +263,7 @@ describe("the model: running", () => {
 
   it("runs one output by its own trigger, with the reader named", async () => {
     const { pg, engine } = rig();
-    const result = await pg.run("tree", { by: "reader" });
+    const result = await pg.run("tree", { by: reader });
     expect(result.run).toMatchObject({ by: "reader", trigger: "demand" });
     expect(engine.produced[0]).toMatchObject({ output: "tree", trigger: "demand" });
     await expect(pg.run("nope")).rejects.toThrow(RangeError);
@@ -518,7 +522,7 @@ describe("the model: stale, live and the table of what runs when", () => {
     expect(engine.actions).toHaveLength(0);
     await pg.run("run");
     expect(pg.state.stale).toEqual([]);
-    const result = await pg.act("run", "i1", "go", { n: 1 });
+    const result = await pg.act("run", "i1", "go", { n: 1 }, { by: reader });
     expect(result.run).toMatchObject({
       by: "reader",
       trigger: "demand",
@@ -728,7 +732,7 @@ function memory(initial: Record<string, string> = {}) {
   const map = new Map<string, Program>(
     Object.entries(initial).map(([k, text]) => [
       k,
-      { language: "toy", files: [{ name: "main", text }] },
+      { language: "toy", files: [{ name: "main", text }], provenance: "reader" },
     ]),
   );
   const saves: string[] = [];
@@ -807,7 +811,7 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     await expect(pg.run("run", { by: "host" })).rejects.toEqual(refused);
     expect(engine.produced).toEqual([]);
     // The reader's Run is the consent, for this code.
-    await expect(pg.run(undefined, { by: "reader" })).resolves.toMatchObject({
+    await expect(pg.run(undefined, { by: reader })).resolves.toMatchObject({
       outputs: { run: { status: "ok" } },
     });
     expect(pg.provenance).toBe("foreign");
@@ -828,7 +832,7 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     const { pg } = rig({ share: "a" });
     await pg.ready;
     await vi.waitFor(() => expect(pg.code).toBe("evil()"));
-    await pg.run(undefined, { by: "reader" });
+    await pg.run(undefined, { by: reader });
     pg.applyChanges([{ from: 0, to: 0, insert: "more " }]);
     expect(pg.provenance).toBe("foreign");
     await expect(pg.run()).rejects.toEqual(refused);
@@ -858,9 +862,36 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     pg.applyChanges([{ from: 0, to: 0, insert: "a" }]);
     expect(pg.provenance).toBe("foreign");
     await expect(pg.run()).rejects.toEqual(refused);
+    // The reader's edit does not make a stranger's text theirs: it stays foreign until reset() or the site's code (D115).
+    pg.applyChanges([{ from: 0, to: 0, insert: "b" }], { as: "reader" });
+    expect(pg.provenance).toBe("foreign");
+    await expect(pg.run()).rejects.toEqual(refused);
+    pg.code = "mine";
     pg.applyChanges([{ from: 0, to: 0, insert: "b" }], { as: "reader" });
     expect(pg.provenance).toBe("reader");
     await expect(pg.run()).resolves.toMatchObject({ outputs: { run: { status: "ok" } } });
+  });
+
+  it("keeps foreign through code = its own text, and takes loadText with a provenance", async () => {
+    const { pg } = rig();
+    pg.applyChanges([{ from: 0, to: 0, insert: "a" }]);
+    expect(pg.provenance).toBe("foreign");
+    const same = pg.code;
+    pg.code = same;
+    expect(pg.provenance).toBe("foreign");
+    pg.code = "another";
+    expect(pg.provenance).toBe("page");
+    pg.loadText("stranger's", { provenance: "foreign" });
+    expect(pg.provenance).toBe("foreign");
+    expect(pg.code).toBe("stranger's");
+    expect(() => pg.loadText("x", { provenance: "reader" as never })).toThrow(TypeError);
+    await expect(pg.run()).rejects.toEqual(refused);
+  });
+
+  it('refuses the old by: "reader" and remote: true with a TypeError that names the change', () => {
+    const { pg } = rig();
+    expect(() => pg.run(undefined, { by: "reader" as never })).toThrow(/is gone/);
+    expect(() => pg.run(undefined, { remote: true } as never)).toThrow(/is gone/);
   });
 
   it("takes a stored program as the reader's own, unless the backend says it is another user's", async () => {
@@ -882,12 +913,28 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     expect(b.pg.provenance).toBe("foreign");
     await expect(b.pg.run()).rejects.toEqual(refused);
     // openKey of one of the reader's own programs, and the site's fallback text.
-    other.map.set("own", { language: "toy", files: [{ name: "main", text: "own" }] });
+    other.map.set("own", {
+      language: "toy",
+      files: [{ name: "main", text: "own" }],
+      provenance: "reader",
+    });
     await b.pg.openKey("own", "fallback");
     expect(b.pg.provenance).toBe("reader");
     await b.pg.openKey("nothing", "fallback");
     expect(b.pg.provenance).toBe("page");
     expect(b.pg.code).toBe("fallback");
+  });
+
+  it("takes an entry from the site's own adapter as foreign unless the adapter says reader (D115)", async () => {
+    const mine = memory({ k: "mine" });
+    const stored = mine.map.get("k") as Program;
+    mine.map.set("k", { language: stored.language, files: stored.files });
+    const a = rig({ storage: mine.storage, storageKey: "k" });
+    await a.pg.ready;
+    await settle();
+    expect(a.pg.code).toBe("mine");
+    expect(a.pg.provenance).toBe("foreign");
+    await expect(a.pg.run()).rejects.toEqual(refused);
   });
 
   it("does not count a link the site's code wrote over", async () => {
@@ -900,15 +947,19 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     expect(pg.provenance).toBe("page");
   });
 
-  it("lets live outputs follow foreign code as before, in the default engine", async () => {
+  it("starts no language server and no live output on foreign code before the reader's press (D115)", async () => {
     await link("evil()");
     const { pg, engine } = rig({ share: "a", live: "all" });
     await pg.ready;
     await vi.waitFor(() => expect(pg.code).toBe("evil()"));
-    await pg.activate();
+    await expect(pg.activate()).rejects.toEqual(refused);
     await settle();
-    expect(pg.provenance).toBe("foreign");
-    expect(engine.produced.some((p) => p.trigger === "change")).toBe(true);
+    expect(engine.activations).toHaveLength(0);
+    expect(engine.produced).toEqual([]);
+    // The reader's Activate admits the check, not a run.
+    await pg.activate({ by: reader });
+    expect(engine.activations).toHaveLength(1);
+    await expect(pg.run()).rejects.toEqual(refused);
   });
 });
 
@@ -1302,7 +1353,7 @@ describe("the model: cells that build on earlier cells (D92)", () => {
     a.pg.applyChanges([{ from: 0, to: 1, insert: "evil" }]);
     expect(a.pg.provenance).toBe("foreign");
     await expect(b.pg.run("run")).rejects.toMatchObject({ code: "foreign-code" });
-    await b.pg.run("run", { by: "reader" });
+    await b.pg.run("run", { by: reader });
     await expect(b.pg.run("run")).resolves.toBeDefined();
     // Other foreign text in the dependency is a new document: asked for again.
     a.pg.applyChanges([{ from: 0, to: 4, insert: "worse" }]);
@@ -1334,37 +1385,58 @@ describe("the model: the remote's consent (D93)", () => {
   it("holds the reader's press back, counts it, and asks; nothing starts", async () => {
     const { pg, engine } = await withRemote();
     expect(pg.state.remote).toEqual({ name: "run", host: "run.example.org", status: "consent" });
-    const result = await pg.run(undefined, { by: "reader" });
+    const result = await pg.run(undefined, { by: reader });
     expect(result.outputs).toEqual({});
     expect(engine.activations).toHaveLength(0);
-    await pg.run(undefined, { by: "reader" });
+    await pg.run(undefined, { by: reader });
     expect(pg.state.remote).toMatchObject({ status: "consent", asks: 2 });
   });
 
-  it("takes the agreement from a reader's run that says remote: true, once, then runs", async () => {
+  it("takes the agreement from a press through an element that names the host, once, then runs", async () => {
     const { pg, engine, allowed } = await withRemote();
-    await pg.run(undefined, { by: "reader", remote: true });
+    const named = readerToken({ named: "label" });
+    await pg.run(undefined, { by: named });
     expect(allowed()).toBe(1);
     expect(engine.activations).toHaveLength(1);
     expect(pg.state.remote?.status).not.toBe("consent");
-    await pg.run(undefined, { by: "reader", remote: true });
+    await pg.run(undefined, { by: named });
     expect(allowed()).toBe(1);
   });
 
-  it("never takes it from a host's call: remote-consent, and the engine stays off", async () => {
+  it("never takes it from a host's call or a press that names nothing: remote-consent, and the engine stays off", async () => {
     const { pg, engine, allowed } = await withRemote();
-    for (const options of [{ remote: true }, { by: "host" as const, remote: true }]) {
-      const { outputs } = await pg.run(undefined, options);
-      expect(outputs["run"]?.error?.code).toBe("remote-consent");
-    }
+    const { outputs } = await pg.run(undefined);
+    expect(outputs["run"]?.error?.code).toBe("remote-consent");
+    const pressed = await pg.run(undefined, { by: reader });
+    expect(pressed.outputs).toEqual({});
     expect(allowed()).toBe(0);
     expect(engine.activations).toHaveLength(0);
+  });
+
+  it("asks for foreign text, and takes the agreement only from the question's own button, for that text", async () => {
+    const r = rig();
+    r.engine.remote = { name: "run", host: "run.example.org" };
+    r.engine.remoteWorkers = ["server"];
+    await r.pg.ready;
+    r.pg.applyChanges([{ from: 0, to: 0, insert: "a" }]);
+    expect(r.pg.provenance).toBe("foreign");
+    // A label that names the host agrees for the page's own text, never for foreign text.
+    await r.pg.run(undefined, { by: readerToken({ named: "label" }) });
+    expect(r.pg.state.remote).toMatchObject({ status: "consent", asks: 1 });
+    expect(r.engine.activations).toHaveLength(0);
+    // The question's button agrees, for this text.
+    await r.pg.run(undefined, { by: readerToken({ named: "question" }) });
+    expect(r.engine.activations).toHaveLength(1);
+    expect(r.pg.state.remote?.status).not.toBe("consent");
+    // Replaced foreign text asks again.
+    r.pg.applyChanges([{ from: 0, to: 0, insert: "b" }]);
+    expect(r.pg.state.remote?.status).toBe("consent");
   });
 
   it("an engine with no worker on the remote is unused: no consent, no notice", async () => {
     const { pg, engine } = await withRemote({}, []);
     expect(pg.state.remote?.status).toBe("unused");
-    await pg.run(undefined, { by: "reader" });
+    await pg.run(undefined, { by: reader });
     expect(engine.activations).toHaveLength(1);
   });
 

@@ -8,20 +8,32 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { validateNetwork } from "../frame/policy.ts";
+import { type Renderers, renderersKey } from "../protocol/directory.ts";
+
+export type { Renderers };
+
+/** The value a flag or option gives: `package`, or package ids joined by commas. */
+export function parseRenderers(value: string): Renderers {
+  if (value === "package") return "package";
+  const ids = value.split(",");
+  if (!ids.every((id) => /^[a-z][a-z0-9-]*$/.test(id)))
+    throw new Error(`renderers takes "package" or package ids joined by commas, got "${value}"`);
+  return [...new Set(ids)].sort();
+}
 
 /** What a site says its sandbox is: `mkPlaygrounds { sandbox }`, `paidia site --network --renderers`. */
 export interface SandboxBuild {
   /** Origins programs may reach, exact (`https://api.example.org`). */
   network?: readonly string[];
-  /** `"built-in"`: a package's own renderers do not run. */
-  renderers?: "built-in";
+  /** Whose renderers run; left out, a package's own renderers do not run. */
+  renderers?: Renderers;
 }
 
 /** The sandbox an `index.json` records: `network` sorted, `renderers` only when set. */
 export function recordedSandbox(
   dir: string,
 ): Required<Pick<SandboxBuild, "network">> & Pick<SandboxBuild, "renderers"> {
-  let index: { sandbox?: { network?: string[]; renderers?: "built-in" } };
+  let index: { sandbox?: { network?: string[]; renderers?: Renderers } };
   try {
     index = JSON.parse(readFileSync(join(dir, "index.json"), "utf8"));
   } catch {
@@ -30,9 +42,12 @@ export function recordedSandbox(
   const recorded = index.sandbox;
   return {
     network: [...(recorded?.network ?? [])].sort(),
-    ...(recorded?.renderers ? { renderers: recorded.renderers } : {}),
+    ...(recorded?.renderers ? { renderers: renderersOf(recorded.renderers) } : {}),
   };
 }
+
+const renderersOf = (value: Renderers): Renderers =>
+  typeof value === "string" ? value : [...new Set(value)].sort();
 
 /**
  * Throws unless the directory at `dir` was built for the `sandbox` the site expects (none
@@ -41,12 +56,15 @@ export function recordedSandbox(
 export function checkSandboxRecord(dir: string, expected: SandboxBuild | undefined): void {
   const want = {
     network: validateNetwork(expected?.network ?? [], "sandbox.network"),
-    renderers: expected?.renderers,
+    renderers: expected?.renderers === undefined ? undefined : renderersOf(expected.renderers),
   };
   const have = recordedSandbox(dir);
-  const show = (s: { network: readonly string[]; renderers?: string | undefined }) =>
-    `network [${s.network.join(" ")}], renderers ${s.renderers ?? "default"}`;
-  if (want.network.join(" ") !== have.network.join(" ") || want.renderers !== have.renderers)
+  const show = (s: { network: readonly string[]; renderers?: Renderers | undefined }) =>
+    `network [${s.network.join(" ")}], renderers ${renderersKey(s.renderers)}`;
+  if (
+    want.network.join(" ") !== have.network.join(" ") ||
+    renderersKey(want.renderers) !== renderersKey(have.renderers)
+  )
     throw new Error(
       `the playgrounds directory ${dir} was built for ${show(have)} and the site's sandbox option says ${show(want)}: build the directory with the same values (mkPlaygrounds { sandbox }, or paidia site --network --renderers)`,
     );

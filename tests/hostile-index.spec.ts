@@ -98,10 +98,10 @@ for (const [server, site] of Object.entries(SITES))
       await expect(frames).toHaveCount(1);
       expect(own).toContain(await frames.getAttribute("src"));
       expect(await frames.getAttribute("sandbox")).toBe("allow-scripts");
-      // The renderer frames for `text/html` and the package's own kind: the elements' too.
+      // The renderer frame for `text/html` (the package's own kind does not draw by default): the elements' too.
       await element.locator(".pg-tab", { hasText: "Rich" }).click();
       const renderers = element.locator("iframe.pg-render-frame");
-      await expect(renderers).toHaveCount(2);
+      await expect(renderers).toHaveCount(1);
       for (const frame of await renderers.all())
         expect(own).toContain(await frame.getAttribute("src"));
       await expect(page.frameLocator("#p iframe.pg-render-frame >> nth=0").locator("b")).toHaveText(

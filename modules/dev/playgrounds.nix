@@ -104,13 +104,13 @@ in
             packages = [ echo ];
             sandbox = {
               network = [ "https://api.example.org" ];
-              renderers = "built-in";
+              renderers = "package";
             };
           };
         in
         pkgs.runCommand "check-playgrounds-sandbox" { nativeBuildInputs = [ pkgs.jq ]; } ''
-          jq -e '.sandbox.network == ["https://api.example.org"] and .sandbox.renderers == "built-in" and (.sandbox.frames | keys) == ["eval","plain","wasm"]' ${lowered}/index.json
-          grep -qF 'configure({ sandbox: {"network":["https://api.example.org"],"renderers":"built-in"} });' ${lowered}/element/sandbox.js
+          jq -e '.sandbox.network == ["https://api.example.org"] and .sandbox.renderers == "package" and (.sandbox.frames | keys) == ["eval","plain","wasm"]' ${lowered}/index.json
+          grep -qF 'configure({ sandbox: {"network":["https://api.example.org"],"renderers":"package"} });' ${lowered}/element/sandbox.js
           # The default directory records nothing and has no such script.
           jq -e 'has("sandbox") | not' ${directory}/index.json
           [ ! -e ${directory}/element/sandbox.js ]

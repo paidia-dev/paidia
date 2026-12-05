@@ -55,7 +55,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["define.js"],
-    budget: 6800,
+    budget: 8100,
     reach: "kernel",
   },
   "static-sheet": {
@@ -73,7 +73,7 @@ export const MODULES = {
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 10500,
+    budget: 10700,
     reach: "page",
   },
   controls: {
@@ -202,7 +202,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["index.js"],
-    budget: 7300,
+    budget: 8600,
     reach: "kernel",
   },
   highlight: {

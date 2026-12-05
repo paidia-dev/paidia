@@ -145,6 +145,7 @@ kernel/launch-remote.js
 kernel/negotiation.js
 kernel/node.js
 kernel/probes.js
+kernel/reader.js
 kernel/registry.js
 kernel/render-host.js
 kernel/router.js

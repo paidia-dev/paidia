@@ -22,7 +22,7 @@ import { webStorage } from "../core/storage.ts";
 const DEFAULT = {
   level: "frame",
   network: [],
-  renderers: "default",
+  renderers: "built-in",
   autorun: false,
   consent: "ask",
 };
@@ -37,7 +37,7 @@ describe("configure({ sandbox }) (D105)", () => {
   it("accepts the default spelled out, and an empty object", () => {
     configure({ sandbox: {} });
     configure({
-      sandbox: { level: "frame", network: [], renderers: "default", autorun: false },
+      sandbox: { level: "frame", network: [], renderers: "built-in", autorun: false },
     });
     expect(sandboxSettings()).toEqual(DEFAULT);
   });
@@ -62,9 +62,12 @@ describe("configure({ sandbox }) (D105)", () => {
       "https://b.example",
       "wss://live.example.org",
     ]);
-    configure({ sandbox: { renderers: "built-in" } });
-    expect(sandboxSettings().renderers).toBe("built-in");
-    configure({ sandbox: { network: [], renderers: "default" } });
+    configure({ sandbox: { renderers: "package" } });
+    expect(sandboxSettings().renderers).toBe("package");
+    configure({ sandbox: { renderers: ["b-lang", "a-lang"] } });
+    expect(sandboxSettings().renderers).toEqual(["a-lang", "b-lang"]);
+    expect(() => configure({ sandbox: { renderers: "default" as never } })).toThrow(/is gone/);
+    configure({ sandbox: { network: [], renderers: "built-in" } });
     expect(sandboxSettings()).toEqual(DEFAULT);
   });
 
@@ -115,49 +118,39 @@ describe("a package source on another origin (D105)", () => {
     vi.stubGlobal("location", { origin: "https://site.example", href: "https://site.example/" });
   afterEach(() => {
     vi.restoreAllMocks();
-    configure({ sources: [], sandbox: { network: [] } });
+    configure({ sources: [], base: "/paidia/", sandbox: { network: [] } });
   });
 
-  it("warns at the default, and passes with an integrity pin or on the page's own origin", () => {
+  it("requires a pin for a source on another origin; the page's own origin and a pinned source pass (D109 row 19)", () => {
     page();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    configure({ sources: ["https://cdn.example/pg/"] });
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0]?.[0])).toMatch(/no integrity pin/);
+    expect(() => configure({ sources: ["https://cdn.example/pg/"] })).toThrow(
+      expect.objectContaining({ code: "integrity-required" }),
+    );
     configure({ sources: [{ base: "https://cdn.example/pg/", integrity: "sha384-x" }] });
     configure({ sources: ["https://site.example/pg/", "/local/"] });
-    expect(warn).toHaveBeenCalledTimes(1);
   });
 
-  it("is refused once the sandbox lists a network, whichever call comes last", () => {
+  it("is refused whatever the sandbox lists, whichever call comes last", () => {
     page();
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    configure({ sources: ["https://cdn.example/pg/"] });
-    expect(() => configure({ sandbox: { network: ["https://api.example"] } })).toThrow(
-      /a source needs one/,
-    );
-    expect(sandboxSettings().network).toEqual([]);
     configure({ sources: [{ base: "https://cdn.example/pg/", integrity: "sha384-x" }] });
     configure({ sandbox: { network: ["https://api.example"] } });
-    expect(() => configure({ sources: ["https://cdn.example/pg/"] })).toThrow(TypeError);
+    expect(() => configure({ sources: ["https://cdn.example/pg/"] })).toThrow(
+      expect.objectContaining({ code: "integrity-required" }),
+    );
   });
 
-  it("exempts no loopback host: only the page's own origin needs no pin", () => {
-    // A public page, and a loopback page with a source on another port.
-    for (const [origin, source] of [
-      ["https://site.example", "http://localhost:9000/"],
-      ["http://localhost:4321", "http://localhost:9000/"],
-      ["http://127.0.0.1:4321", "http://127.0.0.1:9000/"],
+  it("exempts a loopback source only when the page is on a loopback host", () => {
+    for (const [origin, source, exempt] of [
+      ["https://site.example", "http://localhost:9000/", false],
+      ["http://localhost:4321", "http://localhost:9000/", true],
+      ["http://127.0.0.1:4321", "http://127.0.0.1:9000/", true],
+      ["http://localhost:4321", "https://cdn.example/pg/", false],
     ] as const) {
       vi.stubGlobal("location", { origin, href: `${origin}/` });
-      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-      configure({ sources: [source] });
-      expect(warn).toHaveBeenCalledTimes(1);
+      const set = () => configure({ sources: [source] });
+      if (exempt) set();
+      else expect(set).toThrow(expect.objectContaining({ code: "integrity-required" }));
       configure({ sources: [], base: "/paidia/" });
-      configure({ sandbox: { network: ["https://api.example"] } });
-      expect(() => configure({ sources: [source] })).toThrow(/a source needs one/);
-      configure({ sandbox: { network: [] } });
-      vi.restoreAllMocks();
     }
   });
 });

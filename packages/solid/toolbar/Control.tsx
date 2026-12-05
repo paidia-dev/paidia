@@ -24,6 +24,8 @@ export function Control(props: {
   disabled?: boolean;
   /** Something is going on that the button started: `aria-busy`. */
   busy?: boolean;
+  /** The act the button names (D115): a foreign document runs only on a press of a control that names it. */
+  act?: "run" | "activate";
   onClick: (event: MouseEvent) => void;
 }): JSX.Element {
   const words = () => props.words ?? (props.size ? `${props.label} ${props.size}` : props.label);
@@ -36,6 +38,7 @@ export function Control(props: {
       title={words()}
       disabled={props.disabled ?? false}
       aria-busy={props.busy ? "true" : undefined}
+      data-pg-act={props.act}
       onClick={(event) => props.onClick(event)}
     >
       <slot name={`${props.part}-icon`} />

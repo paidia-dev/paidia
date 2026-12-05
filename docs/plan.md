@@ -6496,6 +6496,61 @@ selection kept, typing, format and rename refused), `tests/configurations.spec.t
 `initialize` below `full`, one per engine, the rung lowered live), and the old specs, now on the
 session alone.
 
+### D115. The default sandbox in the kernel (W6, 2026-12-05)
+
+D109's rows 5 to 8, 12 and 22 (the kernel's part), built. The frame documents, header files and
+`tests/packages/escape/expected/frame.json` do not change.
+
+- **The reader's event** (`packages/kernel/reader.ts`, row 6). `By = Event | "host"`; the strings
+  `"reader"` and `remote: true` throw a `TypeError` that says what to pass. An event counts if its
+  type, time stamp and keys read through the platform's getters (taken once, by `startReader()`
+  from `configure` and `open`; nothing runs at import), it is trusted, a `click`, a `keydown` of
+  Enter or Space (not repeating, not composing) or Mod+Enter, or a `command` whose `source` took a
+  trusted `click` in the same task, it is younger than 5 s and no other line of connections used it.
+  `isTrusted` is an unforgeable own accessor, read from the event after `type` proved it real.
+  A capture listener on the document records each trusted press's path when it is dispatched:
+  which control names an act (`data-pg-act`, set by Run, Activate and the notice's buttons; a
+  `command="--run"` or `--activate` names it itself) and which element names the remote's host.
+- **Admission** (`admit.ts`, rows 5, 8). By hash and class (`check`, `run`); a press admits only
+  if it names the act and is younger than the event that made the text the playground's
+  (`since`). The composed document's most foreign part decides. No worker, the language server
+  included, receives a foreign document before that. The reader's typing after the first press
+  carries the admission (the text they last admitted, edited by them); any other change drops it.
+  A site's `code = <the same foreign text>` stays foreign; `load(text, { provenance })` says the
+  provenance; a custom adapter's entry is foreign unless it says reader.
+- **Foreign engines on every page** (row 7). A foreign document and a foreign package run in an
+  engine line of their own (`Registry.foreign`), at the default, whatever the page's `sandbox`.
+  A foreign package (from a source `configure({ sources })` does not list, or no `integrity` where
+  the site requires it: error `integrity-required`) has an empty grammar and no renderer, and is
+  never remote.
+- **Renderers** (row 12). `renderers` defaults to `"built-in"`; `"default"` is refused. `index.json`
+  records the value (`renderersKey`, in `protocol/directory.ts`) and the page's must match.
+- **Markup** (`toNodes`). A link shows its host after its words, `(host)`; a link whose query and
+  fragment together exceed 64 characters is its text only, because a server could put what it saw
+  in it.
+- **The remote's kernel side** (row 22). `Connection.names(el)` registers the element that shows
+  the host; consent is per host, and a foreign document asks its question in a session of its own,
+  per hash.
+
+**Measured** (2026-12-05, brotli). `define` 6.4 → 7.9 kB (the reader's listener and the settings'
+validation; D108's target was 6), `index` 7.3 → 8.3, `playground` 128.0 → 129.6, `output` 122.4 →
+124.0, `items` 119.5 → 121.1, `editor` 119.4 (ceiling only), `upgrade` 10.3 → 10.4, `highlight`
+61.3 → 62.7; the ceilings in `modules.ts` moved by their rule (2 % over, to 100 B). `headless`
+measures 205.8 kB, its ceiling 210.0 (was 205.3). The configurations' other ceilings and file
+lists do not move. The `paidia` npm package packs to 870 kB (ceiling 870.4), `@paidia/protocol`
+to 83 kB; new files `kernel/reader.js` and `renderers.js`. `renderersKey` is in
+`packages/protocol/renderers.ts`, not `directory.ts`: `configure` needs it without the validators.
+
+**Tests.** `tests/reader-action.spec.ts` (forgeries and presses, three browsers, on
+`reader.html`); the hostile renderer and the linked outputs moved to the directory built with
+`renderers: "package"` (the one built for a network list; `element.spec.ts` and
+`hostile-index.spec.ts` hold the built-in default); `editor.spec.ts` holds the link rule.
+
+**Departures and open points.** The model's `load` is `Playground.loadText` (the name `load`
+belongs to the view's loader). `consent: "notice"` (the default's non-blocking notice) is left to
+W9; until then the question is blocking. A foreign document runs on Mod+Enter in the editor: the
+chord names the run itself, as a press of Run does.
+
 ### D116. Headless controls (2026-12-05)
 
 The eighth work package of D108 (W7). What the toolbar's buttons show and do is data without a

@@ -172,9 +172,9 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
       <For each={snapshot().items}>
         {(item) => {
           // One function per item: a new one at every read would redraw it.
-          const act = (action: string, args?: unknown) =>
+          const act = (action: string, args?: unknown, event?: Event) =>
             void pg()
-              .act(props.output, item.id ?? "", action, args)
+              .act(props.output, item.id ?? "", action, args, { by: event ?? "host" })
               .catch(() => {});
           return (
             <ItemView

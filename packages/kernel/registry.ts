@@ -27,11 +27,15 @@ export interface Language extends CatalogEntry {
   /** The package's engine, made on first read (this registry's scope). */
   readonly engine: Engine;
   /**
-   * The reader agreed that code goes to this registry's remote (a playground calls this when
-   * its reader's Run carried `remote: true`): the engine may then start workers there. The
-   * site's own `sandbox.consent: "site"` needs no call. Nothing without a remote.
+   * The reader agreed that code goes to this registry's remote (the connection calls this after a
+   * press through an element that names the host, D115): the engine may then start workers
+   * there. In a registry of foreign code the agreement is for the document with hash `hash`
+   * alone, and a replaced text asks again. The site's own `sandbox.consent: "site"` needs no
+   * call, and never covers foreign code. Nothing without a remote.
    */
-  allowRemote(): void;
+  allowRemote(hash?: string): void;
+  /** Whether code may go to the remote now: for foreign code, whether `hash` was agreed to. */
+  remoteAllowed(hash?: string): boolean;
   /**
    * A value kept for the engine until it stops (the language-server clients, D85): made by
    * `make` on first ask, closed by `close` when the engine goes idle.
@@ -87,14 +91,17 @@ export class Registry {
   }
 
   /**
-   * A registry of its own for code that came from elsewhere (D105): the same catalog, but its
-   * engines open the default frames (no network), and nothing else shares them.
+   * A registry of its own for code that came from elsewhere (D105, D115): the same catalog, but
+   * its engines open the default frames (no network), and nothing else shares them. A foreign
+   * document may go to the site's remote after the blocking question, in this session of its own;
+   * a foreign package never does (`remote: false`).
    */
-  foreign(): Registry {
+  foreign(options: { remote?: boolean } = {}): Registry {
     return new Registry(this.catalog.base, {
       catalog: this.catalog,
       releaseAfterMs: this.#releaseAfterMs,
       foreign: true,
+      ...(this.#remote && options.remote !== false ? { remote: this.#remote } : {}),
     });
   }
 
@@ -157,7 +164,15 @@ export class Registry {
     const { blobs } = entry.index;
     const root = new URL(".", entry.root);
     let engine: Engine | undefined;
-    let remoteAllowed = false;
+    let remoteAgreed = false;
+    const agreedTo = new Set<string>();
+    const isForeign = this.#isForeign;
+    const remoteAllowed = (hash?: string): boolean =>
+      isForeign
+        ? hash === undefined
+          ? agreedTo.size > 0
+          : agreedTo.has(hash)
+        : sandboxSettings().consent === "site" || remoteAgreed;
     const remote = this.#remote;
     const shared = new Map<
       string,
@@ -184,7 +199,7 @@ export class Registry {
                   name: remote.name,
                   host: remote.host,
                   prefer: remote.prefer,
-                  allowed: () => sandboxSettings().consent === "site" || remoteAllowed,
+                  allowed: () => remoteAllowed(),
                   launcher: async () => {
                     // The remote holds a build, named by the hash of the manifest the page read.
                     if (entry.build === undefined)
@@ -221,9 +236,12 @@ export class Registry {
       get engine(): Engine {
         return made();
       },
-      allowRemote: () => {
-        remoteAllowed = true;
+      allowRemote: (hash) => {
+        if (isForeign) {
+          if (hash !== undefined) agreedTo.add(hash);
+        } else remoteAgreed = true;
       },
+      remoteAllowed,
       shared: <T>(key: string, make: () => T, close?: (value: T) => void): T => {
         const kept = shared.get(key);
         if (kept) return kept.value as T;

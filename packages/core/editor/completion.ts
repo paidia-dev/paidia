@@ -77,7 +77,7 @@ function toCompletion(
     ...(documentation
       ? {
           info: async () => {
-            const { nodes } = await render([documentation]);
+            const { nodes } = await render([documentation], link?.session.foreignMarkup() ?? false);
             const dom = document.createElement("div");
             dom.className = "cm-lsp-documentation";
             if (nodes) dom.append(nodes);

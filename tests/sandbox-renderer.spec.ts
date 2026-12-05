@@ -9,10 +9,11 @@
 import { createSocket } from "node:dgram";
 import { createServer } from "node:net";
 import { networkInterfaces } from "node:os";
-import { FULL, NONE } from "./sites.ts";
+import { NETWORK_FULL, NETWORK_NONE } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
-const SITES = { "full headers": FULL, "no headers": NONE } as const;
+// The directory built for package renderers (tests/prepare.ts): the default build has none that run.
+const SITES = { "full headers": NETWORK_FULL, "no headers": NETWORK_NONE } as const;
 
 /**
  * The address the servers answer on: the machine's first external IPv4 address when it has
@@ -148,7 +149,7 @@ test("measure: each resource hint alone, in a package's own renderer", async ({
     ["3", "preconnect"],
     ["4", "prefetch"],
   ] as const)
-    seen[name] = (await probe(page, FULL, { only })).tcp;
+    seen[name] = (await probe(page, NETWORK_FULL, { only })).tcp;
   console.log(`HINT ${browserName} ${JSON.stringify(seen)}`);
   expect(seen["dns-prefetch"]).toEqual([]);
   expect(seen["prefetch"]).toEqual([]);

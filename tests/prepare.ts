@@ -115,6 +115,30 @@ await writeFile(
   ].join("\n"),
 );
 
+// The reader's action (D115): a foreign document (a share link) runs only on a trusted press of
+// a control that names the act. Two playgrounds, a neutral button and a site's own command button.
+await writeFile(
+  join(out, "reader.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds reader test</title>',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="a" share="a" language="echo" base="/">',
+    '  echo "a"',
+    "</paidia-playground>",
+    '<paidia-playground id="b" share="b" language="echo" base="/">',
+    '  echo "b"',
+    "</paidia-playground>",
+    '<button id="neutral" type="button">Neutral</button>',
+    '<button id="site-run" type="button" commandfor="a" command="--run">Site run</button>',
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
 // The keyboard, screen readers, a start on the first edit, localStorage (D61).
 await writeFile(
   join(out, "access.html"),
@@ -128,24 +152,6 @@ await writeFile(
     '  echo "keys"',
     "</paidia-playground>",
     '<button id="after" type="button">After</button>',
-    "</main></body>",
-    "</html>",
-    "",
-  ].join("\n"),
-);
-
-// A hostile renderer in its frame (D105): the probe's ports are the program's text.
-await writeFile(
-  join(out, "escape-renderer.html"),
-  [
-    "<!doctype html>",
-    '<html lang="en">',
-    '<head><meta charset="utf-8"><title>Playgrounds renderer escape test</title>',
-    '<script type="module" src="/element/define.js"></script></head>',
-    "<body><main>",
-    '<paidia-playground id="p" language="escape-renderer" base="/">',
-    "  udp=0 tcp=0",
-    "</paidia-playground>",
     "</main></body>",
     "</html>",
     "",
@@ -386,24 +392,6 @@ await writeFile(
 );
 
 // Outputs that link to the document (D39).
-await writeFile(
-  join(out, "links.html"),
-  [
-    "<!doctype html>",
-    '<html lang="en">',
-    '<head><meta charset="utf-8"><title>Playgrounds links test</title>',
-    '<script type="module" src="/element/define.js"></script></head>',
-    "<body><main>",
-    '<paidia-playground id="links" language="links" base="/">',
-    "  alpha",
-    "  beta",
-    "  gamma",
-    "</paidia-playground>",
-    "</main></body>",
-    "</html>",
-    "",
-  ].join("\n"),
-);
 
 // Outputs as panes of their own (D40): one before its playground, one with
 // controls, and a playground whose tabs show only some outputs.
@@ -669,7 +657,9 @@ await writeFile(
 
 await buildHarness(out);
 
-// The same packages, built for a network list and built-in renderers (D105).
+// The same packages, built for a network list (D105) and for package renderers (D109 row 12: the
+// main directory has the default, built-in ones). The hostile renderer and the linked outputs
+// need renderers that run.
 const networkOut = `${out}-network`;
 await rm(networkOut, { recursive: true, force: true });
 await mkdir(networkOut, { recursive: true });
@@ -679,7 +669,7 @@ await assembleSite({
   element,
   packages: dirs,
   network: NETWORK,
-  renderers: "built-in",
+  renderers: "package",
 });
 // `sandbox.js` is the page's script: it loads `define.js` and configures the same values.
 // The escape package reads its origins from its program's text (tests/packages/escape/worker.js).
@@ -695,7 +685,7 @@ await writeFile(
     // The page's own program, and one a share link fills in.
     `<paidia-playground id="own" language="escape" base="/">${origins}</paidia-playground>`,
     `<paidia-playground id="linked" language="escape" base="/" share="linked">${origins}</paidia-playground>`,
-    // A package's own kind of output, and an HTML one, under built-in renderers.
+    // A package's own kind of output, and an HTML one, drawn by the package renderers the build allows.
     '<paidia-playground id="rich" language="echo" base="/" scope="rich">',
     '  echo "rich"',
     "</paidia-playground>",
@@ -704,5 +694,43 @@ await writeFile(
     "",
   ].join("\n"),
 );
+// A hostile renderer in its frame (D105): the probe's ports are the program's text.
+await writeFile(
+  join(networkOut, "escape-renderer.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds renderer escape test</title>',
+    '<script type="module" src="/element/sandbox.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="p" language="escape-renderer" base="/">',
+    "  udp=0 tcp=0",
+    "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
+// Outputs that link to the document (D39).
+await writeFile(
+  join(networkOut, "links.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds links test</title>',
+    '<script type="module" src="/element/sandbox.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="links" language="links" base="/">',
+    "  alpha",
+    "  beta",
+    "  gamma",
+    "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
 await buildHarness(networkOut);
 console.log(`prepared ${out} and ${networkOut}`);

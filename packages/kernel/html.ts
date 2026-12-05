@@ -91,11 +91,43 @@ function clean(parent: ParentNode): void {
       if (!keep.includes(attr.name) || unsafeUrl) el.removeAttribute(attr.name);
     }
     if (el.localName === "a") {
-      el.setAttribute("rel", "noopener noreferrer");
-      el.setAttribute("target", "_blank");
+      const shown = shownLink(el);
+      if (shown === undefined) {
+        // A link that would carry a long query or fragment is its text only (D115).
+        el = rename(el, "span");
+      } else {
+        el.setAttribute("rel", "noopener noreferrer");
+        el.setAttribute("target", "_blank");
+        clean(el);
+        // The link shows where it goes: its words, then the host, never shortened (D115).
+        if (shown !== "") el.after(el.ownerDocument.createTextNode(` (${shown})`));
+        continue;
+      }
     }
     clean(el);
   }
+}
+
+/** The most a link's query and fragment may hold before it is shown as text (D115). */
+export const LINK_EXTRA_MAX = 64;
+
+/**
+ * The host an `http(s)` link goes to, ASCII as the URL parser gives it; `""` for a link within
+ * the page (`#…`); undefined for a link whose query and fragment together are longer than
+ * `LINK_EXTRA_MAX`, or that is not a URL: such a link is text, because a server could put what
+ * it saw in it.
+ */
+function shownLink(a: Element): string | undefined {
+  const href = (a.getAttribute("href") ?? "").trim();
+  if (href.startsWith("#")) return href.length > LINK_EXTRA_MAX ? undefined : "";
+  if (href === "") return "";
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return undefined;
+  }
+  return url.search.length + url.hash.length > LINK_EXTRA_MAX ? undefined : url.host;
 }
 
 /** A list item (or `dd`, `dt`) under another with only `div`, `p` or inline elements between: parsed again, it would close the outer one. */
@@ -152,14 +184,39 @@ function settle(box: Element): void {
  * cleaned there, then adopted. A package's server is untrusted: a reader's program can make
  * it say anything.
  */
-export function toNodes(markup: string): DocumentFragment {
+export function toNodes(markup: string, options: { foreign?: boolean } = {}): DocumentFragment {
   const box = inertDocument().createElement("div");
   box.innerHTML = markup;
   clean(box);
-  settle(box);
   const fragment = document.createDocumentFragment();
+  // A foreign package's or document's server shows words only, with no link to click (D115).
+  if (options.foreign) {
+    fragment.append(textOf(box));
+    return fragment;
+  }
+  settle(box);
   fragment.append(...box.childNodes);
   return fragment;
+}
+
+const BREAKS = words(
+  "address blockquote br dd div dl dt h1 h2 h3 h4 h5 h6 hr li ol p pre table tr ul",
+);
+
+/** The words in `box`, with a line break where a block ends, as one text node. */
+function textOf(box: Element): Text {
+  let text = "";
+  const walk = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) text += node.nodeValue ?? "";
+    else if (node.nodeType === Node.ELEMENT_NODE) {
+      const breaks = BREAKS.has((node as Element).localName);
+      if (breaks && !text.endsWith("\n")) text += "\n";
+      for (const child of node.childNodes) walk(child);
+      if (breaks && !text.endsWith("\n")) text += "\n";
+    }
+  };
+  walk(box);
+  return document.createTextNode(text.replace(/\n{3,}/g, "\n\n").trim());
 }
 
 /** The nodes as HTML: for an API that hands out a string (`Hover.html`). */

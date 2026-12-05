@@ -8,10 +8,12 @@
  * `sandbox-frozen`. `configure` copies its argument, and the settings it hands out are
  * frozen snapshots, never the live values.
  */
+import { renderersKey } from "../protocol/renderers.ts";
 import type { Catalogue } from "../protocol/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import { type FrameKind, validateNetwork } from "../frame/policy.ts";
 import type { PageLimits } from "../protocol/remote.ts";
+import { startReader } from "./reader.ts";
 
 /**
  * Catalogues `configure` was given, each frozen, in order (`settings().messages`). The
@@ -81,6 +83,7 @@ export function configure(given: {
    */
   sources?: (string | Source)[];
 }): void {
+  startReader();
   // A copy, each getter read once: what is checked is what is set.
   const options = { ...given };
   // Everything is checked first: a refused value leaves the rest of this call undone.
@@ -116,7 +119,7 @@ export function configure(given: {
         `configure({ ${changed.join(", ")} }) changed after the first engine started: set it once, before any playground runs`,
       );
   }
-  checkIntegrity(next ?? sandbox, nextSources ?? sources, nextBase, integrity);
+  checkIntegrity(nextSources ?? sources, nextBase, integrity);
   if (named !== undefined) setRemotes(named);
   if (next !== undefined)
     sandbox = Object.freeze({ ...next, network: Object.freeze(next.network) });
@@ -147,10 +150,11 @@ export interface SandboxOptions {
    */
   network?: readonly string[];
   /**
-   * `"built-in"`: a package's own renderers do not run; their outputs show the text that says
-   * so. Stricter than the default. The build must be given the same value (`--renderers`).
+   * Whose own renderers run (D109 row 12). The default `"built-in"`: none; their outputs show
+   * the text that says so. `"package"`: every site package's; or a list of package ids. A foreign
+   * package's never run. The build must be given the same value (`--renderers`).
    */
-  renderers?: "default" | "built-in";
+  renderers?: "built-in" | "package" | readonly string[];
   /** Only `false` so far: nothing runs before the reader acts. Planned: `"marked"` (default) or `"off"` (D109). */
   autorun?: false;
   /** Whether code goes to a remote on the reader's action (`"ask"`, default) or on the site's say (`"site"`, D93). */
@@ -162,7 +166,7 @@ export interface Sandbox {
   level: "frame";
   /** Sorted, without repeats. */
   network: readonly string[];
-  renderers: "default" | "built-in";
+  renderers: "built-in" | "package" | readonly string[];
   autorun: false;
   consent: "ask" | "site";
 }
@@ -171,7 +175,7 @@ export interface Sandbox {
 let sandbox: Readonly<Sandbox> = Object.freeze({
   level: "frame",
   network: Object.freeze([]),
-  renderers: "default",
+  renderers: "built-in",
   autorun: false,
   consent: "ask",
 });
@@ -199,9 +203,21 @@ function checkSandbox(given: unknown): Sandbox {
         bad(error instanceof Error ? error.message : String(error));
       }
     } else if (key === "renderers") {
-      if (value !== "default" && value !== "built-in")
-        bad(`renderers ${JSON.stringify(value)} must be "default" or "built-in"`);
-      next.renderers = value as "default" | "built-in";
+      if (value === "default")
+        bad(
+          'renderers "default" is gone: a package\'s own renderers do not run unless you say so; use "built-in" (the default), "package" or a list of package ids',
+        );
+      if (value === "built-in" || value === "package") next.renderers = value;
+      else if (
+        Array.isArray(value) &&
+        value.length > 0 &&
+        value.every((id) => typeof id === "string" && /^[a-z][a-z0-9-]*$/.test(id))
+      )
+        next.renderers = Object.freeze([...new Set(value as string[])].sort());
+      else
+        bad(
+          `renderers ${JSON.stringify(value)} must be "built-in", "package" or a list of package ids`,
+        );
     } else if (key === "autorun") {
       if (value !== false)
         bad(`autorun ${JSON.stringify(value)} is not available: only false so far`);
@@ -213,7 +229,7 @@ function checkSandbox(given: unknown): Sandbox {
   }
   const changed =
     next.consent !== sandbox.consent ||
-    next.renderers !== sandbox.renderers ||
+    renderersKey(next.renderers) !== renderersKey(sandbox.renderers) ||
     next.network.join(" ") !== sandbox.network.join(" ");
   if (frozen && changed)
     throw new PlaygroundError(
@@ -224,18 +240,19 @@ function checkSandbox(given: unknown): Sandbox {
 }
 
 /**
- * A package source on another origin than the page needs an `integrity` pin once `network`
- * lowers the sandbox (a listed origin can supply code, so unpinned bytes are refused); at
- * the default it is a console warning (D105). The page's own origin needs none.
+ * A package source on another origin than the page needs an `integrity` pin (D109 row 19, D115):
+ * a swapped package shows false output, reads its engine's other documents and, with `network`,
+ * sends them. The page's own origin needs none, and a loopback source needs none when the page
+ * itself is on a loopback host (development). `paidia site` prints the hash.
  */
 function checkIntegrity(
-  settings: Sandbox,
   list: readonly Source[],
   base: string | undefined,
   pinned: string | undefined,
 ): void {
   const here = globalThis.location?.href;
   if (here === undefined) return;
+  const page = new URL(here);
   const all: Source[] =
     list.length > 0
       ? [...list]
@@ -244,19 +261,18 @@ function checkIntegrity(
         : [{ base, ...(pinned ? { integrity: pinned } : {}) }];
   for (const source of all) {
     if (source.integrity !== undefined) continue;
-    let origin: string;
+    let url: URL;
     try {
-      origin = new URL(source.base, here).origin;
+      url = new URL(source.base, here);
     } catch {
       continue;
     }
-    if (origin === new URL(here).origin) continue;
-    const message = `the package source ${source.base} is on another origin and has no integrity pin: its index.json is not checked against a hash (\`paidia site\` prints it)`;
-    if (settings.network.length > 0)
-      throw new TypeError(
-        `configure({ sandbox }): ${message}; with sandbox.network a source needs one`,
-      );
-    console.warn(`configure: ${message}`);
+    if (url.origin === page.origin) continue;
+    if (LOOPBACK.test(url.hostname) && LOOPBACK.test(page.hostname)) continue;
+    throw new PlaygroundError(
+      "integrity-required",
+      `the package source ${source.base} is on another origin and has no integrity pin: its index.json is not checked against a hash. Give the source an integrity (\`paidia site\` prints it)`,
+    );
   }
 }
 

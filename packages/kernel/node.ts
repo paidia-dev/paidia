@@ -47,11 +47,13 @@ export function initializeOver(
 }
 
 /**
- * A token that stands for the reader's action (`by: token`) in a test under Node. Refused
- * where `document` exists: a page's script never gets one, even from a bundled copy.
+ * A token that stands for the reader's action (`by: token`) in a test under Node; `named`: a
+ * press through an element that names the remote's host, a label (`"label"`) or the blocking
+ * question's button (`"question"`, D115). Refused where `document`
+ * exists: a page's script never gets one, even from a bundled copy.
  */
-export function readerToken(): ReaderToken {
+export function readerToken(options: { named?: "label" | "question" } = {}): ReaderToken {
   if (typeof document !== "undefined")
     throw new TypeError("a reader token is for tests under Node: this realm has a document");
-  return mintToken();
+  return mintToken(options.named);
 }

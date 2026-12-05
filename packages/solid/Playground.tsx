@@ -273,7 +273,9 @@ export function Playground(props: PlaygroundProps) {
     const island = host.closest("astro-island");
     if (island?.hasAttribute("data-pg-pressed")) {
       island.removeAttribute("data-pg-pressed");
-      void pg.run(undefined, { by: "reader" }).catch(() => {});
+      // The click the page script kept, if it is still the reader's action (D115).
+      const kept = (island as { paidiaPress?: Event }).paidiaPress;
+      void pg.run(undefined, { by: kept ?? "host" }).catch(() => {});
     }
   });
   createEffect(

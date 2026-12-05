@@ -23,8 +23,11 @@ export interface Rendered {
   html: string;
 }
 
-/** The text a reader gets, and the same as safe nodes and HTML. */
-export async function render(parts: readonly Markup[]): Promise<Rendered> {
+/**
+ * The text a reader gets, and the same as safe nodes and HTML. `foreign`: the server belongs to a
+ * foreign package or answers about a foreign document, so its words are text (D115).
+ */
+export async function render(parts: readonly Markup[], foreign = false): Promise<Rendered> {
   if (typeof document === "undefined") {
     return {
       text: parts
@@ -44,6 +47,7 @@ export async function render(parts: readonly Markup[]): Promise<Rendered> {
           : (marked.parse(p.value, { async: false }) as string),
       )
       .join("\n"),
+    { foreign },
   );
   return { text: withoutFences(nodes.textContent ?? ""), nodes, html: htmlOf(nodes) };
 }

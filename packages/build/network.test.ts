@@ -93,22 +93,22 @@ describe("a directory built with a network list (D105)", () => {
   });
 
   it("writes the page's script: define.js, then configure with the same values", async () => {
-    const out = await directory({ network: NETWORK, renderers: "built-in" });
+    const out = await directory({ network: NETWORK, renderers: "package" });
     const script = await read(out, "element/sandbox.js");
-    expect(script).toBe(sandboxScript({ network: NETWORK, renderers: "built-in" }));
+    expect(script).toBe(sandboxScript({ network: NETWORK, renderers: "package" }));
     expect(script).toContain('import { configure } from "./define.js"');
     expect(JSON.parse(/sandbox: (.*) \}\);/.exec(script)?.[1] ?? "null")).toEqual({
       network: NETWORK,
-      renderers: "built-in",
+      renderers: "package",
     });
     const index = validateIndex(JSON.parse(await read(out, "index.json")));
-    expect(index.sandbox?.renderers).toBe("built-in");
+    expect(index.sandbox?.renderers).toBe("package");
   });
 
-  it("records built-in renderers alone, with no frames", async () => {
-    const out = await directory({ renderers: "built-in" });
+  it("records package renderers alone, with no frames", async () => {
+    const out = await directory({ renderers: "package" });
     const index = validateIndex(JSON.parse(await read(out, "index.json")));
-    expect(index.sandbox).toEqual({ renderers: "built-in" });
+    expect(index.sandbox).toEqual({ renderers: "package" });
   });
 
   it.each([["*"], ["https://a.example/x"], ["http://a.example"], ["'self'"]])(

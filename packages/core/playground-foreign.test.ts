@@ -2,6 +2,7 @@
  * Foreign code on a page whose sandbox lists a network (docs/plan.md D105): it runs in an
  * engine of its own, opened at the default sandbox, never in the page's.
  */
+import { readerToken } from "../kernel/node.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Manifest } from "../protocol/index.ts";
 import { configure } from "../kernel/config.ts";
@@ -9,6 +10,9 @@ import type { EngineState } from "../kernel/engine.ts";
 import { createPlayground } from "./playground.ts";
 import { encodeProgram } from "./storage.ts";
 import { type FakeRegistry, fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
+
+/** Stands for the reader's press under Node (D115). */
+const reader = readerToken();
 
 // The kernel's connection and admission run for real, over the registry each test registers.
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -118,11 +122,11 @@ const link = async (text: string) => {
 };
 
 const output = async (pg: ReturnType<typeof createPlayground>) => {
-  const result = await pg.run(undefined, { by: "reader" });
+  const result = await pg.run(undefined, { by: reader });
   return (result.outputs["run"]?.items?.[0] as { data: string } | undefined)?.data;
 };
 
-describe("foreign code on a page with a network list (D105)", () => {
+describe("foreign code in an engine of its own (D105, D115)", () => {
   it("runs a share link's program in an engine of its own, and the page's code in the page's", async () => {
     configure({ sandbox: { network: ["https://api.example.org"] } });
     await link("evil()");
@@ -156,7 +160,7 @@ describe("foreign code on a page with a network list (D105)", () => {
     pg.dispose();
   });
 
-  it("uses the page's engine for foreign code when the page lists no network: nothing to separate", async () => {
+  it("runs foreign code in an engine of its own on every page, the default sandbox's included (D109 row 7)", async () => {
     await link("evil()");
     const engines: FakeEngine[] = [];
     const pg = createPlayground({
@@ -167,8 +171,9 @@ describe("foreign code on a page with a network list (D105)", () => {
     });
     await pg.ready;
     await vi.waitFor(() => expect(pg.provenance).toBe("foreign"));
-    expect(await output(pg)).toBe("page");
-    expect(engines).toHaveLength(1);
+    expect(await output(pg)).toBe("page/foreign");
+    expect(engines).toHaveLength(2);
+    expect(engines[0]?.produced).toEqual([]);
     pg.dispose();
   });
 });

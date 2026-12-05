@@ -15,11 +15,11 @@ describe("the sandbox a directory records and a site expects (D105)", () => {
     expect(recordedSandbox(await echoDirectory())).toEqual({ network: [] });
     const built = await echoDirectory({
       network: ["https://b.example", "https://a.example"],
-      renderers: "built-in",
+      renderers: ["b-lang", "a-lang"],
     });
     expect(recordedSandbox(built)).toEqual({
       network: ["https://a.example", "https://b.example"],
-      renderers: "built-in",
+      renderers: ["a-lang", "b-lang"],
     });
   });
 
@@ -36,8 +36,8 @@ describe("the sandbox a directory records and a site expects (D105)", () => {
     expect(() => checkSandboxRecord(lowered, { network: ["https://other.example"] })).toThrow(
       /same values/,
     );
-    expect(() => checkSandboxRecord(plain, { renderers: "built-in" })).toThrow(
-      /renderers built-in/,
+    expect(() => checkSandboxRecord(plain, { renderers: "package" })).toThrow(
+      /renderers built-in.*renderers package/,
     );
     expect(() => checkSandboxRecord(plain, { network: ["*"] })).toThrow(TypeError);
   });

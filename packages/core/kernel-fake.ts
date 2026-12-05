@@ -22,9 +22,12 @@ export interface EngineLike {
 export function fakeLanguage(options: {
   manifest: Manifest;
   engine: EngineLike;
-  allowRemote?: () => void;
+  allowRemote?: (hash?: string) => void;
+  remoteAllowed?: (hash?: string) => boolean;
+  provenance?: "site" | "foreign";
   grammarData?: unknown;
 }): unknown {
+  const agreed = new Set<string>();
   const shared = new Map<
     string,
     { value: unknown; close?: ((value: never) => void) | undefined }
@@ -44,7 +47,13 @@ export function fakeLanguage(options: {
     grammar: "toy",
     grammarData: options.grammarData ?? { name: "toy", scopeName: "source.toy", patterns: [] },
     engine: options.engine,
-    allowRemote: options.allowRemote ?? (() => {}),
+    provenance: options.provenance ?? "site",
+    allowRemote: (hash?: string) => {
+      agreed.add(hash ?? "");
+      options.allowRemote?.(hash);
+    },
+    remoteAllowed:
+      options.remoteAllowed ?? ((hash?: string) => agreed.has(hash ?? "") || agreed.has("")),
     shared: <T>(key: string, make: () => T, close?: (value: T) => void): T => {
       const kept = shared.get(key);
       if (kept) return kept.value as T;
@@ -62,7 +71,7 @@ export interface FakeRegistry {
   language(name: string): Promise<unknown>;
   hold(id: string): () => void;
   holders(id: string): number;
-  foreign(): FakeRegistry;
+  foreign(options?: { remote?: boolean }): FakeRegistry;
 }
 
 /** A registry whose `language` the test writes; `foreign` makes the registry of foreign code (D105). */

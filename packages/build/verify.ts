@@ -71,6 +71,8 @@ import {
   manifestSchema,
   validate,
   validateIndex,
+  type Renderers,
+  renderersKey,
 } from "../protocol/index.ts";
 import { type FrameKind, policyMatches, validateNetwork } from "../frame/policy.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
@@ -335,7 +337,7 @@ const sandboxRecordCheck: Check = ({ index }) => {
     findings.push(
       ok(
         "sandbox record",
-        `network [${network.join(" ")}], renderers ${recorded.renderers ?? "default"}`,
+        `network [${network.join(" ")}], renderers ${renderersKey(recorded.renderers as Renderers | undefined)}`,
       ),
     );
   return findings;

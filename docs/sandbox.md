@@ -37,8 +37,9 @@ default build's frame documents and header files to stored copies).
 ## Programs from elsewhere
 
 A program can reach a page from a share link (`share`), from another user's stored entry
-(`openKey`), from a collaborator's change (`applyChanges`) and from `embed.html`. Each
-playground records where its code came from, and the snapshot says it (`provenance`):
+(`openKey`), from a collaborator's change (`applyChanges`), from `embed.html` and from a language
+package the site did not list. Each playground records where its code came from, and the snapshot
+says it (`provenance`):
 
 | `provenance` | The code is |
 |---|---|
@@ -46,13 +47,44 @@ playground records where its code came from, and the snapshot says it (`provenan
 | `reader` | the reader's: typed over the page's code, or stored by the reader |
 | `foreign` | from a link, another user, a collaborator or `embed.html` |
 
-Foreign stays foreign until `reset()`, the site's own `code`, or the reader's edit.
+A document is as foreign as its most foreign part: the code, the setup, a prelude, or a cell it
+builds on. It stays foreign until `reset()` or until the site gives it other text: `code = …`
+with the same foreign text keeps it foreign, and `load(text, { provenance })` states one. The
+reader's own typing after their first press on that document carries what they admitted. A
+custom adapter's entry is foreign unless it says it is the reader's.
 
-**Your script's `run()` does not run foreign code.** `run()` is the host's call, not the
-reader's, and a page that ran it on load would run a stranger's link without anyone pressing
-anything. So a host `run()` of foreign code is refused with the error `foreign-code` until
-the reader has run that same code. A reader's Run works as always. Code you set yourself, and
-code the reader typed, runs from your script as before.
+**What counts as the reader's press.** Calls take `by`: the event that caused them (`run(output,
+{ by: event })`), or `"host"` for the site's own call. The strings `"reader"` and `remote: true`
+are gone and throw. An event counts if the browser made it (trusted), it is a click, Enter or
+Space (not repeating, not composing), Mod+Enter, or a `command` from a trusted click, it is
+younger than 5 s, and no other playground used it. `click()`, `dispatchEvent`, an object that
+looks like an event, a `Proxy` of one and an event from another frame's realm do not count.
+Only a press on a control that names the act admits a foreign document: the toolbar's Run and
+Activate, the notice's buttons, a site's button with `command="--run"` or `--activate` (or
+`data-pg-act`), and the chord Mod+Enter in the editor. A click in the editor admits nothing. A
+site's own Run button passes its handler's event:
+
+```ts
+button.addEventListener("click", (event) => pg.run(undefined, { by: event }));
+```
+
+**Your script's `run()` does not run foreign code.** `run()` with `by: "host"` is the host's
+call, not the reader's, and a page that ran it on load would run a stranger's link without anyone
+pressing anything. So it is refused with the error `foreign-code` until the reader has run that
+same text. Code you set yourself, and code the reader typed, runs from your script as before.
+
+**No worker sees a foreign document before the press.** The language server too: a foreign
+document gets no diagnostics, hover or completion until the reader presses Run or Activate.
+
+**Foreign code and foreign packages run in an engine of their own**, at the default, on every
+page, whatever `sandbox` says. A package is foreign when it comes from a source that
+`configure({ sources })` does not list, or when the site requires `integrity` and the package has
+none (error `integrity-required`). A foreign package has an empty grammar, no renderer and never
+runs on a remote.
+
+**Markup from a server or a package** becomes nodes in one place. A link shows its host after its
+words, `(host)`; a link whose query and fragment together are over 64 characters is its text
+only.
 
 ## The `sandbox` setting
 
@@ -80,7 +112,7 @@ The setting holds these keys:
 |---|---|---|
 | `consent` | `"ask"` (default), `"site"` | `"ask"`: the reader agrees, in a notice that names the host, before a playground's code goes to a remote; `"site"`: your page, not the reader, consents (use it only where you have told your readers). Was `configure({ consent })`. |
 | `network` | `[]` (default), a list of origins | The origins your own programs may reach. See "Network". |
-| `renderers` | `"default"`, `"built-in"` | `"built-in"`: a package's renderers do not run. See "Renderers". |
+| `renderers` | `"built-in"` (default), `"package"`, a list of package ids | `"built-in"`: a package's renderers do not run; `"package"` or ids let those packages' own renderers run. `"default"` is gone. See "Renderers". |
 
 No setting is read from the page's URL: `?pg-lsp=session` once chose a language-server client, and
 there is one client now (D114).
@@ -137,14 +169,17 @@ your list, and the world's `fetch` passes a listed origin to the browser's with
 ## Renderers
 
 ```ts
-configure({ sandbox: { renderers: "built-in" } });
+configure({ sandbox: { renderers: "package" } });   // or ["my-language"]
 ```
 
-A package's renderer module (a chart, a custom view) does not run. Its kind of output shows the
-text alternative the output carries, and the framework's own `text/html` renderer still draws.
-Build with `paidia site --renderers built-in` (or `mkPlaygrounds { sandbox = { renderers =
-"built-in"; }; }`) so `index.json` records it. This closes the WebKit leak under "Residual
-risks"; the cost is that package renderers do not draw.
+By default (`"built-in"`) a package's renderer module (a chart, a custom view) does not run.
+Its kind of output shows the text alternative the output carries, and the framework's own
+`text/html` renderer still draws. To let packages' renderers draw, build with `paidia site
+--renderers package` (or `--renderers <id>`; `mkPlaygrounds { sandbox = { renderers =
+"package"; }; }`) so `index.json` records it, and give `configure` the same value; a page and a
+build that disagree fail with `sandbox-mismatch`. The built-in default closes the WebKit leak
+under "Residual risks"; the cost is that package renderers do not draw until you say so. A
+foreign package's renderer never runs.
 
 ## Running on a remote
 
@@ -170,7 +205,10 @@ in the output pane (below the code, which does not move) says "Running this send
 Send it?". Only its button agrees; Escape or Cancel sends nothing, and pressing Run again asks
 again. After the reader agrees, that playground runs on the remote without asking until the page
 unloads. Your own `run()` never agrees for the reader (`remote-consent`), and an output that
-follows the code never starts the remote. If the remote is full, down for maintenance or does not
+follows the code never starts the remote. Agreement is a press, through a control that is
+connected, visible and has the host in its text, as the reader saw it when pressing. For a
+foreign document the question is the playground's own, agrees for that text alone, and no other
+control agrees; a foreign package never runs on a remote. If the remote is full, down for maintenance or does not
 have the package, a playground whose workers all have a browser variant runs there and says why;
 one that does not shows the remote's reason. While the remote connects or has no room, the
 toolbar's indicator says so ("Waiting for room on *host*: place 2…"); a refusal, maintenance
@@ -227,6 +265,6 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
   not data. WebRTC is closed (the frame removes its constructors), and the policy refuses
   nested frames, windows and requests. The built-in HTML renderer drops `<link>`, so only
   package renderers are open to it.
-- **The switch that closes it is `sandbox.renderers: "built-in"`.** Package renderers then
-  show their text alternative instead (see "Renderers"). Without it, a page that cannot accept
-  the leak uses no third-party language package, or pins the ones it uses (`integrity`).
+- **The default closes it** (`sandbox.renderers: "built-in"`): package renderers show their text
+  alternative instead (see "Renderers"). A page that lets packages' renderers draw and cannot
+  accept the leak uses no third-party language package, or pins the ones it uses (`integrity`).

@@ -515,15 +515,16 @@ export interface EditorOptions {
   language: string;
   indent?: string;
   readOnly?: boolean;
-  /** Ctrl/⌘+Enter. */
-  onRun?: () => void;
+  /** Ctrl/⌘+Enter; `event` is the key press (D115: the reader's action). */
+  onRun?: (event: KeyboardEvent | undefined) => void;
   /** After each update that changed the code; `remote` when only remote changes did. */
   onChange?: (text: string, remote: boolean) => void;
   /**
    * Each local transaction that changed the code: its changes, against the
-   * code before it (offsets in the code, not the document), and the code after it.
+   * code before it (offsets in the code, not the document), and the code after it. `typed`: the
+   * reader's own typing, pasting or deleting (not undo, redo, a format, a completion or a fix).
    */
-  onLocalChange?: (changes: TextChange[], text: string) => void;
+  onLocalChange?: (changes: TextChange[], text: string, typed: boolean) => void;
   /** The document position under the pointer, as it moves; `null` when it leaves. */
   onHover?: (position: Position | null) => void;
   /** The editor takes focus. */
@@ -751,6 +752,8 @@ export function createEditor(options: EditorOptions): Editor {
   let start = layout.end;
   let server: ServerExtensions | undefined;
   const code = (doc: Text) => doc.sliceString(start);
+  /** The last key pressed here: Mod+Enter's run passes it as the reader's action (D115). */
+  let lastKey: KeyboardEvent | undefined;
   const view = new EditorView({
     parent,
     root,
@@ -758,6 +761,14 @@ export function createEditor(options: EditorOptions): Editor {
       doc: layout.text + options.doc,
       extensions: [
         prefixExtension(layout, t, options.reserve === true),
+        Prec.highest(
+          EditorView.domEventHandlers({
+            keydown: (event) => {
+              lastKey = event;
+              return false;
+            },
+          }),
+        ),
         highlightActiveLineGutter(),
         highlightActiveLine(),
         drawSelection(),
@@ -781,7 +792,7 @@ export function createEditor(options: EditorOptions): Editor {
                 {
                   key: "Mod-Enter",
                   run: () => {
-                    options.onRun?.();
+                    options.onRun?.(lastKey);
                     return true;
                   },
                   preventDefault: true,
@@ -833,7 +844,14 @@ export function createEditor(options: EditorOptions): Editor {
             tr.changes.iterChanges((from, to, _fromB, _toB, inserted) => {
               changes.push({ from: from - start, to: to - start, insert: inserted.toString() });
             });
-            options.onLocalChange(changes, code(tr.newDoc));
+            options.onLocalChange(
+              changes,
+              code(tr.newDoc),
+              tr.isUserEvent("input.type") ||
+                tr.isUserEvent("input.paste") ||
+                tr.isUserEvent("input.drop") ||
+                tr.isUserEvent("delete"),
+            );
           }
           options.onChange?.(code(u.state.doc), remote);
         }),

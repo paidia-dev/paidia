@@ -122,7 +122,10 @@ type Handler = (request: IncomingMessage, response: ServerResponse, next: () => 
 export const PRESSED = `document.addEventListener("click", (event) => {
   const run = event.target instanceof Element ? event.target.closest(".pg-run") : null;
   const island = run ? run.closest("astro-island") : null;
-  if (island && island.hasAttribute("ssr")) island.setAttribute("data-pg-pressed", "");
+  if (island && island.hasAttribute("ssr")) {
+    island.setAttribute("data-pg-pressed", "");
+    island.paidiaPress = event;
+  }
 }, true);`;
 
 /**

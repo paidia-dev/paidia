@@ -37,7 +37,7 @@
  * The frame documents come from `frames`: the frame build's output (`frames.json` and
  * `frame/`), or the framework's npm package `cdn/` (`frames/<policy>/<hash>.html`).
  *
- *   node packages/build/site.ts [--precompress] [--base <base>] [--messages <dir>] [--network <origin>]… [--renderers built-in] <out> <frames-dir> <element-dir|-> <package-dir>…
+ *   node packages/build/site.ts [--precompress] [--base <base>] [--messages <dir>] [--network <origin>]… [--renderers package|<ids>] <out> <frames-dir> <element-dir|-> <package-dir>…
  */
 import { createHash } from "node:crypto";
 import { chmod, copyFile, cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -53,6 +53,7 @@ import {
   toNginx,
 } from "../headers/index.ts";
 import { validateNetwork, withNetwork } from "../frame/policy.ts";
+import { parseRenderers, type Renderers } from "./sandbox-record.ts";
 import {
   blobName,
   type Catalogue,
@@ -94,8 +95,11 @@ export interface SiteOptions {
    * the frame documents are also made for this list, and the page must configure the same.
    */
   network?: string[];
-  /** `"built-in"`: the page sets `sandbox.renderers` (D105); recorded in `index.json`. */
-  renderers?: "built-in";
+  /**
+   * `"package"` or package ids: whose own renderers may run (D109 row 12); the page sets
+   * `sandbox.renderers` the same. Recorded in `index.json`; left out, none run.
+   */
+  renderers?: Renderers;
 }
 
 /**
@@ -290,7 +294,7 @@ export async function networkFrames(
  * The page's script for a sandbox the build was given (D105): it loads `define.js` and calls
  * `configure` with the values `index.json` records. A page loads this in place of `define.js`.
  */
-export function sandboxScript(sandbox: { network: string[]; renderers?: "built-in" }): string {
+export function sandboxScript(sandbox: { network: string[]; renderers?: Renderers }): string {
   const value = {
     ...(sandbox.network.length > 0 ? { network: sandbox.network } : {}),
     ...(sandbox.renderers ? { renderers: sandbox.renderers } : {}),
@@ -393,6 +397,16 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
       ...indexEntry(manifest, path),
       hash: createHash("sha256").update(text).digest("hex"),
     });
+    // A package's own renderer runs only when the site says so (D109 row 12): say how.
+    if (manifest.renderers && manifest.renderers.length > 0) {
+      const runs =
+        options.renderers === "package" ||
+        (Array.isArray(options.renderers) && options.renderers.includes(manifest.id));
+      if (!runs)
+        console.warn(
+          `note: ${manifest.id} declares renderers (${manifest.renderers.map((r) => r.kind).join(", ")}); they draw only if the site allows them: paidia site --renderers package (or --renderers ${manifest.id}), and configure({ sandbox: { renderers } }) to match`,
+        );
+    }
   }
 
   const messages = options.messages ? await writeMessages(options.messages, out) : undefined;
@@ -412,7 +426,14 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
       ? {
           sandbox: {
             ...(network.length > 0 ? { network } : {}),
-            ...(options.renderers ? { renderers: options.renderers } : {}),
+            ...(options.renderers
+              ? {
+                  renderers:
+                    typeof options.renderers === "string"
+                      ? options.renderers
+                      : [...options.renderers],
+                }
+              : {}),
             ...(listed
               ? {
                   frames: {
@@ -464,7 +485,7 @@ if (import.meta.main) {
   let base: string | undefined;
   let messages: string | undefined;
   const origins: string[] = [];
-  let renderers: "built-in" | undefined;
+  let renderers: Renderers | undefined;
   for (;;) {
     if (args[0] === "--precompress") {
       precompressed = true;
@@ -480,18 +501,18 @@ if (import.meta.main) {
       origins.push(args.shift() ?? "");
     } else if (args[0] === "--renderers") {
       args.shift();
-      const value = args.shift();
-      if (value !== "built-in") {
-        console.error('--renderers takes "built-in"');
+      try {
+        renderers = parseRenderers(args.shift() ?? "");
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
         process.exit(2);
       }
-      renderers = value;
     } else break;
   }
   const [out, frames, element, ...packages] = args;
   if (!out || !frames || element === undefined) {
     console.error(
-      "usage: site.ts [--precompress] [--base <base>] [--messages <dir>] [--network <origin>]… [--renderers built-in] <out> <frames-dir> <element-dir|-> <package-dir>…",
+      "usage: site.ts [--precompress] [--base <base>] [--messages <dir>] [--network <origin>]… [--renderers package|<ids>] <out> <frames-dir> <element-dir|-> <package-dir>…",
     );
     process.exit(2);
   }

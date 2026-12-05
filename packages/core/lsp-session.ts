@@ -320,6 +320,8 @@ export class LspSession {
   readonly #sentListeners = new Set<(version: number, text: string) => void>();
   /** @internal Applies edits to this document when the server asks (`workspace/applyEdit`). */
   applier: ((edits: shape.TextEdit[]) => boolean) | undefined;
+  /** Whether the server's Markdown is text: a foreign package, or a foreign document (D115). The model sets it. */
+  foreignMarkup: () => boolean = () => false;
 
   /** @internal Made by `LspConnection.open`. */
   constructor(

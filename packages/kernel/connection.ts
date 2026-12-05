@@ -24,10 +24,13 @@ import {
   type ProduceParams,
   type ProduceResult,
   type Role,
+  documentHash,
 } from "../protocol/index.ts";
-import { Admission, type Provenance, type Why } from "./admit.ts";
+import { applyChanges } from "../protocol/text.ts";
+import { Admission, type By, type Provenance, type Why } from "./admit.ts";
 import type { CatalogEntry } from "./catalog.ts";
-import { chooseRemote, defaultBase, sandboxSettings } from "./config.ts";
+import { chooseRemote, defaultBase } from "./config.ts";
+import { nameHost, startReader } from "./reader.ts";
 import type { EngineState, RunLimits } from "./engine.ts";
 import { type Language, type Registry, registry } from "./registry.ts";
 import { Client, Timeout } from "./rpc.ts";
@@ -125,8 +128,8 @@ export interface OpenOptions {
   /** A remote of `configure({ remotes })` by name, or `"off"` (D93); absent: the site's default remote. */
   remote?: string;
   /**
-   * The document's provenance (D105): foreign code runs in an engine of its own, at the
-   * default sandbox, whenever the page's sandbox lowers anything (today: a `network` list).
+   * The composed document's provenance (D105, D115): foreign code runs in an engine of its own,
+   * at the default sandbox, whatever the page's sandbox lowers.
    */
   trust?: Provenance;
   /** The document this connection syncs, by the URI the worker sees, or made from the manifest. */
@@ -160,10 +163,12 @@ export interface Connection {
   readonly holders: number;
   /** Whether the engine runs in a registry of its own for foreign code (D105). */
   readonly foreign: boolean;
+  /** Whose package it is (D109 row 9): `foreign` for a base the site did not name. */
+  readonly packageProvenance: "site" | "foreign";
   /** Whether this connection's engine is the one a document of `trust` runs in (else open another, `follows` this). */
   suits(trust: Provenance): boolean;
   onState(handler: (state: EngineState) => void): () => void;
-  /** A run's admission (D105), alone: refused with `foreign-code`; the reader's run is recorded as consent. */
+  /** A run's admission (D115), alone: refused with `foreign-code`; the reader's press is recorded as consent. */
   admit(why: Why): void;
   /**
    * Starts the workers for a run, an item's action (the `outputs` role) or the language server
@@ -175,6 +180,12 @@ export interface Connection {
     why: Why,
     options?: { roles?: readonly Role[] },
   ): Promise<void>;
+  /** Whether `by` is the reader's press (D115): a trusted, recent event nothing else used; kept for this document's line. */
+  reader(by: By): boolean;
+  /** The reader typed in the editor, from `before` to `after`: after their first press on a foreign document the new text carries the admission. */
+  carry(before: string, after: string): void;
+  /** A change that is not the reader's typing: a foreign document's admission stops following its text. */
+  dropCarry(): void;
   /** Sends this connection's document to the workers; nothing once the connection is closed. */
   sync(message: DocumentSync, why: Why): void;
   /** The language server's `initialize` and `initialized`; the server's answer, and a link for its queries. */
@@ -207,8 +218,22 @@ export interface Connection {
   shared<T>(key: string, make: () => T, close?: (value: T) => void): T;
   /** Forgets what `shared` kept under `key`, if it is still `value`. */
   unshare(key: string, value: unknown): void;
-  /** The reader agreed that code goes to the site's remote (D93). */
-  allowRemote(): void;
+  /**
+   * The reader pressed something that agrees to send code to the site's remote (D93, D115): true
+   * (and the agreement kept) only if `by` is their press through a registered element that names
+   * the host, connected, visible and showing it when pressed; for a foreign document only through
+   * the blocking question's own button, and for that text alone. Nothing else agrees.
+   */
+  allowRemote(by: By): boolean;
+  /** Whether the code may go to the remote now (the site's `consent: "site"`, or an agreement above). */
+  readonly consented: boolean;
+  /**
+   * Registers an element that names the remote's host (D115): a press through it, connected,
+   * visible and with the host in its text, may send without the blocking question; with
+   * `question`, it is that question's button, the only agreement a foreign document takes. The
+   * function returned unregisters it. Nothing without a remote.
+   */
+  names(element: Element, options?: { question?: boolean }): () => void;
   /** Forgets every session in the workers. */
   reset(): Promise<void>;
   /** The page no longer shows items holding these refs. */
@@ -217,6 +242,21 @@ export interface Connection {
   stop(): void;
   /** Lets go of the engine; the connection does nothing more. */
   close(): void;
+}
+
+/** The text a document sync leaves in the worker, given what it held: undefined for a close. */
+function textAfter(
+  message: { method: string; params?: unknown },
+  held: string | undefined,
+): string | undefined {
+  const p = message.params as {
+    textDocument?: { text?: string };
+    contentChanges?: Parameters<typeof applyChanges>[1];
+  };
+  if (message.method === "textDocument/didOpen") return p.textDocument?.text;
+  if (message.method !== "textDocument/didChange" || !p.contentChanges) return undefined;
+  const whole = p.contentChanges.some((c) => !c.range);
+  return held === undefined && !whole ? undefined : applyChanges(held ?? "", p.contentChanges);
 }
 
 /** A guarded link over a new client on the engine's channel: queries only. */
@@ -253,10 +293,10 @@ function asTimeout(error: unknown, output: string): unknown {
 
 /**
  * Opens a connection to `language`'s engine for one document: finds the package, picks the
- * registry (base, scope, remote, and a registry of its own for foreign code when the page's
- * sandbox lowers anything) and holds the engine until `close()`.
+ * registry (base, scope, remote, and a registry of its own for foreign code) and holds the engine until `close()`.
  */
 export async function open(language: string, options: OpenOptions): Promise<Connection> {
+  startReader();
   const choice = chooseRemote(options.remote);
   if (choice.kind === "unknown")
     throw new PlaygroundError(
@@ -268,18 +308,22 @@ export async function open(language: string, options: OpenOptions): Promise<Conn
     options.scope ?? "",
     choice.kind === "use" ? choice.remote : undefined,
   );
-  const foreign = ownEngine(options.trust);
+  // A foreign package, or foreign code, runs in a registry of its own at the default (D115).
+  // The page's registry holds the package's entry (its engine is made only when used).
+  const probe = await page.language(language);
+  const foreignPackage = probe.provenance === "foreign";
+  const foreign = foreignPackage || ownEngine(options.trust);
   const followed = options.follows === undefined ? undefined : lines.get(options.follows);
   const line: Line =
     followed?.page === page
       ? followed
       : { page, admission: followed?.admission ?? new Admission(), foreign: undefined };
   // One registry of its own for the foreign code of one line of connections, as for one document.
-  if (foreign && !line.foreign) line.foreign = page.foreign();
+  if (foreign && !line.foreign) line.foreign = page.foreign({ remote: !foreignPackage });
   const chosen: Registry = foreign ? (line.foreign as Registry) : page;
-  const l = await chosen.language(language);
+  const l = chosen === page ? probe : await chosen.language(language);
   const uri = typeof options.uri === "string" ? options.uri : options.uri(l.manifest);
-  const connection = connect(l, chosen, uri, foreign, line.admission);
+  const connection = connect(l, chosen, uri, foreign, foreignPackage, line.admission);
   lines.set(connection, line);
   return connection;
 }
@@ -293,15 +337,15 @@ interface Line {
 
 const lines = new WeakMap<Connection, Line>();
 
-/** Foreign code runs in an engine of its own whenever the page's sandbox lowers anything (D105: today, a `network` list). */
-const ownEngine = (trust: Provenance | undefined) =>
-  trust === "foreign" && sandboxSettings().network.length > 0;
+/** Foreign code runs in an engine of its own, at the default sandbox, on every page (D109 row 7, D115). */
+const ownEngine = (trust: Provenance | undefined) => trust === "foreign";
 
 function connect(
   l: Language,
   holder: Registry,
   uri: string,
   foreign: boolean,
+  foreignPackage: boolean,
   admission: Admission,
 ): Connection {
   const id = l.manifest.id;
@@ -314,8 +358,14 @@ function connect(
   const offIdle = l.engine.onState((s) => {
     if (s.kind === "idle") startedRoles.clear();
   });
+  /** The last reason given: the remote's consent is asked of this document (D115). */
+  let lastWhy: Why | undefined;
   const live = () => {
     if (closed) throw new PlaygroundError("cancelled", "the connection is closed");
+  };
+  const noted = (why: Why) => {
+    live();
+    lastWhy = why;
   };
   const send = (message: { method: string; params: unknown }) =>
     l.engine.channel.send(JSON.stringify(notification(message.method, message.params)));
@@ -335,6 +385,7 @@ function connect(
     grammarData: l.grammarData,
     index: l.index,
     root: l.root,
+    provenance: l.provenance,
   });
 
   /** Starts the `roles`' workers: a role this connection started and the engine still runs needs no second call; one being started is waited for, not asked for again. */
@@ -401,33 +452,60 @@ function connect(
     get holders() {
       return holder.holders(id);
     },
-    suits: (trust) => ownEngine(trust) === foreign,
+    packageProvenance: foreignPackage ? "foreign" : "site",
+    suits: (trust) => foreignPackage || ownEngine(trust) === foreign,
+    get consented() {
+      const d = lastWhy?.document;
+      return l.remoteAllowed(d?.provenance === "foreign" ? documentHash(d.text) : undefined);
+    },
+    names: (element, o = {}) => {
+      const host = l.engine.remote?.host;
+      return host === undefined ? () => {} : nameHost(element, host, o.question === true);
+    },
+    allowRemote: (by) => {
+      const press = admission.press(by);
+      const host = l.engine.remote?.host;
+      if (!press || host === undefined) return false;
+      const d = lastWhy?.document;
+      if (d?.provenance === "foreign") {
+        if (!press.asked.has(host)) return false;
+        l.allowRemote(documentHash(d.text));
+      } else {
+        if (!press.hosts.has(host)) return false;
+        l.allowRemote();
+      }
+      return true;
+    },
     onState: (handler) => l.engine.onState(handler),
     admit: (why) => {
-      live();
-      admission.run(why);
+      noted(why);
+      admission.admit("run", why);
     },
+    reader: (by) => admission.reader(by),
+    carry: (before, after) => admission.carry(before, after),
+    dropCarry: () => admission.dropCarry(),
     start: async (role, why, options = {}) => {
-      live();
-      if (role === "run") admission.run(why);
-      else if (role === "action") admission.action(why);
-      else admission.lsp(why);
+      noted(why);
+      admission.admit(role === "lsp" ? "check" : "run", why);
       await startRoles(options.roles ?? (role === "lsp" ? ["lsp" as const] : ["outputs" as const]));
     },
     sync: (message, why) => {
       // A closed connection's document is gone with it: a late `didClose` has nowhere to go.
       if (closed) return;
-      live();
+      noted(why);
       if (!SYNC.has(message.method))
         throw new TypeError(`${String(message.method)} is not document sync`);
       if (message.params.textDocument.uri !== uri)
         throw new TypeError(`a connection syncs its own document, ${uri}`);
-      admission.sync(why);
+      if (message.method !== "textDocument/didClose" && why.document.provenance === "foreign") {
+        const sent = textAfter(message, l.engine.text(uri)) ?? why.document.text;
+        admission.admit("check", why, sent);
+      }
       send(message);
     },
     lsp: async (params, why, options = {}) => {
-      live();
-      admission.lsp(why);
+      noted(why);
+      admission.admit("check", why);
       await startRoles(options.roles ?? ["lsp"]);
       const client = new Client(l.engine.channel);
       try {
@@ -442,10 +520,14 @@ function connect(
       }
     },
     produce: async (params, why, onItems, signal, limits) => {
-      live();
+      noted(why);
       if (params.textDocument.uri !== uri)
         throw new TypeError(`a connection produces for its own document, ${uri}`);
-      admission.produce(why, l.engine.text(uri));
+      admission.admit("run", why);
+      // The text the worker holds is admitted too: a stale one the reader never ran is not run.
+      const held = l.engine.text(uri);
+      if (held !== undefined && why.document.provenance === "foreign")
+        admission.admit("run", why, held);
       try {
         return await l.engine.produce(params, onItems, signal, limits);
       } catch (error) {
@@ -453,10 +535,16 @@ function connect(
       }
     },
     action: async (params, why, onItems, signal, limits) => {
-      live();
+      noted(why);
       if (params.textDocument.uri !== uri)
         throw new TypeError(`a connection acts on its own document, ${uri}`);
-      admission.action(why);
+      admission.admit(
+        "run",
+        why,
+        why.document.provenance === "foreign"
+          ? (l.engine.text(uri) ?? why.document.text)
+          : why.document.text,
+      );
       try {
         return await l.engine.action(params, onItems, signal, limits);
       } catch (error) {
@@ -473,7 +561,6 @@ function connect(
     },
     shared: (key, make, close) => l.shared(`page:${key}`, make, close),
     unshare: (key, value) => l.unshare(`page:${key}`, value),
-    allowRemote: () => l.allowRemote(),
     reset: async () => {
       live();
       await l.engine.reset();

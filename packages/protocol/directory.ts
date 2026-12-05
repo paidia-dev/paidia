@@ -25,6 +25,7 @@ import {
   optional,
   record,
   string,
+  union,
   unknown,
   validate,
 } from "./schema.ts";
@@ -114,7 +115,7 @@ export const directoryIndex = object({
   sandbox: optional(
     object({
       network: optional(array(string({ minLength: 1 }))),
-      renderers: optional(literal("built-in")),
+      renderers: optional(union([literal("package"), array(string({ minLength: 1 }))])),
       frames: optional(
         object({
           wasm: string({ minLength: 1 }),
@@ -129,6 +130,8 @@ export const directoryIndex = object({
   /** Reserved (D71). */
   remote: optional(unknown()),
 });
+
+export { type Renderers, renderersKey } from "./renderers.ts";
 
 export type IndexPackage = Infer<typeof indexPackage>;
 export type DirectoryIndex = Infer<typeof directoryIndex>;
