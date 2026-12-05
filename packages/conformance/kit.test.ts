@@ -26,7 +26,30 @@ const options = {
   patienceMs: 5000,
 };
 
+/** A copy of the test package with one worker per role, assembled. */
+async function roles() {
+  const dir = await mkdtemp(join(tmpdir(), "kit-"));
+  await cp(join(import.meta.dirname, "..", "..", "tests", "packages", "roles"), dir, {
+    recursive: true,
+  });
+  const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
+  await assemble(dir, source);
+  return dir;
+}
+
 describe("the conformance kit", () => {
+  it("starts the outputs worker alone and checks Run (outputs alone, D113)", async () => {
+    const findings = await checkPackage(await roles(), { patienceMs: 5000 });
+    expect(report(findings)).not.toContain("FAIL");
+    const alone = findings.filter((f) => f.check.includes("outputs alone"));
+    expect(alone.map((f) => f.check)).toEqual([expect.stringMatching(/outputs alone: Run on hello/)]);
+  });
+
+  it("adds no outputs-alone check to a package whose one worker serves both roles", async () => {
+    const findings = await checkPackage(await echo(), options);
+    expect(findings.some((f) => f.check.includes("outputs alone"))).toBe(false);
+  });
+
   it("passes a package written by hand, without a library", async () => {
     const findings = await checkPackage(await echo(), options);
     expect(report(findings)).not.toContain("FAIL");

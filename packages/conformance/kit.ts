@@ -22,7 +22,10 @@
  *      produced from with status `error` and its reason (docs/protocol.md §5.2);
  *   6. cancellation: an answer (or RequestCancelled) soon after a cancel,
  *      or else a worker the host would restart, which is said, not failed;
- *   7. no request outside the package's files, ever.
+ *   7. no request outside the package's files, ever;
+ *   8. outputs alone (D113): a package with a worker that does not serve `outputs` starts only
+ *      the workers that do, as the host does for Run with no language server, and its first
+ *      example's outputs answer as with every worker.
  *
  * `Probes` the Node.js running it lacks skip that variant, with a note.
  * With `update`, the expected files are written instead of compared.
@@ -59,6 +62,7 @@ import {
   type Variant,
   validate,
   workerFeatures,
+  workersFor,
 } from "../protocol/index.ts";
 import { type Finding, hasProbe, report } from "./findings.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
@@ -1116,6 +1120,7 @@ async function checkVariant(
     await Promise.all(started.map((s) => s.node.terminate()));
   }
   if (named === undefined) return;
+  await checkOutputsAlone(dir, manifest, chosen, label, options, note);
   // The editor features again through the host's session (D85), while the editor's library
   // client remains: on workers of its own, started once the kit's have stopped (a remote may
   // run one jail at a time), which the session initializes as a page does (D84).
@@ -1149,3 +1154,138 @@ async function checkVariant(
     label,
   );
 }
+
+/**
+ * Check 8 (D113): the workers that serve `outputs` started alone. A host runs Run with no
+ * language server, so what a package's outputs need from its other workers shows here: the
+ * first example's outputs answer, and what Run prints equals the expected file. A package
+ * whose every worker serves `outputs` has nothing to add.
+ */
+async function checkOutputsAlone(
+  dir: string,
+  manifest: Manifest,
+  chosen: { worker: Manifest["workers"][number]; start: () => NodeWorker }[],
+  label: string,
+  options: KitOptions,
+  note: (check: string, ok: boolean, message?: string) => void,
+): Promise<void> {
+  const serving = workersFor(manifest, ["outputs"]);
+  const alone = chosen.filter((_, i) => serving.includes(i));
+  const example = manifest.examples[0];
+  if (alone.length === chosen.length || manifest.outputs.length === 0 || !example) return;
+  const at = (check: string) => `${label}: outputs alone: ${check}`;
+  const patience = options.patienceMs ?? 60_000;
+  const started = alone.map((c) => ({ ...c, node: c.start() }));
+  try {
+    try {
+      await Promise.all(started.map((s) => s.node.ready));
+    } catch (error) {
+      note(at("start"), false, String(error));
+      return;
+    }
+    const router = new Router(
+      started.map((s) => ({ id: s.worker.id, serves: s.worker.serves, channel: s.node.channel })),
+    );
+    const client = new Client(router);
+    const streamed = new Map<string | number, Item[]>();
+    client.onNotification(METHODS.items, (p) => {
+      const params = streamedItems(p);
+      if (!params) return;
+      const list = streamed.get(params.request) ?? [];
+      for (const raw of params.items) {
+        const item = checkItem(raw);
+        if (typeof item !== "string") list.push(item);
+      }
+      streamed.set(params.request, list);
+    });
+    try {
+      await client.request(
+        "initialize",
+        {
+          processId: null,
+          rootUri: null,
+          locale: "en",
+          capabilities: { experimental: { playground: { version: 1, kinds: [], features: [] } } },
+        },
+        { timeoutMs: patience },
+      ).result;
+      client.notify("initialized", {});
+      const read = (path: string | undefined) =>
+        path === undefined ? Promise.resolve(undefined) : readFile(join(dir, path), "utf8");
+      const [code, setup, prelude, tests] = await Promise.all([
+        read(example.path),
+        read(example.setup),
+        read(example.prelude),
+        read(example.tests),
+      ]);
+      const doc = composeDocument({ setup, prelude, code: code ?? "" }, manifest);
+      const uri = `playground:///conformance/outputs-alone${manifest.extensions[0] ?? ""}`;
+      client.notify("textDocument/didOpen", {
+        textDocument: {
+          uri,
+          languageId: manifest.languageId ?? manifest.id,
+          version: 1,
+          text: doc.text,
+        },
+      });
+      let printed = "";
+      let ran = true;
+      for (const output of manifest.outputs.filter((o) => o.triggers.includes("run"))) {
+        const pending = client.request<ProduceResult>(
+          METHODS.produce,
+          {
+            output: output.id,
+            textDocument: { uri },
+            trigger: "run",
+            ...(doc.firstLine ? { firstLine: doc.firstLine } : {}),
+            ...(tests === undefined
+              ? {}
+              : {
+                  context: [
+                    {
+                      name: `tests${manifest.extensions[0] ?? ""}`,
+                      text: tests,
+                      role: "tests" as const,
+                    },
+                  ],
+                }),
+          },
+          { timeoutMs: patience },
+        );
+        try {
+          const result = await pending.result;
+          const items = [...(streamed.get(pending.id) ?? [])];
+          for (const raw of result.items ?? []) {
+            const item = checkItem(raw);
+            if (typeof item !== "string") items.push(item);
+          }
+          printed += printedText(items);
+          if (result.status !== (example.status ?? "ok")) ran = false;
+        } catch (error) {
+          ran = false;
+          note(at(`${output.id} on ${example.name}`), false, String(error));
+        }
+      }
+      const expected = (await read(example.expected)) ?? undefined;
+      const same = expected === undefined || printed === expected;
+      note(
+        at(`Run on ${example.name}`),
+        ran && same,
+        ran && same
+          ? undefined
+          : ran
+            ? `printed ${JSON.stringify(printed)}, expected ${JSON.stringify(expected)}`
+            : "an output did not answer as the example says",
+      );
+      await client.request("shutdown", undefined, { timeoutMs: patience }).result.catch(() => {});
+    } catch (error) {
+      note(at("initialize"), false, String(error));
+    } finally {
+      client.close();
+      router.close();
+    }
+  } finally {
+    await Promise.all(started.map((s) => s.node.terminate()));
+  }
+}
+

@@ -1,0 +1,42 @@
+{
+  "id": "roles",
+  "name": "Roles",
+  "version": "1.0.0",
+  "description": "Two workers, one per role: the outputs worker prints the document, the language server hovers. Both list one shared file.",
+  "aliases": [],
+  "extensions": [".roles"],
+  "grammar": { "scopeName": "source.roles", "path": "roles.tmLanguage.json" },
+  "workers": [
+    {
+      "id": "outputs",
+      "serves": ["outputs"],
+      "variants": [
+        {
+          "runtime": "js",
+          "entry": "outputs.js",
+          "files": ["outputs.js", "shared/greeting.txt"],
+          "policy": "wasm"
+        }
+      ]
+    },
+    {
+      "id": "server",
+      "serves": ["lsp"],
+      "variants": [
+        {
+          "runtime": "js",
+          "entry": "lsp.js",
+          "files": ["lsp.js", "shared/greeting.txt"],
+          "policy": "wasm"
+        }
+      ]
+    }
+  ],
+  "outputs": [
+    { "id": "run", "title": "Output", "triggers": ["run"], "kinds": ["text/x-ansi"] }
+  ],
+  "examples": [
+    { "name": "hello", "path": "examples/hello.roles", "expected": "examples/hello.out" }
+  ],
+  "license": "MIT OR Apache-2.0"
+}

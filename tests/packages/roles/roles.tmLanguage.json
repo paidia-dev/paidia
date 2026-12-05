@@ -1,0 +1,5 @@
+{
+  "scopeName": "source.roles",
+  "name": "Roles",
+  "patterns": [{ "match": "\\b[a-z]+\\b", "name": "keyword.other.roles" }]
+}
