@@ -53,7 +53,7 @@ import {
   `,
 })
 export class App {
-  readonly messages = { runSized: "Go ({name}, {size})" };
+  readonly messages = { downloadSize: "[{size}]" };
   readonly setup = "# setup <b>";
   readonly examples = [{ id: "one", label: "One", code: 'echo "one"' }];
 

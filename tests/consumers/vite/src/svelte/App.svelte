@@ -8,7 +8,7 @@
     type PlaygroundProps,
   } from "paidia/svelte";
 
-  const messages = { runSized: "Go ({name}, {size})" };
+  const messages = { downloadSize: "[{size}]" };
   const examples = [{ id: "one", label: "One", code: 'echo "one"' }];
 
   let code = $state('echo "svelte"');

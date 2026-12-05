@@ -3,7 +3,7 @@
 import { Playground, PlaygroundOutput, useElementPlayground, usePlaygroundState } from "paidia/vue";
 import { ref } from "vue";
 
-const messages = { runSized: "Go ({name}, {size})" };
+const messages = { downloadSize: "[{size}]" };
 const examples = [{ id: "one", label: "One", code: 'echo "one"' }];
 
 const code = ref('echo "vue"');
