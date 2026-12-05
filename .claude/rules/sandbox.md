@@ -37,7 +37,7 @@ sets `sandbox` changes only what "Levels" below says, and no line here changes b
 - **No cross-origin isolation.** No package may need SharedArrayBuffer (D7).
 - **A remote is opened by the page's core, on the reader's action.** Never from a frame or a
   worker; never before `activate()` or `run()`.
-- **The site names the remote.** Its URL comes from `index.json` or `configure()`; never from a
+- **The site names the remote.** Its URL comes from `configure({ remotes })` (D93); never from a
   manifest, an element or a message.
 - **The reader consents first.** Code goes to a remote only through a call that carries
   `remote: true` from a control naming the host, unless the site set

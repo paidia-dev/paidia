@@ -5,8 +5,11 @@ language package's workers when the reader's browser cannot. The wire is `docs/p
 §8; this is the machine's side. The language packages come from anywhere: a flake of their
 own, a directory built by `paidia engines`. Nothing here names a language.
 
-The page's side, which connects a playground to a remote the site names, is in
-`docs/sandbox.md` (the reader's consent) and below (what a page may ask for).
+The page's side (the site names the remote in `configure({ remotes })`, a playground picks it with
+`remote="name"`, the reader agrees before code is sent) is in `docs/sandbox.md`, "Running on a
+remote"; below, what a page may ask for. The page needs the remote's address in its `connect-src`
+(`docs/hosts.md`: `paidia headers --connect wss://…`) and a `ticket` function that returns a fresh
+ticket from the site's own server for each worker.
 
 ## What you are taking on
 
@@ -162,7 +165,7 @@ and the page is told which: close code 4507 with the word `memory`, `cpu`, `proc
 
 ### What a page may ask for
 
-A page (wire `paidia-remote.2`) may lower a jail's memory, CPU seconds, wall clock and idle
+A page (wire `paidia-remote.2`; in `configure({ remotes: { run: { limits } } })`, keys `memoryMiB`, `cpuSeconds`, `wallSeconds`, `idleSeconds`) may lower a jail's memory, CPU seconds, wall clock and idle
 time, never raise one, and never below the operator's floor. Each limit is
 `max(floor, min(page, engine, cap))`: the page's request, what the engine asks for (else the
 default), the cap above, the floor below. `limits.floors` is the least a jail gets, whatever

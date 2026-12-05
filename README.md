@@ -443,8 +443,9 @@ for a playground's hidden parts, and `paidia precompute` fills a built site's
 A package's workers can run on a remote the site operates instead of in the reader's browser
 (`docs/protocol.md` §3.2, §8; `docs/plan.md` D71). `paidia engines <package> <dir>` writes
 what a remote serves, and `paidia check <package> --engines <dir>` runs the kit through a
-remote of its own on loopback (`--remote <url>` through one that runs). The page's side is not
-built yet.
+remote of its own on loopback (`--remote <url>` through one that runs). A site names its remotes in `configure({ remotes })`
+and a playground chooses one with `remote="name"` (never a URL); the reader agrees before the
+code is sent (`docs/sandbox.md`, `docs/remote.md`).
 
 ## Development
 

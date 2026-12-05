@@ -149,6 +149,10 @@ the head; add `frame-src 'self'` and `connect-src 'self'` to its directives.
 
 ## A remote behind the proxy
 
+The page's policy needs the remote's address in `connect-src` (`paidia headers --connect wss://run.example.org`);
+under host mode `none` the same goes in the `<meta>` policy. Only the page connects: the frame's
+and the workers' policies never list it.
+
 A site that runs engines on a remote (`docs/remote.md`) proxies one path to it. The rules
 for every host: upgrade the WebSocket, **drop `Cookie`**, set `X-Forwarded-For` to the client's
 address as the proxy saw it (never what the client sent), do not buffer, and time out reads only

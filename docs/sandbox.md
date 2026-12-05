@@ -69,7 +69,7 @@ The setting holds these keys:
 
 | Key | Values | Does |
 |---|---|---|
-| `consent` | `"ask"` (default), `"site"` | `"site"`: your page, not the reader, consents to sending code to a remote engine (docs/remote.md). Was `configure({ consent })`. |
+| `consent` | `"ask"` (default), `"site"` | `"ask"`: the reader agrees, in a notice that names the host, before a playground's code goes to a remote; `"site"`: your page, not the reader, consents (use it only where you have told your readers). Was `configure({ consent })`. |
 | `network` | `[]` (default), a list of origins | The origins your own programs may reach. See "Network". |
 | `renderers` | `"default"`, `"built-in"` | `"built-in"`: a package's renderers do not run. See "Renderers". |
 
@@ -136,6 +136,34 @@ text alternative the output carries, and the framework's own `text/html` rendere
 Build with `paidia site --renderers built-in` (or `mkPlaygrounds { sandbox = { renderers =
 "built-in"; }; }`) so `index.json` records it. This closes the WebKit leak under "Residual
 risks"; the cost is that package renderers do not draw.
+
+## Running on a remote
+
+A site that runs engines on a server of its own (docs/remote.md) names it in the same call, and
+frozen with the sandbox:
+
+```ts
+configure({
+  remotes: {
+    run: { url: "wss://run.example.org/remote/", ticket: () => fetch("/ticket").then((r) => r.text()) },
+  },
+});
+```
+
+A playground chooses with `remote="run"`, or `remote="off"`; with none, the site's remote named
+`default` (the single form `configure({ remote: { url } })` makes it). The attribute is a name:
+a URL, or a name you did not list, is the error `remote-unknown` and connects to nothing, and
+nothing but your script can name a remote (not a fence, `data-pg-*`, a manifest, a message or the
+URL). The sandbox frame and the workers never open a connection to it; the page does.
+
+What a reader sees: a press of Run that would send code to the remote is held back, and a notice
+under the toolbar says "Running this sends your code to *host*, which runs it for this site.
+Send it?". Only its button agrees; Escape or Cancel sends nothing, and pressing Run again asks
+again. After the reader agrees, that playground runs on the remote without asking until the page
+unloads. Your own `run()` never agrees for the reader (`remote-consent`), and an output that
+follows the code never starts the remote. If the remote is full, down for maintenance or does not
+have the package, a playground whose workers all have a browser variant runs there and says why;
+one that does not shows the remote's reason.
 
 ## Planned levels, not usable yet
 

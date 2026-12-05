@@ -3404,7 +3404,7 @@ the plan) holds; the author answered the open questions on 2026-12-04.
 | | Lands | State |
 |---|---|---|
 | S1 | `workers[].remote`; the wire; `stdioEndpoint()`; `worker world`; `packages/remote` with `unsafeProcess`; the kit's `--engines` and `--remote` | done |
-| S2 | the page: `openRemote`, placement and restart per worker, consent, `connection`, the error codes, `index.json`, `headers.json`, `verifySite`, Solid | not built |
+| S2 | the page: placement per worker, consent, the error codes, the `remote` attribute, Solid, wire `.2` (D93); not built from the first plan: `connection`, `index.json` and `headers.json` entries, `verifySite` | done 2026-12-05 |
 | S3 | the jail, every limit, `nixosModules.default`, `docs/remote.md`, `checks.remote-vm` | done 2026-12-04 |
 | S4 | native workers (`worker exec`, `worker lsp`), Lean 4, `templates/native` | not built |
 | S5 | resume, warm pools, tickets in the page, gVisor, an OCI image, `verify --online` | not built |
@@ -4829,6 +4829,71 @@ the CDN layout) and D6 (the frame); D78 records the whole design.
 - **Not here.** `embed-client.js` and `embed.html` (the framed embed);
   a languages embed with its table; publishing. `static.css` stays linked by the page (the author, 2026-12-05): it must arrive before first
   paint, and a `<link integrity>` beside the script does that.
+
+### D93. The remote's page side (2026-12-05)
+
+The page connects a playground to a remote the site operates (S2 of D71). Wire `.2` and the
+supervisor's half (floors, maintenance, the control socket) are in D71's remote and
+`docs/protocol.md` §8.4; this records the page.
+
+- **The site names its remotes; nothing else does.** `configure({ remotes: { name: { url, ticket?,
+  limits?, prefer? } } })`, or the one-remote form `configure({ remote: { … } })` (the remote named
+  `default`; both naming `default` is a `TypeError`). `url` is `wss://`, or `ws://` to a loopback
+  host; no credentials, query or fragment (a ticket goes in the hello, never a URL). `ticket` is a
+  function that returns a fresh ticket per worker. `limits` lowers a jail's memory, CPU, wall and
+  idle time (`hello.limits`, wire `.2` only; the remote takes the lower of this and its own, never
+  below its floor). `prefer` is `"local"` (default: browser variants first, the remote for a worker
+  that has none and after a browser failure) or `"remote"` (every worker there, the browser's
+  variants as the fallback). The call is validated before anything changes and frozen with the
+  sandbox (`sandbox-frozen` for another set). A name is lowercase letters, digits and `-`; `off` is
+  taken.
+- **The `remote` attribute is a name.** `off`, or a key of `remotes`; absent, the site's `default`
+  if it has one. A URL, or a name the site lacks, is the error `remote-unknown` at the first run: it
+  connects to nothing. `upgrade()`, `data-pg-*`, fences, `embed.js`'s `data-*`, a manifest, an
+  index, a message and the URL cannot set it. A manifest's `workers[].remote` says only that a
+  worker needs one and under which build; the page picks the place. No frame and no worker opens a
+  socket: only the page's own `launch-remote.ts` does, at a run the reader asked for.
+- **Consent is the reader's, once per playground.** `sandbox.consent` (default `"ask"`; `"site"`
+  for a site that has told its readers elsewhere, D105). While a worker would run on the remote and
+  the reader has not agreed, a press of Run is held back (`state.remote = { status: "consent", asks }`
+  and the view's notice, below) and nothing is sent. The agreement is a run with `{ by: "reader",
+  remote: true }`, which only the notice's button makes; a host's call (`run()` or `by: "host"`)
+  with or without `remote: true` gets `remote-consent`, and an output that follows the code never
+  starts the remote by itself. The agreement holds for that playground's engine until the page
+  unloads (`pagehide` closes the sockets for the back/forward cache; the next press connects
+  again without asking). The notice is inline under the toolbar, names the host, moves focus to its
+  button, and closes on Escape or Cancel.
+- **Placement is per worker** (`Engine.#placement`): a worker without a browser variant is on the
+  remote, the others by `prefer`. The download counts the workers that run here. A remote that
+  refuses or goes away (maintenance, full, a build it lacks, a closed socket) falls back to the
+  browser's variants for the rest of the page's life where every worker has one, and says why
+  (`fallbackInfo`); where one has none the run fails with the remote's error. Engines are
+  per base, scope and remote name (`registry(base, scope, remote)`), so playgrounds that send
+  code to different places share none.
+- **The launcher** (`core/launch-remote.ts`, one socket per worker): offers `paidia-remote.2`
+  then `.1`; hello with the package id, the manifest's build (sha256 of `manifest.json` as read, or
+  `index.json`'s hash), the worker, the ticket, and the limits on `.2`; `queued` frames become
+  `state.remote.status = "queued"`; ready at the welcome; binary frames, a welcome of another
+  version than the handshake's and a message over the welcome's `up` limit end the worker.
+  Close codes map to `RemoteRefusal` (`remote-refused`, `closeCode`, `word`, `retrySeconds`) and,
+  for a connection that never opened, `remote-failed`; a reason outside the wire's word list is
+  never shown. A page without `crypto.subtle` and an `index.json` that pins no hash has no build to
+  name: `remote-unavailable`. Start timeout 30 s, or the worker's `remote.startMs`.
+- **Codes.** `remote-unknown`, `remote-unavailable`, `remote-consent`, `remote-refused`,
+  `remote-failed` join `ErrorCodes`.
+- **Operators.** `docs/remote.md` (limits a page may lower, maintenance and drain),
+  `docs/hosts.md` (`connect-src` for the remote, `paidia headers --connect`), `docs/sandbox.md`
+  (consent, `remotes`). `checks.remote-vm` gains the lowered limit, the refused raise, the floor
+  and drain, each wait a poll with a deadline instead of a sleep.
+- **Departures.** The brief's `RunOptions.connection` is not built: the state carries `remote`
+  instead. The launcher is chosen by the registry, not by `Engine` options alone, so a test
+  injects one with `EngineOptions.remote`.
+- **Facts (2026-12-05).** `WebSocket` takes the subprotocol list in preference order and the
+  server's pick is `ws.protocol`; Chromium, Firefox and WebKit give the same close codes (the e2e
+  runs the three). A `ws://127.0.0.1` socket from an `http://127.0.0.1` page is not mixed content.
+- **Tests.** `launch-remote.test.ts`, the config, engine and model tests; `tests/remote.spec.ts`
+  on the host with no headers in three browsers (consent, Cancel, one socket, `remote-unknown`,
+  no socket without a name, maintenance); `checks.remote-vm`.
 
 ### D103. The translation rework (2026-12-05)
 

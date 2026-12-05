@@ -39,8 +39,8 @@ Done (decisions in `docs/plan.md`, by number):
   and its three elements (D69; not done: workers by role, lazy files, queries without a view),
   the flake's partition and one engine vocabulary (D70).
 - Engines on a remote the site operates (D71): the wire, `stdioEndpoint()`, `packages/remote`
-  (AGPL-3.0-or-later), the jail, `nixosModules.default`, `checks.remote-vm`. Not built: the
-  page's side (S2), native engines (S4).
+  (AGPL-3.0-or-later), the jail, `nixosModules.default`, `checks.remote-vm`; the page's side (S2, D93: `configure({ remotes })`, the `remote`
+  attribute, consent, wire `.2`, floors, drain). Not built: native engines (S4).
 - A language package depends on the protocol layer only (D77); a native default look, every
   part restylable (D76); licences by part (D73). The languages and the demo site live in
   `paidia-dev/languages` (D72); what couples the two is listed there.
@@ -59,7 +59,7 @@ Done (decisions in `docs/plan.md`, by number):
   `checks.sandbox-default`. Not built: `network`, `autorun`, `cross-site`, `page-origin`.
 - Next: sandbox levels, waves 2 to 5 (D105); the rest of the next API (D89 to D102) in waves;
   the message catalogues in 19 languages; a review panel before 1.0.0. Each work package n
-  records D(78 + n). The remote's page side (S2) is D93.
+  records D(78 + n).
 
 ## Hard rules
 
@@ -120,7 +120,7 @@ depends on (D72 lists it) needs that repository's lock moved.
 | `flake.nix`, `modules/` | the Nix flake, one concern per module (dendritic). The files directly in `modules/` need only nixpkgs and flake-parts (`lib`, `flakeModules.default`, the frame, the element, the npm package, the test harness); `modules/templates/` (the templates' packages) and `modules/dev/` (dev shell, formatter, checks) are the partition `full` |
 | `nix/inputs/` | the partition's inputs (`flake.nix`) and their lock; everything but nixpkgs and flake-parts: the formatter, the dev shell, the Rust toolchain (D70) |
 | `packages/protocol/` | the manifest, JSON-RPC and `playground/*`: types and validators; the pure-data layer (items, snapshots, Markdown, ANSI, `composeDocument`, `composeChain`); `messages.ts`, the message catalogue type, English and `checkCatalogue`. MIT OR Apache-2.0 (D73) |
-| `packages/core/` | the framework-free host: engine, frame host, client, router, editor, highlighting, registry, the model's snapshot store (`store.ts`, D79), the cells that build on earlier cells (`cells.ts`, D92), `i18n.ts` (language, CLDR catalogue lookup, translator), `locales-gen.ts`, the language-server session (`lsp-session.ts`, `queries/`, `editor/`, D85) |
+| `packages/core/` | the framework-free host: engine, frame host, client, router, editor, highlighting, registry, the model's snapshot store (`store.ts`, D79), the cells that build on earlier cells (`cells.ts`, D92), `i18n.ts` (language, CLDR catalogue lookup, translator), `locales-gen.ts`, the language-server session (`lsp-session.ts`, `queries/`, `editor/`, D85), the remote's page side (`launch-remote.ts`, the socket per worker; `config.ts`'s `remotes`; placement in `engine.ts`; consent in `playground.ts`, D93) |
 | `packages/frame/` | the sandbox frame and the worker's world |
 | `packages/solid/` | the Solid front end: `createPlayground()`, `<Playground>` (its toolbar items one file each in `toolbar/`, with `Control` for a button's pieces and `Indicator` for the status, D106; `hold.ts` is its delay and minimum time), item components, `messages.ts` (the translator), `playground.css` |
 | `packages/element/` | the three custom elements as shells (`specs.ts`, `shell.ts`) and their implementations, `api.ts` (the documented API), `generated/` (the elements' interfaces and the Solid, Vue and Svelte types, printed), `upgrade.ts` and `static.css` (the static view, D80), the entries and their size budget; `loader.ts`, `chunks.ts`, `embed.ts`, `embed-build.ts`: the hash-checked load from a CDN and the one-script embed (D88) |
@@ -162,6 +162,7 @@ them.
 | `node packages/protocol/write-schemas.ts` | regenerate `schemas/` after a protocol change |
 | `node packages/adapters/gen/write.ts --write` | regenerate everything printed from `packages/element/api.ts` after changing it (docs, manifests, wrappers, types) |
 | `paidia check <dir>` | check a built language package (also `exercises`, `precompute`, `compose`, `engines`, `worker world`, `headers`, `frames`, `site`, `verify`, `serve`, `theme`: `packages/build/cli.ts`); `--engines <dir>` or `--remote <url>` runs it through a remote |
+| `paidia remote status\|drain\|resume [--socket <path>]` | talks to a running remote's control socket (D93): drain refuses new sessions with 4503 while running ones finish |
 | `paidia serve [<dir>] --engines <dir> --sandbox bubblewrap\|unsafe-process` | the built directory with its headers and a remote's engines on one port, or the remote alone with no `<dir>` (`--origin`, `--listen`, `--seccomp`, `--limits-file`; it prints its ticket secret once; only `unsafe-process` is loopback-only). The engine server is AGPL and not in the npm package |
 | `node packages/remote/cli.ts <engines-dir> --unsafe-process` | the same remote on its own, for harnesses |
 | `e2e [file]` | Playwright in three browsers; builds the templates' packages, the consumer site and the wrappers' site first (`PLAYGROUND_PACKAGES`, `E2E_CONSUMER`, `E2E_FRAMEWORKS` skip that); serves on seven free ports unless `E2E_PORT` is set |

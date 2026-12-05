@@ -17,7 +17,7 @@ on this repository, read AGENTS.md.
 - [docs/fences.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/fences.md): the notation of a Markdown code fence (marked lines and words, ids, titles) that the Markdown plugins and `renderStatic` read
 - [docs/sandbox.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sandbox.md): what the sandbox holds, programs from links and other users (the site's `run()` waits for the reader), the `sandbox` setting of `configure` (`network`, `renderers`, `consent`), the planned levels (not built)
 - [docs/hosts.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/hosts.md): serving a built directory with its headers, per host, and for a host that sends no headers (GitHub Pages)
-- [docs/remote.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/remote.md): running engines on a server of the site's own (the page's side is not built yet)
+- [docs/remote.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/remote.md): running engines on a server of the site's own, and what a page may ask of it (`configure({ remotes })`, the `remote` attribute, consent, limits, maintenance)
 - [docs/migrating.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/migrating.md): the old names and what replaces them
 
 ## Protocol
