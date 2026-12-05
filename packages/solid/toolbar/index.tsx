@@ -47,10 +47,10 @@ export function Toolbar(props: {
     <div class="pg-toolbar" part="toolbar">
       <span class="pg-language" part="language">
         {pg().language?.name ?? props.ctx.language()}
-        <Show when={pg().snapshot.uses.length > 0}>
-          <Uses uses={pg().snapshot.uses} onUse={props.onUse} />
-        </Show>
       </span>
+      <Show when={pg().snapshot.uses.length > 0}>
+        <Uses uses={pg().snapshot.uses} onUse={props.onUse} />
+      </Show>
       <Indicator
         activity={props.ctx.activity}
         {...(props.ctx.onIndicator ? { onShown: props.ctx.onIndicator } : {})}

@@ -241,15 +241,18 @@
     margin-inline-end: auto;
     color: var(--pg-muted, var(--pgd-muted));
   }
-  /* The toolbar's label is one line: a long "Uses" list is cut, never wrapped (D92). */
-  .pg-language {
+  /* "Uses" shares the toolbar's line with the language: one line, a long list cut, never wrapped (D92). */
+  .pg-language:has(+ .pg-uses) {
+    margin-inline-end: 0;
+  }
+  .pg-uses {
+    flex: 0 1 auto;
     min-width: 0;
+    margin-inline-end: auto;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-  }
-  .pg-uses {
-    margin-inline-start: var(--pg-space-3, var(--pgd-space-3));
+    color: var(--pg-muted, var(--pgd-muted));
   }
   .pg-uses-link:focus-visible {
     outline-offset: -2px;
