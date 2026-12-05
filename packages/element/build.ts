@@ -16,7 +16,7 @@ import { copyFile } from "node:fs/promises";
 import { join } from "node:path";
 import solid from "@solidjs/vite-plugin";
 import { build } from "vite";
-import { guardDynamicImports, writeChunkTable } from "./chunks.ts";
+import { guardDynamicImports, inlineTinyChunks, writeChunkTable } from "./chunks.ts";
 import { noNodeEntry } from "./no-node-entry.ts";
 
 export async function buildElement(out: string): Promise<void> {
@@ -67,6 +67,8 @@ export async function buildElement(out: string): Promise<void> {
     join(out, "playground.css"),
   );
   await copyFile(join(import.meta.dirname, "static.css"), join(out, "static.css"));
+  // A split under 1 kB costs a request and a table entry for less than a copy adds (D112).
+  inlineTinyChunks(out);
   guardDynamicImports(out);
   writeChunkTable(out);
 }

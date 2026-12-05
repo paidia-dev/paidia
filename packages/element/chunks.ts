@@ -20,7 +20,7 @@
  * imports itself, aside) and on an import of a file the table does not list.
  */
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Asset, ChunkEntry, ChunkTable } from "./loader.ts";
 
@@ -57,6 +57,68 @@ export function importsOf(source: string): { static: string[]; dynamic: string[]
       .map((m) => m[2])
       .filter((s): s is string => s?.startsWith("./") === true);
   return { static: siblings(STATIC), dynamic: siblings(LAZY) };
+}
+
+/** A shared chunk the bundler split: `<name>-<hash>.js`, which no entry carries. */
+const SPLIT = /^[\w.]+-[A-Za-z0-9_-]{8}\.js$/;
+
+/**
+ * Merges each split chunk under `limit` bytes that imports nothing into the modules that
+ * import it (docs/plan.md D112): a request and a table entry cost more than the few bytes a
+ * copy adds. Its code becomes an immediate function at the place of the import, so its names
+ * cannot meet the importer's. A chunk that is imported lazily, or in a form this does not
+ * read (a default or namespace import, a side-effect import), stays. Returns the names merged.
+ */
+export function inlineTinyChunks(dir: string, limit = 1000): string[] {
+  const names = readdirSync(dir).filter((n) => n.endsWith(".js"));
+  const source = new Map(names.map((n) => [n, readFileSync(join(dir, n), "utf8")]));
+  const merged: string[] = [];
+  const named = (list: string) =>
+    list
+      .split(",")
+      .map((part) => part.trim())
+      .filter((part) => part !== "")
+      .map((part) => {
+        const [from, to] = part.split(/\s+as\s+/);
+        return [from as string, to ?? (from as string)] as const;
+      });
+  for (const tiny of names.filter((n) => SPLIT.test(n))) {
+    const code = source.get(tiny) as string;
+    if (code.length >= limit) continue;
+    const parsed = importsOf(code);
+    const exported = /^([\s\S]*?)export\s*\{([^}]*)\}\s*;?\s*$/.exec(code);
+    if (parsed.static.length > 0 || parsed.dynamic.length > 0 || !exported) continue;
+    const body = exported[1] as string;
+    const exports = named(exported[2] as string);
+    const spec = `./${tiny}`;
+    const importers = names.filter((n) => n !== tiny && source.get(n)?.includes(tiny));
+    const statement = (file: string) =>
+      new RegExp(
+        String.raw`import\s*\{([^}]*)\}\s*from\s*(["'\x60])${spec.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\2\s*;?`,
+      ).exec(source.get(file) as string);
+    const lazy = importers.some((n) => importsOf(source.get(n) as string).dynamic.includes(spec));
+    // Every mention of the chunk must be the one import statement we can rewrite.
+    const readable = importers.every((n) => {
+      const m = statement(n);
+      return m !== null && (source.get(n) as string).split(tiny).length === 2;
+    });
+    if (lazy || importers.length === 0 || !readable) continue;
+    const returns = exports.map(([local, as]) => `${as}:${local}`).join(",");
+    for (const file of importers) {
+      const text = source.get(file) as string;
+      const m = statement(file) as RegExpExecArray;
+      const wanted = named(m[1] as string)
+        .map(([as, local]) => (as === local ? as : `${as}:${local}`))
+        .join(",");
+      const replacement = `const{${wanted}}=(()=>{${body}return{${returns}}})();`;
+      source.set(file, text.slice(0, m.index) + replacement + text.slice(m.index + m[0].length));
+    }
+    for (const file of importers) writeFileSync(join(dir, file), source.get(file) as string);
+    rmSync(join(dir, tiny));
+    source.delete(tiny);
+    merged.push(tiny);
+  }
+  return merged;
 }
 
 /**

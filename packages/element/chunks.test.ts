@@ -1,8 +1,15 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { guardDynamicImports, importsOf, sri, unguarded, writeChunkTable } from "./chunks.ts";
+import {
+  guardDynamicImports,
+  importsOf,
+  inlineTinyChunks,
+  sri,
+  unguarded,
+  writeChunkTable,
+} from "./chunks.ts";
 import { catalogueOf } from "./loader.ts";
 
 const dir = () => mkdtempSync(join(tmpdir(), "chunks-"));
@@ -154,5 +161,39 @@ describe("a message catalogue file", () => {
       $lang: "de",
       run: "Ausführen",
     });
+  });
+});
+
+describe("tiny chunks", () => {
+  const tiny = "esc-AbCdEf12.js";
+  const helper = "function e(e){return e.replaceAll(`<`,`&lt;`)}export{e as t};";
+
+  it("merges a split under 1 kB with no import into each importer, under the importer's names", () => {
+    const d = dir();
+    writeFileSync(join(d, tiny), helper);
+    writeFileSync(join(d, "a.js"), `import{t as Pe}from"./${tiny}";export const x=Pe("<");`);
+    writeFileSync(join(d, "b-12345678.js"), `import{t as e}from"./${tiny}";export const y=e;`);
+    expect(inlineTinyChunks(d)).toEqual([tiny]);
+    expect(existsSync(join(d, tiny))).toBe(false);
+    const a = readFileSync(join(d, "a.js"), "utf8");
+    expect(a).toBe(
+      `const{t:Pe}=(()=>{function e(e){return e.replaceAll(\`<\`,\`&lt;\`)}return{t:e}})();export const x=Pe("<");`,
+    );
+    expect(importsOf(a).static).toEqual([]);
+    // The merged modules still pin: nothing refers to the removed file.
+    expect(Object.keys(writeChunkTable(d).chunks)).toEqual(["a.js", "b-12345678.js"]);
+  });
+
+  it("leaves a chunk that is large, imports another, is imported lazily or in another form", () => {
+    const d = dir();
+    writeFileSync(join(d, "big-AbCdEf12.js"), `${helper}//${"x".repeat(1000)}`);
+    writeFileSync(join(d, "dep-AbCdEf12.js"), `import"./other-12345678.js";${helper}`);
+    writeFileSync(join(d, "lazy-AbCdEf12.js"), helper);
+    writeFileSync(join(d, "side-AbCdEf12.js"), helper);
+    writeFileSync(
+      join(d, "m.js"),
+      'import{t as a}from"./big-AbCdEf12.js";import{t as b}from"./dep-AbCdEf12.js";import{t as c}from"./lazy-AbCdEf12.js";import"./side-AbCdEf12.js";const g=()=>import("./lazy-AbCdEf12.js");',
+    );
+    expect(inlineTinyChunks(d)).toEqual([]);
   });
 });
