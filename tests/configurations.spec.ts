@@ -16,7 +16,7 @@
  * `UPDATE_GOLDEN=1` writes the lists from Chromium's run instead of comparing them.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
@@ -141,6 +141,10 @@ async function record(
 /** What a recording found: the files of each phase, and the script (brotli bytes) of all of them and of the first. */
 interface Recorded {
   phases: Record<string, string[]>;
+  /** Every path requested, as the servers logged it (hashes kept), in every phase. */
+  requested: string[];
+  /** The same, by phase. */
+  requestedIn: Record<string, string[]>;
   script: number;
   first: number;
 }
@@ -153,6 +157,8 @@ async function recordOn(
   element: string | undefined,
 ): Promise<Recorded> {
   const phases: Record<string, string[]> = {};
+  const requested: string[] = [];
+  const requestedIn: Record<string, string[]> = {};
   let script = 0;
   let first: number | undefined;
   const counted = new Set<string>();
@@ -163,10 +169,13 @@ async function recordOn(
     await step.done?.(page);
     const logs = await quiet(page, sources);
     const list: string[] = [];
+    const rawList: string[] = [];
     logs.forEach((log, i) => {
       const source = sources[i] as Source;
       for (const line of log) {
         const path = line.replace(/^\w+ /, "");
+        requested.push(path);
+        rawList.push(path);
         const file = join(source.dir, path);
         if (counted.has(file) || !source.script.test(path) || !path.endsWith(".js")) continue;
         if (!existsSync(file)) continue;
@@ -176,13 +185,45 @@ async function recordOn(
       list.push(...listOf(log));
     });
     phases[step.phase] = [...new Set(list)].sort();
+    requestedIn[step.phase] = rawList;
     first ??= script;
     if (element) tops.push(await codeTop(page, element));
   }
   // Nothing shifts the code (D106): its box stays where the static view put it.
   const placed = tops.filter((t): t is number => t !== undefined);
   for (const top of placed) expect(Math.abs(top - (placed[0] ?? top))).toBeLessThanOrEqual(1);
-  return { phases, script, first: first ?? 0 };
+  return { phases, requested, requestedIn, script, first: first ?? 0 };
+}
+
+/**
+ * The files only the language server's worker lists, as `/blobs/<hash>` paths: a package with a
+ * worker per role (D113). None for a package whose one worker serves both.
+ */
+function lspOnlyFiles(language: string): string[] {
+  const root = join(dir ?? "", "site", "packages");
+  const entry = readdirSync(root).find((d) => d.startsWith(`${language}.`));
+  if (!entry) return [];
+  type Worker = {
+    serves: string[];
+    variants: { files: (string | { path: string; hash: string })[] }[];
+  };
+  const manifest = JSON.parse(readFileSync(join(root, entry, "manifest.json"), "utf8")) as {
+    workers: Worker[];
+  };
+  const hashes = (w: Worker) =>
+    w.variants.flatMap((v) =>
+      v.files.map((f) => (typeof f === "string" ? f : `${f.hash}${extname(f.path)}`)),
+    );
+  const own = manifest.workers.filter(
+    (w) => !w.serves.includes("outputs") && w.serves.includes("lsp"),
+  );
+  const outputs = new Set(
+    manifest.workers.filter((w) => w.serves.includes("outputs")).flatMap(hashes),
+  );
+  return own
+    .flatMap(hashes)
+    .filter((h) => !outputs.has(h))
+    .map((h) => `/blobs/${h}`);
 }
 
 /** Compares a configuration's lists with its golden file, or writes them (UPDATE_GOLDEN=1). */
@@ -290,7 +331,7 @@ test(`readonly-none: ${CONFIGURATIONS["readonly-none"].page}`, async ({ browser,
   const found: Record<string, Record<string, string[]>> = {};
   const scripts: number[] = [];
   for (const [language, { prints }] of Object.entries(languages())) {
-    const { phases, script } = await record(
+    const { phases, script, requestedIn } = await record(
       browser,
       `${site.url}/readonly-none-${language}.html`,
       [siteSource],
@@ -311,6 +352,9 @@ test(`readonly-none: ${CONFIGURATIONS["readonly-none"].page}`, async ({ browser,
     expect((phases["edit"] ?? []).filter((p) => /\/element\/editor-\*\.js$/.test(p))).toHaveLength(
       1,
     );
+    // The language server's worker comes with the editor at `full`, never before.
+    const beforeEdit = [...(requestedIn["parse"] ?? []), ...(requestedIn["active"] ?? [])];
+    for (const file of lspOnlyFiles(language)) expect(beforeEdit).not.toContain(file);
     found[language] = phases;
     scripts.push(script);
   }
@@ -323,7 +367,7 @@ for (const name of ["run", "basic", "full"] as const)
     const found: Record<string, Record<string, string[]>> = {};
     const scripts: number[] = [];
     for (const [language, { prints }] of Object.entries(languages())) {
-      const { phases, script } = await record(
+      const { phases, script, requested } = await record(
         browser,
         `${site.url}/${name}-${language}.html`,
         [siteSource],
@@ -332,11 +376,19 @@ for (const name of ["run", "basic", "full"] as const)
       );
       // The ladder (D114): `run` has no editor; `basic` no session, completion, lint or `marked`.
       const fetched = Object.values(phases).flat();
+      // The highlighter loads with an editor (`basic`, `full`), never on `run`, whose code the build coloured (D112).
+      const highlighter = scriptOf("highlighter");
+      const highlighted = fetched.filter((p) => highlighter.has(p));
+      if (name === "run") expect(highlighted).toEqual([]);
+      else expect(highlighted).not.toEqual([]);
       if (name === "run") expect(fetched.filter((p) => /\/element\/editor-/.test(p))).toEqual([]);
       if (name === "basic")
         expect(
           fetched.filter((p) => /\/element\/(editor-lsp|lsp-session|marked\.esm)-/.test(p)),
         ).toEqual([]);
+      // `run` and `basic` never start the `lsp` role: no file only its worker lists (D113, D114).
+      if (name !== "full")
+        for (const file of lspOnlyFiles(language)) expect(requested).not.toContain(file);
       found[language] = phases;
       scripts.push(script);
     }

@@ -35,6 +35,8 @@ const CODE: Record<string, { code: string; prints: string }> = {
   echo: { code: 'echo "configured"\nShout', prints: 'echo "configured"' },
   "lambda-template": { code: "id = \\x. x;\nid id", prints: "λx. x" },
   "lambda-template-rust": { code: "id = \\x. x;\nid id", prints: "λx. x" },
+  // Two workers, one per role (D113): Run and `basic` must not fetch the language server's.
+  roles: { code: "one", prints: "from roles: one" },
 };
 
 await rm(out, { recursive: true, force: true });
@@ -53,8 +55,15 @@ await assemble(
   JSON.parse(await readFile(join(echo, "source.json"), "utf8")) as ManifestSource,
 );
 dirs.push(echo);
+const roles = join(parts, "packages", "roles");
+await cp(join(root, "tests", "packages", "roles"), roles, { recursive: true });
+await assemble(
+  roles,
+  JSON.parse(await readFile(join(roles, "source.json"), "utf8")) as ManifestSource,
+);
+dirs.push(roles);
 const built = process.env["PLAYGROUND_PACKAGES"];
-const languages = ["echo"];
+const languages = ["echo", "roles"];
 if (built)
   for (const id of await readdir(built)) {
     if (!(id in CODE)) continue;

@@ -295,7 +295,8 @@ export const CONFIGURATIONS = {
   run: {
     page: '`editor="none"`, code coloured by the build',
     budget: 137200,
-    asserts: "",
+    asserts:
+      "no editor chunk and no highlighter chunk; a package with a worker per role fetches only the `outputs` worker's files (D113)",
   },
   "readonly-none": {
     page: '`editor="none"` and a site\'s own Edit button, which clears `readonly` and raises the rung',
@@ -306,7 +307,7 @@ export const CONFIGURATIONS = {
     page: '`editor="basic"`, a language with a server',
     budget: 241100,
     asserts:
-      "no session, completion, lint or `marked` chunk (the `lsp` worker comes with workers by role)",
+      "no session, completion, lint or `marked` chunk; the highlighter chunk loads; a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114)",
   },
   full: {
     page: "the default, a language with a server",
