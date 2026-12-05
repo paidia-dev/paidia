@@ -47,6 +47,7 @@ export const browserOnly: Partial<Record<PackageId, string[]>> = {
     "./loader",
     "./embed",
     "./solid",
+    "./svelte",
     "./astro/Playground.astro",
   ],
 };
@@ -78,7 +79,7 @@ export function goldenList(files: string[]): string[] {
 export function identifiers(text: string): string[] {
   const tag = ["SPDX", "License", "Identifier"].join("-");
   return [...text.matchAll(new RegExp(`${tag}:[ \\t]*([^\\n*"'\`]+)`, "g"))].map((m) =>
-    (m[1] ?? "").trim(),
+    (m[1] ?? "").replace(/-->\s*$/, "").trim(),
   );
 }
 

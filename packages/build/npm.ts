@@ -102,6 +102,14 @@ const exports = {
     default: "./adapters/react/server.js",
   },
   "./preact": { types: "./adapters/preact/index.d.ts", default: "./adapters/preact/index.js" },
+  "./vue": { types: "./adapters/vue/index.d.ts", default: "./adapters/vue/index.js" },
+  // Svelte libraries ship components as source: the site's build compiles them.
+  "./svelte": {
+    types: "./adapters/svelte/index.d.ts",
+    svelte: "./adapters/svelte/index.js",
+    default: "./adapters/svelte/index.js",
+  },
+  "./angular": { types: "./adapters/angular/index.d.ts", default: "./adapters/angular/index.js" },
   // JSX and template types of the bare elements, for a site that uses no wrapper.
   "./types/solid": { types: "./element/generated/solid.d.ts" },
   "./types/vue": { types: "./element/generated/vue.d.ts" },
@@ -109,7 +117,13 @@ const exports = {
 };
 
 // The frameworks a wrapper is for: peers that a site using none need not install.
-const frameworks = { react: ">=18", preact: ">=11" };
+const frameworks = {
+  react: ">=18",
+  preact: ">=11",
+  vue: ">=3.5",
+  svelte: ">=5",
+  "@angular/core": ">=20",
+};
 
 const manifest = {
   name: names.main,
@@ -203,6 +217,14 @@ for (const [tag, catalogue] of Object.entries(catalogues)) {
     'import type { Catalogue } from "@paidia/protocol";\ndeclare const catalogue: Catalogue;\nexport default catalogue;\n',
   );
 }
+// The Svelte components are source too (D89), with the declaration of each.
+await mkdir(join(dir, "adapters", "svelte", "generated"), { recursive: true });
+for (const file of await readdir(join(root, "packages", "adapters", "svelte", "generated")))
+  if (file.endsWith(".svelte") || file.endsWith(".svelte.d.ts"))
+    await copyFile(
+      join(root, "packages", "adapters", "svelte", "generated", file),
+      join(dir, "adapters", "svelte", "generated", file),
+    );
 // The Astro component is source: Astro compiles it in the site.
 await copyFile(
   join(root, "packages", "astro", "Playground.astro"),
@@ -222,7 +244,8 @@ The framework of in-browser code playgrounds, for a site's own build. Exports:
 \`/element/define\`, \`/loader\` (\`defineFrom()\`: the elements from a CDN, every file checked by hash), \`/embed\` (the one script for a page with no build), \`/static.css\` (the static view's sheet), \`/highlight\`, \`/items\`, \`/astro\` (the Astro integration) and \`/astro/Playground.astro\`, \`/static\` (a playground as HTML, no DOM), \`/remark\`, \`/rehype\`, \`/markdown-it\` and \`/vite\` (the Markdown plugins and the Vite plugin), \`/headers\` (headers as data), \`/serve\` (a built
 directory's server), \`/build\` (the build and the site verifier), \`/precompute\` (outputs
 computed at build time), \`/exercises\`, \`/conformance\` (what a language's own checks use to
-drive its workers under Node.js), \`/testing\`, \`/react\`, \`/react/server\` and \`/preact\` (wrappers; the
+drive its workers under Node.js), \`/testing\`, \`/react\`, \`/react/server\`, \`/preact\`, \`/vue\`, \`/svelte\` (components as
+source) and \`/angular\` (signals over the model: the elements need no wrapper there) (wrappers; the
 framework is an optional peer), \`/types/solid\`, \`/types/vue\` and \`/types/svelte\` (types of the bare
 elements), and \`/custom-elements.json\`, \`/html-custom-data.json\` and \`/web-types.json\` (editor data).
 The protocol layer and the worker library are the packages \`@paidia/protocol\` and

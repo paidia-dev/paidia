@@ -174,7 +174,7 @@
           ${lib.concatMapStringsSep "\n" (p: "publint ${p} --strict") (lib.attrValues packages)}
           for t in ${config.packages.npm-tarballs}/*.tgz; do
             case $t in
-              */paidia-[0-9]*) extra="--exclude-entrypoints ./solid/playground.css ./static.css ./custom-elements.json ./html-custom-data.json ./web-types.json ./types/solid ./types/vue ./types/svelte ./astro/Playground.astro ./embed" ;;
+              */paidia-[0-9]*) extra="--exclude-entrypoints ./solid/playground.css ./static.css ./custom-elements.json ./html-custom-data.json ./web-types.json ./types/solid ./types/vue ./types/svelte ./svelte ./astro/Playground.astro ./embed" ;;
               *) extra="" ;;
             esac
             attw "$t" --profile esm-only $extra

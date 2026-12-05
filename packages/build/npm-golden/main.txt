@@ -4,6 +4,7 @@ LICENSES/Apache-2.0.txt
 LICENSES/MIT.txt
 README.md
 REUSE.toml
+adapters/angular/index.js
 adapters/preact/generated/components.js
 adapters/preact/generated/jsx.js
 adapters/preact/hooks.js
@@ -13,6 +14,15 @@ adapters/react/generated/jsx.js
 adapters/react/hooks.js
 adapters/react/index.js
 adapters/react/server.js
+adapters/svelte/generated/Playground.svelte
+adapters/svelte/generated/PlaygroundItems.svelte
+adapters/svelte/generated/PlaygroundOutput.svelte
+adapters/svelte/generated/props.js
+adapters/svelte/index.js
+adapters/svelte/state.js
+adapters/vue/generated/components.js
+adapters/vue/hooks.js
+adapters/vue/index.js
 astro/Playground.astro
 astro/index.js
 astro/satteri.js
