@@ -4830,6 +4830,189 @@ the CDN layout) and D6 (the frame); D78 records the whole design.
   a languages embed with its table; publishing. `static.css` stays linked by the page (the author, 2026-12-05): it must arrive before first
   paint, and a `<link integrity>` beside the script does that.
 
+### D89. Vue, Svelte and Angular (2026-12-05)
+
+The wrappers of D87 for the three frameworks left, from the same description of the elements
+(`packages/element/api.ts`), each in the way its framework is written. Part of D78. Breaks nothing:
+the exports are new.
+
+- **One writer, three shapes.** `node packages/adapters/gen/write.ts --write` also prints
+  `packages/adapters/vue/generated/components.ts` and `packages/adapters/svelte/generated/`
+  (`Playground.svelte`, `PlaygroundOutput.svelte`, `PlaygroundItems.svelte`, a `.svelte.d.ts` for
+  each, and `props.ts`); `gen.test.ts` holds each equal to the print, as for React. Angular prints
+  nothing: it has no component (below). The printed files are `MIT OR Apache-2.0` with the
+  generator's header; `REUSE.toml` lists `packages/adapters/{vue,svelte,angular}/**`. Biome's
+  `noRestrictedImports` has an override per new directory (its own framework, the generated types,
+  `paidia/element/define`, `paidia/loader`; no other framework, no `rxjs` outside Angular), and the
+  React and Preact overrides now also refuse `vue/**`, `svelte/**` and `rxjs`.
+- **Props keep the attributes' names, camelCased, in Vue and Svelte** (`readonly`, `storageKey`,
+  `for`, `runTimeout`), not React's `readOnly` and `htmlFor`: that is how a Vue template and a Svelte
+  element spell them, and neither framework has React's clash with `for` or `readonly`. In Svelte
+  `for` is destructured as `htmlFor`, since `for` is reserved. An event `playground-x` is Vue's
+  `@x` and Svelte's prop `onx`; `playground-change` is `@code-change(code, detail)` with
+  `update:code`, and `oncodechange(code, detail)`. The other rules are D87's: the code is a
+  `<pre><code class="language-x">` child unless the default slot or `children` is given (that is the
+  static view, D80), `defaultCode` is the uncontrolled form, `code` is controlled (`v-model:code`,
+  `bind:code`) with the page's own write not coming back as an edit (`by: "host"`), properties that
+  are not text (`messages`, `playground`, `snapshot`, `items`) and the listeners are set after
+  mounting, a state reached before the listeners is told once, no `style` (a `style` passed is
+  dropped), `class`, `id`, `data-*` and `aria-*` pass through, and the definition is loaded in the
+  browser only.
+- **Vue.** Plain `defineComponent` with `h()`, so no template compiler runs in the package and a
+  site needs no `isCustomElement`. `inheritAttrs: false`; props are declared (so text attributes
+  render on the server) with `default: undefined`, which keeps an absent `Boolean` from becoming
+  `false`. The component exposes `element`. `usePlaygroundState(model, pick?)` is a `ShallowRef`
+  updated by `model.select()` and released with the scope; `useElementPlayground(ref)` takes a
+  template ref of the component or of the bare element. **The templates are one static node.**
+  `h("template")` cannot hydrate: Vue reads a real `<template>` element's content as the children
+  of a conditional (`hydrateElement` takes `el.content.firstChild`), so hydrating the first
+  version threw `Cannot read properties of undefined (reading 'includes')`. The `setup`, `prelude`,
+  `tests` and `examples` markup is made with `createStaticVNode`, keyed by its text so that a change
+  replaces it.
+- **Svelte 5.** The components ship as source (the site's build compiles them; the export has the
+  `svelte` condition), with a printed `.svelte.d.ts` each, because no `svelte-package` runs here;
+  the generated imports of `.svelte` files end in `.js` (a shipped `.svelte` is not rewritten by
+  `tsc`). `$bindable` `code` and `element`, `$props()` with a rest spread to the element, a
+  `children` snippet as the static view. A boolean attribute is passed as `true` or not at all
+  (Svelte sets a property that the element has, and `""` would switch it off). The templates are
+  `{@html}` of escaped text: a `<template>` child made with text interpolation does not hydrate.
+  `scope` carries `svelte-ignore a11y_misplaced_scope`. `state.ts` is plain TypeScript (no rune, so
+  `tsc` compiles it): `playgroundState(getModel)` is a proxy of the snapshot whose reads make an
+  effect or template follow it (`createSubscriber`, one per model), `elementPlayground(getElement)`
+  gives the model once the element has made it, and `playgroundStore(model)` is a `Readable` whose
+  `subscribe` calls `run` at once.
+- **Angular: no component.** `[prop]` and `(event)` on the bare element with
+  `CUSTOM_ELEMENTS_SCHEMA` do what a wrapper would, so `paidia/angular` is `index.ts` over
+  `signal`, `effect` and `ElementRef`, compiled by `tsc`: `playgroundSignal(source, pick?)`,
+  `elementPlayground(source)` (a signal of the model), `defineElements()` and the elements' types
+  with their event maps (Angular types an element's events as `Event`; `event as
+  PaidiaPlaygroundEventMap["playground-change"]` types a handler). **A getter of the model alone is not enough:**
+  `playgroundSignal(() => pg()?.nativeElement.playground)` reads a property that is `undefined`
+  until the element is defined and has made its model, and nothing would read it again; so `source`
+  may be the model, the element or the `ElementRef`, and an element is waited for (`whenDefined`,
+  `ready`). On a server there is no registry, and the effect returns at once. Generated standalone
+  directives (`input()`, `output()`, for template type checking) are not built, as decided.
+  Angular's template compiler gives a `<template>` child its children as child nodes, not as
+  content, so the consumer binds `setup` and `examples` as properties; the code is the element's
+  `<pre><code>` child.
+- **The package.** Exports `./vue`, `./svelte` and `./angular` (`./svelte` with `types`, `svelte`
+  and `default` conditions); `vue` (>=3.5), `svelte` (>=5) and `@angular/core` (>=20) are optional
+  peers beside React and Preact. `npm.ts` copies the `.svelte` and `.svelte.d.ts` files, which `tsc`
+  does not emit. `npm-check` reads an SPDX line that ends in `-->` (an HTML comment), lists
+  `./svelte` as resolved but not loaded under Node, and the golden list and budget moved (main:
+  813056 to 828416 bytes packed). `attw` skips `./svelte`, like the Astro component: Node16
+  resolution has no extension for `.svelte`. The repository's dev dependencies gain `vue`, `svelte`,
+  `@angular/core` and `rxjs`, which the adapters compile against (`tsc` and the npm build need
+  them; none ships).
+- **The consumers.** `tests/consumers/vite` has a Vue page (a single-file component) and a Svelte
+  page beside React and Preact: Vite builds the clients and a server build of `src/server.ts`
+  (what a framework's own build does), Node prints the HTML, `vue-tsc` and `svelte-check
+  --fail-on-warnings` check the pages as a site's type check sees them. Vue and Svelte clients are
+  built in development mode (the production build of neither reports a hydration mismatch, and the
+  page's test fails on any console warning). `tests/consumers/angular` is an Angular project
+  (`@angular/build:application`, zoneless, `outputMode: "static"`) that prerenders the page with the
+  server renderer and hydrates it; Angular's build runs in the Nix sandbox. `packages.frameworks-site`
+  joins both under `/react/`, `/preact/`, `/vue/`, `/svelte/` and `/angular/`;
+  `tests/frameworks.spec.ts` runs the same four tests on each page in three browsers (the server's
+  HTML has the code; hydration logs no warning, error or policy report and the properties are set;
+  the controlled code round-trips from the page and from the reader; each event arrives and the
+  output element follows). The Angular page needs `withNoIncrementalHydration()`: the default
+  hydration writes an inline `<script>` (the event contract), which the page's policy refuses; and
+  its bindings need the effect not to throw while rendering on a server (it did, on `customElements`,
+  and left the page's text empty). Each page sets its own policy in a `<meta>` element, with no
+  `style` attribute and no inline script, which `checks.frameworks` greps for.
+- **Not built.** Nuxt, SvelteKit and Angular's server (not only prerender) were not run: a
+  framework's server entry calls the same renderer the consumers do, but their routers and adapters
+  are not exercised. Directives for Angular; `usePlayground(options)` (as in D87).
+- **Facts relied on (checked 2026-12-05).** Vue 3.5.47, Svelte 5.60.2 (`createSubscriber` since
+  5.7), `@sveltejs/vite-plugin-svelte` 7.3.3 (it forces `compilerOptions.dev` off while `NODE_ENV` is
+  `production`, which Vite sets once for the process), `@vitejs/plugin-vue` 6.1.1, `vue-tsc` 3.4.0,
+  `svelte-check` 4.7.9, Angular 22.3.2 with `@angular/build` and the CLI 22.3.0 (needs TypeScript
+  `>=6.0 <6.1`), Vite 8.3.8; Svelte 5 `{@html}` hydrates when the server's hash matches. Each is a
+  dependency of the consumers or a dev dependency of the repository, all MIT (`rxjs` is Apache-2.0),
+  within the `.npmrc` gate's exception for releases before 2027; none is in the package's
+  `dependencies`.
+- **Tests:** `vue.test.ts` (server rendering of each component, the escaping, the slot, no
+  handler or object prop in the HTML), `svelte.test.ts` (each printed component compiles for the
+  client and the server with no warning, `playgroundStore`), `gen.test.ts` (the new files equal the
+  print), `tests/frameworks.spec.ts` (60 runs: five pages, four tests, three browsers).
+
+### D92. Cells that build on earlier cells (2026-12-05)
+
+A page with several playgrounds of one language often means one program told in parts: the
+second block uses what the first defines. Until now each playground was a program of its own.
+
+- **The notation, one name in every layer.** The attribute `depends-on="a b"` (ids of
+  playgrounds in the same root, as `for` looks them up), the element property `dependsOn`
+  (the same string), the model's `dependsOn: (Playground | string)[]` (models, or ids looked up
+  in `cells`), the option `id` and the Markdown fence word `depends-on=a`. The fence and
+  `upgrade()` already carried it (D80, D86); the element reads it now.
+- **The document is a chain** (`composeChain` and `dependencyOrder` in `packages/protocol/
+  chain.ts`, MIT OR Apache-2.0, pure): the documents of the cells it builds on, in dependency
+  order (a depth-first walk in the order they are listed), each once, then its own. Each is
+  composed as its own document (setup, prelude, code, terminators) and closed by the manifest's
+  terminator like a hidden part. `firstLine` counts them. Chosen over sending each dependency as
+  a `context` file: a package then sees one ordinary document, so its diagnostics, hover and
+  definitions know the definitions with no protocol change (the protocol stays as it is; `manifest`
+  stays `1`). The editor, `precompute` (by the ids of a page's elements), the exercises harness
+  and the model all call these two functions, so their line numbers agree.
+- **The registry of cells** (`core/cells.ts`): a playground with an `id` is a cell in the
+  `Cells` of its root, a `Document` or a `ShadowRoot` (`cellsOf(root)`; the element passes its
+  own root, a model made by code gets the page's, or its `cells` option). The last playground
+  to take an id holds it; a playground that goes lets go only of its own entry. Why per root:
+  ids are unique per root, and `for` already resolves that way.
+- **Errors.** A cycle, a dependency in another language (compared by the package's id, so an
+  alias is its package, and only once both are loaded) and an id with no cell fail a run with
+  `PlaygroundError` `dependency-cycle`, `dependency-language` or `dependency-missing` (the last
+  is added to the first two: a missing id is not a cycle, and a cell that comes
+  later is the usual case on a page). The message names the cells. `snapshot.usesError` carries
+  it too and the view shows it below the code, where an output goes (`role="alert"`), so a reader
+  sees it before pressing Run and nothing above the code moves. The cell that arrives later
+  repairs it by itself.
+- **Nothing runs by itself.** Running a cell runs its composed document once; the cells it
+  builds on are text in it, not runs. A dependency's change marks the cell's outputs stale
+  (`documentHash` covers the whole document) and a live `change` output follows, as for its own
+  edit, nothing more. A cell that builds on foreign code (D105) is refused the site's `run()`
+  until the reader presses Run on it, for the document as it is then.
+- **In the editor.** The cells' documents are the prefix's new first part (`Prefix.uses`,
+  `usesEnd`, `usesLines`): read-only, folded behind the prelude's one toggle (its count is
+  both), the cursor stepping over them, line numbers counted from the code. The setup between
+  them and the prelude stays hidden. The editor holds the prefix in its document and the server
+  reads the document from it, so after 300 ms of quiet a change in a dependency is written into
+  the dependents' editors in place (`Editor.setPrefix`): one transaction that replaces the used
+  cells' range, outside the undo history (`Transaction.addToHistory.of(false)`), with the
+  selection, scroll, folds and the toggle's state kept; a run waits for it. Hover and marks in
+  the dependencies' text count as the setup's first line (they are not the cell's own).
+  Alternative not taken: making the editor again, which loses the reader's undo history,
+  selection, scroll and folds, and can flash.
+- **Nothing shifts the code** (the rule of D106: nothing that appears, changes or leaves moves
+  the code view). "Uses:" and its links (`snapshot.uses`; `part="uses"` and `part="uses-link"`)
+  sit in the toolbar's own line beside the language, on one line, cut with an ellipsis if long,
+  never wrapped; the static view reserves that line as it reserves the toolbar (D80), so a mounted
+  view and a static one lay it out the same, whenever `snapshot.uses` resolves. Following a link
+  scrolls to the cell and focuses it. Alternative not taken: a line of its own above the code
+  reserved from the `depends-on` attribute; the toolbar needs no reserving. The fold's toggle
+  line is the one case that needed it (2026-12-05, merged with D106): with `depends-on` set,
+  known at first paint, the static view (`static.css`, `1lh` of padding), the Solid static code
+  and the editor (`reserve`: a hidden block widget in the toggle's box, replaced by the toggle)
+  keep that line free, so the code stays where it was when the first dependency resolves.
+  Chain errors put the indicator in its problem state with the words of the line below the
+  code (`playgroundActivity`).
+- **Exercises harness.** A file `<cell>.depends-on` beside a cell, or `depends-on` in an
+  exercise's directory, lists cell paths under `src`; the harness composes the chain as the
+  host does. Why files: cells there are files with no markup of their own.
+- **Not here.** The conformance kit's own examples (`examples[]` with `setup`, `prelude`) are
+  one language package's checks and name no cells; `<paidia-output for>` shows an output of one
+  model and needs nothing.
+- **Tests.** Vitest: the pure functions (order, cycle, language, missing, terminators, layout
+  agreement), the model (order, `firstLine`, staleness through two levels, every error and its
+  repair, the foreign-code refusal, ids held and let go), code ranges, `precompute` and the
+  harness; Playwright in Chromium, Firefox and WebKit (`tests/cells.spec.ts`: the fold and
+  the read-only prefix, the document the echo package printed, staleness and a rerun, the
+  errors and a cell arriving later, outputs computed at build time, the code box that does not
+  move when "Uses" or an error shows or goes, and a dependent's undo, fold and box kept when a
+  dependency changes).
+
 ### D93. The remote's page side (2026-12-05)
 
 The page connects a playground to a remote the site operates (S2 of D71). Wire `.2` and the
@@ -5412,185 +5595,6 @@ reserved height) and D81 (the toolbar's items, the status words).
 - **Not done:** the translations (D103 holds the rule that a catalogue's new key falls back to
   English); a determinate arc while a single file downloads (the host reports whole files, so a
   one-file package jumps from 0 to 100%).
-
-### D89. Vue, Svelte and Angular (2026-12-05)
-
-The wrappers of D87 for the three frameworks left, from the same description of the elements
-(`packages/element/api.ts`), each in the way its framework is written. Part of D78. Breaks nothing:
-the exports are new.
-
-- **One writer, three shapes.** `node packages/adapters/gen/write.ts --write` also prints
-  `packages/adapters/vue/generated/components.ts` and `packages/adapters/svelte/generated/`
-  (`Playground.svelte`, `PlaygroundOutput.svelte`, `PlaygroundItems.svelte`, a `.svelte.d.ts` for
-  each, and `props.ts`); `gen.test.ts` holds each equal to the print, as for React. Angular prints
-  nothing: it has no component (below). The printed files are `MIT OR Apache-2.0` with the
-  generator's header; `REUSE.toml` lists `packages/adapters/{vue,svelte,angular}/**`. Biome's
-  `noRestrictedImports` has an override per new directory (its own framework, the generated types,
-  `paidia/element/define`, `paidia/loader`; no other framework, no `rxjs` outside Angular), and the
-  React and Preact overrides now also refuse `vue/**`, `svelte/**` and `rxjs`.
-- **Props keep the attributes' names, camelCased, in Vue and Svelte** (`readonly`, `storageKey`,
-  `for`, `runTimeout`), not React's `readOnly` and `htmlFor`: that is how a Vue template and a Svelte
-  element spell them, and neither framework has React's clash with `for` or `readonly`. In Svelte
-  `for` is destructured as `htmlFor`, since `for` is reserved. An event `playground-x` is Vue's
-  `@x` and Svelte's prop `onx`; `playground-change` is `@code-change(code, detail)` with
-  `update:code`, and `oncodechange(code, detail)`. The other rules are D87's: the code is a
-  `<pre><code class="language-x">` child unless the default slot or `children` is given (that is the
-  static view, D80), `defaultCode` is the uncontrolled form, `code` is controlled (`v-model:code`,
-  `bind:code`) with the page's own write not coming back as an edit (`by: "host"`), properties that
-  are not text (`messages`, `playground`, `snapshot`, `items`) and the listeners are set after
-  mounting, a state reached before the listeners is told once, no `style` (a `style` passed is
-  dropped), `class`, `id`, `data-*` and `aria-*` pass through, and the definition is loaded in the
-  browser only.
-- **Vue.** Plain `defineComponent` with `h()`, so no template compiler runs in the package and a
-  site needs no `isCustomElement`. `inheritAttrs: false`; props are declared (so text attributes
-  render on the server) with `default: undefined`, which keeps an absent `Boolean` from becoming
-  `false`. The component exposes `element`. `usePlaygroundState(model, pick?)` is a `ShallowRef`
-  updated by `model.select()` and released with the scope; `useElementPlayground(ref)` takes a
-  template ref of the component or of the bare element. **The templates are one static node.**
-  `h("template")` cannot hydrate: Vue reads a real `<template>` element's content as the children
-  of a conditional (`hydrateElement` takes `el.content.firstChild`), so hydrating the first
-  version threw `Cannot read properties of undefined (reading 'includes')`. The `setup`, `prelude`,
-  `tests` and `examples` markup is made with `createStaticVNode`, keyed by its text so that a change
-  replaces it.
-- **Svelte 5.** The components ship as source (the site's build compiles them; the export has the
-  `svelte` condition), with a printed `.svelte.d.ts` each, because no `svelte-package` runs here;
-  the generated imports of `.svelte` files end in `.js` (a shipped `.svelte` is not rewritten by
-  `tsc`). `$bindable` `code` and `element`, `$props()` with a rest spread to the element, a
-  `children` snippet as the static view. A boolean attribute is passed as `true` or not at all
-  (Svelte sets a property that the element has, and `""` would switch it off). The templates are
-  `{@html}` of escaped text: a `<template>` child made with text interpolation does not hydrate.
-  `scope` carries `svelte-ignore a11y_misplaced_scope`. `state.ts` is plain TypeScript (no rune, so
-  `tsc` compiles it): `playgroundState(getModel)` is a proxy of the snapshot whose reads make an
-  effect or template follow it (`createSubscriber`, one per model), `elementPlayground(getElement)`
-  gives the model once the element has made it, and `playgroundStore(model)` is a `Readable` whose
-  `subscribe` calls `run` at once.
-- **Angular: no component.** `[prop]` and `(event)` on the bare element with
-  `CUSTOM_ELEMENTS_SCHEMA` do what a wrapper would, so `paidia/angular` is `index.ts` over
-  `signal`, `effect` and `ElementRef`, compiled by `tsc`: `playgroundSignal(source, pick?)`,
-  `elementPlayground(source)` (a signal of the model), `defineElements()` and the elements' types
-  with their event maps (Angular types an element's events as `Event`; `event as
-  PaidiaPlaygroundEventMap["playground-change"]` types a handler). **A getter of the model alone is not enough:**
-  `playgroundSignal(() => pg()?.nativeElement.playground)` reads a property that is `undefined`
-  until the element is defined and has made its model, and nothing would read it again; so `source`
-  may be the model, the element or the `ElementRef`, and an element is waited for (`whenDefined`,
-  `ready`). On a server there is no registry, and the effect returns at once. Generated standalone
-  directives (`input()`, `output()`, for template type checking) are not built, as decided.
-  Angular's template compiler gives a `<template>` child its children as child nodes, not as
-  content, so the consumer binds `setup` and `examples` as properties; the code is the element's
-  `<pre><code>` child.
-- **The package.** Exports `./vue`, `./svelte` and `./angular` (`./svelte` with `types`, `svelte`
-  and `default` conditions); `vue` (>=3.5), `svelte` (>=5) and `@angular/core` (>=20) are optional
-  peers beside React and Preact. `npm.ts` copies the `.svelte` and `.svelte.d.ts` files, which `tsc`
-  does not emit. `npm-check` reads an SPDX line that ends in `-->` (an HTML comment), lists
-  `./svelte` as resolved but not loaded under Node, and the golden list and budget moved (main:
-  813056 to 828416 bytes packed). `attw` skips `./svelte`, like the Astro component: Node16
-  resolution has no extension for `.svelte`. The repository's dev dependencies gain `vue`, `svelte`,
-  `@angular/core` and `rxjs`, which the adapters compile against (`tsc` and the npm build need
-  them; none ships).
-- **The consumers.** `tests/consumers/vite` has a Vue page (a single-file component) and a Svelte
-  page beside React and Preact: Vite builds the clients and a server build of `src/server.ts`
-  (what a framework's own build does), Node prints the HTML, `vue-tsc` and `svelte-check
-  --fail-on-warnings` check the pages as a site's type check sees them. Vue and Svelte clients are
-  built in development mode (the production build of neither reports a hydration mismatch, and the
-  page's test fails on any console warning). `tests/consumers/angular` is an Angular project
-  (`@angular/build:application`, zoneless, `outputMode: "static"`) that prerenders the page with the
-  server renderer and hydrates it; Angular's build runs in the Nix sandbox. `packages.frameworks-site`
-  joins both under `/react/`, `/preact/`, `/vue/`, `/svelte/` and `/angular/`;
-  `tests/frameworks.spec.ts` runs the same four tests on each page in three browsers (the server's
-  HTML has the code; hydration logs no warning, error or policy report and the properties are set;
-  the controlled code round-trips from the page and from the reader; each event arrives and the
-  output element follows). The Angular page needs `withNoIncrementalHydration()`: the default
-  hydration writes an inline `<script>` (the event contract), which the page's policy refuses; and
-  its bindings need the effect not to throw while rendering on a server (it did, on `customElements`,
-  and left the page's text empty). Each page sets its own policy in a `<meta>` element, with no
-  `style` attribute and no inline script, which `checks.frameworks` greps for.
-- **Not built.** Nuxt, SvelteKit and Angular's server (not only prerender) were not run: a
-  framework's server entry calls the same renderer the consumers do, but their routers and adapters
-  are not exercised. Directives for Angular; `usePlayground(options)` (as in D87).
-- **Facts relied on (checked 2026-12-05).** Vue 3.5.47, Svelte 5.60.2 (`createSubscriber` since
-  5.7), `@sveltejs/vite-plugin-svelte` 7.3.3 (it forces `compilerOptions.dev` off while `NODE_ENV` is
-  `production`, which Vite sets once for the process), `@vitejs/plugin-vue` 6.1.1, `vue-tsc` 3.4.0,
-  `svelte-check` 4.7.9, Angular 22.3.2 with `@angular/build` and the CLI 22.3.0 (needs TypeScript
-  `>=6.0 <6.1`), Vite 8.3.8; Svelte 5 `{@html}` hydrates when the server's hash matches. Each is a
-  dependency of the consumers or a dev dependency of the repository, all MIT (`rxjs` is Apache-2.0),
-  within the `.npmrc` gate's exception for releases before 2027; none is in the package's
-  `dependencies`.
-- **Tests:** `vue.test.ts` (server rendering of each component, the escaping, the slot, no
-  handler or object prop in the HTML), `svelte.test.ts` (each printed component compiles for the
-  client and the server with no warning, `playgroundStore`), `gen.test.ts` (the new files equal the
-  print), `tests/frameworks.spec.ts` (60 runs: five pages, four tests, three browsers).
-
-### D92. Cells that build on earlier cells (2026-12-05)
-
-A page with several playgrounds of one language often means one program told in parts: the
-second block uses what the first defines. Until now each playground was a program of its own.
-
-- **The notation, one name in every layer.** The attribute `depends-on="a b"` (ids of
-  playgrounds in the same root, as `for` looks them up), the element property `dependsOn`
-  (the same string), the model's `dependsOn: (Playground | string)[]` (models, or ids looked up
-  in `cells`), the option `id` and the Markdown fence word `depends-on=a`. The fence and
-  `upgrade()` already carried it (D80, D86); the element reads it now.
-- **The document is a chain** (`composeChain` and `dependencyOrder` in `packages/protocol/
-  chain.ts`, MIT OR Apache-2.0, pure): the documents of the cells it builds on, in dependency
-  order (a depth-first walk in the order they are listed), each once, then its own. Each is
-  composed as its own document (setup, prelude, code, terminators) and closed by the manifest's
-  terminator like a hidden part. `firstLine` counts them. Chosen over sending each dependency as
-  a `context` file: a package then sees one ordinary document, so its diagnostics, hover and
-  definitions know the definitions with no protocol change (the protocol stays as it is; `manifest`
-  stays `1`). The editor, `precompute` (by the ids of a page's elements), the exercises harness
-  and the model all call these two functions, so their line numbers agree.
-- **The registry of cells** (`core/cells.ts`): a playground with an `id` is a cell in the
-  `Cells` of its root, a `Document` or a `ShadowRoot` (`cellsOf(root)`; the element passes its
-  own root, a model made by code gets the page's, or its `cells` option). The last playground
-  to take an id holds it; a playground that goes lets go only of its own entry. Why per root:
-  ids are unique per root, and `for` already resolves that way.
-- **Errors.** A cycle, a dependency in another language (compared by the package's id, so an
-  alias is its package, and only once both are loaded) and an id with no cell fail a run with
-  `PlaygroundError` `dependency-cycle`, `dependency-language` or `dependency-missing` (the last
-  is added to the first two: a missing id is not a cycle, and a cell that comes
-  later is the usual case on a page). The message names the cells. `snapshot.usesError` carries
-  it too and the view shows it below the code, where an output goes (`role="alert"`), so a reader
-  sees it before pressing Run and nothing above the code moves. The cell that arrives later
-  repairs it by itself.
-- **Nothing runs by itself.** Running a cell runs its composed document once; the cells it
-  builds on are text in it, not runs. A dependency's change marks the cell's outputs stale
-  (`documentHash` covers the whole document) and a live `change` output follows, as for its own
-  edit, nothing more. A cell that builds on foreign code (D105) is refused the site's `run()`
-  until the reader presses Run on it, for the document as it is then.
-- **In the editor.** The cells' documents are the prefix's new first part (`Prefix.uses`,
-  `usesEnd`, `usesLines`): read-only, folded behind the prelude's one toggle (its count is
-  both), the cursor stepping over them, line numbers counted from the code. The setup between
-  them and the prelude stays hidden. The editor holds the prefix in its document and the server
-  reads the document from it, so after 300 ms of quiet a change in a dependency is written into
-  the dependents' editors in place (`Editor.setPrefix`): one transaction that replaces the used
-  cells' range, outside the undo history (`Transaction.addToHistory.of(false)`), with the
-  selection, scroll, folds and the toggle's state kept; a run waits for it. Hover and marks in
-  the dependencies' text count as the setup's first line (they are not the cell's own).
-  Alternative not taken: making the editor again, which loses the reader's undo history,
-  selection, scroll and folds, and can flash.
-- **Nothing shifts the code** (the rule of D106: nothing that appears, changes or leaves moves
-  the code view). "Uses:" and its links (`snapshot.uses`; `part="uses"` and `part="uses-link"`)
-  sit in the toolbar's own line beside the language, on one line, cut with an ellipsis if long,
-  never wrapped; the static view reserves that line as it reserves the toolbar (D80), so a mounted
-  view and a static one lay it out the same, whenever `snapshot.uses` resolves. Following a link
-  scrolls to the cell and focuses it. Alternative not taken: a line of its own above the code
-  reserved from the `depends-on` attribute; the toolbar needs no reserving. Not covered: the
-  fold's own toggle line appears above the code when the first dependency resolves in an editor
-  that had no hidden part.
-- **Exercises harness.** A file `<cell>.depends-on` beside a cell, or `depends-on` in an
-  exercise's directory, lists cell paths under `src`; the harness composes the chain as the
-  host does. Why files: cells there are files with no markup of their own.
-- **Not here.** The conformance kit's own examples (`examples[]` with `setup`, `prelude`) are
-  one language package's checks and name no cells; `<paidia-output for>` shows an output of one
-  model and needs nothing.
-- **Tests.** Vitest: the pure functions (order, cycle, language, missing, terminators, layout
-  agreement), the model (order, `firstLine`, staleness through two levels, every error and its
-  repair, the foreign-code refusal, ids held and let go), code ranges, `precompute` and the
-  harness; Playwright in Chromium, Firefox and WebKit (`tests/cells.spec.ts`: the fold and
-  the read-only prefix, the document the echo package printed, staleness and a rerun, the
-  errors and a cell arriving later, outputs computed at build time, the code box that does not
-  move when "Uses" or an error shows or goes, and a dependent's undo, fold and box kept when a
-  dependency changes).
 
 ## 4. Repository layout
 
