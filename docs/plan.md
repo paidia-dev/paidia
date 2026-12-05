@@ -4861,8 +4861,9 @@ supervisor's half (floors, maintenance, the control socket) are in D71's remote 
   with or without `remote: true` gets `remote-consent`, and an output that follows the code never
   starts the remote by itself. The agreement holds for that playground's engine until the page
   unloads (`pagehide` closes the sockets for the back/forward cache; the next press connects
-  again without asking). The notice is inline under the toolbar, names the host, moves focus to its
-  button, and closes on Escape or Cancel.
+  again without asking). The notice is in the output pane of the run that asked, never above the code (D106: nothing
+  that appears or leaves above the code moves it); it names the host, moves focus to its button,
+  and closes on Escape or Cancel. The e2e holds that the code's box does not move.
 - **Placement is per worker** (`Engine.#placement`): a worker without a browser variant is on the
   remote, the others by `prefer`. The download counts the workers that run here. A remote that
   refuses or goes away (maintenance, full, a build it lacks, a closed socket) falls back to the
@@ -4879,6 +4880,12 @@ supervisor's half (floors, maintenance, the control socket) are in D71's remote 
   for a connection that never opened, `remote-failed`; a reason outside the wire's word list is
   never shown. A page without `crypto.subtle` and an `index.json` that pins no hash has no build to
   name: `remote-unavailable`. Start timeout 30 s, or the worker's `remote.startMs`.
+- **Loaded on demand.** `launch-remote.ts` is a lazy chunk (6.0 kB, budget 6100), fetched when the
+  first worker goes to a remote (`EngineRemote.launcher()` is async); a page with no remote never
+  loads it, and the model tells a refusal's `retrySeconds` by shape, not by importing its class.
+  What `define` and `index` still carry is `configure`'s validation of `remotes` (it must throw at
+  the call): measured 2026-12-05, `define.js` 5177 B (budget 4250 to 5200), `index.js` 14283 B
+  (13500 to 14300), `lsp-session` 120643 B (120000 to 120700; it holds shared modules).
 - **Codes.** `remote-unknown`, `remote-unavailable`, `remote-consent`, `remote-refused`,
   `remote-failed` join `ErrorCodes`.
 - **Operators.** `docs/remote.md` (limits a page may lower, maintenance and drain),
@@ -4893,7 +4900,10 @@ supervisor's half (floors, maintenance, the control socket) are in D71's remote 
   runs the three). A `ws://127.0.0.1` socket from an `http://127.0.0.1` page is not mixed content.
 - **Tests.** `launch-remote.test.ts`, the config, engine and model tests; `tests/remote.spec.ts`
   on the host with no headers in three browsers (consent, Cancel, one socket, `remote-unknown`,
-  no socket without a name, maintenance); `checks.remote-vm`.
+  no socket without a name, maintenance, the code's box fixed while the notice shows and leaves);
+  `tests/embed.spec.ts` (the embed, with a `remote` attribute, `data-remote`/`data-remotes` on its
+  script, `data-pg-remote`, the URL and a message, opens no socket in three browsers, A1);
+  `checks.remote-vm`.
 
 ### D103. The translation rework (2026-12-05)
 

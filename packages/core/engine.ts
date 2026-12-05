@@ -93,7 +93,7 @@ export interface EngineRemote {
   /** `local` (default): the remote where no browser variant fits; `remote`: first. */
   prefer: "local" | "remote";
   /** The launcher of this package's workers on the remote, made on first use. */
-  launcher(): Launcher;
+  launcher(): Promise<Launcher>;
   /** Whether code may go to the remote now: the reader consented, or the site said it does for them. */
   allowed(): boolean;
 }
@@ -482,11 +482,10 @@ export class Engine {
       }
       launcher = this.#launcher;
     }
+    // The remote's code loads here, when a worker goes there: a page with no remote never has it.
+    if (placement.some(Boolean)) this.#remoteLauncher ??= await (remote as EngineRemote).launcher();
     const launched = this.manifest.workers.map((w, i) => {
-      if (placement[i]) {
-        this.#remoteLauncher ??= (remote as EngineRemote).launcher();
-        return this.#remoteLauncher.start(w.id, "", false, {});
-      }
+      if (placement[i]) return (this.#remoteLauncher as Launcher).start(w.id, "", false, {});
       const v = variants[i] as Variant;
       return (launcher as Launcher).start(w.id, v.entry, v.module ?? false, files[i] ?? {});
     });

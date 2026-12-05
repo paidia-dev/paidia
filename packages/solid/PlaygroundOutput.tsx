@@ -25,6 +25,7 @@ import { ItemView } from "./items.tsx";
 import { linkerFor } from "./linker.ts";
 import { useLanguage } from "./language.ts";
 import { createMessages, MessagesContext } from "./messages.ts";
+import { RemoteNotice } from "./RemoteNotice.tsx";
 import { failureText, outputActivity } from "./status.ts";
 import { Control } from "./toolbar/Control.tsx";
 import { Indicator } from "./toolbar/Indicator.tsx";
@@ -43,6 +44,8 @@ export interface PlaygroundOutputProps {
   /** The tab view's wiring: the pane's id, and the id of the tab that names it. */
   id?: string;
   labelledBy?: string;
+  /** Show the consent notice for the site's remote here, when a press of Run was held back (D93). */
+  notice?: boolean;
   /** Whether showing it makes it live (default true). */
   follow?: boolean;
   /** The language of the pane's words (default: the enclosing playground's, else the page's). */
@@ -123,6 +126,9 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
       {...(props.labelledBy ? { "aria-labelledby": props.labelledBy } : {})}
       aria-live="polite"
     >
+      <Show when={props.notice || props.controls}>
+        <RemoteNotice pg={pg()} />
+      </Show>
       <Show when={props.controls && decl()}>
         <div class="pg-pane-toolbar" part="toolbar">
           <span class="pg-pane-title" part="title">

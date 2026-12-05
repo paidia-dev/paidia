@@ -157,7 +157,7 @@ nothing but your script can name a remote (not a fence, `data-pg-*`, a manifest,
 URL). The sandbox frame and the workers never open a connection to it; the page does.
 
 What a reader sees: a press of Run that would send code to the remote is held back, and a notice
-under the toolbar says "Running this sends your code to *host*, which runs it for this site.
+in the output pane (below the code, which does not move) says "Running this sends your code to *host*, which runs it for this site.
 Send it?". Only its button agrees; Escape or Cancel sends nothing, and pressing Run again asks
 again. After the reader agrees, that playground runs on the remote without asking until the page
 unloads. Your own `run()` never agrees for the reader (`remote-consent`), and an output that

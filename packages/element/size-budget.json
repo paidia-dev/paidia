@@ -1,6 +1,6 @@
 {
-  "define": 5250,
-  "index": 14400,
+  "define": 5200,
+  "index": 14300,
   "static.css": 1250,
   "loader.js": 1500,
   "embed.js": 8000,
@@ -12,6 +12,7 @@
     "lsp": 143000,
     "lsp-session": 121000,
     "marked.esm": 12500,
+    "launch-remote": 6100,
     "sanitize": 1000,
     "dist": 318000,
     "upgrade": 63500,

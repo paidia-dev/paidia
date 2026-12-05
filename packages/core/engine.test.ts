@@ -885,7 +885,7 @@ describe("engine: workers on the remote (D93)", () => {
         host: "run.example.org",
         prefer: over.prefer ?? "local",
         allowed: over.allowed ?? (() => true),
-        launcher: () => launcherAt,
+        launcher: async () => launcherAt,
       },
     };
   };

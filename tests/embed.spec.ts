@@ -332,3 +332,56 @@ test("a served frame document opened by itself does nothing", async ({ page }) =
   await page.waitForTimeout(500);
   expect(said).toEqual([]);
 });
+
+test("the embed never opens a remote: not from an attribute, a script's data-*, the URL or a message (D93)", async ({
+  page,
+}) => {
+  const opened: string[] = [];
+  page.on("websocket", (ws) => opened.push(ws.url()));
+  // Also a constructor call that fails before it opens anything.
+  await page.addInitScript(() => {
+    const Native = WebSocket;
+    (globalThis as { __sockets?: string[] }).__sockets = [];
+    globalThis.WebSocket = new Proxy(Native, {
+      construct(target, args) {
+        (globalThis as { __sockets?: string[] }).__sockets?.push(String(args[0]));
+        return Reflect.construct(target, args);
+      },
+    });
+  });
+  const hash = embedIntegrity();
+  pages.set("/remote", {
+    html: [
+      "<!doctype html>",
+      '<html lang="en"><head><meta charset="utf-8"><title>embed</title>',
+      `<script type="module" crossorigin="anonymous" integrity="${hash}" src="${CDN}/paidia/cdn/embed.js" data-sources="${CDN}/echo/cdn/ ${indexIntegrity("echo")}" data-remote="wss://evil.example/" data-remotes='{"run":{"url":"wss://evil.example/"}}' data-upgrade="pre > code[class*='language-']"></script>`,
+      "</head><body><main>",
+      '<paidia-playground id="url" language="echo" remote="wss://evil.example/">echo "u"</paidia-playground>',
+      // A name nobody configured: the embed has no way to configure one.
+      '<paidia-playground id="named" language="echo" remote="run">echo "n"</paidia-playground>',
+      '<pre><code class="language-echo" data-pg-remote="wss://evil.example/" data-pg-remotes="run">echo "up"</code></pre>',
+      "</main></body></html>",
+    ].join("\n"),
+  });
+  await page.goto(`${SITE}/remote?remote=wss://evil.example/&pg-remote=run`);
+  // A message that tries to name or choose a remote.
+  await page.evaluate(() => {
+    window.postMessage({ remote: "wss://evil.example/", type: "configure", remotes: {} }, "*");
+    for (const el of document.querySelectorAll("paidia-playground"))
+      el.dispatchEvent(new MessageEvent("message", { data: { remote: "wss://evil.example/" } }));
+  });
+  await expect(page.locator("paidia-playground")).toHaveCount(3);
+  for (const id of ["url", "named"]) {
+    await page.locator(`#${id} .pg-run`).click();
+    await expect(page.locator(`#${id} .pg-output`)).toContainText(
+      /is not one of this site's remotes/,
+    );
+  }
+  // The upgraded block ignores `data-pg-remote`: it has none, and runs in the browser.
+  const upgraded = page.locator("paidia-playground").nth(2);
+  await upgraded.locator(".pg-run").click();
+  await expect(upgraded.locator(".pg-output")).toContainText('hello, echo "up"');
+  expect(await upgraded.getAttribute("remote")).toBeNull();
+  expect(opened).toEqual([]);
+  expect(await page.evaluate(() => (globalThis as { __sockets?: string[] }).__sockets)).toEqual([]);
+});

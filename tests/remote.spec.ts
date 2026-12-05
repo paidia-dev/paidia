@@ -59,14 +59,21 @@ test("nothing is sent before the reader agrees; the notice names the host and Ca
 }) => {
   const sockets = await open(page);
   const a = page.locator("#a");
+  // The code's box must not move when the notice shows or leaves (D106).
+  const box = () => a.locator(".pg-editor").boundingBox();
+  const before = await box();
   await a.locator(".pg-run").click();
   const notice = a.locator(".pg-remote");
   await expect(notice).toBeVisible();
+  expect(await box()).toEqual(before);
+  // It sits in the output pane, below the code.
+  await expect(a.locator(".pg-output .pg-remote")).toHaveCount(1);
   await expect(notice).toContainText(new URL(server.url).host);
   await expect(notice.locator(".pg-remote-send")).toBeFocused();
   // Escape cancels: the notice goes, the press stays unanswered.
   await page.keyboard.press("Escape");
   await expect(notice).toHaveCount(0);
+  expect(await box()).toEqual(before);
   expect(sockets).toEqual([]);
   expect(server.sessions()).toBe(0);
   // Pressing again asks again.

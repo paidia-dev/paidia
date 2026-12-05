@@ -1,16 +1,15 @@
 /**
- * The consent notice for a remote (docs/plan.md D93), inline under the toolbar: shown when a
- * press of Run was held back because the code would go to the site's remote and the reader has
- * not agreed. It names the host, and its button is the only control whose run carries
- * `remote: true`. Focus moves to it when it appears; Escape or Cancel closes it (the press
- * stays unanswered, nothing is sent). Beside it, the states a connected remote has: waiting for
- * room, maintenance.
+ * The consent notice for a remote (docs/plan.md D93), in the output pane of the run that asked and
+ * never above the code (D106). Shown when a press of Run was held back because the code would go
+ * to the site's remote and the reader has not agreed. It names the host, and its button is the
+ * only control whose run carries `remote: true`. Focus moves to it when it appears; Escape or
+ * Cancel closes it (the press stays unanswered, nothing is sent).
  */
 import { createSignal, Show } from "solid-js";
 import type { Playground } from "../core/playground.ts";
 import { useMessages } from "./messages.ts";
 
-export function RemoteNotice(props: { pg: Playground; showRunTab: () => void }) {
+export function RemoteNotice(props: { pg: Playground }) {
   const t = useMessages();
   /** How many held-back presses the reader has answered with Cancel. */
   const [dismissed, setDismissed] = createSignal(0);
@@ -44,7 +43,6 @@ export function RemoteNotice(props: { pg: Playground; showRunTab: () => void }) 
             part="remote-send"
             ref={confirm}
             onClick={() => {
-              props.showRunTab();
               void props.pg.run(undefined, { by: "reader", remote: true }).catch(() => {});
             }}
           >

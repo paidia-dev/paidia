@@ -74,7 +74,6 @@ import { render } from "./queries/markup.ts";
 import type { EngineState, RunLimits } from "./engine.ts";
 import { flush as flushClient } from "./flush.ts";
 import type { Token } from "./highlight.ts";
-import { RemoteRefusal } from "./launch-remote.ts";
 import { type Language, type Registry, registry as pageRegistry } from "./registry.ts";
 import { Timeout } from "./rpc.ts";
 import { createStore, type Selection, type Store } from "./store.ts";
@@ -1032,7 +1031,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
           ? {
               ...base,
               status: "refused",
-              ...(failure instanceof RemoteRefusal && failure.retrySeconds !== undefined
+              ...("retrySeconds" in failure && typeof failure.retrySeconds === "number"
                 ? { retrySeconds: failure.retrySeconds }
                 : {}),
             }

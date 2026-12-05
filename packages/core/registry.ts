@@ -26,7 +26,6 @@ import { PlaygroundError } from "../protocol/error.ts";
 import { type RemoteSettings, sandboxSettings } from "./config.ts";
 import { Engine } from "./engine.ts";
 import { type FrameSource, frameSource } from "./frames.ts";
-import { remoteLauncher } from "./launch-remote.ts";
 import type { LspConnection } from "./lsp-session.ts";
 import { openFrame, openInlineFrame } from "./sandbox.ts";
 
@@ -233,13 +232,15 @@ export class Registry {
                   host: remote.host,
                   prefer: remote.prefer,
                   allowed: () => sandboxSettings().consent === "site" || remoteAllowed,
-                  launcher: () => {
+                  launcher: async () => {
                     // The remote holds a build, named by the hash of the manifest the page read.
                     if (entry.build === undefined)
                       throw new PlaygroundError(
                         "remote-unavailable",
                         `the build of ${manifest.name} is unknown, so no remote can be asked for it: this page has no crypto.subtle (use https) and index.json pins no hash`,
                       );
+                    // Loaded on the first worker that goes to the remote (D93).
+                    const { remoteLauncher } = await import("./launch-remote.ts");
                     return remoteLauncher(remote, {
                       package: { id: manifest.id, build: entry.build },
                       startMs: (worker) =>

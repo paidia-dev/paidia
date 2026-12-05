@@ -45,7 +45,6 @@ import type { CodeRange, ItemsDetail } from "../protocol/index.ts";
 import { trackPlayground } from "./create-playground.ts";
 import { createMessages, MessagesContext } from "./messages.ts";
 import { PlaygroundOutput } from "./PlaygroundOutput.tsx";
-import { RemoteNotice } from "./RemoteNotice.tsx";
 import { type Activity, formatBytes, playgroundActivity, playgroundFailure } from "./status.ts";
 import {
   type ExampleEntry,
@@ -332,7 +331,6 @@ export function Playground(props: PlaygroundProps) {
       </span>
       <Show when={props.chrome !== "none"}>
         <Toolbar ctx={ctx} items={toolbar()} onUse={props.onUse} />
-        <RemoteNotice pg={pg} showRunTab={ctx.showRunTab} />
       </Show>
       <div class="pg-editor" part="editor" ref={host}>
         <Show when={pg.state.editor === "none"}>
@@ -397,6 +395,7 @@ export function Playground(props: PlaygroundProps) {
               role="tabpanel"
               id={panelId}
               labelledBy={tabId(id)}
+              notice
             />
           )}
         </Show>
