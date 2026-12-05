@@ -647,6 +647,30 @@ for (const tamper of [false, true])
     }
   });
 
+test("a second defineFrom() of the same define.js after a run sets the value in force: no sandbox-frozen", async ({
+  page,
+}) => {
+  const messages = logged(page);
+  await page.goto(siteScript("again", "echo"));
+  const element = page.locator("#p");
+  await element.locator(".pg-run").click();
+  await expect(element.locator(".pg-output")).toContainText('hello, echo "hi"');
+  const outcome = await page.evaluate(
+    async ([elements, integrity]) => {
+      const { defineFrom } = await import("/loader.js" as string);
+      try {
+        await defineFrom(elements, { integrity });
+        return "loaded";
+      } catch (error) {
+        return (error as Error).message;
+      }
+    },
+    [`${CDN}/paidia/cdn/element/`, sri(read("paidia/cdn/element/chunks.json"))] as const,
+  );
+  expect(outcome).toBe("loaded");
+  expect(messages.filter((m) => m.startsWith("site: "))).toEqual([]);
+});
+
 test("a base that redirects is loaded from where it leads, every lazy chunk checked", async ({
   page,
 }) => {

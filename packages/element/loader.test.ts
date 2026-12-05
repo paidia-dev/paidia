@@ -44,6 +44,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   delete slot[Symbol.for("paidia.guard")];
   delete slot[Symbol.for("paidia.checks")];
+  delete slot[Symbol.for("paidia.frameDocuments")];
 });
 
 describe("the guard fails closed (D88)", () => {
@@ -123,5 +124,32 @@ describe("what the loader refuses before it runs a module (D88)", () => {
         /define\.js ran from https:\/\/cdn\.example\/moved\/define\.js/,
       ),
     });
+  });
+});
+
+describe("a second load of the same define.js (D111)", () => {
+  it("sets the same frame-document source again, from any loader copy, so a frozen configure takes it as no change", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "loader-"));
+    const root = pathToFileURL(`${dir}/`).href;
+    writeFileSync(
+      join(dir, "define.js"),
+      `export const paidiaModuleUrl = ${JSON.stringify(`${root}define.js`)};\n` +
+        "export function configure(o) { (globalThis.__configured ??= []).push(o.frameDocument); }\n",
+    );
+    const frames = { wasm: { path: "frame/wasm.html", hash: "sha384-w" } };
+    page(true);
+    const configured = () =>
+      (globalThis as unknown as { __configured: unknown[] }).__configured ?? [];
+    await (await loader()).defineWith(root, { ...table("define.js"), frames });
+    await (await loader()).defineWith(root, { ...table("define.js"), frames });
+    await (await loader()).defineWith(root, {
+      ...table("define.js"),
+      frames: { wasm: { path: "frame/wasm.html", hash: "sha384-other" } },
+    });
+    const [first, second, third] = configured();
+    expect(typeof first).toBe("function");
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
+    delete (globalThis as unknown as { __configured?: unknown }).__configured;
   });
 });

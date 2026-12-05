@@ -70,7 +70,7 @@ export interface DefineModule {
     base?: string | URL;
     messages?: Record<string, Record<string, string>>;
     frames?: string;
-    frameDocument?: (kind: "wasm" | "eval" | "plain" | "render") => Promise<string>;
+    frameDocument?: FrameDocument;
     integrity?: string;
   }): void;
   addStyleSheet(sheet: string | CSSStyleSheet): () => void;
@@ -84,12 +84,21 @@ export class ChunkError extends Error {
   readonly code = "integrity";
 }
 
-/** The guard's symbol (`chunks.ts`' `GUARD`), and the checks' (one map for every loader copy). */
+/**
+ * The guard's symbol (`chunks.ts`' `GUARD`), the checks' (one map for every loader copy), and
+ * the frame-document sources' (one per `define.js` and frames table, for every loader copy).
+ */
 const GUARD = Symbol.for("paidia.guard");
 const CHECKS = Symbol.for("paidia.checks");
+const DOCUMENTS = Symbol.for("paidia.frameDocuments");
 
 type Guard = (spec: string, importer: string) => Promise<void> | undefined;
-type Slot = { [GUARD]?: Guard; [CHECKS]?: Map<string, () => Promise<void>> };
+type FrameDocument = (kind: "wasm" | "eval" | "plain" | "render") => Promise<string>;
+type Slot = {
+  [GUARD]?: Guard;
+  [CHECKS]?: Map<string, () => Promise<void>>;
+  [DOCUMENTS]?: Map<string, FrameDocument>;
+};
 
 /** The checks for lazy chunks, by absolute URL, of every table any loader copy loaded. */
 function checks(): Map<string, () => Promise<void>> {
@@ -219,7 +228,6 @@ export async function defineWith(base: string | URL, table: ChunkTable): Promise
       `define.js ran from ${define.paidiaModuleUrl ?? "an unknown URL"}, not ${url("define.js")}: a redirect moved it, so its lazy imports are in no table; load from the final directory`,
     );
 
-  const documents = new Map<string, Promise<string>>();
   const assets = (
     group: Record<string, { path: string; hash: string }> | undefined,
     name: string,
@@ -228,8 +236,15 @@ export async function defineWith(base: string | URL, table: ChunkTable): Promise
     if (!asset) throw new ChunkError(`"${name}" is not in the table`);
     return { url: new URL(asset.path, root).href, hash: asset.hash };
   };
-  define.configure({
-    frameDocument: (kind) => {
+  // One function per `define.js` and frames table: a second load of the same files sets the
+  // value in force again, which `configure` takes as no change once frozen (D111).
+  const slot = globalThis as Slot;
+  slot[DOCUMENTS] ??= new Map();
+  const key = `${url("define.js")} ${JSON.stringify(table.frames ?? {})}`;
+  let frameDocument = slot[DOCUMENTS].get(key);
+  if (!frameDocument) {
+    const documents = new Map<string, Promise<string>>();
+    frameDocument = (kind) => {
       let text = documents.get(kind);
       if (!text) {
         const { url: where, hash } = assets(table.frames, kind);
@@ -238,8 +253,10 @@ export async function defineWith(base: string | URL, table: ChunkTable): Promise
         text.catch(() => documents.delete(kind));
       }
       return text;
-    },
-  });
+    };
+    slot[DOCUMENTS].set(key, frameDocument);
+  }
+  define.configure({ frameDocument });
   return Object.assign({}, define, {
     async theme(name: string) {
       const { url: href, hash } = assets(table.styles, name);
