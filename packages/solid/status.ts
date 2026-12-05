@@ -133,6 +133,10 @@ export function playgroundActivity(
 ): Activity {
   const failure = playgroundFailure(pg, t);
   if (failure) return { kind: "failed", text: failure };
+  // A chain of cells that cannot be built (D92) is a problem like the others, in the same words
+  // as the line below the code.
+  const chain = pg.snapshot.usesError;
+  if (chain) return { kind: "failed", text: chain.message };
   const { state } = pg;
   const text = playgroundStatus(pg, t);
   if (text) {

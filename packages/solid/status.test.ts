@@ -10,12 +10,14 @@ interface Fake {
   status?: string;
   error?: { message: string };
   since?: number;
+  usesError?: { code: string; message: string };
 }
 /** Just enough of a playground for the status functions. */
-function fake({ state = {}, status = "idle", error, since }: Fake = {}): Playground {
+function fake({ state = {}, status = "idle", error, since, usesError }: Fake = {}): Playground {
   return {
     state: { package: "loaded", engine: "ready", server: "none", running: [], ...state },
     language: { name: "Echo" },
+    snapshot: { usesError },
     outputs: [{ id: "run", triggers: ["run"] }],
     output: () => ({ status, items: [], ...(error ? { error } : {}) }),
     progressOf: () => (since === undefined ? {} : { since }),
@@ -25,6 +27,38 @@ function fake({ state = {}, status = "idle", error, since }: Fake = {}): Playgro
 describe("the toolbar's activity", () => {
   test("nothing when all is well", () => {
     expect(playgroundActivity(fake(), 0, t)).toEqual({ kind: "none", text: "" });
+  });
+
+  test("a chain of cells that cannot be built is a problem, in the words of the line below the code", () => {
+    const usesError = {
+      code: "dependency-missing",
+      message: 'it depends on "x", which is not here',
+    };
+    expect(playgroundActivity(fake({ usesError }), 0, t)).toEqual({
+      kind: "failed",
+      text: usesError.message,
+    });
+  });
+
+  test("the remote's waiting is busy; its refusal, with the same words, a problem (D93)", () => {
+    const remote = { name: "run", host: "run.example.org" };
+    const queued = playgroundActivity(
+      fake({ state: { engine: "starting", remote: { ...remote, status: "queued", queued: 2 } } }),
+      0,
+      t,
+    );
+    expect(queued.kind).toBe("busy");
+    expect(queued.text).toContain("run.example.org");
+    const refused = fake({
+      state: {
+        engine: "failed",
+        error: { message: "run.example.org is down for maintenance" },
+        remote: { ...remote, status: "refused", retrySeconds: 90 },
+      },
+    });
+    const activity = playgroundActivity(refused, 0, t);
+    expect(activity.kind).toBe("failed");
+    expect(activity.text).toBe(playgroundFailure(refused, t));
   });
 
   test("a download of a known size has a fraction and a percentage in its words", () => {
