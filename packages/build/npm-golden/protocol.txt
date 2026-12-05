@@ -22,6 +22,7 @@ outputs.js
 package.json
 prefix.js
 remote.js
+roles.js
 schema.js
 schemas/action.v1.json
 schemas/capabilities.v1.json
