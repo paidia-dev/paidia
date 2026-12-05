@@ -102,7 +102,13 @@ let
             ${
               lib.concatMapStrings (origin: "--network ${lib.escapeShellArg origin} ") (sandbox.network or [ ])
             } \
-            ${lib.optionalString ((sandbox.renderers or null) == "built-in") "--renderers built-in"} \
+            ${
+              let
+                r = sandbox.renderers or null;
+              in
+              lib.optionalString (r != null)
+                "--renderers ${if builtins.isList r then lib.concatStringsSep "," r else r}"
+            } \
             $out ${config.packages.frame} ${config.packages.element} ${lib.escapeShellArgs packages}
         ''
     );
@@ -252,9 +258,11 @@ let
                 description = "Origins programs may reach (D105), exact: `https://api.example.org`, `wss://…`, `http://localhost` for development. The page's `configure({ sandbox: { network } })` must list the same; `element/sandbox.js` in the directory does it. A listed origin can send what programs send it and can supply code: list only hosts you trust to serve code.";
               };
               renderers = lib.mkOption {
-                type = lib.types.nullOr (lib.types.enum [ "built-in" ]);
+                type = lib.types.nullOr (
+                  lib.types.either (lib.types.enum [ "package" ]) (lib.types.listOf lib.types.str)
+                );
                 default = null;
-                description = "`\"built-in\"`: a package's own renderers do not run (D105); the page configures the same.";
+                description = "Whose own renderers run (D109 row 12): `null` (the default), none; `\"package\"`, every package's; or a list of package ids. The page configures the same.";
               };
             };
             languages = lib.mkOption {

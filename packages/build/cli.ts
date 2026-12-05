@@ -44,7 +44,7 @@
  *       With `--network` it also writes the frames made for that list (D105) in `network/`.
  *   paidia site <out> [--base <base>] [--precompress] [--messages <dir>]
  *                    [--frames <dir>] [--element <dir>] [--network <origin>…]
- *                    [--renderers built-in] <package>…
+ *                    [--renderers package|<ids>] <package>…
  *       A playgrounds directory (D68) from built package directories and from npm
  *       language packages (a directory with `cdn/index.json`), with the framework's
  *       frame documents and elements (default: this npm package's `cdn/`). `--network` and
@@ -129,6 +129,7 @@ import {
   remoteControl,
 } from "./remote-control.ts";
 import { precomputeSite } from "./precompute.ts";
+import { parseRenderers, type Renderers } from "./sandbox-record.ts";
 import { assembleSite, networkFrames } from "./site.ts";
 import { verifySite } from "./verify.ts";
 
@@ -146,7 +147,7 @@ const USAGE = `usage: paidia <command> …
   headers <dir> --base <base> --for cloudflare|netlify|nginx|caddy [--frame-ancestors <sources>] [--x-frame-options keep|detach]
   headers --cdn <url>… [--connect <source>…] [--served-frames] [--styles] [--network <origin>…]
   frames <out-dir> [--from <dir>] [--network <origin>…]
-  site <out> [--base <base>] [--precompress] [--messages <dir>] [--frames <dir>] [--element <dir>] [--network <origin>…] [--renderers built-in] <package>…
+  site <out> [--base <base>] [--precompress] [--messages <dir>] [--frames <dir>] [--element <dir>] [--network <origin>…] [--renderers package|<ids>] <package>…
   verify <site-dir> --base <base> [--host cloudflare|netlify|nginx|caddy|none] [--frame-ancestors <sources>] [--x-frame-options keep|detach]
   serve [<dir>] [--base <base>] [--port <n>] [--html-handling none|cloudflare] [--precompressed]
         [--engines <dir>… [--origin <origin>…] [--listen <host:port>] --sandbox bubblewrap|unsafe-process
@@ -492,8 +493,12 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             renderers: { type: "string" },
           },
         });
-        if (values.renderers !== undefined && values.renderers !== "built-in")
-          return usage('--renderers takes "built-in"');
+        let renderers: Renderers | undefined;
+        try {
+          renderers = values.renderers === undefined ? undefined : parseRenderers(values.renderers);
+        } catch (error) {
+          return usage(error instanceof Error ? error.message : String(error));
+        }
         const [out, ...packages] = positionals;
         if (!out || packages.length === 0)
           return usage("site needs an output directory and a package");
@@ -512,7 +517,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           ...(values.precompress ? { precompress: true } : {}),
           ...(values.messages === undefined ? {} : { messages: values.messages }),
           ...(values.network === undefined ? {} : { network: values.network }),
-          ...(values.renderers === "built-in" ? { renderers: "built-in" as const } : {}),
+          ...(renderers === undefined ? {} : { renderers }),
           ...(root.version === undefined ? {} : { version: root.version }),
         });
         io.out(`wrote ${out}`);

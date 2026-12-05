@@ -25,6 +25,7 @@ import {
   optional,
   record,
   string,
+  union,
   unknown,
   validate,
 } from "./schema.ts";
@@ -103,7 +104,7 @@ export const directoryIndex = object({
   sandbox: optional(
     object({
       network: optional(array(string({ minLength: 1 }))),
-      renderers: optional(literal("built-in")),
+      renderers: optional(union([literal("package"), array(string({ minLength: 1 }))])),
       frames: optional(
         object({
           wasm: string({ minLength: 1 }),
@@ -118,6 +119,21 @@ export const directoryIndex = object({
   /** Reserved (D71). */
   remote: optional(unknown()),
 });
+
+/**
+ * Whose own renderers may run (D109 row 12): `"package"` for every site package, or package
+ * ids; a build and a page that name none have built-in renderers only.
+ */
+export type Renderers = "package" | readonly string[];
+
+/** `"built-in"` (none), `"package"`, or the ids joined: one string to compare and print. */
+export function renderersKey(value: Renderers | "built-in" | undefined): string {
+  return value === undefined
+    ? "built-in"
+    : typeof value === "string"
+      ? value
+      : [...value].sort().join(",");
+}
 
 export type IndexPackage = Infer<typeof indexPackage>;
 export type DirectoryIndex = Infer<typeof directoryIndex>;
