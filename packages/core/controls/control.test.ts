@@ -100,6 +100,17 @@ describe("the built-in definitions", () => {
     expect(stateOf("activate", snap()).hidden).toBe(true);
   });
 
+  test("until the package's outputs are known Run says Run and runs, and Activate is not there (D106)", async () => {
+    const loading = snap({ declared: [], state: { package: "loading" } });
+    expect(stateOf("run", loading).label).toBe("Run");
+    expect(stateOf("run", loading).act).toBe("run");
+    expect(stateOf("activate", loading).hidden).toBe(true);
+    const { pg, calls } = fakePlayground();
+    const event = new Event("click");
+    await controlNamed("run")?.press?.(pg, event, loading);
+    expect(calls).toEqual([["run", undefined, { by: event }]]);
+  });
+
   test("Stop is there only while a run is in progress", () => {
     expect(stateOf("stop", snap()).hidden).toBe(true);
     expect(stateOf("stop", snap({ state: { running: ["run"] } }))).toEqual({ label: "Stop" });

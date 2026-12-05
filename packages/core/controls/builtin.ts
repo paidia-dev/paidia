@@ -39,8 +39,13 @@ const refreshable = (s: ControlSnapshot) => {
 const runPress = (pg: Playground, event: Event | undefined, s: ControlSnapshot) =>
   pg.run(s.output, { by: event ?? "host" });
 
-/** Whether the playground's own Run has outputs to run; a check-only package's button activates. */
-const runsAnything = (s: ControlSnapshot) => s.output !== undefined || runOutputs(s).length > 0;
+/**
+ * Whether the playground's own Run runs: it has outputs to run, or the package's outputs are not
+ * known yet (a press then waits for them and runs; Run does not turn into Activate and back,
+ * D106). A check-only package's button activates once its outputs say it has nothing to run.
+ */
+const runsAnything = (s: ControlSnapshot) =>
+  s.output !== undefined || s.state.package !== "loaded" || runOutputs(s).length > 0;
 
 const hiddenState: ControlState = { label: "", hidden: true };
 
@@ -55,7 +60,7 @@ export const run: Control = {
         d !== undefined && (d.triggers.includes("run") || d.triggers.includes("demand"));
       if (!runnable || refreshable(s)) return hiddenState;
     }
-    const runs = own || runOutputs(s).length > 0;
+    const runs = own || runsAnything(s);
     // A check-only package's button goes once its server runs.
     if (!own && !runs && s.state.server === "ready") return hiddenState;
     const label = t(runs ? "run" : "activate");
@@ -98,7 +103,9 @@ export const activate: Control = {
   name: "activate",
   messages: ["activate"],
   state(s, t) {
-    if (runOutputs(s).length > 0 || s.state.server === "ready") return hiddenState;
+    // Until the package's outputs are known nobody can say it is check-only: `run` stands for it.
+    if (s.state.package !== "loaded" || runOutputs(s).length > 0 || s.state.server === "ready")
+      return hiddenState;
     const busy = loading(s);
     return { label: t("activate"), disabled: busy, busy, act: "activate" };
   },
