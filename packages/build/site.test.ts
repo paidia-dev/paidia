@@ -65,7 +65,7 @@ describe("a site's message catalogues", () => {
     await expect(writeMessages(wrongKey.from, wrongKey.out)).rejects.toThrow(/nope: no such key/);
     const wrongName = await prepare({ "fr.json": { $lang: "de" } });
     await expect(writeMessages(wrongName.from, wrongName.out)).rejects.toThrow(/not "fr"/);
-    const placeholders = await prepare({ "de.json": { $lang: "de", runSized: "Ausführen" } });
+    const placeholders = await prepare({ "de.json": { $lang: "de", downloadSize: "Ausführen" } });
     await expect(writeMessages(placeholders.from, placeholders.out)).rejects.toThrow(
       /placeholders/,
     );

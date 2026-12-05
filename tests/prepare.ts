@@ -242,6 +242,53 @@ await writeFile(
   ].join("\n"),
 );
 
+// The status indicator and nothing shifting the code (D106): one playground drawn from plain
+// text, one from a wrapped `<pre>` (the static view), and a playground whose package never loads.
+await writeFile(
+  join(out, "indicator.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds indicator test</title>',
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="a" language="echo" base="/" scope="a">',
+    '  echo "indicator"',
+    "</paidia-playground>",
+    '<paidia-playground id="wrapped" language="echo" base="/" scope="wrapped" tabs="none">',
+    '<pre><code class="language-echo">echo "wrapped"</code></pre>',
+    "</paidia-playground>",
+    '<paidia-output id="pane" for="a" output="run" controls></paidia-output>',
+    '<p id="after">After</p>',
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
+// The recipe of docs/styling.md: icon-only buttons, the site's colours, its own indicator (D106).
+await cp(join(root, "tests", "pages", "recipe.css"), join(out, "recipe.css"));
+await writeFile(
+  join(out, "recipe.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds recipe test</title>',
+    '<link rel="stylesheet" href="/recipe.css">',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="site" language="echo" base="/" scope="site">',
+    '  <svg slot="run-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg>',
+    '  <svg slot="reset-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8a5 5 0 1 0 2-4M3 2v3h3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+    '  echo "recipe"',
+    "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
 // Theme presets (D83): the preset files, the builder page, and a page that switches
 // presets with `data-pg-theme` and links one preset to a second playground by `<link>`.
 await cp(join(root, "packages", "themes", "css"), join(out, "themes"), { recursive: true });

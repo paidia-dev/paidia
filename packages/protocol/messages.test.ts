@@ -46,7 +46,7 @@ describe("placeholdersOf", () => {
 });
 
 describe("checkCatalogue", () => {
-  const ok: Catalogue = { $lang: "de", run: "Ausführen", runSized: "Ausführen ({size}, {name})" };
+  const ok: Catalogue = { $lang: "de", run: "Ausführen", downloadSize: "({size}, {name})" };
 
   test("accepts a partial catalogue whose placeholders match", () => {
     expect(checkCatalogue(ok)).toEqual([]);
@@ -80,8 +80,8 @@ describe("checkCatalogue", () => {
   });
 
   test("refuses placeholders that differ from English's", () => {
-    expect(checkCatalogue({ $lang: "de", runSized: "Ausführen ({name})" })[0]).toMatch(
-      /runSized: placeholders \{name\} differ/,
+    expect(checkCatalogue({ $lang: "de", downloadSize: "({name})" })[0]).toMatch(
+      /downloadSize: placeholders \{name\} differ/,
     );
     expect(checkCatalogue({ $lang: "de", running: "Läuft {x}" })).toHaveLength(1);
   });

@@ -1,5 +1,6 @@
 /**
- * The toolbar (docs/plan.md D81): the language's name, the items in the order
+ * The toolbar (docs/plan.md D81): the language's name, the status indicator
+ * (D106), the items in the order
  * the page asked for, the `toolbar` slot, and the note that the engine runs
  * as JavaScript. One file per item; a later item is a file and a line here.
  */
@@ -8,6 +9,7 @@ import { For, Show } from "solid-js";
 import { useMessages } from "../messages.ts";
 import type { ToolbarContext, ToolbarItem, ToolbarItemProps } from "./context.ts";
 import { Examples } from "./Examples.tsx";
+import { Indicator } from "./Indicator.tsx";
 import { Keymap } from "./Keymap.tsx";
 import { Reset } from "./Reset.tsx";
 import { Run } from "./Run.tsx";
@@ -41,6 +43,10 @@ export function Toolbar(props: { ctx: ToolbarContext; items: readonly ToolbarIte
       <span class="pg-language" part="language">
         {pg().language?.name ?? props.ctx.language()}
       </span>
+      <Indicator
+        activity={props.ctx.activity}
+        {...(props.ctx.onIndicator ? { onShown: props.ctx.onIndicator } : {})}
+      />
       <For each={props.items}>{(item) => ITEMS[item]?.({ ctx: props.ctx })}</For>
       <slot name="toolbar" />
       <Show when={fallbackText()}>

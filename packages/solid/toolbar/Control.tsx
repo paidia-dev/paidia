@@ -1,0 +1,45 @@
+/**
+ * A toolbar button with its pieces named (docs/plan.md D106): an icon slot, a
+ * label and, for Run, the download's size. A site restyles each piece with
+ * `::part(<part>-label)`, hides it, or fills it from the element's light DOM
+ * (`<svg slot="run-icon">`, `<span slot="run-label">`); the button's name and
+ * tooltip stay the words, so an icon-only button is still named. The slots do
+ * nothing outside the elements (Solid's own components render in the page).
+ */
+import type { JSX } from "@solidjs/web";
+import { Show } from "solid-js";
+
+export function Control(props: {
+  class: string;
+  /** The button's part; its pieces are `<part>-label` and `<part>-size`, its slots `<part>-icon` and `<part>-label`. */
+  part: string;
+  label: string;
+  /** What follows the label, in its own part: the download's size. */
+  size?: string | undefined;
+  disabled?: boolean;
+  onClick: () => void;
+}): JSX.Element {
+  const words = () => (props.size ? `${props.label} ${props.size}` : props.label);
+  return (
+    <button
+      type="button"
+      class={props.class}
+      part={props.part}
+      aria-label={words()}
+      title={words()}
+      disabled={props.disabled ?? false}
+      onClick={() => props.onClick()}
+    >
+      <slot name={`${props.part}-icon`} />
+      <span class="pg-label" part={`${props.part}-label`}>
+        <slot name={`${props.part}-label`}>{props.label}</slot>
+      </span>
+      <Show when={props.size}>
+        {" "}
+        <span class="pg-size" part={`${props.part}-size`}>
+          {props.size}
+        </span>
+      </Show>
+    </button>
+  );
+}

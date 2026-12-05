@@ -1,0 +1,96 @@
+import { describe, expect, test } from "vitest";
+import { createTranslator } from "../core/i18n.ts";
+import type { Playground } from "../core/playground.ts";
+import { outputActivity, playgroundActivity, playgroundFailure } from "./status.ts";
+
+const t = createTranslator("en");
+
+interface Fake {
+  state?: Record<string, unknown>;
+  status?: string;
+  error?: { message: string };
+  since?: number;
+}
+/** Just enough of a playground for the status functions. */
+function fake({ state = {}, status = "idle", error, since }: Fake = {}): Playground {
+  return {
+    state: { package: "loaded", engine: "ready", server: "none", running: [], ...state },
+    language: { name: "Echo" },
+    outputs: [{ id: "run", triggers: ["run"] }],
+    output: () => ({ status, items: [], ...(error ? { error } : {}) }),
+    progressOf: () => (since === undefined ? {} : { since }),
+  } as unknown as Playground;
+}
+
+describe("the toolbar's activity", () => {
+  test("nothing when all is well", () => {
+    expect(playgroundActivity(fake(), 0, t)).toEqual({ kind: "none", text: "" });
+  });
+
+  test("a download of a known size has a fraction and a percentage in its words", () => {
+    const pg = fake({ state: { engine: "loading", progress: { loaded: 50, total: 200 } } });
+    expect(playgroundActivity(pg, 0, t)).toEqual({
+      kind: "busy",
+      text: "Downloading Echo… 25%",
+      fraction: 0.25,
+    });
+  });
+
+  test("a download of an unknown size has no fraction", () => {
+    const pg = fake({ state: { engine: "loading", progress: { loaded: 50, total: 0 } } });
+    expect(playgroundActivity(pg, 0, t)).toEqual({ kind: "busy", text: "Downloading Echo…" });
+    expect(playgroundActivity(fake({ state: { engine: "loading" } }), 0, t).fraction).toBe(
+      undefined,
+    );
+  });
+
+  test("a fraction stays between 0 and 1", () => {
+    const pg = fake({ state: { engine: "loading", progress: { loaded: 300, total: 200 } } });
+    expect(playgroundActivity(pg, 0, t).fraction).toBe(1);
+  });
+
+  test("starting, restarting and the language server are busy", () => {
+    expect(playgroundActivity(fake({ state: { engine: "starting" } }), 0, t).text).toBe(
+      "Starting Echo…",
+    );
+    expect(playgroundActivity(fake({ state: { engine: "restarting" } }), 0, t).text).toBe(
+      "Restarting Echo…",
+    );
+    const server = playgroundActivity(fake({ state: { server: "starting" } }), 0, t);
+    expect(server.kind).toBe("busy");
+  });
+
+  test("a run in progress names its time after five seconds", () => {
+    const early = playgroundActivity(fake({ state: { running: ["run"] }, since: 1000 }), 3000, t);
+    expect(early).toEqual({ kind: "busy", text: "Running…" });
+    const late = playgroundActivity(fake({ state: { running: ["run"] }, since: 1000 }), 8000, t);
+    expect(late.text).toContain("7 s");
+  });
+
+  test("a failed package, engine or server is a failure in words", () => {
+    for (const state of [{ package: "failed" }, { engine: "failed" }, { server: "failed" }]) {
+      const pg = fake({ state: { ...state, error: { message: "Boom" } } });
+      expect(playgroundActivity(pg, 0, t)).toEqual({ kind: "failed", text: "Boom" });
+      expect(playgroundFailure(pg, t)).toBe("Boom");
+    }
+    expect(playgroundFailure(fake(), t)).toBeUndefined();
+  });
+
+  test("a run that failed or timed out is a failure; a stop and an error are not", () => {
+    expect(playgroundActivity(fake({ status: "failed" }), 0, t).kind).toBe("failed");
+    expect(playgroundActivity(fake({ status: "timeout" }), 0, t)).toEqual({
+      kind: "failed",
+      text: "Stopped: it took too long. The engine was restarted.",
+    });
+    expect(playgroundActivity(fake({ status: "cancelled" }), 0, t).kind).toBe("none");
+    expect(playgroundActivity(fake({ status: "error" }), 0, t).kind).toBe("none");
+  });
+
+  test("an output on its own: running, failed, or nothing", () => {
+    expect(outputActivity(fake({ status: "running" }), "run", 0, t).kind).toBe("busy");
+    expect(
+      outputActivity(fake({ status: "failed", error: { message: "Bad" } }), "run", 0, t).text,
+    ).toBe("Could not run: Bad");
+    expect(outputActivity(fake({ status: "ok" }), "run", 0, t).kind).toBe("none");
+  });
+});

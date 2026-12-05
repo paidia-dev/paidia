@@ -60,6 +60,8 @@ function liveOf(value: string | null): Live {
 class PaidiaPlaygroundImpl implements Implementation {
   readonly #host: HTMLElement;
   readonly #states: Set<string> | undefined;
+  /** What the toolbar's indicator draws now (D106): the states `busy` and `problem`. */
+  #indicator: "none" | "busy" | "failed" = "none";
   #model: Model | undefined;
   #made = "";
   #unmount: (() => void) | undefined;
@@ -225,6 +227,8 @@ class PaidiaPlaygroundImpl implements Implementation {
     if (state.server === "starting") wanted.push("server-starting");
     if (state.server === "ready") wanted.push("server-ready");
     if (state.variant?.fallback) wanted.push("fallback");
+    if (this.#indicator === "busy") wanted.push("busy");
+    if (this.#indicator === "failed") wanted.push("problem");
     if (model.code !== (this.#code ?? codeOf(this.#host))) wanted.push("edited");
     setStates(this.#states, wanted);
   }
@@ -262,6 +266,7 @@ class PaidiaPlaygroundImpl implements Implementation {
     this.#code = model.code;
     model.dispose();
     this.#model = undefined;
+    this.#indicator = "none";
     setStates(this.#states, []);
   }
 
@@ -285,6 +290,10 @@ class PaidiaPlaygroundImpl implements Implementation {
           {...(toolbar() ? { toolbar: toolbar() as readonly ToolbarItem[] } : {})}
           {...(list().length > 0 ? { examples: list() } : {})}
           onExample={(example) => this.#chosen(model, example)}
+          onIndicator={(activity) => {
+            this.#indicator = activity.kind;
+            this.#sync(model);
+          }}
         />
       ),
       mount,

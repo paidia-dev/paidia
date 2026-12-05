@@ -36,15 +36,10 @@ msgstr "Run"
 msgid "activate"
 msgstr "Activate"
 
-#. The Run button before the download: {name} is the language, {size} the download ("2.8 MB").
-#, max-length:40, placeholders:"{name}":"{size}", python-brace-format
-msgid "runSized"
-msgstr "Run ({name}, {size})"
-
-#. The Activate button before the download: {name} is the language, {size} the download.
-#, max-length:50, placeholders:"{name}":"{size}", python-brace-format
-msgid "activateSized"
-msgstr "Activate ({name}, {size})"
+#. Follows Run or Activate before the download, in a part of its own that a site may hide: {name} is the language, {size} the download ("2.8 MB").
+#, max-length:30, placeholders:"{name}":"{size}", python-brace-format
+msgid "downloadSize"
+msgstr "({name}, {size})"
 
 #. The button while the language downloads and starts: {name} is the language.
 #, max-length:40, placeholders:"{name}", python-brace-format

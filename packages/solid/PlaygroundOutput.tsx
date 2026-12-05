@@ -7,8 +7,9 @@
  * Showing an output makes it live (`follow`): per the table of what runs
  * when, a `change` or `demand` output is produced once the engine is ready
  * and it is empty or stale. A `run` output shows "Press Run" until Run
- * fills it. Stale items stay, marked, until replaced. While it runs a
- * status line names the step, and after 5 s the time passed.
+ * fills it. Stale items stay, marked, until replaced. While it runs, the
+ * indicator in its toolbar (with `controls`) names the step in its tooltip,
+ * and after 5 s the time passed (docs/plan.md D106); a failure is words in the pane.
  *
  * A page's own copy of the output (`<div slot="output-<id>">`, what a build
  * writes beside the code, D86) shows in the empty pane through a named slot, so
@@ -24,7 +25,9 @@ import { ItemView } from "./items.tsx";
 import { linkerFor } from "./linker.ts";
 import { useLanguage } from "./language.ts";
 import { createMessages, MessagesContext } from "./messages.ts";
-import { failureText, runningStatus } from "./status.ts";
+import { failureText, outputActivity } from "./status.ts";
+import { Control } from "./toolbar/Control.tsx";
+import { Indicator } from "./toolbar/Indicator.tsx";
 
 export interface PlaygroundOutputProps {
   playground: Playground;
@@ -125,39 +128,37 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
           <span class="pg-pane-title" part="title">
             {decl()?.title}
           </span>
+          <Indicator activity={() => outputActivity(pg(), props.output, now(), t)} />
           <Show when={runnable() && !refreshable()}>
-            <button
-              type="button"
+            <Control
               class="pg-run"
               part="run"
+              label={loading() ? t("loading") : t("run")}
               disabled={status() === "running" || loading()}
               onClick={() => void pg().run(props.output, { by: "reader" }).catch(() => {})}
-            >
-              {loading() ? t("loading") : t("run")}
-            </button>
+            />
           </Show>
           <Show when={refreshable()}>
-            <button
-              type="button"
+            <Control
               class="pg-run"
               part="refresh"
+              label={t("refresh")}
               disabled={status() === "running" || loading()}
               onClick={() => void pg().run(props.output, { by: "reader" }).catch(() => {})}
-            >
-              {t("refresh")}
-            </button>
+            />
           </Show>
           <Show when={status() === "running"}>
-            <button type="button" class="pg-stop" part="stop" onClick={() => pg().cancel(props.output)}>
-              {t("stop")}
-            </button>
+            <Control
+              class="pg-stop"
+              part="stop"
+              label={t("stop")}
+              onClick={() => pg().cancel(props.output)}
+            />
           </Show>
         </div>
       </Show>
       <Show when={status() === "running"}>
-        <p class="pg-status pg-status-running" part="status">
-          {runningStatus(pg(), props.output, now(), t)}
-        </p>
+        <span class="pg-sr">{t("srRunning")}</span>
       </Show>
       <Show when={message()}>
         <p class={["pg-status", `pg-status-${status()}`]} part="status">

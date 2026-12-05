@@ -1,9 +1,11 @@
 /**
- * The Run button (docs/plan.md D12, D81): its label says what the first press
- * downloads. A check-only package has "Activate" until its server runs.
+ * The Run button (docs/plan.md D12, D81, D106): its label says Run, and before
+ * the first press the download's size follows in a part of its own
+ * (`run-size`). A check-only package has "Activate" until its server runs.
  */
 import { Show } from "solid-js";
 import { useMessages } from "../messages.ts";
+import { Control } from "./Control.tsx";
 import type { ToolbarItemProps } from "./context.ts";
 
 export function Run(props: ToolbarItemProps) {
@@ -11,24 +13,24 @@ export function Run(props: ToolbarItemProps) {
   const ctx = () => props.ctx;
   /** A check-only package's button goes once its server runs. */
   const shown = () => ctx().runs() || ctx().pg.state.server !== "ready";
+  const name = () => ctx().pg.language?.name ?? ctx().language() ?? "";
   const label = () => {
+    if (ctx().loading()) return t("loadingLanguage", { name: name() });
+    return t(ctx().runs() ? "run" : "activate");
+  };
+  const size = () => {
     const { pg } = ctx();
-    const name = pg.language?.name ?? ctx().language() ?? "";
-    if (ctx().loading()) return t("loadingLanguage", { name });
-    const runs = ctx().runs();
-    if (pg.state.engine === "idle" && pg.language)
-      return t(runs ? "runSized" : "activateSized", {
-        name,
-        size: t.bytes(pg.language.download),
-      });
-    return t(runs ? "run" : "activate");
+    return pg.state.engine === "idle" && pg.language
+      ? t("downloadSize", { name: name(), size: t.bytes(pg.language.download) })
+      : undefined;
   };
   return (
     <Show when={shown()}>
-      <button
-        type="button"
+      <Control
         class="pg-run"
         part="run"
+        label={label()}
+        size={size()}
         disabled={ctx().running() || ctx().loading()}
         onClick={() => {
           // A press kept on the island (see Playground) is this one.
@@ -36,9 +38,7 @@ export function Run(props: ToolbarItemProps) {
           ctx().showRunTab();
           void ctx().pg.run(undefined, { by: "reader" }).catch(() => {});
         }}
-      >
-        {label()}
-      </button>
+      />
     </Show>
   );
 }

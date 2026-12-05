@@ -45,12 +45,20 @@ export function preOf(host: Element): HTMLPreElement | undefined {
   return host.hasAttribute("attach") && before instanceof HTMLPreElement ? before : undefined;
 }
 
+/** The element's own text: its children that fill a slot (an icon in Run, D106) are not code. */
+function plainText(host: Element): string {
+  return [...host.childNodes]
+    .filter((node) => !(node instanceof Element && node.hasAttribute("slot")))
+    .map((node) => node.textContent ?? "")
+    .join("");
+}
+
 /** The code the element's `<pre><code>`, a `<template data-code>` or its text gives. */
 export function codeOf(host: Element): string {
   const pre = preOf(host);
   // A `<pre>` is exact text; the one newline a generator ends it with is not a line.
   if (pre) return (pre.querySelector(":scope > code") ?? pre).textContent?.replace(/\n$/, "") ?? "";
-  return templateText(host, "code") ?? dedent(host.textContent ?? "");
+  return templateText(host, "code") ?? dedent(plainText(host));
 }
 
 /** The language a `language-x` class of the `<code>` (or `<pre>`) names. */

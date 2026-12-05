@@ -47,7 +47,7 @@ for (const framework of ["react", "preact"] as const) {
       await expect(element.locator(".pg-run")).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
       // A property that is not text, set after hydration: the button reads the message.
-      await expect(element.locator(".pg-run")).toContainText("Go (");
+      await expect(element.locator(".pg-run")).toContainText("[Echo, ");
       await expect(page.locator("#phase")).not.toHaveText("none");
       expect(found, found.join("\n")).toEqual([]);
     });

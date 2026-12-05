@@ -178,6 +178,33 @@ export const TOKENS: Token[] = [
     light: "28px",
     doc: "Height of a button (44px with a coarse pointer).",
   },
+  // The status indicator beside Run (D106).
+  { name: "indicator-size", light: "16px", doc: "Size of the status indicator beside Run." },
+  {
+    name: "indicator-width",
+    light: "2",
+    doc: "Stroke width of the indicator's ring, in sixteenths of its size.",
+  },
+  {
+    name: "indicator-color",
+    light: "#2e61a0",
+    dark: "#8ebaf4",
+    from: "accent",
+    doc: "The indicator's arc.",
+  },
+  { name: "indicator-track", light: ink(20), doc: "The indicator's ring behind the arc." },
+  {
+    name: "indicator-error",
+    light: "#97423e",
+    dark: "#eea099",
+    from: "error",
+    doc: "The indicator's mark for a failure.",
+  },
+  {
+    name: "indicator-duration",
+    light: "1.5s",
+    doc: "One turn of the indicator while the size is unknown (6s with reduced motion, which slows it instead of stopping it).",
+  },
   // Type.
   { name: "font", light: "inherit", doc: "Interface font: the page's." },
   {

@@ -731,6 +731,14 @@
               "description": "A run is in progress."
             },
             {
+              "name": "busy",
+              "description": "The status indicator is showing activity: a download, a start or a run that has lasted past its short delay (a quick one never sets it)."
+            },
+            {
+              "name": "problem",
+              "description": "The status indicator shows a failure: the package, the engine or the language server failed, or a run failed or timed out."
+            },
+            {
               "name": "stale",
               "description": "An output shows an earlier version of the code."
             },
@@ -765,16 +773,48 @@
               "description": "The language's name in the toolbar."
             },
             {
+              "name": "indicator",
+              "description": "The status indicator beside Run: a box that is always there and never changes the toolbar's size. Empty when idle. Its name and tooltip are the status words."
+            },
+            {
+              "name": "indicator-track",
+              "description": "The indicator's ring behind the arc."
+            },
+            {
+              "name": "indicator-arc",
+              "description": "The indicator's arc: the fraction downloaded, or a turning quarter."
+            },
+            {
+              "name": "indicator-cross",
+              "description": "The indicator's mark for a failure."
+            },
+            {
               "name": "run",
               "description": "The Run button."
+            },
+            {
+              "name": "run-label",
+              "description": "Run's label (`Run`, `Loading Echo…`)."
+            },
+            {
+              "name": "run-size",
+              "description": "What follows Run's label before the first press: the language and the download's size."
             },
             {
               "name": "stop",
               "description": "The Stop button, while a run is in progress."
             },
             {
+              "name": "stop-label",
+              "description": "Stop's label."
+            },
+            {
               "name": "reset",
               "description": "The Reset button."
+            },
+            {
+              "name": "reset-label",
+              "description": "Reset's label."
             },
             {
               "name": "examples",
@@ -790,7 +830,7 @@
             },
             {
               "name": "status",
-              "description": "A line of status: the engine's, a failure's, a run's progress."
+              "description": "A line below the code: why the package, the engine or the language server failed. Everything else is the indicator's."
             },
             {
               "name": "editor",
@@ -895,6 +935,36 @@
             {
               "name": "graph-save",
               "description": "A graph's download button."
+            }
+          ],
+          "slots": [
+            {
+              "name": "toolbar",
+              "description": "Your own controls, at the end of the toolbar."
+            },
+            {
+              "name": "run-icon",
+              "description": "An icon or any content before Run's label. Run keeps its name and tooltip."
+            },
+            {
+              "name": "run-label",
+              "description": "Replaces Run's label with your own content; the name stays the words."
+            },
+            {
+              "name": "stop-icon",
+              "description": "An icon before Stop's label."
+            },
+            {
+              "name": "stop-label",
+              "description": "Replaces Stop's label."
+            },
+            {
+              "name": "reset-icon",
+              "description": "An icon before Reset's label."
+            },
+            {
+              "name": "reset-label",
+              "description": "Replaces Reset's label."
             }
           ],
           "cssProperties": [
@@ -1097,6 +1167,36 @@
               "name": "--pg-control-height",
               "description": "Height of a button (44px with a coarse pointer).",
               "default": "28px"
+            },
+            {
+              "name": "--pg-indicator-size",
+              "description": "Size of the status indicator beside Run.",
+              "default": "16px"
+            },
+            {
+              "name": "--pg-indicator-width",
+              "description": "Stroke width of the indicator's ring, in sixteenths of its size.",
+              "default": "2"
+            },
+            {
+              "name": "--pg-indicator-color",
+              "description": "The indicator's arc.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-indicator-track",
+              "description": "The indicator's ring behind the arc.",
+              "default": "color-mix(in oklab, currentColor 20%, transparent)"
+            },
+            {
+              "name": "--pg-indicator-error",
+              "description": "The indicator's mark for a failure.",
+              "default": "light-dark(#97423e, #eea099)"
+            },
+            {
+              "name": "--pg-indicator-duration",
+              "description": "One turn of the indicator while the size is unknown (6s with reduced motion, which slows it instead of stopping it).",
+              "default": "1.5s"
             },
             {
               "name": "--pg-font",
@@ -1490,20 +1590,48 @@
               "description": "The output's title in the toolbar."
             },
             {
+              "name": "indicator",
+              "description": "The status indicator in the toolbar, with `controls`."
+            },
+            {
+              "name": "indicator-track",
+              "description": "The indicator's ring behind the arc."
+            },
+            {
+              "name": "indicator-arc",
+              "description": "The indicator's arc."
+            },
+            {
+              "name": "indicator-cross",
+              "description": "The indicator's mark for a failure."
+            },
+            {
               "name": "run",
               "description": "The Run button."
+            },
+            {
+              "name": "run-label",
+              "description": "Run's label."
             },
             {
               "name": "refresh",
               "description": "The Refresh button of an output that runs on demand."
             },
             {
+              "name": "refresh-label",
+              "description": "Refresh's label."
+            },
+            {
               "name": "stop",
               "description": "The Stop button, while a run is in progress."
             },
             {
+              "name": "stop-label",
+              "description": "Stop's label."
+            },
+            {
               "name": "status",
-              "description": "A line of status."
+              "description": "A line of status: why a run failed or timed out."
             },
             {
               "name": "placeholder",
@@ -1564,6 +1692,32 @@
             {
               "name": "graph-save",
               "description": "A graph's download button."
+            }
+          ],
+          "slots": [
+            {
+              "name": "run-icon",
+              "description": "An icon or any content before Run's label."
+            },
+            {
+              "name": "run-label",
+              "description": "Replaces Run's label; its name stays the words."
+            },
+            {
+              "name": "refresh-icon",
+              "description": "An icon before Refresh's label."
+            },
+            {
+              "name": "refresh-label",
+              "description": "Replaces Refresh's label."
+            },
+            {
+              "name": "stop-icon",
+              "description": "An icon before Stop's label."
+            },
+            {
+              "name": "stop-label",
+              "description": "Replaces Stop's label."
             }
           ],
           "cssProperties": [
@@ -1766,6 +1920,36 @@
               "name": "--pg-control-height",
               "description": "Height of a button (44px with a coarse pointer).",
               "default": "28px"
+            },
+            {
+              "name": "--pg-indicator-size",
+              "description": "Size of the status indicator beside Run.",
+              "default": "16px"
+            },
+            {
+              "name": "--pg-indicator-width",
+              "description": "Stroke width of the indicator's ring, in sixteenths of its size.",
+              "default": "2"
+            },
+            {
+              "name": "--pg-indicator-color",
+              "description": "The indicator's arc.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-indicator-track",
+              "description": "The indicator's ring behind the arc.",
+              "default": "color-mix(in oklab, currentColor 20%, transparent)"
+            },
+            {
+              "name": "--pg-indicator-error",
+              "description": "The indicator's mark for a failure.",
+              "default": "light-dark(#97423e, #eea099)"
+            },
+            {
+              "name": "--pg-indicator-duration",
+              "description": "One turn of the indicator while the size is unknown (6s with reduced motion, which slows it instead of stopping it).",
+              "default": "1.5s"
             },
             {
               "name": "--pg-font",
@@ -2249,6 +2433,7 @@
               "description": "A graph's download button."
             }
           ],
+          "slots": [],
           "cssProperties": [
             {
               "name": "--pg-red",
@@ -2449,6 +2634,36 @@
               "name": "--pg-control-height",
               "description": "Height of a button (44px with a coarse pointer).",
               "default": "28px"
+            },
+            {
+              "name": "--pg-indicator-size",
+              "description": "Size of the status indicator beside Run.",
+              "default": "16px"
+            },
+            {
+              "name": "--pg-indicator-width",
+              "description": "Stroke width of the indicator's ring, in sixteenths of its size.",
+              "default": "2"
+            },
+            {
+              "name": "--pg-indicator-color",
+              "description": "The indicator's arc.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-indicator-track",
+              "description": "The indicator's ring behind the arc.",
+              "default": "color-mix(in oklab, currentColor 20%, transparent)"
+            },
+            {
+              "name": "--pg-indicator-error",
+              "description": "The indicator's mark for a failure.",
+              "default": "light-dark(#97423e, #eea099)"
+            },
+            {
+              "name": "--pg-indicator-duration",
+              "description": "One turn of the indicator while the size is unknown (6s with reduced motion, which slows it instead of stopping it).",
+              "default": "1.5s"
             },
             {
               "name": "--pg-font",

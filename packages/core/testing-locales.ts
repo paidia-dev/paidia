@@ -22,7 +22,7 @@ export const german: Catalogue = {
   stop: "Stopp",
   reset: "Zurücksetzen",
   examples: "Beispiele",
-  runSized: "Ausführen ({name}, {size})",
+  downloadSize: "({name}, {size})",
   loadingLanguage: "{name} wird geladen…",
   pressRun: "Zum Ausführen auf „Ausführen“ drücken.",
   vimKeys: "Vim-Tasten",

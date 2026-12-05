@@ -16,12 +16,22 @@ test.use({ viewport: { width: 320, height: 640 } });
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-/** Lines a button's label takes. */
+/**
+ * Lines a button's label takes: the distinct tops of its text. A button's label and size are
+ * separate boxes (D106) whose tops may differ by a fraction of a pixel.
+ */
 const lines = (control: Locator) =>
   control.evaluate((e) => {
-    const range = document.createRange();
-    range.selectNodeContents(e);
-    return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    const tops: number[] = [];
+    const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+      if (!(node.textContent ?? "").trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const r of range.getClientRects()) tops.push(r.top);
+    }
+    tops.sort((x, y) => x - y);
+    return tops.filter((top, i) => i === 0 || top - (tops[i - 1] as number) > 4).length;
   });
 
 test("fits a 320 px screen before and after a run, with every output open", async ({ page }) => {

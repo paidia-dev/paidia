@@ -20,9 +20,10 @@ export function formatSeconds(ms: number, t: Translator = pageLanguage()): strin
 }
 
 /**
- * The line the playground shows while something takes time or went wrong
- * (part `status`): why the package did not load, the download, starting the
- * engine, the language server, why the engine failed. Empty when all is well.
+ * The words for what the playground is doing or why it cannot: why the package
+ * did not load, the download, starting the engine, the language server, why the
+ * engine failed. Empty when all is well. The toolbar's indicator takes them as
+ * its name (`playgroundActivity`); a failure is also written below the code.
  */
 export function playgroundStatus(pg: Playground, t: Translator = pageLanguage()): string {
   const state = pg.state;
@@ -89,4 +90,76 @@ export function failureText(
       : t("couldNotRun");
   if (snapshot.status === "cancelled") return t("stopped");
   return undefined;
+}
+
+/** What the indicator in the toolbar shows (docs/plan.md D106). */
+export interface Activity {
+  /** `busy`: something downloads, starts or runs. `failed`: it went wrong and stays so. */
+  kind: "none" | "busy" | "failed";
+  /** The words: the indicator's name and tooltip. Empty for `none`. */
+  text: string;
+  /** How much of a download is here (0 to 1), when its size is known. */
+  fraction?: number;
+}
+
+export const NO_ACTIVITY: Activity = { kind: "none", text: "" };
+
+/** Why the package, the engine or the language server failed, in words; undefined when none did. */
+export function playgroundFailure(
+  pg: Playground,
+  t: Translator = pageLanguage(),
+): string | undefined {
+  const { state } = pg;
+  if (state.package === "failed" || state.engine === "failed" || state.server === "failed")
+    return playgroundStatus(pg, t) || undefined;
+  return undefined;
+}
+
+/**
+ * What the playground is doing, as the indicator beside Run shows it: a failure of the package,
+ * the engine or the language server; else a download (with its fraction when the size is known),
+ * a start, the language server's start, or a run in progress (`now` is the clock, for the time a
+ * run has taken); else a run that failed or timed out; else nothing.
+ */
+export function playgroundActivity(
+  pg: Playground,
+  now: number = Date.now(),
+  t: Translator = pageLanguage(),
+): Activity {
+  const failure = playgroundFailure(pg, t);
+  if (failure) return { kind: "failed", text: failure };
+  const { state } = pg;
+  const text = playgroundStatus(pg, t);
+  if (text) {
+    const { progress } = state;
+    return state.engine === "loading" && progress && progress.total > 0
+      ? { kind: "busy", text, fraction: Math.min(1, Math.max(0, progress.loaded / progress.total)) }
+      : { kind: "busy", text };
+  }
+  const runs = pg.outputs.filter((o) => o.triggers.includes("run")).map((o) => o.id);
+  const running = state.running.find((id) => runs.includes(id));
+  if (running !== undefined) return { kind: "busy", text: runningStatus(pg, running, now, t) };
+  for (const id of runs) {
+    const snapshot = pg.output(id);
+    const words = failureText(snapshot, t);
+    if (words && (snapshot.status === "failed" || snapshot.status === "timeout"))
+      return { kind: "failed", text: words };
+  }
+  return NO_ACTIVITY;
+}
+
+/** The same for one output on its own (`<paidia-output>`): its run in progress, or its failure. */
+export function outputActivity(
+  pg: Playground,
+  output: string,
+  now: number = Date.now(),
+  t: Translator = pageLanguage(),
+): Activity {
+  const snapshot = pg.output(output);
+  if (snapshot.status === "running")
+    return { kind: "busy", text: runningStatus(pg, output, now, t) };
+  const words = failureText(snapshot, t);
+  return words && (snapshot.status === "failed" || snapshot.status === "timeout")
+    ? { kind: "failed", text: words }
+    : NO_ACTIVITY;
 }

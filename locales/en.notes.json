@@ -29,17 +29,11 @@
     "placeholders": [],
     "flags": "max-length:16"
   },
-  "runSized": {
-    "note": "The Run button before the download: {name} is the language, {size} the download (\"2.8 MB\").",
-    "max": 40,
+  "downloadSize": {
+    "note": "Follows Run or Activate before the download, in a part of its own that a site may hide: {name} is the language, {size} the download (\"2.8 MB\").",
+    "max": 30,
     "placeholders": ["name", "size"],
-    "flags": "max-length:40, placeholders:\"{name}\":\"{size}\""
-  },
-  "activateSized": {
-    "note": "The Activate button before the download: {name} is the language, {size} the download.",
-    "max": 50,
-    "placeholders": ["name", "size"],
-    "flags": "max-length:50, placeholders:\"{name}\":\"{size}\""
+    "flags": "max-length:30, placeholders:\"{name}\":\"{size}\""
   },
   "loadingLanguage": {
     "note": "The button while the language downloads and starts: {name} is the language.",

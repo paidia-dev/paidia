@@ -1,0 +1,37 @@
+/* The recipe in docs/styling.md ("Fit the toolbar to a site"): the page's own rules. */
+paidia-playground {
+  /* The site's colours and corners: tokens. */
+  --pg-accent: #b3261e;
+  --pg-accent-fg: #ffffff;
+  --pg-radius: 4px;
+  /* Its own indicator: bigger, in its own colour, track hidden below. */
+  --pg-indicator-size: 20px;
+  --pg-indicator-color: #b3261e;
+}
+
+/* Icon-only buttons: hide the words (the name and tooltip stay) and use the slotted icons. */
+paidia-playground::part(run-label),
+paidia-playground::part(run-size),
+paidia-playground::part(reset-label) {
+  display: none;
+}
+paidia-playground::part(run),
+paidia-playground::part(reset) {
+  min-width: 32px;
+  padding-inline: 8px;
+}
+
+/* A bare arc without the ring behind it, and a pulse on the Run button while busy. */
+paidia-playground::part(indicator-track) {
+  display: none;
+}
+paidia-playground::part(indicator-arc) {
+  stroke-linecap: round;
+}
+paidia-playground:state(busy)::part(run) {
+  outline: 2px dashed #b3261e;
+  outline-offset: 2px;
+}
+paidia-playground:state(problem)::part(indicator) {
+  color: #8c1d18;
+}

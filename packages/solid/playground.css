@@ -107,6 +107,15 @@
       calc(var(--pg-radius, var(--pgd-radius, 8px)) * 0.75)
     );
     --pgd-control-height: var(--pgt-control-height, 28px);
+    --pgd-indicator-size: var(--pgt-indicator-size, 16px);
+    --pgd-indicator-width: var(--pgt-indicator-width, 2);
+    --pgd-indicator-color: var(--pgt-indicator-color, var(--pg-accent, var(--pgd-accent)));
+    --pgd-indicator-track: var(
+      --pgt-indicator-track,
+      color-mix(in oklab, currentColor 20%, transparent)
+    );
+    --pgd-indicator-error: var(--pgt-indicator-error, var(--pg-error, var(--pgd-error)));
+    --pgd-indicator-duration: var(--pgt-indicator-duration, 1.5s);
     --pgd-font: var(--pgt-font, inherit);
     --pgd-font-mono: var(
       --pgt-font-mono,
@@ -272,6 +281,15 @@
     opacity: 0.55;
     cursor: progress;
   }
+  /* A button's pieces (D106): a slotted icon, the label and, for Run, the size, in one line. */
+  .pg-run,
+  .pg-reset,
+  .pg-stop {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pg-space-1, var(--pgd-space-1));
+  }
   .pg-examples {
     padding-inline: var(--pg-space-2, var(--pgd-space-2));
   }
@@ -286,6 +304,50 @@
   }
   .pg-note {
     color: var(--pg-muted, var(--pgd-muted));
+  }
+  /*
+   * The status indicator (D106): a box that is always in the toolbar, so it never changes the
+   * toolbar's size. A ring with an arc: the fraction when a download's size is known, else a
+   * turn. Reduced motion slows the turn to a quarter of its speed instead of stopping it. A
+   * failure is a cross in the error colour.
+   */
+  .pg-indicator {
+    flex: none;
+    box-sizing: border-box;
+    inline-size: var(--pg-indicator-size, var(--pgd-indicator-size));
+    block-size: var(--pg-indicator-size, var(--pgd-indicator-size));
+    color: var(--pg-indicator-color, var(--pgd-indicator-color));
+  }
+  .pg-indicator[data-state="failed"] {
+    color: var(--pg-indicator-error, var(--pgd-indicator-error));
+  }
+  .pg-indicator-svg {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: visible;
+  }
+  .pg-indicator-track {
+    stroke: var(--pg-indicator-track, var(--pgd-indicator-track));
+    stroke-width: var(--pg-indicator-width, var(--pgd-indicator-width));
+  }
+  .pg-indicator-arc,
+  .pg-indicator-cross {
+    stroke: currentColor;
+    stroke-width: var(--pg-indicator-width, var(--pgd-indicator-width));
+  }
+  .pg-indicator[data-state="busy"]:not([data-determinate]) .pg-indicator-svg {
+    animation: pg-turn var(--pg-indicator-duration, var(--pgd-indicator-duration)) linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pg-indicator[data-state="busy"]:not([data-determinate]) .pg-indicator-svg {
+      animation-duration: calc(var(--pg-indicator-duration, var(--pgd-indicator-duration)) * 4);
+    }
+  }
+  @keyframes pg-turn {
+    to {
+      transform: rotate(1turn);
+    }
   }
   @media (prefers-reduced-motion: no-preference) {
     .pg-run,
@@ -315,7 +377,7 @@
     }
   }
 
-  /* Status: one muted line. */
+  /* Status: one muted line below the code, for a failure (the indicator shows the rest, D106). */
   .pg-status {
     margin: 0;
     padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad));

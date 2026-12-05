@@ -26,10 +26,8 @@ export interface Messages {
   run: string;
   /** Button that starts the language's tools when the language has nothing to run. @max 16 */
   activate: string;
-  /** The Run button before the download: {name} is the language, {size} the download ("2.8 MB"). */
-  runSized: string;
-  /** The Activate button before the download: {name} is the language, {size} the download. */
-  activateSized: string;
+  /** Follows Run or Activate before the download, in a part of its own that a site may hide: {name} is the language, {size} the download ("2.8 MB"). @max 30 */
+  downloadSize: string;
   /** The button while the language downloads and starts: {name} is the language. */
   loadingLanguage: string;
   /** Button that stops a running program. @max 14 */
@@ -203,8 +201,7 @@ export const isMetaKey = (key: string): boolean => key.startsWith("$") || key.st
 export const english: Messages = {
   run: "Run",
   activate: "Activate",
-  runSized: "Run ({name}, {size})",
-  activateSized: "Activate ({name}, {size})",
+  downloadSize: "({name}, {size})",
   loadingLanguage: "Loading {name}…",
   stop: "Stop",
   reset: "Reset",

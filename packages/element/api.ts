@@ -31,6 +31,8 @@ export interface ElementApi {
   states: Member[];
   /** `::part()` names (docs/plan.md D76). */
   parts: Member[];
+  /** Named slots a page fills with its own content (D106). */
+  slots: Member[];
   /** Values of `commandfor` buttons' `command`. */
   commands: Member[];
 }
@@ -255,6 +257,16 @@ export const API: ElementApi[] = [
       m("ready", "", "The engine is ready."),
       m("restarting", "", "The engine is restarting."),
       m("running", "", "A run is in progress."),
+      m(
+        "busy",
+        "",
+        "The status indicator is showing activity: a download, a start or a run that has lasted past its short delay (a quick one never sets it).",
+      ),
+      m(
+        "problem",
+        "",
+        "The status indicator shows a failure: the package, the engine or the language server failed, or a run failed or timed out.",
+      ),
       m("stale", "", "An output shows an earlier version of the code."),
       m("server-starting", "", "The language server is starting."),
       m("server-ready", "", "The language server is ready."),
@@ -269,13 +281,33 @@ export const API: ElementApi[] = [
       ),
       m("toolbar", "", "The toolbar."),
       m("language", "", "The language's name in the toolbar."),
+      m(
+        "indicator",
+        "",
+        "The status indicator beside Run: a box that is always there and never changes the toolbar's size. Empty when idle. Its name and tooltip are the status words.",
+      ),
+      m("indicator-track", "", "The indicator's ring behind the arc."),
+      m("indicator-arc", "", "The indicator's arc: the fraction downloaded, or a turning quarter."),
+      m("indicator-cross", "", "The indicator's mark for a failure."),
       m("run", "", "The Run button."),
+      m("run-label", "", "Run's label (`Run`, `Loading Echo…`)."),
+      m(
+        "run-size",
+        "",
+        "What follows Run's label before the first press: the language and the download's size.",
+      ),
       m("stop", "", "The Stop button, while a run is in progress."),
+      m("stop-label", "", "Stop's label."),
       m("reset", "", "The Reset button."),
+      m("reset-label", "", "Reset's label."),
       m("examples", "", "The examples menu."),
       m("keymap", "", "The Vim keys checkbox and its label."),
       m("note", "", "A note in the toolbar (`JavaScript fallback`)."),
-      m("status", "", "A line of status: the engine's, a failure's, a run's progress."),
+      m(
+        "status",
+        "",
+        "A line below the code: why the package, the engine or the language server failed. Everything else is the indicator's.",
+      ),
       m("editor", "", "The box that holds the editor, or the static code before the editor loads."),
       m(
         "editor-view",
@@ -293,6 +325,19 @@ export const API: ElementApi[] = [
       m("output", "", "The selected output."),
       m("placeholder", "", "The text in an output that has not run."),
       ...itemParts(),
+    ],
+    slots: [
+      m("toolbar", "", "Your own controls, at the end of the toolbar."),
+      m(
+        "run-icon",
+        "",
+        "An icon or any content before Run's label. Run keeps its name and tooltip.",
+      ),
+      m("run-label", "", "Replaces Run's label with your own content; the name stays the words."),
+      m("stop-icon", "", "An icon before Stop's label."),
+      m("stop-label", "", "Replaces Stop's label."),
+      m("reset-icon", "", "An icon before Reset's label."),
+      m("reset-label", "", "Replaces Reset's label."),
     ],
     commands: [
       m("--run", "", "Runs."),
@@ -338,12 +383,27 @@ export const API: ElementApi[] = [
       m("output", "", "The output."),
       m("toolbar", "", "The toolbar, with `controls`."),
       m("title", "", "The output's title in the toolbar."),
+      m("indicator", "", "The status indicator in the toolbar, with `controls`."),
+      m("indicator-track", "", "The indicator's ring behind the arc."),
+      m("indicator-arc", "", "The indicator's arc."),
+      m("indicator-cross", "", "The indicator's mark for a failure."),
       m("run", "", "The Run button."),
+      m("run-label", "", "Run's label."),
       m("refresh", "", "The Refresh button of an output that runs on demand."),
+      m("refresh-label", "", "Refresh's label."),
       m("stop", "", "The Stop button, while a run is in progress."),
-      m("status", "", "A line of status."),
+      m("stop-label", "", "Stop's label."),
+      m("status", "", "A line of status: why a run failed or timed out."),
       m("placeholder", "", "The text in an output that has not run."),
       ...itemParts(),
+    ],
+    slots: [
+      m("run-icon", "", "An icon or any content before Run's label."),
+      m("run-label", "", "Replaces Run's label; its name stays the words."),
+      m("refresh-icon", "", "An icon before Refresh's label."),
+      m("refresh-label", "", "Replaces Refresh's label."),
+      m("stop-icon", "", "An icon before Stop's label."),
+      m("stop-label", "", "Replaces Stop's label."),
     ],
     commands: [],
   },
@@ -390,6 +450,7 @@ export const API: ElementApi[] = [
       m("items", "", "The list of items."),
       ...itemParts(),
     ],
+    slots: [],
     commands: [],
   },
 ];
@@ -453,6 +514,7 @@ export function manifest(): object {
           })),
           cssStates: e.states.map((s) => ({ name: s.name, description: s.description })),
           cssParts: e.parts.map((p) => ({ name: p.name, description: p.description })),
+          slots: e.slots.map((s) => ({ name: s.name, description: s.description })),
           cssProperties: ALL.map((t) => ({
             name: `--pg-${t.name}`,
             description: t.doc,
@@ -528,6 +590,7 @@ others return a promise that waits for it.
       ["Events", e.events, ["Event", "Meaning"]],
       ["States (`:state()`)", e.states, ["State", "Meaning"]],
       ["Parts (`::part()`)", e.parts, ["Part", "Is"]],
+      ['Slots (`slot="…"`)', e.slots, ["Slot", "Takes"]],
       ["Commands (`commandfor`)", e.commands, ["Command", "Meaning"]],
     ];
     for (const [title, rows, head] of sections)

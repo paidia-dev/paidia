@@ -5,6 +5,7 @@
  */
 import type { Keymap } from "../../core/editor.ts";
 import type { Playground } from "../../core/playground.ts";
+import type { Activity } from "../status.ts";
 
 /** The built-in toolbar items. */
 export type ToolbarItem = "run" | "stop" | "reset" | "examples" | "keymap";
@@ -33,6 +34,10 @@ export interface ToolbarContext {
   runs: () => boolean;
   running: () => boolean;
   loading: () => boolean;
+  /** What the indicator beside Run reflects now (D106). */
+  activity: () => Activity;
+  /** Called with what the indicator draws (after its delay and minimum). */
+  onIndicator?: (activity: Activity) => void;
   /** Shows the tab Run fills: the selected one if Run produces it, else the first. */
   showRunTab: () => void;
   /** The examples menu's entries. */

@@ -140,7 +140,7 @@ const overflowing = (root: Element): string[] => {
   const frame = box.getBoundingClientRect();
   for (const container of [toolbar, status]) {
     if (!container) continue;
-    for (const el of [container, ...container.querySelectorAll(":not(option)")]) {
+    for (const el of [container, ...container.querySelectorAll(":not(option, slot)")]) {
       if (!(el.textContent ?? "").trim()) continue;
       const rect = el.getBoundingClientRect();
       if (el.scrollWidth > el.clientWidth + 1)

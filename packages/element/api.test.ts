@@ -31,12 +31,43 @@ describe("the elements' documented API", () => {
     ];
     const used = new Set<string>(EDITOR_PART_NAMES);
     // The editor's own host is the `editor` part of the Solid markup.
-    for (const file of files)
-      for (const [, names] of readFileSync(join(root, file), "utf8").matchAll(/part="([^"]+)"/g))
+    for (const file of files) {
+      const text = readFileSync(join(root, file), "utf8");
+      for (const [, names] of text.matchAll(/part="([^"]+)"/g))
         for (const name of (names as string).split(/\s+/)) used.add(name);
+      // A `<Control part="x">` (D106) is the part `x` and its `x-label`; with `size`, `x-size`.
+      for (const [tag] of text.matchAll(/<Control\b[\s\S]*?\/>/g)) {
+        const name = /\bpart="([^"]+)"/.exec(tag)?.[1];
+        if (!name) continue;
+        used.add(`${name}-label`);
+        if (/\bsize=/.test(tag)) used.add(`${name}-size`);
+      }
+    }
     const documented = new Set(API.flatMap((e) => e.parts.map((p) => p.name)));
     expect(sorted([...documented])).toEqual(sorted([...used]));
     for (const e of API) expect(e.parts.map((p) => p.name)).toContain("root");
+  });
+
+  test("the documented slots are the ones the markup has, and nothing else", () => {
+    const used = new Set<string>();
+    const dir = join(root, "packages/solid");
+    for (const file of [
+      "Playground.tsx",
+      "PlaygroundOutput.tsx",
+      ...readdirSync(join(dir, "toolbar"))
+        .filter((f) => f.endsWith(".tsx"))
+        .map((f) => `toolbar/${f}`),
+    ]) {
+      const text = readFileSync(join(dir, file), "utf8");
+      for (const [, name] of text.matchAll(/<slot name="([^"$]+)"/g)) used.add(name as string);
+    }
+    // `Control` has a slot for an icon and one for the label, named after its part.
+    for (const part of ["run", "refresh", "stop", "reset"]) {
+      used.add(`${part}-icon`);
+      used.add(`${part}-label`);
+    }
+    const documented = new Set(API.flatMap((e) => e.slots.map((s) => s.name)));
+    expect(sorted([...documented])).toEqual(sorted([...used]));
   });
 
   test("the manifest lists every part and every token", () => {

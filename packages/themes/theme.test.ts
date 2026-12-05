@@ -64,6 +64,36 @@ describe("presets", () => {
       });
 
       for (const scheme of ["light", "dark"] as const) {
+        test(`the status indicator's tokens follow the preset, and its marks reach 3:1, in ${scheme}`, () => {
+          const all = resolveAll(values, scheme);
+          for (const name of [
+            "indicator-size",
+            "indicator-width",
+            "indicator-color",
+            "indicator-track",
+            "indicator-error",
+            "indicator-duration",
+          ])
+            expect(all[name], name).toBeTruthy();
+          // The arc is the accent and the cross the error colour: the preset's own hues.
+          expect(all["indicator-color"]).toBe(all["accent"]);
+          expect(all["indicator-error"]).toBe(all["error"]);
+          const page =
+            preset.light && preset.dark
+              ? { bg: all["bg"] as string, fg: all["fg"] as string }
+              : scheme === "light"
+                ? { bg: "#ffffff", fg: "#111111" }
+                : { bg: "#121212", fg: "#eeeeee" };
+          const fg = hex(page.fg);
+          const [ground] = grounds(hex(page.bg), fg);
+          const toolbar = hex(page.bg);
+          for (const name of ["indicator-color", "indicator-error"])
+            for (const g of [ground, toolbar]) {
+              const c = colour(all[name] as string, fg, g);
+              expect(c ? ratio(c, g) : 0, name).toBeGreaterThanOrEqual(3);
+            }
+        });
+
         test(`every token has a value, and text reaches its contrast, in ${scheme}`, () => {
           const all = resolveAll(values, scheme);
           for (const t of ALL) expect(all[t.name], t.name).toBeTruthy();

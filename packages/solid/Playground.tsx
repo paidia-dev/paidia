@@ -45,7 +45,7 @@ import type { CodeRange, ItemsDetail } from "../protocol/index.ts";
 import { trackPlayground } from "./create-playground.ts";
 import { createMessages, MessagesContext } from "./messages.ts";
 import { PlaygroundOutput } from "./PlaygroundOutput.tsx";
-import { formatBytes, playgroundStatus } from "./status.ts";
+import { type Activity, formatBytes, playgroundActivity, playgroundFailure } from "./status.ts";
 import {
   type ExampleEntry,
   Toolbar,
@@ -94,6 +94,8 @@ export interface PlaygroundProps {
   onChange?: (detail: { changes: TextChange[]; code: string; by: "reader" | "host" }) => void;
   onItems?: (detail: ItemsDetail) => void;
   onState?: (state: PlaygroundState) => void;
+  /** Called with what the toolbar's indicator draws (after its delay), for a host's own states (D106). */
+  onIndicator?: (activity: Activity) => void;
   onDiagnostics?: (detail: { diagnostics: Diagnostic[] }) => void;
   onLink?: (detail: { ranges: CodeRange[] | null; origin: "hover" | "mark" }) => void;
   /** Receives the model once, as it is made. */
@@ -194,6 +196,10 @@ export function Playground(props: PlaygroundProps) {
   const said = () => {
     const name = pg.language?.name ?? props.language ?? "";
     if (loading()) return t("loadingLanguage", { name });
+    if (pg.state.engine === "restarting") return t("restarting", { name });
+    const failure = playgroundFailure(pg, t);
+    if (failure) return failure;
+    if (pg.state.engine === "ready" && pg.state.server === "starting") return t("serverStarting");
     const statuses = runOutputs().map((o) => pg.output(o.id).status);
     if (statuses.includes("running")) return t("srRunning");
     if (statuses.includes("timeout")) return t("srTimedOut");
@@ -203,6 +209,15 @@ export function Playground(props: PlaygroundProps) {
     return "";
   };
   const running = () => pg.state.running.length > 0;
+  // The time a run has taken shows in the indicator's tooltip: a clock, only while one runs.
+  const [now, setNow] = createSignal(Date.now());
+  createEffect(running, (on) => {
+    if (!on || isServer) return undefined;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+  const activity = () => playgroundActivity(pg, now(), t);
   let host!: HTMLDivElement;
   let root!: HTMLDivElement;
   /**
@@ -275,6 +290,8 @@ export function Playground(props: PlaygroundProps) {
     language: () => props.language,
     keymap: () => props.keymap,
     host: () => host,
+    activity,
+    ...(props.onIndicator ? { onIndicator: props.onIndicator } : {}),
     runOutputs,
     runs,
     running,
@@ -303,17 +320,19 @@ export function Playground(props: PlaygroundProps) {
       </span>
       <Show when={props.chrome !== "none"}>
         <Toolbar ctx={ctx} items={toolbar()} />
-        <Show when={playgroundStatus(pg, t)}>
-          <p class="pg-status" part="status">
-            {playgroundStatus(pg, t)}
-          </p>
-        </Show>
       </Show>
       <div class="pg-editor" part="editor" ref={host}>
         <Show when={pg.state.editor === "none"}>
           <pre class="pg-static" innerHTML={staticCode()} />
         </Show>
       </div>
+      <Show when={props.chrome !== "none" && playgroundFailure(pg, t)}>
+        {(words) => (
+          <p class="pg-status pg-status-failed" part="status">
+            {words()}
+          </p>
+        )}
+      </Show>
       <Show when={tabs().length === 0 && pendingCopy()}>
         {(name) => (
           <>

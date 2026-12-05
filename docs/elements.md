@@ -145,6 +145,8 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `ready` | The engine is ready. |
 | `restarting` | The engine is restarting. |
 | `running` | A run is in progress. |
+| `busy` | The status indicator is showing activity: a download, a start or a run that has lasted past its short delay (a quick one never sets it). |
+| `problem` | The status indicator shows a failure: the package, the engine or the language server failed, or a run failed or timed out. |
 | `stale` | An output shows an earlier version of the code. |
 | `server-starting` | The language server is starting. |
 | `server-ready` | The language server is ready. |
@@ -158,13 +160,21 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `root` | The outer container: restyle or re-lay it out here (`display: grid` puts the editor and the output side by side). |
 | `toolbar` | The toolbar. |
 | `language` | The language's name in the toolbar. |
+| `indicator` | The status indicator beside Run: a box that is always there and never changes the toolbar's size. Empty when idle. Its name and tooltip are the status words. |
+| `indicator-track` | The indicator's ring behind the arc. |
+| `indicator-arc` | The indicator's arc: the fraction downloaded, or a turning quarter. |
+| `indicator-cross` | The indicator's mark for a failure. |
 | `run` | The Run button. |
+| `run-label` | Run's label (`Run`, `Loading Echo…`). |
+| `run-size` | What follows Run's label before the first press: the language and the download's size. |
 | `stop` | The Stop button, while a run is in progress. |
+| `stop-label` | Stop's label. |
 | `reset` | The Reset button. |
+| `reset-label` | Reset's label. |
 | `examples` | The examples menu. |
 | `keymap` | The Vim keys checkbox and its label. |
 | `note` | A note in the toolbar (`JavaScript fallback`). |
-| `status` | A line of status: the engine's, a failure's, a run's progress. |
+| `status` | A line below the code: why the package, the engine or the language server failed. Everything else is the indicator's. |
 | `editor` | The box that holds the editor, or the static code before the editor loads. |
 | `editor-view` | CodeMirror's own box, inside the editor: the editor's background and border. |
 | `editor-scroller` | The editor's scrolling area, gutters and lines. |
@@ -191,6 +201,18 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `actions` | The row of an item's action buttons. |
 | `action` | An item's action button. |
 | `graph-save` | A graph's download button. |
+
+### Slots (`slot="…"`)
+
+| Slot | Takes |
+|---|---|
+| `toolbar` | Your own controls, at the end of the toolbar. |
+| `run-icon` | An icon or any content before Run's label. Run keeps its name and tooltip. |
+| `run-label` | Replaces Run's label with your own content; the name stays the words. |
+| `stop-icon` | An icon before Stop's label. |
+| `stop-label` | Replaces Stop's label. |
+| `reset-icon` | An icon before Reset's label. |
+| `reset-label` | Replaces Reset's label. |
 
 ### Commands (`commandfor`)
 
@@ -251,10 +273,17 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 | `output` | The output. |
 | `toolbar` | The toolbar, with `controls`. |
 | `title` | The output's title in the toolbar. |
+| `indicator` | The status indicator in the toolbar, with `controls`. |
+| `indicator-track` | The indicator's ring behind the arc. |
+| `indicator-arc` | The indicator's arc. |
+| `indicator-cross` | The indicator's mark for a failure. |
 | `run` | The Run button. |
+| `run-label` | Run's label. |
 | `refresh` | The Refresh button of an output that runs on demand. |
+| `refresh-label` | Refresh's label. |
 | `stop` | The Stop button, while a run is in progress. |
-| `status` | A line of status. |
+| `stop-label` | Stop's label. |
+| `status` | A line of status: why a run failed or timed out. |
 | `placeholder` | The text in an output that has not run. |
 | `item` | One item's container. |
 | `item-text` | A plain text item. |
@@ -270,6 +299,17 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 | `actions` | The row of an item's action buttons. |
 | `action` | An item's action button. |
 | `graph-save` | A graph's download button. |
+
+### Slots (`slot="…"`)
+
+| Slot | Takes |
+|---|---|
+| `run-icon` | An icon or any content before Run's label. |
+| `run-label` | Replaces Run's label; its name stays the words. |
+| `refresh-icon` | An icon before Refresh's label. |
+| `refresh-label` | Replaces Refresh's label. |
+| `stop-icon` | An icon before Stop's label. |
+| `stop-label` | Replaces Stop's label. |
 
 ## `<paidia-items>`
 

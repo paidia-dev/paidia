@@ -145,6 +145,7 @@ solid/Playground.jsx
 solid/PlaygroundItems.jsx
 solid/PlaygroundOutput.jsx
 solid/create-playground.js
+solid/hold.js
 solid/index.js
 solid/items.jsx
 solid/language.js
@@ -152,7 +153,9 @@ solid/linker.js
 solid/messages.js
 solid/playground.css
 solid/status.js
+solid/toolbar/Control.jsx
 solid/toolbar/Examples.jsx
+solid/toolbar/Indicator.jsx
 solid/toolbar/Keymap.jsx
 solid/toolbar/Reset.jsx
 solid/toolbar/Run.jsx
