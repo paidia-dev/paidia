@@ -2,9 +2,8 @@
  * What a page shares between its playgrounds (docs/plan.md D5, D12, D69): the
  * **engines**, per base and scope. The index, manifests, grammars, renderers
  * and frame documents are the catalog's (./catalog.ts), one per base; a
- * registry adds one engine and one language-server client per package, made
- * when first asked for. A package and its alias are one entry in the catalog,
- * so they share an engine.
+ * registry adds one engine per package, made when first asked for. A package
+ * and its alias are one entry in the catalog, so they share an engine.
  *
  * One engine runs the code of every playground of its package in its
  * registry, and its workers keep what that code leaves in them: playgrounds
@@ -12,26 +11,16 @@
  * base, scope (D63) and remote (D93: an engine's workers run where its registry's
  * remote says); a playground holds its package while it lives, and an engine
  * nobody holds is stopped and dropped after a grace period.
+ *
+ * Internal to the kernel (D111): a page reaches an engine only through a `Connection`
+ * (`connection.ts`).
  */
-import type { LSPClient } from "@codemirror/lsp-client";
-import {
-  Catalog,
-  type CatalogEntry,
-  catalog,
-  configure,
-  defaultBase,
-  type IndexEntry,
-  releaseFrames,
-} from "./catalog.ts";
+import { Catalog, type CatalogEntry, catalog, defaultBase, releaseFrames } from "./catalog.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import { type RemoteSettings, sandboxSettings } from "./config.ts";
 import { Engine } from "./engine.ts";
-import { type FrameSource, frameSource } from "./frames.ts";
-import type { LspConnection } from "../core/lsp-session.ts";
+import { frameSource } from "./frames.ts";
 import { openFrame, openInlineFrame } from "./sandbox.ts";
-
-export type { Catalog, CatalogEntry, IndexEntry };
-export { configure, defaultBase };
 
 /** A package as a registry knows it: the catalog's entry and its engine, made when first read. */
 export interface Language extends CatalogEntry {
@@ -44,18 +33,14 @@ export interface Language extends CatalogEntry {
    */
   allowRemote(): void;
   /**
-   * The language-server client, once the engine is active; a new one after the
-   * engine stopped. `locale` is the language the page shows its interface in
-   * (D81): the playground that starts the client gives it to the worker at
-   * `initialize` (D84), and the others share that client.
+   * A value kept for the engine until it stops (the language-server clients, D85): made by
+   * `make` on first ask, closed by `close` when the engine goes idle.
    */
-  client(options?: { locale?: string }): Promise<LSPClient>;
-  /**
-   * The language-server session's connection (D85), once the engine is active;
-   * a new one after the engine stopped. The session replaces `client()`; a
-   * playground uses one of the two. `locale` as for `client()`.
-   */
-  connection(options?: { locale?: string }): Promise<LspConnection>;
+  shared<T>(key: string, make: () => T, close?: (value: T) => void): T;
+  /** Forgets what `shared` kept under `key`, if it is still `value` (a start that failed is made again). */
+  unshare(key: string, value: unknown): void;
+  /** The connection that syncs each open document, by URI: the library client's sync goes through its owner (D111). */
+  readonly owners: Map<string, (message: string) => void>;
 }
 
 export interface RegistryOptions {
@@ -113,40 +98,6 @@ export class Registry {
       releaseAfterMs: this.#releaseAfterMs,
       foreign: true,
     });
-  }
-
-  /** Where the playgrounds are. */
-  get base(): URL {
-    return this.catalog.base;
-  }
-
-  resolve(name: string): Promise<string | undefined> {
-    return this.catalog.resolve(name);
-  }
-
-  find(name: string): Promise<IndexEntry | undefined> {
-    return this.catalog.find(name);
-  }
-
-  index(): Promise<IndexEntry[]> {
-    return this.catalog.index();
-  }
-
-  rendererFrame(): Promise<string> {
-    return this.catalog.rendererFrame();
-  }
-
-  /** The renderer frame as the page opens it: served, or inline (D88). */
-  rendererFrameSource(): Promise<FrameSource> {
-    return this.catalog.rendererFrameSource();
-  }
-
-  messages(tag: string): ReturnType<Catalog["messages"]> {
-    return this.catalog.messages(tag);
-  }
-
-  renderer(language: CatalogEntry, kind: string): Promise<Blob | undefined> {
-    return this.catalog.renderer(language, kind);
   }
 
   /** How many playgrounds hold a package now (by id; an alias counts as its id once resolved). */
@@ -210,8 +161,11 @@ export class Registry {
     let engine: Engine | undefined;
     let remoteAllowed = false;
     const remote = this.#remote;
-    let client: Promise<LSPClient> | undefined;
-    let connection: Promise<LspConnection> | undefined;
+    const shared = new Map<
+      string,
+      { value: unknown; close?: ((value: never) => void) | undefined }
+    >();
+    const owners = new Map<string, (message: string) => void>();
     const made = (): Engine => {
       if (!engine) {
         const e = new Engine({
@@ -254,13 +208,12 @@ export class Registry {
               }
             : {}),
         });
-        // A stopped engine's client goes with its connection: the next activation makes a new one.
+        // What was kept for the engine goes with it: the next activation makes it again.
         e.onState((state) => {
-          if (state.kind === "idle") {
-            client = undefined;
-            void connection?.then((c) => c.close()).catch(() => {});
-            connection = undefined;
-          }
+          if (state.kind !== "idle") return;
+          const kept = [...shared.values()];
+          shared.clear();
+          for (const { value, close } of kept) close?.(value as never);
         });
         engine = e;
       }
@@ -274,37 +227,17 @@ export class Registry {
       allowRemote: () => {
         remoteAllowed = true;
       },
-      client: (options) => {
-        client ??= made()
-          .activate()
-          .then(async () => {
-            // Loaded on activation: the client and its Markdown renderer are
-            // not needed before (O11).
-            const { languageClient } = await import("../core/lsp.ts");
-            const c = languageClient(made(), {
-              ...(options?.locale ? { locale: options.locale } : {}),
-            });
-            await c.initializing;
-            return c;
-          });
-        return client;
+      shared: <T>(key: string, make: () => T, close?: (value: T) => void): T => {
+        const kept = shared.get(key);
+        if (kept) return kept.value as T;
+        const value = make();
+        shared.set(key, { value, close: close as ((value: never) => void) | undefined });
+        return value;
       },
-      connection: (options) => {
-        connection ??= made()
-          .activate()
-          .then(async () => {
-            const { LspConnection } = await import("../core/lsp-session.ts");
-            return LspConnection.start(made().channel, {
-              ...(options?.locale ? { locale: options.locale } : {}),
-            });
-          });
-        const started = connection;
-        // A connection that failed to start is tried again by the next ask.
-        started.catch(() => {
-          if (connection === started) connection = undefined;
-        });
-        return started;
+      unshare: (key, value) => {
+        if (shared.get(key)?.value === value) shared.delete(key);
       },
+      owners,
     };
   }
 }

@@ -3,14 +3,21 @@
  * work with no editor, in the reader's code terms, over the echo package's
  * worker and over servers written for the test.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Manifest } from "../protocol/index.ts";
 import type { Channel } from "../kernel/channel.ts";
 import type { EngineState } from "../kernel/engine.ts";
 import { echoServer, fake, type Handler } from "./lsp-fake.ts";
-import { type ConnectionOptions, LspConnection } from "./lsp-session.ts";
 import { createPlayground, type Playground, type PlaygroundOptions } from "./playground.ts";
-import type { Language, Registry } from "../kernel/registry.ts";
+import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
+
+// The kernel's connection runs for real, over each rig's registry (by scope): the session
+// initializes and syncs through it.
+const fakes = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("../kernel/registry.ts", () => ({
+  registry: (_base: unknown, scope: string) => fakes.get(scope),
+}));
+let rigs = 0;
 
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -65,28 +72,16 @@ function rig(
   options: Partial<PlaygroundOptions> = {},
 ): { pg: Playground; engine: Engine } {
   const engine = new Engine(channel);
-  let connection: Promise<LspConnection> | undefined;
-  const language = {
-    manifest,
-    base: new URL("https://example.test/pg/toy/"),
-    grammarData: { name: "toy", scopeName: "source.toy", patterns: [] },
-    grammar: "toy",
-    engine,
-    client: async () => {
-      throw new Error("the library client is not used in session mode");
-    },
-    connection: (options?: ConnectionOptions) =>
-      (connection ??= LspConnection.start(channel, options)),
-  } as unknown as Language;
-  const registry = {
-    language: async () => language,
-    hold: () => () => {},
-    holders: () => 1,
-  } as unknown as Registry;
+  const language = fakeLanguage({ manifest, engine });
+  const scope = `rig-${++rigs}`;
+  fakes.set(
+    scope,
+    fakeRegistry(async () => language),
+  );
   const pg = createPlayground({
     language: "toy",
     code: "let x = 1",
-    registry,
+    scope,
     lsp: "session",
     ...options,
   });

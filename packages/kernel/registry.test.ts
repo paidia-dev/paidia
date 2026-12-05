@@ -30,10 +30,10 @@ describe("the registry", () => {
       return failing ? new Response("", { status: 503 }) : Response.json(index(["t"]));
     });
     const registry = new Registry("https://example.test/pg/");
-    await expect(registry.find("t")).rejects.toThrow(/HTTP 503/);
+    await expect(registry.catalog.find("t")).rejects.toThrow(/HTTP 503/);
     failing = false;
-    expect(await registry.find("t")).toMatchObject({ id: "toy" });
-    expect(await registry.find("toy")).toMatchObject({ id: "toy" });
+    expect(await registry.catalog.find("t")).toMatchObject({ id: "toy" });
+    expect(await registry.catalog.find("toy")).toMatchObject({ id: "toy" });
     expect(calls).toEqual(["/pg/index.json", "/pg/index.json"]);
   });
 
@@ -44,12 +44,14 @@ describe("the registry", () => {
     );
     configure({ base: "https://example.test/pg/" });
     const registry = new Registry("https://example.test/other/");
-    await expect(registry.rendererFrame()).rejects.toThrow(
+    await expect(registry.catalog.rendererFrame()).rejects.toThrow(
       /elements' own directory, https:\/\/example.test\/pg\/index.json .*HTTP 500/,
     );
     failing = false;
     // The elements' own document, never the one of the directory that lists a package.
-    expect(await registry.rendererFrame()).toBe("https://example.test/pg/frame/render/abc.html");
+    expect(await registry.catalog.rendererFrame()).toBe(
+      "https://example.test/pg/frame/render/abc.html",
+    );
     expect((await releaseFrames()).root.href).toBe("https://example.test/pg/index.json");
   });
 
@@ -65,7 +67,9 @@ describe("the registry", () => {
       { packages: [{ id: "toy", aliases: [], path: "toy" }] },
     ]) {
       vi.stubGlobal("fetch", async () => Response.json(odd));
-      await expect(new Registry("https://example.test/pg/").find("toy")).rejects.toMatchObject({
+      await expect(
+        new Registry("https://example.test/pg/").catalog.find("toy"),
+      ).rejects.toMatchObject({
         code: "package-invalid",
       });
     }

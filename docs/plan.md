@@ -6215,6 +6215,100 @@ that wake what they need), `tests/static.spec.ts` (an `attach` playground) and
 but `define` (and `upgrade`) is fetched before a playground is near, in Chromium, Firefox and
 WebKit; `core/editor/marked.test.ts`.
 
+### D111. The kernel wall (2026-12-05)
+
+The third work package of D108 (W2). The page's side of the sandbox moves into
+`packages/kernel` behind one entry, admission runs inside the connection an engine is reached
+through, and markup becomes nodes in one place. A reader or a site sees no change but removed
+exports (below). The protocol, the manifest (`1`), the default's frame documents, header files,
+goldens and escape tables are unchanged.
+
+- **The package.** `packages/kernel/`: `config`, `sandbox`, `diagnose`, `frames`, `engine`,
+  `registry`, `catalog` (the index, manifests, a package's provenance), `grammar` (a grammar
+  fetched, checked against the manifest's `sha256`, parsed), `render-host`, `rpc`, `router`,
+  `channel`, `hash`, `launch-remote`, `negotiation`, `probes`, `html`, `admit`, `connection`.
+  The catalogue makes no highlighter: an entry carries its grammar as data (`grammarData`) and
+  core's `highlighterOf(entry)` builds one, so `upgrade()` resolving names loads none.
+- **The wall.** Only `kernel/index.ts` is importable from outside the package (Biome
+  `noRestrictedImports`, an error). Biome replaces a rule's options when a later override
+  matches the same file, so each area's override repeats the wall's paths after a general one.
+  W0's layer rules are errors too. The entry exports `configure`, `settings()` (a deep-frozen
+  copy), `catalog`, `defaultBase`, `open`, `drawInFrame`, `toNodes`, `htmlOf`,
+  `diagnoseSandbox`, `withLocale`, `PlaygroundError`, `RpcError`, `QUERIES`,
+  `QUERY_NOTIFICATIONS`, `HOST_FEATURES_NAMED` and types: no port, frame, launcher, engine,
+  registry or writable setting. `kernel/index.test.ts` holds the list; `npm-check` compares the
+  npm package's built `kernel/index.js` with the source. `tests/wall.spec.ts` walks the object
+  graph from a connection and from the model's handle on it, in three browsers, and finds no
+  `MessagePort`, `HTMLIFrameElement` or `Window`.
+- **The Node entry.** `kernel/node.ts`: `Engine` with an injected launcher, `Launcher`,
+  `Launched`, `Client`, `Router`, `initializeOver(channel)` (a server's `initialize` on a raw
+  channel, for the conformance kit) and `readerToken()`, which throws where `document` exists.
+  Only `packages/conformance` and `packages/testing` import it (the lint). `paidia/conformance`
+  exports `Launcher` beside `Engine`; `paidia/testing` adds the Node entry under the `node`
+  export condition only (`testing/node.js`). The element's builds fail on a chunk that holds
+  `node.ts`, found by the `NODE_ENTRY` marker it exports (`element/no-node-entry.ts`).
+- **Connections.** `open(language, { base, scope, remote, trust, uri, follows })` gives a
+  frozen object of getters and closures; the engine, its channel and its ports stay in
+  closures. It has `manifest`, `package` (the catalogue entry, frozen), `uri`, `state` and
+  `onState`, `failure`, `download`, `negotiated`, `remote`, `remoteWorkers`, `holders`,
+  `foreign`, `suits(trust)`, `admit(why)`, `start(role, why)`, `sync`, `lsp`, `produce`,
+  `action`, `request`, `notify`, `transport` (until D114), `shared`, `allowRemote`, `reset`,
+  `release`, `stop` and `close`. A connection acts on its own document's URI only. `follows`
+  names the connection it replaces (a provenance change moves foreign code to its own engine,
+  D105): the reader's consents and the foreign registry pass to it.
+- **Admission inside.** `kernel/admit.ts`, called by `start("run")` and `produce`; the rules
+  stay D105's. A caller passes `Why = { by, document: { provenance, since, code, text,
+  builds } }`, never a hash: the kernel hashes the composed text of a cell that builds on
+  foreign code (D92), and at `produce` also the text the worker holds, so a document changed
+  after the reader's run is refused. `by` is `"reader"`, `"host"`, `"auto"` or a reader token.
+  An action, document sync and the language server are not gated, as before; each has its
+  hook in `Admission` for W6. `request()` and `notify()` take only `QUERIES` and
+  `$/cancelRequest`; `playground/produce`, `playground/action`, document sync and `initialize`
+  go only through `produce`, `action`, `sync` and `lsp`.
+- **One HTML sink.** `kernel/html.ts`: `toNodes(markup)` parses in a document with no
+  browsing context, cleans the tree in place and returns the fragment; the tooltips append
+  nodes. `htmlOf(nodes)` serialises them for `Hover.html` and the library client. A GritQL
+  rule (`biome-plugins/no-html-sink.grit`) refuses every other sink D108 lists, outside the
+  files it names with a reason each. A property test (fast-check, three browsers) holds that
+  the output parses again to the same tree and holds only listed elements and attributes.
+- **Frozen settings.** `configure()` after the first engine with the value in force is no
+  change, not `sandbox-frozen`: a second `defineFrom()` of the same `define.js` after a run
+  works.
+
+**Departures from D108's sketch.**
+
+- `trust` is the document's provenance (`page`, `reader`, `foreign`); `foreign` says which
+  registry runs it, and `package` is the catalogue entry. `state` is a getter with `onState`,
+  not a store; `sync` takes LSP's document-sync messages; `produce` returns the response (the
+  `Run` handle stays the model's). `on()`, `names()` and `signal` are not built: nothing on the
+  page side needs them before W6 and W8.
+- `drawInFrame(options)` takes a container, the renderer's module (or `"built-in"`) and the
+  item's data, not an item: the view picks the renderer.
+- No kernel chunk of its own: one would load the engine with `define.js`. The export-list
+  check runs on the source and on the npm package's `kernel/index.js`.
+- The sink allows `table` (Markdown makes one) and renames an unknown element (`span`, `div`)
+  instead of unwrapping it, so its serialisation parses to the same tree.
+- The library client keeps a transport (`transport(why)`): queries pass, document sync goes to
+  the connection whose URI it names, anything else is answered `-32601`. D114 removes it.
+- The element's build sets `treeshake.moduleSideEffects` to false for the kernel's and the
+  protocol's modules. Why: through one entry `define.js` otherwise loaded the whole kernel
+  (30 kB).
+
+**Removed exports** (`docs/migrating.md`): `Registry`, `registry` and `Language` from
+`paidia/core` and `paidia/solid`; `Launcher` from `paidia/core` (now `paidia/conformance`); the
+playground's `registry` option and `pg.registry` (now `pg.catalog`); the item views' `registry`
+prop (now `catalog`).
+
+**Measured** (2026-12-05, brotli). Modules, before and after: `upgrade` 62.2 → 10.3 kB (no
+highlighter), `index` 14.6 → 7.1, `highlight` 64.5 → 61.3, `items-api` 11.8 → 7.3, `lsp` 1.1 →
+0.5, `playground` 127.1 → 128.0 (connections, admission), `output` 121.5 → 122.4, `items`
+118.7 → 119.5, `launch-remote` 1.5 → 2.3 (the remote's own validators, no longer in a shared
+chunk), `loader` 1.3 → 1.4; the other rows within 0.1 kB. Ceilings moved by D108's rule. The
+configurations stay within their ceilings, which do not move: `below-fold`, `run`, `basic`,
+`full` 264.9 kB; `upgrade` 266.1; `headless` 202.9 (about 1.6 more: the connection and
+admission); `embed` 270.1; `wrappers` 350.1. The `paidia` npm package packs to 775 kB; its ceilings in
+`npm-budget.json` moved down.
+
 ## 4. Repository layout
 
 ```
@@ -6227,9 +6321,12 @@ packages/
   protocol/               types and validators (manifest, JSON-RPC, playground/* methods) and the
                           pure-data layer: items, snapshots, Markdown, ANSI, composeDocument (D67);
                           MIT OR Apache-2.0 (D73)
-  core/                   the framework-free host: engine, frame host, client, router,
-                          editor, highlighting, registry, storage, graph layout, the
-                          language-server session (`lsp-session.ts`, `queries/`, `editor/`; D85)
+  kernel/                 behind its wall (D111): configure and settings, the catalogue,
+                          registries, engines, frames, ports, admission, connections, the one
+                          HTML sink; index.ts the browser entry, node.ts the Node entry
+  core/                   the framework-free model on a kernel connection: editor,
+                          highlighting, storage, graph layout, the language-server session
+                          (`lsp-session.ts`, `queries/`, `editor/`; D85)
   frame/                  the frame documents, the worker's bootstrap and world
   worker/                 serve() and stdioEndpoint(), for workers written in TypeScript;
                           MIT OR Apache-2.0 (D73)
@@ -6250,7 +6347,8 @@ packages/
                           transform (D86)
   static/                 renderStatic: a playground as HTML, no DOM (D86)
   themes/                 the theme presets, their CSS and the builder (D83)
-  testing/                paidia/testing: a test server and a handle on a playground (D69)
+  testing/                paidia/testing: a test server and a handle on a playground (D69);
+                          under Node also the kernel's Node entry (D111)
   astro/                  the Astro integration, its Sätteri plugin and Playground.astro (D86)
   conformance/            the conformance kit and its echo fixture (0BSD, D73)
 templates/typescript/     the λ-calculus on serve(): the template for a server in TypeScript

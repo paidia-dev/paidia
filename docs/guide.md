@@ -363,9 +363,9 @@ A language of your own lives in your project: its workers, grammar and examples,
 that builds the package with `lib.mkLanguage` and checks it with `lib.checkLanguage` (§5), and a
 flake module a site imports (§6). The ready-made languages are the example, in
 `paidia-dev/languages`: its guide says what each one touches. The framework offers what a
-language's own checks need as `paidia/conformance` (the engine, client, router and
-node-worker helpers the kit uses), the `paidia` command, and `paidia/testing` for
-the browser (below).
+language's own checks need as `paidia/conformance` (the engine, its `Launcher` type, the
+client, router and node-worker helpers the kit uses), the `paidia` command, and
+`paidia/testing` for the browser (below).
 
 ## Checking a site's cells and exercises
 

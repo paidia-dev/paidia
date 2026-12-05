@@ -13,7 +13,8 @@
  * - its size budget (`npm-budget.json`, bytes),
  * - a consumer: the packages installed into one `node_modules`, and every
  *   export resolved, and imported where Node can (the elements and the Solid
- *   components need a browser or a JSX plugin).
+ *   components need a browser or a JSX plugin),
+ * - the built kernel's browser entry (`kernel/index.js`): the same exports as its source.
  *
  *   node packages/build/npm-check.ts <tarballs-dir> <node_modules> [--update]
  *
@@ -34,6 +35,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { licenses, names, type PackageId } from "./npm-common.ts";
 
 const ids = Object.keys(names) as PackageId[];
@@ -292,6 +294,16 @@ console.log(steps.length + " exports resolve");
   const imports = run("node", ["check.mjs"], consumer);
   if (!imports.ok) fail("consumer", imports.output);
   else console.log(`consumer: ${imports.output.trim()}`);
+
+  // The built kernel's browser entry exports what its source does (D111; the list is held by
+  // packages/kernel/index.test.ts).
+  const keys = async (url: string) =>
+    Object.keys(await import(url))
+      .sort()
+      .join(", ");
+  const built = await keys(pathToFileURL(join(installed, names.main, "kernel", "index.js")).href);
+  const source = await keys(new URL("../kernel/index.ts", import.meta.url).href);
+  if (built !== source) fail("main", `kernel/index.js exports ${built}; its source, ${source}`);
 
   if (problems.length > 0) {
     console.error(`npm-check:\n${problems.map((p) => `  ${p}`).join("\n")}`);

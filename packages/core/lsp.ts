@@ -6,16 +6,20 @@
  */
 import { LSPClient, serverDiagnostics } from "@codemirror/lsp-client";
 import { KINDS, PROTOCOL_VERSION } from "../protocol/index.ts";
-import { HOST_FEATURES_NAMED, withLocale } from "../kernel/negotiation.ts";
 import { semanticTokens } from "./semantic-tokens.ts";
 import { inlayHints } from "./inlay-hints.ts";
-import type { Engine } from "../kernel/engine.ts";
 import { loadMarked } from "./editor/marked.ts";
-import { htmlOf, toNodes } from "../kernel/index.ts";
+import {
+  HOST_FEATURES_NAMED,
+  htmlOf,
+  toNodes,
+  type Transport,
+  withLocale,
+} from "../kernel/index.ts";
 
-/** A client on the engine's connection; call after `engine.activate()`. */
+/** A client on the kernel's transport for the engine (`Connection.transport`), once it is active. */
 export function languageClient(
-  engine: Engine,
+  transport: Transport,
   options: { timeoutMs?: number; locale?: string } = {},
 ): LSPClient {
   // The client renders a server's Markdown synchronously: fetch the parser now, while the
@@ -42,5 +46,5 @@ export function languageClient(
         },
       },
     ],
-  }).connect(withLocale(engine.channel, options.locale));
+  }).connect(withLocale(transport, options.locale));
 }

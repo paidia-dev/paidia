@@ -44,7 +44,7 @@ export {
   type Translator,
 } from "../core/i18n.ts";
 export { failureText, formatBytes, formatSeconds, playgroundStatus } from "./status.ts";
-export { Registry, registry, configure } from "../kernel/registry.ts";
+export { configure } from "../kernel/index.ts";
 export type { TextChange } from "../core/changes.ts";
 export { PlaygroundError } from "../protocol/index.ts";
 export type {

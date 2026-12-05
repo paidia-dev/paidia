@@ -16,6 +16,7 @@ import { join } from "node:path";
 import solid from "@solidjs/vite-plugin";
 import { build, type Plugin } from "vite";
 import { guardDynamicImports, writeChunkTable } from "./chunks.ts";
+import { noNodeEntry } from "./no-node-entry.ts";
 
 /**
  * `@codemirror/lsp-client` imports `marked` at its top; it gets a stand-in that fetches
@@ -36,7 +37,7 @@ export async function buildElement(out: string): Promise<void> {
   await build({
     configFile: false,
     logLevel: "warn",
-    plugins: [markedStandIn, solid()],
+    plugins: [markedStandIn, solid(), noNodeEntry],
     // Module paths in the bundle stay under node_modules, never the store path it links to (D74).
     resolve: { preserveSymlinks: true },
     // The element's files sit in `element/` of the built directory: its packages are one level up.
@@ -57,6 +58,11 @@ export async function buildElement(out: string): Promise<void> {
         formats: ["es"],
       },
       rollupOptions: {
+        // The kernel's modules run nothing when imported (D111): a chunk that imports one name
+        // through its one entry (`configure`, `catalog`) gets that module, not the engine.
+        treeshake: {
+          moduleSideEffects: (id: string) => !/\/packages\/(kernel|protocol)\//.test(id),
+        },
         output: {
           entryFileNames: "[name].js",
           chunkFileNames: "[name]-[hash].js",

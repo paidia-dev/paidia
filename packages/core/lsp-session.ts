@@ -16,21 +16,28 @@
  *   `format`, `rename`, `semanticTokens`), each asking only what the server
  *   offers, each timed.
  *
- * No CodeMirror and no DOM: it runs under Node, in a worker and on a page. After
- * a restart the engine replays `initialize` and the open documents from what
- * passed through its channel, so the session sends nothing again.
- * Answers are validated (`queries/shape.ts`) before they leave.
+ * No CodeMirror and no DOM: it runs under Node, in a worker and on a page. On a page it
+ * speaks through the kernel's connection (D111): `initialize` through `Connection.lsp`, the
+ * queries through its link (a closed list), each document's sync through its own
+ * playground's `Connection.sync`. Under Node, a JSON-RPC client on a channel does all three
+ * (`kernel/node.ts`'s `initializeOver`). After a restart the engine replays `initialize` and
+ * the open documents from what passed through its channel, so the session sends nothing
+ * again. Answers are validated (`queries/shape.ts`) before they leave.
  */
 import { ErrorCodes, isLocaleTag, KINDS, PROTOCOL_VERSION } from "../protocol/index.ts";
 import type { Position, Range } from "../protocol/index.ts";
 import { offsetAt } from "../protocol/text.ts";
-import type { Channel } from "../kernel/channel.ts";
+import {
+  type DocumentSync,
+  HOST_FEATURES_NAMED,
+  type QueryMethod,
+  type QueryNotification,
+  RpcError,
+} from "../kernel/index.ts";
 import { diffText } from "./changes.ts";
 import { positionOf } from "./code-range.ts";
-import { HOST_FEATURES_NAMED } from "../kernel/negotiation.ts";
 import { type Capabilities, capabilitiesOf, NO_CAPABILITIES } from "./queries/capabilities.ts";
 import * as shape from "./queries/shape.ts";
-import { Client, RpcError } from "../kernel/rpc.ts";
 
 export type {
   CodeAction,
@@ -138,13 +145,33 @@ function clientCapabilities(): Obj {
   };
 }
 
+/** What the session needs of a server: its queries, its own messages, and (under Node) document sync. */
+export interface LspLink {
+  request<T = unknown>(
+    method: QueryMethod,
+    params?: unknown,
+    options?: { timeoutMs?: number },
+  ): { readonly result: Promise<T>; cancel(): void };
+  notify(method: QueryNotification | DocumentSync["method"], params?: unknown): void;
+  onNotification(method: string, handler: (params: unknown) => void): () => void;
+  onRequest(method: string, handler: (params: unknown) => unknown): void;
+  close(reason?: string): void;
+}
+
+/**
+ * Sends `initialize` with `params`, then `initialized`; gives the server's answer and the link
+ * its queries go through. `timeoutMs` is how long the server may take to answer.
+ */
+export type Initialize = (
+  params: Record<string, unknown>,
+  timeoutMs: number,
+) => Promise<{ result: unknown; link: LspLink }>;
+
 export interface ConnectionOptions {
   /** How long a request may take before it fails with `Timeout` (default 30 s). */
   timeoutMs?: number;
   /** Sent as `initializationOptions`. */
   initializationOptions?: unknown;
-  /** Ids of requests start with this (default none): for a connection that shares its channel with another client. */
-  idPrefix?: string;
   /**
    * The language the page shows its interface in (D81), sent as LSP's
    * `initialize.locale` (D84). A value that is not a language tag is not sent.
@@ -154,7 +181,7 @@ export interface ConnectionOptions {
 
 /** The server's connection, once initialized. */
 export class LspConnection {
-  readonly client: Client;
+  readonly link: LspLink;
   readonly capabilities: Capabilities;
   /** The server's own capabilities object, for what `Capabilities` does not say. */
   readonly server: Obj;
@@ -162,8 +189,9 @@ export class LspConnection {
   readonly #sessions = new Map<string, LspSession>();
   #closed = false;
 
-  private constructor(client: Client, server: Obj, timeoutMs: number) {
-    this.client = client;
+  private constructor(link: LspLink, server: Obj, timeoutMs: number) {
+    this.link = link;
+    const client = link;
     this.server = server;
     this.capabilities = capabilitiesOf(server);
     this.timeoutMs = timeoutMs;
@@ -188,12 +216,13 @@ export class LspConnection {
     client.onRequest("workspace/applyEdit", (params) => this.#applyEdit(params));
   }
 
-  /** Initializes the connection `channel` is to a server. */
-  static async start(channel: Channel, options: ConnectionOptions = {}): Promise<LspConnection> {
+  /** Initializes a server with this host's capabilities (`initialize` gives its answer and link). */
+  static async start(
+    initialize: Initialize,
+    options: ConnectionOptions = {},
+  ): Promise<LspConnection> {
     const timeoutMs = options.timeoutMs ?? 30_000;
-    const client = new Client(channel, options.idPrefix ? { idPrefix: options.idPrefix } : {});
-    const result = await client.request(
-      "initialize",
+    const { result, link } = await initialize(
       {
         processId: null,
         rootUri: null,
@@ -203,17 +232,31 @@ export class LspConnection {
           ? {}
           : { initializationOptions: options.initializationOptions }),
       },
-      { timeoutMs: Math.max(timeoutMs, 120_000) },
-    ).result;
-    client.notify("initialized", {});
-    return new LspConnection(client, obj(obj(result)?.["capabilities"]) ?? {}, timeoutMs);
+      Math.max(timeoutMs, 120_000),
+    );
+    return new LspConnection(link, obj(obj(result)?.["capabilities"]) ?? {}, timeoutMs);
   }
 
-  /** Opens `uri` with `text` and returns its session. */
-  open(uri: string, languageId: string, text: string): LspSession {
+  /**
+   * Opens `uri` with `text` and returns its session. `sync` sends the document's `didOpen`,
+   * `didChange` and `didClose` (on a page: its playground's admitted `Connection.sync`);
+   * by default they go through the link, as under Node.
+   */
+  open(
+    uri: string,
+    languageId: string,
+    text: string,
+    sync?: (message: DocumentSync) => void,
+  ): LspSession {
     const old = this.#sessions.get(uri);
     if (old) old.close();
-    const session = new LspSession(this, uri, languageId, text);
+    const session = new LspSession(
+      this,
+      uri,
+      languageId,
+      text,
+      sync ?? ((message) => this.link.notify(message.method, message.params)),
+    );
     this.#sessions.set(uri, session);
     return session;
   }
@@ -246,7 +289,7 @@ export class LspConnection {
     this.#closed = true;
     for (const s of [...this.#sessions.values()]) s.detach();
     this.#sessions.clear();
-    this.client.close("the language server connection closed");
+    this.link.close("the language server connection closed");
   }
 }
 
@@ -265,6 +308,7 @@ export class LspSession {
   readonly uri: string;
   readonly languageId: string;
   readonly #connection: LspConnection;
+  readonly #sync: (message: DocumentSync) => void;
   #text: string;
   #sent: string;
   #version = 1;
@@ -278,14 +322,22 @@ export class LspSession {
   applier: ((edits: shape.TextEdit[]) => boolean) | undefined;
 
   /** @internal Made by `LspConnection.open`. */
-  constructor(connection: LspConnection, uri: string, languageId: string, text: string) {
+  constructor(
+    connection: LspConnection,
+    uri: string,
+    languageId: string,
+    text: string,
+    sync: (message: DocumentSync) => void,
+  ) {
     this.#connection = connection;
+    this.#sync = sync;
     this.uri = uri;
     this.languageId = languageId;
     this.#text = text;
     this.#sent = text;
-    connection.client.notify("textDocument/didOpen", {
-      textDocument: { uri, languageId, version: 1, text },
+    sync({
+      method: "textDocument/didOpen",
+      params: { textDocument: { uri, languageId, version: 1, text } },
     });
   }
 
@@ -365,9 +417,9 @@ export class LspSession {
     this.#version++;
     this.#sent = after;
     this.#sentAt = Date.now();
-    this.#connection.client.notify("textDocument/didChange", {
-      textDocument: { uri: this.uri, version: this.#version },
-      contentChanges: content,
+    this.#sync({
+      method: "textDocument/didChange",
+      params: { textDocument: { uri: this.uri, version: this.#version }, contentChanges: content },
     });
     for (const listener of [...this.#sentListeners]) listener(this.#version, after);
   }
@@ -414,11 +466,11 @@ export class LspSession {
   }
 
   /** Sends a request about this document, after the server has its text. */
-  async #ask(method: string, params: Obj, capable: boolean): Promise<unknown> {
+  async #ask(method: QueryMethod, params: Obj, capable: boolean): Promise<unknown> {
     if (this.#closed || this.#connection.closed || !capable) return undefined;
     this.flush();
     try {
-      return await this.#connection.client.request(
+      return await this.#connection.link.request(
         method,
         { textDocument: { uri: this.uri }, ...params },
         { timeoutMs: this.#connection.timeoutMs },
@@ -568,7 +620,7 @@ export class LspSession {
       actions.map(async (a) => {
         if (!a.needsResolve || !resolvable) return a;
         const resolved = shape.codeActions([
-          await this.#connection.client
+          await this.#connection.link
             .request("codeAction/resolve", a.raw, { timeoutMs: this.#connection.timeoutMs })
             .result.catch(() => undefined),
         ])[0];
@@ -656,7 +708,7 @@ export class LspSession {
     this.detach();
     this.#connection.forget(this);
     if (!this.#connection.closed)
-      this.#connection.client.notify("textDocument/didClose", { textDocument: { uri: this.uri } });
+      this.#sync({ method: "textDocument/didClose", params: { textDocument: { uri: this.uri } } });
   }
 }
 

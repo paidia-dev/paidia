@@ -1,5 +1,51 @@
 /**
- * The kernel's browser entry (docs/plan.md D111): the only file of `packages/kernel` that
- * code outside it imports (a lint rule holds it).
+ * The kernel's browser entry (docs/plan.md D111): the only file of `packages/kernel` that code
+ * outside it imports (a lint rule holds it). It hands out the page's settings as frozen
+ * snapshots, the catalogue, connections to engines, the renderer frame, the one HTML sink and
+ * the errors. No port, frame, launcher or writable setting leaves it: `configure` is the one
+ * way to set anything, and the engine stays behind a `Connection`.
+ *
+ * Under Node, `node.ts` adds the engine with an injected launcher, for the conformance kit
+ * and `paidia/testing`; no browser chunk holds it.
  */
+export type { By, Provenance, ReaderToken, Why, WhyDocument } from "./admit.ts";
+export {
+  type Catalog,
+  type CatalogEntry,
+  type CatalogView,
+  catalog,
+  type Grammar,
+  type IndexEntry,
+} from "./catalog.ts";
+export {
+  configure,
+  defaultBase,
+  type FramesOption,
+  type LspMode,
+  type RemoteConfig,
+  type Sandbox,
+  type SandboxOptions,
+  type Settings,
+  type Source,
+  settings,
+} from "./config.ts";
+export {
+  type Connection,
+  type DocumentSync,
+  type OpenOptions,
+  open,
+  QUERIES,
+  QUERY_NOTIFICATIONS,
+  type Query,
+  type QueryLink,
+  type QueryMethod,
+  type QueryNotification,
+  type Transport,
+} from "./connection.ts";
+export { diagnoseSandbox } from "./diagnose.ts";
+export type { EngineState, RunLimits } from "./engine.ts";
 export { htmlOf, toNodes } from "./html.ts";
+export { HOST_FEATURES_NAMED, withLocale } from "./negotiation.ts";
+export { type Drawing, drawInFrame } from "./render-host.ts";
+export { RpcError } from "./rpc.ts";
+export { PlaygroundError } from "../protocol/error.ts";

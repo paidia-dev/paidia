@@ -133,11 +133,12 @@ depends on (D72 lists it) needs that repository's lock moved.
 | `flake.nix`, `modules/` | the Nix flake, one concern per module (dendritic). The files directly in `modules/` need only nixpkgs and flake-parts (`lib`, `flakeModules.default`, the frame, the element, the npm package, the test harness); `modules/templates/` (the templates' packages) and `modules/dev/` (dev shell, formatter, checks) are the partition `full` |
 | `nix/inputs/` | the partition's inputs (`flake.nix`) and their lock; everything but nixpkgs and flake-parts: the formatter, the dev shell, the Rust toolchain (D70) |
 | `packages/protocol/` | the manifest, JSON-RPC and `playground/*`: types and validators; the pure-data layer (items, snapshots, Markdown, ANSI, `composeDocument`, `composeChain`); `messages.ts`, the message catalogue type, English and `checkCatalogue`. MIT OR Apache-2.0 (D73) |
-| `packages/core/` | the framework-free host: engine, frame host, client, router, editor, highlighting, registry, the model's snapshot store (`store.ts`, D79), the cells that build on earlier cells (`cells.ts`, D92), `i18n.ts` (language, CLDR catalogue lookup, translator), `locales-gen.ts`, the language-server session (`lsp-session.ts`, `queries/`, `editor/`, D85), the remote's page side (`launch-remote.ts`, the socket per worker; `config.ts`'s `remotes`; placement in `engine.ts`; consent in `playground.ts`, D93) |
+| `packages/kernel/` | the kernel behind its wall (D111): `configure` and `settings()`, the catalogue (`catalog.ts`, `grammar.ts`), registries, engines, frames, ports, admission (`admit.ts`), connections (`connection.ts`), the one HTML sink (`html.ts`), the remote's socket per worker (`launch-remote.ts`, D93). Outside code imports only `index.ts`; the conformance kit and `paidia/testing` also `node.ts` (an engine with an injected launcher, the reader token) |
+| `packages/core/` | the framework-free model on a kernel connection (`playground.ts`; the reader's consent to a remote, D93), editor, highlighting (`highlight.ts`), the model's snapshot store (`store.ts`, D79), the cells that build on earlier cells (`cells.ts`, D92), `i18n.ts` (language, CLDR catalogue lookup, translator), `locales-gen.ts`, the language-server session (`lsp-session.ts`, `queries/`, `editor/`, D85) and the library client (`lsp.ts`, until D114) |
 | `packages/frame/` | the sandbox frame and the worker's world |
 | `packages/solid/` | the Solid front end: `createPlayground()`, `<Playground>` (its toolbar items one file each in `toolbar/`, with `Control` for a button's pieces and `Indicator` for the status, D106; `hold.ts` is its delay and minimum time), item components, `messages.ts` (the translator), `playground.css` |
 | `packages/element/` | the three custom elements as shells (`specs.ts`, `shell.ts`) and their implementations, `api.ts` (the documented API), `generated/` (the elements' interfaces and the Solid, Vue and Svelte types, printed), `upgrade.ts` and `static.css` (the static view, D80), the entries; `modules.ts` (every module a page can download, as data: what declares it, when it loads, its budget; and the tested configurations, D108), read by `sizes.ts` (`--check`, `--budgets`); `loader.ts`, `chunks.ts`, `embed.ts`, `embed-build.ts`: the hash-checked load from a CDN and the one-script embed (D88) |
-| `packages/testing/` | `paidia/testing`: a test server for a built directory and a handle on a playground, for browser tests from any project |
+| `packages/testing/` | `paidia/testing`: a test server for a built directory and a handle on a playground, for browser tests from any project; under Node also the kernel's Node entry (`node.ts`) |
 | `packages/markdown/` | the Markdown plugins (`remark`, `rehype`, `markdown-it`) and the Vite plugin over one fence transform (`fences.ts`); optional peers, typed structurally (D86) |
 | `packages/static/` | `paidia/static`: `renderStatic`, `itemsToHtml`; pure strings, no DOM (D86) |
 | `packages/adapters/` | `gen/` (the generators: `node packages/adapters/gen/write.ts --write` prints `docs/elements.md`, `docs/modules.md` (from `modules.ts`), `custom-elements.json`, `html-custom-data.json`, `web-types.json`, the interfaces, the JSX and framework types and the wrappers' components), `react/` (`index.ts`, `server.ts` with `StaticCode`, `hooks.ts`), `preact/`, `vue/` (`index.ts`, `hooks.ts`), `svelte/` (`index.ts`, `state.ts`; `generated/` holds `.svelte` sources, their `.svelte.d.ts` and `props.ts`), `angular/` (`index.ts`: signals, no component); each `generated/` is printed and compared in tests. A wrapper imports only its framework, the generated types, `paidia/element/define` and the loader (D87, D89) |
@@ -191,9 +192,8 @@ them.
 
 - TypeScript is strict and erasable; tests sit beside the code (`.claude/rules/typescript.md`).
 - Validate untrusted data with `packages/protocol/schema.ts`, never zod.
-- npm only updates `package-lock.json`; Nix installs `node_modules`. New packages must be
-  at least 14 days old (`.npmrc`). Exception (the author, 2026-12-03): until 2027-01-15 any
-  version released before 2027 may be taken whatever its age (`before=` in the `.npmrc`
-  files). On or after 2027-01-15, the `before=` lines, the dev shell's reminder and these
-  notes go.
+- npm only updates `package-lock.json`; Nix installs `node_modules`. New packages must be at
+  least 14 days old (`.npmrc`). Exception (the author, 2026-12-03): until 2027-01-15 any version
+  released before 2027 may be taken whatever its age (`before=` in the `.npmrc` files); on or
+  after 2027-01-15, the `before=` lines, the dev shell's reminder and these notes go.
 - Every Nix module opens with a header comment (`.claude/rules/nix.md`).

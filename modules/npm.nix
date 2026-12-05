@@ -23,7 +23,8 @@
 #                           are ESM alone), two `npm pack' runs with equal
 #                           bytes, and packages/build/npm-check.ts: golden file
 #                           lists, licences, `reuse lint' per tarball, no store
-#                           path, size budgets, a consumer that imports every export
+#                           path, size budgets, a consumer that imports every export,
+#                           the built kernel entry's exports equal to its source's
 {
   perSystem =
     {
@@ -161,12 +162,11 @@
 
       checks.npm = config.npmTask {
         name = "npm-lint";
+        # npm-check.ts, its golden lists and budgets, and the kernel's source entry, whose
+        # exports the built one must have.
         sources = lib.fileset.unions [
           config.fileSets.npm
-          ../packages/build/npm-check.ts
-          ../packages/build/npm-common.ts
-          ../packages/build/npm-budget.json
-          ../packages/build/npm-golden
+          config.fileSets.packages
         ];
         nativeBuildInputs = [ pkgs.reuse ];
         script = ''

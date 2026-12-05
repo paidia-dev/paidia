@@ -10,12 +10,14 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { build } from "vite";
+import { noNodeEntry } from "../../packages/element/no-node-entry.ts";
 
 export async function buildHarness(out: string): Promise<void> {
   await mkdir(out, { recursive: true });
   await build({
     configFile: false,
     logLevel: "warn",
+    plugins: [noNodeEntry],
     resolve: { preserveSymlinks: true },
     build: {
       outDir: out,

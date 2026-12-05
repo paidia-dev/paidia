@@ -20,8 +20,7 @@ import {
 import { parseAnsi } from "../core/ansi.ts";
 import { edgePath, graphSvg, labelPoint, layoutGraph } from "../core/graph.ts";
 import { escapeHtml, highlighterOf } from "../core/highlight.ts";
-import type { CatalogEntry, CatalogView } from "../kernel/catalog.ts";
-import { htmlRenderer, renderInFrame } from "../kernel/render-host.ts";
+import { type CatalogEntry, type CatalogView, type Drawing, drawInFrame } from "../kernel/index.ts";
 import { offsetIn, rangeHas, rangesOverlap } from "../core/ranges.ts";
 import { themeSvgFor } from "../core/svg.ts";
 import type { Translator } from "../core/i18n.ts";
@@ -151,12 +150,12 @@ export function AnsiItem(props: { data: Data<"text/x-ansi"> }) {
  */
 export function CodeItem(props: {
   data: Data<"application/vnd.playground.code+json">;
-  registry: CatalogView;
+  catalog: CatalogView;
   linker?: Linker | undefined;
 }) {
   const html = createMemo(async () => {
     const { language, text } = props.data;
-    const l = await props.registry.language(language).catch(() => undefined);
+    const l = await props.catalog.language(language).catch(() => undefined);
     return l ? highlighterOf(l).toHtml(l.grammar, text) : escapeHtml(text);
   });
   return (
@@ -521,19 +520,19 @@ function widthOf(report: (width: number) => void) {
  */
 export function CustomItem(props: {
   item: Item;
-  registry: CatalogView;
+  catalog: CatalogView;
   language?: CatalogEntry | undefined;
   onAction?: (action: string, args?: unknown) => void;
   /** The renderer links document ranges, and hears what is linked and marked (D53). */
   linker?: Linker | undefined;
 }) {
   const t = useMessages();
-  /** The renderer's module, if the page has one for this kind. */
-  const module = createMemo(async (): Promise<Blob | undefined> => {
+  /** The renderer's module, if the page has one for this kind (`text/html`'s is built in). */
+  const module = createMemo(async (): Promise<Blob | "built-in" | undefined> => {
     const { kind } = props.item;
     const language = props.language;
-    if (kind === "text/html") return htmlRenderer();
-    return language ? props.registry.renderer(language, kind) : undefined;
+    if (kind === "text/html") return "built-in";
+    return language ? props.catalog.renderer(language, kind) : undefined;
   });
   let container!: HTMLDivElement;
   return (
@@ -552,7 +551,7 @@ export function CustomItem(props: {
               container={container}
               module={blob()}
               item={props.item}
-              registry={props.registry}
+              catalog={props.catalog}
               linker={props.linker}
               {...(props.onAction ? { onAction: props.onAction } : {})}
             />
@@ -570,15 +569,15 @@ export function CustomItem(props: {
  */
 function RendererFrame(props: {
   container: HTMLElement;
-  module: Blob;
+  module: Blob | "built-in";
   item: Item;
-  registry: CatalogView;
+  catalog: CatalogView;
   onAction?: (action: string, args?: unknown) => void;
   linker?: Linker | undefined;
 }) {
   const t = useMessages();
   /** The frame drawn now. */
-  let frame: ReturnType<typeof renderInFrame> | undefined;
+  let frame: Drawing | undefined;
   /** What is linked and marked now, for the renderer (D53). */
   let links: { linked: Range[]; marked: Range[] } = { linked: [], marked: [] };
   createEffect(
@@ -595,33 +594,28 @@ function RendererFrame(props: {
     () => ({
       module: props.module,
       container: props.container,
-      registry: props.registry,
+      catalog: props.catalog,
       data: props.item.data,
       onAction: props.onAction,
       linker: props.linker,
       // The frame's own words are in the view's language; a switch draws it again.
       texts: { couldNotDraw: t("couldNotDraw"), lang: t.lang, dir: t.dir },
     }),
-    ({ module, container, registry, data, onAction, linker, texts }) => {
-      let current = true;
-      let mine: typeof frame;
-      void registry.rendererFrameSource().then((source) => {
-        if (!current) return;
-        mine = renderInFrame({
-          container,
-          frame: source,
-          module,
-          data,
-          texts,
-          ...(onAction ? { onAction } : {}),
-          onLink: (ranges, scroll) => linker?.show(ranges ?? [], scroll),
-        });
-        frame = mine;
-        mine.links(links);
+    ({ module, container, catalog, data, onAction, linker, texts }) => {
+      // The kernel opens the frame once the catalogue gives its document (D88, D111).
+      const mine = drawInFrame({
+        container,
+        catalog,
+        module,
+        data,
+        texts,
+        ...(onAction ? { onAction } : {}),
+        onLink: (ranges, scroll) => linker?.show(ranges ?? [], scroll),
       });
+      frame = mine;
+      mine.links(links);
       return () => {
-        current = false;
-        mine?.close();
+        mine.close();
         if (frame === mine) frame = undefined;
       };
     },
@@ -636,7 +630,7 @@ function RendererFrame(props: {
  */
 export function ItemView(props: {
   item: Item;
-  registry: CatalogView;
+  catalog: CatalogView;
   /** The language that produced it, whose renderers draw its own kinds. */
   language?: CatalogEntry | undefined;
   onAction?: (action: string, args?: unknown) => void;
@@ -695,7 +689,7 @@ export function ItemView(props: {
         fallback={
           <CustomItem
             item={i()}
-            registry={props.registry}
+            catalog={props.catalog}
             language={props.language}
             linker={linker()}
             {...(props.onAction ? { onAction: props.onAction } : {})}
@@ -711,7 +705,7 @@ export function ItemView(props: {
         <Match when={i().kind === "application/vnd.playground.code+json"}>
           <CodeItem
             data={dataOf(i(), "application/vnd.playground.code+json")}
-            registry={props.registry}
+            catalog={props.catalog}
             linker={linker()}
           />
         </Match>

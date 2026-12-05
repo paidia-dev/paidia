@@ -18,7 +18,7 @@ import { createEffect, createMemo, For, onSettled } from "solid-js";
 import { isServer } from "@solidjs/web";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { Playground } from "../core/playground.ts";
-import { type CatalogView, catalog } from "../kernel/catalog.ts";
+import { type CatalogView, catalog as catalogOf } from "../kernel/index.ts";
 import {
   applyItems,
   type Item,
@@ -89,9 +89,9 @@ export function PlaygroundItems(props: PlaygroundItemsProps) {
   );
   const snapshot = () => props.snapshot ?? followed();
   const content = createMemo(() => checked(props, snapshot()));
-  // A memo: the tracked playground notifies at every change, and a new read of the same registry must not redraw the items.
-  const registry = createMemo((): CatalogView => props.playground?.registry ?? catalog(props.base));
-  const language = useCatalog(registry, () => content().snapshot?.language ?? props.language);
+  // A memo: the tracked playground notifies at every change, and a new read of the same catalogue must not redraw the items.
+  const catalog = createMemo((): CatalogView => props.playground?.catalog ?? catalogOf(props.base));
+  const language = useCatalog(catalog, () => content().snapshot?.language ?? props.language);
   const live = createMemo(() => {
     const pg = props.playground;
     // A followed output is the playground's own current one: live while it has run and is not stale.
@@ -114,7 +114,7 @@ export function PlaygroundItems(props: PlaygroundItemsProps) {
     inherit: true,
     lang: () => props.lang,
     overrides: () => props.messages,
-    source: () => registry(),
+    source: () => catalog(),
   });
   let root!: HTMLDivElement;
   onSettled(() => {
@@ -139,7 +139,7 @@ export function PlaygroundItems(props: PlaygroundItemsProps) {
           return (
             <ItemView
               item={item}
-              registry={registry()}
+              catalog={catalog()}
               language={language()}
               linker={linker()}
               {...(live() && output() && item.id ? { onAction: act } : {})}

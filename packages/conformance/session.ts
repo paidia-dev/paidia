@@ -10,7 +10,7 @@
  * the kit's own client.
  */
 import { isDeepStrictEqual } from "node:util";
-import type { Channel } from "../kernel/channel.ts";
+import { type Channel, initializeOver } from "../kernel/node.ts";
 import { LspConnection } from "../core/lsp-session.ts";
 import { type Manifest, workerFeatures } from "../protocol/index.ts";
 import type { KitOptions } from "./kit.ts";
@@ -55,7 +55,10 @@ export async function checkSession(
   let connection: LspConnection;
   try {
     // The locale a page in English gives (D84).
-    connection = await LspConnection.start(workers.channel, { timeoutMs: patience, locale: "en" });
+    connection = await LspConnection.start(initializeOver(workers.channel), {
+      timeoutMs: patience,
+      locale: "en",
+    });
   } catch (error) {
     note(at("initialize"), false, String(error));
     await workers.close();

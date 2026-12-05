@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { hostNegotiation, KINDS, PROTOCOL_VERSION } from "../protocol/index.ts";
-import type { Channel } from "../kernel/channel.ts";
+import { type Channel, initializeOver } from "../kernel/node.ts";
 import { fake, type Handler, echoServer } from "./lsp-fake.ts";
 import { LspConnection, type LspSession } from "./lsp-session.ts";
-import { HOST_FEATURES_NAMED } from "../kernel/negotiation.ts";
+import { HOST_FEATURES_NAMED } from "../kernel/index.ts";
 
 const cleanups: (() => Promise<void> | void)[] = [];
 
@@ -11,7 +11,7 @@ const cleanups: (() => Promise<void> | void)[] = [];
 async function echoConnection(): Promise<LspConnection> {
   const server = await echoServer();
   cleanups.push(() => server.terminate());
-  return LspConnection.start(server.channel);
+  return LspConnection.start(initializeOver(server.channel));
 }
 afterEach(async () => {
   for (const c of cleanups.splice(0)) await c();
@@ -88,7 +88,7 @@ describe("the session's initialize (D84)", () => {
       subscribe: (h) => server.channel.subscribe(h),
       unsubscribe: (h) => server.channel.unsubscribe(h),
     };
-    (await LspConnection.start(channel, options)).close();
+    (await LspConnection.start(initializeOver(channel), options)).close();
     const init = sent
       .map((t) => JSON.parse(t) as { method?: string; params: Record<string, unknown> })
       .find((m) => m.method === "initialize");
@@ -141,7 +141,7 @@ describe("the session's document", () => {
       ],
     ] as const) {
       const server = fake({ textDocumentSync: kind });
-      const connection = await LspConnection.start(server.channel);
+      const connection = await LspConnection.start(initializeOver(server.channel));
       const session = connection.open(URI, "toy", "abcd");
       session.update("abxd");
       session.update("abXd");
@@ -169,7 +169,11 @@ describe("the session's document", () => {
       { textDocumentSync: 1, hoverProvider: true },
       { "textDocument/hover": () => null },
     );
-    const session = (await LspConnection.start(server.channel)).open(URI, "toy", "a");
+    const session = (await LspConnection.start(initializeOver(server.channel))).open(
+      URI,
+      "toy",
+      "a",
+    );
     session.update("ab");
     await session.hover({ line: 0, character: 0 });
     expect(server.seen.at(-1)?.method).toBe("textDocument/didChange");
@@ -180,7 +184,11 @@ describe("the session's document", () => {
 
   it("settles at once for the version a server publishes, and ignores a version it has not been sent", async () => {
     const server = fake({ textDocumentSync: 1 });
-    const session = (await LspConnection.start(server.channel)).open(URI, "toy", "a");
+    const session = (await LspConnection.start(initializeOver(server.channel))).open(
+      URI,
+      "toy",
+      "a",
+    );
     session.update("b");
     const waiting = session.diagnosticsSettled();
     server.push({
@@ -215,7 +223,11 @@ describe("the session's document", () => {
 
   it("answers diagnosticsSettled with an abort", async () => {
     const server = fake({ textDocumentSync: 1 });
-    const session = (await LspConnection.start(server.channel)).open(URI, "toy", "a");
+    const session = (await LspConnection.start(initializeOver(server.channel))).open(
+      URI,
+      "toy",
+      "a",
+    );
     const controller = new AbortController();
     const waiting = session.diagnosticsSettled({ signal: controller.signal });
     controller.abort(new Error("stop"));
@@ -241,7 +253,7 @@ describe("the session's queries, with a server written for the test", () => {
 
   async function open(handlers: Record<string, Handler>, text = "let x = 1"): Promise<LspSession> {
     const server = fake(caps, handlers);
-    return (await LspConnection.start(server.channel)).open(URI, "toy", text);
+    return (await LspConnection.start(initializeOver(server.channel))).open(URI, "toy", text);
   }
 
   it("reduces and validates what the server says", async () => {
@@ -337,7 +349,7 @@ describe("the session's queries, with a server written for the test", () => {
 
   it("answers the server's own requests: harmless ones yes, edits to this document only", async () => {
     const server = fake(caps);
-    const connection = await LspConnection.start(server.channel);
+    const connection = await LspConnection.start(initializeOver(server.channel));
     const session = connection.open(URI, "toy", "let x = 1");
     const applied: unknown[] = [];
     session.applier = (edits) => {

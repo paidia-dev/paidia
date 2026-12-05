@@ -87,7 +87,7 @@ export interface Index {
   messages?: Record<string, { path: string; hash: string }>;
 }
 
-/** What item views need of a catalog: a `Catalog`, or a `Registry`, which has the same members. */
+/** What item views need of a catalog. */
 export type CatalogView = Pick<
   Catalog,
   "language" | "renderer" | "rendererFrame" | "rendererFrameSource" | "messages"

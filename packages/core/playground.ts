@@ -65,17 +65,26 @@ import {
   toCodeRange as toCode,
   toDocumentRange,
 } from "./code-range.ts";
-import { chooseRemote, defaultLsp, type LspMode, sandboxSettings } from "../kernel/config.ts";
 import type { Editor, EditorFeature, Keymap } from "./editor.ts";
 import type { LspConnection, LspSession } from "./lsp-session.ts";
 import { type Capabilities, capabilitiesOf, NO_CAPABILITIES } from "./queries/capabilities.ts";
 import { codeChanges } from "./queries/edits.ts";
 import { render } from "./queries/markup.ts";
-import type { EngineState, RunLimits } from "../kernel/engine.ts";
 import { flush as flushClient } from "./flush.ts";
 import { highlighterOf, type Token } from "./highlight.ts";
-import { type Language, type Registry, registry as pageRegistry } from "../kernel/registry.ts";
-import { Timeout } from "../kernel/rpc.ts";
+import {
+  type By,
+  type CatalogView,
+  catalog,
+  type Connection,
+  type EngineState,
+  type LspMode,
+  open,
+  type RunLimits,
+  settings,
+  type Why,
+  type WhyDocument,
+} from "../kernel/index.ts";
 import { createStore, type Selection, type Store } from "./store.ts";
 import {
   browserStorage,
@@ -355,17 +364,16 @@ export interface PlaygroundOptions {
   dependsOn?: readonly (Playground | string)[];
   /** The cells that `id` and `dependsOn` ids belong to (default: the page's; the element passes its root's). */
   cells?: Cells;
-  /** Where the built directory is (default: `defaultBase()`). With `registry`, the name is still checked but the registry decides where code runs. */
+  /** Where the built directory is (default: `defaultBase()`). */
   base?: string;
-  /** Playgrounds share an engine only within a scope (D63). With `registry`, the name is still checked but the registry decides where code runs. */
+  /** Playgrounds share an engine only within a scope (D63). */
   scope?: string;
   /**
    * Where this playground's code runs (D93): `"off"`, or the name of a remote in
    * `configure({ remotes })`; absent, the site's `default` remote if it set one. Another
-   * string, a URL included, is the error `remote-unknown`. With `registry`, the name is still checked but the registry decides where code runs.
+   * string, a URL included, is the error `remote-unknown`.
    */
   remote?: string;
-  registry?: Registry;
   live?: Live;
   /** This playground's name in share links: `#pg.<share>=…` fills it. Without it, none. */
   share?: string;
@@ -444,8 +452,8 @@ export interface Playground extends EventTarget {
   readonly uses: readonly Use[];
   /** Which `change` and `demand` outputs stay current; setting it produces what became live. */
   live: Live;
-  /** The registry this playground's package and engine come from. */
-  readonly registry: Registry;
+  /** The catalogue this playground's package comes from: its renderers, frames and messages. */
+  readonly catalog: CatalogView;
   applyChanges(changes: readonly TextChange[], options?: { as?: "host" | "reader" }): void;
   insertText(text: string, options?: { at?: "cursor" | "end" }): Promise<boolean>;
   /** Starts the engine and the language server; no output. */
@@ -636,7 +644,7 @@ function storageOf(option: StorageOption | undefined): Storage | undefined {
 
 export class PlaygroundModel extends EventTarget implements Playground {
   readonly #options: PlaygroundOptions;
-  readonly #registry: Registry;
+  readonly #catalog: CatalogView;
   readonly #id = ++nextId;
   readonly #store: Store<PlaygroundSnapshot>;
   #everActive = false;
@@ -653,14 +661,15 @@ export class PlaygroundModel extends EventTarget implements Playground {
   /** What the dependencies contributed when last looked at; a change in it is a change of this cell. */
   #usesKey = "";
   #usesTimer: ReturnType<typeof setTimeout> | undefined;
-  /** The document (hash) the reader last ran while a dependency was foreign code. */
-  #acknowledgedDocument: string | undefined;
   /** The host wrote the code: a stored or shared program never replaces it. */
   #hostOwned = false;
-  /** Who wrote the code (D105), and the code the reader last ran while it was foreign. */
+  /** Who wrote the code (D105), and how many times that changed: a consent is for one stretch. */
   #provenance: Provenance = "page";
-  #acknowledged: string | undefined;
-  #language: Language | undefined;
+  #since = 0;
+  /** The kernel's connection to the engine (D111): admission happens inside it. */
+  #conn: Connection | undefined;
+  /** The connection is moving to the engine the code's provenance calls for (D105). */
+  #placing: Promise<void> | undefined;
   #packageError: PlaygroundError | undefined;
   /** `remote` named a remote the site does not have (`remote-unknown`). */
   #remoteError: PlaygroundError | undefined;
@@ -670,13 +679,6 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #state: PlaygroundState;
   #engineError: PlaygroundError | undefined;
   #offEngine: (() => void) | undefined;
-  #release: (() => void) | undefined;
-  /**
-   * The registry whose engine runs the code now: the page's, or a foreign one of its own
-   * while the code is foreign on a page whose sandbox lists a network (D105).
-   */
-  #active: Registry | undefined;
-  #foreignRegistry: Registry | undefined;
   #disposed = false;
   readonly #ready: Promise<void>;
   /** Stored or shared code is looked up: the editor waits for it. */
@@ -698,7 +700,6 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #nextBy: "host" | undefined;
   // The language server.
   #mode: LspMode;
-  #connection: LspConnection | undefined;
   #session: LspSession | undefined;
   #sessionFor: Promise<LspConnection> | undefined;
   #offSession: (() => void) | undefined;
@@ -721,17 +722,16 @@ export class PlaygroundModel extends EventTarget implements Playground {
   constructor(options: PlaygroundOptions) {
     super();
     this.#options = options;
-    this.#mode = options.lsp ?? defaultLsp();
+    const set = settings();
+    this.#mode = options.lsp ?? set.lsp;
     // The remote is the site's: a name of its `configure({ remotes })`, never a URL (D93).
-    const remote = chooseRemote(options.remote);
-    if (remote.kind === "unknown")
+    const remote = options.remote;
+    if (remote !== undefined && remote !== "off" && !set.remotes.includes(remote))
       this.#remoteError = new PlaygroundError(
         "remote-unknown",
-        `remote ${JSON.stringify(remote.name)} is not one of this site's remotes: name one that configure({ remotes }) holds, or "off"`,
+        `remote ${JSON.stringify(remote)} is not one of this site's remotes: name one that configure({ remotes }) holds, or "off"`,
       );
-    this.#registry =
-      options.registry ??
-      pageRegistry(options.base, options.scope, remote.kind === "use" ? remote.remote : undefined);
+    this.#catalog = catalog(options.base);
     this.#original = options.code ?? "";
     this.#code = this.#original;
     this.#setup = options.setup;
@@ -750,8 +750,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
     };
     this.#storage = storageOf(options.storage);
     this.#store = createStore<PlaygroundSnapshot>(this.#buildSnapshot());
-    const loadingPackage = this.#registry.language(options.language).then(
-      (l) => this.#packageLoaded(l),
+    const loadingPackage = this.#connectEngine().then(
+      () => {},
       (error: unknown) => {
         this.#packageError = asError(error);
         this.#refresh();
@@ -836,55 +836,71 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   // ---- the package and the engine
 
-  #packageLoaded(l: Language): void | Promise<void> {
-    if (this.#disposed) return;
-    // Code that is already known to be foreign never meets the page's engine (D105).
-    if (this.#wantsForeignEngine()) return this.#bindForeign(l.manifest.id);
-    this.#bind(l, this.#registry);
-  }
-
-  #bind(l: Language, registry: Registry): void {
-    this.#language = l;
-    this.#active = registry;
-    this.#release = registry.hold(l.manifest.id);
-    this.#offEngine = l.engine.onState((s) => this.#engineChanged(l, s));
-    this.#engineChanged(l, l.engine.state);
+  /** A connection to the package's engine for this playground's document and provenance. */
+  #openConnection(follows?: Connection): Promise<Connection> {
+    const o = this.#options;
+    const id = this.#id;
+    return open(o.language, {
+      ...(o.base === undefined ? {} : { base: o.base }),
+      ...(o.scope === undefined ? {} : { scope: o.scope }),
+      // An unknown remote is this playground's error state; its package still loads (D93).
+      ...(this.#remoteError
+        ? { remote: "off" }
+        : o.remote === undefined
+          ? {}
+          : { remote: o.remote }),
+      trust: this.#provenance,
+      uri: (manifest) => `playground:///${id}/main${manifest.extensions[0] ?? ""}`,
+      ...(follows ? { follows } : {}),
+    });
   }
 
   /**
-   * Foreign code runs at the default sandbox in an engine of its own whenever the page's
-   * sandbox lowers anything (D105: today, a `network` list), and in the page's engine
-   * otherwise: there is nothing to separate.
+   * Connects to the engine the code's provenance calls for: foreign code runs at the default
+   * sandbox in an engine of its own whenever the page's sandbox lowers anything (D105), and
+   * never meets the page's engine. `from` is the connection being left: its consents carry over.
    */
-  #wantsForeignEngine(): boolean {
-    return this.#provenance === "foreign" && sandboxSettings().network.length > 0;
+  async #connectEngine(from?: Connection): Promise<void> {
+    let conn = from ?? (await this.#openConnection());
+    while (!this.#disposed && (conn === from || !conn.suits(this.#provenance))) {
+      const next = await this.#openConnection(conn);
+      if (conn !== from) conn.close();
+      conn = next;
+    }
+    if (this.#disposed) {
+      if (conn !== from) conn.close();
+      return;
+    }
+    this.#bind(conn);
   }
 
-  async #bindForeign(id: string): Promise<void> {
-    this.#foreignRegistry ??= this.#registry.foreign();
-    const registry = this.#foreignRegistry;
-    const l = await registry.language(id);
-    if (this.#disposed || !this.#wantsForeignEngine()) return;
-    this.#bind(l, registry);
+  #bind(conn: Connection): void {
+    this.#conn = conn;
+    this.#offEngine = conn.onState((s) => this.#engineChanged(conn, s));
+    this.#engineChanged(conn, conn.state);
   }
 
   /** Moves the code to the engine its provenance calls for, when that changed. */
   #placeEngine(): void {
-    const current = this.#language;
-    if (!current || this.#disposed) return;
-    const foreign = this.#active !== this.#registry;
-    if (foreign === this.#wantsForeignEngine()) return;
+    const current = this.#conn;
+    if (!current || this.#disposed || this.#placing || current.suits(this.#provenance)) return;
     this.#offEngine?.();
     this.#offEngine = undefined;
-    this.#release?.();
-    this.#release = undefined;
     this.#dropConnection();
-    const id = current.manifest.id;
-    if (foreign) {
-      void this.#registry.language(id).then((l) => {
-        if (!this.#disposed && !this.#wantsForeignEngine()) this.#bind(l, this.#registry);
-      });
-    } else void this.#bindForeign(id).catch(() => {});
+    current.close();
+    const placing = this.#connectEngine(current).catch(() => {});
+    this.#placing = placing;
+    void placing.then(() => {
+      if (this.#placing === placing) this.#placing = undefined;
+      // The provenance moved again while the connection opened.
+      this.#placeEngine();
+    });
+  }
+
+  /** The connection, once no move to another engine is under way. */
+  async #placed(): Promise<Connection> {
+    while (this.#placing) await this.#placing;
+    return this.#conn as Connection;
   }
 
   /** The engine's connection is gone: a new activation makes a new one. */
@@ -897,10 +913,10 @@ export class PlaygroundModel extends EventTarget implements Playground {
     this.#editor?.setSession(null);
   }
 
-  #engineChanged(l: Language, s: EngineState): void {
+  #engineChanged(conn: Connection, s: EngineState): void {
     if (this.#disposed) return;
     if (s.kind === "restarting") this.#engineError = asError(new Error(s.reason));
-    if (s.kind === "failed") this.#engineError = asError(l.engine.failure ?? new Error(s.reason));
+    if (s.kind === "failed") this.#engineError = asError(conn.failure ?? new Error(s.reason));
     if (s.kind === "ready" || s.kind === "idle") {
       if (s.kind === "idle") this.#engineError = undefined;
     }
@@ -911,7 +927,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
         this.#dropConnection();
       }
     } else {
-      void this.#connect(l).catch(() => {});
+      void this.#connect(conn).catch(() => {});
       queueMicrotask(() => this.#produceDue());
     }
     this.#refresh();
@@ -921,29 +937,29 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return this.#ready;
   }
 
-  get registry(): Registry {
-    return this.#registry;
+  get catalog(): CatalogView {
+    return this.#catalog;
   }
 
   get language(): LanguageInfo | undefined {
-    const l = this.#language;
-    if (!l) return undefined;
+    const conn = this.#conn;
+    if (!conn) return undefined;
     return {
-      id: l.manifest.id,
-      name: l.manifest.name,
-      aliases: l.manifest.aliases,
-      outputs: l.manifest.outputs,
-      download: l.engine.download.bytes,
-      license: l.manifest.license,
+      id: conn.manifest.id,
+      name: conn.manifest.name,
+      aliases: conn.manifest.aliases,
+      outputs: conn.manifest.outputs,
+      download: conn.download.bytes,
+      license: conn.manifest.license,
     };
   }
 
   get outputs(): readonly OutputDecl[] {
-    return this.#language?.manifest.outputs ?? [];
+    return this.#conn?.manifest.outputs ?? [];
   }
 
   get workerFeatures(): readonly string[] {
-    return this.#language?.engine.negotiated.worker ?? [];
+    return this.#conn?.negotiated.worker ?? [];
   }
 
   get state(): PlaygroundState {
@@ -951,8 +967,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
   }
 
   #computeState(): PlaygroundState {
-    const l = this.#language;
-    const engine = l?.engine.state;
+    const l = this.#conn;
+    const engine = l?.state;
     const hasServer = l ? l.manifest.workers.some((w) => w.serves.includes("lsp")) : true;
     const kind = engine?.kind ?? "idle";
     const server: PlaygroundState["server"] = !l
@@ -972,7 +988,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     const variant =
       engine?.kind === "ready" && l
         ? ({
-            runtime: l.engine.download.runtime.includes("js") ? "js" : "wasm",
+            runtime: l.download.runtime.includes("js") ? "js" : "wasm",
             ...(engine.fallbackInfo ? { fallback: engine.fallbackInfo } : {}),
           } as const)
         : undefined;
@@ -994,27 +1010,27 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   /** Whether the code may go to the remote: the site said so for its readers, or this one did (D93). */
   #remoteConsented(): boolean {
-    return sandboxSettings().consent === "site" || this.#remoteAllowed;
+    return settings().sandbox.consent === "site" || this.#remoteAllowed;
   }
 
   /** The engine would start a worker on the remote, and this playground's reader has not agreed. */
-  #remoteBlocked(l: Language | undefined = this.#language): boolean {
-    return l !== undefined && l.engine.remoteWorkers.length > 0 && !this.#remoteConsented();
+  #remoteBlocked(conn: Connection | undefined = this.#conn): boolean {
+    return conn !== undefined && conn.remoteWorkers.length > 0 && !this.#remoteConsented();
   }
 
   #remoteState(): RemoteState | undefined {
-    const l = this.#language;
-    const remote = l?.engine.remote;
+    const l = this.#conn;
+    const remote = l?.remote;
     if (!l || !remote) return undefined;
     const base = { name: remote.name, host: remote.host };
-    if (l.engine.remoteWorkers.length === 0) return { ...base, status: "unused" };
+    if (l.remoteWorkers.length === 0) return { ...base, status: "unused" };
     if (!this.#remoteConsented())
       return {
         ...base,
         status: "consent",
         ...(this.#remoteAsks > 0 ? { asks: this.#remoteAsks } : {}),
       };
-    const engine = l.engine.state;
+    const engine = l.state;
     switch (engine.kind) {
       case "ready":
         return { ...base, status: "connected" };
@@ -1026,7 +1042,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
           ? { ...base, status: "queued", queued: engine.queued }
           : { ...base, status: "connecting" };
       case "failed": {
-        const failure: unknown = l.engine.failure;
+        const failure: unknown = l.failure;
         return failure instanceof PlaygroundError && failure.code.startsWith("remote-")
           ? {
               ...base,
@@ -1148,7 +1164,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #provenanceIs(provenance: Provenance): void {
     if (this.#provenance === provenance) return;
     this.#provenance = provenance;
-    if (provenance !== "foreign") this.#acknowledged = undefined;
+    // A consent the reader gave was for the code while it had the provenance it had then.
+    this.#since++;
     this.#placeEngine();
     this.#touched();
   }
@@ -1207,7 +1224,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return {
       setup: this.#setup?.replace(/\n$/, ""),
       prelude: this.#prelude?.replace(/\n$/, ""),
-      terminator: this.#language?.manifest.document?.terminator,
+      terminator: this.#conn?.manifest.document?.terminator,
       usesLines: this.#document().usesLines,
       code: this.code,
     };
@@ -1235,7 +1252,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   /** The package's id once it is loaded: dependencies in another language are refused by it. */
   get languageId(): string | undefined {
-    return this.#language?.manifest.id;
+    return this.#conn?.manifest.id;
   }
 
   get dependsOn(): readonly (Playground | string)[] {
@@ -1330,7 +1347,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       prelude: c.prelude,
       code: c.code,
     }));
-    const composed = composeChain(parts, this.#language?.manifest);
+    const composed = composeChain(parts, this.#conn?.manifest);
     return { ...composed, hash: documentHash(composed.text) };
   }
 
@@ -1339,7 +1356,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #prefix(): Prefix | undefined {
     const uses = this.#usedDocuments();
     if (!this.#setup && !this.#prelude && uses.length === 0) return undefined;
-    const terminator = this.#language?.manifest.document?.terminator;
+    const terminator = this.#conn?.manifest.document?.terminator;
     return {
       ...(uses.length > 0 ? { uses } : {}),
       ...(this.#setup ? { setup: this.#setup.replace(/\n$/, "") } : {}),
@@ -1354,7 +1371,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       prelude: c.prelude,
       code: c.code,
     }));
-    return usedDocuments(parts, this.#language?.manifest);
+    return usedDocuments(parts, this.#conn?.manifest);
   }
 
   #documentChanged(silent: boolean): void {
@@ -1415,7 +1432,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       // `insertText()` does not (D105).
       if (this.#nextBy !== "host") this.#provenanceIs("reader");
       this.#scheduleSave();
-      if (this.#options.start === "edit" && this.#language?.engine.state.kind === "idle")
+      if (this.#options.start === "edit" && this.#conn?.state.kind === "idle")
         void this.activate().catch(() => {});
       this.#scheduleLive();
     }
@@ -1424,8 +1441,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #edited = false;
 
   #scheduleLive(): void {
-    const l = this.#language;
-    if (l?.engine.state.kind !== "ready") return;
+    const l = this.#conn;
+    if (l?.state.kind !== "ready") return;
     clearTimeout(this.#changeTimer);
     this.#changeTimer = setTimeout(() => {
       const due = l.manifest.outputs.filter(
@@ -1445,7 +1462,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     } catch {
       return false;
     }
-    const l = this.#language as Language;
+    const l = this.#conn as Connection;
     const names = new Set([options.language, l.manifest.id, ...l.manifest.aliases]);
     const fromLink = force ? undefined : await this.#sharedProgram(names);
     let text = fromLink;
@@ -1502,7 +1519,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     const key = this.#options.storageKey;
     if (!storage || !key || !this.#pendingSave) return;
     this.#pendingSave = false;
-    const language = this.#language?.manifest.id ?? this.#options.language;
+    const language = this.#conn?.manifest.id ?? this.#options.language;
     await storage
       .save(key, { language, files: [{ name: "main", text: this.code }] })
       .catch(() => {});
@@ -1520,7 +1537,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     if (!share) throw new Error("shareLink() needs the share option: a name for the link");
     await this.#ready.catch(() => {});
     const program: Program = {
-      language: this.#language?.manifest.id ?? this.#options.language,
+      language: this.#conn?.manifest.id ?? this.#options.language,
       files: [{ name: "main", text: this.code }],
     };
     const url = new URL(location.href);
@@ -1568,8 +1585,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   /** Produces the live `change` and `demand` outputs that are empty or stale, once the engine is ready. */
   #produceDue(): void {
-    const l = this.#language;
-    if (!l || this.#disposed || l.engine.state.kind !== "ready") return;
+    const l = this.#conn;
+    if (!l || this.#disposed || l.state.kind !== "ready") return;
     for (const o of l.manifest.outputs) {
       if (!o.triggers.includes("change") && !o.triggers.includes("demand")) continue;
       if (!this.#isLiveOutput(o.id) || this.#running.has(o.id)) continue;
@@ -1602,7 +1619,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return {
       snapshot: 1,
       output: id,
-      language: this.#language?.manifest.id ?? this.#options.language,
+      language: this.#conn?.manifest.id ?? this.#options.language,
       items: o ? [...o.items] : [],
       status: o?.status ?? "idle",
       ...(o?.code === undefined ? {} : { code: o.code }),
@@ -1656,7 +1673,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     const o = this.#outs.get(id) as OutState;
     const before = o.items;
     const after = replace ? next : applyItems(before, next);
-    this.#language?.engine.release(releasedRefs(o.seeded ? [] : before, after));
+    this.#conn?.release(releasedRefs(o.seeded ? [] : before, after));
     o.items = after;
   }
 
@@ -1664,7 +1681,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     const list = Array.isArray(given) ? given : [given];
     void this.#ready.then(
       () => {
-        const manifest = (this.#language as Language).manifest;
+        const manifest = (this.#conn as Connection).manifest;
         for (const value of list) {
           const checked = validateSnapshot(value);
           const snapshot = checked.snapshot;
@@ -1695,17 +1712,26 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   // ---- running
 
-  async #engineReady(limit: number, signal: AbortSignal): Promise<Language> {
+  /**
+   * The engine, ready: started through the connection for `role` (a run is admitted there,
+   * D105), each step timed by `limit`.
+   */
+  async #engineReady(
+    limit: number,
+    signal: AbortSignal,
+    role: "run" | "action" | "lsp",
+    by: By,
+  ): Promise<Connection> {
     await this.#ready;
-    const l = this.#language as Language;
+    const l = await this.#placed();
     // Nothing is sent to a remote before the reader agrees, and an unknown remote is an error (D93).
     if (this.#remoteError) throw this.#remoteError;
     if (this.#remoteBlocked(l))
       throw new PlaygroundError(
         "remote-consent",
-        `running ${l.manifest.name} sends the code to ${l.engine.remote?.host ?? "the site's remote"}: the reader has to agree first, with a run that carries remote: true from the control that names it`,
+        `running ${l.manifest.name} sends the code to ${l.remote?.host ?? "the site's remote"}: the reader has to agree first, with a run that carries remote: true from the control that names it`,
       );
-    const engine = l.engine;
+    const engine = l;
     const stepName = (s: EngineState): string =>
       s.kind === "loading"
         ? `downloading ${l.manifest.name}`
@@ -1748,7 +1774,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       if (s.kind === "ready") return done(resolve);
       arm(stepName(s));
       if (s.kind === "idle" || s.kind === "failed")
-        engine.activate().then(
+        engine.start(role, this.#why(by)).then(
           () => {
             if (engine.state.kind === "ready") done(resolve);
           },
@@ -1759,15 +1785,13 @@ export class PlaygroundModel extends EventTarget implements Playground {
   }
 
   /** The server connection for the editor, or for the headless document. */
-  async #connect(l: Language): Promise<void> {
+  async #connect(l: Connection): Promise<void> {
     if (this.#mode === "session") return this.#connectSession(l);
     if (this.#client) return;
     if (!this.#clientFor) {
       this.#serverState = "starting";
       this.#refresh();
-      this.#clientFor = l.client({
-        ...(this.#options.locale ? { locale: this.#options.locale } : {}),
-      });
+      this.#clientFor = this.#libraryClient(l);
     }
     const pending = this.#clientFor;
     try {
@@ -1786,26 +1810,64 @@ export class PlaygroundModel extends EventTarget implements Playground {
     this.#refresh();
   }
 
+  /**
+   * The editor library's client (until D114): one per engine, shared by its playgrounds, made
+   * once the engine is active. Its queries go through the kernel's transport; each document's
+   * sync through its own playground's connection.
+   */
+  async #libraryClient(l: Connection): Promise<LSPClient> {
+    const why = this.#why("auto");
+    const locale = this.#options.locale;
+    await l.start("lsp", why);
+    return l.shared("lsp-client", async () => {
+      // Loaded on activation: the client and its Markdown renderer are not needed before (O11).
+      const { languageClient } = await import("./lsp.ts");
+      const client = languageClient(l.transport(why), locale ? { locale } : {});
+      await client.initializing;
+      return client;
+    });
+  }
+
+  /** The language-server session's connection (D85): one per engine, shared by its playgrounds. */
+  #lspConnection(l: Connection): Promise<LspConnection> {
+    const why = this.#why("auto");
+    const locale = this.#options.locale;
+    const started = l.shared(
+      "lsp-session",
+      () =>
+        l.start("lsp", why).then(async () => {
+          const { LspConnection } = await import("./lsp-session.ts");
+          return LspConnection.start(
+            (params, timeoutMs) => l.lsp(params, why, { timeoutMs }),
+            locale ? { locale } : {},
+          );
+        }),
+      (connection) => void connection.then((c) => c.close()).catch(() => {}),
+    );
+    // A connection that failed to start is tried again by the next ask.
+    started.catch(() => l.unshare("lsp-session", started));
+    return started;
+  }
+
   /** The session on the engine's connection: the document is opened there. */
-  async #connectSession(l: Language): Promise<void> {
+  async #connectSession(l: Connection): Promise<void> {
     if (this.#session) return;
     if (!this.#sessionFor) {
       this.#serverState = "starting";
       this.#refresh();
-      this.#sessionFor = l.connection({
-        ...(this.#options.locale ? { locale: this.#options.locale } : {}),
-      });
+      this.#sessionFor = this.#lspConnection(l);
     }
     const pending = this.#sessionFor;
     try {
       const connection = await pending;
       // Two callers wait on the same connection: the first to resume opens the document.
       if (pending !== this.#sessionFor || this.#disposed || this.#session) return;
-      this.#connection = connection;
+      const why = this.#why("auto");
       const session = connection.open(
         this.#uri,
         l.manifest.languageId ?? l.manifest.id,
         this.#document().text,
+        (message) => l.sync(message, why),
       );
       this.#session = session;
       session.applier = (edits) => this.#applyServerEdits(edits);
@@ -1827,7 +1889,6 @@ export class PlaygroundModel extends EventTarget implements Playground {
     this.#offSession = undefined;
     this.#session?.detach();
     this.#session = undefined;
-    this.#connection = undefined;
     this.#sessionFor = undefined;
   }
 
@@ -1855,8 +1916,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
   }
 
   get #uri(): string {
-    const ext = this.#language?.manifest.extensions[0] ?? "";
-    return `playground:///${this.#id}/main${ext}`;
+    return this.#conn?.uri ?? `playground:///${this.#id}/main`;
   }
 
   /** Plugs the editor into the client. */
@@ -1865,7 +1925,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       if (this.#editor && this.#session) this.#editor.setSession(this.#session);
       return;
     }
-    const l = this.#language;
+    const l = this.#conn;
     const editor = this.#editor;
     if (!l || !editor || !this.#client) return;
     this.#closeHeadless();
@@ -1882,49 +1942,86 @@ export class PlaygroundModel extends EventTarget implements Playground {
       this.#session?.flush();
       return;
     }
-    const l = this.#language;
-    if (!l || this.#editor || !this.#client || l.engine.state.kind !== "ready") return;
+    const l = this.#conn;
+    if (!l || this.#editor || !this.#client || l.state.kind !== "ready") return;
     const text = this.#document().text;
-    const send = (method: string, params: unknown) =>
-      l.engine.channel.send(JSON.stringify({ jsonrpc: "2.0", method, params }));
+    const why = this.#why("auto");
     if (!this.#headless) {
       this.#headless = { version: 1, text };
-      send("textDocument/didOpen", {
-        textDocument: {
-          uri: this.#uri,
-          languageId: l.manifest.languageId ?? l.manifest.id,
-          version: 1,
-          text,
+      l.sync(
+        {
+          method: "textDocument/didOpen",
+          params: {
+            textDocument: {
+              uri: this.#uri,
+              languageId: l.manifest.languageId ?? l.manifest.id,
+              version: 1,
+              text,
+            },
+          },
         },
-      });
+        why,
+      );
     } else if (this.#headless.text !== text) {
       this.#headless.version++;
       this.#headless.text = text;
-      send("textDocument/didChange", {
-        textDocument: { uri: this.#uri, version: this.#headless.version },
-        contentChanges: [{ text }],
-      });
+      l.sync(
+        {
+          method: "textDocument/didChange",
+          params: {
+            textDocument: { uri: this.#uri, version: this.#headless.version },
+            contentChanges: [{ text }],
+          },
+        },
+        why,
+      );
     }
   }
 
   #closeHeadless(): void {
-    const l = this.#language;
+    const l = this.#conn;
     if (!this.#headless || !l) return;
     this.#headless = undefined;
-    l.engine.channel.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        method: "textDocument/didClose",
-        params: { textDocument: { uri: this.#uri } },
-      }),
+    l.sync(
+      { method: "textDocument/didClose", params: { textDocument: { uri: this.#uri } } },
+      this.#why("auto"),
     );
+  }
+
+  /** Why the model asks its connection (D105): who asks, about the document as it is when the kernel looks. */
+  #why(by: By): Why {
+    const model = this;
+    return {
+      by,
+      get document(): WhyDocument {
+        return model.#whyDocument();
+      },
+    };
+  }
+
+  #whyDocument(): WhyDocument {
+    const chain = this.#chain();
+    const parts = chain.cells.map((c) => ({ setup: c.setup, prelude: c.prelude, code: c.code }));
+    // A cell that builds on foreign code runs that code too (D92).
+    const builds = chain.cells.some(
+      (c) => c !== this.#asCell && (c as unknown as Playground).provenance === "foreign",
+    );
+    return {
+      provenance: this.#provenance,
+      since: this.#since,
+      code: this.code,
+      text: composeChain(parts, this.#conn?.manifest).text,
+      builds: builds ? "foreign" : "page",
+    };
   }
 
   async activate(): Promise<void> {
     const controller = new AbortController();
-    const l = await this.#engineReady(START_STEP_MS, controller.signal).catch((e) => {
-      throw asError(e);
-    });
+    const l = await this.#engineReady(START_STEP_MS, controller.signal, "lsp", "host").catch(
+      (e) => {
+        throw asError(e);
+      },
+    );
     await this.#needEditor().catch(() => undefined);
     await this.#connect(l);
     if (this.#clientFor) await this.#clientFor.catch(() => {});
@@ -1957,19 +2054,21 @@ export class PlaygroundModel extends EventTarget implements Playground {
     });
     // The code to run is what a link or the store put in the editor, if either did (D105).
     await this.#loaded;
-    this.#admit(run.by);
+    const conn = this.#placing ? await this.#placed() : (this.#conn as Connection);
+    // Foreign code waits for the reader's own Run (D105): the kernel refuses, before anything starts.
+    conn.admit(this.#why(run.by));
     // The reader's agreement to send the code to the site's remote (D93): only their own control's run
     // carries it. A press without it is held back, and the view asks.
     if (options.remote === true && run.by === "reader" && !this.#remoteAllowed) {
       this.#remoteAllowed = true;
-      (this.#language as Language).allowRemote();
+      conn.allowRemote();
       this.#refresh();
     } else if (run.by === "reader" && this.#remoteBlocked()) {
       this.#remoteAsks++;
       this.#refresh();
       return { run, outputs: {} };
     }
-    const manifest = (this.#language as Language).manifest;
+    const manifest = (this.#conn as Connection).manifest;
     const ids =
       wanted === undefined
         ? manifest.outputs.filter((o) => o.triggers.includes("run")).map((o) => o.id)
@@ -2021,36 +2120,6 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return result;
   }
 
-  /**
-   * Foreign code is not run by the site's own call before the reader has run it (D105):
-   * the reader's Run is the consent, for the code as it is then. Throws `foreign-code`.
-   */
-  #admit(by: "reader" | "host" | "auto"): void {
-    // A cell that builds on foreign code runs that code too: the reader's Run on this cell is
-    // the consent for the document as it is then (D92).
-    const chain = this.#chain();
-    if (
-      chain.cells.some(
-        (c) => c !== this.#asCell && (c as unknown as Playground).provenance === "foreign",
-      )
-    ) {
-      const hash = this.#document().hash;
-      if (by === "reader") this.#acknowledgedDocument = hash;
-      else if (this.#acknowledgedDocument !== hash)
-        throw new PlaygroundError(
-          "foreign-code",
-          "run() was refused: a cell this one builds on holds code from a share link, another user or a remote change, and the reader has not run it yet; it runs when the reader presses Run",
-        );
-    }
-    if (this.#provenance !== "foreign") return;
-    if (by === "reader") this.#acknowledged = this.code;
-    else if (this.#acknowledged !== this.code)
-      throw new PlaygroundError(
-        "foreign-code",
-        "run() was refused: the code came from a share link, another user or a remote change, and the reader has not run it yet; it runs when the reader presses Run",
-      );
-  }
-
   #ownTrigger(o: OutputDecl): "run" | "change" | "demand" {
     return o.triggers.includes("run") ? "run" : o.triggers.includes("demand") ? "demand" : "change";
   }
@@ -2073,7 +2142,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     await this.#ready.catch((e) => {
       throw asError(e);
     });
-    const l = this.#language as Language;
+    const l = this.#conn as Connection;
     const decl = l.manifest.outputs.find((o) => o.id === id) as OutputDecl;
     // An output that follows the code never starts a remote by itself (D93): it waits for the reader's Run.
     if (by === "auto" && this.#remoteBlocked(l)) return this.#snapshotOf(id);
@@ -2133,7 +2202,12 @@ export class PlaygroundModel extends EventTarget implements Playground {
     };
     const limit = options.timeout ?? undefined;
     try {
-      await this.#engineReady(limit ?? START_STEP_MS, controller.signal);
+      const conn = await this.#engineReady(
+        limit ?? START_STEP_MS,
+        controller.signal,
+        extra.action ? "action" : "run",
+        by,
+      );
       if (controller.signal.aborted)
         throw controller.signal.reason ?? new DOMException("", "AbortError");
       // A dependency changed a moment ago: the editor holds its text, and the server reads the
@@ -2144,7 +2218,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
         this.#editor?.setPrefix(this.#prefix() ?? {});
       }
       await this.#editorMaking?.catch(() => {});
-      await this.#connect(l);
+      await this.#connect(conn);
       if (this.#mode === "client" && this.#client && this.#editor) await flushClient(this.#client);
       else await this.#syncHeadless();
       if (controller.signal.aborted)
@@ -2165,23 +2239,26 @@ export class PlaygroundModel extends EventTarget implements Playground {
       const selection = this.#editor?.selection();
       const firstLine = doc.firstLine;
       const range = decl.needs ? this.#needsRange(options.range, selection, decl) : undefined;
+      // The kernel admits the produce (D105) and makes a worker's timeout the error `timeout`.
+      const why = this.#why(by);
       const result = extra.action
-        ? await l.engine.action(
+        ? await conn.action(
             {
               output: id,
-              textDocument: { uri: this.#uri },
+              textDocument: { uri: conn.uri },
               item: extra.action.item,
               action: extra.action.id,
               ...(extra.action.args === undefined ? {} : { args: extra.action.args }),
             },
+            why,
             stream,
             controller.signal,
             limits,
           )
-        : await l.engine.produce(
+        : await conn.produce(
             {
               output: id,
-              textDocument: { uri: this.#uri },
+              textDocument: { uri: conn.uri },
               trigger: kind,
               ...(range ? { range } : {}),
               ...(this.#tests
@@ -2191,6 +2268,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
               ...(firstLine > 0 ? { firstLine } : {}),
               ...inputsOf(decl, options),
             },
+            why,
             stream,
             controller.signal,
             limits,
@@ -2211,20 +2289,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
         (error instanceof DOMException && error.name === "AbortError")
       )
         return finish("cancelled");
-      if (
-        error instanceof Timeout ||
-        (error instanceof PlaygroundError && error.code === "timeout")
-      )
-        return finish(
-          "timeout",
-          error instanceof Timeout
-            ? new PlaygroundError("timeout", error.message, {
-                output: id,
-                ...(error.step === undefined ? {} : { step: error.step }),
-                ...(error.ms === undefined ? {} : { ms: error.ms }),
-              })
-            : error,
-        );
+      if (error instanceof PlaygroundError && error.code === "timeout")
+        return finish("timeout", error);
       return finish("failed", error);
     } finally {
       for (const s of external) s.removeEventListener("abort", forward(s));
@@ -2280,14 +2346,14 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   stop(): void {
     this.cancel();
-    const l = this.#language;
-    if (l && (this.#active ?? this.#registry).holders(l.manifest.id) <= 1) l.engine.close();
+    // The engine stops unless another playground holds it.
+    this.#conn?.stop();
   }
 
   async reset(): Promise<void> {
-    const l = this.#language;
+    const l = this.#conn;
     this.cancel();
-    if (l && l.engine.state.kind === "ready") await l.engine.reset().catch(() => {});
+    if (l && l.state.kind === "ready") await l.reset().catch(() => {});
     this.#outs.clear();
     this.#autoTried.clear();
     if (this.#editor) this.#editor.setText(this.#original);
@@ -2587,7 +2653,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
   }
 
   tokens(): Token[] {
-    const l = this.#language;
+    const l = this.#conn?.package;
     if (!l) return [];
     return highlighterOf(l)
       .tokenize(l.grammar, this.code)
@@ -2624,7 +2690,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   examples(): Promise<{ name: string; code: string }[]> {
     this.#examples ??= this.#ready.then(async () => {
-      const l = this.#language as Language;
+      const l = (this.#conn as Connection).package;
       return Promise.all(
         l.manifest.examples.map(async (e) => {
           const url = new URL(e.path, l.base);
@@ -2732,7 +2798,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
       throw asError(e);
     });
     if (this.#disposed || this.#host !== host) return;
-    const l = this.#language as Language;
+    const conn = this.#conn as Connection;
+    const l = conn.package;
     const options = this.#options;
     const code = this.#code;
     const prefix = this.#prefix();
@@ -2766,7 +2833,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       ...(options.start === "focus"
         ? {
             onFocus: () => {
-              if (l.engine.state.kind === "idle") void this.activate().catch(() => {});
+              if (this.#conn?.state.kind === "idle") void this.activate().catch(() => {});
             },
           }
         : {}),
@@ -2794,7 +2861,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       this.#focusQueued = undefined;
     }
     if (this.#client || this.#session) this.#attachServer();
-    else if (l.engine.state.kind === "ready") void this.#connect(l);
+    else if (conn.state.kind === "ready") void this.#connect(conn);
     this.#refresh();
   }
 
@@ -2835,11 +2902,12 @@ export class PlaygroundModel extends EventTarget implements Playground {
     this.#pageListeners?.();
     this.#offEngine?.();
     this.#offDiagnostics?.();
-    this.#release?.();
     this.#editor?.destroy();
     this.#editor = undefined;
     this.#session?.close();
     this.#closeSession();
+    // After the editor and the session closed their document through it.
+    this.#conn?.close();
     this.#publish();
     this.#store.dispose();
   }

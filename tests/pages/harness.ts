@@ -16,6 +16,8 @@ import { addStyleSheet, setDefaultStyles } from "../../packages/core/styles.ts";
 import { openFrame } from "../../packages/kernel/sandbox.ts";
 import type { FrameKind } from "../../packages/frame/policy.ts";
 import { browserStorage } from "../../packages/core/storage.ts";
+import { createPlayground } from "../../packages/core/playground.ts";
+import { configure, open, type Why } from "../../packages/kernel/index.ts";
 import {
   formatIssues,
   type Item,
@@ -202,13 +204,19 @@ const harness = {
     editors.set(id, editor);
     await engine.activate();
     if (mode === "session") {
-      const connection = await LspConnection.start(engine.channel);
+      // The page's own `initialize` on the engine's channel (a model goes through `Connection.lsp`).
+      const connection = await LspConnection.start(async (params, timeoutMs) => {
+        const link = new Client(engine.channel);
+        const result = await link.request("initialize", params, { timeoutMs }).result;
+        link.notify("initialized", {});
+        return { result, link };
+      });
       session = connection.open(uri, id, text);
       sessions.set(id, session);
       editor.setSession(session);
       return true;
     }
-    client = languageClient(engine);
+    client = languageClient(engine.channel);
     editor.setLanguageServer(client.plugin(uri, id));
     await client.initializing;
     languageClients.set(id, client);
@@ -259,6 +267,36 @@ const harness = {
     );
     return { html, stable: first.isEqualNode(again), outside };
   },
+  /**
+   * The kernel's wall (D111): a connection and a model, after a run in a real frame, walked
+   * through every property and getter. Gives each port, frame or window reachable, by path.
+   */
+  async wall(id: string, code: string) {
+    configure({ base: "/" });
+    const why: Why = {
+      by: "reader",
+      document: { provenance: "page", since: 0, code, text: code, builds: "page" },
+    };
+    const conn = await open(id, { uri: (m) => `playground:///wall/main${m.extensions[0] ?? ""}` });
+    await conn.start("run", why);
+    conn.sync(
+      {
+        method: "textDocument/didOpen",
+        params: { textDocument: { uri: conn.uri, languageId: id, version: 1, text: code } },
+      },
+      why,
+    );
+    const produced = await conn.produce(
+      { output: "run", textDocument: { uri: conn.uri }, trigger: "run" },
+      why,
+    );
+    const pg = createPlayground({ language: id, code });
+    const ran = await pg.run("run");
+    const found = [...reachable(conn, "connection"), ...reachable(pg, "model")];
+    conn.close();
+    pg.dispose();
+    return { found, produced: produced.status, ran: ran.outputs["run"]?.status };
+  },
   browserStorage,
   text: (id: string) => editors.get(id)?.text(),
   trace: () => [...trace],
@@ -279,6 +317,59 @@ const harness = {
     return { outcome, ms: Math.round(performance.now() - start) };
   },
 };
+
+/**
+ * Every `MessagePort`, `HTMLIFrameElement` or window reachable from `root` through properties
+ * and getters (closures are out of reach, as for any script). The page's own DOM nodes are
+ * checked, not entered: an editor's host leads to the page's window by design.
+ */
+function reachable(root: unknown, name: string): string[] {
+  const found: string[] = [];
+  const seen = new WeakSet<object>();
+  const visit = (value: unknown, path: string, depth: number): void => {
+    if (value === null || (typeof value !== "object" && typeof value !== "function")) return;
+    if (seen.has(value)) return;
+    seen.add(value);
+    let tag: string;
+    try {
+      tag = Object.prototype.toString.call(value);
+    } catch {
+      found.push(`${path}: a cross-origin object`);
+      return;
+    }
+    if (value instanceof MessagePort || tag === "[object MessagePort]")
+      return void found.push(`${path}: MessagePort`);
+    if (value instanceof HTMLIFrameElement || tag === "[object HTMLIFrameElement]")
+      return void found.push(`${path}: HTMLIFrameElement`);
+    if (value === window || tag === "[object Window]") return void found.push(`${path}: Window`);
+    if (value instanceof Node || depth > 12) return;
+    if (value instanceof Map)
+      for (const [k, v] of value) {
+        visit(k, `${path}.key`, depth + 1);
+        visit(v, `${path}[${String(k)}]`, depth + 1);
+      }
+    if (value instanceof Set) for (const v of value) visit(v, `${path}.item`, depth + 1);
+    const keys = new Set<string | symbol>();
+    for (
+      let o: object | null = value;
+      o && o !== Object.prototype && o !== Function.prototype && o !== EventTarget.prototype;
+      o = Object.getPrototypeOf(o) as object | null
+    )
+      for (const key of Reflect.ownKeys(o)) keys.add(key);
+    for (const key of keys) {
+      if (key === "constructor" || key === "caller" || key === "arguments") continue;
+      let next: unknown;
+      try {
+        next = (value as Record<string | symbol, unknown>)[key];
+      } catch {
+        continue;
+      }
+      visit(next, `${path}.${String(key)}`, depth + 1);
+    }
+  };
+  visit(root, name, 0);
+  return found;
+}
 
 declare global {
   interface Window {

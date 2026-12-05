@@ -6,19 +6,18 @@
       "/echo/cdn/packages/echo.*/manifest.json",
       "/paidia/cdn/element/PlaygroundOutput-*.js",
       "/paidia/cdn/element/catalog-*.js",
-      "/paidia/cdn/element/changes-*.js",
       "/paidia/cdn/element/common-*.js",
       "/paidia/cdn/element/config-*.js",
       "/paidia/cdn/element/define.js",
+      "/paidia/cdn/element/diagnose-*.js",
       "/paidia/cdn/element/editor-*.js",
       "/paidia/cdn/element/graph-*.js",
+      "/paidia/cdn/element/highlight-*.js",
+      "/paidia/cdn/element/outputs-*.js",
       "/paidia/cdn/element/playground-*.js",
-      "/paidia/cdn/element/protocol-*.js",
       "/paidia/cdn/element/rolldown-runtime-*.js",
-      "/paidia/cdn/element/sandbox-*.js",
       "/paidia/cdn/element/semantic-tokens-*.js",
       "/paidia/cdn/element/shells-*.js",
-      "/paidia/cdn/element/snapshot-*.js",
       "/paidia/cdn/embed.js"
     ],
     "active": [
@@ -27,7 +26,6 @@
       "/paidia/cdn/element/lsp-*.js",
       "/paidia/cdn/element/marked.esm-*.js",
       "/paidia/cdn/element/negotiation-*.js",
-      "/paidia/cdn/element/sanitize-*.js",
       "/paidia/cdn/frames/wasm/*.html"
     ]
   }

@@ -12,7 +12,6 @@
       "/assets/react-client.js",
       "/assets/rolldown-runtime-*.js",
       "/assets/semantic-tokens-*.js",
-      "/assets/snapshot-*.js",
       "/paidia/index.json",
       "/paidia/packages/echo.*/echo.tmLanguage.json",
       "/paidia/packages/echo.*/manifest.json",
@@ -22,7 +21,6 @@
       "/assets/lsp-*.js",
       "/assets/marked.esm-*.js",
       "/assets/negotiation-*.js",
-      "/assets/sanitize-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"
@@ -41,7 +39,6 @@
       "/assets/preload-helper-*.js",
       "/assets/rolldown-runtime-*.js",
       "/assets/semantic-tokens-*.js",
-      "/assets/snapshot-*.js",
       "/paidia/index.json",
       "/paidia/packages/echo.*/echo.tmLanguage.json",
       "/paidia/packages/echo.*/manifest.json",
@@ -51,7 +48,6 @@
       "/assets/lsp-*.js",
       "/assets/marked.esm-*.js",
       "/assets/negotiation-*.js",
-      "/assets/sanitize-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"
@@ -68,7 +64,6 @@
       "/assets/playground-*.js",
       "/assets/preload-helper-*.js",
       "/assets/semantic-tokens-*.js",
-      "/assets/snapshot-*.js",
       "/assets/vue-client.js",
       "/paidia/index.json",
       "/paidia/packages/echo.*/echo.tmLanguage.json",
@@ -79,7 +74,6 @@
       "/assets/lsp-*.js",
       "/assets/marked.esm-*.js",
       "/assets/negotiation-*.js",
-      "/assets/sanitize-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"
@@ -96,7 +90,6 @@
       "/assets/playground-*.js",
       "/assets/preload-helper-*.js",
       "/assets/semantic-tokens-*.js",
-      "/assets/snapshot-*.js",
       "/assets/svelte-client.js",
       "/paidia/index.json",
       "/paidia/packages/echo.*/echo.tmLanguage.json",
@@ -107,7 +100,6 @@
       "/assets/lsp-*.js",
       "/assets/marked.esm-*.js",
       "/assets/negotiation-*.js",
-      "/assets/sanitize-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"

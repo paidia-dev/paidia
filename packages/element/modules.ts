@@ -73,7 +73,7 @@ export const MODULES = {
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 63500,
+    budget: 10500,
     reach: "page",
   },
   playground: {
@@ -115,7 +115,7 @@ export const MODULES = {
     reach: "page",
   },
   lsp: {
-    holds: "the library client (`@codemirror/lsp-client`) on an engine's connection",
+    holds: "the library client (`@codemirror/lsp-client`) on the kernel's transport (until D114)",
     by: ["a worker serving `lsp`, with `configure({ lsp })` unset or `client`"],
     loads: "active",
     needs: ["editor"],
@@ -159,7 +159,7 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["launch-remote"],
-    budget: 1600,
+    budget: 2400,
     reach: "kernel",
   },
   dagre: {
@@ -177,7 +177,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["index.js"],
-    budget: 14900,
+    budget: 7300,
     reach: "kernel",
   },
   highlight: {
@@ -186,7 +186,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 65800,
+    budget: 62600,
     reach: "page",
   },
   "items-api": {
@@ -195,7 +195,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["items.js"],
-    budget: 12100,
+    budget: 7500,
     reach: "page",
   },
   "highlight-sheet": {
@@ -213,7 +213,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["loader.js"],
-    budget: 1400,
+    budget: 1500,
     reach: "kernel",
   },
   embed: {

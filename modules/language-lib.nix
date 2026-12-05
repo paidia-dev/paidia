@@ -71,6 +71,9 @@ let
     ../packages/kernel
     ../packages/frame/world.ts
     ../packages/frame/policy.ts
+    # The kernel's browser entry, which the session (core/lsp-session.ts) imports, loads these.
+    ../packages/frame/messages.ts
+    ../packages/frame/render.ts
     ../packages/conformance
     # `paidia theme' (D83): the preset code, not the builder page or the generated CSS.
     ../packages/themes/theme.ts

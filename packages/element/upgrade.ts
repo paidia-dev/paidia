@@ -18,7 +18,7 @@
  *   attributes are made here, from this list, and nothing is copied across;
  * - only a language the page's playgrounds know (the index of the base).
  */
-import { catalog, defaultBase } from "../kernel/catalog.ts";
+import { catalog, defaultBase } from "../kernel/index.ts";
 import { languageClass } from "./early.ts";
 
 export const DEFAULT_SELECTOR = "pre > code[class*='language-']";

@@ -346,8 +346,10 @@ Its exports: `paidia` (the framework-free model, an alias of `/core`); `paidia/s
 `paidia/locales/<language>` (a message catalogue to register); `paidia/headers`; `paidia/serve` (`serveDirectory`, a built
 directory with its headers); `paidia/build` (`assembleSite`, `verifySite`),
 `/precompute` and `/exercises`; `@paidia/worker` (`serve()`, for a language's worker);
-`paidia/testing` (a server and a handle for browser tests, docs/guide.md);
-`paidia/conformance` (the engine, client and router a language's own checks drive);
+`paidia/testing` (a server and a handle for browser tests, docs/guide.md; under Node also an
+engine with a launcher you inject, and a stand-in for the reader's action in tests);
+`paidia/conformance` (the engine, its `Launcher` type, client and router a language's own
+checks drive);
 `paidia/react`, `/react/server`, `/preact`, `/vue`, `/svelte` and `/angular` (wrappers), `/types/solid`, `/types/vue` and
 `/types/svelte` (types of the bare elements), `/html-custom-data.json`, `/web-types.json` and
 `/custom-elements.json` (editor data). It also

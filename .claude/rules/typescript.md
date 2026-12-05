@@ -14,11 +14,11 @@ paths:
   SPDX header of an MIT OR Apache-2.0 file (copy one) and imports nothing from another package
   of the repository (`worker` may import `protocol`): Biome's `noRestrictedImports` fails on
   it (`docs/plan.md` D77).
-- **No framework in `packages/protocol`, `core`, `frame`, `worker`, `conformance`, `build`.**
-  Solid lives only in `packages/solid` and `packages/element`. Another framework's code (React,
-  Preact, Vue, Svelte, Angular) lives only in `packages/adapters/<name>`, and each adapter has a
-  Biome `noRestrictedImports` rule: it may import its framework, `paidia/loader` and
-  the generated types, nothing else (`docs/plan.md` D78).
+- **No framework in `packages/protocol`, `kernel`, `core`, `frame`, `worker`, `conformance`,
+  `build`.** Solid lives only in `packages/solid` and `packages/element`. Another framework's
+  code (React, Preact, Vue, Svelte, Angular) lives only in `packages/adapters/<name>`, and each
+  adapter has a Biome `noRestrictedImports` rule: it may import its framework, `paidia/loader`
+  and the generated types, nothing else (`docs/plan.md` D78).
 - **Solid 2, not 1** (`docs/plan.md` D55). Check an API against
   `node_modules/solid-js/CHEATSHEET.md` before using it: effects take a compute and an apply
   function, writes never happen in a component body or a compute, async is a memo under
@@ -29,6 +29,14 @@ paths:
   Biome plugin (`biome-plugins/`) fails literal JSX text and literal `aria-label`, `title`,
   `placeholder` and `alt`. A new key goes in `Messages` and `english`; `strings-gen.ts --write`
   updates the table in `docs/styling.md` (`docs/plan.md` D81).
+- **The kernel's wall** (`docs/plan.md` D111). Outside `packages/kernel`, import only
+  `kernel/index.ts`; `packages/conformance` and `packages/testing` may also import
+  `kernel/node.ts`, and no browser code may (the element build fails a chunk that holds it).
+  A page reaches an engine only through a `Connection` from `open()`, whose paths admit what
+  they send (`kernel/admit.ts`). Biome's `noRestrictedImports` fails any other kernel import;
+  tests and the fakes `core/lsp-fake.ts` and `core/kernel-fake.ts` are exempt. A new export of
+  `index.ts` changes the list in `kernel/index.test.ts`: never a port, a frame, a launcher, an
+  engine or a writable setting.
 - **One HTML sink** (`docs/plan.md` D111). Markup becomes nodes only through the kernel's
   `toNodes` (`packages/kernel/html.ts`); text goes in with `textContent`. A Biome plugin
   (`biome-plugins/no-html-sink.grit`) fails `innerHTML`, `outerHTML`, `srcdoc`,

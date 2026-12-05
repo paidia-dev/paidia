@@ -45,6 +45,7 @@ A change to one of these updates every place that lists it. `rg` finds the rest.
 | A protocol addition | the table of additions in `docs/protocol.md` and in `docs/plan.md` D78, plus the row for "The protocol" above |
 | A change anyone using the package sees | `changes/<slug>.md` (`changes/README.md`), and `docs/migrating.md` for a rename or removal |
 | Commands, layout, tools | AGENTS.md's tables, README ("Development"), `modules/dev/devshell.nix`'s menu |
+| The kernel's browser entry (`packages/kernel/index.ts`) | its list in `packages/kernel/index.test.ts`, `docs/plan.md` D111, `.claude/rules/typescript.md` (the wall) |
 | A chunk or entry of the elements added, split or moved | its row in `packages/element/modules.ts` (budget: `sizes.ts --budgets`), `docs/modules.md` (regenerate), the golden lists and budgets of the configurations that fetch it (`tests/golden/configurations/`, `UPDATE_GOLDEN=1 configurations --project chromium`) |
 - **Public.** This repository is public. A file or commit message may name the author's other
   projects only if they are public repositories meant for anyone to use (a public library

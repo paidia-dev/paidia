@@ -13,17 +13,12 @@ import { PlaygroundError } from "../protocol/error.ts";
 import { type FrameKind, validateNetwork } from "../frame/policy.ts";
 import type { PageLimits } from "../protocol/remote.ts";
 
-/** Catalogues `configure` was given, until the translation module takes them. */
-const pending: Catalogue[] = [];
-
 /**
- * Hands over the catalogues `configure` collected (the translation module calls
- * this when it first needs them). This module imports no other, so the shells,
- * which read `defaultBase`, do not load the translation code with it.
+ * Catalogues `configure` was given, each frozen, in order (`settings().messages`). The
+ * translation module registers the ones it has not seen; the shells, which read
+ * `defaultBase`, do not load the translation code with this module.
  */
-export function takeConfiguredMessages(): Catalogue[] {
-  return pending.splice(0);
-}
+const catalogues: Readonly<Catalogue>[] = [];
 
 /**
  * Where playgrounds are served when nothing says (D69): beside the element's
@@ -134,7 +129,7 @@ export function configure(given: {
   if (options.frameDocument !== undefined) frameDocument = options.frameDocument;
   if (options.integrity !== undefined) indexIntegrity = options.integrity;
   for (const [$lang, texts] of Object.entries(options.messages ?? {}))
-    pending.push({ ...texts, $lang });
+    catalogues.push(Object.freeze({ ...texts, $lang }));
 }
 
 /** The language-server client a playground uses: the editor's library client, or the model's session (D85). */
@@ -437,6 +432,30 @@ export function chooseRemote(name: string | undefined): RemoteChoice {
   const found = remotes.get(name ?? "default");
   if (found) return { kind: "use", remote: found };
   return name === undefined ? { kind: "none" } : { kind: "unknown", name };
+}
+
+/** What the page set (D105, D111): a frozen snapshot, never the live values. */
+export interface Settings {
+  /** The default base of its playgrounds. */
+  readonly base: string;
+  readonly sandbox: Readonly<Sandbox>;
+  /** The language-server client new playgrounds use (D85). */
+  readonly lsp: LspMode;
+  /** The names of the site's remotes (D93); what they point at stays in the kernel. */
+  readonly remotes: readonly string[];
+  /** The message catalogues `configure({ messages })` gave, in order (D81). */
+  readonly messages: readonly Readonly<Catalogue>[];
+}
+
+/** What the page set, as a frozen snapshot: a later `configure` changes the next one, not this. */
+export function settings(): Settings {
+  return Object.freeze({
+    base: defaultBase(),
+    sandbox,
+    lsp: lspMode,
+    remotes: Object.freeze([...remotes.keys()]),
+    messages: Object.freeze([...catalogues]),
+  });
 }
 
 /** The page's sandbox settings (D105): a frozen snapshot. */

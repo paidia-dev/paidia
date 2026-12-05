@@ -21,6 +21,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { build } from "vite";
+import { noNodeEntry } from "./no-node-entry.ts";
 import { type Asset, type ChunkTable, sri } from "./chunks.ts";
 
 /** The files of `dir` with `extension`, as table entries (paths relative to `cdn/element/`). */
@@ -72,6 +73,7 @@ export async function buildEmbed(pkg: string, frames: string): Promise<ChunkTabl
   const result = await build({
     configFile: false,
     logLevel: "warn",
+    plugins: [noNodeEntry],
     resolve: { preserveSymlinks: true },
     define: { __PG_TABLE__: JSON.stringify(table) },
     build: {

@@ -61,8 +61,8 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
   const status = () => snapshot().status;
   const stale = () => pg().state.stale.includes(props.output);
   const live = createMemo(() => pg().isLive(props.output));
-  // A memo: the tracked playground notifies at every change, and the same registry read again must not redraw the items.
-  const registry = createMemo(() => pg().registry);
+  // A memo: the tracked playground notifies at every change, and the same catalogue read again must not redraw the items.
+  const catalog = createMemo(() => pg().catalog);
   const language = useLanguage(pg);
   const linker = createMemo(() => linkerFor(pg(), () => snapshot().firstLine));
 
@@ -95,7 +95,7 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
     inherit: true,
     lang: () => props.lang,
     overrides: () => props.messages,
-    source: () => pg().registry,
+    source: () => pg().catalog,
   });
   const message = () => failureText(snapshot(), t);
   let root!: HTMLDivElement;
@@ -189,7 +189,7 @@ export function PlaygroundOutput(props: PlaygroundOutputProps) {
           return (
             <ItemView
               item={item}
-              registry={registry()}
+              catalog={catalog()}
               language={language()}
               linker={linker()}
               {...(!live() || !item.id ? {} : { onAction: act })}

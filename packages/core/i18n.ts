@@ -20,7 +20,7 @@ import {
   type Messages,
 } from "../protocol/messages.ts";
 
-import { takeConfiguredMessages } from "../kernel/config.ts";
+import { settings } from "../kernel/index.ts";
 
 export type { Catalogue, MessageKey, MessageOverrides, Messages };
 
@@ -53,11 +53,18 @@ interface State {
 
 const KEY = Symbol.for("paidia.messages");
 
+/** The catalogues of `configure({ messages })` already registered. */
+const seen = new WeakSet<object>();
+
 function state(): State {
   const g = globalThis as unknown as Record<symbol, State | undefined>;
   g[KEY] ??= { catalogues: new Map(), listeners: new Set() };
   const s = g[KEY];
-  for (const catalogue of takeConfiguredMessages()) register(s, catalogue);
+  for (const catalogue of settings().messages) {
+    if (seen.has(catalogue)) continue;
+    seen.add(catalogue);
+    register(s, catalogue as Catalogue);
+  }
   return s;
 }
 

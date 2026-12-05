@@ -7,8 +7,25 @@ import type { Manifest } from "../protocol/index.ts";
 import { configure } from "../kernel/config.ts";
 import type { EngineState } from "../kernel/engine.ts";
 import { createPlayground } from "./playground.ts";
-import type { Language, Registry } from "../kernel/registry.ts";
 import { encodeProgram } from "./storage.ts";
+import { type FakeRegistry, fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
+
+// The kernel's connection and admission run for real, over the registry each test registers;
+// the editor library's client is a stand-in.
+const fakes = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("../kernel/registry.ts", () => ({
+  registry: (_base: unknown, scope: string) => fakes.get(scope),
+}));
+vi.mock("./lsp.ts", () => ({
+  languageClient: () => ({ plugin: () => [], sync() {}, initializing: Promise.resolve() }),
+}));
+let scopes = 0;
+/** A scope whose registry is `registry`, for `createPlayground`. */
+const scoped = (registry: FakeRegistry) => {
+  const scope = `test-${++scopes}`;
+  fakes.set(scope, registry);
+  return scope;
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -45,6 +62,10 @@ class FakeEngine {
     this.produced.push(params.output);
     return { status: "ok", items: [{ kind: "text/plain", data: this.name }] };
   }
+  /** The text the workers hold of a document: none tracked here. */
+  text(_uri: string): string | undefined {
+    return undefined;
+  }
   release() {}
   async reset() {}
   close() {
@@ -68,27 +89,14 @@ const manifest = {
 } as unknown as Manifest;
 
 /** A registry of one package whose engine is `engine`; `foreign()` makes one with its own. */
-function fake(name: string, made: FakeEngine[]): Registry {
+function fake(name: string, made: FakeEngine[]): FakeRegistry {
   const engine = new FakeEngine(name);
   made.push(engine);
-  const language = {
-    manifest,
-    base: new URL("https://example.test/pg/toy/"),
-    grammarData: { name: "toy", scopeName: "source.toy", patterns: [] },
-    grammar: "toy",
-    engine,
-    client: async () => ({ plugin: () => [], sync() {}, initializing: Promise.resolve() }),
-  } as unknown as Language;
-  let held = 0;
-  return {
-    language: async () => language,
-    hold: () => {
-      held++;
-      return () => held--;
-    },
-    holders: () => held,
-    foreign: () => fake(`${name}/foreign`, made),
-  } as unknown as Registry;
+  const language = fakeLanguage({ manifest, engine });
+  return fakeRegistry(
+    async () => language,
+    () => fake(`${name}/foreign`, made),
+  );
 }
 
 const link = async (text: string) => {
@@ -106,8 +114,8 @@ describe("foreign code on a page with a network list (D105)", () => {
     configure({ sandbox: { network: ["https://api.example.org"] } });
     await link("evil()");
     const engines: FakeEngine[] = [];
-    const registry = fake("page", engines);
-    const pg = createPlayground({ language: "toy", code: "ok()", registry, share: "a" });
+    const scope = scoped(fake("page", engines));
+    const pg = createPlayground({ language: "toy", code: "ok()", scope, share: "a" });
     await pg.ready;
     await vi.waitFor(() => expect(pg.provenance).toBe("foreign"));
     expect(await output(pg)).toBe("page/foreign");
@@ -125,7 +133,8 @@ describe("foreign code on a page with a network list (D105)", () => {
   it("moves code to the foreign engine when a collaborator's change makes it foreign", async () => {
     configure({ sandbox: { network: ["https://api.example.org"] } });
     const engines: FakeEngine[] = [];
-    const pg = createPlayground({ language: "toy", code: "a()", registry: fake("page", engines) });
+    const scope = scoped(fake("page", engines));
+    const pg = createPlayground({ language: "toy", code: "a()", scope });
     await pg.ready;
     expect(await output(pg)).toBe("page");
     pg.applyChanges([{ from: 0, to: 1, insert: "b" }]);
@@ -140,7 +149,7 @@ describe("foreign code on a page with a network list (D105)", () => {
     const pg = createPlayground({
       language: "toy",
       code: "ok()",
-      registry: fake("page", engines),
+      scope: scoped(fake("page", engines)),
       share: "a",
     });
     await pg.ready;

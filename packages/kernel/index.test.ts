@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import * as kernel from "./index.ts";
+
+/**
+ * The browser entry's export list (D111). A change here is a change of the wall: no port,
+ * frame, launcher, engine, registry or writable setting may join it.
+ */
+const KERNEL_EXPORTS = [
+  "HOST_FEATURES_NAMED",
+  "PlaygroundError",
+  "QUERIES",
+  "QUERY_NOTIFICATIONS",
+  "RpcError",
+  "catalog",
+  "configure",
+  "defaultBase",
+  "diagnoseSandbox",
+  "drawInFrame",
+  "htmlOf",
+  "open",
+  "settings",
+  "toNodes",
+  "withLocale",
+];
+
+describe("the kernel's browser entry (D111)", () => {
+  it("exports exactly its list", () => {
+    expect(Object.keys(kernel).sort()).toEqual(KERNEL_EXPORTS);
+  });
+
+  it("hands out the settings as a frozen snapshot, never the live values", () => {
+    const s = kernel.settings();
+    expect(Object.isFrozen(s)).toBe(true);
+    expect(Object.isFrozen(s.sandbox)).toBe(true);
+    expect(Object.isFrozen(s.sandbox.network)).toBe(true);
+    expect(Object.isFrozen(s.remotes)).toBe(true);
+    expect(Object.isFrozen(s.messages)).toBe(true);
+    kernel.configure({ messages: { de: { run: "Los" } } });
+    // The snapshot taken before does not change; the next one has the catalogue, frozen.
+    expect(s.messages).toHaveLength(0);
+    const next = kernel.settings().messages;
+    expect(next.at(-1)).toMatchObject({ $lang: "de", run: "Los" });
+    expect(Object.isFrozen(next.at(-1))).toBe(true);
+  });
+
+  it("lets a query through request() only from its closed list", () => {
+    expect(kernel.QUERIES).not.toContain("playground/produce");
+    expect(kernel.QUERIES).not.toContain("initialize");
+    expect(kernel.QUERIES.some((m) => m.startsWith("textDocument/did"))).toBe(false);
+    expect(kernel.QUERY_NOTIFICATIONS).toEqual(["$/cancelRequest"]);
+  });
+});

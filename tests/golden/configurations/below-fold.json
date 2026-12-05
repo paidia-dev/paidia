@@ -11,16 +11,15 @@
     "near": [
       "/element/PlaygroundOutput-*.js",
       "/element/catalog-*.js",
-      "/element/changes-*.js",
       "/element/common-*.js",
+      "/element/diagnose-*.js",
       "/element/editor-*.js",
       "/element/graph-*.js",
+      "/element/highlight-*.js",
+      "/element/outputs-*.js",
       "/element/playground-*.js",
-      "/element/protocol-*.js",
       "/element/rolldown-runtime-*.js",
-      "/element/sandbox-*.js",
       "/element/semantic-tokens-*.js",
-      "/element/snapshot-*.js",
       "/index.json",
       "/packages/echo.*/echo.tmLanguage.json",
       "/packages/echo.*/manifest.json"
@@ -31,7 +30,6 @@
       "/element/lsp-*.js",
       "/element/marked.esm-*.js",
       "/element/negotiation-*.js",
-      "/element/sanitize-*.js",
       "/frame/wasm/*.html"
     ]
   }

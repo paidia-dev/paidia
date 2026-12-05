@@ -113,12 +113,87 @@
       }
     },
     {
-      "includes": ["packages/core/**", "!**/*.test.ts", "!**/*.test.tsx"],
+      "includes": [
+        "packages/**",
+        "!packages/kernel/**",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!packages/core/lsp-fake.ts",
+        "!packages/core/kernel-fake.ts"
+      ],
       "linter": {
         "rules": {
           "style": {
             "noRestrictedImports": {
-              "level": "warn",
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../kernel/**",
+                      "!../kernel/index.ts",
+                      "../../kernel/**",
+                      "!../../kernel/index.ts",
+                      "../../../kernel/**",
+                      "!../../../kernel/index.ts"
+                    ],
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/conformance/**",
+        "packages/testing/**",
+        "!**/*.test.ts",
+        "!**/*.test.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../kernel/**",
+                      "!../kernel/index.ts",
+                      "!../kernel/node.ts",
+                      "../../kernel/**",
+                      "!../../kernel/index.ts",
+                      "!../../kernel/node.ts",
+                      "../../../kernel/**",
+                      "!../../../kernel/index.ts",
+                      "!../../../kernel/node.ts"
+                    ],
+                    "message": "The kernel's wall (docs/plan.md D111): the conformance kit and paidia/testing import kernel/index.ts and kernel/node.ts, nothing else of packages/kernel."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/core/**",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!packages/core/lsp-fake.ts",
+        "!packages/core/kernel-fake.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
               "options": {
                 "patterns": [
                   {
@@ -153,6 +228,17 @@
                       "@solidjs/**"
                     ],
                     "message": "Layers (docs/plan.md D108): the kernel, the model, its features and the editor import no view, element or wrapper."
+                  },
+                  {
+                    "group": [
+                      "../kernel/**",
+                      "!../kernel/index.ts",
+                      "../../kernel/**",
+                      "!../../kernel/index.ts",
+                      "../../../kernel/**",
+                      "!../../../kernel/index.ts"
+                    ],
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
                   }
                 ]
               }
@@ -167,7 +253,7 @@
         "rules": {
           "style": {
             "noRestrictedImports": {
-              "level": "warn",
+              "level": "error",
               "options": {
                 "patterns": [
                   {
@@ -196,6 +282,17 @@
                       "../../../adapters/**"
                     ],
                     "message": "Layers (docs/plan.md D108): the view imports no element or wrapper."
+                  },
+                  {
+                    "group": [
+                      "../kernel/**",
+                      "!../kernel/index.ts",
+                      "../../kernel/**",
+                      "!../../kernel/index.ts",
+                      "../../../kernel/**",
+                      "!../../../kernel/index.ts"
+                    ],
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
                   }
                 ]
               }
@@ -210,7 +307,7 @@
         "rules": {
           "style": {
             "noRestrictedImports": {
-              "level": "warn",
+              "level": "error",
               "options": {
                 "patterns": [
                   {
@@ -232,6 +329,17 @@
                   {
                     "group": ["../adapters/**", "../../adapters/**", "../../../adapters/**"],
                     "message": "Layers (docs/plan.md D108): an element imports no wrapper; a wrapper imports the element by package name (D87)."
+                  },
+                  {
+                    "group": [
+                      "../kernel/**",
+                      "!../kernel/index.ts",
+                      "../../kernel/**",
+                      "!../../kernel/index.ts",
+                      "../../../kernel/**",
+                      "!../../../kernel/index.ts"
+                    ],
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
                   }
                 ]
               }
@@ -241,31 +349,12 @@
       }
     },
     {
-      "includes": [
-        "packages/kernel/config.ts",
-        "packages/kernel/sandbox.ts",
-        "packages/kernel/frames.ts",
-        "packages/kernel/engine.ts",
-        "packages/kernel/render-host.ts",
-        "packages/kernel/rpc.ts",
-        "packages/kernel/router.ts",
-        "packages/kernel/channel.ts",
-        "packages/kernel/hash.ts",
-        "packages/kernel/launch-remote.ts",
-        "packages/kernel/negotiation.ts",
-        "packages/kernel/probes.ts",
-        "packages/kernel/html.ts",
-        "packages/kernel/index.ts",
-        "packages/kernel/catalog.ts",
-        "packages/kernel/grammar.ts",
-        "!**/*.test.ts",
-        "!**/*.test.tsx"
-      ],
+      "includes": ["packages/kernel/**", "!**/*.test.ts", "!**/*.test.tsx"],
       "linter": {
         "rules": {
           "style": {
             "noRestrictedImports": {
-              "level": "warn",
+              "level": "error",
               "options": {
                 "patterns": [
                   {
@@ -286,23 +375,6 @@
                   },
                   {
                     "group": [
-                      "./**",
-                      "!./config.ts",
-                      "!./sandbox.ts",
-                      "!./frames.ts",
-                      "!./engine.ts",
-                      "!./render-host.ts",
-                      "!./rpc.ts",
-                      "!./router.ts",
-                      "!./channel.ts",
-                      "!./hash.ts",
-                      "!./launch-remote.ts",
-                      "!./negotiation.ts",
-                      "!./probes.ts",
-                      "!./html.ts",
-                      "!./catalog.ts",
-                      "!./grammar.ts",
-                      "!./registry.ts",
                       "../**",
                       "!../core/encoding.ts",
                       "!../core/items.ts",
@@ -318,7 +390,7 @@
                       "solid-js/**",
                       "@solidjs/**"
                     ],
-                    "message": "Layers (docs/plan.md D108): the kernel's files import the protocol, the frame's policies and each other, never the model, a feature, the editor, the highlighter or the view. registry.ts (the library client, until D114) joins when it no longer does."
+                    "message": "Layers (docs/plan.md D108, D111): the kernel's files import the protocol, the frame's policies and each other, never the model, a feature, the editor, the highlighter or the view."
                   }
                 ]
               }

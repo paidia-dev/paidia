@@ -4,7 +4,8 @@
  * The frame gets the renderer module and the item's data, and may tell the
  * page only its height, an item's action, and the document ranges it links
  * to (D53); all are checked, and links are rate-limited. The page tells it
- * what is linked and marked now.
+ * what is linked and marked now. `drawInFrame` is what a page calls (D111): it finds the
+ * frame's document itself and takes the built-in renderer by name.
  */
 import { type FrameTexts, listening } from "../frame/messages.ts";
 import { expectedPolicy, policyMatches } from "../frame/policy.ts";
@@ -23,6 +24,7 @@ import {
   unknown,
 } from "../protocol/schema.ts";
 import { tokenAt } from "../core/svg.ts";
+import type { CatalogView } from "./catalog.ts";
 import { setFrameDocument } from "./html.ts";
 
 const height = object(
@@ -46,7 +48,7 @@ const link = object(
 const LINKS_PER_SECOND = 30;
 
 /** The design tokens a renderer gets: the page's `--pg-*` custom properties, resolved. */
-export const TOKENS = [
+const TOKENS = [
   "--pg-bg",
   "--pg-fg",
   "--pg-muted",
@@ -61,7 +63,7 @@ export const TOKENS = [
   "--pg-radius",
 ] as const;
 
-export function tokensOf(element: Element): Record<string, string> {
+function tokensOf(element: Element): Record<string, string> {
   const out: Record<string, string> = {};
   for (const name of TOKENS) {
     const value = tokenAt(element, name.replace("--pg-", ""));
@@ -71,13 +73,58 @@ export function tokensOf(element: Element): Record<string, string> {
 }
 
 /** The built-in renderer of `text/html`, as a module. */
-export const htmlRenderer = (): Blob => new Blob([HTML_RENDERER], { type: "text/javascript" });
+const htmlRenderer = (): Blob => new Blob([HTML_RENDERER], { type: "text/javascript" });
+
+/** A drawn item: tell its frame what is linked and marked now, or remove it. */
+export interface Drawing {
+  close(): void;
+  links(links: Links): void;
+}
 
 /**
- * Draws one item in a renderer frame appended to `container`; returns a
- * function that removes it.
+ * Draws one item in a renderer frame appended to `container`, once the catalogue gives the
+ * frame's document (served, or inline, D88). `module` is a package's renderer, or
+ * `"built-in"`: the renderer of `text/html`.
  */
-export function renderInFrame(options: {
+export function drawInFrame(options: {
+  container: HTMLElement;
+  catalog: Pick<CatalogView, "rendererFrameSource">;
+  module: Blob | "built-in";
+  data: unknown;
+  onAction?: (id: string, args?: unknown) => void;
+  /** The frame links document ranges (null: none), as a hovered part of an output does (D53). */
+  onLink?: (ranges: Range[] | null, scroll: boolean) => void;
+  title?: string;
+  /** What the frame says itself (D103), in the language of the view that shows it. */
+  texts?: FrameTexts;
+}): Drawing {
+  const { catalog, module, ...rest } = options;
+  let drawn: Drawing | undefined;
+  let closed = false;
+  let latest: Links = { linked: [], marked: [] };
+  void catalog.rendererFrameSource().then((frame) => {
+    if (closed) return;
+    drawn = renderInFrame({
+      ...rest,
+      frame,
+      module: module === "built-in" ? htmlRenderer() : module,
+    });
+    drawn.links(latest);
+  });
+  return {
+    close: () => {
+      closed = true;
+      drawn?.close();
+    },
+    links: (links) => {
+      latest = { linked: [...links.linked], marked: [...links.marked] };
+      drawn?.links(latest);
+    },
+  };
+}
+
+/** Draws one item in a renderer frame appended to `container`, on the frame document given. */
+function renderInFrame(options: {
   container: HTMLElement;
   /** The renderer frame's document: served at a URL, or inline text (docs/plan.md D88). */
   frame: { url: string } | { srcdoc: string };
@@ -89,7 +136,7 @@ export function renderInFrame(options: {
   title?: string;
   /** What the frame says itself (D103), in the language of the view that shows it. */
   texts?: FrameTexts;
-}): { close(): void; links(links: Links): void } {
+}): Drawing {
   const iframe = document.createElement("iframe");
   iframe.setAttribute("sandbox", "allow-scripts");
   iframe.setAttribute("title", options.title ?? "Output");

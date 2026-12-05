@@ -89,7 +89,9 @@ const exports = {
   "./precompute": "./build/precompute.js",
   "./exercises": "./conformance/exercises.js",
   "./conformance": "./conformance/index.js",
-  "./testing": "./testing/index.js",
+  // The kernel's Node entry (an engine with an injected launcher, the reader token) only under
+  // Node (D111): a browser build of `paidia/testing` never resolves it.
+  "./testing": { node: "./testing/node.js", default: "./testing/index.js" },
   "./custom-elements.json": "./element/custom-elements.json",
   "./html-custom-data.json": "./element/html-custom-data.json",
   "./web-types.json": "./element/web-types.json",
@@ -244,7 +246,8 @@ The framework of in-browser code playgrounds, for a site's own build. Exports:
 \`/element/define\`, \`/loader\` (\`defineFrom()\`: the elements from a CDN, every file checked by hash), \`/embed\` (the one script for a page with no build), \`/static.css\` (the static view's sheet), \`/highlight\`, \`/items\`, \`/astro\` (the Astro integration) and \`/astro/Playground.astro\`, \`/static\` (a playground as HTML, no DOM), \`/remark\`, \`/rehype\`, \`/markdown-it\` and \`/vite\` (the Markdown plugins and the Vite plugin), \`/headers\` (headers as data), \`/serve\` (a built
 directory's server), \`/build\` (the build and the site verifier), \`/precompute\` (outputs
 computed at build time), \`/exercises\`, \`/conformance\` (what a language's own checks use to
-drive its workers under Node.js), \`/testing\`, \`/react\`, \`/react/server\`, \`/preact\`, \`/vue\`, \`/svelte\` (components as
+drive its workers under Node.js, with the \`Launcher\` type), \`/testing\` (under Node also an engine with
+an injected launcher and a reader token for tests), \`/react\`, \`/react/server\`, \`/preact\`, \`/vue\`, \`/svelte\` (components as
 source) and \`/angular\` (signals over the model: the elements need no wrapper there) (wrappers; the
 framework is an optional peer), \`/types/solid\`, \`/types/vue\` and \`/types/svelte\` (types of the bare
 elements), and \`/custom-elements.json\`, \`/html-custom-data.json\` and \`/web-types.json\` (editor data).

@@ -4,7 +4,8 @@
  * the page in a browser.
  */
 import { Worker } from "node:worker_threads";
-import { Listeners, type Channel } from "../kernel/channel.ts";
+// A type only: the hosted world (packages.remote-world) loads none of the kernel.
+import type { Channel } from "../kernel/node.ts";
 import type { Variant } from "../protocol/index.ts";
 
 export interface NodeWorker {
@@ -40,7 +41,17 @@ export function startNodeWorker(dir: string, variant: Variant): NodeWorker {
     // A stack like a browser worker's, not Node's larger default.
     resourceLimits: { stackSizeMb: 4 },
   });
-  const listeners = new Listeners();
+  const handlers = new Set<(message: string) => void>();
+  // Every handler gets the message; one that throws is reported, and the others still get it.
+  const emit = (message: string) => {
+    for (const handler of [...handlers]) {
+      try {
+        handler(message);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  };
   const refused: string[] = [];
   const state = { dropped: 0 };
   let ended: () => void = () => {};
@@ -51,7 +62,7 @@ export function startNodeWorker(dir: string, variant: Variant): NodeWorker {
     worker.on("message", (data: { type: string; message?: unknown; what?: string }) => {
       switch (data.type) {
         case "message":
-          if (typeof data.message === "string") listeners.emit(data.message);
+          if (typeof data.message === "string") emit(data.message);
           else state.dropped++;
           break;
         case "refused":
@@ -78,8 +89,8 @@ export function startNodeWorker(dir: string, variant: Variant): NodeWorker {
   return {
     channel: {
       send: (message) => worker.postMessage(message),
-      subscribe: listeners.add,
-      unsubscribe: listeners.delete,
+      subscribe: (handler) => handlers.add(handler),
+      unsubscribe: (handler) => handlers.delete(handler),
     },
     ready,
     exited,

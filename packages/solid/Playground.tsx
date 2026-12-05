@@ -195,7 +195,7 @@ export function Playground(props: PlaygroundProps) {
   const { t, watch, attrs } = createMessages({
     lang: () => props.lang,
     overrides: () => props.messages,
-    source: () => pg.registry,
+    source: () => pg.catalog,
   });
   /** What a screen reader hears of the playground's state: loading, running, how a run ended (D61). */
   const said = () => {

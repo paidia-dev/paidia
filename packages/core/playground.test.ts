@@ -4,9 +4,25 @@ import { PlaygroundError } from "../protocol/index.ts";
 import { Cells } from "./cells.ts";
 import type { EngineState } from "../kernel/engine.ts";
 import { createPlayground, type Playground, type PlaygroundOptions } from "./playground.ts";
-import type { Language, Registry } from "../kernel/registry.ts";
 import { Timeout } from "../kernel/rpc.ts";
 import type { Program, Storage } from "./storage.ts";
+import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
+
+// The kernel's connection and admission run for real, over each rig's registry (by scope), and
+// the editor library's client is a stand-in that records its options.
+const fakes = vi.hoisted(() => ({
+  registries: new Map<string, unknown>(),
+  clients: [] as unknown[],
+}));
+vi.mock("../kernel/registry.ts", () => ({
+  registry: (_base: unknown, scope: string) => fakes.registries.get(scope),
+}));
+vi.mock("./lsp.ts", () => ({
+  languageClient: (_transport: unknown, options: unknown) => {
+    fakes.clients.push(options);
+    return { plugin: () => [], sync() {}, initializing: Promise.resolve() };
+  },
+}));
 
 afterEach(() => vi.useRealTimers());
 
@@ -76,6 +92,10 @@ class FakeEngine {
     this.actions.push(params);
     return { status: "ok", items: [{ kind: "text/plain", data: "acted" }] };
   }
+  /** The text the workers hold of a document: none tracked here. */
+  text(_uri: string): string | undefined {
+    return undefined;
+  }
   release() {}
   async reset() {}
   close() {
@@ -110,49 +130,48 @@ function manifest(extra: Partial<Manifest> = {}): Manifest {
 interface Rig {
   pg: Playground;
   engine: FakeEngine;
-  /** The options each `client()` call got. */
-  clients: unknown[];
+  /** The options each library client made since the rig got. */
+  readonly clients: unknown[];
   /** How many times the playground told the language the reader agreed to a remote (D93). */
   allowed(): number;
 }
 
+let rigs = 0;
+
 function rig(options: Partial<PlaygroundOptions> = {}, m: Manifest = manifest()): Rig {
   const engine = new FakeEngine();
-  const clients: unknown[] = [];
+  const from = fakes.clients.length;
   let allowed = 0;
-  const language = {
+  const language = fakeLanguage({
     manifest: m,
-    base: new URL("https://example.test/pg/toy/"),
+    engine,
     grammarData: {
       name: "toy",
       scopeName: "source.toy",
       patterns: [{ match: "\\blet\\b", name: "keyword.control.toy" }],
     },
-    grammar: "toy",
-    engine,
     allowRemote: () => {
       allowed++;
     },
-    client: async (options?: unknown) => {
-      clients.push(options);
-      return { plugin: () => [], sync() {}, initializing: Promise.resolve() };
-    },
-  } as unknown as Language;
-  let held = 0;
-  const registry = {
-    language: async (name: string) => {
+  });
+  const scope = `rig-${++rigs}`;
+  fakes.registries.set(
+    scope,
+    fakeRegistry(async (name) => {
       if (name !== "toy" && name !== "t")
         throw new PlaygroundError("package-not-found", `no playground package for "${name}"`);
       return language;
+    }),
+  );
+  const pg = createPlayground({ language: "toy", code: "let x = 1", scope, ...options });
+  return {
+    pg,
+    engine,
+    get clients() {
+      return fakes.clients.slice(from);
     },
-    hold: () => {
-      held++;
-      return () => held--;
-    },
-    holders: () => held,
-  } as unknown as Registry;
-  const pg = createPlayground({ language: "toy", code: "let x = 1", registry, ...options });
-  return { pg, engine, clients, allowed: () => allowed };
+    allowed: () => allowed,
+  };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -285,10 +304,11 @@ describe("the model: running", () => {
   });
 
   it("gives the starting client the page's locale, and the worker's features (D81, D84)", async () => {
-    const { pg, engine, clients } = rig({ locale: "de" });
+    const german = rig({ locale: "de" });
+    const { pg, engine } = german;
     expect(pg.workerFeatures).toEqual([]);
     await pg.run("run");
-    expect(clients).toEqual([{ locale: "de" }]);
+    expect(german.clients).toEqual([{ locale: "de" }]);
     engine.negotiated = { host: [], worker: ["steps"] };
     expect(pg.workerFeatures).toEqual(["steps"]);
     const none = rig();
