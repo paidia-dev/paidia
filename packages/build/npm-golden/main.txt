@@ -33,6 +33,7 @@ build/copy-site.js
 build/engines.js
 build/index.js
 build/precompute.js
+build/remote-control.js
 build/site.js
 build/verify.js
 cdn/element/PlaygroundOutput-HASH.js
@@ -110,6 +111,7 @@ core/i18n.js
 core/index.js
 core/inlay-hints.js
 core/items.js
+core/launch-remote.js
 core/locales-gen.js
 core/lsp-session.js
 core/lsp.js
