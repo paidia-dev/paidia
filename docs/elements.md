@@ -50,7 +50,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `keymap` : `string` | `vim` for Vim's key bindings; otherwise the default. |
 | `start` : `string` | `edit` or `focus` starts the language server on the reader's first edit or focus, not only on Run. |
 | `label` : `string` | The accessible name of the editor. |
-| `depends-on` : `string` | The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, a line above it links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92). |
+| `depends-on` : `string` | The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92). |
 | `disable` : `string` | Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`. |
 | `share` : `string` | A name under which `#<name>=…` in the address pre-fills this playground. |
 | `storage` : `string` | Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. |
@@ -189,7 +189,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `editor-line-numbers` | The line numbers' column. |
 | `editor-tooltip` | A tooltip: hover, diagnostics, completion. |
 | `prelude-toggle` | The button that folds the prelude and the code of the cells this one builds on. |
-| `uses` | The line that links to the cells this one builds on (`depends-on`). |
+| `uses` | The toolbar's "Uses" label that links to the cells this one builds on (`depends-on`). |
 | `uses-link` | One of those links. |
 | `tabs` | The row of tabs. |
 | `tab` | One tab. |

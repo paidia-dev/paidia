@@ -14,6 +14,7 @@ import { Keymap } from "./Keymap.tsx";
 import { Reset } from "./Reset.tsx";
 import { Run } from "./Run.tsx";
 import { Stop } from "./Stop.tsx";
+import { Uses } from "../Uses.tsx";
 
 export type { ExampleEntry, ToolbarContext, ToolbarItem } from "./context.ts";
 
@@ -26,7 +27,11 @@ const ITEMS: Record<ToolbarItem, (props: ToolbarItemProps) => JSX.Element> = {
   keymap: Keymap,
 };
 
-export function Toolbar(props: { ctx: ToolbarContext; items: readonly ToolbarItem[] }) {
+export function Toolbar(props: {
+  ctx: ToolbarContext;
+  items: readonly ToolbarItem[];
+  onUse?: ((id: string) => void) | undefined;
+}) {
   const t = useMessages();
   const pg = () => props.ctx.pg;
   /** Why the engine runs without its preferred build, if it does. */
@@ -42,6 +47,9 @@ export function Toolbar(props: { ctx: ToolbarContext; items: readonly ToolbarIte
     <div class="pg-toolbar" part="toolbar">
       <span class="pg-language" part="language">
         {pg().language?.name ?? props.ctx.language()}
+        <Show when={pg().snapshot.uses.length > 0}>
+          <Uses uses={pg().snapshot.uses} onUse={props.onUse} />
+        </Show>
       </span>
       <Indicator
         activity={props.ctx.activity}

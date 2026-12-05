@@ -22,7 +22,7 @@ test("a cell runs after its dependencies' documents, each once, and shows them f
   await expect(toggle).toHaveText("▸ Prelude (4 lines)");
   await expect(content.locator(".cm-line")).toHaveCount(1);
   expect(await codeOf(third)).toBe('echo "third"');
-  // The line above the editor links to what it builds on.
+  // The toolbar links to what it builds on.
   await expect(third.locator(".pg-uses")).toHaveText("Uses: Second cell, First cell");
 
   await third.locator(".pg-run").click();
@@ -109,4 +109,84 @@ test("outputs computed at build time follow the cells it builds on", async ({ pa
   await expect(built.locator(".pg-output")).toContainText(
     'echo "setup of first"\necho "first"\necho "second"\necho "built"',
   );
+});
+
+/** Where an element's box is, relative to its playground's own box. */
+const boxIn = async (host: import("@playwright/test").Locator, selector: string) =>
+  host.evaluate((e, sel) => {
+    const outer = e.getBoundingClientRect();
+    const box = (e.shadowRoot ?? e).querySelector(sel)?.getBoundingClientRect();
+    return box && { x: box.x - outer.x, y: box.y - outer.y, w: box.width, h: box.height };
+  }, selector);
+
+test("the line of what a cell builds on and its error never move the code", async ({ page }) => {
+  await page.goto(`${FULL}/cells.html`);
+  const third = page.locator("#third");
+  await expect(third.locator(".cm-content")).toBeVisible();
+  // "Uses" is in the toolbar's own line: the editor starts right under a toolbar as high as
+  // one without it (the lost cell's, whose cell is not found, lists none).
+  await expect(third.locator(".pg-uses")).toBeVisible();
+  const lone = page.locator("#lost");
+  await expect(lone.locator(".pg-uses")).toHaveCount(0);
+  const toolbar = await boxIn(third, ".pg-toolbar");
+  expect(toolbar?.h).toBe((await boxIn(lone, ".pg-toolbar"))?.h);
+  expect((await boxIn(third, ".pg-editor"))?.y).toBe((toolbar?.y ?? 0) + (toolbar?.h ?? 0));
+
+  // A chain error shows below the code, where the output goes; the code stays.
+  const lost = page.locator("#lost");
+  await expect(lost.locator("p[role=alert]")).toBeVisible();
+  const editor = await boxIn(lost, ".pg-editor");
+  const alert = await boxIn(lost, "p[role=alert]");
+  expect((alert?.y ?? 0) >= (editor?.y ?? 0) + (editor?.h ?? 0)).toBe(true);
+  await page.evaluate(() => {
+    const cell = document.createElement("paidia-playground");
+    cell.id = "nowhere";
+    cell.setAttribute("language", "echo");
+    cell.setAttribute("base", "/");
+    cell.textContent = 'echo "now here"';
+    document.querySelector("main")?.append(cell);
+  });
+  await expect(lost.locator("p[role=alert]")).toHaveCount(0);
+  expect(await boxIn(lost, ".pg-editor")).toEqual(editor);
+});
+
+test("a dependency's change updates a dependent's editor in place: undo, fold and code stay", async ({
+  page,
+}) => {
+  await page.goto(`${FULL}/cells.html`);
+  const third = page.locator("#third");
+  const content = third.locator(".cm-content");
+  await expect(third.locator(".pg-prelude-toggle")).toHaveText("▸ Prelude (4 lines)");
+  const line = content.locator(".cm-line");
+  const before = await boxIn(third, ".cm-content");
+
+  // The reader types; then a dependency changes (and grows).
+  await line.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" # mine");
+  expect(await codeOf(third)).toBe('echo "third" # mine');
+  await page.locator("#second").evaluate((e) => {
+    (e as HTMLElement & { code: string }).code = 'echo "second"\necho "more"';
+  });
+  await expect(third.locator(".pg-prelude-toggle")).toHaveText("▸ Prelude (5 lines)");
+  // The code box is where it was, the code is the reader's, and the selection is kept.
+  expect(await boxIn(third, ".cm-content")).toEqual(before);
+  expect(await codeOf(third)).toBe('echo "third" # mine');
+  await third.locator(".pg-run").click();
+  await expect(third.locator(".pg-output")).toContainText('echo "more"\necho "prelude of third"');
+
+  // Undo takes back the reader's typing, not the dependency's text.
+  await line.click();
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await codeOf(third)).toBe('echo "third"');
+  await expect(third.locator(".pg-prelude-toggle")).toHaveText("▸ Prelude (5 lines)");
+
+  // Unfolded stays unfolded through the next change.
+  await third.locator(".pg-prelude-toggle").click();
+  await expect(third.locator(".pg-prelude-toggle")).toHaveText("▾ Prelude (5 lines)");
+  await page.locator("#second").evaluate((e) => {
+    (e as HTMLElement & { code: string }).code = 'echo "second"';
+  });
+  await expect(third.locator(".pg-prelude-toggle")).toHaveText("▾ Prelude (4 lines)");
+  await expect(content.locator(".pg-prelude-line")).toHaveCount(4);
 });

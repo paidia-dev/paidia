@@ -43,7 +43,6 @@ import {
 } from "../core/playground.ts";
 import type { CodeRange, ItemsDetail } from "../protocol/index.ts";
 import { trackPlayground } from "./create-playground.ts";
-import { Uses } from "./Uses.tsx";
 import { createMessages, MessagesContext } from "./messages.ts";
 import { PlaygroundOutput } from "./PlaygroundOutput.tsx";
 import { type Activity, formatBytes, playgroundActivity, playgroundFailure } from "./status.ts";
@@ -328,11 +327,14 @@ export function Playground(props: PlaygroundProps) {
         {said()}
       </span>
       <Show when={props.chrome !== "none"}>
-        <Toolbar ctx={ctx} items={toolbar()} />
+        <Toolbar ctx={ctx} items={toolbar()} onUse={props.onUse} />
       </Show>
-      <Show when={props.chrome !== "none" && pg.snapshot.uses.length > 0}>
-        <Uses uses={pg.snapshot.uses} onUse={props.onUse} />
-      </Show>
+      <div class="pg-editor" part="editor" ref={host}>
+        <Show when={pg.state.editor === "none"}>
+          <pre class="pg-static" innerHTML={staticCode()} />
+        </Show>
+      </div>
+      {/* A failure of the chain goes where the output goes, below the code (D92). */}
       <Show when={pg.snapshot.usesError}>
         {(error) => (
           <p class="pg-status pg-status-failed" part="status" role="alert">
@@ -340,11 +342,6 @@ export function Playground(props: PlaygroundProps) {
           </p>
         )}
       </Show>
-      <div class="pg-editor" part="editor" ref={host}>
-        <Show when={pg.state.editor === "none"}>
-          <pre class="pg-static" innerHTML={staticCode()} />
-        </Show>
-      </div>
       <Show when={props.chrome !== "none" && !outputSaysFailure() && playgroundFailure(pg, t)}>
         {(words) => (
           <p class="pg-status pg-status-failed" part="status">

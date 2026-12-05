@@ -109,7 +109,7 @@ export const API: ElementApi[] = [
       m(
         "depends-on",
         "string",
-        "The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, a line above it links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92).",
+        "The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92).",
       ),
       m(
         "disable",
@@ -326,7 +326,11 @@ export const API: ElementApi[] = [
         "",
         "The button that folds the prelude and the code of the cells this one builds on.",
       ),
-      m("uses", "", "The line that links to the cells this one builds on (`depends-on`)."),
+      m(
+        "uses",
+        "",
+        'The toolbar\'s "Uses" label that links to the cells this one builds on (`depends-on`).',
+      ),
       m("uses-link", "", "One of those links."),
       m("tabs", "", "The row of tabs."),
       m("tab", "", "One tab."),

@@ -289,7 +289,7 @@ marked `prelude` or `setup` before a playground fence does the same.
 A playground can build on earlier ones: `depends-on="defs helpers"` names the `id`s of
 playgrounds in the same root and language, and its document is theirs (each with its own setup,
 prelude and what it depends on, in order, each once), then its own. Run runs that one document;
-the editor shows theirs folded and read-only with the prelude, a line above it links to them
+the editor shows theirs folded and read-only with the prelude, the toolbar links to them
 ("Uses:" and each one's `label`, else its `id`), and a change in one marks this one's outputs stale. A cycle, another
 language or an id with no playground fails a run with `dependency-cycle`, `dependency-language`
 or `dependency-missing`. In the model, `createPlayground({ id, dependsOn })` takes ids or models;

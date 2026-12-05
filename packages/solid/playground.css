@@ -241,6 +241,19 @@
     margin-inline-end: auto;
     color: var(--pg-muted, var(--pgd-muted));
   }
+  /* The toolbar's label is one line: a long "Uses" list is cut, never wrapped (D92). */
+  .pg-language {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .pg-uses {
+    margin-inline-start: var(--pg-space-3, var(--pgd-space-3));
+  }
+  .pg-uses-link:focus-visible {
+    outline-offset: -2px;
+  }
   .pg-run,
   .pg-reset,
   .pg-stop,

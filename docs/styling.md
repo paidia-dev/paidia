@@ -248,7 +248,7 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | `run-label`, `run-size`, `stop-label`, `reset-label` (`refresh`, `refresh-label` of an output) | the pieces of a button: its words, and Run's download size |
 | `indicator`, `indicator-track`, `indicator-arc`, `indicator-cross` | the status indicator beside Run and its drawn pieces |
 | `status` | one line below the code, only for why the package, the engine or the language server failed |
-| `uses`, `uses-link` | the line above the editor that links to the cells this one builds on (`depends-on`), and one link |
+| `uses`, `uses-link` | the toolbar's "Uses" label that links to the cells this one builds on (`depends-on`), and one link |
 | `editor` | the box that holds the editor |
 | `editor-view`, `editor-scroller`, `editor-content`, `editor-gutters`, `editor-line-numbers`, `editor-tooltip`, `prelude-toggle` | CodeMirror's insides, exported from the editor's own shadow root (`exportparts`) |
 | `tabs`, `tab`, `output`, `placeholder` | the outputs |

@@ -5474,8 +5474,9 @@ second block uses what the first defines. Until now each playground was a progra
   `PlaygroundError` `dependency-cycle`, `dependency-language` or `dependency-missing` (the last
   is added to the first two: a missing id is not a cycle, and a cell that comes
   later is the usual case on a page). The message names the cells. `snapshot.usesError` carries
-  it too and the view shows it, so a reader sees it before pressing Run. The cell that arrives
-  later repairs it by itself.
+  it too and the view shows it below the code, where an output goes (`role="alert"`), so a reader
+  sees it before pressing Run and nothing above the code moves. The cell that arrives later
+  repairs it by itself.
 - **Nothing runs by itself.** Running a cell runs its composed document once; the cells it
   builds on are text in it, not runs. A dependency's change marks the cell's outputs stale
   (`documentHash` covers the whole document) and a live `change` output follows, as for its own
@@ -5484,13 +5485,23 @@ second block uses what the first defines. Until now each playground was a progra
 - **In the editor.** The cells' documents are the prefix's new first part (`Prefix.uses`,
   `usesEnd`, `usesLines`): read-only, folded behind the prelude's one toggle (its count is
   both), the cursor stepping over them, line numbers counted from the code. The setup between
-  them and the prelude stays hidden. A line above the editor says "Uses:" and links to each
-  cell (`snapshot.uses`; `part="uses"` and `part="uses-link"`); following a link scrolls to the
-  cell and focuses it. The editor holds the prefix in its document and the server reads the
-  document from it, so a change in a dependency makes the dependents' editors again after 300
-  ms of quiet, and a run starts only after that is done. Hover and marks in the dependencies'
-  text count as the setup's first line (they are not the cell's own). Alternative not taken: an
-  editor that replaces its prefix in place; larger for no reader's gain.
+  them and the prelude stays hidden. The editor holds the prefix in its document and the server
+  reads the document from it, so after 300 ms of quiet a change in a dependency is written into
+  the dependents' editors in place (`Editor.setPrefix`): one transaction that replaces the used
+  cells' range, outside the undo history (`Transaction.addToHistory.of(false)`), with the
+  selection, scroll, folds and the toggle's state kept; a run waits for it. Hover and marks in
+  the dependencies' text count as the setup's first line (they are not the cell's own).
+  Alternative not taken: making the editor again, which loses the reader's undo history,
+  selection, scroll and folds, and can flash.
+- **Nothing shifts the code** (the rule of D106: nothing that appears, changes or leaves moves
+  the code view). "Uses:" and its links (`snapshot.uses`; `part="uses"` and `part="uses-link"`)
+  sit in the toolbar's own line beside the language, on one line, cut with an ellipsis if long,
+  never wrapped; the static view reserves that line as it reserves the toolbar (D80), so a mounted
+  view and a static one lay it out the same, whenever `snapshot.uses` resolves. Following a link
+  scrolls to the cell and focuses it. Alternative not taken: a line of its own above the code
+  reserved from the `depends-on` attribute; the toolbar needs no reserving. Not covered: the
+  fold's own toggle line appears above the code when the first dependency resolves in an editor
+  that had no hidden part.
 - **Exercises harness.** A file `<cell>.depends-on` beside a cell, or `depends-on` in an
   exercise's directory, lists cell paths under `src`; the harness composes the chain as the
   host does. Why files: cells there are files with no markup of their own.
@@ -5502,7 +5513,9 @@ second block uses what the first defines. Until now each playground was a progra
   repair, the foreign-code refusal, ids held and let go), code ranges, `precompute` and the
   harness; Playwright in Chromium, Firefox and WebKit (`tests/cells.spec.ts`: the fold and
   the read-only prefix, the document the echo package printed, staleness and a rerun, the
-  errors and a cell arriving later, outputs computed at build time).
+  errors and a cell arriving later, outputs computed at build time, the code box that does not
+  move when "Uses" or an error shows or goes, and a dependent's undo, fold and box kept when a
+  dependency changes).
 
 ## 4. Repository layout
 
