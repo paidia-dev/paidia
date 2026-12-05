@@ -43,6 +43,12 @@ class FakeEngine {
   readonly sent: string[] = [];
   readonly listeners = new Set<(s: EngineState) => void>();
   readonly download = { variant: 0, runtime: "wasm", bytes: 1000 };
+  /** The language server's worker adds 500 bytes to the outputs worker's 1000 (D113). */
+  downloadOf(roles: readonly string[]) {
+    return { ...this.download, bytes: roles.includes("lsp") ? 1500 : 1000 };
+  }
+  /** The roles each `activate` named. */
+  readonly roles: (readonly string[] | undefined)[] = [];
   /** The workers that would run on the remote now, and the remote (D93): none unless a test sets them. */
   remoteWorkers: string[] = [];
   remote: { name: string; host: string } | undefined;
@@ -67,7 +73,8 @@ class FakeEngine {
     this.state = state;
     for (const h of [...this.listeners]) h(state);
   }
-  async activate() {
+  async activate(roles?: readonly string[]) {
+    this.roles.push(roles);
     this.activations.push(Date.now());
     if (this.activateError) {
       this.failure = this.activateError;
@@ -1032,6 +1039,40 @@ describe("the model: a Run", () => {
     await settle();
     ac.abort();
     expect((await run).outputs["run"]?.status).toBe("cancelled");
+  });
+});
+
+describe("the model: workers by role (D113)", () => {
+  it("runs on the outputs worker alone while no element is attached, and says that download", async () => {
+    const { pg, engine } = rig();
+    await pg.ready;
+    expect(pg.language?.download).toBe(1000);
+    await pg.run();
+    expect(engine.roles).toEqual([["outputs"]]);
+    expect(pg.language?.download).toBe(1000);
+  });
+
+  it("starts the language server's worker too once an element is attached", async () => {
+    const { pg, engine } = rig({ load: "click" });
+    await pg.ready;
+    const listeners = new Map<string, () => void>();
+    await pg.attach({
+      addEventListener: (type: string, f: () => void) => listeners.set(type, f),
+      removeEventListener: (type: string) => listeners.delete(type),
+    } as unknown as HTMLElement);
+    expect(pg.language?.download).toBe(1500);
+    await pg.activate();
+    expect(engine.roles).toEqual([["outputs", "lsp"]]);
+  });
+
+  it("wants the language server's worker from the start in a session", async () => {
+    const { pg, engine } = rig({ lsp: "session" });
+    await pg.ready;
+    expect(pg.language?.download).toBe(1500);
+    // Run starts both roles at once, whichever the model's client is.
+    void pg.run().catch(() => {});
+    await settle();
+    expect(engine.roles[0]).toEqual(["outputs", "lsp"]);
   });
 });
 

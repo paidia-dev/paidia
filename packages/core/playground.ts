@@ -52,6 +52,7 @@ import {
   usedDocuments,
   validateSnapshot,
   type Fallback,
+  type Role,
 } from "../protocol/index.ts";
 import { type Cell, CELL, type Cells, cellsOf, chainOf, type Use, usesOf } from "./cells.ts";
 import type { Prefix } from "./prefix.ts";
@@ -700,6 +701,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #nextBy: "host" | undefined;
   // The language server.
   #mode: LspMode;
+  /** Whether the language server's worker is wanted (D113): once it is, always. */
+  #serverWanted = false;
   #session: LspSession | undefined;
   #sessionFor: Promise<LspConnection> | undefined;
   #offSession: (() => void) | undefined;
@@ -949,7 +952,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       name: conn.manifest.name,
       aliases: conn.manifest.aliases,
       outputs: conn.manifest.outputs,
-      download: conn.download.bytes,
+      download: conn.downloadOf(this.#roles()).bytes,
       license: conn.manifest.license,
     };
   }
@@ -1774,7 +1777,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       if (s.kind === "ready") return done(resolve);
       arm(stepName(s));
       if (s.kind === "idle" || s.kind === "failed")
-        engine.start(role, this.#why(by)).then(
+        engine.start(role, this.#why(by), { roles: this.#roles() }).then(
           () => {
             if (engine.state.kind === "ready") done(resolve);
           },
@@ -1782,6 +1785,23 @@ export class PlaygroundModel extends EventTarget implements Playground {
         );
     });
     return l;
+  }
+
+  /**
+   * Whether the language server's worker is wanted (D113): a session (`lsp: "session"`, whose
+   * queries need it) or an attached element (its editor does). A model with neither runs on the
+   * `outputs` worker alone, and its client has `initialize` and the document to carry; once the
+   * server is wanted it stays so.
+   */
+  #wantsServer(): boolean {
+    this.#serverWanted ||=
+      this.#mode === "session" || this.#host !== undefined || this.#editor !== undefined;
+    return this.#serverWanted;
+  }
+
+  /** The workers' roles this playground needs: Run's, and the language server's when wanted. */
+  #roles(): Role[] {
+    return this.#wantsServer() ? ["outputs", "lsp"] : ["outputs"];
   }
 
   /** The server connection for the editor, or for the headless document. */
@@ -1818,8 +1838,11 @@ export class PlaygroundModel extends EventTarget implements Playground {
   async #libraryClient(l: Connection): Promise<LSPClient> {
     const why = this.#why("auto");
     const locale = this.#options.locale;
-    await l.start("lsp", why);
-    return l.shared("lsp-client", async () => {
+    // Without an editor the client has only `initialize` and the document to carry, and the
+    // outputs worker takes them; the language server's worker starts when an editor is wanted (D113).
+    const roles: Role[] = this.#wantsServer() ? ["lsp"] : ["outputs"];
+    await l.start("lsp", why, { roles });
+    return l.shared(roles[0] === "lsp" ? "lsp-client" : "outputs-client", async () => {
       // Loaded on activation: the client and its Markdown renderer are not needed before (O11).
       const { languageClient } = await import("./lsp.ts");
       const client = languageClient(l.transport(why), locale ? { locale } : {});
@@ -2714,6 +2737,12 @@ export class PlaygroundModel extends EventTarget implements Playground {
   attach(host: HTMLElement, options: { defer?: boolean } = {}): Promise<void> {
     if (this.#host !== host) {
       if (this.#editor) this.detach();
+      // A model that ran on the outputs worker alone now has an editor: a client of the
+      // language server's takes over, and the engine starts that worker (D113).
+      if (!this.#wantsServer() && this.#client) {
+        this.#closeHeadless();
+        this.#dropConnection();
+      }
       this.#host = host;
     }
     if (options.defer) return Promise.resolve();
