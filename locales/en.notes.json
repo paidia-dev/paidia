@@ -336,6 +336,14 @@
     ],
     "flags": "max-length:125, placeholders:\"{kind}\""
   },
+  "couldNotDraw": {
+    "note": "Shown in an output's frame when its renderer failed: {message} is the renderer's error.",
+    "max": 85,
+    "placeholders": [
+      "message"
+    ],
+    "flags": "max-length:85, placeholders:\"{message}\""
+  },
   "editorLabel": {
     "note": "Name of the code field (screen readers).",
     "max": 18,
@@ -393,6 +401,48 @@
     "max": 100,
     "placeholders": [],
     "flags": "max-length:100"
+  },
+  "phraseControlCharacter": {
+    "note": "The editor's own phrase for a control character it shows as a symbol (a screen reader names it).",
+    "max": 30,
+    "placeholders": [],
+    "flags": "max-length:30"
+  },
+  "phraseCompletions": {
+    "note": "The editor's own phrase: the name of the list of completions (screen readers).",
+    "max": 30,
+    "placeholders": [],
+    "flags": "max-length:30"
+  },
+  "phraseSelectionDeleted": {
+    "note": "The editor's own phrase: what a screen reader hears when a selection was deleted.",
+    "max": 30,
+    "placeholders": [],
+    "flags": "max-length:30"
+  },
+  "phraseClose": {
+    "note": "The editor's own phrase: the label of a button that closes a panel or a dialog.",
+    "max": 16,
+    "placeholders": [],
+    "flags": "max-length:16"
+  },
+  "phraseNewName": {
+    "note": "The editor's own phrase: the label of the field for a symbol's new name (rename).",
+    "max": 24,
+    "placeholders": [],
+    "flags": "max-length:24"
+  },
+  "phraseRename": {
+    "note": "The editor's own phrase: the button that renames a symbol.",
+    "max": 16,
+    "placeholders": [],
+    "flags": "max-length:16"
+  },
+  "phraseReferenceList": {
+    "note": "The editor's own phrase: the name of the list of places that use a symbol.",
+    "max": 30,
+    "placeholders": [],
+    "flags": "max-length:30"
   },
   "sizeB": {
     "note": "A size in bytes: {n} is a number.",

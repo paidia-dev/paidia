@@ -374,19 +374,28 @@ collapse.
 
 ## Strings and languages
 
-Every word the view says (buttons, status lines, tooltips, what a screen reader hears) comes
-from a catalogue of strings (docs/plan.md D81). English is built in. What a program or a
-compiler prints is not translated; a package's own titles are its manifest's.
+Every word the view says (buttons, status lines, tooltips, what a screen reader hears, the
+editor's own phrases) comes from a catalogue of strings (docs/plan.md D81, D103). English is built
+in. What a program or a compiler prints is not translated; a package's own titles are its manifest's.
 
 **Which language.** The element's own `lang`, else the nearest ancestor's (across shadow
-roots), else `<html lang>` (watched: a page that switches language re-renders its playgrounds),
-else English. `navigator.language` is never read: the page decides its language, so a server
-and a browser show the same words. `pt-BR` falls back to `pt`, then to English, key by key. In
-Solid, `lang` is a prop of the components.
+roots), else `<html lang>` (watched: a page that switches language re-renders its playgrounds,
+the editor's phrases included), else English. `navigator.language` is never read: the page
+decides its language, so a server and a browser show the same words. In Solid, `lang` is a prop
+of the components.
+
+**Which catalogue.** CLDR's rules, not truncation: `Intl.Locale(tag).maximize()` finds the
+script, then the tags are tried in this order: language-script-region, language-script,
+language-region, the CLDR parent, the language, then English, key by key. `zh-TW` is
+`zh-Hant-TW`, `zh-Hant`, `zh-TW`, `zh`; `pt-BR` is `pt-Latn-BR`, `pt-Latn`, `pt-BR`, `pt`. The
+parents and aliases are a small table: every `es-*` but `es-ES` to `es-419`, the Portuguese of
+Angola, Mozambique and the other non-Brazilian regions to `pt-PT`, `zh-HK` and `zh-MO` to
+`zh-Hant`, `no` to `nb`, `iw` to `he`. Ship `zh-Hans`, `zh-Hant`, `pt-BR` and `pt-PT` as files of
+their own.
 
 ```js
 import { registerLocale } from "paidia/i18n";
-import de from "paidia/locales/de"; // a catalogue: { $lang: "de", run: "Ausführen", … }
+import de from "paidia/locales/de"; // a catalogue: { $lang: "de", "@name": "Deutsch", "@dir": "ltr", run: "Ausführen", … }
 registerLocale(de); // the whole page, shared by copies of the library
 configure({ messages: { pt: { run: "Executar" } } }); // the same, from a bare object by tag
 document.querySelector("paidia-playground").messages = { run: "Los" }; // one element, partial
@@ -401,15 +410,43 @@ every listed catalogue.
 **Format.** A catalogue is a flat record from a key to a text (`Messages`, in
 `paidia/protocol`). A text has `{name}` placeholders and no markup. A plural is a
 family of keys with a suffix from `Intl.PluralRules`: `key_one` and `key_other`, and `key_zero`,
-`key_two`, `key_few`, `key_many` where the language needs them; `{count}` is the number. Numbers
-go through `Intl.NumberFormat`, lists through `Intl.ListFormat`, and durations through
-`Intl.DurationFormat` where the browser has it and the catalogue has no text of its own, else as
-"12 s". A key a catalogue lacks is English. `checkCatalogue()` reports a key that does not
-exist and placeholders that differ from English's.
+`key_two`, `key_few`, `key_many` where the language needs them; `{count}` is the number. Keys
+that start with `$` or `@` are metadata: `$lang` (the tag), `@name` (the language's name in
+itself, for a language switcher) and `@dir` (`ltr` or `rtl`, else what CLDR says of the language).
+Every `Intl` formatter takes the language's tag: numbers through `Intl.NumberFormat`, lists
+through `Intl.ListFormat`, durations through `Intl.DurationFormat` where the browser has it and
+the catalogue has no text of its own, else as "12 s". When no catalogue speaks the language, the
+texts are English and so are the formats. A key a catalogue lacks is English.
+
+**`lang` and `dir` of the view.** When the language of the texts differs from the page's (a
+`lang` prop for a language the page does not speak, or a language with no catalogue, so English),
+the view's root says its own `lang` and `dir`, so a screen reader picks the right voice and the
+toolbar the right direction. Where they agree, the view adds nothing: the page's `lang` and `dir`
+apply.
 
 **Right to left.** The chrome uses logical properties, so the toolbar and the tabs follow the
 page's `dir`; code, editors and outputs stay left to right and isolated. Set `dir="rtl"` with
 `lang="ar"` as any page does.
+
+**Contributing a translation.** Copy `locales/en.json` to `locales/<tag>.json` and translate the
+values; edit nothing else (not `messages.ts`, which the files are generated from). The first
+three entries name the language: its tag, its name in itself, its direction.
+`locales/en.notes.json` holds, for every key, the note for translators (where the text appears,
+who reads it), the longest a text may be, the `{names}` it must keep and the same as Weblate flags;
+`locales/en.po` is the same as monolingual gettext (`#.` notes, `#,` flags, plural families as
+`msgid_plural`), for a tool that prefers it. Weblate reads these (JSON as `i18next v4`, or PO);
+it commits back as pull requests. A locale ships when a reader whose language it is has approved
+it. Check one with `checkCatalogue()` and `catalogueWarnings()` from `paidia/protocol`: the first
+names an unknown key, placeholders that differ from English's, markup, a text over its limit, and a
+plural family without every category its language uses (`new Intl.PluralRules(tag).resolvedOptions().pluralCategories`;
+Arabic has six); a missing key and a text equal to English's are warnings, never a reason to refuse a
+partial translation. `node packages/core/locales-gen.ts --write` regenerates the three English files
+after a key changes.
+
+**Pseudo-locales.** `en-XA` (accented letters, about 40 % longer, in brackets) and `ar-XB`
+(English in Arabic letters, right to left, all six Arabic plural categories) are generated by
+`packages/core/testing-locales.ts` and never kept as files. A browser test shows a playground in
+each and fails when a toolbar text is cut off or sticks out, at a wide and a narrow width.
 
 The keys:
 
@@ -463,6 +500,7 @@ The keys:
 | `failed` | `Failed:` | A test that failed, said before its name (screen readers). |
 | `prelude` | `prelude` | The place of a message that is in the code shown before the reader's own. |
 | `needsRenderer` | `This output needs a renderer the page does not have ({kind}).` | An output of a kind the page cannot draw: {kind} is the kind (a MIME type). |
+| `couldNotDraw` | `This output could not be drawn: {message}` | Shown in an output's frame when its renderer failed: {message} is the renderer's error. |
 | `editorLabel` | `Code` | Name of the code field (screen readers). |
 | `preludeToggle_one` | `Prelude ({count} line)` | Button that shows or hides the code before the reader's own: one line. |
 | `preludeToggle_other` | `Prelude ({count} lines)` | The same, {count} lines. |
@@ -472,6 +510,13 @@ The keys:
 | `modControl` | `Control` | The Control key's name. |
 | `modCommand` | `Command` | The Command key's name (Apple keyboards). |
 | `nothingYet` | `Nothing yet: the language server is not running.` | What a screen reader hears when the type at the cursor is asked for and the language server is not running. |
+| `phraseControlCharacter` | `Control character` | The editor's own phrase for a control character it shows as a symbol (a screen reader names it). |
+| `phraseCompletions` | `Completions` | The editor's own phrase: the name of the list of completions (screen readers). |
+| `phraseSelectionDeleted` | `Selection deleted` | The editor's own phrase: what a screen reader hears when a selection was deleted. |
+| `phraseClose` | `close` | The editor's own phrase: the label of a button that closes a panel or a dialog. |
+| `phraseNewName` | `New name` | The editor's own phrase: the label of the field for a symbol's new name (rename). |
+| `phraseRename` | `rename` | The editor's own phrase: the button that renames a symbol. |
+| `phraseReferenceList` | `Reference list` | The editor's own phrase: the name of the list of places that use a symbol. |
 | `sizeB` | `{n} B` | A size in bytes: {n} is a number. |
 | `sizeKB` | `{n} kB` | A size in kilobytes (1000 bytes). |
 | `sizeMB` | `{n} MB` | A size in megabytes. |

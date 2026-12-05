@@ -255,6 +255,11 @@ msgstr "prelude"
 msgid "needsRenderer"
 msgstr "This output needs a renderer the page does not have ({kind})."
 
+#. Shown in an output's frame when its renderer failed: {message} is the renderer's error.
+#, max-length:85, placeholders:"{message}", python-brace-format
+msgid "couldNotDraw"
+msgstr "This output could not be drawn: {message}"
+
 #. Name of the code field (screen readers).
 #, max-length:18
 msgid "editorLabel"
@@ -296,6 +301,41 @@ msgstr "Command"
 #, max-length:100
 msgid "nothingYet"
 msgstr "Nothing yet: the language server is not running."
+
+#. The editor's own phrase for a control character it shows as a symbol (a screen reader names it).
+#, max-length:30
+msgid "phraseControlCharacter"
+msgstr "Control character"
+
+#. The editor's own phrase: the name of the list of completions (screen readers).
+#, max-length:30
+msgid "phraseCompletions"
+msgstr "Completions"
+
+#. The editor's own phrase: what a screen reader hears when a selection was deleted.
+#, max-length:30
+msgid "phraseSelectionDeleted"
+msgstr "Selection deleted"
+
+#. The editor's own phrase: the label of a button that closes a panel or a dialog.
+#, max-length:16
+msgid "phraseClose"
+msgstr "close"
+
+#. The editor's own phrase: the label of the field for a symbol's new name (rename).
+#, max-length:24
+msgid "phraseNewName"
+msgstr "New name"
+
+#. The editor's own phrase: the button that renames a symbol.
+#, max-length:16
+msgid "phraseRename"
+msgstr "rename"
+
+#. The editor's own phrase: the name of the list of places that use a symbol.
+#, max-length:30
+msgid "phraseReferenceList"
+msgstr "Reference list"
 
 #. A size in bytes: {n} is a number.
 #, max-length:40, placeholders:"{n}", python-brace-format

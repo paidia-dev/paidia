@@ -122,6 +122,8 @@ export interface Messages {
   prelude: string;
   /** An output of a kind the page cannot draw: {kind} is the kind (a MIME type). */
   needsRenderer: string;
+  /** Shown in an output's frame when its renderer failed: {message} is the renderer's error. */
+  couldNotDraw: string;
 
   // ---- The editor
   /** Name of the code field (screen readers). @max 18 */
@@ -142,6 +144,20 @@ export interface Messages {
   modCommand: string;
   /** What a screen reader hears when the type at the cursor is asked for and the language server is not running. */
   nothingYet: string;
+  /** The editor's own phrase for a control character it shows as a symbol (a screen reader names it). @max 30 */
+  phraseControlCharacter: string;
+  /** The editor's own phrase: the name of the list of completions (screen readers). @max 30 */
+  phraseCompletions: string;
+  /** The editor's own phrase: what a screen reader hears when a selection was deleted. @max 30 */
+  phraseSelectionDeleted: string;
+  /** The editor's own phrase: the label of a button that closes a panel or a dialog. @max 16 */
+  phraseClose: string;
+  /** The editor's own phrase: the label of the field for a symbol's new name (rename). @max 24 */
+  phraseNewName: string;
+  /** The editor's own phrase: the button that renames a symbol. @max 16 */
+  phraseRename: string;
+  /** The editor's own phrase: the name of the list of places that use a symbol. @max 30 */
+  phraseReferenceList: string;
 
   // ---- Numbers
   /** A size in bytes: {n} is a number. */
@@ -235,6 +251,7 @@ export const english: Messages = {
   failed: "Failed:",
   prelude: "prelude",
   needsRenderer: "This output needs a renderer the page does not have ({kind}).",
+  couldNotDraw: "This output could not be drawn: {message}",
 
   editorLabel: "Code",
   preludeToggle_one: "Prelude ({count} line)",
@@ -245,6 +262,13 @@ export const english: Messages = {
   modControl: "Control",
   modCommand: "Command",
   nothingYet: "Nothing yet: the language server is not running.",
+  phraseControlCharacter: "Control character",
+  phraseCompletions: "Completions",
+  phraseSelectionDeleted: "Selection deleted",
+  phraseClose: "close",
+  phraseNewName: "New name",
+  phraseRename: "rename",
+  phraseReferenceList: "Reference list",
 
   sizeB: "{n} B",
   sizeKB: "{n} kB",

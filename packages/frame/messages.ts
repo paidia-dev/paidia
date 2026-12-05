@@ -62,3 +62,18 @@ export const fromFrame = union([
   object({ type: literal("refused"), worker: workerId, what: text }, { strict: true }),
 ]);
 export type FromFrame = Infer<typeof fromFrame>;
+
+/**
+ * The words a renderer frame says itself (docs/plan.md D103): the page hands them over in the
+ * `render` message, in the language of the output's view; the frame fetches nothing. `couldNotDraw`
+ * has a `{message}` for the renderer's error.
+ */
+export const frameTexts = object(
+  {
+    couldNotDraw: string({ maxLength: 500 }),
+    lang: string({ maxLength: 35 }),
+    dir: union([literal("ltr"), literal("rtl")]),
+  },
+  { strict: true },
+);
+export type FrameTexts = Infer<typeof frameTexts>;

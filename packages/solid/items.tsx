@@ -576,6 +576,7 @@ function RendererFrame(props: {
   onAction?: (action: string, args?: unknown) => void;
   linker?: Linker | undefined;
 }) {
+  const t = useMessages();
   /** The frame drawn now. */
   let frame: ReturnType<typeof renderInFrame> | undefined;
   /** What is linked and marked now, for the renderer (D53). */
@@ -598,8 +599,10 @@ function RendererFrame(props: {
       data: props.item.data,
       onAction: props.onAction,
       linker: props.linker,
+      // The frame's own words are in the view's language; a switch draws it again.
+      texts: { couldNotDraw: t("couldNotDraw"), lang: t.lang, dir: t.dir },
     }),
-    ({ module, container, registry, data, onAction, linker }) => {
+    ({ module, container, registry, data, onAction, linker, texts }) => {
       let current = true;
       let mine: typeof frame;
       void registry.rendererFrameSource().then((source) => {
@@ -609,6 +612,7 @@ function RendererFrame(props: {
           frame: source,
           module,
           data,
+          texts,
           ...(onAction ? { onAction } : {}),
           onLink: (ranges, scroll) => linker?.show(ranges ?? [], scroll),
         });

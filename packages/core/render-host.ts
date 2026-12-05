@@ -6,7 +6,7 @@
  * to (D53); all are checked, and links are rate-limited. The page tells it
  * what is linked and marked now.
  */
-import { listening } from "../frame/messages.ts";
+import { type FrameTexts, listening } from "../frame/messages.ts";
 import { HTML_RENDERER, type Links } from "../frame/render.ts";
 import { range, type Range } from "../protocol/outputs.ts";
 import {
@@ -85,6 +85,8 @@ export function renderInFrame(options: {
   /** The frame links document ranges (null: none), as a hovered part of an output does (D53). */
   onLink?: (ranges: Range[] | null, scroll: boolean) => void;
   title?: string;
+  /** What the frame says itself (D103), in the language of the view that shows it. */
+  texts?: FrameTexts;
 }): { close(): void; links(links: Links): void } {
   const iframe = document.createElement("iframe");
   iframe.setAttribute("sandbox", "allow-scripts");
@@ -118,6 +120,7 @@ export function renderInFrame(options: {
       module: options.module,
       data: options.data,
       tokens: tokensOf(options.container),
+      ...(options.texts ? { texts: options.texts } : {}),
     });
     port.postMessage({ type: "links", ...latest });
   };

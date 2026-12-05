@@ -16,7 +16,14 @@
  *   `Transaction.remote`, outside the undo history; the selection maps
  *   through them. `onLocalChange` reports every other change.
  */
-import { createTranslator, resolveLanguage, type Translator } from "./i18n.ts";
+import {
+  createTranslator,
+  onLocales,
+  resolveLanguage,
+  type Translator,
+  watchLanguage,
+} from "./i18n.ts";
+import { editorPhrases } from "./editor/phrases.ts";
 import {
   autocompletion,
   closeBrackets,
@@ -479,7 +486,10 @@ export interface EditorOptions {
   disable?: readonly EditorFeature[];
   /** What Ctrl/Cmd+I says while no language server answers (default: the translated sentence). */
   unavailable?: () => string;
-  /** The words of the editor's own controls (default: the host's language, from `lang`). */
+  /**
+   * The words of the editor's own controls (default: the host's language, from `lang`, followed:
+   * a page that switches its language, or registers a catalogue, changes the editor's words).
+   */
   text?: Translator;
 }
 
@@ -571,6 +581,8 @@ export interface Editor {
   insert(text: string, at: "end" | "cursor"): boolean;
   /** Takes focus, the cursor moved to the start or end of the code if asked. */
   focus(at?: "start" | "end"): void;
+  /** Says the editor's own words (its name, its keys, CodeMirror's phrases) in another translator's language. */
+  setTranslator(t: Translator): void;
   destroy(): void;
 }
 
@@ -660,7 +672,7 @@ export function createEditor(options: EditorOptions): Editor {
   const description = document.createElement("span");
   description.id = described;
   description.hidden = true;
-  const t = options.text ?? createTranslator(resolveLanguage(options.host));
+  let t = options.text ?? createTranslator(resolveLanguage(options.host));
   description.textContent = keysDescription(!!options.onRun, t);
   const said = document.createElement("div");
   said.className = "pg-sr";
@@ -668,6 +680,15 @@ export function createEditor(options: EditorOptions): Editor {
   root.append(description, said, parent);
 
   const lsp = new Compartment();
+  // What a language switch changes: CodeMirror's phrases and the field's name.
+  const phrases = new Compartment();
+  const field = new Compartment();
+  const fieldAttributes = () =>
+    EditorView.contentAttributes.of({
+      part: "editor-content",
+      "aria-label": options.label ?? t("editorLabel"),
+      "aria-describedby": described,
+    });
   const disabled = new Set<EditorFeature>(options.disable ?? []);
   const keys = new Compartment();
   const diagnosticListeners = new Set<(diagnostics: Diagnostic[]) => void>();
@@ -695,11 +716,8 @@ export function createEditor(options: EditorOptions): Editor {
         textmate(options.highlighter, options.language),
         EditorState.readOnly.of(options.readOnly ?? false),
         EditorView.editorAttributes.of({ part: "editor-view" }),
-        EditorView.contentAttributes.of({
-          part: "editor-content",
-          "aria-label": options.label ?? t("editorLabel"),
-          "aria-describedby": described,
-        }),
+        phrases.of(EditorState.phrases.of(editorPhrases(t))),
+        field.of(fieldAttributes()),
         keymap.of([
           ...(options.onRun
             ? [
@@ -797,6 +815,29 @@ export function createEditor(options: EditorOptions): Editor {
     }),
   });
   const stopParts = exposeParts(view);
+
+  const setTranslator = (next: Translator): void => {
+    t = next;
+    description.textContent = keysDescription(!!options.onRun, t);
+    view.dispatch({
+      effects: [
+        phrases.reconfigure(EditorState.phrases.of(editorPhrases(t))),
+        field.reconfigure(fieldAttributes()),
+      ],
+    });
+  };
+  // Without a translator from the caller, follow the host's language and the page's catalogues.
+  const follow = () => setTranslator(createTranslator(resolveLanguage(options.host)));
+  const stopFollowing = options.text
+    ? () => {}
+    : (() => {
+        const stopLanguage = watchLanguage(options.host, follow);
+        const stopLocales = onLocales(follow);
+        return () => {
+          stopLanguage();
+          stopLocales();
+        };
+      })();
 
   /** Replaces a mark layer's ranges; scrolls the first into view without taking focus. */
   const setMarks = (set: typeof linked.set, ranges: readonly Range[], scroll: boolean): void => {
@@ -916,7 +957,9 @@ export function createEditor(options: EditorOptions): Editor {
         });
       view.focus();
     },
+    setTranslator,
     destroy: () => {
+      stopFollowing();
       stopParts();
       view.destroy();
       parent.remove();

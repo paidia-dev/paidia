@@ -1,0 +1,24 @@
+/**
+ * The editor's own words (docs/plan.md D103): CodeMirror says a few things itself (a screen
+ * reader hears them), each through a "phrase" that is the English text. This maps the phrases
+ * the editor can reach to message keys, so a catalogue translates them.
+ */
+import type { MessageKey, Translator } from "../i18n.ts";
+
+/** CodeMirror's English phrase, and the message that says it in the page's language. */
+export const EDITOR_PHRASES = {
+  "Control character": "phraseControlCharacter",
+  Completions: "phraseCompletions",
+  "Selection deleted": "phraseSelectionDeleted",
+  close: "phraseClose",
+  "New name": "phraseNewName",
+  rename: "phraseRename",
+  "Reference list": "phraseReferenceList",
+} as const satisfies Record<string, MessageKey>;
+
+/** The value of `EditorState.phrases`: each phrase as the translator says it. */
+export function editorPhrases(t: Translator): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(EDITOR_PHRASES).map(([phrase, key]) => [phrase, t(key)]),
+  );
+}

@@ -6,7 +6,7 @@
  * WebAssembly; styles inside it are free, since nothing there is the page's.
  *
  * It takes one `connect` with a MessagePort, then one `render` message:
- * `{ module: Blob, data, tokens }`. It imports the module from a blob: URL
+ * `{ module: Blob, data, tokens, texts? }`. It imports the module from a blob: URL
  * and calls its `render(data, element, host)`. It tells the page only its
  * height, an item's actions, and the document ranges it links to (D53);
  * the page tells it the ranges linked and marked now (`links`).
@@ -18,11 +18,12 @@ import {
   is,
   literal,
   object,
+  optional,
   record,
   string,
   unknown,
 } from "../protocol/schema.ts";
-import { FRAME_PROTOCOL } from "./messages.ts";
+import { FRAME_PROTOCOL, frameTexts } from "./messages.ts";
 
 const connect = object(
   { type: literal("connect"), protocol: literal(FRAME_PROTOCOL) },
@@ -34,6 +35,7 @@ const renderMessage = object(
     module: instance(Blob, "Blob"),
     data: unknown(),
     tokens: record(string({ maxLength: 200 })),
+    texts: optional(frameTexts),
   },
   { strict: true },
 );
@@ -89,11 +91,16 @@ export function serveRenderer(frame: Window): void {
     }
     if (rendered || !is(renderMessage, event.data)) return;
     rendered = true;
-    const { module, data, tokens } = event.data;
+    const { module, data, tokens, texts } = event.data;
     const root = frame.document.documentElement;
     for (const [name, value] of Object.entries(tokens))
       if (/^--pg-[a-z0-9-]+$/.test(name)) root.style.setProperty(name, value);
     const element = frame.document.createElement("div");
+    // The page's words for the frame, in their own language (D103).
+    if (texts) {
+      element.lang = texts.lang;
+      element.dir = texts.dir;
+    }
     frame.document.body.append(element);
     const host: Host = {
       tokens,
@@ -118,7 +125,11 @@ export function serveRenderer(frame: Window): void {
       if (typeof mod.render !== "function") throw new Error("the renderer exports no render()");
       await mod.render(data, element, host);
     } catch (error) {
-      element.textContent = `This output could not be drawn: ${error instanceof Error ? error.message : String(error)}`;
+      const why = error instanceof Error ? error.message : String(error);
+      element.textContent = (texts?.couldNotDraw ?? "This output could not be drawn: {message}").replace(
+        "{message}",
+        () => why,
+      );
     } finally {
       URL.revokeObjectURL(url);
     }
