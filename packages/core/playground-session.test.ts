@@ -69,7 +69,7 @@ function rig(
   const language = {
     manifest,
     base: new URL("https://example.test/pg/toy/"),
-    highlighter: { tokenize: () => [] },
+    grammarData: { name: "toy", scopeName: "source.toy", patterns: [] },
     grammar: "toy",
     engine,
     client: async () => {

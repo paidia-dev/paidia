@@ -190,3 +190,4 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | the settings `configure` held could be changed through what the page read back | the page reads frozen snapshots; `configure` copies its argument (D105) | none |
 | with a loader on the page, a lazy import of a URL no chunk table listed went ahead unchecked | refused (`ChunkError`, code `integrity`) unless the URL is on the page's own origin (D88) | none |
 | a `<link rel="modulepreload">` of a CDN chunk beside `embed.js` or `defineFrom()` | the loader refuses to start unless the link carries the table's `integrity`; never preload a chunk yourself (D88) | none: remove the link |
+| `entry.highlighter` of a `CatalogEntry` (`catalog(base).language(name)`) | `highlighterOf(entry)` from `paidia/core`: the catalogue holds the parsed grammar (`entry.grammarData`), the highlighter is made on first use (D111) | `sed -i -E 's/([A-Za-z_$][A-Za-z0-9_$]*)\.highlighter\b/highlighterOf(\1)/g'` |

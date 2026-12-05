@@ -11,7 +11,7 @@
 export { type Catalog, type CatalogEntry, catalog } from "../kernel/catalog.ts";
 export { configure, defaultBase, type RemoteConfig } from "../kernel/config.ts";
 export type { EditorFeature, Keymap } from "./editor.ts";
-export { escapeHtml, type Grammar, Highlighter, type Token } from "./highlight.ts";
+export { escapeHtml, type Grammar, Highlighter, highlighterOf, type Token } from "./highlight.ts";
 export {
   createPlayground,
   type Diagnostic,

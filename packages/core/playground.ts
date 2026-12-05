@@ -73,7 +73,7 @@ import { codeChanges } from "./queries/edits.ts";
 import { render } from "./queries/markup.ts";
 import type { EngineState, RunLimits } from "../kernel/engine.ts";
 import { flush as flushClient } from "./flush.ts";
-import type { Token } from "./highlight.ts";
+import { highlighterOf, type Token } from "./highlight.ts";
 import { type Language, type Registry, registry as pageRegistry } from "../kernel/registry.ts";
 import { Timeout } from "../kernel/rpc.ts";
 import { createStore, type Selection, type Store } from "./store.ts";
@@ -2589,7 +2589,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
   tokens(): Token[] {
     const l = this.#language;
     if (!l) return [];
-    return l.highlighter
+    return highlighterOf(l)
       .tokenize(l.grammar, this.code)
       .filter((t) => t.classes !== "" && t.to > t.from);
   }
@@ -2742,7 +2742,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       ...(prefix ? { prefix } : {}),
       // A cell that builds on others gets a toggle line later: keep its place (D106).
       reserve: this.#declared.length > 0,
-      highlighter: l.highlighter,
+      highlighter: highlighterOf(l),
       language: l.grammar,
       readOnly: options.readOnly ?? false,
       ...(options.keymap ? { keymap: options.keymap } : {}),

@@ -239,6 +239,8 @@
         "packages/kernel/negotiation.ts",
         "packages/kernel/probes.ts",
         "packages/kernel/sanitize.ts",
+        "packages/kernel/catalog.ts",
+        "packages/kernel/grammar.ts",
         "!**/*.test.ts",
         "!**/*.test.tsx"
       ],
@@ -282,6 +284,7 @@
                       "!./probes.ts",
                       "!./sanitize.ts",
                       "!./catalog.ts",
+                      "!./grammar.ts",
                       "!./registry.ts",
                       "../**",
                       "!../core/encoding.ts",
@@ -298,7 +301,7 @@
                       "solid-js/**",
                       "@solidjs/**"
                     ],
-                    "message": "Layers (docs/plan.md D108): the kernel's files import the protocol, the frame's policies and each other, never the model, a feature, the editor, the highlighter or the view. catalog.ts (the highlighter, until D112) and registry.ts (the library client, until D114) join when they no longer do."
+                    "message": "Layers (docs/plan.md D108): the kernel's files import the protocol, the frame's policies and each other, never the model, a feature, the editor, the highlighter or the view. registry.ts (the library client, until D114) joins when it no longer does."
                   }
                 ]
               }

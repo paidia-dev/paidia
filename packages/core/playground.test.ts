@@ -123,7 +123,11 @@ function rig(options: Partial<PlaygroundOptions> = {}, m: Manifest = manifest())
   const language = {
     manifest: m,
     base: new URL("https://example.test/pg/toy/"),
-    highlighter: { tokenize: () => [{ from: 0, to: 3, classes: "pg-t-keyword" }] },
+    grammarData: {
+      name: "toy",
+      scopeName: "source.toy",
+      patterns: [{ match: "\\blet\\b", name: "keyword.control.toy" }],
+    },
     grammar: "toy",
     engine,
     allowRemote: () => {

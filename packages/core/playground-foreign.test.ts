@@ -74,7 +74,7 @@ function fake(name: string, made: FakeEngine[]): Registry {
   const language = {
     manifest,
     base: new URL("https://example.test/pg/toy/"),
-    highlighter: { tokenize: () => [] },
+    grammarData: { name: "toy", scopeName: "source.toy", patterns: [] },
     grammar: "toy",
     engine,
     client: async () => ({ plugin: () => [], sync() {}, initializing: Promise.resolve() }),

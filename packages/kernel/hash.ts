@@ -1,8 +1,14 @@
 /**
- * sha256 of bytes the page fetched, to check them against the manifest
- * before use: workers' files (the engine), the grammar and renderer modules
- * (the registry, D51).
+ * What the page checks of a file it fetched before using it: the sha256 against the
+ * manifest's (workers' files in the engine; the grammar, renderer modules and catalogues
+ * in the catalogue, D51), and the HTTP status.
  */
+import { PlaygroundError } from "../protocol/error.ts";
+
+/** Why a request for a file failed, as a `PlaygroundError`. */
+export function httpError(url: URL, status: number): PlaygroundError {
+  return new PlaygroundError("network", `${url.pathname}: HTTP ${status}`, { url: url.href });
+}
 
 /** The hex sha256 of `data`, or undefined outside a secure context, where there is nothing to check with. */
 export async function sha256(data: ArrayBuffer): Promise<string | undefined> {

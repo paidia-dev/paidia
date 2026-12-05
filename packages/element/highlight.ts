@@ -4,7 +4,7 @@
  * colours inside an element of class `pg-code` (or `pg`). Loads the package's
  * manifest and grammar only, never an engine (D5).
  */
-import type { Token } from "../core/highlight.ts";
+import { highlighterOf, type Token } from "../core/highlight.ts";
 import { catalog } from "../kernel/catalog.ts";
 
 export async function highlight(
@@ -13,7 +13,7 @@ export async function highlight(
   options: { base?: string } = {},
 ): Promise<string> {
   const l = await catalog(options.base).language(language);
-  return l.highlighter.toHtml(l.grammar, code);
+  return highlighterOf(l).toHtml(l.grammar, code);
 }
 
 /**
@@ -27,7 +27,9 @@ export async function highlightRanges(
   options: { base?: string } = {},
 ): Promise<Token[]> {
   const l = await catalog(options.base).language(language);
-  return l.highlighter.tokenize(l.grammar, code).filter((t) => t.classes !== "" && t.to > t.from);
+  return highlighterOf(l)
+    .tokenize(l.grammar, code)
+    .filter((t) => t.classes !== "" && t.to > t.from);
 }
 
 export { escapeHtml, type Grammar, Highlighter, type Token } from "../core/highlight.ts";

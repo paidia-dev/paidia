@@ -148,6 +148,21 @@ export class Highlighter {
   }
 }
 
+const made = new WeakMap<Grammar, Highlighter>();
+
+/**
+ * The highlighter of a package the catalogue loaded (`kernel/grammar.ts` checks and parses
+ * its grammar), made on first use and kept with the grammar.
+ */
+export function highlighterOf(entry: { grammarData: Grammar }): Highlighter {
+  let highlighter = made.get(entry.grammarData);
+  if (!highlighter) {
+    highlighter = new Highlighter([entry.grammarData]);
+    made.set(entry.grammarData, highlighter);
+  }
+  return highlighter;
+}
+
 export function escapeHtml(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }

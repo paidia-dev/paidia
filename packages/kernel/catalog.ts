@@ -1,10 +1,10 @@
 /**
  * The catalog of a built directory (docs/plan.md D5, D12, D69): its index,
- * each package's manifest and grammar, renderers and the frame documents, per
- * base. A name (an id or an alias) is resolved to an id once, so a package and
- * its alias are one entry. Highlighting code and drawing items need only this
+ * each package's manifest, its grammar as data (`grammar.ts`), renderers and the
+ * frame documents, per base. A name (an id or an alias) is resolved to an id once, so a
+ * package and its alias are one entry. Highlighting code and drawing items need only this
  * and never build an `Engine`, so this module imports none (`registry.ts`
- * adds engines).
+ * adds engines), and no highlighter (`core/highlight.ts` reads the grammar).
  *
  * Layout under `base` (what the flake's `packages.playgrounds` builds):
  *
@@ -31,10 +31,11 @@ import {
 } from "../protocol/index.ts";
 import { configure, defaultBase, frameSettings, sandboxSettings } from "./config.ts";
 import { type FrameSource, frameSource, type Release } from "./frames.ts";
-import { checkHash, sha256 } from "./hash.ts";
-import { type Grammar, Highlighter } from "../core/highlight.ts";
+import { type Grammar, loadGrammar } from "./grammar.ts";
+import { checkHash, httpError, sha256 } from "./hash.ts";
 
-export { configure, defaultBase };
+export { configure, defaultBase, httpError };
+export type { Grammar };
 
 export interface IndexEntry {
   id: string;
@@ -55,9 +56,10 @@ export interface CatalogEntry {
   build: string | undefined;
   /** The package's directory. */
   base: URL;
-  highlighter: Highlighter;
   /** The grammar's name, for the highlighter. */
   grammar: string;
+  /** The grammar itself, checked and parsed (`core/highlight.ts`'s `highlighterOf` reads it). */
+  grammarData: Grammar;
   /** The `index.json` that lists the package (its blobs and messages), and its URL (D88). */
   index: Index;
   root: URL;
@@ -83,11 +85,6 @@ export interface Index {
   blobs?: string;
   /** The message catalogues by language tag (D81): a file relative to `index.json`, and its sha256. */
   messages?: Record<string, { path: string; hash: string }>;
-}
-
-/** Why a request for a file failed, as a `PlaygroundError`. */
-export function httpError(url: URL, status: number): PlaygroundError {
-  return new PlaygroundError("network", `${url.pathname}: HTTP ${status}`, { url: url.href });
 }
 
 /** What item views need of a catalog: a `Catalog`, or a `Registry`, which has the same members. */
@@ -154,16 +151,6 @@ export class Catalog {
   get base(): URL {
     this.#base ??= new URL(this.#baseInput, globalThis.location?.href);
     return this.#base;
-  }
-
-  /** The package's grammar, checked against the manifest's hash (D51). */
-  async #grammar(manifest: Manifest, base: URL): Promise<Grammar> {
-    const url = new URL(manifest.grammar.path, base);
-    const response = await fetch(url);
-    if (!response.ok) throw httpError(url, response.status);
-    const bytes = await response.arrayBuffer();
-    await checkHash(bytes, manifest.grammar.hash, manifest.grammar.path);
-    return JSON.parse(new TextDecoder().decode(bytes)) as Grammar;
   }
 
   /** A JSON file; with `integrity` (a Subresource Integrity value) the browser refuses other bytes. */
@@ -363,13 +350,13 @@ export class Catalog {
         url: manifestUrl.href,
       });
     const manifest = result.value;
-    const grammar = await this.#grammar(manifest, base);
+    const grammar = await loadGrammar(manifest, base);
     return {
       manifest,
       build: loaded.build,
       base,
-      highlighter: new Highlighter([grammar]),
       grammar: grammar.name,
+      grammarData: grammar,
       index,
       root: new URL("index.json", this.base),
     };
