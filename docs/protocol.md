@@ -283,6 +283,11 @@ terminator, a hidden definition and the reader's first expression can read as on
 (OCaml: `let f x = x + 1` followed by `print_int 1` is one definition); with one, the language
 server and the run both see closed phrases. `firstLine` (§5.2) counts the terminator lines.
 
+A playground that builds on earlier ones (`depends-on`, `composeChain`) has their documents
+first, each composed as above, in dependency order, each once, and each followed by the
+terminator if there is one. They are in the document and in `firstLine`; a package sees one
+ordinary document. No protocol change.
+
 ### 4.3 The router
 
 When a package has several workers, the host routes each message as follows:

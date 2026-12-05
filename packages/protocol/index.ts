@@ -8,6 +8,7 @@
  */
 export * from "./ansi.ts";
 export * from "./blobs.ts";
+export * from "./chain.ts";
 export * from "./directory.ts";
 export * from "./features.ts";
 export * from "./fence.ts";

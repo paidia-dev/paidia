@@ -7,8 +7,10 @@ describe("a playground's prefix", () => {
     expect(withPrefix({ setup: "s1\ns2", prelude: "p" }, "code")).toBe("s1\ns2\np\ncode");
     expect(prefixLayout({ setup: "s1\ns2", prelude: "p" })).toEqual({
       text: "s1\ns2\np\n",
+      usesEnd: 0,
       setupEnd: 6,
       end: 8,
+      usesLines: 0,
       setupLines: 2,
       preludeLines: 1,
     });

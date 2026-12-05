@@ -22,6 +22,9 @@ export const ERROR_CODES = [
   "foreign-code",
   "sandbox-frozen",
   "sandbox-mismatch",
+  "dependency-cycle",
+  "dependency-language",
+  "dependency-missing",
 ] as const;
 export type PlaygroundErrorCode = (typeof ERROR_CODES)[number];
 

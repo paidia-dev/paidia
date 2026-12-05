@@ -18,6 +18,11 @@
  */
 
 export interface Prefix {
+  /**
+   * The documents of the cells this one builds on (D92, `composeChain`), in order, each
+   * closed by the terminator: before the setup, folded like the prelude.
+   */
+  uses?: readonly string[];
   /** Before the prelude, never shown. */
   setup?: string;
   /** Before the code, folded; the reader may unfold it. */
@@ -29,10 +34,14 @@ export interface Prefix {
 export interface PrefixLayout {
   /** The prefix's text: each part, its terminator line if any, and a line break after each. */
   text: string;
-  /** Where the setup ends and the prelude starts (0 without a setup). */
+  /** Where the used cells' documents end and the setup starts (0 without any). */
+  usesEnd: number;
+  /** Where the setup ends and the prelude starts (`usesEnd` without a setup). */
   setupEnd: number;
   /** Where the code starts (the prefix's length). */
   end: number;
+  /** Lines the used cells' documents take, their terminators included. */
+  usesLines: number;
   /** Lines the setup takes, its terminator included. */
   setupLines: number;
   /** Lines the prelude takes, its terminator included. */
@@ -49,12 +58,15 @@ function part(text: string | undefined, terminator: string | undefined): string 
 
 /** The prefix's text and where its parts end. An empty part is left out. */
 export function prefixLayout(prefix: Prefix = {}): PrefixLayout {
+  const uses = (prefix.uses ?? []).map((u) => part(u, prefix.terminator)).join("");
   const setup = part(prefix.setup, prefix.terminator);
   const prelude = part(prefix.prelude, prefix.terminator);
   return {
-    text: setup + prelude,
-    setupEnd: setup.length,
-    end: setup.length + prelude.length,
+    text: uses + setup + prelude,
+    usesEnd: uses.length,
+    setupEnd: uses.length + setup.length,
+    end: uses.length + setup.length + prelude.length,
+    usesLines: uses === "" ? 0 : lines(uses) - 1,
     setupLines: setup === "" ? 0 : lines(setup) - 1,
     preludeLines: prelude === "" ? 0 : lines(prelude) - 1,
   };
