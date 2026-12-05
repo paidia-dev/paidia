@@ -286,6 +286,16 @@ in a child `<template data-prelude>` (folded, shown on request) or `<template da
 (never shown); the editor knows what it defines (docs/plan.md D49). In Markdown, a fence
 marked `prelude` or `setup` before a playground fence does the same.
 
+A playground can build on earlier ones: `depends-on="defs helpers"` names the `id`s of
+playgrounds in the same root and language, and its document is theirs (each with its own setup,
+prelude and what it depends on, in order, each once), then its own. Run runs that one document;
+the editor shows theirs folded and read-only with the prelude, a line above it links to them
+("Uses:" and each one's `label`, else its `id`), and a change in one marks this one's outputs stale. A cycle, another
+language or an id with no playground fails a run with `dependency-cycle`, `dependency-language`
+or `dependency-missing`. In the model, `createPlayground({ id, dependsOn })` takes ids or models;
+`precompute` follows the same chain, and a Markdown fence takes `depends-on=defs`
+(docs/fences.md, docs/plan.md D92).
+
 An exercise adds hidden tests in `<template data-tests>`: the package's `check` output runs
 them after the reader's code and shows a verdict for each. In OCaml (a package of
 `paidia-dev/languages`):

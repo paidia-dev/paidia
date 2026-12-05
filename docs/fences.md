@@ -41,7 +41,10 @@ a text over 1 MiB gets no regex; at most 2000 word marks are resolved.
 A fence may be written by a stranger, so the plugins pass on very little:
 
 - `id`, `depends-on`, `argv`, `title`, `label`, `tabs`, cleaned (`id` is a plain name;
-  `depends-on` and `tabs` are lists of names; text loses control characters);
+  `depends-on` and `tabs` are lists of names; text loses control characters). `depends-on`
+  makes a cell build on earlier ones: ` ```python playground id=defs ` and
+  ` ```python playground depends-on=defs ` run the second after the first's document (D92);
+  its `label` is what the "Uses:" link shows;
 - the flags `readonly` and `precompute`, and `markers` (the plain marks, printed back);
 - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`, `storage-key`, `share`, `load`,
   or any other name. `base` is the site's own, written by the plugin.

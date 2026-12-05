@@ -4257,7 +4257,7 @@ root having no slot.
   static `pre-wrap`. `upgrade()` itself adds the toolbar's height when it runs.
 - **Not here.** Static outputs (`itemsToHtml`), `renderStatic` and the Markdown plugins; the
   attributes `markers`, `depends-on` and `argv` are carried to the element, which does not yet
-  read them.
+  read them (`depends-on` is read since D92).
 
 ### D81. Translation, and the toolbar in a file per item (2026-12-05)
 
@@ -5444,6 +5444,65 @@ the exports are new.
   handler or object prop in the HTML), `svelte.test.ts` (each printed component compiles for the
   client and the server with no warning, `playgroundStore`), `gen.test.ts` (the new files equal the
   print), `tests/frameworks.spec.ts` (60 runs: five pages, four tests, three browsers).
+
+### D92. Cells that build on earlier cells (2026-12-05)
+
+A page with several playgrounds of one language often means one program told in parts: the
+second block uses what the first defines. Until now each playground was a program of its own.
+
+- **The notation, one name in every layer.** The attribute `depends-on="a b"` (ids of
+  playgrounds in the same root, as `for` looks them up), the element property `dependsOn`
+  (the same string), the model's `dependsOn: (Playground | string)[]` (models, or ids looked up
+  in `cells`), the option `id` and the Markdown fence word `depends-on=a`. The fence and
+  `upgrade()` already carried it (D80, D86); the element reads it now.
+- **The document is a chain** (`composeChain` and `dependencyOrder` in `packages/protocol/
+  chain.ts`, MIT OR Apache-2.0, pure): the documents of the cells it builds on, in dependency
+  order (a depth-first walk in the order they are listed), each once, then its own. Each is
+  composed as its own document (setup, prelude, code, terminators) and closed by the manifest's
+  terminator like a hidden part. `firstLine` counts them. Chosen over sending each dependency as
+  a `context` file: a package then sees one ordinary document, so its diagnostics, hover and
+  definitions know the definitions with no protocol change (the protocol stays as it is; `manifest`
+  stays `1`). The editor, `precompute` (by the ids of a page's elements), the exercises harness
+  and the model all call these two functions, so their line numbers agree.
+- **The registry of cells** (`core/cells.ts`): a playground with an `id` is a cell in the
+  `Cells` of its root, a `Document` or a `ShadowRoot` (`cellsOf(root)`; the element passes its
+  own root, a model made by code gets the page's, or its `cells` option). The last playground
+  to take an id holds it; a playground that goes lets go only of its own entry. Why per root:
+  ids are unique per root, and `for` already resolves that way.
+- **Errors.** A cycle, a dependency in another language (compared by the package's id, so an
+  alias is its package, and only once both are loaded) and an id with no cell fail a run with
+  `PlaygroundError` `dependency-cycle`, `dependency-language` or `dependency-missing` (the last
+  is added to the first two: a missing id is not a cycle, and a cell that comes
+  later is the usual case on a page). The message names the cells. `snapshot.usesError` carries
+  it too and the view shows it, so a reader sees it before pressing Run. The cell that arrives
+  later repairs it by itself.
+- **Nothing runs by itself.** Running a cell runs its composed document once; the cells it
+  builds on are text in it, not runs. A dependency's change marks the cell's outputs stale
+  (`documentHash` covers the whole document) and a live `change` output follows, as for its own
+  edit, nothing more. A cell that builds on foreign code (D105) is refused the site's `run()`
+  until the reader presses Run on it, for the document as it is then.
+- **In the editor.** The cells' documents are the prefix's new first part (`Prefix.uses`,
+  `usesEnd`, `usesLines`): read-only, folded behind the prelude's one toggle (its count is
+  both), the cursor stepping over them, line numbers counted from the code. The setup between
+  them and the prelude stays hidden. A line above the editor says "Uses:" and links to each
+  cell (`snapshot.uses`; `part="uses"` and `part="uses-link"`); following a link scrolls to the
+  cell and focuses it. The editor holds the prefix in its document and the server reads the
+  document from it, so a change in a dependency makes the dependents' editors again after 300
+  ms of quiet, and a run starts only after that is done. Hover and marks in the dependencies'
+  text count as the setup's first line (they are not the cell's own). Alternative not taken: an
+  editor that replaces its prefix in place; larger for no reader's gain.
+- **Exercises harness.** A file `<cell>.depends-on` beside a cell, or `depends-on` in an
+  exercise's directory, lists cell paths under `src`; the harness composes the chain as the
+  host does. Why files: cells there are files with no markup of their own.
+- **Not here.** The conformance kit's own examples (`examples[]` with `setup`, `prelude`) are
+  one language package's checks and name no cells; `<paidia-output for>` shows an output of one
+  model and needs nothing.
+- **Tests.** Vitest: the pure functions (order, cycle, language, missing, terminators, layout
+  agreement), the model (order, `firstLine`, staleness through two levels, every error and its
+  repair, the foreign-code refusal, ids held and let go), code ranges, `precompute` and the
+  harness; Playwright in Chromium, Firefox and WebKit (`tests/cells.spec.ts`: the fold and
+  the read-only prefix, the document the echo package printed, staleness and a rerun, the
+  errors and a cell arriving later, outputs computed at build time).
 
 ## 4. Repository layout
 
