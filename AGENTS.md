@@ -29,44 +29,37 @@ test packages and the two templates.
 
 Done (decisions in `docs/plan.md`, by number):
 
-- The protocol, the sandbox and its containment (D5, D6), the core, the frame, the build tools,
-  headers, the Solid front end, the elements, the Astro integration, the npm package
-  (`tests/consumer`, D35), `lib.*` and `flakeModules.default`; browser tests in Chromium,
-  Firefox and WebKit.
-- The two templates (`templates/typescript`, `templates/rust`, D32), the conformance kit and
-  its echo fixture, `packages.test-harness`, and `paidia/conformance` for a language's
-  own checks.
-- Host features: Vim keys, narrow screens, touch (D33, D34); outputs linked to the document,
-  panes a site places, outputs computed at build time (D38 to D41, D52 to D54, D56);
-  a setup and a prelude (D49); a watchdog (D50); Solid 2 (D55); the keyboard, screen readers,
-  localStorage (D61); scopes (D63); change outputs (D64); a chat's editor, items and tooltips
-  (D65, D66); a time limit per step (D57); a harness for a site's cells and exercises (D60).
+- The protocol, the sandbox (D5, D6), the core, the frame, the build tools, headers, the Solid
+  front end, the elements, the Astro integration, the npm package (`tests/consumer`, D35),
+  `lib.*` and `flakeModules.default`; browser tests in Chromium, Firefox and WebKit.
+- The two templates (D32), the conformance kit and echo fixture, `packages.test-harness`.
+- Host features (D33 to D66; the list is in `docs/plan.md`): editor keys, touch, outputs linked
+  to the document, panes, build-time outputs, scopes, change outputs, chat items, a harness.
 - The pure-data layer (D67), the built directory and serving (D68), the front end on one model
-  and its three elements (D69), the flake's partition and one engine vocabulary (D70).
-  Not done from D69: workers by role, lazy files, queries without a view.
+  and its three elements (D69; not done: workers by role, lazy files, queries without a view),
+  the flake's partition and one engine vocabulary (D70).
 - Engines on a remote the site operates (D71): the wire, `stdioEndpoint()`, `packages/remote`
   (AGPL-3.0-or-later), the jail, `nixosModules.default`, `checks.remote-vm`. Not built: the
   page's side (S2), native engines (S4).
-- A language package depends on the protocol layer and nothing else of this repository
-  (D77): `packages.npm-workers`, the builder's import closure, `lib.checkLanguageInputs`,
-  `checks.language-inputs`.
-- A native default look and every part restylable (D76): tokens for every value, a `part` per
-  element, the default in the cascade layer `paidia`, `addStyleSheet()`,
-  `setDefaultStyles()` and `unstyled`.
-- Licences by part (D73): protocol layer MIT OR Apache-2.0, templates 0BSD, REUSE 3.3.
-- The name and the split (D72): the languages, the demo site and their checks moved to
-  `paidia-dev/languages`. What couples the two is listed there.
-- The next API's first wave (D79 to D83): the model's snapshot, `select()` and the `Run` handle;
-  the static view, `attach` and `upgrade()`; translation (message catalogues, the language of
-  the page); the npm packages and the CDN layout (built, not published); theme presets and the
-  builder.
-- The next API's second wave (D84 to D88): negotiated features and the first protocol additions;
-  the language-server session beside the old client (`lsp: "session"`); fences, `itemsToHtml`,
-  `renderStatic` and the Markdown plugins; generated wrappers and types, React and Preact; the
-  CDN embed, the hash-checked loader, the inline frame and language npm packages.
-- Next: the rest of the next API (D89 to D102, `docs/plan.md`) in waves; the translation rework
-  before the message catalogues; sandbox levels a site may choose; a review panel before 1.0.0.
-  Each work package n records D(78 + n). The remote's page side (S2) is D93.
+- A language package depends on the protocol layer only (D77); a native default look, every
+  part restylable (D76); licences by part (D73). The languages and the demo site live in
+  `paidia-dev/languages` (D72); what couples the two is listed there.
+- The next API's waves 1 and 2 (D79 to D88): the model's snapshot, `select()`, the `Run`
+  handle; the static view, `attach`, `upgrade()`; the npm packages and CDN layout (built, not
+  published); theme presets; negotiated features; the language-server session; fences and the
+  Markdown plugins; generated wrappers, React and Preact; the CDN embed and loader.
+- The name Paidia (D104): npm `paidia` and `@paidia/*`, the elements `<paidia-playground>`,
+  `<paidia-output>`, `<paidia-items>`, the CLI `paidia`, GitHub `paidia-dev`, Cachix `paidia`.
+- The translation rework (D103): translator files generated from `messages.ts` (`locales/`,
+  MIT OR Apache-2.0), CLDR locale lookup, `lang` and `dir` where the texts' language differs,
+  pseudo-locales in a layout test, the editor's phrases.
+- Sandbox levels (D105), wave 1: provenance, a host `run()` of foreign code refused,
+  `configure({ sandbox })` validated and frozen, the frame's policy checked, the escape suite
+  as tables, a deny-all Permissions-Policy, WebRTC removed in renderer frames,
+  `checks.sandbox-default`. Not built: `network`, `autorun`, `cross-site`, `page-origin`.
+- Next: sandbox levels, waves 2 to 5 (D105); the rest of the next API (D89 to D102) in waves;
+  the message catalogues in 19 languages; a review panel before 1.0.0. Each work package n
+  records D(78 + n). The remote's page side (S2) is D93.
 
 ## Hard rules
 
@@ -77,13 +70,12 @@ Done (decisions in `docs/plan.md`, by number):
 3. **This repository is public.** A tracked file or commit message may name the author's
    other projects only if they are public repositories meant for anyone to use (as a flake
    input, say); never their sites, private projects, people, a local path, or a particular
-   conversation. Standing decisions are stated in their own terms. Notes for the projects
-   that use this one go in `private/` (git-ignored). Change nothing outside this repository.
+   conversation. Notes for the projects that use this one go in `private/` (git-ignored).
+   Change nothing outside this repository.
 4. **Work through the plan without asking** (the author, 2026-11-30). Take its next step
    and any fix-up as soon as it is ready. Choose the best current, idiomatic solution;
    research when unsure; record each decision in `docs/plan.md` with its date and reason.
-   Ask only before reversing a decision the author made, or an outward action they have
-   not asked for in the session.
+   Ask only before reversing the author's decision or taking an outward action not asked for.
 5. **The default sandbox is not negotiable.** With `sandbox` unset: the frame is
    `sandbox="allow-scripts"`, never `allow-same-origin`; no network from a frame or worker;
    nothing runs without the reader's action (`.claude/rules/sandbox.md`). A site lowers it
@@ -99,9 +91,8 @@ Done (decisions in `docs/plan.md`, by number):
      nothing from another package of this repository (`worker` imports `protocol` only;
      Biome's `noRestrictedImports` enforces it) and hold no vendored code. A new file there
      starts with the SPDX header of its neighbours.
-   - `locales/` (the message catalogues, D103): **MIT OR Apache-2.0**, through `REUSE.toml`
-     (the author, 2026-12-05); the generated `en.po` carries the SPDX header. They are data:
-     the import rule above does not apply. A translation is contributed under it.
+   - `locales/` (the message catalogues, D103): **MIT OR Apache-2.0** through `REUSE.toml`
+     (the author, 2026-12-05); data, so the import rule above does not apply.
    - The documentation (`README.md`, `CONTRIBUTING.md`, `llms.txt`, `docs/*.md`): **MIT OR
      Apache-2.0**, through `REUSE.toml`, so its snippets can be copied anywhere.
    - `templates/` and `packages/conformance/fixtures/echo`: **0BSD**, same
@@ -110,12 +101,11 @@ Done (decisions in `docs/plan.md`, by number):
      the editor data printed from the element description (`packages/element/custom-elements.json`,
      `html-custom-data.json`, `web-types.json`; the author, 2026-12-05) and
      `packages/element/loader.ts` (D88): **MIT OR Apache-2.0**, each file with the header of its
-     neighbours (printed files get it from the generator; the JSON files through `REUSE.toml`). The wrappers import the elements by
-     package name only (`paidia/element/define`, `paidia/loader`,
-     `paidia/core` for types) and never a GPL file by a relative path; Biome's
-     `noRestrictedImports` enforces it. The loader imports nothing of the framework: it declares
-     its own types. The generators in `packages/adapters/gen` read the GPL element description and
-     are GPL.
+     neighbours (printed files get it from the generator; the JSON files through `REUSE.toml`).
+     The wrappers import the elements by package name only (`paidia/element/define`,
+     `paidia/loader`, `paidia/core` for types), never a GPL file by a relative path (Biome's
+     `noRestrictedImports` enforces it). The loader declares its own types. The generators in
+     `packages/adapters/gen` read the GPL element description and are GPL.
    - `packages/remote`: **AGPL-3.0-or-later** (its own `LICENSE`, an SPDX header in each file; a
      network service owes its source to its users). Keep it out of the `paidia` npm
      package.
@@ -123,17 +113,15 @@ Done (decisions in `docs/plan.md`, by number):
    - `LICENSES/` holds exactly the five texts used; a new licence in the tree adds its text.
    - A new dependency or vendored file must be compatible with where it lands (a vendored file
      keeps its licence, noted in `REUSE.toml`; the permissive set takes none). For GPL code:
-     MIT, BSD, Apache-2.0, LGPL, GPL-3.0, EUPL-1.2 (its appendix lists GPL-3.0), MPL-2.0, and
-     permissive ones like them (ISC, Zlib, 0BSD, BSL-1.0, Unicode-3.0, CC0-1.0, Unlicense); for
-     fonts also OFL-1.1, for data also the W3C Document licence (the author, 2026-12-02). EPL,
-     GPL-2.0-only and any other: ask first.
+     MIT, BSD, Apache-2.0, LGPL, GPL-3.0, EUPL-1.2, MPL-2.0, and permissive ones like them (ISC,
+     Zlib, 0BSD, BSL-1.0, Unicode-3.0, CC0-1.0, Unlicense); for fonts also OFL-1.1, for data
+     also the W3C Document licence (the author, 2026-12-02). EPL, GPL-2.0-only and any other:
+     ask first.
    - A contribution is under its directory's licence, with `Signed-off-by` (`CONTRIBUTING.md`).
 
 ## Writing
 
-All text, for people and for agents, follows `.claude/rules/writing.md`: concise, plain,
-self-contained, no narration, ordered for the reader.
-
+All text follows `.claude/rules/writing.md`: concise, plain, self-contained, no narration.
 **Every doc stays current** (the author's standing instruction, 2026-12-04). A change fixes
 each text it makes wrong in the same commit: README, `docs/`, comments, module headers, this
 file, rules, skills. Search for what changed (`rg <name>`) rather than recalling where it is
@@ -204,8 +192,8 @@ them.
 - TypeScript is strict and erasable; tests sit beside the code (`.claude/rules/typescript.md`).
 - Validate untrusted data with `packages/protocol/schema.ts`, never zod.
 - npm only updates `package-lock.json`; Nix installs `node_modules`. New packages must be
-  at least 14 days old (`.npmrc`). Temporary exception, the author's of 2026-12-03: until
-  2027-01-15, any version released before 2027 may be taken whatever its age (`before=` in
-  the `.npmrc` files); versions released in 2027 keep the gate. On or after 2027-01-15, the
-  `before=` lines, the dev shell's reminder and these notes go.
+  at least 14 days old (`.npmrc`). Exception (the author, 2026-12-03): until 2027-01-15 any
+  version released before 2027 may be taken whatever its age (`before=` in the `.npmrc`
+  files). On or after 2027-01-15, the `before=` lines, the dev shell's reminder and these
+  notes go.
 - Every Nix module opens with a header comment (`.claude/rules/nix.md`).
