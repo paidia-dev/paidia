@@ -32,7 +32,7 @@ import {
 import { configure, defaultBase, frameSettings, sandboxSettings } from "./config.ts";
 import { type FrameSource, frameSource, type Release } from "./frames.ts";
 import { checkHash, sha256 } from "./hash.ts";
-import { type Grammar, Highlighter } from "./highlight.ts";
+import { type Grammar, Highlighter } from "../core/highlight.ts";
 
 export { configure, defaultBase };
 

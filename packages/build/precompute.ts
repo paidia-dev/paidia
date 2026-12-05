@@ -23,8 +23,8 @@ import { join } from "node:path";
 import { startNodeWorker, type NodeWorker } from "../conformance/node-host.ts";
 import { materialize } from "./blobs.ts";
 import { dedent } from "../core/dedent.ts";
-import { Router } from "../core/router.ts";
-import { Client } from "../core/rpc.ts";
+import { Router } from "../kernel/router.ts";
+import { Client } from "../kernel/rpc.ts";
 import {
   applyItems,
   checkItem,

@@ -22,7 +22,7 @@ import {
   union,
   unknown,
 } from "../protocol/schema.ts";
-import { tokenAt } from "./svg.ts";
+import { tokenAt } from "../core/svg.ts";
 
 const height = object(
   { type: literal("height"), value: number({ minimum: 0, maximum: 4000 }) },

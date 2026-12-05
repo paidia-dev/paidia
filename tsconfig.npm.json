@@ -10,6 +10,7 @@
   "include": [
     "packages/protocol",
     "packages/core",
+    "packages/kernel",
     "packages/solid",
     "packages/headers",
     "packages/worker",

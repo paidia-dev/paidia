@@ -10,7 +10,7 @@
  * the kit's own client.
  */
 import { isDeepStrictEqual } from "node:util";
-import type { Channel } from "../core/channel.ts";
+import type { Channel } from "../kernel/channel.ts";
 import { LspConnection } from "../core/lsp-session.ts";
 import { type Manifest, workerFeatures } from "../protocol/index.ts";
 import type { KitOptions } from "./kit.ts";

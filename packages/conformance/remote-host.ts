@@ -5,7 +5,7 @@
  * client, so that a remote is held to the protocol by the same checks as a
  * local worker.
  */
-import { Listeners } from "../core/channel.ts";
+import { Listeners } from "../kernel/channel.ts";
 import {
   beforeSchema,
   type Hello,

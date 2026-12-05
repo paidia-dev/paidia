@@ -4,10 +4,10 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Manifest } from "../protocol/index.ts";
-import { configure } from "./config.ts";
-import type { EngineState } from "./engine.ts";
+import { configure } from "../kernel/config.ts";
+import type { EngineState } from "../kernel/engine.ts";
 import { createPlayground } from "./playground.ts";
-import type { Language, Registry } from "./registry.ts";
+import type { Language, Registry } from "../kernel/registry.ts";
 import { encodeProgram } from "./storage.ts";
 
 afterEach(() => {

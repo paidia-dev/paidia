@@ -20,7 +20,7 @@ import {
   type Messages,
 } from "../protocol/messages.ts";
 
-import { takeConfiguredMessages } from "./config.ts";
+import { takeConfiguredMessages } from "../kernel/config.ts";
 
 export type { Catalogue, MessageKey, MessageOverrides, Messages };
 

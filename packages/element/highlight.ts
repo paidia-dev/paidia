@@ -5,7 +5,7 @@
  * manifest and grammar only, never an engine (D5).
  */
 import type { Token } from "../core/highlight.ts";
-import { catalog } from "../core/catalog.ts";
+import { catalog } from "../kernel/catalog.ts";
 
 export async function highlight(
   language: string,

@@ -33,8 +33,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
-import { Router } from "../core/router.ts";
-import { Client } from "../core/rpc.ts";
+import { Router } from "../kernel/router.ts";
+import { Client } from "../kernel/rpc.ts";
 import {
   applyItems,
   checkItem,

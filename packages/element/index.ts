@@ -5,8 +5,8 @@
  * `diagnoseSandbox()`, and `addStyleSheet()` and `setDefaultStyles()`, which
  * style every playground (docs/styling.md).
  */
-export { configure } from "../core/config.ts";
-export { diagnoseSandbox } from "../core/sandbox.ts";
+export { configure } from "../kernel/config.ts";
+export { diagnoseSandbox } from "../kernel/sandbox.ts";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
 export { PaidiaPlayground, PaidiaItems, PaidiaOutput } from "./shells.ts";
 export type { UpgradeOptions } from "./upgrade.ts";

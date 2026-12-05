@@ -8,8 +8,8 @@
  * The model needs a DOM only to show an editor (`attach()`); `catalog` reads
  * packages without starting an engine, `registry` adds engines per scope.
  */
-export { type Catalog, type CatalogEntry, catalog } from "./catalog.ts";
-export { configure, defaultBase, type RemoteConfig } from "./config.ts";
+export { type Catalog, type CatalogEntry, catalog } from "../kernel/catalog.ts";
+export { configure, defaultBase, type RemoteConfig } from "../kernel/config.ts";
 export type { EditorFeature, Keymap } from "./editor.ts";
 export { escapeHtml, type Grammar, Highlighter, type Token } from "./highlight.ts";
 export {
@@ -33,8 +33,8 @@ export {
   type Selection,
   type StorageOption,
 } from "./playground.ts";
-export { type Language, Registry, registry } from "./registry.ts";
-export { diagnoseSandbox, type Launcher } from "./sandbox.ts";
+export { type Language, Registry, registry } from "../kernel/registry.ts";
+export { diagnoseSandbox, type Launcher } from "../kernel/sandbox.ts";
 export { addStyleSheet, setDefaultStyles } from "./styles.ts";
 export {
   browserStorage,

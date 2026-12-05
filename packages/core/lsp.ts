@@ -6,12 +6,12 @@
  */
 import { LSPClient, serverDiagnostics } from "@codemirror/lsp-client";
 import { KINDS, PROTOCOL_VERSION } from "../protocol/index.ts";
-import { HOST_FEATURES_NAMED, withLocale } from "./negotiation.ts";
+import { HOST_FEATURES_NAMED, withLocale } from "../kernel/negotiation.ts";
 import { semanticTokens } from "./semantic-tokens.ts";
 import { inlayHints } from "./inlay-hints.ts";
-import type { Engine } from "./engine.ts";
+import type { Engine } from "../kernel/engine.ts";
 import { loadMarked } from "./editor/marked.ts";
-import { sanitize } from "./sanitize.ts";
+import { sanitize } from "../kernel/sanitize.ts";
 
 /** A client on the engine's connection; call after `engine.activate()`. */
 export function languageClient(

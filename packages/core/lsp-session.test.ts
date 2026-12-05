@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { hostNegotiation, KINDS, PROTOCOL_VERSION } from "../protocol/index.ts";
-import type { Channel } from "./channel.ts";
+import type { Channel } from "../kernel/channel.ts";
 import { fake, type Handler, echoServer } from "./lsp-fake.ts";
 import { LspConnection, type LspSession } from "./lsp-session.ts";
-import { HOST_FEATURES_NAMED } from "./negotiation.ts";
+import { HOST_FEATURES_NAMED } from "../kernel/negotiation.ts";
 
 const cleanups: (() => Promise<void> | void)[] = [];
 

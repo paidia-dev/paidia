@@ -28,7 +28,7 @@ export async function render(parts: readonly Markup[]): Promise<{ text: string; 
   }
   const [{ marked }, { sanitize }] = await Promise.all([
     import("marked"),
-    import("../sanitize.ts"),
+    import("../../kernel/sanitize.ts"),
   ]);
   const html = parts
     .map((p) =>

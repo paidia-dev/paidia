@@ -5,12 +5,12 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import type { Manifest } from "../protocol/index.ts";
-import type { Channel } from "./channel.ts";
-import type { EngineState } from "./engine.ts";
+import type { Channel } from "../kernel/channel.ts";
+import type { EngineState } from "../kernel/engine.ts";
 import { echoServer, fake, type Handler } from "./lsp-fake.ts";
 import { type ConnectionOptions, LspConnection } from "./lsp-session.ts";
 import { createPlayground, type Playground, type PlaygroundOptions } from "./playground.ts";
-import type { Language, Registry } from "./registry.ts";
+import type { Language, Registry } from "../kernel/registry.ts";
 
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {

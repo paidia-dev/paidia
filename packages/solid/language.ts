@@ -5,7 +5,7 @@
  */
 import { createEffect, createMemo, createSignal, untrack } from "solid-js";
 import type { Playground } from "../core/playground.ts";
-import type { CatalogEntry, CatalogView } from "../core/catalog.ts";
+import type { CatalogEntry, CatalogView } from "../kernel/catalog.ts";
 
 const registryIds = new WeakMap<CatalogView, number>();
 let lastId = 0;

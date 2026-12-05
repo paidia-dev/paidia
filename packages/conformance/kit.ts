@@ -33,8 +33,8 @@ import { dirname, join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { decodeBlob } from "../core/encoding.ts";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
-import { Client, RpcError, Timeout } from "../core/rpc.ts";
-import { Router } from "../core/router.ts";
+import { Client, RpcError, Timeout } from "../kernel/rpc.ts";
+import { Router } from "../kernel/router.ts";
 import {
   applyItems,
   checkItem,

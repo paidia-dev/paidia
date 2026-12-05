@@ -13,7 +13,7 @@
  * The style registry is global (docs/plan.md D76), so a bundled copy of the
  * library on the same page shares it.
  */
-export { configure } from "../core/config.ts";
+export { configure } from "../kernel/config.ts";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
 import { defineOnce } from "./shell.ts";
 import { PaidiaPlayground, PaidiaItems, PaidiaOutput } from "./shells.ts";

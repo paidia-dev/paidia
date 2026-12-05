@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
 import { type NodeWorker, startNodeWorker } from "../conformance/node-host.ts";
 import type { Manifest } from "../protocol/index.ts";
-import { type Channel, pair } from "./channel.ts";
+import { type Channel, pair } from "../kernel/channel.ts";
 
 const fixture = join(import.meta.dirname, "..", "conformance", "fixtures", "echo");
 

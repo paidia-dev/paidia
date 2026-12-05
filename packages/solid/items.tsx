@@ -20,8 +20,8 @@ import {
 import { parseAnsi } from "../core/ansi.ts";
 import { edgePath, graphSvg, labelPoint, layoutGraph } from "../core/graph.ts";
 import { escapeHtml } from "../core/highlight.ts";
-import type { CatalogEntry, CatalogView } from "../core/catalog.ts";
-import { htmlRenderer, renderInFrame } from "../core/render-host.ts";
+import type { CatalogEntry, CatalogView } from "../kernel/catalog.ts";
+import { htmlRenderer, renderInFrame } from "../kernel/render-host.ts";
 import { offsetIn, rangeHas, rangesOverlap } from "../core/ranges.ts";
 import { themeSvgFor } from "../core/svg.ts";
 import type { Translator } from "../core/i18n.ts";

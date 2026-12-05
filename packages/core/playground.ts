@@ -65,17 +65,17 @@ import {
   toCodeRange as toCode,
   toDocumentRange,
 } from "./code-range.ts";
-import { chooseRemote, defaultLsp, type LspMode, sandboxSettings } from "./config.ts";
+import { chooseRemote, defaultLsp, type LspMode, sandboxSettings } from "../kernel/config.ts";
 import type { Editor, EditorFeature, Keymap } from "./editor.ts";
 import type { LspConnection, LspSession } from "./lsp-session.ts";
 import { type Capabilities, capabilitiesOf, NO_CAPABILITIES } from "./queries/capabilities.ts";
 import { codeChanges } from "./queries/edits.ts";
 import { render } from "./queries/markup.ts";
-import type { EngineState, RunLimits } from "./engine.ts";
+import type { EngineState, RunLimits } from "../kernel/engine.ts";
 import { flush as flushClient } from "./flush.ts";
 import type { Token } from "./highlight.ts";
-import { type Language, type Registry, registry as pageRegistry } from "./registry.ts";
-import { Timeout } from "./rpc.ts";
+import { type Language, type Registry, registry as pageRegistry } from "../kernel/registry.ts";
+import { Timeout } from "../kernel/rpc.ts";
 import { createStore, type Selection, type Store } from "./store.ts";
 import {
   browserStorage,

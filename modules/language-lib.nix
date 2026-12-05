@@ -68,6 +68,7 @@ let
     ../packages/protocol
     ../packages/build
     ../packages/core
+    ../packages/kernel
     ../packages/frame/world.ts
     ../packages/frame/policy.ts
     ../packages/conformance

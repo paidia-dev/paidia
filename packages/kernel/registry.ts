@@ -27,7 +27,7 @@ import { PlaygroundError } from "../protocol/error.ts";
 import { type RemoteSettings, sandboxSettings } from "./config.ts";
 import { Engine } from "./engine.ts";
 import { type FrameSource, frameSource } from "./frames.ts";
-import type { LspConnection } from "./lsp-session.ts";
+import type { LspConnection } from "../core/lsp-session.ts";
 import { openFrame, openInlineFrame } from "./sandbox.ts";
 
 export type { Catalog, CatalogEntry, IndexEntry };
@@ -280,7 +280,7 @@ export class Registry {
           .then(async () => {
             // Loaded on activation: the client and its Markdown renderer are
             // not needed before (O11).
-            const { languageClient } = await import("./lsp.ts");
+            const { languageClient } = await import("../core/lsp.ts");
             const c = languageClient(made(), {
               ...(options?.locale ? { locale: options.locale } : {}),
             });
@@ -293,7 +293,7 @@ export class Registry {
         connection ??= made()
           .activate()
           .then(async () => {
-            const { LspConnection } = await import("./lsp-session.ts");
+            const { LspConnection } = await import("../core/lsp-session.ts");
             return LspConnection.start(made().channel, {
               ...(options?.locale ? { locale: options.locale } : {}),
             });

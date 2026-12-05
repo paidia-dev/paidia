@@ -4,7 +4,7 @@
  * the page in a browser.
  */
 import { Worker } from "node:worker_threads";
-import { Listeners, type Channel } from "../core/channel.ts";
+import { Listeners, type Channel } from "../kernel/channel.ts";
 import type { Variant } from "../protocol/index.ts";
 
 export interface NodeWorker {

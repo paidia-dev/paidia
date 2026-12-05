@@ -17,7 +17,7 @@ import {
   freezeSandbox,
   sandboxSettings,
 } from "./config.ts";
-import { webStorage } from "./storage.ts";
+import { webStorage } from "../core/storage.ts";
 
 /** What a page that never configured the sandbox has (the default, byte for byte). */
 const DEFAULT = {

@@ -24,13 +24,13 @@
 import { ErrorCodes, isLocaleTag, KINDS, PROTOCOL_VERSION } from "../protocol/index.ts";
 import type { Position, Range } from "../protocol/index.ts";
 import { offsetAt } from "../protocol/text.ts";
-import type { Channel } from "./channel.ts";
+import type { Channel } from "../kernel/channel.ts";
 import { diffText } from "./changes.ts";
 import { positionOf } from "./code-range.ts";
-import { HOST_FEATURES_NAMED } from "./negotiation.ts";
+import { HOST_FEATURES_NAMED } from "../kernel/negotiation.ts";
 import { type Capabilities, capabilitiesOf, NO_CAPABILITIES } from "./queries/capabilities.ts";
 import * as shape from "./queries/shape.ts";
-import { Client, RpcError } from "./rpc.ts";
+import { Client, RpcError } from "../kernel/rpc.ts";
 
 export type {
   CodeAction,

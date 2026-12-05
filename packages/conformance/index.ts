@@ -7,8 +7,8 @@
  * The kit itself is `paidia check`; this is for a check of a language's
  * own behaviour beyond it.
  */
-export { Engine } from "../core/engine.ts";
-export { Client, RpcError, Timeout } from "../core/rpc.ts";
-export { Router } from "../core/router.ts";
+export { Engine } from "../kernel/engine.ts";
+export { Client, RpcError, Timeout } from "../kernel/rpc.ts";
+export { Router } from "../kernel/router.ts";
 export { type NodeWorker, startNodeWorker } from "./node-host.ts";
 export { hoverText, printedText } from "./kit.ts";
