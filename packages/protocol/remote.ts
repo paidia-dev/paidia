@@ -27,17 +27,66 @@ import {
 } from "./schema.ts";
 import { identifier } from "./manifest.ts";
 
-/** The wire's major version; the subprotocol name carries it. */
+/** The wire's first major version; the subprotocol name carries it. */
 export const REMOTE_PROTOCOL = 1;
-/** The WebSocket subprotocol a page asks for. */
+/** The version that adds the page's lowered limits and the maintenance refusal (D93). */
+export const REMOTE_PROTOCOL_2 = 2;
+/** The WebSocket subprotocol of version 1. */
 export const REMOTE_SUBPROTOCOL = `paidia-remote.${REMOTE_PROTOCOL}`;
+/** The WebSocket subprotocol of version 2. */
+export const REMOTE_SUBPROTOCOL_2 = `paidia-remote.${REMOTE_PROTOCOL_2}`;
+/** What a page offers, newest first: a remote that knows only `.1` picks it. */
+export const REMOTE_SUBPROTOCOLS = [REMOTE_SUBPROTOCOL_2, REMOTE_SUBPROTOCOL] as const;
+
+/** The version a subprotocol name stands for; undefined for any other name. */
+export function remoteVersion(subprotocol: string | false | undefined): 1 | 2 | undefined {
+  return subprotocol === REMOTE_SUBPROTOCOL
+    ? REMOTE_PROTOCOL
+    : subprotocol === REMOTE_SUBPROTOCOL_2
+      ? REMOTE_PROTOCOL_2
+      : undefined;
+}
+
+/** The wire's version in a frame: the one the handshake settled. */
+const wireVersion = union([literal(REMOTE_PROTOCOL), literal(REMOTE_PROTOCOL_2)]);
 
 const hexHash = string({ pattern: /^[0-9a-f]{64}$/ });
+
+/**
+ * What a page may ask for a worker's jail (wire version 2): at most the
+ * operator's cap and the engine's own request, at least the operator's floor
+ * (`applyLimit`). A page lowers a limit; it never raises one.
+ */
+export const pageLimitsSchema = object(
+  {
+    memoryMiB: optional(number({ integer: true, minimum: 16 })),
+    cpuSeconds: optional(number({ integer: true, minimum: 1 })),
+    wallSeconds: optional(number({ integer: true, minimum: 1 })),
+    idleSeconds: optional(number({ integer: true, minimum: 1 })),
+  },
+  { strict: true },
+);
+export type PageLimits = Infer<typeof pageLimitsSchema>;
+
+/**
+ * One limit of a jail: `max(floor, min(page, engine, cap))`. An absent `page`
+ * or `floor` does not count. The operator's configuration makes sure that a
+ * floor is not above its cap.
+ */
+export function applyLimit(parts: {
+  floor?: number | undefined;
+  page?: number | undefined;
+  engine: number;
+  cap: number;
+}): number {
+  return Math.max(parts.floor ?? 0, Math.min(parts.page ?? Infinity, parts.engine, parts.cap));
+}
 
 /** The page's first frame, within 5 s of the open. */
 export const helloSchema = object(
   {
-    paidia: literal(REMOTE_PROTOCOL),
+    /** The version the handshake settled: `1` or `2`. */
+    paidia: wireVersion,
     /** The package's id. */
     package: identifier,
     /** sha256 (hex) of the `manifest.json` the page holds. */
@@ -52,6 +101,8 @@ export const helloSchema = object(
         { strict: true },
       ),
     ),
+    /** Lower limits than the engine's own (version 2 only; a version 1 hello with it is refused). */
+    limits: optional(pageLimitsSchema),
   },
   { strict: true },
 );
@@ -59,7 +110,7 @@ export type Hello = Infer<typeof helloSchema>;
 
 /** What the remote says while a worker waits for room: the places ahead. */
 export const queuedSchema = object(
-  { paidia: literal(REMOTE_PROTOCOL), queued: number({ integer: true, minimum: 0 }) },
+  { paidia: wireVersion, queued: number({ integer: true, minimum: 0 }) },
   { strict: true },
 );
 export type Queued = Infer<typeof queuedSchema>;
@@ -67,7 +118,7 @@ export type Queued = Infer<typeof queuedSchema>;
 /** The remote's last frame before the worker's own. */
 export const welcomeSchema = object(
   {
-    paidia: literal(REMOTE_PROTOCOL),
+    paidia: wireVersion,
     session: string({ minLength: 1, maxLength: 128 }),
     resumed: boolean(),
     /** Frames the remote received after the previous welcome (for `resume`). */
@@ -81,6 +132,13 @@ export const welcomeSchema = object(
         idleMs: number({ integer: true, minimum: 0 }),
         sessionMs: number({ integer: true, minimum: 0 }),
         resumeMs: number({ integer: true, minimum: 0 }),
+        /**
+         * What applies to the jail (version 2): the memory and the CPU seconds
+         * after the page's request, the floors and the caps; the wall clock and
+         * the idle time are `sessionMs` and `idleMs`.
+         */
+        memoryMiB: optional(number({ integer: true, minimum: 1 })),
+        cpuSeconds: optional(number({ integer: true, minimum: 1 })),
       },
       { strict: true },
     ),
@@ -106,6 +164,8 @@ export const infoSchema = object(
       maxItems: 4096,
     }),
     source: optional(string({ maxLength: 512 })),
+    /** True while the remote refuses new sessions (maintenance, D93); running ones finish. */
+    maintenance: optional(boolean()),
   },
   { strict: true },
 );
@@ -134,7 +194,7 @@ export const CloseCodes = {
   clientLimit: 4429,
   /** The process could not start, or exited. */
   processEnded: 4500,
-  /** The queue is full, or the wait passed `queueMs`. */
+  /** The queue is full, the wait passed `queueMs`, or the remote is in maintenance. */
   full: 4503,
   /** A limit ended the jail. */
   limit: 4507,
@@ -153,7 +213,7 @@ export const CLOSE_WORDS = {
   4404: ["unknown-build", "unknown-worker", "no-runtime"],
   4429: ["client-limit", "rate", "busy-sockets"],
   4500: ["start", "exited"],
-  4503: ["queue-full", "queue-timeout"],
+  4503: ["queue-full", "queue-timeout", "maintenance"],
   4507: ["memory", "cpu", "processes", "disk", "output", "time", "idle"],
   4512: ["draining"],
 } as const satisfies Record<number, readonly string[]>;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, it } from "vitest";
 import {
+  applyLimit,
   beforeSchema,
   CLOSE_WORDS,
   canonicalJson,
@@ -9,6 +10,8 @@ import {
   helloSchema,
   MAX_TOKEN_SECONDS,
   parseCloseReason,
+  REMOTE_SUBPROTOCOLS,
+  remoteVersion,
   type RemoteSpec,
   remoteSpecSchema,
   sha256Hex,
@@ -32,11 +35,75 @@ describe("the hello", () => {
 
   it("is strict: an extra key, a wrong version, a bad hash and a missing field are refused", () => {
     expect(is(helloSchema, { ...hello, extra: 1 })).toBe(false);
-    expect(is(helloSchema, { ...hello, paidia: 2 })).toBe(false);
+    expect(is(helloSchema, { ...hello, paidia: 3 })).toBe(false);
     expect(is(helloSchema, { ...hello, build: "abc" })).toBe(false);
     expect(is(helloSchema, { ...hello, worker: undefined })).toBe(false);
     expect(is(helloSchema, { ...hello, package: "../x" })).toBe(false);
     expect(is(helloSchema, [])).toBe(false);
+  });
+});
+
+describe("wire version 2", () => {
+  const hello = { paidia: 2, package: "echo", build: hash, worker: "server" };
+
+  it("offers .2 before .1 and names the version of each", () => {
+    expect([...REMOTE_SUBPROTOCOLS]).toEqual(["paidia-remote.2", "paidia-remote.1"]);
+    expect(remoteVersion("paidia-remote.2")).toBe(2);
+    expect(remoteVersion("paidia-remote.1")).toBe(1);
+    expect(remoteVersion("paidia-remote.3")).toBeUndefined();
+    expect(remoteVersion(false)).toBeUndefined();
+  });
+
+  it("lets a hello carry lowered limits, strictly", () => {
+    expect(is(helloSchema, hello)).toBe(true);
+    expect(is(helloSchema, { ...hello, limits: { memoryMiB: 64, wallSeconds: 5 } })).toBe(true);
+    expect(is(helloSchema, { ...hello, limits: { memoryMiB: 4 } })).toBe(false);
+    expect(is(helloSchema, { ...hello, limits: { busyMs: 5000 } })).toBe(false);
+    expect(is(helloSchema, { ...hello, limits: { cpuSeconds: 0 } })).toBe(false);
+  });
+
+  it("lets a welcome say what applies", () => {
+    const welcome = {
+      paidia: 2,
+      session: "s",
+      resumed: false,
+      received: 0,
+      limits: {
+        up: 1,
+        down: 1,
+        idleMs: 0,
+        sessionMs: 0,
+        resumeMs: 0,
+        memoryMiB: 64,
+        cpuSeconds: 5,
+      },
+      features: [],
+    };
+    expect(is(beforeSchema, welcome)).toBe(true);
+    expect(is(beforeSchema, { paidia: 2, queued: 1 })).toBe(true);
+    expect(is(beforeSchema, { ...welcome, limits: { ...welcome.limits, memoryMiB: 0 } })).toBe(
+      false,
+    );
+  });
+
+  it("closes a maintenance refusal with 4503 and a retry time", () => {
+    expect(closeReason("maintenance", 30)).toBe("maintenance; retry=30");
+    expect(parseCloseReason(4503, "maintenance; retry=30")).toEqual({
+      word: "maintenance",
+      retrySeconds: 30,
+    });
+    expect(parseCloseReason(4512, "maintenance")).toBeUndefined();
+  });
+
+  it("holds each limit between the floor and the lowest of the page, the engine and the cap", () => {
+    expect(applyLimit({ engine: 512, cap: 4096 })).toBe(512);
+    expect(applyLimit({ page: 64, engine: 512, cap: 4096 })).toBe(64);
+    // A page cannot raise a limit above the engine's request or the cap.
+    expect(applyLimit({ page: 9000, engine: 512, cap: 4096 })).toBe(512);
+    expect(applyLimit({ page: 9000, engine: 8192, cap: 4096 })).toBe(4096);
+    // Nor lower it below the operator's floor.
+    expect(applyLimit({ floor: 32, page: 1, engine: 512, cap: 4096 })).toBe(32);
+    expect(applyLimit({ floor: 32, engine: 8, cap: 4096 })).toBe(32);
   });
 });
 

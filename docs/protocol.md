@@ -589,7 +589,8 @@ colours, if your server offers them.
   without `demand`.
 - **`workers[].remote` (§3) and the wire (§8) are additions, each optional.** An older host
   ignores `remote` and refuses a worker with no variants, rightly: it cannot run one. The wire
-  has a version of its own in the subprotocol's name, `paidia-remote.1`.
+  has a version of its own in the subprotocol's name: `paidia-remote.1`, and `.2` (§8.4), which
+  a page offers beside `.1` and a remote that knows only `.1` answers with `.1`.
 - **`parts` (§1) is such an addition.** A host that does not know it fetches the file's own
   path, which a package with parts does not have, and fails with `HTTP 404` for it. It never
   loads part of a file.
@@ -617,6 +618,7 @@ none. Each later addition adds its row.
 | project | manifest `project?` (§2) | declared | offers no project files | ignores it |
 | translations | manifest `l10n?` and its files (§2) | declared | shows English | ignores it |
 | variant features | `variants[].features?` (§3) | declared | ignores it | ignores it |
+| wire `.2` | the subprotocol `paidia-remote.2`; `hello.limits?`, `welcome.limits.memoryMiB?`, `cpuSeconds?`; close 4503 `maintenance` (§8.4) | the subprotocol, offered beside `.1` | speaks `.1` | speaks `.1` |
 | manifest hash | `index.json` entries' `hash?`, the sha256 of `manifest.json` (§1) | declared | does not check the manifest | has none: the host reads the manifest unchecked, as before |
 
 ## 8. The wire to a remote
@@ -627,19 +629,22 @@ check the shapes; this section says what each side does with them.
 
 ### 8.1 One WebSocket, one worker
 
-A host opens a WebSocket with the subprotocol `paidia-remote.1` (a client that does not
-offer it fails the handshake). The socket's life is the worker's: opening starts a process,
+A host opens a WebSocket offering the subprotocols `paidia-remote.2` and `paidia-remote.1`, in
+that order; the remote picks the newest it knows, and a client that offers neither fails the
+handshake. `paidia` in every frame is the version the handshake settled (§8.4 says what `.2`
+adds). The socket's life is the worker's: opening starts a process,
 closing ends it. Text frames only, no compression.
 
 1. **`Hello`**, the client's first frame, within 5 s of the open (strict; any other key is
    refused):
-   `{ paidia: 1, package, build, worker, token?, resume? }`. `package` is the package's id;
+   `{ paidia, package, build, worker, token?, resume?, limits? }`. `package` is the package's id;
    `build` the sha256 (hex) of the `manifest.json` the client holds; `worker` a worker's id;
-   `token` a ticket (§8.3); `resume` is reserved.
-2. **`queued`**, zero or more times while the remote has no room: `{ paidia: 1, queued: n }`,
+   `token` a ticket (§8.3); `resume` is reserved; `limits` is version 2's (§8.4). A hello whose
+   `paidia` is not the handshake's version, or with `limits` on version 1, is 4400 `bad-hello`.
+2. **`queued`**, zero or more times while the remote has no room: `{ paidia, queued: n }`,
    `n` places ahead, sent again as it changes.
-3. **`welcome`**, once: `{ paidia: 1, session, resumed, received, limits: { up, down,
-   idleMs, sessionMs, resumeMs }, features, source? }`. `up` and `down` are the largest frame
+3. **`welcome`**, once: `{ paidia, session, resumed, received, limits: { up, down,
+   idleMs, sessionMs, resumeMs, memoryMiB?, cpuSeconds? }, features, source? }`. `up` and `down` are the largest frame
    each way, in bytes; `features` lists what the remote adds within version 1 (a side sends only
    what the other announced); `source` says where the remote's source is (an AGPL service owes
    it to its users).
@@ -660,9 +665,9 @@ between the hello and the welcome is a protocol error (4400 `protocol`).
 | 4404 | the remote holds no such build or worker, or nothing runnable | `unknown-build`, `unknown-worker`, `no-runtime` |
 | 4429 | this client's caps | `client-limit`, `rate`, `busy-sockets` |
 | 4500 | the process could not start, or exited | `start`, `exited` |
-| 4503 | the queue is full, or the wait passed its limit | `queue-full`, `queue-timeout` |
+| 4503 | the queue is full, the wait passed its limit, or the remote is in maintenance | `queue-full`, `queue-timeout`, `maintenance` |
 | 4507 | a limit ended the process | `memory`, `cpu`, `processes`, `disk`, `output`, `time`, `idle` |
-| 4512 | the remote is draining for a deploy | `draining` |
+| 4512 | the remote is ending its sessions for a deploy or a shutdown | `draining` |
 
 A close reason is a word from this list, or `<word>; retry=<seconds>`. It never holds a
 program's text, a path or a ticket. The remote accepts the handshake of a page whose origin is
@@ -698,8 +703,9 @@ files, as a site serves them, and `remote.json`:
 - `paidia engines <package-dir> <engines-dir>` writes this directory for a package whose
   workers are hosted.
 
-`GET <url>info` answers `{ "paidia-remote": 1, version, engines: [{ id, build }], source? }`
-for operators; a client never asks.
+`GET <url>info` answers `{ "paidia-remote": 1, version, engines: [{ id, build }], source?,
+maintenance? }` for operators (`maintenance: true` while new sessions are refused); a client
+never asks.
 
 ### 8.3 Tickets
 
@@ -711,7 +717,30 @@ nothing for a forger to choose. The remote compares the mac in constant time and
 and `exp`. The ticket goes in the hello, never in a URL, and never in a close reason.
 `signRemoteToken` and `verifyRemoteToken` in `packages/protocol/remote.ts` do both.
 
-### 8.4 Checking a remote
+### 8.4 Version 2: lowered limits and maintenance (D93)
+
+A page may ask for less than the engine would get, never for more, and a remote may be taken
+out of service without ending what runs. Both are version 2's; a page offers `.2` beside `.1`
+and a remote that knows only `.1` answers `.1`, whose frames are exactly as before.
+
+- **`hello.limits`**, strict, each optional: `{ memoryMiB (at least 16), cpuSeconds,
+  wallSeconds, idleSeconds }`. Each limit of the jail is `max(floor, min(page, engine, cap))`:
+  the page's request, the engine's own (`remote.json`'s `limits`, else the operator's default),
+  the operator's cap above, the operator's floor below. A request above the engine's or the
+  cap changes nothing; one below the floor is raised to it. The operator's configuration
+  fails at start when a floor is above its cap.
+- **`welcome.limits`** says what applies: `memoryMiB` and `cpuSeconds` of the jail (version 2
+  only), and, as before, `sessionMs` (the wall clock) and `idleMs`. A page reads them and
+  shows what a run may use.
+- **Maintenance.** While the remote is in maintenance (`maintenance = true`, or `paidia remote
+  drain` at run time), a new connection is closed 4503 `maintenance; retry=<seconds>` and
+  `GET info` says `maintenance: true`; sessions that run finish. A page tells the reader and,
+  where a browser variant fits, uses it. This is not a deploy's end: `4512 draining` closes the
+  sessions that remain when the remote stops.
+- **The control socket** is the remote's own, not the wire's: a Unix socket in the service's
+  runtime directory, mode 0600, owned by the service's user (`docs/remote.md`).
+
+### 8.5 Checking a remote
 
 `paidia check <package-dir> --remote <url> [--secret-file <file>]` runs the kit's checks of a
 worker's behaviour with every worker through the remote, after two refusals every remote

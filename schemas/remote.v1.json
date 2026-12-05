@@ -7,7 +7,14 @@
       "type": "object",
       "properties": {
         "paidia": {
-          "const": 1
+          "anyOf": [
+            {
+              "const": 1
+            },
+            {
+              "const": 2
+            }
+          ]
         },
         "package": {
           "type": "string",
@@ -43,6 +50,29 @@
             "received"
           ],
           "additionalProperties": false
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "memoryMiB": {
+              "type": "integer",
+              "minimum": 16
+            },
+            "cpuSeconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "wallSeconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "idleSeconds": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -59,7 +89,14 @@
           "type": "object",
           "properties": {
             "paidia": {
-              "const": 1
+              "anyOf": [
+                {
+                  "const": 1
+                },
+                {
+                  "const": 2
+                }
+              ]
             },
             "queued": {
               "type": "integer",
@@ -76,7 +113,14 @@
           "type": "object",
           "properties": {
             "paidia": {
-              "const": 1
+              "anyOf": [
+                {
+                  "const": 1
+                },
+                {
+                  "const": 2
+                }
+              ]
             },
             "session": {
               "type": "string",
@@ -112,6 +156,14 @@
                 "resumeMs": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "memoryMiB": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "cpuSeconds": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               },
               "required": [
@@ -183,6 +235,9 @@
         "source": {
           "type": "string",
           "maxLength": 512
+        },
+        "maintenance": {
+          "type": "boolean"
         }
       },
       "required": [
