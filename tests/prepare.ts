@@ -114,32 +114,24 @@ await writeFile(
   ].join("\n"),
 );
 
-// The keyboard, screen readers, a start on the first edit, localStorage (D61): once on the
-// library client, once on the model's session, which only the site's script chooses (D85, D105).
+// The keyboard, screen readers, a start on the first edit, localStorage (D61).
 await writeFile(
-  join(out, "access-session.js"),
-  'import { configure } from "/element/define.js";\nconfigure({ lsp: "session" });\n',
+  join(out, "access.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds access test</title>',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="keys" language="echo" base="/" start="edit" storage="local">',
+    '  echo "keys"',
+    "</paidia-playground>",
+    '<button id="after" type="button">After</button>',
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
 );
-for (const lsp of ["client", "session"]) {
-  await writeFile(
-    join(out, lsp === "client" ? "access.html" : "access-session.html"),
-    [
-      "<!doctype html>",
-      '<html lang="en">',
-      '<head><meta charset="utf-8"><title>Playgrounds access test</title>',
-      ...(lsp === "session" ? ['<script type="module" src="/access-session.js"></script>'] : []),
-      '<script type="module" src="/element/define.js"></script></head>',
-      "<body><main>",
-      '<paidia-playground id="keys" language="echo" base="/" start="edit" storage="local">',
-      '  echo "keys"',
-      "</paidia-playground>",
-      '<button id="after" type="button">After</button>',
-      "</main></body>",
-      "</html>",
-      "",
-    ].join("\n"),
-  );
-}
 
 // A hostile renderer in its frame (D105): the probe's ports are the program's text.
 await writeFile(

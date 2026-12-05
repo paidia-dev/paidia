@@ -8,15 +8,14 @@
       "/element/config-*.js",
       "/element/define.js",
       "/element/diagnose-*.js",
-      "/element/editor-*.js",
       "/element/graph-*.js",
       "/element/highlight-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
       "/element/rolldown-runtime-*.js",
-      "/element/semantic-tokens-*.js",
       "/element/shells-*.js",
       "/element/static.css",
+      "/element/text-*.js",
       "/index.json",
       "/packages/echo.*/echo.tmLanguage.json",
       "/packages/echo.*/manifest.json",
@@ -25,9 +24,6 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
-      "/element/lsp-*.js",
-      "/element/marked.esm-*.js",
-      "/element/negotiation-*.js",
       "/frame/wasm/*.html"
     ]
   },
@@ -40,15 +36,14 @@
       "/element/config-*.js",
       "/element/define.js",
       "/element/diagnose-*.js",
-      "/element/editor-*.js",
       "/element/graph-*.js",
       "/element/highlight-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
       "/element/rolldown-runtime-*.js",
-      "/element/semantic-tokens-*.js",
       "/element/shells-*.js",
       "/element/static.css",
+      "/element/text-*.js",
       "/index.json",
       "/packages/lambda-template.*/lambda-template.tmLanguage.json",
       "/packages/lambda-template.*/manifest.json",
@@ -56,9 +51,6 @@
     ],
     "active": [
       "/blobs/*.js",
-      "/element/lsp-*.js",
-      "/element/marked.esm-*.js",
-      "/element/negotiation-*.js",
       "/frame/wasm/*.html"
     ]
   },
@@ -71,15 +63,14 @@
       "/element/config-*.js",
       "/element/define.js",
       "/element/diagnose-*.js",
-      "/element/editor-*.js",
       "/element/graph-*.js",
       "/element/highlight-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
       "/element/rolldown-runtime-*.js",
-      "/element/semantic-tokens-*.js",
       "/element/shells-*.js",
       "/element/static.css",
+      "/element/text-*.js",
       "/index.json",
       "/packages/lambda-template-rust.*/lambda-template.tmLanguage.json",
       "/packages/lambda-template-rust.*/manifest.json",
@@ -88,9 +79,6 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.wasm",
-      "/element/lsp-*.js",
-      "/element/marked.esm-*.js",
-      "/element/negotiation-*.js",
       "/frame/wasm/*.html"
     ]
   }

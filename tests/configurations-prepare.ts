@@ -93,6 +93,17 @@ const playground = (language: string, attributes = "") =>
 // The spacer puts a playground three viewports below the top; a page's CSP allows no `style` attribute.
 await writeFile(join(site, "configurations.css"), ".spacer { height: 300vh; }\n");
 await writeFile(
+  join(site, "readonly-none.js"),
+  [
+    'document.getElementById("edit")?.addEventListener("click", () => {',
+    '  const el = document.getElementById("p");',
+    '  el?.removeAttribute("readonly");',
+    '  el?.setAttribute("editor", "full");',
+    "});",
+    "",
+  ].join("\n"),
+);
+await writeFile(
   join(site, "static.html"),
   page("static", [], [playground("echo"), '<p id="after">after the playground</p>']),
 );
@@ -140,6 +151,25 @@ for (const language of languages) {
             attributes: { id: "p", editor: "none" },
           },
         ),
+      ],
+    ),
+  );
+  // `run` and a site's own Edit button (D114): the script is a file, as the page's policy needs.
+  await writeFile(
+    join(site, `readonly-none-${language}.html`),
+    page(
+      `readonly-none ${language}`,
+      [define, '<script type="module" src="/readonly-none.js"></script>'],
+      [
+        renderStatic(
+          { language, code: CODE[language]?.code ?? "" },
+          {
+            base: "/",
+            highlight: (_, code) => tokens(code),
+            attributes: { id: "p", editor: "none", readonly: "" },
+          },
+        ),
+        '<button id="edit" type="button">Edit</button>',
       ],
     ),
   );

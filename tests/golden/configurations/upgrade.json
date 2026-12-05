@@ -21,16 +21,15 @@
       "/element/highlight-*.js",
       "/element/playground-*.js",
       "/element/rolldown-runtime-*.js",
-      "/element/semantic-tokens-*.js",
+      "/element/text-*.js",
       "/packages/echo.*/echo.tmLanguage.json",
       "/packages/echo.*/manifest.json"
     ],
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
-      "/element/lsp-*.js",
-      "/element/marked.esm-*.js",
-      "/element/negotiation-*.js",
+      "/element/editor-lsp-*.js",
+      "/element/lsp-session-*.js",
       "/frame/wasm/*.html"
     ]
   }

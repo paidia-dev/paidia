@@ -11,16 +11,14 @@
       "/assets/preload-helper-*.js",
       "/assets/react-client.js",
       "/assets/rolldown-runtime-*.js",
-      "/assets/semantic-tokens-*.js",
       "/paidia/index.json",
       "/paidia/packages/echo.*/echo.tmLanguage.json",
       "/paidia/packages/echo.*/manifest.json",
       "/react/"
     ],
     "active": [
-      "/assets/lsp-*.js",
-      "/assets/marked.esm-*.js",
-      "/assets/negotiation-*.js",
+      "/assets/editor-lsp-*.js",
+      "/assets/lsp-session-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"
@@ -38,16 +36,14 @@
       "/assets/preact-client.js",
       "/assets/preload-helper-*.js",
       "/assets/rolldown-runtime-*.js",
-      "/assets/semantic-tokens-*.js",
       "/paidia/index.json",
       "/paidia/packages/echo.*/echo.tmLanguage.json",
       "/paidia/packages/echo.*/manifest.json",
       "/preact/"
     ],
     "active": [
-      "/assets/lsp-*.js",
-      "/assets/marked.esm-*.js",
-      "/assets/negotiation-*.js",
+      "/assets/editor-lsp-*.js",
+      "/assets/lsp-session-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"
@@ -63,7 +59,6 @@
       "/assets/output-*.js",
       "/assets/playground-*.js",
       "/assets/preload-helper-*.js",
-      "/assets/semantic-tokens-*.js",
       "/assets/vue-client.js",
       "/paidia/index.json",
       "/paidia/packages/echo.*/echo.tmLanguage.json",
@@ -71,9 +66,8 @@
       "/vue/"
     ],
     "active": [
-      "/assets/lsp-*.js",
-      "/assets/marked.esm-*.js",
-      "/assets/negotiation-*.js",
+      "/assets/editor-lsp-*.js",
+      "/assets/lsp-session-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"
@@ -89,7 +83,6 @@
       "/assets/output-*.js",
       "/assets/playground-*.js",
       "/assets/preload-helper-*.js",
-      "/assets/semantic-tokens-*.js",
       "/assets/svelte-client.js",
       "/paidia/index.json",
       "/paidia/packages/echo.*/echo.tmLanguage.json",
@@ -97,9 +90,8 @@
       "/svelte/"
     ],
     "active": [
-      "/assets/lsp-*.js",
-      "/assets/marked.esm-*.js",
-      "/assets/negotiation-*.js",
+      "/assets/editor-lsp-*.js",
+      "/assets/lsp-session-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"

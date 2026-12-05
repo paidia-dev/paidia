@@ -16,16 +16,13 @@
       "/paidia/cdn/element/outputs-*.js",
       "/paidia/cdn/element/playground-*.js",
       "/paidia/cdn/element/rolldown-runtime-*.js",
-      "/paidia/cdn/element/semantic-tokens-*.js",
       "/paidia/cdn/element/shells-*.js",
+      "/paidia/cdn/element/text-*.js",
       "/paidia/cdn/embed.js"
     ],
     "active": [
       "/echo/cdn/blobs/*.js",
       "/echo/cdn/blobs/*.txt",
-      "/paidia/cdn/element/lsp-*.js",
-      "/paidia/cdn/element/marked.esm-*.js",
-      "/paidia/cdn/element/negotiation-*.js",
       "/paidia/cdn/frames/wasm/*.html"
     ]
   }

@@ -1,0 +1,172 @@
+/**
+ * The editor ladder and read-only code (docs/plan.md D114): `editor="none"` keeps the page's
+ * `<pre>` and downloads no editor, `basic` is CodeMirror alone, `full` adds the language
+ * server's session and what it draws; the attribute is live (a higher rung loads its chunk
+ * then, a lower one keeps the text), and `readonly` changes the editor in place.
+ */
+import { expect, type Page, test } from "@playwright/test";
+import { FULL } from "./sites.ts";
+
+const BODY = 'echo "one"\n!wrong';
+
+/** A page with one playground; the script files the page fetches are collected. */
+async function open(page: Page, attributes: string): Promise<string[]> {
+  const scripts: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/element/") && path.endsWith(".js")) scripts.push(path);
+  });
+  await page.route(`${FULL}/rung-test.html`, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: [
+        "<!doctype html>",
+        '<html lang="en"><head><meta charset="utf-8"><title>rung</title>',
+        '<link rel="stylesheet" href="/element/static.css">',
+        '<script type="module" src="/element/define.js"></script></head>',
+        `<body><main><paidia-playground id="p" language="echo" base="/" ${attributes}><pre><code>${BODY}</code></pre></paidia-playground></main></body></html>`,
+      ].join("\n"),
+    }),
+  );
+  await page.goto(`${FULL}/rung-test.html`);
+  await expect(page.locator("#p .pg-toolbar")).toBeVisible();
+  return scripts;
+}
+
+const fetched = (scripts: string[], name: string) => scripts.some((s) => s.includes(`/${name}-`));
+const text = (page: Page) =>
+  page.evaluate(() => (document.getElementById("p") as { code?: string }).code);
+
+test("editor=none keeps the page's code and downloads no editor, and the rung is live", async ({
+  page,
+}) => {
+  const scripts = await open(page, 'editor="none"');
+  // The page's code is shown by the element, as text, with no editor.
+  await expect(page.locator("#p .pg-static")).toContainText("!wrong");
+  await expect(page.locator("#p .cm-editor")).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(fetched(scripts, "editor")).toBe(false);
+  // Read-only is implied: nothing the reader does changes the code.
+  expect(
+    await page.evaluate(
+      () => (document.getElementById("p") as never as { state: { editor: string } }).state.editor,
+    ),
+  ).toBe("none");
+
+  // basic: CodeMirror, and no language server.
+  await page.locator("#p").evaluate((el) => el.setAttribute("editor", "basic"));
+  await expect(page.locator("#p .cm-editor")).toHaveCount(1);
+  await page.evaluate(() =>
+    (document.getElementById("p") as unknown as { activate(): Promise<void> }).activate(),
+  );
+  await page.waitForTimeout(500);
+  expect(fetched(scripts, "editor")).toBe(true);
+  expect(fetched(scripts, "editor-lsp")).toBe(false);
+  expect(fetched(scripts, "lsp-session")).toBe(false);
+  expect(fetched(scripts, "marked.esm")).toBe(false);
+  await expect(page.locator("#p .cm-lintRange-error")).toHaveCount(0);
+
+  // The reader's edit is kept through every change of rung.
+  await page.locator("#p .cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" typed");
+
+  // full: the session and its diagnostics, the chunks loaded now.
+  await page.locator("#p").evaluate((el) => el.setAttribute("editor", "full"));
+  await expect(page.locator("#p .cm-lintRange-error")).toHaveCount(1);
+  expect(fetched(scripts, "editor-lsp")).toBe(true);
+  expect(fetched(scripts, "lsp-session")).toBe(true);
+  expect(await text(page)).toBe(`${BODY} typed`);
+
+  // Back to basic: the underlines go, the text and the editor stay.
+  const editor = await page.locator("#p .cm-editor").elementHandle();
+  await page.locator("#p").evaluate((el) => el.setAttribute("editor", "basic"));
+  await expect(page.locator("#p .cm-lintRange-error")).toHaveCount(0);
+  expect(
+    await page
+      .locator("#p .cm-editor")
+      .elementHandle()
+      .then((h) => h?.evaluate((a, b) => a === b, editor)),
+  ).toBe(true);
+  expect(await text(page)).toBe(`${BODY} typed`);
+
+  // Down to none: the editor goes, the code shows as text again.
+  await page.locator("#p").evaluate((el) => el.setAttribute("editor", "none"));
+  await expect(page.locator("#p .cm-editor")).toHaveCount(0);
+  await expect(page.locator("#p .pg-static")).toContainText("typed");
+  expect(await text(page)).toBe(`${BODY} typed`);
+
+  // And up again: an editor with the text.
+  await page.locator("#p").evaluate((el) => el.setAttribute("editor", "full"));
+  await expect(page.locator("#p .cm-content")).toContainText("typed");
+});
+
+test("readonly changes the editor in place and refuses edits, format and rename", async ({
+  page,
+}) => {
+  await open(page, 'editor="full" readonly');
+  const content = page.locator("#p .cm-content");
+  await expect(content).toBeVisible();
+  const first = page.locator("#p .cm-line").first();
+  await first.click();
+  await page.keyboard.type("nope");
+  await expect(content).not.toContainText("nope");
+  await expect(content).toHaveAttribute("aria-readonly", "true");
+
+  // Selection works, and survives the switch to editable.
+  await page.keyboard.press("ControlOrMeta+a");
+  const selected = () =>
+    page.evaluate(() => {
+      const { from, to } = (
+        document.getElementById("p") as unknown as {
+          playground: { editor?: { selection(): { from: number; to: number } } };
+        }
+      ).playground.editor?.selection() ?? { from: 0, to: 0 };
+      return to - from;
+    });
+  await page.locator("#p").evaluate((el) => {
+    (window as unknown as { kept: Element | null }).kept =
+      el.shadowRoot?.querySelector(".cm-editor") ?? null;
+  });
+  const model = () =>
+    page.evaluate(async () => {
+      const el = document.getElementById("p") as unknown as {
+        playground: {
+          format(): Promise<boolean>;
+          rename(at: number, name: string): Promise<number>;
+          readonly code: string;
+        };
+        activate(): Promise<void>;
+      };
+      await el.activate();
+      return {
+        format: await el.playground.format(),
+        rename: await el.playground.rename(0, "x"),
+        code: el.playground.code,
+      };
+    });
+  expect(await model()).toEqual({ format: false, rename: 0, code: BODY });
+  expect(await selected()).toBeGreaterThan(0);
+
+  await page.locator("#p").evaluate((el) => el.removeAttribute("readonly"));
+  await expect(content).not.toHaveAttribute("aria-readonly", "true");
+  // The same editor, not a new one; the selection is still there.
+  expect(
+    await page.evaluate(() => {
+      const el = document.getElementById("p");
+      return (
+        el?.shadowRoot?.querySelector(".cm-editor") ===
+        (window as unknown as { kept: Element | null }).kept
+      );
+    }),
+  ).toBe(true);
+  expect(await selected()).toBeGreaterThan(0);
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("!");
+  await expect(content).toContainText("!wrong!");
+
+  // And read-only again, in place: history stays, edits stop.
+  await page.locator("#p").evaluate((el) => el.setAttribute("readonly", ""));
+  await page.keyboard.type("more");
+  await expect(content).not.toContainText("more");
+});
