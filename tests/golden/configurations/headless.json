@@ -10,6 +10,7 @@
       "/headless/changes-*.js",
       "/headless/channel-*.js",
       "/headless/dist-*.js",
+      "/headless/error-*.js",
       "/headless/headless.js",
       "/headless/lsp-*.js",
       "/headless/marked.esm-*.js",

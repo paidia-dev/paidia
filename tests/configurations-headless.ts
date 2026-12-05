@@ -3,10 +3,14 @@
  * one run of the page's code, bundled by `configurations-prepare.ts` as a site's build
  * would. The run's text goes into `#result`.
  */
-import { createPlayground } from "../packages/core/index.ts";
+import { configure, createPlayground } from "../packages/core/index.ts";
 
+// The playgrounds directory, where the frame documents come from: a bundled page has no
+// built directory beside its script, and a playground's `base` names packages only, never
+// the frame they run in (docs/plan.md D68).
+configure({ base: "/" });
 const result = document.getElementById("result") as HTMLOutputElement;
-const pg = createPlayground({ language: "echo", base: "/", code: 'echo "headless"' });
+const pg = createPlayground({ language: "echo", code: 'echo "headless"' });
 const done = await pg.run("run");
 result.textContent = (done.outputs["run"]?.items ?? [])
   .map((item) => {
