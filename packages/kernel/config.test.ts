@@ -12,7 +12,6 @@ import {
   chooseRemote,
   configure,
   defaultBase,
-  defaultLsp,
   frameSettings,
   freezeSandbox,
   sandboxSettings,
@@ -281,8 +280,6 @@ describe("where the sandbox is never read from (D105)", () => {
       hash: "#sandbox=page-origin&pg-lsp=session",
     });
     expect(sandboxSettings()).toEqual(DEFAULT);
-    // `?pg-lsp=session` chose the language-server client until D105; only `configure` does now.
-    expect(defaultLsp()).toBe("client");
   });
 
   it("storage", async () => {
@@ -478,10 +475,7 @@ describe("frozen when the first engine starts (D105)", () => {
     ])
       expect(() => configure(change), JSON.stringify(Object.keys(change))).toThrowError(frozen);
     // A refused call sets nothing, not even its other values.
-    expect(() =>
-      configure({ messages: { de: { run: "Los" } }, lsp: "session", base: "/x/" }),
-    ).toThrowError(frozen);
-    expect(defaultLsp()).toBe("client");
+    expect(() => configure({ messages: { de: { run: "Los" } }, base: "/x/" })).toThrowError(frozen);
     expect(defaultBase()).toBe(settled.base);
     expect(frameSettings()).toMatchObject({
       frames: "inline",

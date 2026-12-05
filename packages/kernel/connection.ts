@@ -16,14 +16,9 @@
  */
 import {
   type ActionParams,
-  ErrorCodes,
-  failure,
-  isNotification,
-  isRequest,
   type Item,
   type Manifest,
   notification,
-  parseMessage,
   PlaygroundError,
   type ProduceParams,
   type ProduceResult,
@@ -120,13 +115,6 @@ export interface QueryLink {
   close(reason?: string): void;
 }
 
-/** The shape `@codemirror/lsp-client` connects to. */
-export interface Transport {
-  send(message: string): void;
-  subscribe(handler: (message: string) => void): void;
-  unsubscribe(handler: (message: string) => void): void;
-}
-
 export interface OpenOptions {
   /** Where the built directory is (default: `settings().base`). */
   base?: string | URL;
@@ -183,8 +171,6 @@ export interface Connection {
     why: Why,
     options?: { timeoutMs?: number },
   ): Promise<{ result: unknown; link: QueryLink }>;
-  /** The editor library's connection to the server (until D114): queries, and its documents' sync through their own connections. */
-  transport(why: Why): Transport;
   produce(
     params: ProduceParams,
     why: Why,
@@ -309,24 +295,11 @@ function connect(
   const id = l.manifest.id;
   const release = holder.hold(id);
   let closed = false;
-  /** The last reason given: the library client's sync of this document goes under it. */
-  let lastWhy: Why | undefined;
   const live = () => {
     if (closed) throw new PlaygroundError("cancelled", "the connection is closed");
   };
-  const noted = (why: Why) => {
-    live();
-    lastWhy = why;
-  };
   const send = (message: { method: string; params: unknown }) =>
     l.engine.channel.send(JSON.stringify(notification(message.method, message.params)));
-  /** This document's sync, as it arrives from the library client. */
-  const owned = (text: string) => {
-    if (closed || !lastWhy) return;
-    admission.sync(lastWhy);
-    l.engine.channel.send(text);
-  };
-  l.owners.set(uri, owned);
   /** The engine's query link, shared by its connections until it stops. */
   const queriesLink = () =>
     l.shared(
@@ -376,11 +349,11 @@ function connect(
     suits: (trust) => ownEngine(trust) === foreign,
     onState: (handler) => l.engine.onState(handler),
     admit: (why) => {
-      noted(why);
+      live();
       admission.run(why);
     },
     start: async (role, why) => {
-      noted(why);
+      live();
       if (role === "run") admission.run(why);
       else if (role === "action") admission.action(why);
       else admission.lsp(why);
@@ -389,7 +362,7 @@ function connect(
     sync: (message, why) => {
       // A closed connection's document is gone with it: a late `didClose` has nowhere to go.
       if (closed) return;
-      noted(why);
+      live();
       if (!SYNC.has(message.method))
         throw new TypeError(`${String(message.method)} is not document sync`);
       if (message.params.textDocument.uri !== uri)
@@ -398,7 +371,7 @@ function connect(
       send(message);
     },
     lsp: async (params, why, options = {}) => {
-      noted(why);
+      live();
       admission.lsp(why);
       if (l.engine.state.kind !== "ready") await l.engine.activate();
       const client = new Client(l.engine.channel);
@@ -413,57 +386,8 @@ function connect(
         throw error;
       }
     },
-    transport: (why) => {
-      noted(why);
-      admission.lsp(why);
-      const own = new Set<(message: string) => void>();
-      const answer = (text: string) => {
-        for (const handler of [...own]) handler(text);
-      };
-      return {
-        send: (text) => {
-          const message = parseMessage(text);
-          if (message instanceof Error) return;
-          if (isRequest(message)) {
-            if (
-              queries.has(message.method) ||
-              message.method === "initialize" ||
-              message.method === "shutdown"
-            )
-              l.engine.channel.send(text);
-            else
-              queueMicrotask(() =>
-                answer(
-                  JSON.stringify(
-                    failure(
-                      message.id,
-                      ErrorCodes.MethodNotFound,
-                      `${message.method} is not sent from the page`,
-                    ),
-                  ),
-                ),
-              );
-          } else if (isNotification(message)) {
-            if (SYNC.has(message.method)) {
-              const target = (message.params as { textDocument?: { uri?: unknown } } | undefined)
-                ?.textDocument?.uri;
-              if (typeof target === "string") l.owners.get(target)?.(text);
-            } else if (message.method === "initialized" || queryNotifications.has(message.method))
-              l.engine.channel.send(text);
-          } else l.engine.channel.send(text);
-        },
-        subscribe: (handler) => {
-          own.add(handler);
-          l.engine.channel.subscribe(handler);
-        },
-        unsubscribe: (handler) => {
-          own.delete(handler);
-          l.engine.channel.unsubscribe(handler);
-        },
-      };
-    },
     produce: async (params, why, onItems, signal, limits) => {
-      noted(why);
+      live();
       if (params.textDocument.uri !== uri)
         throw new TypeError(`a connection produces for its own document, ${uri}`);
       admission.produce(why, l.engine.text(uri));
@@ -474,7 +398,7 @@ function connect(
       }
     },
     action: async (params, why, onItems, signal, limits) => {
-      noted(why);
+      live();
       if (params.textDocument.uri !== uri)
         throw new TypeError(`a connection acts on its own document, ${uri}`);
       admission.action(why);
@@ -508,7 +432,6 @@ function connect(
     close: () => {
       if (closed) return;
       closed = true;
-      if (l.owners.get(uri) === owned) l.owners.delete(uri);
       release();
     },
   };

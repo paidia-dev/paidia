@@ -213,35 +213,6 @@ describe("a connection (D111)", () => {
     await expect(hover.result).rejects.toThrow();
   });
 
-  it("gives the editor library a transport that sends queries, and each document's sync through its own connection", async () => {
-    const { conn, engine, scope } = await connection();
-    const second = await open("toy", { scope, uri: "playground:///2/main.toy" });
-    const transport = conn.transport(why("auto"));
-    const answers: string[] = [];
-    transport.subscribe((m) => answers.push(m));
-    transport.send(
-      JSON.stringify({ jsonrpc: "2.0", id: 1, method: "textDocument/hover", params: {} }),
-    );
-    transport.send(
-      JSON.stringify({ jsonrpc: "2.0", id: 2, method: "playground/produce", params: {} }),
-    );
-    // The second document's sync goes to the engine only once its connection was given a reason.
-    second.admit(why("auto"));
-    const didOpen = (uri: string) =>
-      JSON.stringify({
-        jsonrpc: "2.0",
-        method: "textDocument/didOpen",
-        params: { textDocument: { uri, languageId: "toy", version: 1, text: "x" } },
-      });
-    transport.send(didOpen("playground:///2/main.toy"));
-    transport.send(didOpen("playground:///9/main.toy"));
-    await Promise.resolve();
-    const sent = engine.sent.map((s) => JSON.parse(s) as { method: string; id?: number });
-    expect(sent.map((m) => m.method)).toEqual(["textDocument/hover", "textDocument/didOpen"]);
-    expect(JSON.parse(answers[0] as string)).toMatchObject({ id: 2, error: { code: -32601 } });
-    second.close();
-  });
-
   it("runs foreign code in an engine of its own when the page lists a network, and carries consents to the connection that follows", async () => {
     configure({ sandbox: { network: ["https://api.example.org"] } });
     const { conn, engines, scope } = await connection("page");

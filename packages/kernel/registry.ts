@@ -39,8 +39,6 @@ export interface Language extends CatalogEntry {
   shared<T>(key: string, make: () => T, close?: (value: T) => void): T;
   /** Forgets what `shared` kept under `key`, if it is still `value` (a start that failed is made again). */
   unshare(key: string, value: unknown): void;
-  /** The connection that syncs each open document, by URI: the library client's sync goes through its owner (D111). */
-  readonly owners: Map<string, (message: string) => void>;
 }
 
 export interface RegistryOptions {
@@ -165,7 +163,6 @@ export class Registry {
       string,
       { value: unknown; close?: ((value: never) => void) | undefined }
     >();
-    const owners = new Map<string, (message: string) => void>();
     const made = (): Engine => {
       if (!engine) {
         const e = new Engine({
@@ -237,7 +234,6 @@ export class Registry {
       unshare: (key, value) => {
         if (shared.get(key)?.value === value) shared.delete(key);
       },
-      owners,
     };
   }
 }

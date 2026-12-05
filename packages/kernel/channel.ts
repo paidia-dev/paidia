@@ -1,7 +1,6 @@
 /**
- * A channel carries JSON-RPC messages as strings, one per call, both ways:
- * the shape of `@codemirror/lsp-client`'s `Transport`, so that the editor's
- * client, the core's own client and the router plug into one another
+ * A channel carries JSON-RPC messages as strings, one per call, both ways,
+ * so that the session, the core's own client and the router plug into one another
  * (docs/plan.md D3, docs/protocol.md §4).
  */
 export interface Channel {

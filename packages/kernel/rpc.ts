@@ -1,7 +1,7 @@
 /**
  * The core's JSON-RPC client: requests with timeouts and cancellation,
  * notifications, and the requests a server sends back. The editor talks LSP
- * through `@codemirror/lsp-client` on the same connection; this client runs
+ * through the language-server session (D85) on the same connection; this client runs
  * outputs (`playground/*`) and lets the conformance kit drive a server.
  *
  * Every message from a server is parsed and checked as JSON-RPC 2.0 before
