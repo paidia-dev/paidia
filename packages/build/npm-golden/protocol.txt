@@ -5,6 +5,7 @@ REUSE.toml
 ansi.js
 blobs.js
 directory.js
+error.js
 features.js
 fence.js
 framing.js

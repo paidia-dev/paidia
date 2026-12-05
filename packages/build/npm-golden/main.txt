@@ -129,6 +129,7 @@ element/html-custom-data.json
 element/static.css
 element/web-types.json
 frame/messages.js
+frame/policy.js
 frame/render.js
 frame/world.js
 headers/index.js
