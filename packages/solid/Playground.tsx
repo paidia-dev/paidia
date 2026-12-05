@@ -29,7 +29,7 @@ import {
 } from "solid-js";
 import { isServer } from "@solidjs/web";
 import type { TextChange } from "../core/changes.ts";
-import { escapeHtml } from "../core/highlight.ts";
+import { escapeHtml } from "../core/escape.ts";
 import type { EditorFeature, Keymap } from "../core/editor.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import {

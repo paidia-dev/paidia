@@ -1,7 +1,9 @@
 /**
  * Highlighting from a package's TextMate grammar (docs/plan.md D9), with
- * Shiki's JavaScript regex engine: no WebAssembly, no eval, so it runs on a
- * page under a strict policy, before anything is activated.
+ * Shiki's tokenizer primitives (`@shikijs/primitive`: no HTML printer, no `hast`) and its
+ * JavaScript regex engine: no WebAssembly, no eval, so it runs on a page under a strict
+ * policy, before anything is activated. It is `paidia/highlight` (D112), off the static
+ * path: `upgrade()` and the static view never load it.
  *
  * Colours are classes, never inline styles: Shiki's CSS-variables theme maps
  * scopes to a dozen roles (`var(--pg-token-keyword)`), and each role becomes
@@ -9,22 +11,21 @@
  * table, three uses: the editor (line by line, `tokenizeLine`), static HTML
  * (`toHtml`) and code items.
  */
-import {
-  type CodeToTokensBaseOptions,
-  createCssVariablesTheme,
-  createHighlighterCoreSync,
-  type HighlighterCore,
-} from "@shikijs/core";
+import { createCssVariablesTheme } from "@shikijs/core";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
+import {
+  codeToTokensBase,
+  createShikiPrimitive,
+  getLastGrammarState,
+  type ShikiPrimitive,
+} from "@shikijs/primitive";
+import type { Grammar } from "../kernel/index.ts";
+import { escapeHtml } from "./escape.ts";
 
-type GrammarState = NonNullable<CodeToTokensBaseOptions["grammarState"]>;
+export type { Grammar };
 
-/** A grammar as a package ships it: TextMate JSON with a name and a scopeName. */
-export interface Grammar {
-  name: string;
-  scopeName: string;
-  [key: string]: unknown;
-}
+/** What the tokenizer carries from one line to the next. */
+type GrammarState = NonNullable<ReturnType<typeof getLastGrammarState>>;
 
 /** The classes a token can have: one role, and font styles. */
 export const ROLES = [
@@ -73,7 +74,7 @@ function classesOf(color: string | undefined, fontStyle: number | undefined): st
 }
 
 export class Highlighter {
-  readonly #shiki: HighlighterCore;
+  readonly #shiki: ShikiPrimitive;
   readonly #names = new Map<string, string>();
 
   /**
@@ -81,7 +82,7 @@ export class Highlighter {
    * translate (the conformance kit); pages are forgiving and skip such rules.
    */
   constructor(grammars: readonly Grammar[], options: { strict?: boolean } = {}) {
-    this.#shiki = createHighlighterCoreSync({
+    this.#shiki = createShikiPrimitive({
       engine: createJavaScriptRegexEngine({ forgiving: !options.strict }),
       themes: [createCssVariablesTheme({ name: THEME, variablePrefix: PREFIX, fontStyle: true })],
       langs: grammars.map((g) => ({ ...g })) as never,
@@ -106,7 +107,7 @@ export class Highlighter {
     line: string,
     state: GrammarState | undefined,
   ): { tokens: Token[]; state: GrammarState | undefined } {
-    const lines = this.#shiki.codeToTokensBase(line, {
+    const lines = codeToTokensBase(this.#shiki, line, {
       lang: language,
       theme: THEME,
       ...(state ? { grammarState: state } : {}),
@@ -116,7 +117,7 @@ export class Highlighter {
       const classes = classesOf(t.color, t.fontStyle);
       tokens.push({ from: t.offset, to: t.offset + t.content.length, classes });
     }
-    return { tokens, state: this.#shiki.getLastGrammarState(lines) };
+    return { tokens, state: getLastGrammarState(this.#shiki, lines) };
   }
 
   /** Every token of `code`, with offsets into it. */
@@ -132,6 +133,29 @@ export class Highlighter {
       offset += line.length + 1;
     }
     return out;
+  }
+
+  /**
+   * `code` as nodes for a view: a text node for plain text and a `<span class>` for a coloured
+   * token, each built with `textContent`, never markup (D112). A fragment of `document`, so
+   * only where there is one.
+   */
+  spans(language: string, code: string, doc: Document = document): DocumentFragment {
+    const fragment = doc.createDocumentFragment();
+    let at = 0;
+    for (const t of this.tokenize(language, code)) {
+      if (t.from > at) fragment.append(code.slice(at, t.from));
+      const text = code.slice(t.from, t.to);
+      if (t.classes) {
+        const span = doc.createElement("span");
+        span.className = t.classes;
+        span.textContent = text;
+        fragment.append(span);
+      } else fragment.append(text);
+      at = t.to;
+    }
+    if (at < code.length) fragment.append(code.slice(at));
+    return fragment;
   }
 
   /** `code` as HTML: spans with classes, text escaped, no style attributes. */
@@ -163,6 +187,4 @@ export function highlighterOf(entry: { grammarData: Grammar }): Highlighter {
   return highlighter;
 }
 
-export function escapeHtml(text: string): string {
-  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
+export { escapeHtml };

@@ -77,13 +77,12 @@ export const MODULES = {
     reach: "page",
   },
   playground: {
-    holds:
-      "the model, the engine, frames, the catalogue and highlighter, the Solid view of `<paidia-playground>`",
+    holds: "the model, the engine, frames, the catalogue, the Solid view of `<paidia-playground>`",
     by: ["`<paidia-playground>`"],
     loads: "near",
     needs: ["define"],
     files: ["playground"],
-    budget: 129700,
+    budget: 81000,
     reach: "kernel",
   },
   output: {
@@ -92,7 +91,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define"],
     files: ["output"],
-    budget: 124000,
+    budget: 75300,
     reach: "page",
   },
   items: {
@@ -101,7 +100,22 @@ export const MODULES = {
     loads: "near",
     needs: ["define"],
     files: ["items"],
-    budget: 121100,
+    budget: 72400,
+    reach: "page",
+  },
+  highlighter: {
+    holds:
+      "the highlighter (D112): Shiki's tokenizer primitives and JavaScript regex engine, over a package's grammar",
+    by: [
+      "the editor",
+      "uncoloured static code in a mounted view (`tokens()`)",
+      "a code item",
+      "`paidia/highlight`",
+    ],
+    loads: "mount",
+    needs: ["playground"],
+    files: ["highlight"],
+    budget: 34300,
     reach: "page",
   },
   "editor-basic": {
@@ -109,7 +123,7 @@ export const MODULES = {
       "CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours; read-only in place",
     by: ['`editor="basic"` or `"full"` (the default) on `<paidia-playground>`'],
     loads: "edit",
-    needs: ["playground"],
+    needs: ["playground", "highlighter"],
     files: ["editor"],
     budget: 103900,
     reach: "page",
@@ -184,7 +198,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 62600,
+    budget: 47100,
     reach: "page",
   },
   "items-api": {
@@ -237,6 +251,8 @@ export interface Configuration {
    * up to 100 B; the most of the page's variants (a language, a framework).
    */
   budget: number;
+  /** The ceiling of the script a reader downloads before any playground is near, when the page sets one (same measure as `budget`). */
+  parse?: number;
   /** What else the check asserts, beyond: it works, the files fetched in each phase equal the golden list, the code's box does not move. */
   asserts: string;
 }
@@ -260,6 +276,7 @@ export const CONFIGURATIONS = {
   upgrade: {
     page: "one script with `data-upgrade`, blocks three viewports below the top",
     budget: 254300,
+    parse: 17300,
     asserts: "nothing but `define` and `upgrade` is fetched until a block comes near (D110)",
   },
   run: {

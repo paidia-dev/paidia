@@ -203,7 +203,7 @@ export interface PaidiaPlaygroundElement extends HTMLElement {
   isLive(id: string): boolean;
   /** Whether the output shows an earlier version of the code. */
   isStale(id: string): boolean;
-  /** The grammar's tokens of the code. */
+  /** The grammar's tokens of the code: empty until the highlighter has loaded; the first call starts it and `playground-state` listeners hear when it is there. */
   tokens(): Token[];
   /** An output's progress. */
   progressOf(id: string): { step?: string; since?: number };

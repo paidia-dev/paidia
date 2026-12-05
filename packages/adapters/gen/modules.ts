@@ -57,7 +57,7 @@ export function modulesMarkdown(): string {
     "|---|---|---|---|",
     ...configurations.map(
       ([name, c]) =>
-        `| \`${name}\` | ${cell(c.page)} | ${kB(c.budget)} | ${c.asserts === "" ? "–" : cell(c.asserts)} |`,
+        `| \`${name}\` | ${cell(c.page)} | ${kB(c.budget)}${c.parse === undefined ? "" : `, ${kB(c.parse)} before a playground is near`} | ${c.asserts === "" ? "–" : cell(c.asserts)} |`,
     ),
     "",
   ].join("\n");

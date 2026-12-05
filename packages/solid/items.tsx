@@ -19,7 +19,7 @@ import {
 } from "solid-js";
 import { parseAnsi } from "../core/ansi.ts";
 import { edgePath, graphSvg, labelPoint, layoutGraph } from "../core/graph.ts";
-import { escapeHtml, highlighterOf } from "../core/highlight.ts";
+import { escapeHtml } from "../core/escape.ts";
 import { type CatalogEntry, type CatalogView, type Drawing, drawInFrame } from "../kernel/index.ts";
 import { offsetIn, rangeHas, rangesOverlap } from "../core/ranges.ts";
 import { themeSvgFor } from "../core/svg.ts";
@@ -156,7 +156,10 @@ export function CodeItem(props: {
   const html = createMemo(async () => {
     const { language, text } = props.data;
     const l = await props.catalog.language(language).catch(() => undefined);
-    return l ? highlighterOf(l).toHtml(l.grammar, text) : escapeHtml(text);
+    if (!l) return escapeHtml(text);
+    // The highlighter is a chunk of its own, fetched with the first code item (D112).
+    const { highlighterOf } = await import("../core/highlight.ts");
+    return highlighterOf(l).toHtml(l.grammar, text);
   });
   return (
     <pre class="pg-item pg-item-code" part="item-code">

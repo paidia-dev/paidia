@@ -87,6 +87,8 @@ in
         ../../docs/styling.md
         ../../docs/modules.md
         ../../tests
+        # The templates' grammars, which the highlighter's token-equality test reads (D112).
+        (lib.fileset.fileFilter (f: lib.hasSuffix ".tmLanguage.json" f.name) ../../templates)
         ../../vitest.config.ts
         ../../playwright.config.ts
       ];

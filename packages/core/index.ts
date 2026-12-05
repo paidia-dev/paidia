@@ -25,7 +25,7 @@ export type {
   EditorOptions,
   Keymap,
 } from "./editor.ts";
-export { escapeHtml, type Grammar, Highlighter, highlighterOf, type Token } from "./highlight.ts";
+export type { Token } from "./highlight.ts";
 export {
   createPlayground,
   type Diagnostic,

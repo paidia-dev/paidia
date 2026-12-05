@@ -6228,7 +6228,7 @@ goldens and escape tables are unchanged.
   fetched, checked against the manifest's `sha256`, parsed), `render-host`, `rpc`, `router`,
   `channel`, `hash`, `launch-remote`, `negotiation`, `probes`, `html`, `admit`, `connection`.
   The catalogue makes no highlighter: an entry carries its grammar as data (`grammarData`) and
-  core's `highlighterOf(entry)` builds one, so `upgrade()` resolving names loads none.
+  `highlighterOf(entry)` (D112: `paidia/highlight`) builds one, so `upgrade()` resolving names loads none.
 - **The wall.** Only `kernel/index.ts` is importable from outside the package (Biome
   `noRestrictedImports`, an error). Biome replaces a rule's options when a later override
   matches the same file, so each area's override repeats the wall's paths after a general one.
@@ -6308,6 +6308,50 @@ configurations stay within their ceilings, which do not move: `below-fold`, `run
 `full` 264.9 kB; `upgrade` 266.1; `headless` 202.9 (about 1.6 more: the connection and
 admission); `embed` 270.1; `wrappers` 350.1. The `paidia` npm package packs to 775 kB; its ceilings in
 `npm-budget.json` moved down.
+
+### D112. The highlighter on tokenizer primitives, off the static path (2026-12-05)
+
+The fourth work package of D108 (W3). The highlighter is `paidia/highlight`, built on Shiki's
+tokenizer primitives, and a page loads it only when something colours code. The protocol, the
+manifest (`1`) and the default sandbox are unchanged.
+
+- **Primitives.** `core/highlight.ts` uses `@shikijs/primitive` 4.6.0 (MIT, released
+  2026-11-02, already in the lock through `@shikijs/core`; now a direct dependency) with
+  `@shikijs/engine-javascript`'s forgiving engine and the CSS-variables theme from
+  `@shikijs/core`: no HTML printer, no `hast`. The interface is the same (`tokenize`,
+  `tokenizeLine`, `toHtml`, `language`, `strict`) plus `spans(language, code)`, a fragment of
+  text nodes and `<span class>` elements built with `textContent`, never markup, for the
+  view. Why: the full highlighter is 48.5 kB lean, the primitives 33.6 kB (measured below), for
+  the same tokens.
+- **The same tokens.** `packages/conformance/token-equality.ts` holds the reference (the full
+  `@shikijs/core` highlighter, as `core/highlight.ts` was) and compares tokens on sample text;
+  `token-equality.test.ts` runs it on every grammar of this repository (the two templates, the
+  echo fixture, the four test packages). Run as a script it takes other grammars: on the 13
+  grammars of the languages repository (Effekt, Haskell, Lua, OCaml, OxCaml, Scheme, Standard
+  ML, SQL and the five logic ones; 20 to 129 kB of source each) every token was equal
+  (2026-12-05).
+- **Off the static path.** `upgrade()` and the static view never imported it after D111 (the
+  catalogue makes none); now the model does not either. `pg.tokens()` is empty until the
+  chunk has loaded: the first call starts the load and the listeners are told when it is
+  there; the editor loads it with CodeMirror; a code item loads it with the first item
+  (`solid/items.tsx`). `escapeHtml` lives in `core/escape.ts`, so a view that only escapes
+  does not reach the highlighter's chunk. The model's chunk fell from 129.7 to 79.4 kB.
+- **`paidia/highlight`.** `Highlighter`, `highlighterOf`, `Grammar`, `Token`, `escapeHtml` and
+  `highlight()` come from `paidia/highlight`; `paidia/core` exports only the `Token` type (the
+  return type of `tokens()`). A site that colours code at build time imports `Highlighter`
+  from there. The languages repository changes two imports (`ocaml/grammar.test.ts`,
+  `oxcaml/grammar.test.ts`: `paidia/core` to `paidia/highlight`).
+- **Modules.** A row `highlighter` (chunk `highlight`, loads at mount, needs `playground`)
+  holds 33.6 kB; `editor` needs it (119.3 kB, ceiling unchanged); `playground` 129.7 to 79.4,
+  `output` 124.0 to 73.8, `items` 121.1 to 70.9; `highlight` (the entry) 61.3 to 46.2.
+  Ceilings by D108's rule.
+- **Configurations** (brotli, every phase): `below-fold`, `run`, `basic`, `full` 249.9 kB,
+  `upgrade` 251.1, `headless` 154.6, `embed` 255.1, `wrappers` 335.4. `upgrade` also holds a
+  ceiling for the script before any block is near (`parse`): 16.9 kB, 17.3 kB with the 2 %.
+  `headless` fetches no highlighter. Not yet below the later targets: the editor and Solid
+  still load for `editor="none"` (D114, D118).
+- **Rejected.** Precompiled grammars (D121). Making the model's `tokens()` asynchronous: it
+  stays synchronous and honest about what it has.
 
 ### D113. Workers by role, files once (2026-12-05)
 

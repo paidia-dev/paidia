@@ -260,7 +260,11 @@ export const API: ElementApi[] = [
         "(id: string) => boolean",
         "Whether the output shows an earlier version of the code.",
       ),
-      m("tokens", "() => Token[]", "The grammar's tokens of the code."),
+      m(
+        "tokens",
+        "() => Token[]",
+        "The grammar's tokens of the code: empty until the highlighter has loaded; the first call starts it and `playground-state` listeners hear when it is there.",
+      ),
       m("progressOf", "(id: string) => Progress", "An output's progress."),
     ],
     events: [

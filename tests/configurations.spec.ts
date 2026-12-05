@@ -22,6 +22,7 @@ import { extname, join, normalize } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import {
   CONFIGURATIONS,
+  type Configuration,
   type ConfigurationName,
   type ModuleName,
 } from "../packages/element/modules.ts";
@@ -127,7 +128,7 @@ async function record(
   sources: readonly Source[],
   steps: readonly Step[],
   element: string | undefined,
-): Promise<{ phases: Record<string, string[]>; script: number }> {
+): Promise<Recorded> {
   const context = await browser.newContext();
   try {
     const page = await context.newPage();
@@ -137,15 +138,23 @@ async function record(
   }
 }
 
+/** What a recording found: the files of each phase, and the script (brotli bytes) of all of them and of the first. */
+interface Recorded {
+  phases: Record<string, string[]>;
+  script: number;
+  first: number;
+}
+
 async function recordOn(
   page: Page,
   url: string,
   sources: readonly Source[],
   steps: readonly Step[],
   element: string | undefined,
-): Promise<{ phases: Record<string, string[]>; script: number }> {
+): Promise<Recorded> {
   const phases: Record<string, string[]> = {};
   let script = 0;
+  let first: number | undefined;
   const counted = new Set<string>();
   const tops: (number | undefined)[] = [];
   await page.goto(url);
@@ -167,12 +176,13 @@ async function recordOn(
       list.push(...listOf(log));
     });
     phases[step.phase] = [...new Set(list)].sort();
+    first ??= script;
     if (element) tops.push(await codeTop(page, element));
   }
   // Nothing shifts the code (D106): its box stays where the static view put it.
   const placed = tops.filter((t): t is number => t !== undefined);
   for (const top of placed) expect(Math.abs(top - (placed[0] ?? top))).toBeLessThanOrEqual(1);
-  return { phases, script };
+  return { phases, script, first: first ?? 0 };
 }
 
 /** Compares a configuration's lists with its golden file, or writes them (UPDATE_GOLDEN=1). */
@@ -192,10 +202,15 @@ function golden(
 }
 
 /** Holds the script within the configuration's budget, and says what it measured. */
-function budget(name: ConfigurationName, scripts: readonly number[]): void {
+function budget(name: ConfigurationName, scripts: readonly number[], first?: number): void {
   const most = Math.max(0, ...scripts);
   console.log(`configuration ${name}: ${most} B of ${CONFIGURATIONS[name].budget} B`);
   expect(most).toBeLessThanOrEqual(CONFIGURATIONS[name].budget);
+  const limit = (CONFIGURATIONS[name] as Configuration).parse;
+  if (limit !== undefined && first !== undefined) {
+    console.log(`configuration ${name}, before any playground is near: ${first} B of ${limit} B`);
+    expect(first).toBeLessThanOrEqual(limit);
+  }
 }
 
 let site: TestServer;
@@ -258,7 +273,7 @@ test("below-fold: playgrounds out of view", async ({ browser, browserName }) => 
 
 test("upgrade: `data-upgrade`, blocks out of view", async ({ browser, browserName }) => {
   const echo = languages()["echo"] as { prints: string };
-  const { phases, script } = await record(
+  const { phases, script, first } = await record(
     browser,
     `${site.url}/upgrade.html`,
     [siteSource],
@@ -268,7 +283,7 @@ test("upgrade: `data-upgrade`, blocks out of view", async ({ browser, browserNam
   // Nothing but `define` and `upgrade` until a playground is near (D110).
   expect(beyond(phases["parse"], scriptOf("define", "upgrade"))).toEqual([]);
   golden("upgrade", browserName, { echo: phases });
-  budget("upgrade", [script]);
+  budget("upgrade", [script], first);
 });
 
 test(`readonly-none: ${CONFIGURATIONS["readonly-none"].page}`, async ({ browser, browserName }) => {
