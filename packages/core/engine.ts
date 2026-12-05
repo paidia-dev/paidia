@@ -54,6 +54,7 @@ import {
 } from "../protocol/index.ts";
 import { applyChanges, type Position as Pos } from "../protocol/text.ts";
 import { type Channel, Listeners } from "./channel.ts";
+import { freezeSandbox } from "./config.ts";
 import { sha256 } from "./hash.ts";
 import { decodeBlob } from "./encoding.ts";
 import { streamedItems } from "./items.ts";
@@ -352,6 +353,8 @@ export class Engine {
   }
 
   async #start(files: Record<string, Blob>[]): Promise<void> {
+    // The page's sandbox settings stop changing with the first engine (D105).
+    freezeSandbox();
     const variants = this.#variantsAt(this.#variant);
     // The most a variant may do: eval, else WebAssembly, else neither.
     const policy: Policy = variants.some((v) => v.policy === "eval")

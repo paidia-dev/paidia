@@ -38,7 +38,7 @@ for (const lsp of ["client", "session"] as const)
   test(`${lsp}: the first edit starts the server: hints, Ctrl/⌘+I, the status line, kept edits`, async ({
     page,
   }) => {
-    await page.goto(`${FULL}/access.html${lsp === "session" ? "?pg-lsp=session" : ""}`);
+    await page.goto(`${FULL}/${lsp === "session" ? "access-session" : "access"}.html`);
     const keys = page.locator("#keys");
     const content = keys.locator(".cm-content");
     await expect(keys.locator(".pg-run")).toHaveText(/^Run \(Echo/);

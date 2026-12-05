@@ -3,6 +3,7 @@
  * A module of its own, so that setting it loads nothing else.
  */
 import type { Catalogue } from "../protocol/messages.ts";
+import { PlaygroundError } from "../protocol/error.ts";
 import type { Policy } from "../protocol/manifest.ts";
 
 /** Catalogues `configure` was given, until the translation module takes them. */
@@ -61,6 +62,8 @@ export function configure(options: {
   messages?: Record<string, Omit<Catalogue, "$lang">>;
   /** Which language-server client new playgrounds use (D85): `client` (default) or the model's `session`. */
   lsp?: LspMode;
+  /** The sandbox's settings (D105): in this wave only the default, and `consent`. */
+  sandbox?: SandboxOptions;
   frames?: FramesOption;
   frameDocument?: FrameDocument;
   integrity?: string;
@@ -70,6 +73,8 @@ export function configure(options: {
    */
   sources?: (string | Source)[];
 }): void {
+  // The sandbox first: a refused value leaves the rest of this call undone.
+  if (options.sandbox !== undefined) setSandbox(options.sandbox);
   if (options.sources !== undefined) {
     sources = options.sources.map((s) => (typeof s === "string" ? { base: s } : { ...s }));
     // The first is the page's base, unless `base` says another.
@@ -88,14 +93,79 @@ export function configure(options: {
 export type LspMode = "client" | "session";
 let lspMode: LspMode = "client";
 
-/**
- * The mode `configure({ lsp })` set, `client` by default. `?pg-lsp=session` in the
- * page's URL chooses the session for that visit (for the tests that run both).
- */
+/** The mode `configure({ lsp })` set, `client` by default. Only `configure` sets it (D105). */
 export function defaultLsp(): LspMode {
-  if (typeof location !== "undefined" && /[?&]pg-lsp=session(&|$)/.test(location.search))
-    return "session";
   return lspMode;
+}
+
+/**
+ * The sandbox's settings (docs/plan.md D105). Only `configure({ sandbox })` in the
+ * site's own script sets them: never an attribute, `data-pg-*`, a fence, `upgrade()`,
+ * `embed.js`'s `data-*`, `index.json`, a manifest, a message, the URL or storage.
+ * Wave 1 accepts the default and `consent`; the other levels and switches are planned.
+ */
+export interface SandboxOptions {
+  /** Where programs run; `"frame"` (the default) is the only level so far. */
+  level?: "frame";
+  /** Origins programs may reach; none so far. */
+  network?: readonly never[];
+  /** Whether the page's own code may run without the reader; never so far. */
+  autorun?: false;
+  /** Whether code goes to a remote on the reader's action (`"ask"`, default) or on the site's say (`"site"`, D93). */
+  consent?: "ask" | "site";
+}
+
+/** What `sandboxSettings()` returns: every key set. */
+export interface Sandbox {
+  level: "frame";
+  network: readonly never[];
+  autorun: false;
+  consent: "ask" | "site";
+}
+
+const sandbox: Sandbox = { level: "frame", network: [], autorun: false, consent: "ask" };
+let frozen = false;
+
+function setSandbox(given: unknown): void {
+  const bad = (what: string): never => {
+    throw new TypeError(`configure({ sandbox }): ${what}`);
+  };
+  if (typeof given !== "object" || given === null || Array.isArray(given))
+    bad(`expected an object, got ${JSON.stringify(given)}`);
+  let consent = sandbox.consent;
+  for (const [key, value] of Object.entries(given as Record<string, unknown>)) {
+    if (value === undefined) continue;
+    if (key === "level" && value !== "frame")
+      bad(
+        `level ${JSON.stringify(value)} is not available: only "frame" (the default); "cross-site" and "page-origin" are planned`,
+      );
+    else if (key === "network" && !(Array.isArray(value) && value.length === 0))
+      bad(`network ${JSON.stringify(value)} is not available: only [] so far`);
+    else if (key === "autorun" && value !== false)
+      bad(`autorun ${JSON.stringify(value)} is not available: only false so far`);
+    else if (key === "consent") {
+      if (value !== "ask" && value !== "site")
+        bad(`consent ${JSON.stringify(value)} must be "ask" or "site"`);
+      consent = value as "ask" | "site";
+    } else if (key !== "level" && key !== "network" && key !== "autorun")
+      bad(`unknown key ${JSON.stringify(key)}`);
+  }
+  if (frozen && consent !== sandbox.consent)
+    throw new PlaygroundError(
+      "sandbox-frozen",
+      "configure({ sandbox }) changed after the first engine started: set it once, before any playground runs",
+    );
+  sandbox.consent = consent;
+}
+
+/** The page's sandbox settings (D105). */
+export function sandboxSettings(): Readonly<Sandbox> {
+  return sandbox;
+}
+
+/** Called when the first engine starts: the sandbox settings no longer change. */
+export function freezeSandbox(): void {
+  frozen = true;
 }
 
 /** What `configure` set about frames and the index's integrity (D88). */

@@ -156,71 +156,13 @@ export function validateSnapshot(value: unknown): SnapshotCheck {
   return errors.length === 0 ? { ok: true, snapshot, errors: [] } : { ok: false, snapshot, errors };
 }
 
-/** Every code a `PlaygroundError` has. */
-export const ERROR_CODES = [
-  "package-not-found",
-  "package-invalid",
-  "network",
-  "integrity",
-  "frame-headers",
-  "frame-blocked",
-  "frame-silent",
-  "frame-policy",
-  "worker-failed",
-  "timeout",
-  "cancelled",
-  "protocol",
-] as const;
-export type PlaygroundErrorCode = (typeof ERROR_CODES)[number];
-
-export interface PlaygroundErrorDetails {
-  url?: string;
-  output?: string;
-  step?: string;
-  ms?: number;
-  probes?: Probe[];
-}
-
-/**
- * What a playground's promises reject with. `toJSON()` gives plain data a
- * host may log, send or store.
- */
-export class PlaygroundError extends Error {
-  readonly code: PlaygroundErrorCode;
-  readonly url?: string;
-  readonly output?: string;
-  readonly step?: string;
-  readonly ms?: number;
-  readonly probes?: Probe[];
-
-  constructor(
-    code: PlaygroundErrorCode,
-    message: string,
-    details: PlaygroundErrorDetails = {},
-    options?: { cause?: unknown },
-  ) {
-    super(message, options);
-    this.name = "PlaygroundError";
-    this.code = code;
-    if (details.url !== undefined) this.url = details.url;
-    if (details.output !== undefined) this.output = details.output;
-    if (details.step !== undefined) this.step = details.step;
-    if (details.ms !== undefined) this.ms = details.ms;
-    if (details.probes !== undefined) this.probes = details.probes;
-  }
-
-  toJSON(): { code: PlaygroundErrorCode; message: string } & PlaygroundErrorDetails {
-    return {
-      code: this.code,
-      message: this.message,
-      ...(this.url === undefined ? {} : { url: this.url }),
-      ...(this.output === undefined ? {} : { output: this.output }),
-      ...(this.step === undefined ? {} : { step: this.step }),
-      ...(this.ms === undefined ? {} : { ms: this.ms }),
-      ...(this.probes === undefined ? {} : { probes: this.probes }),
-    };
-  }
-}
+export {
+  ERROR_CODES,
+  PlaygroundError,
+  type PlaygroundErrorCode,
+  type PlaygroundErrorDetails,
+} from "./error.ts";
+import type { PlaygroundError } from "./error.ts";
 
 /** Why a package's first variant did not run: no variant's probes pass, or the frame refused it. */
 export type Fallback =
