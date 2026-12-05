@@ -5086,7 +5086,7 @@ default stays the only level built; the rest is designed here and not built. Ame
 - **Build order:** wave 1 groundwork and default hardening (built); wave 2 `network` (policies
   with a list, the world's pass-through, inline composition, headers, `site`, `verify`,
   `headers --cdn --network`, integrity, the build flags in the Astro and Vite integrations and
-  `mkPlaygrounds`); wave 3 `autorun`; wave 4 `cross-site`; wave 5 `page-origin`, last and behind
+  `mkPlaygrounds`; `sandbox.renderers`); wave 3 `autorun`; wave 4 `cross-site`; wave 5 `page-origin`, last and behind
   its own approval. Each wave adds its escape table in three browsers.
 
 **Wave 1, built.**
@@ -5145,6 +5145,14 @@ default stays the only level built; the rest is designed here and not built. Ame
   Chromium isolates sandboxed frames in their own process on desktop since 127; Firefox's bug
   961689 is open. Chromium refuses a `blob:` module worker from an opaque origin (D23). A worker
   takes its policy from its own response, not its creator's (HTML, workers).
+
+- **The author's calls (2026-12-05).** WebKit opens a TCP connection for `<link rel=preconnect>`
+  in a package's own renderer, and no header or meta tag stops it. A site may set
+  `sandbox.renderers: "built-in"`, which is stricter than the default: package renderers then
+  show their text alternative. The switch is built in wave 2; until then the leak is a residual
+  risk, documented in `docs/sandbox.md` ("Residual risks"). The author also approved the first
+  versions of `tests/packages/escape/expected/frame.json` and of the default-sandbox goldens
+  (`tests/golden/sandbox-default/`, `packages/headers/golden/`).
 
 **Not built (waves 2 to 5).** The levels `cross-site` and `page-origin`; `network` and
 `autorun`; the build flags (`--sandbox`, `--network`, `mkPlaygrounds { sandbox }`, the Astro and

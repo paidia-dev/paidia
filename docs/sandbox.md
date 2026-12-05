@@ -77,7 +77,7 @@ Today the setting holds one key:
 ## Planned levels, not usable yet
 
 The design is in docs/plan.md D105. A site will be able to choose where programs run, with
-two switches beside it. None of this is built: `configure` refuses `level`, `network` and
+switches beside it. None of this is built: `configure` refuses `level`, `network` and
 `autorun` today, and each needs your decision to be built and its own tests in three browsers.
 
 | `level` | Programs run | Costs |
@@ -90,20 +90,28 @@ two switches beside it. None of this is built: `configure` refuses `level`, `net
 |---|---|---|
 | `network` | lists the origins programs may reach | Programs can send anything they see, and load and run code, from the hosts you list: list only hosts you trust to serve code; never one that acts on cookies; never answer `Access-Control-Allow-Origin: null`. |
 | `autorun` | your page's own code runs once when shown | Each program downloads its engine, often megabytes, and uses the reader's processor. Code from a link, from storage or typed never runs by itself. |
+| `renderers` | `"built-in"` shows a package's renderer output as its text alternative | Closes the WebKit leak under "Residual risks"; package renderers (charts, custom views) do not draw. |
 
 At every level, code from a link or another user runs at the default, with no network, and the
 site's `run()` of it waits for the reader. No level uses `allow-same-origin`.
 
 ## What the default does not close
 
-- **A package's renderer in WebKit.** A package's own renderer runs in a document, where a
-  policy does not govern every channel. WebRTC is closed (the frame removes its constructors)
-  and the policy refuses nested frames, windows and requests; WebKit still opens one TCP
-  connection for a `<link rel=preconnect>` in a package's own renderer output, which reveals
-  an address, not data. The built-in HTML renderer drops `<link>`. Pages that cannot accept
-  that use no third-party language package, or pin the ones they use (`integrity`).
 - **Programs read each other's text.** One engine serves every playground of a language and
   scope on a page, so a program can read the other playgrounds' text in that engine. It cannot
   send it anywhere.
 - **Your policy.** The page's own policy is yours: never add `'unsafe-eval'` or
   `'wasm-unsafe-eval'` to it; the frame's alone has them.
+
+## Residual risks
+
+- **WebKit and `<link rel=preconnect>`.** A package's own renderer draws into a document, and in
+  WebKit that document opens a TCP connection for a `<link rel=preconnect>` it contains. No
+  header or meta tag stops it. What can leak is a host name (an address the connection goes to),
+  not data. WebRTC is closed (the frame removes its constructors), and the policy refuses
+  nested frames, windows and requests. The built-in HTML renderer drops `<link>`, so only
+  package renderers are open to it.
+- **The switch that closes it is planned.** A site will set `sandbox.renderers: "built-in"`:
+  package renderers then show their text alternative instead. It is not built yet (D105,
+  wave 2). Until then, a page that cannot accept the leak uses no third-party language
+  package, or pins the ones it uses (`integrity`).
