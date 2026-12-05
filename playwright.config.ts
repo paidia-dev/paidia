@@ -5,9 +5,20 @@
 // host that sends no headers (docs/plan.md D6). A third serves the consuming
 // site (modules/dev/consumer.nix) when E2E_CONSUMER names it (D35).
 import { defineConfig, devices } from "@playwright/test";
-import { FRAMEWORKS, FULL, NONE, PORTS, SITE } from "./tests/sites.ts";
+import {
+  FRAMEWORKS,
+  FULL,
+  LISTED,
+  NETWORK_FULL,
+  NETWORK_NONE,
+  NONE,
+  PORTS,
+  SITE,
+} from "./tests/sites.ts";
 
 const dir = process.env["E2E_DIR"] ?? ".cache/e2e";
+// The directory built for a network list (tests/prepare.ts), beside the default's.
+const networkDir = `${dir}-network`;
 const consumer = process.env["E2E_CONSUMER"];
 const frameworks = process.env["E2E_FRAMEWORKS"];
 
@@ -36,6 +47,23 @@ export default defineConfig({
     {
       command: `node packages/testing/serve.ts ${dir} ${PORTS.none} none`,
       url: `${NONE}/index.json`,
+      reuseExistingServer: reuse,
+    },
+    // The `network` tests (D105): the directory built for a list, with headers and without,
+    // and a second origin that allows every origin to read it.
+    {
+      command: `node packages/testing/serve.ts ${networkDir} ${PORTS.networkFull} full`,
+      url: `${NETWORK_FULL}/index.json`,
+      reuseExistingServer: reuse,
+    },
+    {
+      command: `node packages/testing/serve.ts ${networkDir} ${PORTS.networkNone} none`,
+      url: `${NETWORK_NONE}/index.json`,
+      reuseExistingServer: reuse,
+    },
+    {
+      command: `node tests/cors-server.ts ${PORTS.cors}`,
+      url: `${LISTED}/__seen`,
       reuseExistingServer: reuse,
     },
     ...(consumer

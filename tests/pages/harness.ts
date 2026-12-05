@@ -29,6 +29,8 @@ interface Index {
   packages: { id: string; path: string }[];
   frames: Record<Policy, string>;
   blobs: string;
+  /** What the build was given (D105): the page here is configured the same, by reading it. */
+  sandbox?: { network?: string[]; frames?: Record<Exclude<Policy, "render">, string> };
 }
 
 const engines = new Map<string, { engine: Engine; client: Client }>();
@@ -76,7 +78,13 @@ async function load(id: string, options: { jsFallback?: boolean; brokenWasm?: bo
             url.pathname.endsWith(".wasm") ? new Response(garbage) : fetch(url),
         }
       : {}),
-    launch: (policy) => openFrame(new URL(known[policy], location.href).href, { policy }),
+    launch: (policy) => {
+      // A directory built for a network list has frames for it, and the page expects that list.
+      const network = found.sandbox?.network ?? [];
+      const path =
+        network.length > 0 ? (found.sandbox?.frames?.[policy] ?? known[policy]) : known[policy];
+      return openFrame(new URL(path, location.href).href, { policy, network });
+    },
     ...(options.jsFallback ? { missing: (probes: readonly string[]) => probes } : {}),
   });
   const client = new Client(engine.channel);
@@ -109,14 +117,15 @@ const harness = {
   addStyleSheet,
   setDefaultStyles,
   load,
-  async activate(id: string) {
+  /** `extra` joins the `initializationOptions` the package's server reads. */
+  async activate(id: string, extra: Record<string, unknown> = {}) {
     const { engine, client } = get(id);
     await engine.activate();
     await client.request("initialize", {
       processId: null,
       rootUri: null,
       capabilities: { experimental: { playground: { version: 1, kinds: [] } } },
-      initializationOptions: { site: location.origin },
+      initializationOptions: { site: location.origin, ...extra },
     }).result;
     client.notify("initialized", {});
     return engine.state;
@@ -229,9 +238,9 @@ const harness = {
   state: (id: string) => get(id).engine.state,
   frames: () => document.querySelectorAll("iframe").length,
   /** Opens a frame at `url`, expected to carry the policy of `policy`, and says how it went, and how long it took. */
-  async frameAt(url: string, policy: FrameKind = "wasm") {
+  async frameAt(url: string, policy: FrameKind = "wasm", network: string[] = []) {
     const start = performance.now();
-    const outcome = await openFrame(new URL(url, location.href).href, { policy }).then(
+    const outcome = await openFrame(new URL(url, location.href).href, { policy, network }).then(
       () => "opened",
       (e: unknown) =>
         e instanceof Error ? `${(e as { code?: string }).code ?? e.name}: ${e.message}` : String(e),

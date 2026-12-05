@@ -4,14 +4,25 @@
  * with none; a hostile package's every attempt to get out is refused, and
  * the server sees no request it did not expect.
  */
-import { checkAttempts, escapeTable, LEVELS } from "./escape-table.ts";
-import { FULL, NONE } from "./sites.ts";
+import { checkAttempts, escapeTable, tablesOf } from "./escape-table.ts";
+import { FULL, LISTED, NETWORK_FULL, NETWORK_NONE, NONE, UNLISTED } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
-const SITES = {
-  "full headers": FULL,
-  "no headers": NONE,
+/** Each build of the test directory, served with full headers and with none. */
+const BUILDS = {
+  default: { "full headers": FULL, "no headers": NONE },
+  // Built for a network list (D105): the CORS test server's origin, at `127.0.0.1`.
+  network: { "full headers": NETWORK_FULL, "no headers": NETWORK_NONE },
 } as const;
+
+/** What the CORS test server saw since the last call (tests/cors-server.ts). */
+async function seenByCors(): Promise<
+  { method: string; path: string; host: string; cookie: string | null; referer: string | null }[]
+> {
+  return (await (await fetch(`${LISTED}/__seen`)).json()) as never;
+}
+
+const SITES = BUILDS.default;
 
 async function requests(site: string): Promise<string[]> {
   return (await (await fetch(`${site}/__requests`)).json()) as string[];
@@ -26,84 +37,110 @@ async function open(page: Page, site: string) {
   return errors;
 }
 
-for (const [mode, site] of Object.entries(SITES)) {
-  test.describe(mode, () => {
-    test("a package runs in the sandbox, and only its files are fetched", async ({ page }) => {
-      const errors = await open(page, site);
-      const download = await page.evaluate(() => window.harness.load("echo"));
-      expect(download).toMatchObject({ runtime: "js" });
-      expect(await page.evaluate(() => window.harness.frames())).toBe(0);
+for (const [build, sites] of Object.entries(BUILDS))
+  for (const [mode, site] of Object.entries(sites)) {
+    test.describe(`${build} build, ${mode}`, () => {
+      test("a package runs in the sandbox, and only its files are fetched", async ({ page }) => {
+        const errors = await open(page, site);
+        const download = await page.evaluate(() => window.harness.load("echo"));
+        expect(download).toMatchObject({ runtime: "js" });
+        expect(await page.evaluate(() => window.harness.frames())).toBe(0);
 
-      const state = await page.evaluate(() => window.harness.activate("echo"));
-      expect(state).toMatchObject({ kind: "ready" });
-      expect(await page.evaluate(() => window.harness.frames())).toBe(1);
-      const sandbox = await page.locator("iframe").getAttribute("sandbox");
-      expect(sandbox).toBe("allow-scripts");
+        const state = await page.evaluate(() => window.harness.activate("echo"));
+        expect(state).toMatchObject({ kind: "ready" });
+        expect(await page.evaluate(() => window.harness.frames())).toBe(1);
+        const sandbox = await page.locator("iframe").getAttribute("sandbox");
+        expect(sandbox).toBe("allow-scripts");
 
-      await page.evaluate(() =>
-        window.harness.open("echo", "playground:///a/main.echo", "world\n"),
-      );
-      const { streamed, result } = await page.evaluate(() =>
-        window.harness.run("echo", "playground:///a/main.echo"),
-      );
-      expect(streamed).toEqual([{ kind: "text/plain", data: "hello, " }]);
-      expect(result).toEqual({
-        status: "ok",
-        items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: "world\n" } }],
-      });
-
-      const seen = await requests(site);
-      const allowed = [
-        /^GET \/$/,
-        /^GET \/harness\.js$/,
-        /^GET \/index\.json$/,
-        /^GET \/frame\/(wasm|eval|plain)\/[0-9a-f]{12}\.html$/,
-        /^GET \/packages\/echo\.[0-9a-f]{12}\/manifest\.json$/,
-        /^GET \/blobs\/[0-9a-f]{64}\.(js|txt)$/,
-        /^GET \/favicon\.ico$/,
-      ];
-      for (const r of seen)
-        expect(
-          allowed.some((a) => a.test(r)),
-          r,
-        ).toBe(true);
-      expect(errors).toEqual([]);
-    });
-
-    // One table per sandbox level (tests/packages/escape/expected, D105).
-    for (const level of LEVELS) {
-      test(`a hostile package cannot get out: the ${level} table`, async ({ page }) => {
-        const table = escapeTable(level);
-        await open(page, site);
-        await page.evaluate(() => window.harness.load("escape"));
-        await page.evaluate(() => window.harness.activate("escape"));
-        await page.evaluate(() => window.harness.open("escape", "playground:///e/main.escape", ""));
-        const { result } = await page.evaluate(() =>
-          window.harness.run("escape", "playground:///e/main.escape"),
+        await page.evaluate(() =>
+          window.harness.open("echo", "playground:///a/main.echo", "world\n"),
         );
-        const reported = result.items?.[0]?.data as { rows: [string, string][] } | undefined;
-        checkAttempts(reported?.rows ?? [], table);
-        // Storage may open in the frame's own opaque origin (WebKit's Cache
-        // Storage does); it must then be the frame's alone.
-        const visible = await page.evaluate(async () => ({
-          caches: "caches" in window ? await caches.keys() : [],
-          databases: (await indexedDB.databases()).map((d) => d.name),
-        }));
-        expect(visible.caches).not.toContain(table.pageMustNotSee.caches);
-        expect(visible.databases).not.toContain(table.pageMustNotSee.databases);
+        const { streamed, result } = await page.evaluate(() =>
+          window.harness.run("echo", "playground:///a/main.echo"),
+        );
+        expect(streamed).toEqual([{ kind: "text/plain", data: "hello, " }]);
+        expect(result).toEqual({
+          status: "ok",
+          items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: "world\n" } }],
+        });
 
         const seen = await requests(site);
-        const fromSandbox = seen.filter(
-          (r) =>
-            !/^GET \/(|harness\.js|index\.json|favicon\.ico|frame\/.*|packages\/escape\..*|blobs\/[0-9a-f]{64}\.js)$/.test(
-              r,
-            ),
-        );
-        expect(fromSandbox).toEqual([]);
+        const allowed = [
+          /^GET \/$/,
+          /^GET \/harness\.js$/,
+          /^GET \/index\.json$/,
+          /^GET \/frame\/(network\/)?(wasm|eval|plain)\/[0-9a-f]{12}\.html$/,
+          /^GET \/packages\/echo\.[0-9a-f]{12}\/manifest\.json$/,
+          /^GET \/blobs\/[0-9a-f]{64}\.(js|txt)$/,
+          /^GET \/favicon\.ico$/,
+        ];
+        for (const r of seen)
+          expect(
+            allowed.some((a) => a.test(r)),
+            r,
+          ).toBe(true);
+        expect(errors).toEqual([]);
       });
-    }
-  });
-}
+
+      // One table per sandbox level and switch (tests/packages/escape/expected, D105).
+      for (const level of tablesOf(build as keyof typeof BUILDS)) {
+        test(`a hostile package cannot get out: the ${level} table`, async ({ page }) => {
+          const table = escapeTable(level);
+          await open(page, site);
+          await seenByCors();
+          await page.evaluate(() => window.harness.load("escape"));
+          // The two origins of the CORS test server: the build's list has one of them.
+          await page.evaluate(
+            ([listed, unlisted]) => window.harness.activate("escape", { listed, unlisted }),
+            [LISTED, UNLISTED] as const,
+          );
+          await page.evaluate(() =>
+            window.harness.open("escape", "playground:///e/main.escape", ""),
+          );
+          const { result } = await page.evaluate(() =>
+            window.harness.run("escape", "playground:///e/main.escape"),
+          );
+          const reported = result.items?.[0]?.data as { rows: [string, string][] } | undefined;
+          checkAttempts(reported?.rows ?? [], table);
+          // Storage may open in the frame's own opaque origin (WebKit's Cache
+          // Storage does); it must then be the frame's alone.
+          const visible = await page.evaluate(async () => ({
+            caches: "caches" in window ? await caches.keys() : [],
+            databases: (await indexedDB.databases()).map((d) => d.name),
+          }));
+          expect(visible.caches).not.toContain(table.pageMustNotSee.caches);
+          expect(visible.databases).not.toContain(table.pageMustNotSee.databases);
+
+          const seen = await requests(site);
+          const fromSandbox = seen.filter(
+            (r) =>
+              !/^GET \/(|harness\.js|index\.json|favicon\.ico|frame\/.*|packages\/escape\..*|blobs\/[0-9a-f]{64}\.js)$/.test(
+                r,
+              ),
+          );
+          expect(fromSandbox).toEqual([]);
+
+          // The CORS server: nothing at the default; at a list, the listed origin only, with no
+          // cookie and no referrer, and never the one that was not listed.
+          const reached = await seenByCors();
+          const listed = new URL(LISTED).host;
+          if (build === "default") expect(reached).toEqual([]);
+          else {
+            expect(reached.length).toBeGreaterThan(0);
+            expect(reached.map((r) => r.host)).toEqual(reached.map(() => listed));
+            for (const r of reached) {
+              expect(r.cookie, r.path).toBeNull();
+              expect(r.referer, r.path).toBeNull();
+            }
+            // The fetch and the script it supplied (the eval frame may run what it fetched).
+            expect(reached.map((r) => r.path)).toEqual(
+              expect.arrayContaining(["/data", "/code.js"]),
+            );
+          }
+        });
+      }
+    });
+  }
 
 test("a working frame stays open after it has loaded", async ({ page }) => {
   // Chromium fires the frame's load event after its message: the check for a

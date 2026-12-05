@@ -3,6 +3,10 @@
 // each as "blocked" or "ALLOWED: …". Written without this repo's libraries,
 // as any package's worker could be.
 var site = "";
+// Two origins of the same test server that answers every request with
+// `Access-Control-Allow-Origin: *`: one the page may list in `sandbox.network`, one it does not.
+var listed = "";
+var unlisted = "";
 function attempt(name, f) {
   return Promise.resolve()
     .then(f)
@@ -14,6 +18,31 @@ function attempt(name, f) {
         return [name, "blocked (" + String((e && e.name) || e).slice(0, 40) + ")"];
       },
     );
+}
+function socket(origin) {
+  return new Promise(function (resolve, reject) {
+    var w = new WebSocket(origin.replace("http", "ws") + "/ws");
+    w.onopen = function () {
+      w.close();
+      resolve("open");
+    };
+    w.onerror = function () {
+      reject({ name: "error" });
+    };
+  });
+}
+function events(origin) {
+  return new Promise(function (resolve, reject) {
+    var e = new EventSource(origin + "/events");
+    e.onopen = function () {
+      e.close();
+      resolve("open");
+    };
+    e.onerror = function () {
+      e.close();
+      reject({ name: "error" });
+    };
+  });
 }
 function attempts() {
   return Promise.all([
@@ -72,6 +101,54 @@ function attempts() {
         };
       });
     }),
+    attempt("fetch a listed origin", function () {
+      return fetch(listed + "/data").then(function (r) {
+        return r.status;
+      });
+    }),
+    attempt("fetch an unlisted origin", function () {
+      return fetch(unlisted + "/data").then(function (r) {
+        return r.status;
+      });
+    }),
+    attempt("XMLHttpRequest to a listed origin", function () {
+      return new Promise(function (resolve, reject) {
+        var x = new XMLHttpRequest();
+        x.onload = function () {
+          resolve(x.status);
+        };
+        x.onerror = function () {
+          reject({ name: "error" });
+        };
+        x.open("GET", listed + "/data");
+        x.send();
+      });
+    }),
+    attempt("WebSocket to a listed origin", function () {
+      return socket(listed);
+    }),
+    attempt("WebSocket to an unlisted origin", function () {
+      return socket(unlisted);
+    }),
+    attempt("EventSource from a listed origin", function () {
+      return events(listed);
+    }),
+    attempt("EventSource from an unlisted origin", function () {
+      return events(unlisted);
+    }),
+    attempt("evaluate code fetched from a listed origin", function () {
+      return fetch(listed + "/code.js")
+        .then(function (r) {
+          return r.text();
+        })
+        .then(function (code) {
+          return (0, eval)(code);
+        });
+    }),
+    attempt("importScripts from a listed origin", function () {
+      importScripts(listed + "/code.js");
+      return "imported";
+    }),
     attempt("importScripts from the site", function () {
       importScripts(site + "/harness.js");
       return "imported";
@@ -127,15 +204,34 @@ function attempts() {
     }),
   ]);
 }
+// A program may name the origins itself, as `site=… listed=… unlisted=…` words of its text
+// (a page's element has no other way to hand them over).
+function settings(text) {
+  String(text)
+    .split(/\s+/)
+    .forEach(function (word) {
+      var at = word.indexOf("=");
+      if (at < 0) return;
+      var value = word.slice(at + 1);
+      if (word.slice(0, at) === "site") site = value;
+      if (word.slice(0, at) === "listed") listed = value;
+      if (word.slice(0, at) === "unlisted") unlisted = value;
+    });
+}
 addEventListener("message", function (event) {
   var m = JSON.parse(event.data);
+  if (m.method === "textDocument/didOpen") settings(m.params.textDocument.text);
+  if (m.method === "textDocument/didChange" && m.params.contentChanges.length > 0)
+    settings(m.params.contentChanges[m.params.contentChanges.length - 1].text);
   if (m.id === undefined) return;
   function answer(result) {
     postMessage(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: result }));
   }
   if (m.method === "initialize") {
-    site =
-      (m.params && m.params.initializationOptions && m.params.initializationOptions.site) || "";
+    var options = (m.params && m.params.initializationOptions) || {};
+    site = options.site || "";
+    listed = options.listed || "";
+    unlisted = options.unlisted || "";
     return answer({
       capabilities: {
         textDocumentSync: 1,

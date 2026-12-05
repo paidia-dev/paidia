@@ -19,6 +19,11 @@
  *
  * PLAYGROUND_PACKAGES, if set, is a directory of built language packages
  * (one subdirectory each, named by id), copied beside the test packages.
+ *
+ * Beside the directory it writes `<out>-network`: the same packages built for a sandbox
+ * (docs/plan.md D105) that lists the CORS test server's origin (tests/sites.ts,
+ * tests/cors-server.ts) and has built-in renderers, with the harness page and `network.html`,
+ * whose elements load `element/sandbox.js`. The network specs serve it on ports of their own.
  */
 import { execFileSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -33,6 +38,7 @@ import { buildElement } from "../packages/element/build.ts";
 import { buildFrames } from "../packages/frame/build.ts";
 import { buildThemeBuilder } from "../packages/themes/builder/build.ts";
 import { buildHarness } from "./pages/build.ts";
+import { LISTED, NETWORK, NETWORK_FULL, UNLISTED } from "./sites.ts";
 
 const root = join(import.meta.dirname, "..");
 const out = process.argv[2] ?? join(root, ".cache", "e2e");
@@ -593,4 +599,41 @@ await writeFile(
 );
 
 await buildHarness(out);
-console.log(`prepared ${out}`);
+
+// The same packages, built for a network list and built-in renderers (D105).
+const networkOut = `${out}-network`;
+await rm(networkOut, { recursive: true, force: true });
+await mkdir(networkOut, { recursive: true });
+await assembleSite({
+  out: networkOut,
+  frames,
+  element,
+  packages: dirs,
+  network: NETWORK,
+  renderers: "built-in",
+});
+// `sandbox.js` is the page's script: it loads `define.js` and configures the same values.
+// The escape package reads its origins from its program's text (tests/packages/escape/worker.js).
+const origins = `site=${NETWORK_FULL} listed=${LISTED} unlisted=${UNLISTED}`;
+await writeFile(
+  join(networkOut, "network.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds network test</title>',
+    '<script type="module" src="/element/sandbox.js"></script></head>',
+    "<body><main>",
+    // The page's own program, and one a share link fills in.
+    `<paidia-playground id="own" language="escape" base="/">${origins}</paidia-playground>`,
+    `<paidia-playground id="linked" language="escape" base="/" share="linked">${origins}</paidia-playground>`,
+    // A package's own kind of output, and an HTML one, under built-in renderers.
+    '<paidia-playground id="rich" language="echo" base="/" scope="rich">',
+    '  echo "rich"',
+    "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+await buildHarness(networkOut);
+console.log(`prepared ${out} and ${networkOut}`);
