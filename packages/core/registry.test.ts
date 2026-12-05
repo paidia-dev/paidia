@@ -1,9 +1,25 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Catalog } from "./catalog.ts";
+import { Catalog, releaseFrames } from "./catalog.ts";
+import { configure } from "./config.ts";
 import { Registry } from "./registry.ts";
 
 afterEach(() => vi.unstubAllGlobals());
+
+const FRAMES = {
+  wasm: "frame/wasm/w.html",
+  eval: "frame/eval/e.html",
+  plain: "frame/plain/p.html",
+  render: "frame/render/abc.html",
+};
+
+/** A valid `index.json` (protocol/directory.ts) listing `toy` at `path`. */
+const index = (aliases: string[] = [], path = "toy") => ({
+  paidia: 2,
+  blobs: "blobs/",
+  packages: [{ id: "toy", name: "Toy", aliases, path, license: "MIT", outputs: [], variants: [] }],
+  frames: FRAMES,
+});
 
 describe("the registry", () => {
   it("asks again for the index after a failed fetch, and not after a good one", async () => {
@@ -11,9 +27,7 @@ describe("the registry", () => {
     let failing = true;
     vi.stubGlobal("fetch", async (url: URL) => {
       calls.push(url.pathname);
-      return failing
-        ? new Response("", { status: 503 })
-        : Response.json({ packages: [{ id: "toy", aliases: ["t"], path: "toy" }] });
+      return failing ? new Response("", { status: 503 }) : Response.json(index(["t"]));
     });
     const registry = new Registry("https://example.test/pg/");
     await expect(registry.find("t")).rejects.toThrow(/HTTP 503/);
@@ -23,17 +37,38 @@ describe("the registry", () => {
     expect(calls).toEqual(["/pg/index.json", "/pg/index.json"]);
   });
 
-  it("asks again for the index, with the frame documents, after a failed fetch", async () => {
+  it("asks again for the elements' index, with the frame documents, after a failed fetch", async () => {
     let failing = true;
     vi.stubGlobal("fetch", async () =>
-      failing
-        ? new Response("", { status: 500 })
-        : Response.json({ packages: [], frames: { render: "frame/render/abc.html" } }),
+      failing ? new Response("", { status: 500 }) : Response.json(index()),
     );
-    const registry = new Registry("https://example.test/pg/");
-    await expect(registry.rendererFrame()).rejects.toThrow(/HTTP 500/);
+    configure({ base: "https://example.test/pg/" });
+    const registry = new Registry("https://example.test/other/");
+    await expect(registry.rendererFrame()).rejects.toThrow(
+      /elements' own directory, https:\/\/example.test\/pg\/index.json .*HTTP 500/,
+    );
     failing = false;
+    // The elements' own document, never the one of the directory that lists a package.
     expect(await registry.rendererFrame()).toBe("https://example.test/pg/frame/render/abc.html");
+    expect((await releaseFrames()).root.href).toBe("https://example.test/pg/index.json");
+  });
+
+  it("refuses an index whose paths leave its directory, or that is not one", async () => {
+    for (const odd of [
+      { ...index(), blobs: "https://evil.example/blobs/" },
+      { ...index(), blobs: "../blobs/" },
+      index([], "https://evil.example/toy/"),
+      index([], "../toy/"),
+      index([], "/toy/"),
+      { ...index(), messages: { de: { path: "../de.js", hash: "00" } } },
+      { ...index(), paidia: 1 },
+      { packages: [{ id: "toy", aliases: [], path: "toy" }] },
+    ]) {
+      vi.stubGlobal("fetch", async () => Response.json(odd));
+      await expect(new Registry("https://example.test/pg/").find("toy")).rejects.toMatchObject({
+        code: "package-invalid",
+      });
+    }
   });
 
   it("loads a grammar whose sha256 the manifest gives, and refuses one that differs (D51)", async () => {
@@ -100,13 +135,7 @@ const serve = (served: string, aliases: string[] = []) => {
   fetched.length = 0;
   vi.stubGlobal("fetch", async (url: URL) => {
     fetched.push(url.pathname);
-    if (url.pathname.endsWith("index.json"))
-      return Response.json({
-        paidia: 2,
-        packages: [{ id: "toy", aliases, path: "toy" }],
-        frames: { wasm: "w.html", eval: "e.html", plain: "p.html", render: "r.html" },
-        blobs: "blobs/",
-      });
+    if (url.pathname.endsWith("index.json")) return Response.json(index(aliases));
     if (url.pathname.endsWith("g.json")) return new Response(served);
     return Response.json({
       manifest: 1,

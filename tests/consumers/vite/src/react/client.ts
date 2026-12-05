@@ -9,3 +9,6 @@ hydrateRoot(root, createElement(App), {
   onRecoverableError: (error) => console.error("recoverable:", error),
 });
 document.documentElement.setAttribute("data-hydrated", "");
+// The playgrounds directory, where the frame documents come from: an element's `base` names
+// packages only, never the frame they run in (docs/plan.md D68). Set before any Run.
+void import("paidia/element/define").then(({ configure }) => configure({ base: "/paidia/" }));

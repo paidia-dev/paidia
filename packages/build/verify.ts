@@ -12,6 +12,9 @@
  *   - each frame document exists, and is served with exactly one policy, its
  *     own, with `sandbox` and `frame-ancestors`, at its path with and
  *     without `.html`;
+ *   - each frame document is the framework's: named by its content, one inline
+ *     script that its policy pins by hash, the exact policy of its kind, and no
+ *     other element (the page opens only the elements' own frames, D68);
  *   - nothing detaches a header a host reserves, and the header file is
  *     within the host's rule and line limits;
  *   - the pages that hold a playground allow, in their own policy (a header
@@ -44,7 +47,7 @@
  */
 import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 import { type Finding, report } from "../conformance/findings.ts";
 import {
   type HeadersData,
@@ -69,7 +72,7 @@ import {
   validate,
   validateIndex,
 } from "../protocol/index.ts";
-import { validateNetwork } from "../frame/policy.ts";
+import { type FrameKind, policyMatches, validateNetwork } from "../frame/policy.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
 import { pieces } from "./site.ts";
 
@@ -430,6 +433,72 @@ const frameDocumentsCheck: Check = async ({ dir, index }) => {
   return findings;
 };
 
+/** The one inline script of a frame document, as `packages/frame/build.ts` writes it. */
+const SCRIPT_BLOCK = /<script>([\s\S]*?)<\/script>/g;
+/** The elements a frame document holds (`documentFor` in `packages/frame/build.ts`). */
+const FRAME_TAGS = new Set(["html", "head", "meta", "title", "body", "script"]);
+
+/**
+ * Each frame document is the framework's (D68): named by its content (the sha256's first
+ * 12 hex digits), one inline script that its policy pins by hash, the exact policy of its
+ * kind (with the recorded list for a network frame), and no other element. The worker
+ * frames share one script. An index that names any other document fails: a page opens
+ * the frames of its elements' directory, and they must be these.
+ */
+const frameReleaseCheck: Check = async ({ dir, index }) => {
+  const findings: Finding[] = [];
+  const network = index.sandbox?.network ?? [];
+  const scripts = new Map<string, string>();
+  for (const { policy, path, network: listed } of listedFrames(index)) {
+    const bytes = await readFile(join(dir, path)).catch(() => undefined);
+    if (bytes === undefined) continue; // framesCheck says so
+    const kind = policy.replace(/^network\//, "") as FrameKind;
+    const html = bytes.toString("utf8");
+    const problems: string[] = [];
+    const named = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
+    if (basename(path) !== `${named}.html`)
+      problems.push(`its name is not its content's hash (${named}.html)`);
+    const blocks = [...html.matchAll(SCRIPT_BLOCK)];
+    const script = blocks[0]?.[1];
+    if (blocks.length !== 1 || (html.match(/<script/gi) ?? []).length !== 1 || script === undefined)
+      problems.push("it holds other than one inline script");
+    else {
+      const group = kind === "render" ? "render" : "worker";
+      const other = scripts.get(group);
+      if (other === undefined) scripts.set(group, script);
+      else if (other !== script)
+        problems.push(`its script differs from the other ${group} frames'`);
+    }
+    const csp = firstMetaPolicy(html);
+    if (csp === undefined || !policyMatches(kind, csp, listed ? network : []))
+      problems.push(`its policy is not the ${kind} frame's`);
+    else if (script !== undefined) {
+      const hash = createHash("sha256").update(script).digest("base64");
+      if (!csp.includes(`'sha256-${hash}'`)) problems.push("its policy does not pin its script");
+    }
+    const tags = [
+      ...html
+        .replace(SCRIPT_BLOCK, "<script></script>")
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .matchAll(/<([a-zA-Z][^\s>/]*)/g),
+    ].map((m) => (m[1] ?? "").toLowerCase());
+    const extra = [...new Set(tags.filter((t) => !FRAME_TAGS.has(t)))];
+    if (extra.length > 0) problems.push(`it holds <${extra.join(">, <")}>`);
+    if (problems.length > 0)
+      findings.push(
+        fail(
+          `frame ${policy} document`,
+          `${path} is not the framework's frame document: ${problems.join("; ")}`,
+        ),
+      );
+  }
+  if (findings.length === 0)
+    findings.push(
+      ok("frame documents", "each is the framework's: its kind's policy pins its one script"),
+    );
+  return findings;
+};
+
 /**
  * Pages, for a host that sends no headers: each page that holds a playground
  * has a meta policy first in its head, and one that a browser honours.
@@ -640,6 +709,7 @@ export const CHECKS: readonly Check[] = [
   messagesCheck,
   framesCheck,
   frameDocumentsCheck,
+  frameReleaseCheck,
   sandboxRecordCheck,
   headersFileCheck,
   renderedFileCheck,

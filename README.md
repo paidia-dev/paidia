@@ -189,6 +189,9 @@ in the browser, so a page need not import `paidia/element/define`. `code` with
 `onCodeChange` is controlled: the wrapper writes the element only when it differs, and a write of
 the page's own does not come back as an edit (`defaultCode` is the uncontrolled form). Handlers are
 `onCodeChange(code, detail)`, `onState`, `onItems`, `onDiagnostics`, `onLink`, `onBind` and `onRender`.
+A bundled page whose playgrounds directory is not beside the bundle calls
+`configure({ base: "/paidia/" })` from `paidia/element/define` before any Run: the frame documents
+come from that directory, never from an element's `base`, which names packages only.
 `usePlaygroundState(model, pick?)` and `useElementPlayground(ref)` read the model. In a React Server
 Component, pass `<StaticCode language code html? />` from `paidia/react/server` as the
 children of `<Playground>`: the code reaches the page as HTML, none of it as JavaScript. A wrapper

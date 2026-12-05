@@ -10,7 +10,9 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
 
 - **In a frame with no origin.** The engine's workers run in an
   `<iframe sandbox="allow-scripts">` (never `allow-same-origin`), served from the site or inline.
-  The frame's origin is opaque: no cookies, no `localStorage`, no access to the page's DOM.
+  The frame's origin is opaque: no cookies, no `localStorage`, no access to the page's DOM. The
+  frame document is the elements' own (the default base's `frame/`, or the copies the loader
+  pins); a language package's `index.json` never chooses it, whoever serves the package.
 - **With no network.** The frame and its workers have a policy of `default-src 'none'`, sent
   as a header and written in the document. The world a program sees answers `fetch` only
   with the package's own files. A remote engine (docs/remote.md) is the one way code leaves
@@ -24,7 +26,9 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   payment and the rest). A host that sends no headers (docs/hosts.md) loses this header and
   keeps the rest.
 - **Checked against what it says.** The frame reports its own policy when it starts, and the
-  page refuses a frame whose policy is not the one it expects (error `sandbox-mismatch`).
+  page refuses a frame whose policy is not the one it expects (error `sandbox-mismatch`). This
+  catches a host that serves the wrong file; a hostile document could report anything, which is
+  why the page opens only the elements' own documents.
 
 None of this needs configuration, and none of it changes by itself: the default is fixed by tests
 (`tests/packages/escape/expected/frame.json`, and `checks.sandbox-default`, which holds the

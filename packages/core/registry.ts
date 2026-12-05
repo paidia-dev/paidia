@@ -21,6 +21,7 @@ import {
   configure,
   defaultBase,
   type IndexEntry,
+  releaseFrames,
 } from "./catalog.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import { type RemoteSettings, sandboxSettings } from "./config.ts";
@@ -203,7 +204,7 @@ export class Registry {
 
   async #make(entry: CatalogEntry): Promise<Language> {
     const { manifest, base } = entry;
-    // The directory that lists the package: its frames and blobs (D88).
+    // The directory that lists the package: its blobs (D88). Its frames are never read.
     const { blobs } = entry.index;
     const root = new URL(".", entry.root);
     let engine: Engine | undefined;
@@ -220,7 +221,8 @@ export class Registry {
           launch: async (policy) => {
             // Foreign code runs at the default: no network, whatever the page lists (D105).
             const network = this.#network();
-            const source = await frameSource(policy, entry.index, root, network);
+            // The elements' own frame documents, whatever directory lists the package (D68).
+            const source = await frameSource(policy, await releaseFrames(), network);
             return "url" in source
               ? openFrame(source.url, { policy, network })
               : openInlineFrame(source.srcdoc, { policy, network });

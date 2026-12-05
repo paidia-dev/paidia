@@ -12,16 +12,28 @@ const entry = (id: string, aliases: string[] = []) => ({
   outputs: [],
   variants: [],
 });
-const frames = { wasm: "f/w", eval: "f/e", plain: "f/p", render: "f/r" };
+const frames = {
+  wasm: "frame/wasm/w.html",
+  eval: "frame/eval/e.html",
+  plain: "frame/plain/p.html",
+  render: "frame/render/r.html",
+};
+/** A valid `index.json` (protocol/directory.ts) of these packages. */
+const index = (packages: ReturnType<typeof entry>[]) => ({
+  paidia: 2,
+  blobs: "blobs/",
+  packages,
+  frames,
+});
 
 describe("several directories of packages (D88)", () => {
   test("merge their indexes, and a name two have is the first directory's", async () => {
     vi.stubGlobal("fetch", async (url: URL | string) => {
       const path = new URL(String(url)).pathname;
       if (path === "/a/index.json")
-        return Response.json({ packages: [entry("one", ["1"]), entry("dup")], frames });
+        return Response.json(index([entry("one", ["1"]), entry("dup")]));
       if (path === "/b/index.json")
-        return Response.json({ packages: [entry("two"), entry("dup"), entry("x", ["1"])], frames });
+        return Response.json(index([entry("two"), entry("dup"), entry("x", ["1"])]));
       return new Response("no", { status: 404 });
     });
     const catalog = new Catalog("http://x.test/a/", {
@@ -39,7 +51,7 @@ describe("several directories of packages (D88)", () => {
     const seen: Record<string, string | undefined> = {};
     vi.stubGlobal("fetch", async (url: URL | string, init?: RequestInit) => {
       seen[new URL(String(url)).pathname] = init?.integrity;
-      return Response.json({ packages: [], frames });
+      return Response.json(index([]));
     });
     const catalog = new Catalog("http://x.test/a/", {
       integrity: "sha256-AAA",

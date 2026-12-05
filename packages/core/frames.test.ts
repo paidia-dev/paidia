@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { policies } from "../frame/policy.ts";
 import { configure } from "./config.ts";
-import { type FrameIndex, frameSource } from "./frames.ts";
+import { type FrameIndex, frameSource, type Release } from "./frames.ts";
 
-const root = new URL("https://cdn.example/npm/lang@1/cdn/index.json");
+const cdn = new URL("https://cdn.example/npm/lang@1/cdn/index.json");
+const here = new URL("https://site.example/pg/index.json");
 const path = "frame/wasm/0123456789ab.html";
 const frames = {
   wasm: path,
@@ -12,47 +13,57 @@ const frames = {
   render: "frame/render/0123456789ab.html",
 };
 const index: FrameIndex = { frames };
+const release = (root: URL, from: FrameIndex = index): Release => ({ index: from, root });
 
 afterEach(() => {
   vi.unstubAllGlobals();
   configure({ frames: "auto", sandbox: { network: [], renderers: "default" } });
 });
 
+const page = (origin: string) => vi.stubGlobal("location", { origin, href: `${origin}/page.html` });
+
 describe("which way a frame document is opened (D88)", () => {
-  const page = (origin: string) =>
-    vi.stubGlobal("location", { origin, href: `${origin}/page.html` });
-
-  it("serves by URL, whatever the origin, while nothing can make an inline document", async () => {
+  it("serves a document from the page's own origin by URL, and never one from another origin", async () => {
     page("https://site.example");
-    expect(await frameSource("wasm", index, root)).toEqual({
-      url: `https://cdn.example/npm/lang@1/cdn/${path}`,
+    expect(await frameSource("wasm", release(here))).toEqual({
+      url: `https://site.example/pg/${path}`,
     });
-  });
-
-  it("serves a document from the page's own origin by URL", async () => {
-    page("https://site.example");
-    configure({ frameDocument: async () => "<html>" });
-    expect(await frameSource("wasm", index, new URL("https://site.example/pg/index.json"))).toEqual(
-      { url: `https://site.example/pg/${path}` },
-    );
-  });
-
-  it("makes the frame inline when `auto` finds the document on another origin", async () => {
-    page("https://site.example");
+    // Another origin: inline from the pinned text, and with none an error, never the URL.
+    await expect(frameSource("wasm", release(cdn))).rejects.toMatchObject({
+      code: "frame-blocked",
+      message: expect.stringMatching(/another origin than the page/),
+    });
     configure({ frameDocument: async (kind) => `<html data-kind="${kind}">` });
-    expect(await frameSource("wasm", index, root)).toEqual({ srcdoc: '<html data-kind="wasm">' });
+    expect(await frameSource("wasm", release(here))).toEqual({
+      url: `https://site.example/pg/${path}`,
+    });
+    expect(await frameSource("wasm", release(cdn))).toEqual({ srcdoc: '<html data-kind="wasm">' });
   });
 
   it("`inline` is always inline, and a URL names the directory of copied documents", async () => {
     page("https://site.example");
     configure({ frames: "inline", frameDocument: async () => "<doc>" });
-    expect(await frameSource("wasm", index, new URL("https://site.example/pg/index.json"))).toEqual(
-      { srcdoc: "<doc>" },
-    );
+    expect(await frameSource("wasm", release(here))).toEqual({ srcdoc: "<doc>" });
     configure({ frames: "/frames/" });
-    expect(await frameSource("wasm", index, root)).toEqual({
+    expect(await frameSource("wasm", release(cdn))).toEqual({
       url: "https://site.example/frames/wasm/0123456789ab.html",
     });
+  });
+
+  it.each([
+    ["an absolute URL", "https://site.example/evil.html"],
+    ["another origin's URL", "https://evil.example/frame/wasm/0123456789ab.html"],
+    ["a path out of the directory", "../evil.html"],
+    ["a page of the same origin", "evil.html"],
+    ["a document of another kind", "frame/eval/0123456789ab.html"],
+    ["a network document for the default", "frame/network/wasm/0123456789ab.html"],
+    ["a file in a frame directory's subdirectory", "frame/wasm/x/evil.html"],
+  ])("refuses an elements' index that names %s as a frame document", async (_, named) => {
+    page("https://site.example");
+    const odd = release(here, { frames: { ...frames, wasm: named } });
+    await expect(frameSource("wasm", odd)).rejects.toMatchObject({ code: "package-invalid" });
+    configure({ frames: "/frames/" });
+    await expect(frameSource("wasm", odd)).rejects.toMatchObject({ code: "package-invalid" });
   });
 });
 
@@ -62,62 +73,69 @@ describe("the frame for a network list (D105)", () => {
     frames,
     sandbox: { network, frames: { wasm: "frame/network/wasm/aaaaaaaaaaaa.html" } },
   };
-  const here = new URL("https://site.example/pg/index.json");
 
   it("serves the document the build made for the list, and the default's for foreign code", async () => {
-    vi.stubGlobal("location", { origin: "https://site.example", href: "https://site.example/" });
+    page("https://site.example");
     configure({ sandbox: { network } });
-    expect(await frameSource("wasm", built, here)).toEqual({
+    expect(await frameSource("wasm", release(here, built))).toEqual({
       url: "https://site.example/pg/frame/network/wasm/aaaaaaaaaaaa.html",
     });
     // Foreign code runs at the default: no network, the default's document.
-    expect(await frameSource("wasm", built, here, [])).toEqual({
+    expect(await frameSource("wasm", release(here, built), [])).toEqual({
       url: `https://site.example/pg/${path}`,
     });
     // The renderer frame never takes a list.
-    expect(await frameSource("render", built, here)).toEqual({
+    expect(await frameSource("render", release(here, built))).toEqual({
       url: `https://site.example/pg/${frames.render}`,
     });
   });
 
+  it("refuses a network document outside frame/network/", async () => {
+    page("https://site.example");
+    configure({ sandbox: { network } });
+    const odd = { frames, sandbox: { network, frames: { wasm: "frame/wasm/aaaaaaaaaaaa.html" } } };
+    await expect(frameSource("wasm", release(here, odd))).rejects.toMatchObject({
+      code: "package-invalid",
+    });
+  });
+
   it("composes an inline frame's text from the pinned default document", async () => {
-    vi.stubGlobal("location", { origin: "https://site.example", href: "https://site.example/" });
+    page("https://site.example");
     const plain = policies("abc=", {}).wasm.meta;
     const html = `<head><meta http-equiv="Content-Security-Policy" content="${plain}"></head>`;
     configure({ frames: "inline", frameDocument: async () => html, sandbox: { network } });
-    const source = await frameSource("wasm", built, here);
+    const source = await frameSource("wasm", release(here, built));
     expect(source).toEqual({
       srcdoc: `<head><meta http-equiv="Content-Security-Policy" content="${policies("abc=", { network }).wasm.meta}"></head>`,
     });
     // The foreign engine's frame keeps the default's text.
-    expect(await frameSource("wasm", built, here, [])).toEqual({ srcdoc: html });
+    expect(await frameSource("wasm", release(here, built), [])).toEqual({ srcdoc: html });
   });
 
   it("refuses an index built for another list, or for none, as sandbox-mismatch", async () => {
-    vi.stubGlobal("location", { origin: "https://site.example", href: "https://site.example/" });
+    page("https://site.example");
     configure({ sandbox: { network: ["https://other.example"] } });
-    await expect(frameSource("wasm", built, here)).rejects.toMatchObject({
+    await expect(frameSource("wasm", release(here, built))).rejects.toMatchObject({
       code: "sandbox-mismatch",
     });
     configure({ sandbox: { network: [] } });
-    await expect(frameSource("wasm", built, here)).rejects.toMatchObject({
+    await expect(frameSource("wasm", release(here, built))).rejects.toMatchObject({
       code: "sandbox-mismatch",
     });
     configure({ sandbox: { network } });
     // A page with a list and a directory that has no frames for it.
-    await expect(frameSource("wasm", { frames }, here)).rejects.toMatchObject({
+    await expect(frameSource("wasm", release(here))).rejects.toMatchObject({
       code: "sandbox-mismatch",
     });
   });
 
   it("refuses an index built for other renderers", async () => {
-    vi.stubGlobal("location", { origin: "https://site.example", href: "https://site.example/" });
-    await expect(
-      frameSource("render", { frames, sandbox: { renderers: "built-in" } }, here),
-    ).rejects.toMatchObject({ code: "sandbox-mismatch" });
+    page("https://site.example");
+    const recorded = release(here, { frames, sandbox: { renderers: "built-in" } });
+    await expect(frameSource("render", recorded)).rejects.toMatchObject({
+      code: "sandbox-mismatch",
+    });
     configure({ sandbox: { renderers: "built-in" } });
-    expect(
-      await frameSource("render", { frames, sandbox: { renderers: "built-in" } }, here),
-    ).toHaveProperty("url");
+    expect(await frameSource("render", recorded)).toHaveProperty("url");
   });
 });

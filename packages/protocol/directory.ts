@@ -7,6 +7,12 @@
  * `remote` (the whole directory) and a package's `remote` mode are reserved
  * for engines that run on a server the site operates (D71): a validator
  * accepts and ignores them, so a directory built for that still loads here.
+ *
+ * `blobs`, a package's `path` and a catalogue's `path` must stay inside the
+ * directory (`directoryPath`): a page resolves them against `index.json`, and an
+ * absolute URL or a `..` would fetch another directory's files (D51). `frames`
+ * are read only from the elements' own directory, never from a package's
+ * (D68), so their shape here is a string.
  */
 import {
   array,
@@ -23,12 +29,21 @@ import {
   validate,
 } from "./schema.ts";
 
+/**
+ * A path inside the directory of `index.json`: relative, forward slashes, no `.` or `..`
+ * segment, no scheme, query or escape; a directory may end in `/`.
+ */
+export const directoryPath = string({
+  pattern: /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+-]+)*\/?$/,
+  maxLength: 512,
+});
+
 export const indexPackage = object({
   id: string({ minLength: 1 }),
   name: string({ minLength: 1 }),
   aliases: array(string()),
   /** The package's directory (manifest, grammar, renderers, examples). */
-  path: string({ minLength: 1 }),
+  path: directoryPath,
   /** The sha256 (hex) of the package's `manifest.json`: a page that has the index checked can check the manifest. */
   hash: optional(string({ minLength: 64, maxLength: 64 })),
   license: string({ minLength: 1 }),
@@ -58,7 +73,7 @@ export const directoryIndex = object({
   paidia: literal(2),
   version: optional(string()),
   /** The directory of every worker file and part, `blobs/<sha256>.<ext>`. */
-  blobs: string({ minLength: 1 }),
+  blobs: directoryPath,
   packages: array(indexPackage),
   /** The frame documents, by policy; `render` draws renderers' output. */
   frames: object({
@@ -74,7 +89,7 @@ export const directoryIndex = object({
   messages: optional(
     record(
       object({
-        path: string({ minLength: 1 }),
+        path: directoryPath,
         hash: string({ minLength: 1 }),
       }),
     ),

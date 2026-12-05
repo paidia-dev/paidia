@@ -24,8 +24,9 @@
  *
  * A package may also come from npm (D88): a directory with `cdn/index.json` (a language's
  * npm package, `packages/build/npm-language.ts`) or an `index.json` itself, which is a built
- * directory of one or more packages. Its package directories and the blobs they list are
- * copied as they are, and its entries join the site's index.
+ * directory of one or more packages. Its index is validated (its paths stay inside it), its
+ * package directories and the blobs they list are copied as they are, and its entries join
+ * the site's index. Its frame documents are not copied: the site's are the framework's.
  *
  * With a `network` list (D105) it also holds a frame document per worker policy made for that
  * list, `frame/network/<policy>/<hash>.html`, whose policy adds `connect-src <list>`; the
@@ -62,6 +63,7 @@ import {
   type Manifest,
   manifestSchema,
   validate,
+  validateIndex,
 } from "../protocol/index.ts";
 
 export interface SiteOptions {
@@ -297,8 +299,13 @@ async function addBuilt(dir: string, out: string): Promise<IndexPackage[]> {
   const root = (await stat(join(dir, "cdn", "index.json")).catch(() => undefined))
     ? join(dir, "cdn")
     : dir;
-  const index = JSON.parse(await readFile(join(root, "index.json"), "utf8")) as DirectoryIndex;
-  if (index.paidia !== 2) throw new Error(`${root}/index.json is not a version 2 index`);
+  // Validated: its paths stay inside its directory, so a copy never reaches outside it.
+  let index: DirectoryIndex;
+  try {
+    index = validateIndex(JSON.parse(await readFile(join(root, "index.json"), "utf8")));
+  } catch (error) {
+    throw new Error(`${root}/${error instanceof Error ? error.message : String(error)}`);
+  }
   for (const entry of index.packages) {
     const path = entry.path.endsWith("/") ? entry.path : `${entry.path}/`;
     await cp(join(root, path), join(out, path), { recursive: true, dereference: true });

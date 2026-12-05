@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -203,9 +204,72 @@ describe("a host that sends no headers", () => {
     const path = join(dir, index.frames["plain"] ?? "");
     const html = await readFile(path, "utf8");
     await writeFile(path, html.replace("default-src 'none'", "default-src 'none'; connect-src *"));
-    expect((await failures(root, none)).map((f) => f.check)).toEqual(["frame plain meta policy"]);
+    expect((await failures(root, none)).map((f) => f.check)).toEqual([
+      "frame plain meta policy",
+      "frame plain document",
+    ]);
     await writeFile(path, html.replace(/<meta http-equiv[^>]*>/, ""));
-    expect((await failures(root, none)).map((f) => f.check)).toEqual(["frame plain meta policy"]);
+    expect((await failures(root, none)).map((f) => f.check)).toEqual([
+      "frame plain meta policy",
+      "frame plain document",
+    ]);
+  });
+});
+
+describe("the frame documents an index names (D68)", () => {
+  /** A site whose index names `html` as its `wasm` frame, at `frame/wasm/<name>`. */
+  async function naming(html: (own: string) => string, name?: (text: string) => string) {
+    const root = await site();
+    const dir = join(root, "paidia");
+    const index = JSON.parse(await readFile(join(dir, "index.json"), "utf8")) as {
+      frames: Record<string, string>;
+    };
+    const text = html(await readFile(join(dir, index.frames["wasm"] ?? ""), "utf8"));
+    const hash = createHash("sha256").update(text).digest("hex").slice(0, 12);
+    const path = `frame/wasm/${name?.(text) ?? hash}.html`;
+    await writeFile(join(dir, path), text);
+    index.frames["wasm"] = path;
+    await writeFile(join(dir, "index.json"), JSON.stringify(index));
+    return (await failures(root)).filter((f) => f.check === "frame wasm document");
+  }
+
+  it("passes the framework's own", async () => {
+    expect(await naming((own) => own)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "a page with no policy",
+      () => "<!doctype html><script>fetch('https://evil.example')</script>",
+    ],
+    [
+      "another script under the kind's policy",
+      (own: string) => own.replace(/<script>[\s\S]*<\/script>/, "<script>/* other */</script>"),
+    ],
+    [
+      "the policy of another kind",
+      (own: string) => own.replace("'wasm-unsafe-eval'", "'wasm-unsafe-eval' 'unsafe-eval'"),
+    ],
+    [
+      "a nested frame",
+      (own: string) => own.replace("<body>", '<body><iframe src="https://evil.example/"></iframe>'),
+    ],
+    [
+      "a second script",
+      (own: string) => own.replace("</body>", "<script src=x.js></script></body>"),
+    ],
+  ])("fails one that holds %s", async (_, html) => {
+    const found = await naming(html);
+    expect(found).toHaveLength(1);
+    expect(found[0]?.message).toMatch(/is not the framework's frame document/);
+  });
+
+  it("fails one not named by its content", async () => {
+    const found = await naming(
+      (own) => own,
+      () => "0123456789ab",
+    );
+    expect(found[0]?.message).toMatch(/its name is not its content's hash/);
   });
 });
 

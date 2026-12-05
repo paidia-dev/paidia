@@ -13,8 +13,11 @@
  *                        hash), `packages/<id>.<hash>/`, `blobs/<sha256>.<ext>`, `frame/`
  *
  * `frames-dir` is the frame build's output (the framework's `packages.frame`); the
- * package carries the four documents its index names, which a page that serves
- * frames from a URL needs, and which an inline frame does not.
+ * package carries the framework's four documents, which its index names. A page opens
+ * them only when this directory is its own default base on its own origin (a site that
+ * serves `cdn/` as its playgrounds directory); a page that lists the package as a source
+ * or names it in a `base` attribute opens the elements' own frames, and never reads
+ * these (docs/plan.md D68, D88).
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";

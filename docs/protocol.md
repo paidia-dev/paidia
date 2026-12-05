@@ -30,7 +30,10 @@ checks their hashes and hands them to the sandbox frame.
 In a built directory (docs/plan.md D68) the worker files are not under the package's path: each
 is `blobs/<sha256>.<ext>` beside `index.json`, named by the hash of the stored bytes (a part by
 its own), and the host fetches it from there. `index.json` lists the packages, `frames` and
-`blobs`; a package's path holds the manifest, grammar and examples.
+`blobs`; a package's path holds the manifest, grammar and examples. Every path in it is
+relative and stays inside its directory (no scheme, no leading `/`, no `.` or `..` segment): a
+host refuses an index with another (D51). A host opens only its own elements' frame documents,
+never the `frames` of a package's index (D68).
 
 An `index.json` entry may carry `hash`, the sha256 (hex) of the package's `manifest.json`: a
 host that checked the index (`configure({ integrity })`, `data-sources` of the embed) then checks

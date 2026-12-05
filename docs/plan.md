@@ -2435,6 +2435,13 @@ or the renderer modules.
   where the page has no `crypto.subtle`, nothing is checked, as for workers.
 - **Manifest version 1 stays:** the fields are additive and optional; a manifest without
   them loads as before.
+- **Amended 2026-12-05: `index.json` is validated.** The page validates every `index.json`
+  with `directoryIndex` before it reads it. `blobs`, a package's `path` and a catalogue's
+  `path` are paths inside the index's directory (`directoryPath`: relative, no scheme, no
+  leading `/`, no `.` or `..` segment); an index with another is `package-invalid`. `paidia
+  site` validates an npm package's index the same way before it copies from it. Why: these
+  paths are resolved against `index.json`, so an absolute URL or a `..` would let a third
+  party's index point a page at files no index of that directory vouches for.
 
 ### D52. Outputs linked to each other, marks the page keeps, parameters for a run (2026-12-03)
 Asked for by a consuming site (a probabilistic-program simulator: one editor and panes that
@@ -3115,6 +3122,25 @@ The part of the API overhaul that makes a playgrounds directory one thing a host
   `connect-src` as data (`pageAdditions({connectSrc})`, `DataOptions`). (2) `verifySite` is a list
   of checks, so a connect-src check joins it. (3) The `index.json` validator reserves `remote`
   at the top level and per package. (4) `paidia serve` has the place for `--engines <dir>` (built in D71).
+- **Amended 2026-12-05: frame documents come only from the elements' own release.** A page
+  opens the frame documents of its default base (the built directory beside the elements,
+  `configure({ base })`, or the first of `configure({ sources })`), the copies
+  `configure({ frames })` names, or the text the loader pins (D88). It never reads the
+  `frames` or `sandbox.frames` of the index that lists a package: a package from another
+  directory, named by a `base` attribute or a listed source, runs in the elements' frames, and
+  its `text/html` and own kinds draw in the elements' renderer frame (`releaseFrames` in
+  `core/catalog.ts`, `frameSource` in `core/frames.ts`). The release's paths must be
+  `frame/<kind>/<name>.html` (`frame/network/<kind>/…` for a list), else `package-invalid`.
+  `paidia verify` fails an index that names a frame document other than the framework's: one
+  named by its content, holding one inline script that its policy pins by hash, the exact
+  policy of its kind and no other element, the worker frames sharing one script. Why: a frame
+  document a package's index chooses runs under its own policy or none, so it would have the
+  network and receive the reader's code and input; the policy a frame reports (D105) is that
+  document's own word. `tests/hostile-index.spec.ts` names an absolute URL, a `../` path and
+  a same-origin page as a foreign index's frames, with full headers and none, in three
+  browsers: none is requested, and the run and the renderer frames are the elements'. A
+  bundled page (the framework wrappers) calls `configure({ base })`: its default base is the
+  directory above the bundle's chunk, and an element's `base` names packages only.
 
 ### D69. The front end: one model, three elements, entries, tokens, testing (2026-12-04)
 The part of the API overhaul that replaces `create-playground.ts` with a framework-free model.
@@ -4774,7 +4800,7 @@ the CDN layout) and D6 (the frame); D78 records the whole design.
 - **`paidia/embed`** (`embed.ts`, 3.4 kB brotli, budget 8 kB) reads its own `data-*`:
   `sources` (`<url> [<SRI of index.json>]`, repeated), `upgrade`, `frames`, `lang`, `theme`.
   Several sources are merged by `Catalog` (the first is the page's base; an id or alias two
-  have is the first's; each package's frames and blobs come from the index that lists it).
+  have is the first's; each package's blobs come from the index that lists it, its frames never: amended below).
   No language name is in it. `configure({ integrity })` pins `index.json`; an `index.json` entry's
   optional `hash` (sha256 of its manifest) pins the manifest, which pins every file (D51).
 - **The frame, when the files come from a CDN.** `configure({ frames })`: `"auto"` (default),
@@ -4829,6 +4855,17 @@ the CDN layout) and D6 (the frame); D78 records the whole design.
 - **Not here.** `embed-client.js` and `embed.html` (the framed embed);
   a languages embed with its table; publishing. `static.css` stays linked by the page (the author, 2026-12-05): it must arrive before first
   paint, and a `<link integrity>` beside the script does that.
+- **Amended 2026-12-05: a served frame only from the page's own origin.** With
+  `frames: "auto"` a page opens a frame by URL only when the elements' own directory (D68) is
+  on its origin. From any other origin the frame is inline, from the pinned document; with no
+  pinned document (`frameDocument`) the error is `frame-blocked`, naming the fixes. Before, a
+  page with no pinned document served the frame by URL from any origin.
+  `configure({ frames: <url> })` stays the site's way to serve copies from a host it names.
+  Several sources still merge, and each package's blobs come from the index that lists it; its
+  frames never do (D68). A language's npm package keeps the framework's documents, which a page
+  opens only when that directory is its own default base on its own origin. Why: a page cannot
+  check a document on another origin, since a fetch and the navigation are two requests and a
+  hostile server answers them differently.
 
 ### D89. Vue, Svelte and Angular (2026-12-05)
 
@@ -5500,6 +5537,13 @@ default stays the only level built; `network` and `renderers` are switches on it
 **Not built (waves 3 to 5).** The levels `cross-site` and `page-origin`; `autorun`; the build
 flag `--sandbox` for them; `sandbox-headers` and `sandbox-site`; `core/page-launcher.ts`;
 `worker/` rules; `verify`'s checks for each level; the `shared-memory` probe.
+
+**Amended 2026-12-05: what the frame's report proves.** The policy a frame reports in
+`listening` is sent by the document it describes. Comparing it catches a host that serves the
+wrong file or strips the frame's header; it cannot catch a hostile document, which reports
+whatever it likes. What keeps a hostile document out is where documents come from: only the
+elements' own release (D68, D88). Foreign code and packages from a directory the site did not
+list run in those documents, at the default.
 
 ### D106. Status in the toolbar, and nothing shifts the code (2026-12-05)
 

@@ -3,25 +3,35 @@
  * verifying code beside it: the conformance kit's echo package, assembled,
  * and frame documents that are only text.
  */
+import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { documentFor, policies } from "../frame/build.ts";
+import { documentFor, policies, renderPolicy } from "../frame/build.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { assembleSite, type SiteOptions } from "./site.ts";
 
-/** A frames directory as `packages/frame/build.ts` writes it, with placeholder documents. */
+const sha256 = (text: string, encoding: "base64" | "hex") =>
+  createHash("sha256").update(text).digest(encoding);
+
+/**
+ * A frames directory as `packages/frame/build.ts` writes it, with placeholder scripts: each
+ * document named by its content and pinning its script by hash, as the real ones.
+ */
 export async function fakeFrames(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "frames-"));
+  const worker = "/* the frame */";
+  const render = "/* the renderer frame */";
   const csp = {
-    ...policies("AAAA"),
-    render: { meta: "default-src 'none'", header: "default-src 'none'; sandbox allow-scripts" },
+    ...policies(sha256(worker, "base64")),
+    render: renderPolicy(sha256(render, "base64")),
   };
   const entries: Record<string, { path: string; meta: string; header: string }> = {};
   for (const [policy, c] of Object.entries(csp)) {
-    const path = `frame/${policy}/${policy.padEnd(12, "0")}.html`;
+    const html = documentFor(policy === "render" ? render : worker, c.meta);
+    const path = `frame/${policy}/${sha256(html, "hex").slice(0, 12)}.html`;
     await mkdir(join(dir, "frame", policy), { recursive: true });
-    await writeFile(join(dir, path), documentFor(`/* ${policy} */`, c.meta));
+    await writeFile(join(dir, path), html);
     entries[policy] = { path, ...c };
   }
   await writeFile(join(dir, "frames.json"), JSON.stringify(entries));

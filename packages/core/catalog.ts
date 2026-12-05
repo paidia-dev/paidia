@@ -13,10 +13,15 @@
  *   frame/<policy>/<hash>.html  the frame documents
  *   blobs/<sha256>.<ext>        each package's worker files
  *   <path>/manifest.json        each package, at the path the index names
+ *
+ * `index.json` is validated (`directoryIndex`): its paths stay inside its directory. The
+ * frame documents a page opens are the elements' own (`releaseFrames`, the default base's
+ * index), never those of the index that lists a package (D68).
  */
 import {
   type Catalogue,
   checkCatalogue,
+  directoryIndex,
   formatIssues,
   type Manifest,
   manifestSchema,
@@ -25,7 +30,7 @@ import {
   validate,
 } from "../protocol/index.ts";
 import { configure, defaultBase, frameSettings, sandboxSettings } from "./config.ts";
-import { type FrameSource, frameSource } from "./frames.ts";
+import { type FrameSource, frameSource, type Release } from "./frames.ts";
 import { checkHash, sha256 } from "./hash.ts";
 import { type Grammar, Highlighter } from "./highlight.ts";
 
@@ -53,7 +58,7 @@ export interface CatalogEntry {
   highlighter: Highlighter;
   /** The grammar's name, for the highlighter. */
   grammar: string;
-  /** The `index.json` that lists the package (its frames, blobs and messages), and its URL (D88). */
+  /** The `index.json` that lists the package (its blobs and messages), and its URL (D88). */
   index: Index;
   root: URL;
 }
@@ -170,26 +175,40 @@ export class Catalog {
     return response.json();
   }
 
-  /** `index.json` (the packages, the frame documents, the blobs' directory), fetched once; a failed fetch is tried again at the next use. */
+  /**
+   * `index.json` (the packages, the frame documents, the blobs' directory), fetched once and
+   * validated; a failed fetch is tried again at the next use.
+   */
   layout(): Promise<Index> {
     // `configure({ integrity })` pins `index.json`; the index pins each manifest (`hash`, D88).
-    this.#index ??= (
-      this.#json(new URL("index.json", this.base), this.#integrity) as Promise<Index>
-    ).catch((error: unknown) => {
-      this.#index = undefined;
-      throw error;
-    });
+    const url = new URL("index.json", this.base);
+    this.#index ??= this.#json(url, this.#integrity)
+      .then((json) => {
+        const result = validate(directoryIndex, json);
+        if (!result.ok)
+          throw new PlaygroundError(
+            "package-invalid",
+            `${url.href}: ${formatIssues(result.issues)}`,
+            { url: url.href },
+          );
+        return result.value as Index;
+      })
+      .catch((error: unknown) => {
+        this.#index = undefined;
+        throw error;
+      });
     return this.#index;
   }
 
-  /** The renderer frame document's URL (D13). */
+  /** The renderer frame document's URL (D13): the elements' own, whatever directory this is. */
   async rendererFrame(): Promise<string> {
-    return new URL((await this.layout()).frames.render, this.base).href;
+    const { index, root } = await releaseFrames();
+    return new URL(index.frames.render, root).href;
   }
 
-  /** The renderer frame as the page opens it: served, or an inline document (D88). */
+  /** The renderer frame as the page opens it: the elements' own, served or inline (D88). */
   async rendererFrameSource(): Promise<FrameSource> {
-    return frameSource("render", await this.layout(), new URL("index.json", this.base));
+    return frameSource("render", await releaseFrames());
   }
 
   /**
@@ -351,6 +370,27 @@ export class Catalog {
 }
 
 const catalogs = new Map<string, Catalog>();
+
+/**
+ * The elements' own frame documents (D68, D88): the index of the page's default base, which
+ * is the built directory beside the elements, `configure({ base })` or the first of
+ * `configure({ sources })`. A package's own index never names the frame its code runs in.
+ */
+export async function releaseFrames(): Promise<Release> {
+  const own = catalog(defaultBase());
+  const root = new URL("index.json", own.base);
+  try {
+    return { index: await own.layout(), root };
+  } catch (error) {
+    if (!(error instanceof PlaygroundError)) throw error;
+    throw new PlaygroundError(
+      error.code,
+      `the frame documents come from the elements' own directory, ${root.href} (configure({ base }) moves it): ${error.message}`,
+      { url: root.href },
+      { cause: error },
+    );
+  }
+}
 
 /** The page's catalog for `base` (default: `defaultBase()`): one per base, shared. */
 export function catalog(base: string | URL = defaultBase()): Catalog {

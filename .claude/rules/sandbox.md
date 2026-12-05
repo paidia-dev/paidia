@@ -48,7 +48,9 @@ sets `sandbox` changes only what "Levels" below says, and no line here changes b
   a key of `configure({ remotes })`; a URL there is the error `remote-unknown`. The consent
   value is `sandbox.consent: "site"`, the default `"ask"`.
 - **Two frame forms, both `sandbox="allow-scripts"`.** The served frame, and an inline `srcdoc`
-  frame made only when `frames: "auto"` finds the files cross-origin. The inline frame must say
+  frame made only when `frames: "auto"` finds the files cross-origin. The documents are only the
+  elements' own (the default base's `frame/` on the page's origin, `configure({ frames })`, or
+  the text the loader pins), never those a package's `index.json` names. The inline frame must say
   `hello` within 2 s, else it is removed and `frame-policy` is raised: never assume a page's
   policy allows it. Both refuse to run unless `self.origin` is `"null"`. The escape tests run
   for each form.

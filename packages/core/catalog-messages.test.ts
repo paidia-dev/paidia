@@ -4,9 +4,21 @@ import { Catalog } from "./catalog.ts";
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** A fetch that serves an index and the files given. */
-function serve(files: Record<string, string>, index: unknown) {
+/** A fetch that serves a valid index with `listed` and the files given. */
+function serve(files: Record<string, string>, listed: object) {
   const fetched: string[] = [];
+  const index = {
+    paidia: 2,
+    blobs: "blobs/",
+    packages: [],
+    frames: {
+      wasm: "frame/wasm/w.html",
+      eval: "frame/eval/e.html",
+      plain: "frame/plain/p.html",
+      render: "frame/render/r.html",
+    },
+    ...listed,
+  };
   vi.stubGlobal("fetch", async (url: URL | string) => {
     const path = new URL(String(url)).pathname;
     fetched.push(path);

@@ -12,9 +12,10 @@ paidia verify dist --base /paidia/ --host cloudflare
 
 `headers --for` is `cloudflare`, `netlify`, `nginx` or `caddy`; `verify --host` also takes
 `none`, a host that sends no headers (below). `verify` reads the site as the host would serve
-it and fails on a frame with no policy or two, a page policy that lacks `frame-src 'self'` or
-`connect-src 'self'`, a missing blob, and a rule the host would refuse (too many, too long, or
-the reserved header name). The Astro integration and `checks.playgrounds-site` run it for you.
+it and fails on a frame with no policy or two, a frame document that is not the framework's (not
+named by its content, another script or element, another kind's policy), a page policy that lacks
+`frame-src 'self'` or `connect-src 'self'`, a missing blob, an `index.json` path that leaves its
+directory, and a rule the host would refuse (too many, too long, or the reserved header name). The Astro integration and `checks.playgrounds-site` run it for you.
 
 Two options change what the frames' headers say:
 
@@ -54,7 +55,14 @@ as `text/plain`, and a CDN may add a policy that forbids scripts. So `configure(
 |---|---|---|
 | `"inline"` | `srcdoc` of `<iframe sandbox="allow-scripts">`, its text fetched from the CDN with its hash | the page's policy does not restrict scripts or `default-src`: an inline frame inherits it |
 | a URL | `<url><policy>/<hash>.html`: a copy that the site serves (`paidia frames <dir>`) or a frame host serves as `text/html` | always; the page's policy adds `frame-src 'self'` (or the host) |
-| `"auto"` (default) | the URL form when the document is on the page's own origin, else inline | |
+| `"auto"` (default) | the URL form when the elements' own directory is on the page's own origin, else inline; with no pinned text, the error `frame-blocked` | |
+
+The frame documents are always the elements' own: those of the default base (the built directory
+beside the elements, `configure({ base })` or the first of `sources`), the copies `frames` names,
+or the text `embed.js` and `defineFrom()` pin. A language package's `index.json` never chooses
+them, so a package from a third party, or from a `base` attribute, runs in your frames. A page
+never opens a frame document from another origin by URL unless `frames` names that host: it
+cannot check it, since a fetch and the frame's own request are two requests.
 
 A frame is never assumed to work inline: it must say `hello` within two seconds, else it is
 removed and the error `frame-policy` names the two fixes and prints this command. `about:srcdoc`
