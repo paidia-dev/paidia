@@ -661,6 +661,35 @@ await writeFile(
   ].join("\n"),
 );
 
+// Provenance (D115): a package nobody listed, and a cell that builds on a foreign cell.
+await writeFile(
+  join(out, "provenance.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds provenance test</title>',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    // A package from a directory the page did not list (`/chat/paidia/`), a cell of the site's
+    // own, a cell a share link fills in, and a cell of the site's that builds on that one.
+    '<paidia-playground id="alt" language="echo" base="/chat/paidia/">',
+    '  echo "alt"',
+    "</paidia-playground>",
+    '<paidia-playground id="own" language="echo" base="/">',
+    '  echo "own"',
+    "</paidia-playground>",
+    '<paidia-playground id="fc" language="echo" base="/" share="fc">',
+    '  echo "fc"',
+    "</paidia-playground>",
+    '<paidia-playground id="pc" language="echo" base="/" depends-on="fc">',
+    '  echo "pc"',
+    "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
 await buildHarness(out);
 
 // The same packages, built for a network list (D105) and for package renderers (D109 row 12: the
@@ -731,6 +760,44 @@ await writeFile(
     "  alpha",
     "  beta",
     "  gamma",
+    "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
+// The unlisted package directory and the provenance page, on the network site too.
+await assembleSite({
+  out: join(networkOut, nested),
+  base: nested,
+  frames,
+  element,
+  packages: [join(parts, "packages", "echo")],
+  network: NETWORK,
+  renderers: "package",
+});
+await writeFile(
+  join(networkOut, "provenance.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds provenance test</title>',
+    '<script type="module" src="/element/sandbox.js"></script></head>',
+    "<body><main>",
+    // A package from a directory the page did not list (`/chat/paidia/`), a cell of the site's
+    // own, a cell a share link fills in, and a cell of the site's that builds on that one.
+    '<paidia-playground id="alt" language="echo" base="/chat/paidia/">',
+    '  echo "alt"',
+    "</paidia-playground>",
+    '<paidia-playground id="own" language="echo" base="/">',
+    '  echo "own"',
+    "</paidia-playground>",
+    '<paidia-playground id="fc" language="echo" base="/" share="fc">',
+    '  echo "fc"',
+    "</paidia-playground>",
+    '<paidia-playground id="pc" language="echo" base="/" depends-on="fc">',
+    '  echo "pc"',
     "</paidia-playground>",
     "</main></body>",
     "</html>",
