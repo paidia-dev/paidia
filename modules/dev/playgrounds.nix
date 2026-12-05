@@ -6,6 +6,9 @@
 #   checks.playgrounds      a directory of echo and the TypeScript template
 #                           assembles, and index.json lists each package
 #   checks.playgrounds-nested   echo under a nested base, precompressed
+#   checks.sandbox-default  the default build's frame documents and header
+#                           files are the goldens (tests/golden/sandbox-default),
+#                           and no bundle names `allow-same-origin` (D105)
 #   checks.flake-module     a consumer flake that enables languages through
 #                           flakeModules.default and `paidia.engines'
 #                           gets the same packages, locks only nixpkgs and
@@ -89,6 +92,32 @@ in
       packages.echo = echo;
 
       checks.playgrounds = self.lib.checkPlaygrounds pkgs directory;
+
+      # The default sandbox is the author's to change (AGENTS.md rule 5): this fails on
+      # any difference in what the default build ships, until its goldens are updated
+      # with `node tests/sandbox-default.ts <dir> --update` and approved.
+      checks.sandbox-default =
+        let
+          tools = lib.fileset.toSource {
+            root = ../../.;
+            fileset = lib.fileset.unions [
+              ../../package.json
+              ../../tests/sandbox-default.ts
+              ../../tests/golden/sandbox-default
+              (lib.fileset.difference ../../packages/headers (
+                lib.fileset.unions [
+                  ../../packages/headers/golden
+                  (lib.fileset.fileFilter (f: lib.hasSuffix ".test.ts" f.name) ../../packages/headers)
+                ]
+              ))
+              ../../packages/protocol
+            ];
+          };
+        in
+        pkgs.runCommand "check-sandbox-default" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
+          node ${tools}/tests/sandbox-default.ts ${directory}
+          touch $out
+        '';
 
       checks.flake-module =
         let

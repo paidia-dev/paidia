@@ -1,0 +1,63 @@
+@paidia0 path /paidia/frame/wasm/*
+header @paidia0 {
+	>X-Content-Type-Options "nosniff"
+	>Cross-Origin-Resource-Policy "same-origin"
+	>Content-Security-Policy "default-src 'none'; script-src 'sha256-HASH' blob: 'wasm-unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'; sandbox allow-scripts; frame-ancestors 'self'"
+	>Permissions-Policy "accelerometer=(), ambient-light-sensor=(), attribution-reporting=(), autoplay=(), bluetooth=(), browsing-topics=(), camera=(), clipboard-read=(), clipboard-write=(), compute-pressure=(), cross-origin-isolated=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), interest-cohort=(), join-ad-interest-group=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), otp-credentials=(), payment=(), picture-in-picture=(), private-state-token-issuance=(), private-state-token-redemption=(), publickey-credentials-create=(), publickey-credentials-get=(), run-ad-auction=(), screen-wake-lock=(), serial=(), shared-storage=(), speaker-selection=(), storage-access=(), sync-xhr=(), usb=(), web-share=(), window-management=(), xr-spatial-tracking=()"
+	>Cache-Control "public, max-age=31536000, immutable"
+}
+
+@paidia1 path /paidia/frame/eval/*
+header @paidia1 {
+	>X-Content-Type-Options "nosniff"
+	>Cross-Origin-Resource-Policy "same-origin"
+	>Content-Security-Policy "default-src 'none'; script-src 'sha256-HASH' blob: 'wasm-unsafe-eval' 'unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'; sandbox allow-scripts; frame-ancestors 'self'"
+	>Permissions-Policy "accelerometer=(), ambient-light-sensor=(), attribution-reporting=(), autoplay=(), bluetooth=(), browsing-topics=(), camera=(), clipboard-read=(), clipboard-write=(), compute-pressure=(), cross-origin-isolated=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), interest-cohort=(), join-ad-interest-group=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), otp-credentials=(), payment=(), picture-in-picture=(), private-state-token-issuance=(), private-state-token-redemption=(), publickey-credentials-create=(), publickey-credentials-get=(), run-ad-auction=(), screen-wake-lock=(), serial=(), shared-storage=(), speaker-selection=(), storage-access=(), sync-xhr=(), usb=(), web-share=(), window-management=(), xr-spatial-tracking=()"
+	>Cache-Control "public, max-age=31536000, immutable"
+}
+
+@paidia2 path /paidia/frame/plain/*
+header @paidia2 {
+	>X-Content-Type-Options "nosniff"
+	>Cross-Origin-Resource-Policy "same-origin"
+	>Content-Security-Policy "default-src 'none'; script-src 'sha256-HASH' blob:; worker-src blob:; base-uri 'none'; form-action 'none'; sandbox allow-scripts; frame-ancestors 'self'"
+	>Permissions-Policy "accelerometer=(), ambient-light-sensor=(), attribution-reporting=(), autoplay=(), bluetooth=(), browsing-topics=(), camera=(), clipboard-read=(), clipboard-write=(), compute-pressure=(), cross-origin-isolated=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), interest-cohort=(), join-ad-interest-group=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), otp-credentials=(), payment=(), picture-in-picture=(), private-state-token-issuance=(), private-state-token-redemption=(), publickey-credentials-create=(), publickey-credentials-get=(), run-ad-auction=(), screen-wake-lock=(), serial=(), shared-storage=(), speaker-selection=(), storage-access=(), sync-xhr=(), usb=(), web-share=(), window-management=(), xr-spatial-tracking=()"
+	>Cache-Control "public, max-age=31536000, immutable"
+}
+
+@paidia3 path /paidia/frame/render/*
+header @paidia3 {
+	>X-Content-Type-Options "nosniff"
+	>Cross-Origin-Resource-Policy "same-origin"
+	>Content-Security-Policy "default-src 'none'; script-src 'sha256-HASH' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'; sandbox allow-scripts; frame-ancestors 'self'"
+	>Permissions-Policy "accelerometer=(), ambient-light-sensor=(), attribution-reporting=(), autoplay=(), bluetooth=(), browsing-topics=(), camera=(), clipboard-read=(), clipboard-write=(), compute-pressure=(), cross-origin-isolated=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), interest-cohort=(), join-ad-interest-group=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), otp-credentials=(), payment=(), picture-in-picture=(), private-state-token-issuance=(), private-state-token-redemption=(), publickey-credentials-create=(), publickey-credentials-get=(), run-ad-auction=(), screen-wake-lock=(), serial=(), shared-storage=(), speaker-selection=(), storage-access=(), sync-xhr=(), usb=(), web-share=(), window-management=(), xr-spatial-tracking=()"
+	>Cache-Control "public, max-age=31536000, immutable"
+}
+
+@paidia4 path /paidia/blobs/*
+header @paidia4 {
+	>X-Content-Type-Options "nosniff"
+	>Cross-Origin-Resource-Policy "same-origin"
+	>Cache-Control "public, max-age=31536000, immutable"
+}
+
+@paidia5 path /paidia/packages/*
+header @paidia5 {
+	>X-Content-Type-Options "nosniff"
+	>Cross-Origin-Resource-Policy "same-origin"
+	>Cache-Control "public, max-age=31536000, immutable"
+}
+
+@paidia6 path /paidia/index.json
+header @paidia6 {
+	>X-Content-Type-Options "nosniff"
+	>Cross-Origin-Resource-Policy "same-origin"
+	>Cache-Control "public, max-age=0, must-revalidate"
+}
+
+@paidia7 path /paidia/element/*
+header @paidia7 {
+	>X-Content-Type-Options "nosniff"
+	>Cross-Origin-Resource-Policy "same-origin"
+	>Cache-Control "public, max-age=0, must-revalidate"
+}
