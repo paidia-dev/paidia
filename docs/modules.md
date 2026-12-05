@@ -16,8 +16,9 @@ a module only when something declares it, and only when its phase comes. Why and
 | `define` | the three elements as shells, `configure`, the style registry | the page's script | parse | – | 6.8 kB | kernel |
 | `static-sheet` | the static view: the page's `<pre>` in the code's box, the toolbar's reserved row | the page's `<link>` | parse | – | 1.5 kB | data |
 | `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 10.5 kB | page |
-| `playground` | the model, the engine, frames, the catalogue and highlighter, the Solid view of `<paidia-playground>` | `<paidia-playground>` | near | `define` | 129.7 kB | kernel |
-| `output` | `<paidia-output>`'s view | `<paidia-output>` | near | `define` | 124.0 kB | page |
+| `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 9.4 kB | page |
+| `playground` | the model, the engine, frames, the catalogue and highlighter, the Solid view of `<paidia-playground>` | `<paidia-playground>` | near | `define`, `controls` | 126.5 kB | kernel |
+| `output` | `<paidia-output>`'s view | `<paidia-output>` | near | `define`, `controls` | 120.9 kB | page |
 | `items` | `<paidia-items>`'s view | `<paidia-items>` | near | `define` | 121.1 kB | page |
 | `editor` | CodeMirror, its keys and colours, the language-server client's editor parts, the session's editor parts | `<paidia-playground>` (every editable one) | edit | `playground` | 121.7 kB | page |
 | `lsp` | the library client (`@codemirror/lsp-client`) on the kernel's transport (until D114) | a worker serving `lsp`, with `configure({ lsp })` unset or `client` | active | `editor` | 1.2 kB | page |

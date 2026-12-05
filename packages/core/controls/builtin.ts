@@ -1,0 +1,150 @@
+/**
+ * The built-in controls as data (docs/plan.md D116): the logic of the toolbar's buttons, one
+ * definition each. Their names never contain a dot. `run` is the toolbar's Run, which a package
+ * with nothing to run turns into Activate until its server runs; `activate` is that button on
+ * its own, for a site that wants it apart. `edit` is opt-in: no stock toolbar has it; a site
+ * adds it by name, and it is hidden while the code is editable.
+ */
+import type { Playground } from "../playground.ts";
+import type { Control, ControlSnapshot, ControlState } from "./control.ts";
+
+const LOADING = ["loading", "starting"];
+
+/** Whether the engine downloads or starts. */
+const loading = (s: ControlSnapshot) => LOADING.includes(s.state.engine);
+
+/** Whether a run is in progress: the one output's, or any. */
+const running = (s: ControlSnapshot) =>
+  s.output === undefined ? s.state.running.length > 0 : s.state.running.includes(s.output);
+
+/** The outputs a Run produces (D56); one output when the control stands for one. */
+const runOutputs = (s: ControlSnapshot) =>
+  s.declared.filter(
+    (o) => o.triggers.includes("run") && (s.output === undefined || o.id === s.output),
+  );
+
+/** The declaration of the output a control stands for. */
+const decl = (s: ControlSnapshot) => s.declared.find((o) => o.id === s.output);
+
+/** A demand-only output has Refresh in place of Run. */
+const refreshable = (s: ControlSnapshot) => {
+  const d = decl(s);
+  return d?.triggers.includes("demand") === true && !d.triggers.includes("run");
+};
+
+/** The reader's press of Run or Refresh. */
+const runPress = (pg: Playground, s: ControlSnapshot) => pg.run(s.output, { by: "reader" });
+
+const hiddenState: ControlState = { label: "", hidden: true };
+
+export const run: Control = {
+  name: "run",
+  messages: ["run", "activate", "downloadSize", "downloadWords"],
+  state(s, t) {
+    const own = s.output !== undefined;
+    if (own) {
+      const d = decl(s);
+      const runnable =
+        d !== undefined && (d.triggers.includes("run") || d.triggers.includes("demand"));
+      if (!runnable || refreshable(s)) return hiddenState;
+    }
+    const runs = own || runOutputs(s).length > 0;
+    // A check-only package's button goes once its server runs.
+    if (!own && !runs && s.state.server === "ready") return hiddenState;
+    const label = t(runs ? "run" : "activate");
+    const busy = running(s) || loading(s);
+    const state: ControlState = { label, disabled: busy, busy };
+    // The download's size follows the label until the engine has loaded, so the button keeps its
+    // width through the press; its full words name the language.
+    if (!own && s.language && ["idle", "loading", "starting"].includes(s.state.engine)) {
+      const size = t.bytes(s.language.download);
+      state.detail = t("downloadSize", { size });
+      state.words = t("downloadWords", { action: label, name: s.language.name, size });
+    }
+    return state;
+  },
+  async press(pg, _event, s) {
+    await runPress(pg, s);
+  },
+};
+
+export const stop: Control = {
+  name: "stop",
+  messages: ["stop"],
+  state: (s, t) => (running(s) ? { label: t("stop") } : hiddenState),
+  press(pg, _event, s) {
+    pg.cancel(s.output);
+  },
+};
+
+export const reset: Control = {
+  name: "reset",
+  messages: ["reset"],
+  state: (_s, t) => ({ label: t("reset") }),
+  async press(pg) {
+    await pg.reset();
+  },
+};
+
+export const activate: Control = {
+  name: "activate",
+  messages: ["activate"],
+  state(s, t) {
+    if (runOutputs(s).length > 0 || s.state.server === "ready") return hiddenState;
+    const busy = loading(s);
+    return { label: t("activate"), disabled: busy, busy };
+  },
+  async press(pg) {
+    await pg.activate();
+  },
+};
+
+export const refresh: Control = {
+  name: "refresh",
+  messages: ["refresh"],
+  state(s, t) {
+    if (!refreshable(s)) return hiddenState;
+    const busy = running(s) || loading(s);
+    return { label: t("refresh"), disabled: busy, busy };
+  },
+  async press(pg, _event, s) {
+    await runPress(pg, s);
+  },
+};
+
+export const keymap: Control = {
+  name: "keymap",
+  messages: ["vimKeys"],
+  state: (s, t) => ({ label: t("vimKeys"), pressed: s.keymap === "vim" }),
+  press(pg, _event, s) {
+    pg.setKeymap(s.keymap === "vim" ? "default" : "vim");
+  },
+};
+
+export const examples: Control = {
+  name: "examples",
+  messages: ["examples"],
+  // A menu: the view draws the choice and replaces the code; there is no press.
+  state: (s, t) => ((s.examples ?? 0) > 0 ? { label: t("examples") } : hiddenState),
+};
+
+export const edit: Control = {
+  name: "edit",
+  messages: ["edit"],
+  state: (s, t) => (s.readOnly ? { label: t("edit") } : hiddenState),
+  press(pg) {
+    pg.update({ readOnly: false });
+  },
+};
+
+/** Every built-in definition. */
+export const BUILT_IN: readonly Control[] = [
+  run,
+  stop,
+  reset,
+  activate,
+  refresh,
+  keymap,
+  examples,
+  edit,
+];

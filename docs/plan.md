@@ -6309,6 +6309,53 @@ configurations stay within their ceilings, which do not move: `below-fold`, `run
 admission); `embed` 270.1; `wrappers` 350.1. The `paidia` npm package packs to 775 kB; its ceilings in
 `npm-budget.json` moved down.
 
+### D116. Headless controls (2026-12-05)
+
+The eighth work package of D108 (W7). What the toolbar's buttons show and do is data without a
+DOM, in `packages/core/controls/` and the entry `paidia/controls`; the Solid toolbar draws it.
+A reader sees no change; a site gets `control(pg, name)` and `defineControl`.
+
+- **`Control`.** `{ name, messages?, needs?, state(snapshot, t), press?(pg, event, snapshot),
+  view? }`. `state` is pure and returns `{ label, detail?, words?, disabled?, busy?, pressed?,
+  hidden? }`. `words` is added to D108's shape: the name and tooltip when they say more than
+  the label and detail (Run names the language it downloads). `messages` lists the catalogue
+  keys the state says (a test checks each exists); `needs` the `modules.ts` rows the press
+  needs; `view` a view of its own for a menu (its type comes with the view, W9). A press
+  receives the reader's event and passes it on; presses never reject: a refused or failed run
+  is the output's status.
+- **The snapshot.** `state` reads a `ControlSnapshot`: `phase`, `state`, `outputs`, `progress`
+  and `usesError` of the model's snapshot, and `ControlFacts` the snapshot does not carry:
+  the declared outputs and the language (known once the package loaded), and what the view
+  knows of itself (`output`, `readOnly`, `keymap`, `examples`). All plain data, so a test builds
+  one by hand; `controlSnapshot(pg, view)` builds one from a playground.
+- **Built in** (names never contain a dot): `run` (Run; a package with nothing to run shows
+  Activate until its server runs; the download's size in `detail` until the engine loaded),
+  `stop`, `reset`, `activate` (that button on its own), `refresh` (a demand-only output's),
+  `keymap` (a toggle), `examples` (a menu: no press, the view draws the choice), and `edit`
+  (opt-in: in no stock toolbar, hidden while the code is editable; its press is
+  `update({ readOnly: false })` until the model's own `edit()` lands, W9). A control with an
+  `output` fact acts on that output: `<paidia-output controls>`'s Run, Refresh and Stop.
+- **`defineControl` and `control`.** A third party's name has a dot (`acme.submit`); a name
+  without one, a built-in's and a second definition throw. `control(pg, name, view?)` binds a
+  definition to a playground: `state(t)`, `press(event)`, `subscribe(listener)`. Read through a
+  tracked playground (`paidia/solid`), a read in a reactive scope follows the model.
+- **The indicator's words and hold move** from `solid/status.ts` and `solid/hold.ts` to
+  `core/controls/status.ts` and `hold.ts` with their tests, unchanged (500 ms before it shows,
+  600 ms at least; D106). `paidia/solid` still exports `failureText`, `formatBytes`,
+  `formatSeconds` and `playgroundStatus`, now from there.
+- **The Solid toolbar** draws Run, Stop and Reset, and `<paidia-output controls>` its Run,
+  Refresh and Stop, with one `BoundControl` over `control()`; Keymap and Examples take their
+  label, state and visibility from their definitions and keep their own choice handlers (a
+  checkbox and a `<select>` give an explicit value). The markup, parts and slots are as before.
+- **The entry.** `paidia/controls` is an element build entry (`controls.js`) beside
+  `paidia/highlight` and `paidia/items`; the views import the shared chunk. New message key
+  `edit` ("Edit"). Row `controls` in `modules.ts`: it holds the translator and the English
+  catalogue that the words need (9.4 kB, 2 % rule); `playground` and `output` need it, so their
+  rows shrink by the same bytes. A `<paidia-control>` and the view's own use follow in W9.
+- **Not done:** the reader's event as `by` (W6 changes `RunOptions.by`; the presses pass
+  `{ by: "reader" }` until then); `<paidia-control>`, `commandfor`, the `toolbar` attribute's
+  `edit` (W9).
+
 ## 4. Repository layout
 
 ```

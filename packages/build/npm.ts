@@ -70,6 +70,7 @@ const exports = {
   "./element/define": element("define", "define"),
   "./highlight": element("highlight", "highlight"),
   "./items": element("items-api", "items"),
+  "./controls": element("controls", "controls"),
   "./loader": element("loader", "loader"),
   "./embed": "./cdn/embed.js",
   "./solid": { solid: "./solid/index.js", default: "./solid/index.js" },
@@ -243,7 +244,7 @@ The framework of in-browser code playgrounds, for a site's own build. Exports:
 \`paidia\` and \`/core\` (the framework-free model), \`/i18n\` and
 \`/locales/<language>\` (message catalogues), \`/solid\` (components) and
 \`/solid/playground.css\`, \`/themes/<name>.css\` (theme presets), \`/element\` and
-\`/element/define\`, \`/loader\` (\`defineFrom()\`: the elements from a CDN, every file checked by hash), \`/embed\` (the one script for a page with no build), \`/static.css\` (the static view's sheet), \`/highlight\`, \`/items\`, \`/astro\` (the Astro integration) and \`/astro/Playground.astro\`, \`/static\` (a playground as HTML, no DOM), \`/remark\`, \`/rehype\`, \`/markdown-it\` and \`/vite\` (the Markdown plugins and the Vite plugin), \`/headers\` (headers as data), \`/serve\` (a built
+\`/element/define\`, \`/loader\` (\`defineFrom()\`: the elements from a CDN, every file checked by hash), \`/embed\` (the one script for a page with no build), \`/static.css\` (the static view's sheet), \`/highlight\`, \`/items\`, \`/controls\` (what the toolbar's buttons show and do, as data), \`/astro\` (the Astro integration) and \`/astro/Playground.astro\`, \`/static\` (a playground as HTML, no DOM), \`/remark\`, \`/rehype\`, \`/markdown-it\` and \`/vite\` (the Markdown plugins and the Vite plugin), \`/headers\` (headers as data), \`/serve\` (a built
 directory's server), \`/build\` (the build and the site verifier), \`/precompute\` (outputs
 computed at build time), \`/exercises\`, \`/conformance\` (what a language's own checks use to
 drive its workers under Node.js, with the \`Launcher\` type), \`/testing\` (under Node also an engine with

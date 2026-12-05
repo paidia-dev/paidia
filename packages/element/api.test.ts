@@ -37,11 +37,13 @@ describe("the elements' documented API", () => {
       for (const [, names] of text.matchAll(/part="([^"]+)"/g))
         for (const name of (names as string).split(/\s+/)) used.add(name);
       // A `<Control part="x">` (D106) is the part `x` and its `x-label`; with `size`, `x-size`.
-      for (const [tag] of text.matchAll(/<Control\b[\s\S]*?\/>/g)) {
+      // A `<BoundControl>` (D116) is the same; only the `run` control has a size (its download).
+      for (const [tag] of text.matchAll(/<(?:Bound)?Control\b[\s\S]*?\/>/g)) {
         const name = /\bpart="([^"]+)"/.exec(tag)?.[1];
         if (!name) continue;
         used.add(`${name}-label`);
-        if (/\bsize=/.test(tag)) used.add(`${name}-size`);
+        if (/\bsize=/.test(tag) || /<BoundControl\b[\s\S]*\bname="run"/.test(tag))
+          used.add(`${name}-size`);
       }
     }
     const documented = new Set(API.flatMap((e) => e.parts.map((p) => p.name)));

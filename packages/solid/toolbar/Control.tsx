@@ -7,7 +7,10 @@
  * nothing outside the elements (Solid's own components render in the page).
  */
 import type { JSX } from "@solidjs/web";
-import { Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
+import { control, type ViewFacts } from "../../core/controls/index.ts";
+import type { Playground } from "../../core/playground.ts";
+import { useMessages } from "../messages.ts";
 
 export function Control(props: {
   class: string;
@@ -21,7 +24,7 @@ export function Control(props: {
   disabled?: boolean;
   /** Something is going on that the button started: `aria-busy`. */
   busy?: boolean;
-  onClick: () => void;
+  onClick: (event: MouseEvent) => void;
 }): JSX.Element {
   const words = () => props.words ?? (props.size ? `${props.label} ${props.size}` : props.label);
   return (
@@ -33,7 +36,7 @@ export function Control(props: {
       title={words()}
       disabled={props.disabled ?? false}
       aria-busy={props.busy ? "true" : undefined}
-      onClick={() => props.onClick()}
+      onClick={(event) => props.onClick(event)}
     >
       <slot name={`${props.part}-icon`} />
       <span class="pg-label" part={`${props.part}-label`}>
@@ -46,5 +49,40 @@ export function Control(props: {
         </span>
       </Show>
     </button>
+  );
+}
+
+/**
+ * A button whose label, detail, words and states come from a built-in control definition
+ * (`paidia/controls`, D116), and whose press is that definition's. `before` is the view's own
+ * part of a press (showing a tab). Nothing is drawn while the control is hidden.
+ */
+export function BoundControl(props: {
+  class: string;
+  part: string;
+  name: string;
+  pg: Playground;
+  facts?: () => ViewFacts;
+  before?: (event: MouseEvent) => void;
+}): JSX.Element {
+  const t = useMessages();
+  const bound = createMemo(() => control(props.pg, props.name, props.facts));
+  const state = createMemo(() => bound().state(t));
+  return (
+    <Show when={!state().hidden}>
+      <Control
+        class={props.class}
+        part={props.part}
+        label={state().label}
+        size={state().detail}
+        words={state().words}
+        disabled={state().disabled ?? false}
+        busy={state().busy ?? false}
+        onClick={(event) => {
+          props.before?.(event);
+          void bound().press(event);
+        }}
+      />
+    </Show>
   );
 }

@@ -9,6 +9,7 @@
   "loadingLanguage": "Loading {name}…",
   "stop": "Stop",
   "reset": "Reset",
+  "edit": "Edit",
   "examples": "Examples",
   "vimKeys": "Vim keys",
   "jsFallback": "JavaScript fallback",

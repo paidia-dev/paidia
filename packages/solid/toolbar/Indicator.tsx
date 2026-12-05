@@ -2,7 +2,7 @@
  * The status indicator (docs/plan.md D106): one small ring on the Run button's
  * line for what used to be a line above the code. Its box is always there, so
  * the toolbar never changes size; it draws only after a short delay and stays
- * a minimum time (`hold.ts`), so a quick download shows nothing and a slow one
+ * a minimum time (`createHold` in `paidia/controls`), so a quick download shows nothing and a slow one
  * does not blink. Its words are its accessible name and its tooltip, and the
  * view's live region says them; a failure is a cross in the error colour.
  * An inline SVG with presentation attributes, `currentColor` and no file: the
@@ -10,8 +10,7 @@
  */
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
-import { createHold } from "../hold.ts";
-import { type Activity, NO_ACTIVITY } from "../status.ts";
+import { type Activity, createHold, NO_ACTIVITY } from "../../core/controls/index.ts";
 
 /** The shortest arc, in percent of the ring: 0 % still reads as a ring that turns, not a dot, with round caps too. */
 const MINIMUM_ARC = 10;

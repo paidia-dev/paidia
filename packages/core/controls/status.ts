@@ -4,8 +4,8 @@
  * model's state, so a page's own UI may use them too. Each takes the
  * translator to speak with; without one, the page's language.
  */
-import { createTranslator, resolveLanguage, type Translator } from "../core/i18n.ts";
-import type { Playground } from "../core/playground.ts";
+import { createTranslator, resolveLanguage, type Translator } from "../i18n.ts";
+import type { Playground } from "../playground.ts";
 
 const pageLanguage = () => createTranslator(resolveLanguage());
 

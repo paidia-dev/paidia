@@ -45,7 +45,12 @@ import type { CodeRange, ItemsDetail } from "../protocol/index.ts";
 import { trackPlayground } from "./create-playground.ts";
 import { createMessages, MessagesContext } from "./messages.ts";
 import { PlaygroundOutput } from "./PlaygroundOutput.tsx";
-import { type Activity, formatBytes, playgroundActivity, playgroundFailure } from "./status.ts";
+import {
+  type Activity,
+  formatBytes,
+  playgroundActivity,
+  playgroundFailure,
+} from "../core/controls/index.ts";
 import {
   type ExampleEntry,
   Toolbar,
