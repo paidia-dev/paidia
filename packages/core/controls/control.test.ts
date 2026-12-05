@@ -74,7 +74,7 @@ describe("the built-in definitions", () => {
     expect(idle.detail).toBe("(840 kB)");
     expect(idle.words).toBe("Run: downloads Echo, 840 kB");
     const ready = stateOf("run", snap({ state: { engine: "ready" } }));
-    expect(ready).toEqual({ label: "Run", disabled: false, busy: false });
+    expect(ready).toEqual({ label: "Run", disabled: false, busy: false, act: "run" });
   });
 
   test("Run is disabled and busy while the engine loads, starts and runs", () => {
@@ -203,6 +203,23 @@ describe("control(pg, name)", () => {
     expect(bound.state(t).pressed).toBe(true);
   });
 
+  test("a press with no event is the site's own call, and a check-only Run activates", async () => {
+    const { pg, calls } = fakePlayground({ outputs: [] });
+    expect(control(pg, "run").state(t).act).toBe("activate");
+    await control(pg, "run").press();
+    await control(pg, "activate").press();
+    expect(calls).toEqual([
+      ["activate", { by: "host" }],
+      ["activate", { by: "host" }],
+    ]);
+  });
+
+  test("each control that starts work names its act, as the press rule reads it", () => {
+    const { pg } = fakePlayground();
+    expect(control(pg, "run").state(t).act).toBe("run");
+    expect(control(pg, "refresh", () => ({ output: "b" })).state(t).act).toBeUndefined();
+  });
+
   test("presses do what the control does, as the reader's", async () => {
     const { pg, calls } = fakePlayground();
     const event = new Event("click");
@@ -215,11 +232,11 @@ describe("control(pg, name)", () => {
     await control(pg, "keymap", () => ({ keymap: "vim" })).press(event);
     await control(pg, "edit").press(event);
     expect(calls).toEqual([
-      ["run", undefined, { by: "reader" }],
+      ["run", undefined, { by: event }],
       ["cancel", "a"],
       ["reset"],
-      ["activate"],
-      ["run", "b", { by: "reader" }],
+      ["activate", { by: event }],
+      ["run", "b", { by: event }],
       ["setKeymap", "vim"],
       ["setKeymap", "default"],
       ["update", { readOnly: false }],

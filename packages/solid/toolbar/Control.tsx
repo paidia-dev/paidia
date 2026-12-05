@@ -25,7 +25,7 @@ export function Control(props: {
   /** Something is going on that the button started: `aria-busy`. */
   busy?: boolean;
   /** The act the button names (D115): a foreign document runs only on a press of a control that names it. */
-  act?: "run" | "activate";
+  act?: "run" | "activate" | undefined;
   onClick: (event: MouseEvent) => void;
 }): JSX.Element {
   const words = () => props.words ?? (props.size ? `${props.label} ${props.size}` : props.label);
@@ -81,6 +81,7 @@ export function BoundControl(props: {
         words={state().words}
         disabled={state().disabled ?? false}
         busy={state().busy ?? false}
+        act={state().act}
         onClick={(event) => {
           props.before?.(event);
           void bound().press(event);

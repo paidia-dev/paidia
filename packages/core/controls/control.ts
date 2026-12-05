@@ -6,7 +6,7 @@
  *
  * `state` is pure: the same snapshot and translator give the same answer. A press is the
  * reader's: a control passes the event on to the model (`run()` takes the reader's press as
- * its `by`, D105), never one it made up.
+ * its `by`, D115), never one it made up.
  */
 import type { Keymap } from "../editor.ts";
 import type { MessageKey, Translator } from "../i18n.ts";
@@ -29,6 +29,11 @@ export interface ControlState {
   pressed?: boolean;
   /** The control does not apply here: not drawn at all. */
   hidden?: boolean;
+  /**
+   * The act the control names (D115): a view draws it as `data-pg-act`, and a foreign document
+   * runs only on a trusted press of a control that names the act.
+   */
+  act?: "run" | "activate";
 }
 
 /**

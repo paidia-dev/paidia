@@ -32,8 +32,15 @@ const refreshable = (s: ControlSnapshot) => {
   return d?.triggers.includes("demand") === true && !d.triggers.includes("run");
 };
 
-/** The reader's press of Run or Refresh. */
-const runPress = (pg: Playground, s: ControlSnapshot) => pg.run(s.output, { by: "reader" });
+/**
+ * The reader's press of Run or Refresh: their event is the call's `by` (D115). No event (a test,
+ * a script) is the site's own call, which a foreign document refuses.
+ */
+const runPress = (pg: Playground, event: Event | undefined, s: ControlSnapshot) =>
+  pg.run(s.output, { by: event ?? "host" });
+
+/** Whether the playground's own Run has outputs to run; a check-only package's button activates. */
+const runsAnything = (s: ControlSnapshot) => s.output !== undefined || runOutputs(s).length > 0;
 
 const hiddenState: ControlState = { label: "", hidden: true };
 
@@ -53,7 +60,7 @@ export const run: Control = {
     if (!own && !runs && s.state.server === "ready") return hiddenState;
     const label = t(runs ? "run" : "activate");
     const busy = running(s) || loading(s);
-    const state: ControlState = { label, disabled: busy, busy };
+    const state: ControlState = { label, disabled: busy, busy, act: runs ? "run" : "activate" };
     // The download's size follows the label until the engine has loaded, so the button keeps its
     // width through the press; its full words name the language.
     if (!own && s.language && ["idle", "loading", "starting"].includes(s.state.engine)) {
@@ -63,8 +70,9 @@ export const run: Control = {
     }
     return state;
   },
-  async press(pg, _event, s) {
-    await runPress(pg, s);
+  async press(pg, event, s) {
+    if (runsAnything(s)) await runPress(pg, event, s);
+    else await pg.activate({ by: event ?? "host" });
   },
 };
 
@@ -92,10 +100,10 @@ export const activate: Control = {
   state(s, t) {
     if (runOutputs(s).length > 0 || s.state.server === "ready") return hiddenState;
     const busy = loading(s);
-    return { label: t("activate"), disabled: busy, busy };
+    return { label: t("activate"), disabled: busy, busy, act: "activate" };
   },
-  async press(pg) {
-    await pg.activate();
+  async press(pg, event) {
+    await pg.activate({ by: event ?? "host" });
   },
 };
 
@@ -105,10 +113,10 @@ export const refresh: Control = {
   state(s, t) {
     if (!refreshable(s)) return hiddenState;
     const busy = running(s) || loading(s);
-    return { label: t("refresh"), disabled: busy, busy };
+    return { label: t("refresh"), disabled: busy, busy, act: "run" };
   },
-  async press(pg, _event, s) {
-    await runPress(pg, s);
+  async press(pg, event, s) {
+    await runPress(pg, event, s);
   },
 };
 
