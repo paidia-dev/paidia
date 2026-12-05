@@ -57,7 +57,7 @@ Done (decisions in `docs/plan.md`, by number):
 - Sandbox levels (D105), wave 1: provenance, a host `run()` of foreign code refused,
   `configure({ sandbox })` validated and frozen, the frame's policy checked, the escape suite
   as tables, a deny-all Permissions-Policy, WebRTC removed in renderer frames,
-  `checks.sandbox-default`. Not built: `autorun`, `cross-site`, `page-origin`.
+  `checks.sandbox-default`.
 - Sandbox levels (D105), wave 2: `network` (exact origins, frames per list, `sandbox-mismatch`),
   `renderers: "built-in"`, the integrations take `sandbox`. Not built: `autorun`,
   `cross-site`, `page-origin`.
@@ -135,7 +135,7 @@ depends on (D72 lists it) needs that repository's lock moved.
 | `packages/testing/` | `paidia/testing`: a test server for a built directory and a handle on a playground, for browser tests from any project |
 | `packages/markdown/` | the Markdown plugins (`remark`, `rehype`, `markdown-it`) and the Vite plugin over one fence transform (`fences.ts`); optional peers, typed structurally (D86) |
 | `packages/static/` | `paidia/static`: `renderStatic`, `itemsToHtml`; pure strings, no DOM (D86) |
-| `packages/adapters/` | `gen/` (the generators: `node packages/adapters/gen/write.ts --write` prints `docs/elements.md`, `custom-elements.json`, `html-custom-data.json`, `web-types.json`, the interfaces, the JSX and framework types and the wrappers' components), `react/` (`index.ts`, `server.ts` with `StaticCode`, `hooks.ts`), `preact/`, `vue/` (`index.ts`, `hooks.ts`), `svelte/` (`index.ts`, `state.ts`; `generated/` holds `.svelte` sources, their `.svelte.d.ts` and `props.ts`), `angular/` (`index.ts`: signals, no component); each `generated/` is printed and compared in tests. A wrapper imports only its framework, the generated types, `paidia/element/define` and the loader (D87, D89). `react/`, `preact/`, `vue/`, `svelte/`, `angular/`: MIT OR Apache-2.0; `gen/`: GPL-3.0-or-later |
+| `packages/adapters/` | `gen/` (the generators: `node packages/adapters/gen/write.ts --write` prints `docs/elements.md`, `custom-elements.json`, `html-custom-data.json`, `web-types.json`, the interfaces, the JSX and framework types and the wrappers' components), `react/` (`index.ts`, `server.ts` with `StaticCode`, `hooks.ts`), `preact/`, `vue/` (`index.ts`, `hooks.ts`), `svelte/` (`index.ts`, `state.ts`; `generated/` holds `.svelte` sources, their `.svelte.d.ts` and `props.ts`), `angular/` (`index.ts`: signals, no component); each `generated/` is printed and compared in tests. A wrapper imports only its framework, the generated types, `paidia/element/define` and the loader (D87, D89) |
 | `locales/` | the translators' files and the shipped catalogues, `<tag>.json` (MIT OR Apache-2.0, D103); `en.json`, `en.notes.json` and `en.po` are generated from `messages.ts` (D103); a locale ships once a native reader approved it. The pseudo-locales `en-XA` and `ar-XB` are generated for tests, never files |
 | `packages/worker/` | `serve()` and `stdioEndpoint()`, for workers written in TypeScript. MIT OR Apache-2.0 (D73) |
 | `packages/themes/` | the twelve theme presets (`presets.ts`, `theme.ts`, `values.ts`), the generated `css/` and the builder page (`builder/`) |
