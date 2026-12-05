@@ -5032,10 +5032,10 @@ now use the new names.
   author decides. The languages repository and the site follow in changes of their own, with
   their locks moved to this repository's.
 
-### D105. Sandbox levels (2026-12-05) *(the author's request; wave 1 built)*
+### D105. Sandbox levels (2026-12-05) *(the author's request; waves 1 and 2 built)*
 
 A site may opt out of part of the sandboxing, in levels, while the default gets no worse. The
-default stays the only level built; the rest is designed here and not built. Amends D5 to D7
+default stays the only level built; `network` and `renderers` are switches on it (wave 2); the rest is designed here and not built. Amends D5 to D7
 (the default is what they say, unchanged) and D71 (`consent` moves under `sandbox`).
 
 **The design.**
@@ -5161,8 +5161,7 @@ default stays the only level built; the rest is designed here and not built. Ame
   `X-DNS-Prefetch-Control` did not stop WebKit's preconnect and were not kept. **Open:** a
   package's own renderer in WebKit can still cause one TCP connection (a host and an address, no
   data) with `<link rel=preconnect>`; nothing in a header or meta tag closes it. A site that
-  cannot accept that uses no package renderer (`sandbox.renderers: "built-in"`, not built; it is
-  added only if the author asks). `rel=dns-prefetch` cannot be seen from a test server, so it is
+  cannot accept that sets `sandbox.renderers: "built-in"` (built in wave 2). `rel=dns-prefetch` cannot be seen from a test server, so it is
   unmeasured.
 - **A deny-all `Permissions-Policy`** on frame rules (`packages/headers`, 38 features, only names every tested engine accepts: an unknown one is a console warning on each frame load; the goldens
   of `packages/headers/golden/` moved in a commit of their own).
@@ -5182,18 +5181,67 @@ default stays the only level built; the rest is designed here and not built. Ame
 - **The author's calls (2026-12-05).** WebKit opens a TCP connection for `<link rel=preconnect>`
   in a package's own renderer, and no header or meta tag stops it. A site may set
   `sandbox.renderers: "built-in"`, which is stricter than the default: package renderers then
-  show their text alternative. The switch is built in wave 2; until then the leak is a residual
-  risk, documented in `docs/sandbox.md` ("Residual risks"). The author also approved the first
+  show their text alternative. The switch is built (wave 2); a page that does not set it keeps the leak
+  as a residual risk, documented in `docs/sandbox.md` ("Residual risks"). The author also approved the first
   versions of `tests/packages/escape/expected/frame.json` and of the default-sandbox goldens
   (`tests/golden/sandbox-default/`, `packages/headers/golden/`).
 
-**Not built (waves 2 to 5).** The levels `cross-site` and `page-origin`; `network` and
-`autorun`; the build flags (`--sandbox`, `--network`, `mkPlaygrounds { sandbox }`, the Astro and
-Vite options); `index.json`'s `sandbox` record; `sandbox-headers` and `sandbox-site`;
-`core/page-launcher.ts`; `worker/` rules; `verify`'s checks for each level; the manifest's
-`network` request; the `shared-memory` probe; `headers --cdn --network`; required integrity at
-lowered levels. A foreign engine of its own on a lowered page comes with the first level that
-lowers anything (wave 2).
+**Wave 2, built (2026-12-05): `network` and `renderers`.** No new number.
+
+- **Validation** (`frame/policy.ts` `validateNetwork`, used by `configure`, the build and the CLI):
+  exact origins as the design says. `http` and `ws` only for `localhost`, `127.0.0.1` and
+  `[::1]`; the value must equal `new URL(value).origin`, so a default port, a path, an upper-case
+  host or a trailing slash is refused. The list is sorted and de-duplicated, so the same set
+  gives the same documents. CSP matches schemes exactly (`http://x` does not allow `ws://x`), so
+  a WebSocket needs its own entry.
+- **Policies with a list.** `policies(hash, { network })` adds `connect-src <list>` after
+  `worker-src blob:`; the frame's `blob:` workers inherit the frame's policy (they have no
+  response of their own), so one directive governs fetch, XHR, WebSocket and EventSource there.
+  The page's `expectedPolicy` and `policyMatches` take the list; the frame reads its list back
+  from its own meta policy (`networkOf`) and sends it in `boot`, so the world's `fetch` cannot
+  be given a list the policy does not carry. A listed `fetch` goes to the platform's with
+  `credentials: "omit"` and `referrerPolicy: "no-referrer"`.
+- **Documents per policy.** The default's documents are unchanged (`checks.sandbox-default`
+  and the goldens did not move). A build with a list adds `frame/network/<kind>/<hash>.html`
+  (`index.json` `sandbox.frames`) and header rules `network/<kind>`; the default frames stay,
+  because foreign code runs in them. An inline frame's text is composed from the pinned default
+  document by `withNetwork`, so the CDN hash chain is unchanged.
+- **Foreign code runs at the default in an engine of its own.** On a page with a non-empty list,
+  a playground whose provenance is `foreign` uses a sibling registry (`Registry.foreign()`)
+  whose engines launch with no list and the default documents; the model swaps engines when
+  provenance changes. A page of the default never builds it.
+- **One set of values.** The build writes `element/sandbox.js` (`import "./define.js"` and
+  `configure({ sandbox })`), `index.json` records `sandbox: { network, renderers, frames }`, and
+  the core raises `sandbox-mismatch` when a recorded sandbox differs from `configure`
+  (an index with none is the default's); it never adopts the record (D88). The Astro
+  integration, the Vite plugin and `mkPlaygrounds` take `sandbox`; the first two assert that the
+  directory was built for the same values rather than building it, since the directory comes
+  from `paidia site` or Nix.
+- **Integrity.** With a non-empty list, `configure` refuses a package source or `base` on
+  another origin that has no `integrity` (`TypeError`); at the default it warns. The check runs
+  before anything is committed, so a refused call changes nothing.
+- **`renderers: "built-in"`** makes the catalogue return no renderer, so the existing
+  "needs a renderer" text shows; `text/html` keeps the framework's own renderer, which drops
+  `<link>`. `index.json` records it and `verify` checks the record. It closes the WebKit
+  preconnect leak (the author's call above).
+- **`verify` and `headers`.** `sandboxRecordCheck`; network frames must carry exactly the
+  recorded list in document and header, never `*`; `headers --cdn --network` adds the list to
+  `connect-src` only when the site serves no frames; `paidia frames --network`.
+- **Escape tables.** `expected/frame-network.json` (the page's own program, with a CORS test
+  server on a second origin and one unlisted name for the same server) and the unchanged
+  `frame.json` for foreign code, in three browsers, with headers and without, and in the
+  harness. The CORS server records Host, cookie and referrer: none carries a cookie or referrer.
+  Worth knowing: a listed origin can supply code (`eval` of fetched text runs; `importScripts`
+  stays blocked, as `script-src` is not widened), which is why the docs say to list only hosts
+  trusted to serve code.
+- **Not built:** the manifest's `network` request; the conformance kit's network option.
+- **Facts relied on (2026-12-05).** CSP scheme matching as above; a `blob:` worker takes the
+  policy of its creator's document, not a response (HTML, workers); the world's `fetch` list is
+  read from the policy, not configured twice.
+
+**Not built (waves 3 to 5).** The levels `cross-site` and `page-origin`; `autorun`; the build
+flag `--sandbox` for them; `sandbox-headers` and `sandbox-site`; `core/page-launcher.ts`;
+`worker/` rules; `verify`'s checks for each level; the `shared-memory` probe.
 
 ### D106. Status in the toolbar, and nothing shifts the code (2026-12-05)
 

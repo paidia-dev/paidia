@@ -90,8 +90,13 @@ sets `sandbox` changes only what "Levels" below says, and no line here changes b
 
 ## Levels (D105)
 
-The design is `docs/plan.md` D105; the page for a site's author is `docs/sandbox.md`. Wave 1
-built the groundwork and only the default level; the others are not built.
+The design is `docs/plan.md` D105; the page for a site's author is `docs/sandbox.md`. Waves 1
+and 2 built the groundwork, the default level and the `network` and `renderers` switches; the
+levels and `autorun` are not built.
+- `network` is exact origins validated by `frame/policy.ts` `validateNetwork` (never `*`); the
+  frames for a list are separate documents (`frame/network/`) and the default's stay, for
+  foreign code. A change to them keeps `expected/frame-network.json` and `frame.json` passing;
+  the CORS test server must see only the listed origin, with no cookie and no referrer.
 
 - The levels (`cross-site`, `frame`, `page-origin`), the switches (`network`, `autorun`) and
   their exact deltas are D105's table; nothing else changes with a level.

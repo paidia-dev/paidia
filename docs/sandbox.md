@@ -65,20 +65,83 @@ change it: a page that shows other people's Markdown or merges third parties' in
 otherwise lower its own sandbox. The call is validated (a bad value is a `TypeError` naming it)
 and frozen when the first engine starts: a later call that changes it throws `sandbox-frozen`.
 
-Today the setting holds one key:
+The setting holds these keys:
 
 | Key | Values | Does |
 |---|---|---|
 | `consent` | `"ask"` (default), `"site"` | `"site"`: your page, not the reader, consents to sending code to a remote engine (docs/remote.md). Was `configure({ consent })`. |
+| `network` | `[]` (default), a list of origins | The origins your own programs may reach. See "Network". |
+| `renderers` | `"default"`, `"built-in"` | `"built-in"`: a package's renderers do not run. See "Renderers". |
 
 `?pg-lsp=session` in the page's URL no longer chooses the language-server client: call
 `configure({ lsp: "session" })`.
 
+## Network
+
+```ts
+configure({ sandbox: { network: ["https://api.example.com", "wss://api.example.com"] } });
+```
+
+Your own programs (provenance `page` and `reader`) may then reach exactly these origins and no
+others, with `fetch`, `XMLHttpRequest`, `WebSocket` and `EventSource`, from the engine and its
+workers. Everything else stays shut: the frame's policy gains one directive, `connect-src` with
+your list, and the world's `fetch` passes a listed origin to the browser's with
+`credentials: "omit"` and no referrer.
+
+- **What a value may be.** An exact origin: `https://host[:port]`, `wss://host[:port]`, and
+  `http://` or `ws://` for `localhost`, `127.0.0.1` and `[::1]` only. Lower case, no default
+  port, no path, no trailing slash, no query, no fragment, no credentials. `*`, a scheme alone,
+  `'self'`, `data:`, `blob:` and wildcards are refused with a `TypeError` naming the value.
+  The scheme matters: `https://host` does not allow `wss://host`, so list both.
+- **The build must say the same.** The frames' policies are written into the built documents and
+  headers. Build with `paidia site --network <origin>` (repeat it), `mkPlaygrounds { sandbox = {
+  network = [ … ]; }; }` or the `paidia.sandbox.network` option of the module, and load
+  `element/sandbox.js` in place of `element/define.js`: the build writes it, and it calls
+  `configure` with the same values, so the page, `index.json` and the frames cannot differ. The
+  Astro integration and the Vite plugin take `sandbox` too; they check that the built directory
+  was made for the same values and fail the build if not. `index.json` records the build's
+  `sandbox`, and the core raises `sandbox-mismatch` if it differs from `configure`; it never
+  adopts the record, because a page may merge indexes from third parties.
+- **Packages from another origin need `integrity`.** With a non-empty list, `configure` throws
+  if a package source or `base` on another origin has none. At the default it only warns.
+- **Foreign code stays at the default.** Code from a link, another user's entry, a
+  collaborator or `embed.html` runs in an engine of its own, in the default frame with no
+  network, even on a page with a list. It cannot reach your listed hosts.
+- **A host with no headers** (docs/hosts.md) gets the same list from the frame document's own
+  policy, and the escape tests run for it.
+- **A CDN page** that serves no frames of its own adds the list to its `connect-src`:
+  `paidia headers --cdn <prefix> --network <origin>`. `paidia frames <dir> --network <origin>`
+  writes the frame documents for a list into `<dir>/network/<kind>/`.
+
+**Warnings.**
+
+- A program can send everything it sees to a listed host: the reader's own code, and any
+  third-party package's, can. Do not list hosts on pages that show strangers' Markdown and
+  packages you have not pinned.
+- A listed host can also supply code, and the engine may run it. List only hosts you trust to
+  serve code, not ones that let anyone upload a file.
+- Never list a host that acts on cookies or ambient credentials. Requests carry none from
+  `fetch`, but a WebSocket handshake sends the host's cookies.
+- Never let a listed host answer `Access-Control-Allow-Origin: null`: the frame's origin is
+  `null`, and that header would let any frame read the responses.
+
+## Renderers
+
+```ts
+configure({ sandbox: { renderers: "built-in" } });
+```
+
+A package's renderer module (a chart, a custom view) does not run. Its kind of output shows the
+text alternative the output carries, and the framework's own `text/html` renderer still draws.
+Build with `paidia site --renderers built-in` (or `mkPlaygrounds { sandbox = { renderers =
+"built-in"; }; }`) so `index.json` records it. This closes the WebKit leak under "Residual
+risks"; the cost is that package renderers do not draw.
+
 ## Planned levels, not usable yet
 
 The design is in docs/plan.md D105. A site will be able to choose where programs run, with
-switches beside it. None of this is built: `configure` refuses `level`, `network` and
-`autorun` today, and each needs your decision to be built and its own tests in three browsers.
+switches beside it. `configure` refuses `level` and `autorun` today, and each needs your
+decision to be built and its own tests in three browsers.
 
 | `level` | Programs run | Costs |
 |---|---|---|
@@ -88,9 +151,7 @@ switches beside it. None of this is built: `configure` refuses `level`, `network
 
 | Switch | Does | Warning |
 |---|---|---|
-| `network` | lists the origins programs may reach | Programs can send anything they see, and load and run code, from the hosts you list: list only hosts you trust to serve code; never one that acts on cookies; never answer `Access-Control-Allow-Origin: null`. |
 | `autorun` | your page's own code runs once when shown | Each program downloads its engine, often megabytes, and uses the reader's processor. Code from a link, from storage or typed never runs by itself. |
-| `renderers` | `"built-in"` shows a package's renderer output as its text alternative | Closes the WebKit leak under "Residual risks"; package renderers (charts, custom views) do not draw. |
 
 At every level, code from a link or another user runs at the default, with no network, and the
 site's `run()` of it waits for the reader. No level uses `allow-same-origin`.
@@ -111,7 +172,6 @@ site's `run()` of it waits for the reader. No level uses `allow-same-origin`.
   not data. WebRTC is closed (the frame removes its constructors), and the policy refuses
   nested frames, windows and requests. The built-in HTML renderer drops `<link>`, so only
   package renderers are open to it.
-- **The switch that closes it is planned.** A site will set `sandbox.renderers: "built-in"`:
-  package renderers then show their text alternative instead. It is not built yet (D105,
-  wave 2). Until then, a page that cannot accept the leak uses no third-party language
-  package, or pins the ones it uses (`integrity`).
+- **The switch that closes it is `sandbox.renderers: "built-in"`.** Package renderers then
+  show their text alternative instead (see "Renderers"). Without it, a page that cannot accept
+  the leak uses no third-party language package, or pins the ones it uses (`integrity`).

@@ -38,6 +38,14 @@ remote the site operates, `--styles` for a theme preset linked from the CDN, `--
 `frame-src 'self'`). Never `'unsafe-eval'`, `'wasm-unsafe-eval'` or `blob:`, and no `worker-src`.
 Under host mode `none` put the same in a `<meta>` first in `<head>`.
 
+A page that lists origins for its programs (`sandbox.network`, docs/sandbox.md) adds them to the
+frames' `connect-src`. If the site serves the frames, `paidia site --network <origin>` writes
+frames for the list under `frame/network/<kind>/` (the default's stay, for code from links),
+with header rules `network/wasm`, `network/eval` and `network/plain`; `paidia verify` checks
+that each carries exactly the recorded list and no `*`. If a CDN serves them, pass the list to
+`paidia headers --cdn … --network <origin>` and make the inline frames from it. `paidia frames
+<dir> --network <origin>` writes just the documents.
+
 **The sandbox frame.** No CDN can be relied on to serve a frame document: jsDelivr serves `.html`
 as `text/plain`, and a CDN may add a policy that forbids scripts. So `configure({ frames })`
 (`data-frames` on the script) chooses:

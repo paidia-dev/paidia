@@ -145,7 +145,11 @@ added without a new version.
 A worker runs in a dedicated Web Worker, started by the sandbox frame from a `blob:` URL.
 The frame's origin is opaque, and its policy allows no request.
 - **No network.** `fetch` answers only the package's own files. `XMLHttpRequest`,
-  `WebSocket` and `EventSource` fail.
+  `WebSocket` and `EventSource` fail. One addition: a site may list origins for its own
+  programs (`sandbox.network`, docs/sandbox.md). Then the frame's policy has `connect-src` with
+  the list, and `fetch` of a listed origin goes to the browser's `fetch` with
+  `credentials: "omit"` and no referrer; `XMLHttpRequest`, `WebSocket` and `EventSource` reach
+  the listed origins too. Code from a link never gets the list. A package works without it.
 - **No storage.** IndexedDB, caches and cookies are unavailable.
 - **Your files.** Before your entry runs, the frame's bootstrap installs:
   - `fetch(path)` for any path in your variant's `files`, relative to the package's root
