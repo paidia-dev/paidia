@@ -51,6 +51,7 @@ cdn/element/highlight.js
 cdn/element/index.js
 cdn/element/items-HASH.js
 cdn/element/items.js
+cdn/element/launch-remote-HASH.js
 cdn/element/loader.js
 cdn/element/lsp-HASH.js
 cdn/element/lsp-session-HASH.js
