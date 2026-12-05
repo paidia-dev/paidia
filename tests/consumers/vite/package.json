@@ -3,19 +3,25 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "A site that installs the npm package paidia and uses its React and Preact wrappers, rendered on a server and hydrated (docs/plan.md D87)",
+  "description": "A site that installs the npm package paidia and uses its React, Preact, Vue and Svelte wrappers, rendered on a server and hydrated (docs/plan.md D87, D89)",
   "dependencies": {
     "paidia": "file:.paidia",
     "preact": "11.3.0",
     "preact-render-to-string": "6.8.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "svelte": "5.60.2",
+    "vue": "3.5.47"
   },
   "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@types/node": "24.19.2",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-vue": "6.1.1",
+    "svelte-check": "4.7.9",
     "typescript": "6.0.3",
-    "vite": "8.3.8"
+    "vite": "8.3.8",
+    "vue-tsc": "3.4.0"
   }
 }

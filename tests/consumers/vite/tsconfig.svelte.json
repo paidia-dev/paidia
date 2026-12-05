@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["svelte"],
+    "isolatedModules": true
+  },
+  "include": ["src/svelte"],
+  "exclude": [".paidia", "dist"]
+}

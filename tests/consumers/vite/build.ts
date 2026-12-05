@@ -1,15 +1,18 @@
-// Builds the site of a consuming project that uses the React and Preact wrappers
-// (docs/plan.md D87): Vite bundles the client of each page, Node renders each page on
-// the server (the way a framework's server rendering would) into its HTML, and the built
-// playgrounds directory is copied in at /paidia/.
+// Builds the site of a consuming project that uses the React, Preact, Vue and Svelte
+// wrappers (docs/plan.md D87, D89): Vite bundles the client of each page, Node renders each
+// page on the server (the way a framework's server rendering would) into its HTML, and the
+// built playgrounds directory is copied in at /paidia/. The Vue and Svelte pages are
+// single-file components, which Vite's server build compiles for the render.
 //
 //   PLAYGROUNDS_DIR=<built directory> node build.ts <out>
-import { cp, mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { h } from "preact";
 import { render } from "preact-render-to-string";
+import vue from "@vitejs/plugin-vue";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { build } from "vite";
 import { App as PreactApp } from "./src/preact/App.ts";
 import { App as ReactApp } from "./src/react/App.ts";
@@ -21,6 +24,10 @@ if (!out || !playgrounds) {
   process.exit(2);
 }
 
+const output = { entryFileNames: "assets/[name].js", chunkFileNames: "assets/[name]-[hash].js" };
+
+// Vite reads NODE_ENV once it is set, so each build sets its own.
+process.env["NODE_ENV"] = "production";
 await build({
   configFile: false,
   logLevel: "warn",
@@ -33,7 +40,29 @@ await build({
         "react-client": join(import.meta.dirname, "src/react/client.ts"),
         "preact-client": join(import.meta.dirname, "src/preact/client.ts"),
       },
-      output: { entryFileNames: "assets/[name].js", chunkFileNames: "assets/[name]-[hash].js" },
+      output,
+    },
+  },
+});
+// Development builds of Vue and Svelte: each reports a hydration mismatch to the console there,
+// and the page's test fails on any console warning.
+process.env["NODE_ENV"] = "development";
+await build({
+  configFile: false,
+  mode: "development",
+  logLevel: "warn",
+  plugins: [vue(), svelte({ compilerOptions: { dev: true } })],
+  build: {
+    outDir: out,
+    emptyOutDir: false,
+    target: "es2022",
+    minify: false,
+    rollupOptions: {
+      input: {
+        "vue-client": join(import.meta.dirname, "src/vue/client.ts"),
+        "svelte-client": join(import.meta.dirname, "src/svelte/client.ts"),
+      },
+      output,
     },
   },
 });
@@ -56,9 +85,27 @@ const page = (title: string, body: string, client: string) => `<!doctype html>
 </html>
 `;
 
+// The single-file components, compiled for the server by Vite's server build, as a framework's
+// own build would; Node then loads the result and prints the pages.
+// It sits beside the sources so that Node finds the site's node_modules for what it leaves external.
+const ssr = join(import.meta.dirname, "dist-ssr");
+process.env["NODE_ENV"] = "production";
+await build({
+  configFile: false,
+  logLevel: "warn",
+  plugins: [vue(), svelte()],
+  build: { ssr: join(import.meta.dirname, "src/server.ts"), outDir: ssr, emptyOutDir: true },
+});
+const { renderVuePage, renderSveltePage } = (await import(join(ssr, "server.js"))) as {
+  renderVuePage: () => Promise<string>;
+  renderSveltePage: () => string;
+};
+await rm(ssr, { recursive: true });
 const pages: [string, string, string][] = [
   ["react", renderToString(createElement(ReactApp)), "react-client"],
   ["preact", render(h(PreactApp, null)), "preact-client"],
+  ["vue", await renderVuePage(), "vue-client"],
+  ["svelte", renderSveltePage(), "svelte-client"],
 ];
 for (const [name, body, client] of pages) {
   await mkdir(join(out, name), { recursive: true });

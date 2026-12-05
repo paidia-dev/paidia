@@ -1,7 +1,8 @@
 /**
- * The React and Preact wrappers (docs/plan.md D87) on a page a server rendered and the
- * browser hydrates: tests/consumers/vite, built against the npm package from the store
- * (modules/dev/consumer.nix), under its own strict policy. The server's HTML has the code;
+ * The React, Preact, Vue and Svelte wrappers (docs/plan.md D87, D89) and Angular's signals over
+ * the bare element, on a page a server rendered and the browser hydrates: tests/consumers/vite
+ * and tests/consumers/angular, built against the npm package from the store
+ * (modules/dev/consumer.nix), each under its own strict policy. The server's HTML has the code;
  * hydration logs nothing; `code` is controlled and round-trips; each event arrives; the
  * properties that are not text are set after hydration.
  *
@@ -24,18 +25,21 @@ const problems = (page: Page) => {
   return found;
 };
 
-for (const framework of ["react", "preact"] as const) {
+for (const framework of ["react", "preact", "vue", "svelte", "angular"] as const) {
   test.describe(framework, () => {
     const url = `${FRAMEWORKS}/${framework}/`;
     const code = `echo "${framework}"`;
 
-    test("the server's HTML holds the code, the setup and the example", async ({ request }) => {
+    test("the server's HTML holds the code, and the setup and the example where they are children", async ({ request }) => {
       const html = await (await request.get(url)).text();
       expect(html).toContain("<paidia-playground ");
       expect(html).toMatch(/<pre><code class="language-echo">echo (&quot;|")/);
       expect(html).toContain(framework);
-      expect(html).toContain("<template data-setup");
-      expect(html).toContain("data-example");
+      // Angular binds the setup and the examples as properties; the wrappers print templates.
+      if (framework !== "angular") {
+        expect(html).toContain("<template data-setup");
+        expect(html).toContain("data-example");
+      }
       expect(html).toContain("<paidia-output ");
     });
 

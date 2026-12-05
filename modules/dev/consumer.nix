@@ -16,13 +16,17 @@
 #   checks.consumer-playgrounds-site
 #                           `lib.checkSite` on the output (D68)
 #
-#   packages.frameworks-site, checks.frameworks (D87)
-#                           tests/consumers/vite: the React and Preact wrappers on a
-#                           server-rendered, hydrated page (its lock is made like the
-#                           Astro site's); tests/frameworks.spec.ts runs it (E2E_FRAMEWORKS)
+#   packages.frameworks-site, checks.frameworks (D87, D89)
+#                           the wrappers on server-rendered, hydrated pages, each under its
+#                           own strict policy: tests/consumers/vite (React, Preact, Vue and
+#                           Svelte; packages.frameworks-vite-site) and tests/consumers/angular
+#                           (packages.angular-site: Angular's build, which prerenders), joined
+#                           in one directory; the locks are made like the Astro site's;
+#                           tests/frameworks.spec.ts runs them (E2E_FRAMEWORKS)
 #
-# To change the site's dependencies: link `nix build .#npm' to
-# tests/consumer/.paidia and run `npm install' there (the lock only).
+# To change a site's dependencies: link `nix build .#npm', `.#npm-protocol' and `.#npm-worker'
+# to .paidia, .paidia-protocol and .paidia-worker in tests/consumer (or tests/consumers/<name>)
+# and run `npm install' there (the lock only).
 { self, ... }:
 {
   perSystem =
@@ -67,8 +71,29 @@
         fileset = lib.fileset.unions [
           (frameworksRoot + "/package.json")
           (frameworksRoot + "/tsconfig.json")
+          (frameworksRoot + "/tsconfig.svelte.json")
           (frameworksRoot + "/build.ts")
           (frameworksRoot + "/src")
+        ];
+      };
+      angularRoot = ../../tests/consumers/angular;
+      angularModules = self.lib.mkNodeModules pkgs {
+        npmRoot = lib.fileset.toSource {
+          root = angularRoot;
+          fileset = lib.fileset.unions [
+            (angularRoot + "/package.json")
+            (angularRoot + "/package-lock.json")
+          ];
+        };
+      };
+      angularSource = lib.fileset.toSource {
+        root = angularRoot;
+        fileset = lib.fileset.unions [
+          (angularRoot + "/package.json")
+          (angularRoot + "/angular.json")
+          (angularRoot + "/tsconfig.json")
+          (angularRoot + "/tsconfig.app.json")
+          (angularRoot + "/src")
         ];
       };
       playgrounds = self.lib.mkPlaygrounds pkgs {
@@ -118,11 +143,10 @@
         touch $out
       '';
 
-      # The React and Preact wrappers (D87), as a project uses them: a Vite build whose pages Node
-      # renders on the server. Next.js is not used: see D87 for why. tests/frameworks.spec.ts runs
-      # the pages (E2E_FRAMEWORKS).
-      packages.frameworks-site =
-        pkgs.runCommand "frameworks-site" { nativeBuildInputs = [ config.nodejs ]; }
+      # The React, Preact, Vue and Svelte wrappers (D87, D89), as a project uses them: a Vite build
+      # whose pages Node renders on the server. Next.js is not used: see D87 for why.
+      packages.frameworks-vite-site =
+        pkgs.runCommand "frameworks-vite-site" { nativeBuildInputs = [ config.nodejs ]; }
           ''
             cp -r ${frameworksSite} site
             chmod -R u+w site
@@ -130,21 +154,50 @@
             mkdir node_modules
             ln -s ${frameworksModules}/node_modules/* node_modules/
             export HOME=$TMPDIR
-            # The wrappers' types, as a site's type check sees them.
-            node node_modules/typescript/bin/tsc -p tsconfig.json
+            # The wrappers' types, as a site's type check sees them (Vue's templates and Svelte's
+            # components have their own checkers).
+            node node_modules/vue-tsc/bin/vue-tsc.js -p tsconfig.json
+            node node_modules/svelte-check/bin/svelte-check --tsconfig tsconfig.svelte.json --fail-on-warnings
             PLAYGROUNDS_DIR=${playgrounds} node build.ts $out
           '';
+
+      # Angular (D89): its own build, which compiles the templates ahead of time and prerenders
+      # the page with its server renderer; the elements are used bare, with the package's signals.
+      packages.angular-site =
+        pkgs.runCommand "angular-site" { nativeBuildInputs = [ config.nodejs ]; }
+          ''
+            cp -r ${angularSource} site
+            chmod -R u+w site
+            cd site
+            mkdir node_modules
+            ln -s ${angularModules}/node_modules/* node_modules/
+            export HOME=$TMPDIR CI=1 NG_CLI_ANALYTICS=false
+            node node_modules/@angular/cli/bin/ng.js build
+            cp -r dist/browser $out
+          '';
+
+      # Every wrapper's page in one directory, served by tests/frameworks.spec.ts (E2E_FRAMEWORKS):
+      # /react/, /preact/, /vue/, /svelte/ and /angular/, with the playgrounds at /paidia/.
+      packages.frameworks-site = pkgs.runCommand "frameworks-site" { } ''
+        cp -r ${config.packages.frameworks-vite-site} $out
+        chmod -R u+w $out
+        cp -r ${config.packages.angular-site} $out/angular
+      '';
 
       checks.frameworks = pkgs.runCommand "check-frameworks" { } ''
         site=${config.packages.frameworks-site}
         fail() { echo "frameworks: $*" >&2; exit 1; }
-        for page in react preact; do
+        for page in react preact vue svelte angular; do
           html=$site/$page/index.html
           grep -q '<paidia-playground ' $html || fail "$page: no element in the server's HTML"
           grep -q 'language-echo' $html || fail "$page: the code is not in the server's HTML"
-          grep -q '<template data-setup' $html || fail "$page: the setup is not a template child"
           grep -qi 'content-security-policy' $html || fail "$page: no policy"
           if grep -q ' style=' $html; then fail "$page: a style attribute, which the policy refuses"; fi
+          if grep -q '<script>' $html; then fail "$page: an inline script, which the policy refuses"; fi
+        done
+        # Angular binds the setup and the examples as properties; the others print templates.
+        for page in react preact vue svelte; do
+          grep -q '<template data-setup' $site/$page/index.html || fail "$page: the setup is not a template child"
         done
         [ -f $site/paidia/index.json ] || fail "no playgrounds directory"
         touch $out

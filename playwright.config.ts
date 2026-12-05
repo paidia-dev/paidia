@@ -75,7 +75,7 @@ export default defineConfig({
           },
         ]
       : []),
-    // The React and Preact wrappers' site (modules/dev/consumer.nix, D87).
+    // The framework wrappers' site: React, Preact, Vue, Svelte and Angular (modules/dev/consumer.nix, D87, D89).
     ...(frameworks
       ? [
           {
