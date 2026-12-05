@@ -84,9 +84,14 @@ Done (decisions in `docs/plan.md`, by number):
    research when unsure; record each decision in `docs/plan.md` with its date and reason.
    Ask only before reversing a decision the author made, or an outward action they have
    not asked for in the session.
-5. **Containment is not negotiable:** never `allow-same-origin` beside `allow-scripts`, no
-   network from a frame or worker, nothing runs without the reader's action
-   (`.claude/rules/sandbox.md`).
+5. **The default sandbox is not negotiable.** With `sandbox` unset: the frame is
+   `sandbox="allow-scripts"`, never `allow-same-origin`; no network from a frame or worker;
+   nothing runs without the reader's action (`.claude/rules/sandbox.md`). A site lowers it
+   only through `configure({ sandbox })` and the matching build flags (D105); never from
+   Markdown, an attribute, a manifest, an index, a message or the URL. Foreign code always
+   runs at the default. Never change the default, add or widen a level, or edit
+   `tests/packages/escape/expected/frame.json` without the author's approval. Every level
+   keeps its escape tests in three browsers.
 6. **No language name in the core, frame or UI** (D1).
 7. **Licences by part** (D73; each file's SPDX header or `REUSE.toml` says which; `reuse lint`
    is a check):
@@ -159,7 +164,7 @@ depends on (D72 lists it) needs that repository's lock moved.
 | `packages/headers/` | headers as data (`headers.json`), rendered for `_headers`, nginx and Caddy (`none`: a host with no headers, D75); `cdnAdditions`, a page's policy for files from a CDN (D88) |
 | `packages/serve/` | `serveDirectory`: a built directory served with its headers (D68) |
 | `packages/conformance/` | the conformance kit and its echo fixture; `world-host` (`worker world`) and `remote-host` (a worker through a remote) |
-| `tests/` | the Playwright specs on the echo fixture and test packages, their harness page (`pages/`, built as `packages.test-harness`), `consumer/` (an Astro site that installs the npm package) and `consumers/vite/` (React and Preact pages, rendered on a server and hydrated) |
+| `tests/` | the Playwright specs on the echo fixture and test packages, their harness page (`pages/`, built as `packages.test-harness`), the sandbox's escape tables (`packages/escape/expected/<level>.json`, read by `escape-table.ts`), a hostile renderer (`packages/escape-renderer`) and the default's goldens (`golden/sandbox-default/`, held by `sandbox-default.ts`), `consumer/` (an Astro site that installs the npm package) and `consumers/vite/` (React and Preact pages, rendered on a server and hydrated) |
 | `schemas/` | JSON Schemas generated from `packages/protocol`. MIT OR Apache-2.0 (D73) |
 | `changes/`, `.github/workflows/release.yml` | change fragments for the release notes; the release workflow (written, never run, D82) |
 | `biome-plugins/` | Biome GritQL rules: no literal text in the view (D81) |
@@ -191,6 +196,7 @@ them.
 | `embed [file]` | Playwright on the one-script embed from two local origins (`tests/embed.spec.ts`), in three browsers |
 | `node packages/build/npm-check.ts <tarballs> <node_modules> --update` | rewrite the npm packages' golden lists and size budgets after `nix build .#npm-tarballs` (D82) |
 | `nix run .#logos` | rewrite `docs/logo/*.svg` from `docs/logo/make.py` |
+| `node tests/sandbox-default.ts <dir> [--update]` | compare a built directory's frame documents and header files with the default's goldens (the `sandbox-default` check does it); `--update` rewrites them: only with the author's approval |
 | `python3 .claude/hooks/test_hooks.py` | test this repo's agent hooks |
 
 ## Conventions
