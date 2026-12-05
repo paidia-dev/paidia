@@ -59,16 +59,18 @@ Done (decisions in `docs/plan.md`, by number):
   as tables, a deny-all Permissions-Policy, WebRTC removed in renderer frames,
   `checks.sandbox-default`.
 - Sandbox levels (D105), wave 2: `network` (exact origins, frames per list, `sandbox-mismatch`),
-  `renderers: "built-in"`, the integrations take `sandbox`. Not built: `autorun`,
-  `cross-site`, `page-origin`.
+  `renderers: "built-in"`, the integrations take `sandbox`. Not built: `autorun` (D109),
+  `frameSite` (when a site asks); `page-origin` and the `level` key left the plan.
 - Wave 3, first part: Vue, Svelte and Angular wrappers (D89); cells that build on earlier
   cells (D92); the toolbar's status indicator, nothing shifting the code, parts and slots for
   every control (D106); the compatibility shims removed (D78); the framework under MIT OR
   Apache-2.0 (D73).
-- Next: a review panel on modularity (D107, pay for what you use); then the rest of the next
-  API (D90, D91, D94 to D102) in waves; sandbox levels, waves 3 to 5 (D105); the message
-  catalogues in 19 languages; a review panel before 1.0.0. Each work package n records
-  D(78 + n).
+- Containment fixes (D51, D68, D88, D105 amended): frames only from the elements' release, one
+  `embed.js` tag, settings frozen, the hash chain closed. D108 and D109 (approved); W0
+  (`modules.ts`, `checks.configurations`) and W1 (D110: load near the viewport, lean builds).
+- Next: D108's work packages W2 to W27 in waves (`autorun` is W17), each under the number its
+  table gives (reserved D90, D91, D94 to D102 keep their meaning; new ones take D110 to D125);
+  the message catalogues in 19 languages; a review panel before 1.0.0.
 
 ## Hard rules
 

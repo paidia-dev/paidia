@@ -69,7 +69,7 @@ export function configure(given: {
   messages?: Record<string, Omit<Catalogue, "$lang">>;
   /** Which language-server client new playgrounds use (D85): `client` (default) or the model's `session`. */
   lsp?: LspMode;
-  /** The sandbox's settings (D105): `network`, `renderers` and `consent`; the levels are planned. */
+  /** The sandbox's settings (D105, D109): `network`, `renderers` and `consent`; `autorun` is planned. */
   sandbox?: SandboxOptions;
   /**
    * The remotes this site operates (D93), by name: `remote="<name>"` on an element, or
@@ -150,10 +150,11 @@ export function defaultLsp(): LspMode {
  * The sandbox's settings (docs/plan.md D105). Only `configure({ sandbox })` in the
  * site's own script sets them: never an attribute, `data-pg-*`, a fence, `upgrade()`,
  * `embed.js`'s `data-*`, `index.json`, a manifest, a message, the URL or storage.
- * Built so far: `network`, `renderers` and `consent`; the levels and `autorun` are planned.
+ * Built so far: `network`, `renderers` and `consent`. Planned (D109): `autorun`, a mark in the
+ * page that `"off"` here refuses. The `level` key goes (D105, amended).
  */
 export interface SandboxOptions {
-  /** Where programs run; `"frame"` (the default) is the only level so far. */
+  /** Only `"frame"`, the default; the key goes (D105, amended: frames on another site become a switch). */
   level?: "frame";
   /**
    * Origins programs may reach, exact (`https://api.example.org`, `wss://…`; `http://localhost`
@@ -167,7 +168,7 @@ export interface SandboxOptions {
    * so. Stricter than the default. The build must be given the same value (`--renderers`).
    */
   renderers?: "default" | "built-in";
-  /** Whether the page's own code may run without the reader; never so far. */
+  /** Only `false` so far: nothing runs before the reader acts. Planned: `"marked"` (default) or `"off"` (D109). */
   autorun?: false;
   /** Whether code goes to a remote on the reader's action (`"ask"`, default) or on the site's say (`"site"`, D93). */
   consent?: "ask" | "site";
@@ -206,7 +207,7 @@ function checkSandbox(given: unknown): Sandbox {
     if (key === "level") {
       if (value !== "frame")
         bad(
-          `level ${JSON.stringify(value)} is not available: only "frame" (the default); "cross-site" and "page-origin" are planned`,
+          `level ${JSON.stringify(value)} is not available: only "frame" (the default); the key is being removed`,
         );
     } else if (key === "network") {
       try {

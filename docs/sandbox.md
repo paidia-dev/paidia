@@ -177,24 +177,39 @@ toolbar's indicator says so ("Waiting for room on *host*: place 2…"); a refusa
 included, puts it in its problem state with the same words, and writes them once below the code
 (docs/styling.md, "The toolbar").
 
-## Planned levels, not usable yet
+## Planned, not built yet
 
-The design is in docs/plan.md D105. A site will be able to choose where programs run, with
-switches beside it. `configure` refuses `level` and `autorun` today, and each needs your
-decision to be built and its own tests in three browsers.
+The design is in docs/plan.md D105, amended by D109. Each part ships with its own escape tests
+in three browsers.
 
-| `level` | Programs run | Costs |
-|---|---|---|
-| `cross-site` | as the default, in a frame served from a second site of yours | a second domain (not a subdomain), no inline frame |
-| `frame` (default) | the default | nothing |
-| `page-origin` | in workers on your own origin, no frame | the origin's browser storage is theirs; a host that sends headers; use only on pages whose code is all yours |
+**`autorun`** (W17 of D108). Today nothing runs before the reader presses Run, and `configure`
+refuses any `sandbox.autorun` but `false`. When built:
 
-| Switch | Does | Warning |
-|---|---|---|
-| `autorun` | your page's own code runs once when shown | Each program downloads its engine, often megabytes, and uses the reader's processor. Code from a link, from storage or typed never runs by itself. |
+- A playground is marked to run by itself with the boolean attribute `autorun` on
+  `<paidia-playground>`, the fence option `autorun`, or `data-pg-autorun` for `upgrade()`.
+  `configure({ defaults: { autorun: true } })` marks every playground of the page.
+- `configure({ sandbox: { autorun: "off" } })` (build flag `--autorun off`) refuses every mark,
+  for a site that takes markup from strangers. The default is `"marked"`.
+- A marked playground runs only the page's original text: the markup when the element was
+  parsed, compared by hash. It never runs a script's later `code`, a stored edit, a share link
+  or a collaborator's change, and runs only when every part of the composed document is the
+  page's.
+- It starts when the playground is near the viewport and the page is visible, one at a time in
+  document order, only in the browser (a playground placed on a remote shows Run), never with
+  Save-Data set, under the limits of any run. A refused autorun shows the ordinary Run.
+- Each program downloads its engine, often megabytes, and uses the reader's processor.
 
-At every level, code from a link or another user runs at the default, with no network, and the
-site's `run()` of it waits for the reader. No level uses `allow-same-origin`.
+**Frames on another site** (`sandbox.frameSite: "separate"`, with `configure({ frames })` on
+another registrable domain): designed, built when a site asks. That frame host is trusted like
+the page's own origin.
+
+**Left the plan:** the `level` key and `page-origin` (programs in workers on the page's own
+origin, no frame). The default forbids running a package on the page's origin, and no package
+needs the origin's storage. `configure` accepts `level: "frame"`, the default, until the key is
+removed.
+
+Whatever the switches, code from a link or another user runs at the default, with no network,
+and the site's `run()` of it waits for the reader. No switch uses `allow-same-origin`.
 
 ## What the default does not close
 
