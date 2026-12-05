@@ -85,6 +85,21 @@
   paidia-playground:not(:state(mounted)) > pre > code {
     font: inherit;
   }
+  /*
+   * A cell that builds on others (depends-on) gets a line above its code for the prelude's
+   * toggle once its dependencies resolve: keep one line free from the start, as the editor does,
+   * so nothing moves (D106). One line is `1lh` of the code.
+   */
+  paidia-playground[depends-on]:not(:state(mounted)) > pre,
+  pre:has(+ paidia-playground[attach][depends-on]:not(:state(mounted))) {
+    padding-top: calc(var(--pg-editor-padding-block, var(--pgd-editor-padding-block, 12px)) + 1lh);
+  }
+  pre:has(+ paidia-playground[attach][depends-on]:not(:state(mounted)))::before {
+    margin-top: calc(
+      -1 *
+      (var(--pg-editor-padding-block, var(--pgd-editor-padding-block, 12px)) + 1lh)
+    );
+  }
   /* An attached block carries the frame and the toolbar's place itself. */
   pre:has(+ paidia-playground[attach]:not(:state(mounted))) {
     border: var(--_line);

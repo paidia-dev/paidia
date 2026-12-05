@@ -2740,6 +2740,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
       host,
       doc: code,
       ...(prefix ? { prefix } : {}),
+      // A cell that builds on others gets a toggle line later: keep its place (D106).
+      reserve: this.#declared.length > 0,
       highlighter: l.highlighter,
       language: l.grammar,
       readOnly: options.readOnly ?? false,

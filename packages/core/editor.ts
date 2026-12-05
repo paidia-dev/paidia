@@ -191,12 +191,36 @@ class PreludeToggle extends WidgetType {
 }
 
 /**
+ * The line the toggle will take, held empty while there is none (`reserve`). A cell that builds
+ * on others (D92) has its first dependency resolve after the first paint, and the code must not
+ * move then (D106). The same box as the toggle; nothing to see, hear or focus.
+ */
+class ReserveLine extends WidgetType {
+  override eq(): boolean {
+    return true;
+  }
+  toDOM(): HTMLElement {
+    const line = document.createElement("button");
+    line.type = "button";
+    line.className = "pg-prelude-reserve";
+    line.tabIndex = -1;
+    line.disabled = true;
+    line.setAttribute("aria-hidden", "true");
+    line.textContent = " ";
+    return line;
+  }
+  override ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+/**
  * The prefix in the editor (packages/protocol/prefix.ts, D49): read-only, the setup
  * hidden, the prelude and the documents of the cells this one builds on (D92) folded
  * behind one toggle, the cursor stepping over what is hidden, and line numbers
- * counted from the code.
+ * counted from the code. With `reserve`, the toggle's line is kept free until there is one.
  */
-function prefixExtension(initial: PrefixLayout, t: Translator): Extension {
+function prefixExtension(initial: PrefixLayout, t: Translator, reserve: boolean): Extension {
   const hidden = (state: EditorState, layout: PrefixLayout, open: boolean) => {
     const ranges = [];
     // A block replacement covers whole lines: up to the line break before the next part.
@@ -235,6 +259,12 @@ function prefixExtension(initial: PrefixLayout, t: Translator): Extension {
             layout.end - 1,
           ),
         );
+    } else if (reserve) {
+      ranges.push(
+        Decoration.widget({ widget: new ReserveLine(), block: true, side: -1 }).range(
+          layout.setupEnd,
+        ),
+      );
     }
     return Decoration.set(ranges, true);
   };
@@ -420,8 +450,9 @@ ${ROLES.map((r) => `.pg-t-${r} { color: ${v(`token-${r}`)}; }`).join("\n")}
 .cm-editor .cm-selectionBackground,
 .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
   background: ${v("selection")}; }
-.cm-editor .pg-prelude-toggle { font: inherit; font-size: ${v("font-size-ui")}; color: ${v("muted")};
+.cm-editor .pg-prelude-toggle, .cm-editor .pg-prelude-reserve { font: inherit; font-size: ${v("font-size-ui")}; color: ${v("muted")};
   background: none; border: none; padding: 0; cursor: pointer; }
+.cm-editor .pg-prelude-reserve { visibility: hidden; }
 .cm-editor .pg-prelude-toggle:hover { color: ${v("fg")}; }
 .cm-editor .pg-prelude-toggle:focus-visible { outline: 2px solid ${v("focus")}; outline-offset: 2px; }
 .cm-editor .pg-prelude-line { opacity: 0.7; }
@@ -503,6 +534,11 @@ export interface EditorOptions {
   doc: string;
   /** Text before the code that the package sees, not the reader's (D49). */
   prefix?: Prefix;
+  /**
+   * Keep the line the prelude's toggle takes free while there is none, so that a toggle that
+   * appears later moves nothing (a cell with `depends-on`, D92, D106).
+   */
+  reserve?: boolean;
   /** The package's highlighting: its highlighter and grammar name. */
   highlighter: Highlighter;
   language: string;
@@ -755,7 +791,7 @@ export function createEditor(options: EditorOptions): Editor {
     state: EditorState.create({
       doc: layout.text + options.doc,
       extensions: [
-        prefixExtension(layout, t),
+        prefixExtension(layout, t, options.reserve === true),
         highlightActiveLineGutter(),
         highlightActiveLine(),
         drawSelection(),

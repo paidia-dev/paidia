@@ -28,7 +28,6 @@
     --pgt-ansi-14: light-dark(#065c64, #7bd6e0);
     --pgt-ansi-15: light-dark(#3b3b3c, #bfbfc3);
     --pgt-radius: 6px;
-    --pgt-font-mono:
-      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }

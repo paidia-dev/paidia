@@ -454,6 +454,10 @@
     white-space: pre-wrap;
     overflow-x: auto;
   }
+  /* A cell that builds on others: the line its prelude toggle will take, kept free (D106). */
+  .pg-static.pg-reserve {
+    padding-top: calc(var(--pg-editor-padding-block, var(--pgd-editor-padding-block)) + 1lh);
+  }
 
   /* Tabs: text, the selected one underlined over the hairline below. */
   .pg-tabs {

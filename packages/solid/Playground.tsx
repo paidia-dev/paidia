@@ -334,7 +334,7 @@ export function Playground(props: PlaygroundProps) {
       </Show>
       <div class="pg-editor" part="editor" ref={host}>
         <Show when={pg.state.editor === "none"}>
-          <pre class="pg-static" innerHTML={staticCode()} />
+          <pre class={["pg-static", { "pg-reserve": pg.dependsOn.length > 0 }]} innerHTML={staticCode()} />
         </Show>
       </div>
       {/* A failure of the chain goes where the output goes, below the code (D92). */}

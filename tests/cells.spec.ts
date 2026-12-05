@@ -134,8 +134,11 @@ test("the line of what a cell builds on and its error never move the code", asyn
 
   // A chain error shows below the code, where the output goes; the code stays.
   const lost = page.locator("#lost");
+  await lost.scrollIntoViewIfNeeded();
+  await expect(lost.locator(".cm-line")).toBeVisible();
   await expect(lost.locator("p[role=alert]")).toBeVisible();
   const editor = await boxIn(lost, ".pg-editor");
+  const codeLine = await boxIn(lost, ".cm-line");
   const alert = await boxIn(lost, "p[role=alert]");
   expect((alert?.y ?? 0) >= (editor?.y ?? 0) + (editor?.h ?? 0)).toBe(true);
   await page.evaluate(() => {
@@ -148,6 +151,36 @@ test("the line of what a cell builds on and its error never move the code", asyn
   });
   await expect(lost.locator("p[role=alert]")).toHaveCount(0);
   expect(await boxIn(lost, ".pg-editor")).toEqual(editor);
+  // The line the prelude's toggle takes was kept free from the start: the code did not move.
+  await expect(lost.locator(".pg-prelude-toggle")).toHaveCount(1);
+  expect(await boxIn(lost, ".cm-line")).toEqual(codeLine);
+});
+
+test("a cell with depends-on keeps the toggle's line free before and after its editor mounts", async ({
+  page,
+}) => {
+  await page.goto(`${FULL}/cells.html`);
+  const lost = page.locator("#lost");
+  // Where the code's first line is, from the element's top: the static code first, then the editor.
+  const top = () =>
+    lost.evaluate((host) => {
+      const root = host.shadowRoot as ShadowRoot;
+      const own = host.getBoundingClientRect().top;
+      const pre = root.querySelector(".pg-static");
+      if (pre) {
+        const pad = Number.parseFloat(getComputedStyle(pre).paddingTop);
+        return pre.getBoundingClientRect().top + pad - own;
+      }
+      const line = (root.querySelector(".pg-editor")?.shadowRoot ?? root).querySelector(".cm-line");
+      return line ? line.getBoundingClientRect().top - own : undefined;
+    });
+  await expect(lost.locator(".pg-static")).toBeAttached();
+  const staticTop = await top();
+  expect(staticTop).toBeGreaterThan(30);
+  await lost.scrollIntoViewIfNeeded();
+  await expect(lost.locator(".cm-line")).toBeVisible();
+  const mountedTop = await top();
+  expect(Math.abs((staticTop ?? 0) - (mountedTop ?? 1000))).toBeLessThan(0.75);
 });
 
 test("a dependency's change updates a dependent's editor in place: undo, fold and code stay", async ({
