@@ -17,6 +17,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { checkAttempts, escapeTable } from "./escape-table.ts";
 
 const dir = process.env["E2E_EMBED"];
 test.skip(dir === undefined, "E2E_EMBED names the directory tests/embed-prepare.ts built");
@@ -279,12 +280,15 @@ test("about:srcdoc is not blocked by a frame-src policy", async ({ page }) => {
 async function escapes(page: Page) {
   await page.locator("#p .pg-run").click();
   await expect(page.locator("#p .pg-output tr").nth(10)).toBeVisible({ timeout: 20_000 });
-  const rows = await page.locator("#p .pg-output tr").allInnerTexts();
-  expect(rows.length).toBeGreaterThan(10);
-  for (const row of rows) {
-    if (/^attempt\b/i.test(row) || /IndexedDB|Cache Storage/.test(row)) continue;
-    expect(row, row).toMatch(/blocked/);
-  }
+  const texts = await page.locator("#p .pg-output tr").allInnerTexts();
+  const rows = texts
+    .filter((row) => !/^attempt\b/i.test(row))
+    .map((row): [string, string] => {
+      const [attempt = "", ...outcome] = row.split("\t");
+      return [attempt.trim(), outcome.join(" ").trim()];
+    });
+  // The default's table, as for the served frame in sandbox.spec.ts (D105).
+  checkAttempts(rows, escapeTable("frame"));
 }
 
 for (const form of ["inline", "served"] as const) {

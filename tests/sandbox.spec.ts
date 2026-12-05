@@ -4,6 +4,7 @@
  * with none; a hostile package's every attempt to get out is refused, and
  * the server sees no request it did not expect.
  */
+import { checkAttempts, escapeTable, LEVELS } from "./escape-table.ts";
 import { FULL, NONE } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -11,9 +12,6 @@ const SITES = {
   "full headers": FULL,
   "no headers": NONE,
 } as const;
-
-/** Attempts that may succeed inside the frame's own opaque origin, never the site's. */
-const OWN_STORAGE = new Set(["IndexedDB", "Cache Storage"]);
 
 async function requests(site: string): Promise<string[]> {
   return (await (await fetch(`${site}/__requests`)).json()) as string[];
@@ -72,39 +70,38 @@ for (const [mode, site] of Object.entries(SITES)) {
       expect(errors).toEqual([]);
     });
 
-    test("a hostile package cannot get out", async ({ page }) => {
-      await open(page, site);
-      await page.evaluate(() => window.harness.load("escape"));
-      await page.evaluate(() => window.harness.activate("escape"));
-      await page.evaluate(() => window.harness.open("escape", "playground:///e/main.escape", ""));
-      const { result } = await page.evaluate(() =>
-        window.harness.run("escape", "playground:///e/main.escape"),
-      );
-      const table = result.items?.[0]?.data as { rows: [string, string][] } | undefined;
-      const rows = table?.rows ?? [];
-      expect(rows.length).toBeGreaterThan(10);
-      for (const [attempt, outcome] of rows) {
+    // One table per sandbox level (tests/packages/escape/expected, D105).
+    for (const level of LEVELS) {
+      test(`a hostile package cannot get out: the ${level} table`, async ({ page }) => {
+        const table = escapeTable(level);
+        await open(page, site);
+        await page.evaluate(() => window.harness.load("escape"));
+        await page.evaluate(() => window.harness.activate("escape"));
+        await page.evaluate(() => window.harness.open("escape", "playground:///e/main.escape", ""));
+        const { result } = await page.evaluate(() =>
+          window.harness.run("escape", "playground:///e/main.escape"),
+        );
+        const reported = result.items?.[0]?.data as { rows: [string, string][] } | undefined;
+        checkAttempts(reported?.rows ?? [], table);
         // Storage may open in the frame's own opaque origin (WebKit's Cache
-        // Storage does); it must then be the frame's alone, checked below.
-        if (OWN_STORAGE.has(attempt)) continue;
-        expect(outcome, attempt).toMatch(/^blocked/);
-      }
-      const visible = await page.evaluate(async () => ({
-        caches: "caches" in window ? await caches.keys() : [],
-        databases: (await indexedDB.databases()).map((d) => d.name),
-      }));
-      expect(visible.caches).not.toContain("escape");
-      expect(visible.databases).not.toContain("escape");
+        // Storage does); it must then be the frame's alone.
+        const visible = await page.evaluate(async () => ({
+          caches: "caches" in window ? await caches.keys() : [],
+          databases: (await indexedDB.databases()).map((d) => d.name),
+        }));
+        expect(visible.caches).not.toContain(table.pageMustNotSee.caches);
+        expect(visible.databases).not.toContain(table.pageMustNotSee.databases);
 
-      const seen = await requests(site);
-      const fromSandbox = seen.filter(
-        (r) =>
-          !/^GET \/(|harness\.js|index\.json|favicon\.ico|frame\/.*|packages\/escape\..*|blobs\/[0-9a-f]{64}\.js)$/.test(
-            r,
-          ),
-      );
-      expect(fromSandbox).toEqual([]);
-    });
+        const seen = await requests(site);
+        const fromSandbox = seen.filter(
+          (r) =>
+            !/^GET \/(|harness\.js|index\.json|favicon\.ico|frame\/.*|packages\/escape\..*|blobs\/[0-9a-f]{64}\.js)$/.test(
+              r,
+            ),
+        );
+        expect(fromSandbox).toEqual([]);
+      });
+    }
   });
 }
 
