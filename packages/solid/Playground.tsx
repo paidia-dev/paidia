@@ -45,6 +45,7 @@ import type { CodeRange, ItemsDetail } from "../protocol/index.ts";
 import { trackPlayground } from "./create-playground.ts";
 import { createMessages, MessagesContext } from "./messages.ts";
 import { PlaygroundOutput } from "./PlaygroundOutput.tsx";
+import { RemoteNotice } from "./RemoteNotice.tsx";
 import { type Activity, formatBytes, playgroundActivity, playgroundFailure } from "./status.ts";
 import {
   type ExampleEntry,
@@ -65,6 +66,8 @@ export interface PlaygroundProps {
   tests?: string;
   base?: string;
   scope?: string;
+  /** `off` or the name of a remote the site set (D93). */
+  remote?: string;
   live?: Live;
   share?: string;
   storage?: StorageOption;
@@ -132,6 +135,7 @@ export function Playground(props: PlaygroundProps) {
         ...(props.tests ? { tests: props.tests } : {}),
         ...(props.base ? { base: props.base } : {}),
         ...(props.scope ? { scope: props.scope } : {}),
+        ...(props.remote ? { remote: props.remote } : {}),
         ...(props.live ? { live: props.live } : {}),
         ...(props.share ? { share: props.share } : {}),
         ...(props.storage ? { storage: props.storage } : {}),
@@ -328,6 +332,7 @@ export function Playground(props: PlaygroundProps) {
       </span>
       <Show when={props.chrome !== "none"}>
         <Toolbar ctx={ctx} items={toolbar()} onUse={props.onUse} />
+        <RemoteNotice pg={pg} showRunTab={ctx.showRunTab} />
       </Show>
       <div class="pg-editor" part="editor" ref={host}>
         <Show when={pg.state.editor === "none"}>

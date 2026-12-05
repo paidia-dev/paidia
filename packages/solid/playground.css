@@ -404,6 +404,22 @@
     padding: 0;
     margin-bottom: var(--pg-space-2, var(--pgd-space-2));
   }
+  /* The consent notice for a remote (D93). */
+  .pg-remote {
+    border: 0;
+    margin: 0;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+    padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+  }
+  .pg-remote-text {
+    margin: 0;
+    flex: 1 1 16em;
+  }
   .pg-placeholder {
     margin: 0;
     color: var(--pg-muted, var(--pgd-muted));

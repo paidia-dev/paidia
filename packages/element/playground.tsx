@@ -148,6 +148,7 @@ class PaidiaPlaygroundImpl implements Implementation {
         : {}),
       ...(this.#attr("base") ? { base: this.#attr("base") as string } : {}),
       ...(this.#attr("scope") ? { scope: this.#attr("scope") as string } : {}),
+      ...(this.#attr("remote") ? { remote: this.#attr("remote") as string } : {}),
       live: liveOf(this.#attr("live") ?? null),
       ...(share ? { share } : {}),
       ...(storage ? { storage } : {}),
@@ -162,7 +163,10 @@ class PaidiaPlaygroundImpl implements Implementation {
   }
 
   #identity(): string {
-    return JSON.stringify([languageOf(this.#host), this.#attr("base"), this.#attr("scope")]);
+    return JSON.stringify([languageOf(this.#host), this.#attr("base"),
+      this.#attr("scope"),
+      this.#attr("remote"),
+    ]);
   }
 
   #make(): Model {
@@ -379,6 +383,7 @@ class PaidiaPlaygroundImpl implements Implementation {
       case "language":
       case "base":
       case "scope":
+      case "remote":
         if (model && this.#identity() !== this.#made) this.#remake();
         return;
       case "depends-on":

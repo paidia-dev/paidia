@@ -42,6 +42,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `language` : `string` | The language package: a name from the package index, or an alias. |
 | `base` : `string` | Where the packages are served from; the default is beside the built element. |
 | `scope` : `string` | Playgrounds share one engine (one loaded runtime and language server) only when their language, base and scope are equal; with no scope, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63). |
+| `remote` : `string` | Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"` (docs/plan.md D93). |
 | `chrome` : `string` | `none` is the editor alone, with no toolbar, tabs or outputs. |
 | `tabs` : `string` | The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. |
 | `live` : `string` | Which outputs follow the code: `shown` (default), `all`, `none`, or ids. |
@@ -83,6 +84,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `language` : `string` | As the attribute. |
 | `base` : `string` | As the `base` attribute. |
 | `scope` : `string` | As the `scope` attribute. |
+| `remote` : `string` | As the `remote` attribute. |
 | `chrome` : `string` | As the `chrome` attribute. |
 | `tabs` : `string` | As the `tabs` attribute. |
 | `toolbar` : `string` | As the `toolbar` attribute. |

@@ -29,6 +29,11 @@ export function playgroundStatus(pg: Playground, t: Translator = pageLanguage())
   const state = pg.state;
   const name = pg.language?.name ?? t("theLanguage");
   if (state.package === "failed") return state.error?.message ?? t("packageNotLoaded");
+  const remote = state.remote;
+  if (remote?.status === "queued")
+    return t("remoteQueued", { host: remote.host, place: t.number((remote.queued ?? 0) + 1) });
+  if (remote?.status === "refused" && remote.retrySeconds !== undefined)
+    return t("remoteMaintenance", { host: remote.host, seconds: t.number(remote.retrySeconds) });
   switch (state.engine) {
     case "loading":
       return state.progress && state.progress.total > 0

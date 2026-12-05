@@ -35,6 +35,14 @@
               }
             },
             {
+              "name": "remote",
+              "description": "Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `\"site\"` (docs/plan.md D93).",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
               "name": "chrome",
               "description": "`none` is the editor alone, with no toolbar, tabs or outputs.",
               "value": {
@@ -262,6 +270,11 @@
               {
                 "name": "scope",
                 "description": "As the `scope` attribute.",
+                "type": "string"
+              },
+              {
+                "name": "remote",
+                "description": "As the `remote` attribute.",
                 "type": "string"
               },
               {

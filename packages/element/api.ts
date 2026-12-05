@@ -82,6 +82,11 @@ export const API: ElementApi[] = [
         "string",
         "Playgrounds share one engine (one loaded runtime and language server) only when their language, base and scope are equal; with no scope, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63).",
       ),
+      m(
+        "remote",
+        "string",
+        'Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site\'s `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"` (docs/plan.md D93).',
+      ),
       m("chrome", "string", "`none` is the editor alone, with no toolbar, tabs or outputs."),
       m(
         "tabs",
@@ -172,6 +177,7 @@ export const API: ElementApi[] = [
       m("language", "string", "As the attribute."),
       m("base", "string", "As the `base` attribute."),
       m("scope", "string", "As the `scope` attribute."),
+      m("remote", "string", "As the `remote` attribute."),
       m("chrome", "string", "As the `chrome` attribute."),
       m("tabs", "string", "As the `tabs` attribute."),
       m("toolbar", "string", "As the `toolbar` attribute."),

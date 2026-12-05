@@ -25,6 +25,8 @@ export interface PaidiaPlaygroundAttributes {
   "base"?: string;
   /** Playgrounds share one engine (one loaded runtime and language server) only when their language, base and scope are equal; with no scope, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63). */
   "scope"?: string;
+  /** Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"` (docs/plan.md D93). */
+  "remote"?: string;
   /** `none` is the editor alone, with no toolbar, tabs or outputs. */
   "chrome"?: string;
   /** The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. */
@@ -75,7 +77,7 @@ export interface PaidiaPlaygroundEventMap {
 }
 
 /** The properties of `<paidia-playground>` a page may set. */
-export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "code" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "language" | "base" | "scope" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "share" | "precompute" | "readOnly" | "storageKey" | "runTimeout" | "unstyled" | "attach">>;
+export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "code" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "share" | "precompute" | "readOnly" | "storageKey" | "runTimeout" | "unstyled" | "attach">>;
 
 /** An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text; a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests` and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
 export interface PaidiaPlaygroundElement extends HTMLElement {
@@ -117,6 +119,8 @@ export interface PaidiaPlaygroundElement extends HTMLElement {
   base: string;
   /** As the `scope` attribute. */
   scope: string;
+  /** As the `remote` attribute. */
+  remote: string;
   /** As the `chrome` attribute. */
   chrome: string;
   /** As the `tabs` attribute. */

@@ -149,6 +149,42 @@
     "placeholders": [],
     "flags": "max-length:55"
   },
+  "remoteTitle": {
+    "note": "Accessible name of the box that asks before the code goes to the site's server.",
+    "max": 50,
+    "placeholders": [],
+    "flags": "max-length:50"
+  },
+  "remoteConsent": {
+    "note": "The question before the code is sent to the site's server: {host} is that server's address.",
+    "max": 155,
+    "placeholders": ["host"],
+    "flags": "max-length:155, placeholders:\"{host}\""
+  },
+  "remoteSend": {
+    "note": "Button that agrees to send the code and runs it.",
+    "max": 22,
+    "placeholders": [],
+    "flags": "max-length:22"
+  },
+  "remoteCancel": {
+    "note": "Button that declines to send the code.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "remoteQueued": {
+    "note": "The server has no room yet: {host} is its address, {place} the number of runs ahead of this one plus one.",
+    "max": 85,
+    "placeholders": ["host", "place"],
+    "flags": "max-length:85, placeholders:\"{host}\":\"{place}\""
+  },
+  "remoteMaintenance": {
+    "note": "The server is being maintained: {host} is its address, {seconds} the seconds to wait.",
+    "max": 115,
+    "placeholders": ["host", "seconds"],
+    "flags": "max-length:115, placeholders:\"{host}\":\"{seconds}\""
+  },
   "running": {
     "note": "The step a run is in when it has not named one.",
     "max": 40,

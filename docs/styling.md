@@ -575,6 +575,12 @@ The keys:
 | `engineFailed` | `The engine could not start.` | The engine did not start. |
 | `serverStarting` | `Starting the language server…` | The language server (the part that gives hints and errors) starts. |
 | `serverFailed` | `The language server failed.` | The language server stopped working. |
+| `remoteTitle` | `Run on the site's server` | Accessible name of the box that asks before the code goes to the site's server. |
+| `remoteConsent` | `Running this sends your code to {host}, which runs it for this site. Send it?` | The question before the code is sent to the site's server: {host} is that server's address. |
+| `remoteSend` | `Send and run` | Button that agrees to send the code and runs it. |
+| `remoteCancel` | `Cancel` | Button that declines to send the code. |
+| `remoteQueued` | `Waiting for room on {host}: place {place}…` | The server has no room yet: {host} is its address, {place} the number of runs ahead of this one plus one. |
+| `remoteMaintenance` | `{host} is down for maintenance. Try again in {seconds} s.` | The server is being maintained: {host} is its address, {seconds} the seconds to wait. |
 | `running` | `Running` | The step a run is in when it has not named one. |
 | `progress` | `{what}…` | A step in progress: {what} is its name. |
 | `progressTime` | `{what}… {time}` | A step in progress for a while: {what} is its name, {time} how long ("12 s"). |

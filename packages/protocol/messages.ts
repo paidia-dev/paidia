@@ -68,6 +68,18 @@ export interface Messages {
   serverStarting: string;
   /** The language server stopped working. */
   serverFailed: string;
+  /** Accessible name of the box that asks before the code goes to the site's server. */
+  remoteTitle: string;
+  /** The question before the code is sent to the site's server: {host} is that server's address. */
+  remoteConsent: string;
+  /** Button that agrees to send the code and runs it. @max 22 */
+  remoteSend: string;
+  /** Button that declines to send the code. @max 14 */
+  remoteCancel: string;
+  /** The server has no room yet: {host} is its address, {place} the number of runs ahead of this one plus one. */
+  remoteQueued: string;
+  /** The server is being maintained: {host} is its address, {seconds} the seconds to wait. */
+  remoteMaintenance: string;
 
   // ---- Runs
   /** The step a run is in when it has not named one. */
@@ -224,6 +236,12 @@ export const english: Messages = {
   engineFailed: "The engine could not start.",
   serverStarting: "Starting the language server…",
   serverFailed: "The language server failed.",
+  remoteTitle: "Run on the site's server",
+  remoteConsent: "Running this sends your code to {host}, which runs it for this site. Send it?",
+  remoteSend: "Send and run",
+  remoteCancel: "Cancel",
+  remoteQueued: "Waiting for room on {host}: place {place}…",
+  remoteMaintenance: "{host} is down for maintenance. Try again in {seconds} s.",
 
   running: "Running",
   progress: "{what}…",

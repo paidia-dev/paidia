@@ -38,6 +38,13 @@
               "description": "Playgrounds share one engine (one loaded runtime and language server) only when their language, base and scope are equal; with no scope, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63)."
             },
             {
+              "name": "remote",
+              "type": {
+                "text": "string"
+              },
+              "description": "Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `\"site\"` (docs/plan.md D93)."
+            },
+            {
               "name": "chrome",
               "type": {
                 "text": "string"
@@ -309,6 +316,14 @@
                 "text": "string"
               },
               "description": "As the `scope` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "remote",
+              "type": {
+                "text": "string"
+              },
+              "description": "As the `remote` attribute."
             },
             {
               "kind": "field",

@@ -136,6 +136,36 @@ msgstr "Starting the language server…"
 msgid "serverFailed"
 msgstr "The language server failed."
 
+#. Accessible name of the box that asks before the code goes to the site's server.
+#, max-length:50
+msgid "remoteTitle"
+msgstr "Run on the site's server"
+
+#. The question before the code is sent to the site's server: {host} is that server's address.
+#, max-length:155, placeholders:"{host}", python-brace-format
+msgid "remoteConsent"
+msgstr "Running this sends your code to {host}, which runs it for this site. Send it?"
+
+#. Button that agrees to send the code and runs it.
+#, max-length:22
+msgid "remoteSend"
+msgstr "Send and run"
+
+#. Button that declines to send the code.
+#, max-length:14
+msgid "remoteCancel"
+msgstr "Cancel"
+
+#. The server has no room yet: {host} is its address, {place} the number of runs ahead of this one plus one.
+#, max-length:85, placeholders:"{host}":"{place}", python-brace-format
+msgid "remoteQueued"
+msgstr "Waiting for room on {host}: place {place}…"
+
+#. The server is being maintained: {host} is its address, {seconds} the seconds to wait.
+#, max-length:115, placeholders:"{host}":"{seconds}", python-brace-format
+msgid "remoteMaintenance"
+msgstr "{host} is down for maintenance. Try again in {seconds} s."
+
 #. The step a run is in when it has not named one.
 #, max-length:40
 msgid "running"
