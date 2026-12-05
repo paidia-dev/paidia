@@ -94,13 +94,18 @@ Done (decisions in `docs/plan.md`, by number):
      nothing from another package of this repository (`worker` imports `protocol` only;
      Biome's `noRestrictedImports` enforces it) and hold no vendored code. A new file there
      starts with the SPDX header of its neighbours.
+   - `locales/` (the message catalogues, D103): **MIT OR Apache-2.0**, through `REUSE.toml`
+     (the author, 2026-12-05); the generated `en.po` carries the SPDX header. They are data:
+     the import rule above does not apply. A translation is contributed under it.
    - The documentation (`README.md`, `CONTRIBUTING.md`, `llms.txt`, `docs/*.md`): **MIT OR
      Apache-2.0**, through `REUSE.toml`, so its snippets can be copied anywhere.
    - `templates/` and `packages/conformance/fixtures/echo`: **0BSD**, same
      header rule (copy a neighbour's).
-   - `packages/adapters/react`, `packages/adapters/preact`, `packages/element/generated` (D87) and
+   - `packages/adapters/react`, `packages/adapters/preact`, `packages/element/generated` (D87),
+     the editor data printed from the element description (`packages/element/custom-elements.json`,
+     `html-custom-data.json`, `web-types.json`; the author, 2026-12-05) and
      `packages/element/loader.ts` (D88): **MIT OR Apache-2.0**, each file with the header of its
-     neighbours (printed files get it from the generator). The wrappers import the elements by
+     neighbours (printed files get it from the generator; the JSON files through `REUSE.toml`). The wrappers import the elements by
      package name only (`paidia/element/define`, `paidia/loader`,
      `paidia/core` for types) and never a GPL file by a relative path; Biome's
      `noRestrictedImports` enforces it. The loader imports nothing of the framework: it declares
@@ -146,7 +151,7 @@ depends on (D72 lists it) needs that repository's lock moved.
 | `packages/markdown/` | the Markdown plugins (`remark`, `rehype`, `markdown-it`) and the Vite plugin over one fence transform (`fences.ts`); optional peers, typed structurally (D86) |
 | `packages/static/` | `paidia/static`: `renderStatic`, `itemsToHtml`; pure strings, no DOM (D86) |
 | `packages/adapters/` | `gen/` (the generators: `node packages/adapters/gen/write.ts --write` prints `docs/elements.md`, `custom-elements.json`, `html-custom-data.json`, `web-types.json`, the interfaces, the JSX and framework types and the wrappers' components), `react/` (`index.ts`, `server.ts` with `StaticCode`, `hooks.ts`), `preact/`; each `generated/` is printed and compared in tests. A wrapper imports only its framework, the generated types, `paidia/element/define` and the loader (D87). `react/`, `preact/`: MIT OR Apache-2.0; `gen/`: GPL-3.0-or-later |
-| `locales/` | the translators' files and the shipped catalogues, `<tag>.json`; `en.json`, `en.notes.json` and `en.po` are generated from `messages.ts` (D103); a locale ships once a native reader approved it. The pseudo-locales `en-XA` and `ar-XB` are generated for tests, never files |
+| `locales/` | the translators' files and the shipped catalogues, `<tag>.json` (MIT OR Apache-2.0, D103); `en.json`, `en.notes.json` and `en.po` are generated from `messages.ts` (D103); a locale ships once a native reader approved it. The pseudo-locales `en-XA` and `ar-XB` are generated for tests, never files |
 | `packages/worker/` | `serve()` and `stdioEndpoint()`, for workers written in TypeScript. MIT OR Apache-2.0 (D73) |
 | `packages/themes/` | the twelve theme presets (`presets.ts`, `theme.ts`, `values.ts`), the generated `css/` and the builder page (`builder/`) |
 | `packages/remote/` | the remote's supervisor: the wire on Node with `ws`, admission, limits, the jail (`bubblewrap.ts`, `cgroup.ts`, `jail/seccomp-gen.c`), `unsafeProcess`; `vm/` is the VM check's own tools. AGPL-3.0-or-later (D71) |

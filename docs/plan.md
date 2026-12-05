@@ -3625,7 +3625,7 @@ with what you think is best", 2026-12-04). Four licences by part, marked the REU
 
 | Part | Licence |
 |---|---|
-| `packages/protocol` (types, validators, items, snapshots, Markdown, ANSI, `composeDocument`, the remote wire types and the token signer), `packages/worker` (`serve()`, `stdioEndpoint()`), `schemas/` | `MIT OR Apache-2.0` |
+| `packages/protocol` (types, validators, items, snapshots, Markdown, ANSI, `composeDocument`, the remote wire types and the token signer), `packages/worker` (`serve()`, `stdioEndpoint()`), `schemas/`, `locales/` (the message catalogues, D103; the author, 2026-12-05) | `MIT OR Apache-2.0` |
 | `templates/typescript`, `templates/rust`, `packages/conformance/fixtures/echo` | `0BSD` |
 | `packages/remote` | `AGPL-3.0-or-later` |
 | the documentation: `README.md`, `CONTRIBUTING.md`, `llms.txt`, `docs/*.md` | `MIT OR Apache-2.0` |
@@ -3679,6 +3679,9 @@ keeps its own licence and says so in `REUSE.toml`.
 - **Added by D87 (2026-12-05).** The framework wrappers (`packages/adapters/react`, `preact`) and
   the printed element types (`packages/element/generated`) are MIT OR Apache-2.0; they import the
   elements by package name only.
+- **Added 2026-12-05 (the author).** The editor data printed from the element description
+  (`packages/element/custom-elements.json`, `html-custom-data.json`, `web-types.json`) is
+  MIT OR Apache-2.0, like the element types printed from it; `REUSE.toml` lists the paths.
 - **Added by D88 (2026-12-05).** The loader (`packages/element/loader.ts`,
   `paidia/loader`) is MIT OR Apache-2.0; it imports nothing of the framework.
 
@@ -4673,7 +4676,9 @@ Part of D78.
   repository by `paths` in `tsconfig.json`; `@paidia/protocol` by relative path as the
   permissive layer does), never a GPL file by relative path. The generators (`packages/adapters/gen`)
   read the GPL element description and stay `GPL-3.0-or-later`; a tool's output takes the licence the
-  header says. A GPLv3 section 7 permission for pages that use the elements is a later step.
+  header says. The editor data printed from the same description (`packages/element/custom-elements.json`,
+  `html-custom-data.json`, `web-types.json`) is `MIT OR Apache-2.0` too (the author, 2026-12-05).
+  A GPLv3 section 7 permission for pages that use the elements is a later step.
   Breaking changes are allowed (no site or package outside the author's own): this package
   keeps no shim or alias, and removes no name; `outputs`, the deprecated attribute, is not a wrapper
   prop.
@@ -4972,6 +4977,13 @@ frame again.
 **Size.** The runtime in the element's first chunk (`localeChain`, the metadata, the formatter seam,
 the editor's phrases follow) grew by a little: see `packages/element/size-budget.json`. The checks
 (`catalogueWarnings`, `categoriesOf`) are not imported by the page.
+
+**Licence (the author, 2026-12-05).** `locales/**` is `MIT OR Apache-2.0` (D73 amended): the
+catalogues mirror the permissive `packages/protocol/messages.ts`, so another host or a language
+package may reuse the translations. `REUSE.toml` covers the JSON files; the generated `en.po`
+says it in an SPDX header; the npm package's own `REUSE.toml` marks `locales/**` the same. A
+translation is contributed under it. The permissive layer's rule of importing no other package
+does not apply to data. The generator `core/locales-gen.ts` stays GPL.
 
 **Not done here.** The real translations (`zh-Hans`, `ja`, and the rest): each is its own task, checked
 by a reader of that language. Lazy catalogue files and a language switcher are D69's open items.

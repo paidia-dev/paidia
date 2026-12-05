@@ -20,19 +20,23 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 The Paidia contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
-# The protocol layer and its JSON Schemas.
+# The protocol layer, its JSON Schemas and the message catalogues (the translations mirror
+# `packages/protocol/messages.ts`, so another host or a language package may reuse them; D103).
 [[annotations]]
 path = [
   "packages/protocol/**",
   "packages/worker/**",
   "schemas/**",
+  "locales/**",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 The Paidia contributors"
 SPDX-License-Identifier = "MIT OR Apache-2.0"
 
-# The framework wrappers, their JSX and element types, what they print, and the loader that
-# takes the elements from a CDN: permissive, so a site of any licence may use them. The wrappers
+# The framework wrappers, their JSX and element types, what they print (and the editor data
+# printed from the element description: `custom-elements.json`, `html-custom-data.json`,
+# `web-types.json`), and the loader that takes the elements from a CDN: permissive, so a site
+# of any licence may use them. The wrappers
 # import the elements by package name only (`paidia/element/define`, the loader), the
 # loader nothing of the framework; each carries an SPDX header. The generators in `gen/` read
 # the GPL element description and stay GPL.
@@ -41,6 +45,9 @@ path = [
   "packages/adapters/react/**",
   "packages/adapters/preact/**",
   "packages/element/generated/**",
+  "packages/element/custom-elements.json",
+  "packages/element/html-custom-data.json",
+  "packages/element/web-types.json",
   "packages/element/loader.ts",
 ]
 precedence = "override"

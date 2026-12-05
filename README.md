@@ -441,7 +441,8 @@ are in `LICENSES/`):
 | Part | Licence |
 |---|---|
 | `packages/protocol`, `packages/worker`, `schemas/`: the protocol layer a worker or a server links | MIT OR Apache-2.0 |
-| `packages/adapters/react`, `packages/adapters/preact` (the framework wrappers), `packages/element/generated` (the elements' TypeScript types) and `packages/element/loader.ts` (`paidia/loader`): a site of any licence uses them; they import the elements by package name only, the loader nothing of the framework | MIT OR Apache-2.0 |
+| `locales/`: the message catalogues, which another host or a language package may reuse | MIT OR Apache-2.0 |
+| `packages/adapters/react`, `packages/adapters/preact` (the framework wrappers), `packages/element/generated` (the elements' TypeScript types), the editor data printed from the element description (`custom-elements.json`, `html-custom-data.json`, `web-types.json` in `packages/element`) and `packages/element/loader.ts` (`paidia/loader`): a site of any licence uses them; they import the elements by package name only, the loader nothing of the framework | MIT OR Apache-2.0 |
 | `README.md`, `CONTRIBUTING.md`, `llms.txt`, `docs/*.md`: the documentation, whose snippets go into sites, server configurations and language packages | MIT OR Apache-2.0 |
 | `templates/`, the conformance kit's echo fixture: made to be copied | 0BSD |
 | `packages/remote`: the engine server | AGPL-3.0-or-later |
