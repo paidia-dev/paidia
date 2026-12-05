@@ -30,14 +30,15 @@ interface Props {
   precompute?: boolean;
 }
 const { language, code, markers, outputs, ...attributes } = Astro.props;
-const html = fencesFor(config).render({
+const fences = fencesFor(config);
+const html = fences.render({
   language,
   code,
   ...(markers === undefined ? {} : { markers }),
   ...(outputs === undefined ? {} : { outputs }),
   attributes,
 });
-const script = `${config.base}element/define.js`;
+const script = `${config.base}element/${fences.script}`;
 ---
 
 <script type="module" src={script}></script>

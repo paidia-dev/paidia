@@ -27,10 +27,16 @@
  * directory of one or more packages. Its package directories and the blobs they list are
  * copied as they are, and its entries join the site's index.
  *
+ * With a `network` list (D105) it also holds a frame document per worker policy made for that
+ * list, `frame/network/<policy>/<hash>.html`, whose policy adds `connect-src <list>`; the
+ * default documents stay, and foreign code runs in them. `index.json` records the list
+ * (`sandbox`), and `element/sandbox.js` is the page's script: it loads `define.js` and calls
+ * `configure({ sandbox })` with the same values, so the page and the build cannot differ.
+ *
  * The frame documents come from `frames`: the frame build's output (`frames.json` and
  * `frame/`), or the framework's npm package `cdn/` (`frames/<policy>/<hash>.html`).
  *
- *   node packages/build/site.ts [--precompress] [--base <base>] [--messages <dir>] <out> <frames-dir> <element-dir|-> <package-dir>…
+ *   node packages/build/site.ts [--precompress] [--base <base>] [--messages <dir>] [--network <origin>]… [--renderers built-in] <out> <frames-dir> <element-dir|-> <package-dir>…
  */
 import { createHash } from "node:crypto";
 import { chmod, copyFile, cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -45,6 +51,7 @@ import {
   toHeadersFile,
   toNginx,
 } from "../headers/index.ts";
+import { validateNetwork, withNetwork } from "../frame/policy.ts";
 import {
   blobName,
   type Catalogue,
@@ -76,6 +83,13 @@ export interface SiteOptions {
    * elements to load when a page speaks that language. Each is checked.
    */
   messages?: string;
+  /**
+   * The origins programs may reach (`sandbox.network`, D105), exact (`https://api.example.org`):
+   * the frame documents are also made for this list, and the page must configure the same.
+   */
+  network?: string[];
+  /** `"built-in"`: the page sets `sandbox.renderers` (D105); recorded in `index.json`. */
+  renderers?: "built-in";
 }
 
 /**
@@ -237,6 +251,42 @@ export async function copyFrames(dir: string, out: string): Promise<FrameEntries
 }
 
 /**
+ * The worker frames made for a network list (D105): each default document with its policy
+ * replaced, written to `frame/network/<policy>/<hash>.html`. The entries' keys are the
+ * directory under `frame/`, so the header rules and `verify` treat them like any other.
+ */
+export async function networkFrames(
+  out: string,
+  frames: Record<"wasm" | "eval" | "plain", { path: string }>,
+  network: readonly string[],
+  prefix = "frame/",
+): Promise<Record<"wasm" | "eval" | "plain", { path: string; header: string }>> {
+  const made = {} as Record<"wasm" | "eval" | "plain", { path: string; header: string }>;
+  for (const kind of ["wasm", "eval", "plain"] as const) {
+    const html = withNetwork(await readFile(join(out, frames[kind].path), "utf8"), kind, network);
+    const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)?.[1];
+    const hash = createHash("sha256").update(html).digest("hex").slice(0, 12);
+    const path = `${prefix}network/${kind}/${hash}.html`;
+    await mkdir(join(out, prefix, "network", kind), { recursive: true });
+    await writeFile(join(out, path), html);
+    made[kind] = { path, header: `${meta}; sandbox allow-scripts` };
+  }
+  return made;
+}
+
+/**
+ * The page's script for a sandbox the build was given (D105): it loads `define.js` and calls
+ * `configure` with the values `index.json` records. A page loads this in place of `define.js`.
+ */
+export function sandboxScript(sandbox: { network: string[]; renderers?: "built-in" }): string {
+  const value = {
+    ...(sandbox.network.length > 0 ? { network: sandbox.network } : {}),
+    ...(sandbox.renderers ? { renderers: sandbox.renderers } : {}),
+  };
+  return `import { configure } from "./define.js";\nconfigure({ sandbox: ${JSON.stringify(value)} });\n`;
+}
+
+/**
  * The packages of a built directory from npm (`<dir>/cdn/index.json`, or `<dir>/index.json`):
  * their directories and blobs copied to `out`, their index entries returned.
  */
@@ -266,8 +316,21 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
   const { out } = options;
   await mkdir(join(out, "packages"), { recursive: true });
   await mkdir(join(out, "blobs"), { recursive: true });
+  const network = validateNetwork(options.network ?? [], "network");
   const frameEntries = await copyFrames(options.frames, out);
-  if (options.element) await cp(options.element, join(out, "element"), { recursive: true });
+  const lowered = network.length > 0 || options.renderers !== undefined;
+  const listed = network.length > 0 ? await networkFrames(out, frameEntries, network) : undefined;
+  if (options.element) {
+    await cp(options.element, join(out, "element"), { recursive: true });
+    if (lowered) {
+      // A copy from the Nix store keeps its read-only directory.
+      await chmod(join(out, "element"), 0o755);
+      await writeFile(
+        join(out, "element", "sandbox.js"),
+        sandboxScript({ network, ...(options.renderers ? { renderers: options.renderers } : {}) }),
+      );
+    }
+  }
 
   const entries: IndexPackage[] = [];
   for (const dir of options.packages) {
@@ -328,6 +391,23 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
     packages: entries,
     ...(messages && Object.keys(messages).length > 0 ? { messages } : {}),
     frames,
+    ...(lowered
+      ? {
+          sandbox: {
+            ...(network.length > 0 ? { network } : {}),
+            ...(options.renderers ? { renderers: options.renderers } : {}),
+            ...(listed
+              ? {
+                  frames: {
+                    wasm: listed.wasm.path,
+                    eval: listed.eval.path,
+                    plain: listed.plain.path,
+                  },
+                }
+              : {}),
+          },
+        }
+      : {}),
     ...(base === undefined ? {} : { headers: { base } }),
   };
   await writeFile(join(out, "index.json"), `${JSON.stringify(index, null, 2)}\n`);
@@ -337,9 +417,17 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
     return;
   }
   const data = headersData({
-    frames: Object.fromEntries(
-      Object.entries(frameEntries).map(([policy, f]) => [policy, { header: f.header }]),
-    ),
+    frames: {
+      ...Object.fromEntries(
+        Object.entries(frameEntries).map(([policy, f]) => [policy, { header: f.header }]),
+      ),
+      ...Object.fromEntries(
+        Object.entries(listed ?? {}).map(([policy, f]) => [
+          `network/${policy}`,
+          { header: f.header },
+        ]),
+      ),
+    },
     ...(options.precompress ? { precompressed: true } : {}),
   });
   await writeFile(join(out, "headers.json"), `${JSON.stringify(data, null, 2)}\n`);
@@ -358,6 +446,8 @@ if (import.meta.main) {
   let precompressed = false;
   let base: string | undefined;
   let messages: string | undefined;
+  const origins: string[] = [];
+  let renderers: "built-in" | undefined;
   for (;;) {
     if (args[0] === "--precompress") {
       precompressed = true;
@@ -368,12 +458,23 @@ if (import.meta.main) {
     } else if (args[0] === "--messages") {
       args.shift();
       messages = args.shift();
+    } else if (args[0] === "--network") {
+      args.shift();
+      origins.push(args.shift() ?? "");
+    } else if (args[0] === "--renderers") {
+      args.shift();
+      const value = args.shift();
+      if (value !== "built-in") {
+        console.error('--renderers takes "built-in"');
+        process.exit(2);
+      }
+      renderers = value;
     } else break;
   }
   const [out, frames, element, ...packages] = args;
   if (!out || !frames || element === undefined) {
     console.error(
-      "usage: site.ts [--precompress] [--base <base>] [--messages <dir>] <out> <frames-dir> <element-dir|-> <package-dir>…",
+      "usage: site.ts [--precompress] [--base <base>] [--messages <dir>] [--network <origin>]… [--renderers built-in] <out> <frames-dir> <element-dir|-> <package-dir>…",
     );
     process.exit(2);
   }
@@ -389,6 +490,8 @@ if (import.meta.main) {
     ...(element === "-" ? {} : { element }),
     packages,
     ...(messages === undefined ? {} : { messages }),
+    ...(origins.length > 0 ? { network: origins } : {}),
+    ...(renderers === undefined ? {} : { renderers }),
     ...(precompressed ? { precompress: true } : {}),
     ...(root.version === undefined ? {} : { version: root.version }),
   });

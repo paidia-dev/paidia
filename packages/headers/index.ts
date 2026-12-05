@@ -246,13 +246,20 @@ export interface CdnOptions {
   servedFrames?: boolean;
   /** A theme preset is linked from the CDN: adds its prefixes to `style-src`. */
   styles?: boolean;
+  /**
+   * The page's `sandbox.network` list (D105). An inline frame inherits the page's policy, so
+   * the page's `connect-src` must list the origins too; a frame the site serves has its own
+   * policy, and nothing is added for it. The origins are exact (checked by `validateNetwork`).
+   */
+  network?: string[];
 }
 
 /**
  * What a page that loads the files from a CDN adds to its policy (docs/plan.md D88): the
  * scripts, the `fetch()` of data (each file is checked by hash, so a CDN is trusted for
  * bytes it cannot change), `frame-src 'self'` only for frames the site serves, a style
- * source only for a linked preset. Never `'unsafe-eval'`, `'wasm-unsafe-eval'` or `blob:`
+ * source only for a linked preset, `connect-src` origins for an inline frame under
+ * `sandbox.network`. Never `'unsafe-eval'`, `'wasm-unsafe-eval'` or `blob:`
  * and no `worker-src`: the frames' own policies carry what they need.
  */
 export function cdnAdditions(options: CdnOptions): Record<string, string[]> {
@@ -262,6 +269,10 @@ export function cdnAdditions(options: CdnOptions): Record<string, string[]> {
     "connect-src": options.connect ?? prefixes,
   };
   if (options.servedFrames) additions["frame-src"] = ["'self'"];
+  else if (options.network && options.network.length > 0)
+    additions["connect-src"] = [
+      ...new Set([...(additions["connect-src"] ?? []), ...options.network]),
+    ];
   if (options.styles) additions["style-src"] = prefixes;
   return additions;
 }

@@ -12,7 +12,8 @@
  * package's own grammar (classes, no inline styles), marked as the fence
  * says, so the page reads well before the element's script runs, and
  * without it. The first playground of a document also emits the element's
- * script. A block for a language the playgrounds do not have is left as it
+ * script: `define.js`, or `sandbox.js` when the directory was built for a `sandbox`
+ * (D105), which loads `define.js` and configures the page the same way. A block for a language the playgrounds do not have is left as it
  * is. `precompute` in the meta (or the option `precomputeAll`) marks the
  * element for outputs computed at build time (D41). A fence marked
  * `prelude`, `setup`, `tests` or `stdin` instead of `playground` is removed
@@ -23,7 +24,7 @@
  * and the flags `readonly` and `precompute` reach the element, and a
  * `/regex/` marker is never read (docs/plan.md D80, D86).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
 import { type FenceRole, fenceAttributes, fenceInfo, parseFence } from "../protocol/index.ts";
@@ -139,7 +140,7 @@ export class Document {
       { base, highlight: (_, text) => language.highlighter.tokenize(language.grammar, text) },
     );
     const script = this.#first
-      ? `<script type="module" src="${escapeAttr(`${base}element/define.js`)}"></script>\n`
+      ? `<script type="module" src="${escapeAttr(`${base}element/${this.#fences.script}`)}"></script>\n`
       : "";
     this.#first = false;
     return script + html;
@@ -154,11 +155,16 @@ export class Fences {
   readonly languages: Languages;
   readonly base: string;
   readonly options: MarkdownOptions;
+  /** The element's script in the directory: `sandbox.js` if the build was given a `sandbox`, else `define.js`. */
+  readonly script: "define.js" | "sandbox.js";
 
   constructor(options: MarkdownOptions) {
     this.options = options;
     this.languages = load(options.dir);
     this.base = normaliseBase(options.base);
+    this.script = existsSync(join(options.dir, "element", "sandbox.js"))
+      ? "sandbox.js"
+      : "define.js";
   }
 
   document(): Document {

@@ -9,6 +9,9 @@
 #   checks.sandbox-default  the default build's frame documents and header
 #                           files are the goldens (tests/golden/sandbox-default),
 #                           and no bundle names `allow-same-origin` (D105)
+#   checks.playgrounds-sandbox       mkPlaygrounds { sandbox } builds the frames
+#                           for a network list and records the sandbox in index.json
+#   checks.playgrounds-sandbox-site  that build passes `paidia verify` (host none)
 #   checks.flake-module     a consumer flake that enables languages through
 #                           flakeModules.default and `paidia.engines'
 #                           gets the same packages, locks only nixpkgs and
@@ -92,6 +95,35 @@ in
       packages.echo = echo;
 
       checks.playgrounds = self.lib.checkPlaygrounds pkgs directory;
+
+      # A directory built for `sandbox` (D105): index.json records it, the frames made for the
+      # list are there, `element/sandbox.js` configures the same values, and `verify` passes.
+      checks.playgrounds-sandbox =
+        let
+          lowered = self.lib.mkPlaygrounds pkgs {
+            packages = [ echo ];
+            sandbox = {
+              network = [ "https://api.example.org" ];
+              renderers = "built-in";
+            };
+          };
+        in
+        pkgs.runCommand "check-playgrounds-sandbox" { nativeBuildInputs = [ pkgs.jq ]; } ''
+          jq -e '.sandbox.network == ["https://api.example.org"] and .sandbox.renderers == "built-in" and (.sandbox.frames | keys) == ["eval","plain","wasm"]' ${lowered}/index.json
+          grep -qF 'configure({ sandbox: {"network":["https://api.example.org"],"renderers":"built-in"} });' ${lowered}/element/sandbox.js
+          # The default directory records nothing and has no such script.
+          jq -e 'has("sandbox") | not' ${directory}/index.json
+          [ ! -e ${directory}/element/sandbox.js ]
+          touch $out
+        '';
+      checks.playgrounds-sandbox-site = self.lib.checkSite pkgs {
+        site = self.lib.mkPlaygrounds pkgs {
+          packages = [ echo ];
+          sandbox.network = [ "https://api.example.org" ];
+        };
+        base = "/";
+        host = "none";
+      };
 
       # The default sandbox is the author's to change (AGENTS.md rule 5): this fails on
       # any difference in what the default build ships, until its goldens are updated

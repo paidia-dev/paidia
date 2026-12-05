@@ -31,7 +31,10 @@
  *
  * In every mode each frame document carries its own meta policy, first in its
  * `<head>`, with `default-src 'none'` and no network source: that is what
- * keeps a frame without network when a host sends no header.
+ * keeps a frame without network when a host sends no header. A directory built
+ * with `sandbox.network` (D105) also has frames for the list, `frame/network/<policy>/`,
+ * whose `connect-src` is exactly the list recorded in `index.json`, in the document and
+ * in the header, and no `*`; the default frames keep no network source.
  *
  * Each check is a function of the loaded site that returns findings, so a
  * later check (a `connect-src` source that is a server the site operates,
@@ -66,6 +69,7 @@ import {
   validate,
   validateIndex,
 } from "../protocol/index.ts";
+import { validateNetwork } from "../frame/policy.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
 import { pieces } from "./site.ts";
 
@@ -287,17 +291,71 @@ const blobsCheck: Check = async ({ dir, site, index, manifests }) => {
   return findings;
 };
 
+/**
+ * Every frame document `index.json` lists: the default ones by policy, and the ones made
+ * for the recorded network list, whose policy is its directory under `frame/`: `network/wasm`.
+ */
+function listedFrames(index: DirectoryIndex): { policy: string; path: string; network: boolean }[] {
+  return [
+    ...Object.entries(index.frames).map(([policy, path]) => ({ policy, path, network: false })),
+    ...Object.entries(index.sandbox?.frames ?? {}).map(([kind, path]) => ({
+      policy: `network/${kind}`,
+      path,
+      network: true,
+    })),
+  ];
+}
+
+/** The recorded sandbox is well formed: a sound list, with a frame per worker policy exactly when there is one. */
+const sandboxRecordCheck: Check = ({ index }) => {
+  const recorded = index.sandbox;
+  if (recorded === undefined) return [];
+  const findings: Finding[] = [];
+  const network = recorded.network ?? [];
+  try {
+    const sound = validateNetwork(network, "index.json sandbox.network");
+    if (sound.join(" ") !== network.join(" "))
+      findings.push(fail("sandbox network", "the list is not sorted, or repeats an origin"));
+  } catch (error) {
+    findings.push(fail("sandbox network", error instanceof Error ? error.message : String(error)));
+  }
+  if (network.length > 0 !== (recorded.frames !== undefined))
+    findings.push(
+      fail(
+        "sandbox frames",
+        network.length > 0
+          ? "a network list is recorded with no frames made for it"
+          : "frames for a network list are recorded with no list",
+      ),
+    );
+  if (findings.length === 0)
+    findings.push(
+      ok(
+        "sandbox record",
+        `network [${network.join(" ")}], renderers ${recorded.renderers ?? "default"}`,
+      ),
+    );
+  return findings;
+};
+
 /** The frame documents exist, in the directory of their own policy. */
 const framesCheck: Check = async ({ dir, index }) => {
   const findings: Finding[] = [];
-  for (const [policy, path] of Object.entries(index.frames)) {
+  for (const { policy, path } of listedFrames(index)) {
     if (!path.startsWith(`frame/${policy}/`))
       findings.push(fail(`frame ${policy}`, `${path} is not under frame/${policy}/`));
     else if (!(await stat(join(dir, path)).catch(() => undefined))?.isFile())
       findings.push(fail(`frame ${policy}`, `${path} is missing`));
   }
   if (findings.length === 0)
-    findings.push(ok("frames", "four frame documents, one directory each"));
+    findings.push(
+      ok(
+        "frames",
+        index.sandbox?.frames
+          ? "four frame documents and three for the network list, one directory each"
+          : "four frame documents, one directory each",
+      ),
+    );
   return findings;
 };
 
@@ -329,7 +387,8 @@ function firstMetaPolicy(html: string): string | undefined {
 /** Each frame document: its own meta policy first, with no network source. */
 const frameDocumentsCheck: Check = async ({ dir, index }) => {
   const findings: Finding[] = [];
-  for (const [policy, path] of Object.entries(index.frames)) {
+  const network = index.sandbox?.network ?? [];
+  for (const { policy, path, network: listed } of listedFrames(index)) {
     const html = await readFile(join(dir, path), "utf8").catch(() => undefined);
     if (html === undefined) continue; // framesCheck says so
     const name = `frame ${policy} meta policy`;
@@ -341,14 +400,33 @@ const frameDocumentsCheck: Check = async ({ dir, index }) => {
     const directives = parsePolicy(csp);
     if (directives.get("default-src")?.join(" ") !== "'none'")
       findings.push(fail(name, "its policy lacks default-src 'none'"));
+    if (listed) {
+      // The frames for the list: connect-src is the list and nothing else.
+      const sources = directives.get("connect-src") ?? [];
+      if (sources.join(" ") !== network.join(" "))
+        findings.push(
+          fail(
+            name,
+            `connect-src is [${sources.join(" ")}], the recorded list is [${network.join(" ")}]`,
+          ),
+        );
+    }
     for (const directive of ["connect-src", "frame-src", "child-src", "img-src", "font-src"]) {
+      if (listed && directive === "connect-src") continue;
       const sources = directives.get(directive) ?? [];
       if (sources.some((s) => s === "*" || /^(https?|wss?):/.test(s) || s === "'self'"))
         findings.push(fail(name, `${directive} allows ${sources.join(" ")}`));
     }
   }
   if (findings.length === 0)
-    findings.push(ok("frame meta policies", "each frame document has its own, first, no network"));
+    findings.push(
+      ok(
+        "frame meta policies",
+        network.length > 0
+          ? "each frame document has its own, first; only the network frames reach the list"
+          : "each frame document has its own, first, no network",
+      ),
+    );
   return findings;
 };
 
@@ -425,7 +503,7 @@ const headersFileCheck: Check = async ({ site, base, host, index, data, options 
         );
 
   const expected = new Map(rulesFor(data, { base, ...pick(options) }).map((r) => [r.pattern, r]));
-  for (const [policy, path] of Object.entries(index.frames)) {
+  for (const { policy, path, network } of listedFrames(index)) {
     const served = `${base}${path}`;
     const rule = expected.get(`${base}frame/${policy}/*`);
     const own = rule?.set["Content-Security-Policy"];
@@ -443,6 +521,17 @@ const headersFileCheck: Check = async ({ site, base, host, index, data, options 
         );
       else if (!/\bsandbox\b/.test(csp) || !/\bframe-ancestors\b/.test(csp))
         findings.push(fail(name, "its policy lacks sandbox or frame-ancestors"));
+      else if (network) {
+        const sources = /(?:^|;)\s*connect-src\s+([^;]*)/.exec(csp)?.[1]?.trim();
+        const recorded = (index.sandbox?.network ?? []).join(" ");
+        if (sources !== recorded)
+          findings.push(
+            fail(
+              name,
+              `its header's connect-src is [${sources ?? ""}], the recorded list is [${recorded}]`,
+            ),
+          );
+      }
       const frameOptions = headers["X-Frame-Options"];
       if (frameOptions !== undefined && options.xFrameOptions !== "detach")
         findings.push({
@@ -551,6 +640,7 @@ export const CHECKS: readonly Check[] = [
   messagesCheck,
   framesCheck,
   frameDocumentsCheck,
+  sandboxRecordCheck,
   headersFileCheck,
   renderedFileCheck,
   pagesCheck,

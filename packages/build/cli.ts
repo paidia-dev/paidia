@@ -30,20 +30,27 @@
  *                       [--frame-ancestors <sources>] [--x-frame-options keep|detach]
  *       The header file for a playgrounds directory served under `<base>`
  *       (D68), from its `headers.json`, on the standard output.
- *   paidia headers --cdn <url>… [--connect <source>…] [--served-frames] [--styles]
+ *   paidia headers --cdn <url>… [--connect <source>…] [--served-frames] [--styles] [--network <origin>…]
  *       What a page that loads the elements and languages from a CDN adds to its
  *       policy (D88): `script-src` and `connect-src` for the CDN's prefixes,
  *       `frame-src 'self'` with `--served-frames` (frames copied to the site),
- *       `style-src` with `--styles` (a linked theme preset). Never `'unsafe-eval'`.
- *   paidia frames <out-dir> [--from <dir>]
+ *       `style-src` with `--styles` (a linked theme preset), and each `--network` origin (the
+ *       page's `sandbox.network`, D105) in `connect-src` for an inline frame, which inherits
+ *       the page's policy. Never `'unsafe-eval'`.
+ *   paidia frames <out-dir> [--from <dir>] [--network <origin>…]
  *       Copies the frame documents (`<policy>/<hash>.html`) of the framework's
  *       npm package (`cdn/frames/`, or `--from`) into `<out-dir>`, for a page that
  *       serves them itself: `configure({ frames: "<their URL>" })`, `frame-src 'self'`.
+ *       With `--network` it also writes the frames made for that list (D105) in `network/`.
  *   paidia site <out> [--base <base>] [--precompress] [--messages <dir>]
- *                    [--frames <dir>] [--element <dir>] <package>…
+ *                    [--frames <dir>] [--element <dir>] [--network <origin>…]
+ *                    [--renderers built-in] <package>…
  *       A playgrounds directory (D68) from built package directories and from npm
  *       language packages (a directory with `cdn/index.json`), with the framework's
- *       frame documents and elements (default: this npm package's `cdn/`).
+ *       frame documents and elements (default: this npm package's `cdn/`). `--network` and
+ *       `--renderers` are the page's `sandbox` settings (D105): the build makes frames for the
+ *       list, records both in `index.json` and writes `element/sandbox.js`, which a page loads
+ *       in place of `define.js` to configure the same values.
  *   paidia verify <site-dir> --base <base> [--host cloudflare|netlify|nginx|caddy|none]
  *                      [--frame-ancestors <sources>] [--x-frame-options keep|detach]
  *       Checks a built site that holds the directory at `<base>`, as its host
@@ -102,11 +109,12 @@ import {
   renderFor,
   validateHeadersData,
 } from "../headers/index.ts";
+import { validateNetwork } from "../frame/policy.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 import { customValues, PRESETS, scopedCss, themeCss } from "../themes/theme.ts";
 import { writeEngine } from "./engines.ts";
 import { precomputeSite } from "./precompute.ts";
-import { assembleSite } from "./site.ts";
+import { assembleSite, networkFrames } from "./site.ts";
 import { verifySite } from "./verify.ts";
 
 export interface Io {
@@ -121,9 +129,9 @@ const USAGE = `usage: paidia <command> …
   exercises <package-dir> <dir> [--output <id>] [--mode tests|gaps]
   precompute <site-dir> <playgrounds-dir>
   headers <dir> --base <base> --for cloudflare|netlify|nginx|caddy [--frame-ancestors <sources>] [--x-frame-options keep|detach]
-  headers --cdn <url>… [--connect <source>…] [--served-frames] [--styles]
-  frames <out-dir> [--from <dir>]
-  site <out> [--base <base>] [--precompress] [--messages <dir>] [--frames <dir>] [--element <dir>] <package>…
+  headers --cdn <url>… [--connect <source>…] [--served-frames] [--styles] [--network <origin>…]
+  frames <out-dir> [--from <dir>] [--network <origin>…]
+  site <out> [--base <base>] [--precompress] [--messages <dir>] [--frames <dir>] [--element <dir>] [--network <origin>…] [--renderers built-in] <package>…
   verify <site-dir> --base <base> [--host cloudflare|netlify|nginx|caddy|none] [--frame-ancestors <sources>] [--x-frame-options keep|detach]
   serve [<dir>] [--base <base>] [--port <n>] [--html-handling none|cloudflare] [--precompressed]
         [--engines <dir>… [--origin <origin>…] [--listen <host:port>] --sandbox bubblewrap|unsafe-process
@@ -374,11 +382,22 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             connect: { type: "string", multiple: true },
             "served-frames": { type: "boolean" },
             styles: { type: "boolean" },
+            network: { type: "string", multiple: true },
             ...RENDER_FLAGS,
           },
         });
         if (values.cdn !== undefined) {
+          let network: string[] | undefined;
+          try {
+            network =
+              values.network === undefined
+                ? undefined
+                : validateNetwork(values.network, "--network");
+          } catch (error) {
+            return usage(error instanceof Error ? error.message : String(error));
+          }
           const additions = cdnAdditions({
+            ...(network === undefined ? {} : { network }),
             cdn: values.cdn,
             ...(values.connect === undefined ? {} : { connect: values.connect }),
             ...(values["served-frames"] ? { servedFrames: true } : {}),
@@ -409,7 +428,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         const { positionals, values } = parseArgs({
           args: rest,
           allowPositionals: true,
-          options: { from: { type: "string" } },
+          options: { from: { type: "string" }, network: { type: "string", multiple: true } },
         });
         const [target] = positionals;
         if (!target) return usage("frames needs an output directory");
@@ -420,6 +439,21 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             `no frame documents in ${from}: run this from the npm package, or pass --from <cdn dir>`,
           );
         await cp(from, target, { recursive: true });
+        if (values.network !== undefined) {
+          let network: string[];
+          try {
+            network = validateNetwork(values.network, "--network");
+          } catch (error) {
+            return usage(error instanceof Error ? error.message : String(error));
+          }
+          const names = {} as Record<"wasm" | "eval" | "plain", { path: string }>;
+          for (const kind of ["wasm", "eval", "plain"] as const) {
+            const [name] = (await readdir(join(target, kind))).filter((f) => f.endsWith(".html"));
+            if (name === undefined) return usage(`${from}/${kind}/ holds no frame document`);
+            names[kind] = { path: `${kind}/${name}` };
+          }
+          await networkFrames(target, names, network, "");
+        }
         io.out(
           `copied the frame documents to ${target}: serve that directory (as text/html) and call configure({ frames: "<its URL>" }); the page's policy needs frame-src 'self'`,
         );
@@ -435,8 +469,12 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             messages: { type: "string" },
             frames: { type: "string" },
             element: { type: "string" },
+            network: { type: "string", multiple: true },
+            renderers: { type: "string" },
           },
         });
+        if (values.renderers !== undefined && values.renderers !== "built-in")
+          return usage('--renderers takes "built-in"');
         const [out, ...packages] = positionals;
         if (!out || packages.length === 0)
           return usage("site needs an output directory and a package");
@@ -454,6 +492,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           ...(values.base === undefined ? {} : { base: values.base }),
           ...(values.precompress ? { precompress: true } : {}),
           ...(values.messages === undefined ? {} : { messages: values.messages }),
+          ...(values.network === undefined ? {} : { network: values.network }),
+          ...(values.renderers === "built-in" ? { renderers: "built-in" as const } : {}),
           ...(root.version === undefined ? {} : { version: root.version }),
         });
         io.out(`wrote ${out}`);

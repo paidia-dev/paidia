@@ -29,6 +29,13 @@
  *   every fence with `precompute: "all"`, or an element written so) gets its
  *   outputs, run once under Node.js (packages/build/precompute.ts).
  *   `precompute: false` skips the step.
+ * - Sandbox (D105): `sandbox: { network, renderers }` says what the site expects of the
+ *   directory, which was built for the same values (`mkPlaygrounds { sandbox }`,
+ *   `paidia site --network`); a difference fails the setup. The directory's own
+ *   `element/sandbox.js` configures the page, and the fences and `<Playground>` load it in
+ *   place of `define.js`, so the headers, the frames and the page's `configure` come from
+ *   one set of values. A page that loads the element by its own script tag loads
+ *   `sandbox.js` too.
  * - Dev server: serves the directory at `base` with its headers (`astro dev`,
  *   packages/serve).
  * - Astro's own `base` (a site served at /sub/) prefixes the URLs only: the
@@ -45,6 +52,7 @@ import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 import { copyInto, joinBase } from "../build/copy-site.ts";
+import { checkSandboxRecord, type SandboxBuild } from "../build/sandbox-record.ts";
 import { precomputeSite } from "../build/precompute.ts";
 import { verifySite } from "../build/verify.ts";
 import { report } from "../conformance/findings.ts";
@@ -56,6 +64,11 @@ import { satteriPlaygrounds } from "./satteri.ts";
 export interface Options {
   /** The built playgrounds directory (`packages.playgrounds`). */
   dir: string;
+  /**
+   * The sandbox the site expects (D105): `network` origins and `renderers`, the values the
+   * directory was built for. A directory built for others fails the setup. Default: none.
+   */
+  sandbox?: SandboxBuild;
   /** Where the site serves it (default `/paidia/`). */
   base?: string;
   /** Render the header rules for the site (default true): `_headers`, or nginx's and Caddy's file. Never for `host: "none"`. */
@@ -148,6 +161,8 @@ export default function paidia(options: Options) {
     hooks: {
       "astro:config:setup": async ({ config, updateConfig, injectScript }: SetupContext) => {
         url = joinBase(config.base ?? "/", base);
+        // The directory and the site must hold the same sandbox, or the page would refuse its frames.
+        checkSandboxRecord(options.dir, options.sandbox);
         injectScript?.("page", PRESSED);
         // `<Playground>` (./Playground.astro) learns where the directory is from this module.
         updateConfig({

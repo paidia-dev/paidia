@@ -9,17 +9,25 @@
  *   import paidia from "paidia/vite";
  *   export default { plugins: [paidia({ dir: "./public-playgrounds" })] };
  *
+ * `sandbox: { network, renderers }` (D105) says what the site expects of the directory,
+ * which was built for the same values (`mkPlaygrounds { sandbox }`, `paidia site --network`):
+ * a difference fails the build. A page loads the directory's `element/sandbox.js` in place of
+ * `define.js`; it configures the page with the values the directory records.
+ *
  * Typed structurally, so this package needs no `vite`.
  */
 import { resolve } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { copyInto, joinBase } from "../build/copy-site.ts";
+import { checkSandboxRecord, type SandboxBuild } from "../build/sandbox-record.ts";
 import type { Host, RenderOptions } from "../headers/index.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 
 export interface ViteOptions {
   /** The built playgrounds directory. */
   dir: string;
+  /** The sandbox the site expects (D105): the values the directory was built for. Default: none. */
+  sandbox?: SandboxBuild;
   /** Where the site serves it (default `/paidia/`, below Vite's own `base`). */
   base?: string;
   /** Render the header rules for the site (default true): `_headers`, or nginx's and Caddy's file. */
@@ -52,6 +60,7 @@ export default function paidia(options: ViteOptions) {
     name: "paidia",
     configResolved(resolved: ResolvedConfig) {
       config = resolved;
+      checkSandboxRecord(options.dir, options.sandbox);
     },
     configureServer(server: DevServer) {
       const handle = toNodeHandler(serveDirectory(options.dir, { base: url() }));

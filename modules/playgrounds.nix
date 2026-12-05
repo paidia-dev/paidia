@@ -4,7 +4,7 @@
 # a site names come from `paidia.engines', which a language
 # repository's flake module fills (the languages repository's does).
 #
-#   lib.mkPlaygrounds pkgs { packages, base ? null, precompress ? false }
+#   lib.mkPlaygrounds pkgs { packages, base ? null, precompress ? false, sandbox ? { } }
 #       A directory with no base in it (D68): the frame documents, the
 #       element, each package without its worker files, every worker file once
 #       in blobs/, index.json and headers.json (packages/build/site.ts). With a
@@ -13,7 +13,11 @@
 #       renders them. `precompress' adds a brotli `<file>.br' beside each file
 #       a host would compress, and headers that serve them from nginx and
 #       Caddy. The directory references no store path (D74), so copying or
-#       substituting it moves nothing else.
+#       substituting it moves nothing else. `sandbox' is the page's
+#       `configure({ sandbox })' (D105), as `{ network = [ origins ]; renderers =
+#       "built-in"; }': the directory also holds the frames made for the list
+#       and `element/sandbox.js', which a page loads in place of `define.js'
+#       to configure the same values; `index.json' records them.
 #   lib.checkPlaygrounds pkgs directory
 #       A derivation that fails unless the directory's index is version 2,
 #       lists a manifest for each package and a blob for each file, and no id
@@ -42,6 +46,7 @@
 #       module can add its libraries beside a site's own.
 #         paidia.base = null;      (or where the site serves them: also renders headers/)
 #         paidia.precompress = false;
+#         paidia.sandbox = { network = [ ]; renderers = null; };   (D105)
 #         paidia.site = <a built site>;   (optional)
 #         paidia.host = "cloudflare";
 #       gives packages.playgrounds and checks.playgrounds, and with `site'
@@ -63,6 +68,7 @@ let
           ../packages/protocol
           ../packages/build
           ../packages/headers
+          ../packages/frame/policy.ts
           ../packages/conformance/findings.ts
           ../package.json
         ])
@@ -79,6 +85,7 @@ let
     {
       base ? null,
       precompress ? false,
+      sandbox ? { },
       packages,
     }:
     withSystem pkgs.stdenv.hostPlatform.system (
@@ -92,6 +99,10 @@ let
         ''
           node ${tools}/packages/build/site.ts ${lib.optionalString precompress "--precompress"} \
             ${lib.optionalString (base != null) "--base ${lib.escapeShellArg base}"} \
+            ${
+              lib.concatMapStrings (origin: "--network ${lib.escapeShellArg origin} ") (sandbox.network or [ ])
+            } \
+            ${lib.optionalString ((sandbox.renderers or null) == "built-in") "--renderers built-in"} \
             $out ${config.packages.frame} ${config.packages.element} ${lib.escapeShellArgs packages}
         ''
     );
@@ -234,6 +245,18 @@ let
               default = false;
               description = "Write a brotli `<file>.br` beside each file a host would compress, for nginx (ngx_brotli) and Caddy.";
             };
+            sandbox = {
+              network = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                description = "Origins programs may reach (D105), exact: `https://api.example.org`, `wss://…`, `http://localhost` for development. The page's `configure({ sandbox: { network } })` must list the same; `element/sandbox.js` in the directory does it. A listed origin can send what programs send it and can supply code: list only hosts you trust to serve code.";
+              };
+              renderers = lib.mkOption {
+                type = lib.types.nullOr (lib.types.enum [ "built-in" ]);
+                default = null;
+                description = "`\"built-in\"`: a package's own renderers do not run (D105); the page configures the same.";
+              };
+            };
             languages = lib.mkOption {
               type = lib.types.attrsOf (
                 lib.types.submodule (
@@ -309,6 +332,9 @@ let
               packages.playgrounds = mkPlaygrounds pkgs {
                 packages = lib.attrValues languagePackages;
                 inherit (cfg) base precompress;
+                sandbox = {
+                  inherit (cfg.sandbox) network renderers;
+                };
               };
               checks.playgrounds = checkPlaygrounds pkgs config.packages.playgrounds;
             })
