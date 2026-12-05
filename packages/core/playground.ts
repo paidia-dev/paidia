@@ -54,6 +54,7 @@ import {
   type Fallback,
 } from "../protocol/index.ts";
 import { type Cell, CELL, type Cells, cellsOf, chainOf, type Use, usesOf } from "./cells.ts";
+import type { Prefix } from "./prefix.ts";
 import { applyTextChanges, diffText, type TextChange } from "./changes.ts";
 import {
   codeRangesOverlap,
@@ -535,8 +536,8 @@ interface OutState {
 }
 
 const DEBOUNCE_MS = 500;
-/** How long after a dependency's last change an editor that shows it is made again. */
-const USES_REMAKE_MS = 300;
+/** How long after a dependency's last change an editor that shows it is updated; a run waits for it. */
+const USES_QUIET_MS = 300;
 const SAVE_MS = 1000;
 /** The limit for a step of starting the engine, which each progress report starts again. */
 const START_STEP_MS = 60_000;
@@ -1188,7 +1189,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
   /**
    * Something this cell builds on changed (or `force`: its list did): when what it contributes to
    * the document differs, this cell's outputs are stale, its live outputs follow, and an editor
-   * is made again (a moment after the last change: it holds the dependencies' text).
+   * takes the new text in place (a moment after the last change: it holds the dependencies' text).
    * Nothing runs by itself.
    */
   #usesChanged(force = false): void {
@@ -1203,9 +1204,9 @@ export class PlaygroundModel extends EventTarget implements Playground {
     if (this.#editor)
       this.#usesTimer = setTimeout(() => {
         this.#usesTimer = undefined;
-        this.#remakeEditor();
+        this.#editor?.setPrefix(this.#prefix() ?? {});
         this.#refresh();
-      }, USES_REMAKE_MS);
+      }, USES_QUIET_MS);
     this.#scheduleLive();
     void this.#syncHeadless();
     this.#refresh();
@@ -1229,6 +1230,19 @@ export class PlaygroundModel extends EventTarget implements Playground {
   }
 
   /** The documents the editor folds before the setup. */
+  /** What an editor holds before the code: the used cells' documents, the setup and the prelude (D49, D92). */
+  #prefix(): Prefix | undefined {
+    const uses = this.#usedDocuments();
+    if (!this.#setup && !this.#prelude && uses.length === 0) return undefined;
+    const terminator = this.#language?.manifest.document?.terminator;
+    return {
+      ...(uses.length > 0 ? { uses } : {}),
+      ...(this.#setup ? { setup: this.#setup.replace(/\n$/, "") } : {}),
+      ...(this.#prelude ? { prelude: this.#prelude.replace(/\n$/, "") } : {}),
+      ...(terminator ? { terminator } : {}),
+    };
+  }
+
   #usedDocuments(): string[] {
     const parts = this.#chain().cells.map((c) => ({
       setup: c.setup,
@@ -1998,11 +2012,11 @@ export class PlaygroundModel extends EventTarget implements Playground {
       if (controller.signal.aborted)
         throw controller.signal.reason ?? new DOMException("", "AbortError");
       // A dependency changed a moment ago: the editor holds its text, and the server reads the
-      // document from the editor, so the new editor is made before this run starts (D92).
+      // document from the editor, so the editor takes the new text in place before this run starts (D92).
       if (this.#usesTimer !== undefined) {
         clearTimeout(this.#usesTimer);
         this.#usesTimer = undefined;
-        this.#remakeEditor();
+        this.#editor?.setPrefix(this.#prefix() ?? {});
       }
       await this.#editorMaking?.catch(() => {});
       await this.#connect(l);
@@ -2596,22 +2610,11 @@ export class PlaygroundModel extends EventTarget implements Playground {
     const l = this.#language as Language;
     const options = this.#options;
     const code = this.#code;
-    const uses = this.#usedDocuments();
+    const prefix = this.#prefix();
     const editor = createEditor({
       host,
       doc: code,
-      ...(this.#setup || this.#prelude || uses.length > 0
-        ? {
-            prefix: {
-              ...(uses.length > 0 ? { uses } : {}),
-              ...(this.#setup ? { setup: this.#setup.replace(/\n$/, "") } : {}),
-              ...(this.#prelude ? { prelude: this.#prelude.replace(/\n$/, "") } : {}),
-              ...(l.manifest.document?.terminator
-                ? { terminator: l.manifest.document.terminator }
-                : {}),
-            },
-          }
-        : {}),
+      ...(prefix ? { prefix } : {}),
       highlighter: l.highlighter,
       language: l.grammar,
       readOnly: options.readOnly ?? false,

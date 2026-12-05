@@ -57,6 +57,7 @@ import {
 } from "@codemirror/language";
 import {
   ChangeSet,
+  Annotation,
   Compartment,
   EditorSelection,
   EditorState,
@@ -153,6 +154,12 @@ const marked = markLayer("pg-marked");
 /** Unfolds or folds the prelude. */
 const togglePrelude = StateEffect.define<boolean>();
 
+/** The prefix changed in place (D92): its new layout. */
+const setLayout = StateEffect.define<PrefixLayout>();
+
+/** Marks the transaction that writes the new prefix: the one change the filter lets through. */
+const prefixChange = Annotation.define<boolean>();
+
 /** The prelude's first line: a button that unfolds it, or folds it again. */
 class PreludeToggle extends WidgetType {
   readonly lines: number;
@@ -189,8 +196,8 @@ class PreludeToggle extends WidgetType {
  * behind one toggle, the cursor stepping over what is hidden, and line numbers
  * counted from the code.
  */
-function prefixExtension(layout: PrefixLayout, t: Translator): Extension {
-  const hidden = (state: EditorState, open: boolean) => {
+function prefixExtension(initial: PrefixLayout, t: Translator): Extension {
+  const hidden = (state: EditorState, layout: PrefixLayout, open: boolean) => {
     const ranges = [];
     // A block replacement covers whole lines: up to the line break before the next part.
     if (layout.setupEnd > layout.usesEnd)
@@ -231,13 +238,30 @@ function prefixExtension(layout: PrefixLayout, t: Translator): Extension {
     }
     return Decoration.set(ranges, true);
   };
-  const folds = StateField.define<{ open: boolean; decorations: DecorationSet }>({
-    create: (state) => ({ open: false, decorations: hidden(state, false) }),
+  const folds = StateField.define<{
+    layout: PrefixLayout;
+    open: boolean;
+    decorations: DecorationSet;
+  }>({
+    create: (state) => ({
+      layout: initial,
+      open: false,
+      decorations: hidden(state, initial, false),
+    }),
     update(value, tr) {
-      for (const effect of tr.effects)
-        if (effect.is(togglePrelude) && effect.value !== value.open)
-          return { open: effect.value, decorations: hidden(tr.state, effect.value) };
-      // The prefix never changes, so its decorations keep their places.
+      let { layout, open } = value;
+      let changed = false;
+      for (const effect of tr.effects) {
+        if (effect.is(togglePrelude) && effect.value !== open) {
+          open = effect.value;
+          changed = true;
+        } else if (effect.is(setLayout)) {
+          layout = effect.value;
+          changed = true;
+        }
+      }
+      if (changed) return { layout, open, decorations: hidden(tr.state, layout, open) };
+      // Otherwise the prefix is unchanged, so its decorations keep their places.
       return value;
     },
     provide: (field) => [
@@ -245,13 +269,15 @@ function prefixExtension(layout: PrefixLayout, t: Translator): Extension {
       EditorView.atomicRanges.of((view) => view.state.field(field).decorations),
     ],
   });
-  const prefixLines = layout.usesLines + layout.setupLines + layout.preludeLines;
+  const layoutOf = (state: EditorState) => state.field(folds).layout;
   return [
     folds,
     // The prefix is not the reader's. A change within it is dropped; one that
     // reaches from it into the code (select all, then type) is cut to start
     // where the code starts, keeping what it inserts, the cursor after it.
     EditorState.transactionFilter.of((tr) => {
+      if (tr.annotation(prefixChange)) return tr;
+      const layout = layoutOf(tr.startState);
       let touches = false;
       tr.changes.iterChangedRanges((fromA) => {
         if (fromA < layout.end) touches = true;
@@ -272,7 +298,13 @@ function prefixExtension(layout: PrefixLayout, t: Translator): Extension {
         scrollIntoView: tr.scrollIntoView,
       };
     }),
-    lineNumbers({ formatNumber: (n) => (n > prefixLines ? String(n - prefixLines) : "") }),
+    lineNumbers({
+      formatNumber: (n, state) => {
+        const { layout } = state.field(folds);
+        const lines = layout.usesLines + layout.setupLines + layout.preludeLines;
+        return n > lines ? String(n - lines) : "";
+      },
+    }),
     // Select all selects the reader's code: a selection over the hidden lines
     // would let the browser's own editing reach them.
     keymap.of([
@@ -280,7 +312,7 @@ function prefixExtension(layout: PrefixLayout, t: Translator): Extension {
         key: "Mod-a",
         run: (view) => {
           view.dispatch({
-            selection: EditorSelection.single(layout.end, view.state.doc.length),
+            selection: EditorSelection.single(layoutOf(view.state).end, view.state.doc.length),
             userEvent: "select",
           });
           return true;
@@ -571,6 +603,11 @@ export interface Editor {
   /** Lines of the document before the code (D49); 0 without a prefix. */
   readonly prefixLines: number;
   /**
+   * Replaces the prefix in place (D92): one transaction outside the undo history, so the
+   * reader's history, selection, scroll and the fold stay. The code must be the same.
+   */
+  setPrefix(prefix: Prefix): void;
+  /**
    * Marks ranges an output links to (none clears them); with `scroll`,
    * scrolls the first into view.
    */
@@ -708,8 +745,9 @@ export function createEditor(options: EditorOptions): Editor {
   const disabled = new Set<EditorFeature>(options.disable ?? []);
   const keys = new Compartment();
   const diagnosticListeners = new Set<(diagnostics: Diagnostic[]) => void>();
-  const layout = prefixLayout(options.prefix);
-  const start = layout.end;
+  let layout = prefixLayout(options.prefix);
+  let start = layout.end;
+  let session: LspSession | undefined;
   const code = (doc: Text) => doc.sliceString(start);
   const view = new EditorView({
     parent,
@@ -717,7 +755,7 @@ export function createEditor(options: EditorOptions): Editor {
     state: EditorState.create({
       doc: layout.text + options.doc,
       extensions: [
-        start > 0 ? prefixExtension(layout, t) : lineNumbers(),
+        prefixExtension(layout, t),
         highlightActiveLineGutter(),
         highlightActiveLine(),
         drawSelection(),
@@ -886,10 +924,38 @@ export function createEditor(options: EditorOptions): Editor {
       view.dispatch({
         effects: lsp.reconfigure(extension ? [extension, serverFeatures(disabled)] : []),
       }),
-    setSession: (session) =>
+    setSession: (next) => {
+      session = next ?? undefined;
       view.dispatch({
         effects: lsp.reconfigure(session ? sessionExtensions(session, start, disabled) : []),
-      }),
+      });
+    },
+    setPrefix: (prefix) => {
+      const next = prefixLayout(prefix);
+      if (next.text === layout.text) return;
+      const old = layout;
+      layout = next;
+      start = next.end;
+      const change =
+        next.text.slice(next.usesEnd) === old.text.slice(old.usesEnd)
+          ? { from: 0, to: old.usesEnd, insert: next.text.slice(0, next.usesEnd) }
+          : { from: 0, to: old.end, insert: next.text };
+      const doc = view.state.doc;
+      view.dispatch({
+        changes: change,
+        // Text inserted where the cursor stands goes before it, so that it stays in the code.
+        selection: view.state.selection.map(ChangeSet.of(change, doc.length), 1),
+        effects: [
+          setLayout.of(next),
+          ...(session ? [lsp.reconfigure(sessionExtensions(session, start, disabled))] : []),
+        ],
+        annotations: [
+          prefixChange.of(true),
+          Transaction.remote.of(true),
+          Transaction.addToHistory.of(false),
+        ],
+      });
+    },
     setKeymap,
     applyRemote: (changes) => {
       checkChanges(changes, view.state.doc.length - start);
@@ -930,7 +996,9 @@ export function createEditor(options: EditorOptions): Editor {
           })),
         });
     },
-    prefixLines: layout.usesLines + layout.setupLines + layout.preludeLines,
+    get prefixLines() {
+      return layout.usesLines + layout.setupLines + layout.preludeLines;
+    },
     link: (ranges, scroll = false) => setMarks(linked.set, ranges, scroll),
     mark: (ranges, scroll = false) => setMarks(marked.set, ranges, scroll),
     text: () => code(view.state.doc),
