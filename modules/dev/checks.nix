@@ -13,7 +13,7 @@
 #   license-headers   the SPDX header of the permissive set (MIT OR Apache-2.0)
 #               and of the 0BSD set on every source file of each
 #   language-inputs   a package from `lib.mkLanguage' (the echo fixture, the two
-#               templates) and `packages.npm-workers' depend on no framework file
+#               templates) and the scoped npm packages depend on no framework file
 #               but the protocol layer, the worker library and the builder
 #               (D77): evaluation and a read of derivation files, no build
 #   remote-license   the AGPL's SPDX header on every file of packages/remote,
@@ -141,7 +141,8 @@ in
           config.packages.echo
           config.packages.lambda-template
           config.packages.lambda-template-rust
-          config.packages.npm-workers
+          config.packages.npm-protocol
+          config.packages.npm-worker
         ];
 
         # REUSE 3.3 compliance of the tracked files (docs/plan.md D73).

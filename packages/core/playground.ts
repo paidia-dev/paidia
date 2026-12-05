@@ -305,8 +305,6 @@ export interface PlaygroundOptions {
   storage?: StorageOption;
   /** Default `<pathname><search>#<share or id>`, which only the element knows: required with `storage`. */
   storageKey?: string;
-  /** Keys that held the entry before: one is moved to `storageKey` once. */
-  legacyStorageKeys?: readonly string[];
   /** What starts the engine besides Run (D61). */
   start?: "run" | "edit" | "focus";
   readOnly?: boolean;
@@ -1095,18 +1093,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     // A share link is foreign; a stored program is the reader's own unless the backend says it is not (D105).
     let from: Provenance = "foreign";
     if (text === undefined && this.#storage && options.storageKey) {
-      const program = await this.#storage.load(options.storageKey).catch(() => undefined);
-      let found = program;
-      if (!found)
-        for (const old of options.legacyStorageKeys ?? []) {
-          const legacy = await this.#storage.load(old).catch(() => undefined);
-          if (!legacy) continue;
-          // Moved once: the entry is under the new key from now on.
-          await this.#storage.save(options.storageKey, legacy).catch(() => {});
-          await this.#storage.delete(old).catch(() => {});
-          found = legacy;
-          break;
-        }
+      const found = await this.#storage.load(options.storageKey).catch(() => undefined);
       text = found && names.has(found.language) ? found.files[0]?.text : undefined;
       from = found?.provenance === "foreign" ? "foreign" : "reader";
     }

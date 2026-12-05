@@ -140,7 +140,6 @@ markdown/rehype.js
 markdown/remark.js
 markdown/vite.js
 package.json
-protocol/index.js
 serve/index.js
 solid/Playground.jsx
 solid/PlaygroundItems.jsx
@@ -179,4 +178,3 @@ themes/solarized.css
 themes/theme.js
 themes/tokyo-night.css
 themes/values.js
-worker/index.js

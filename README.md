@@ -85,9 +85,8 @@ formatter, the Rust toolchain for the template) belong to a partition with a loc
 For a site's own npm build (an Astro site, say), `lib.npmOverrides pkgs` and
 `lib.mkNodeModules pkgs { npmRoot = ./.; }` give `node_modules` that install this flake's npm
 package (`packages.npm`) from the store, as `file:.paidia` in the site's lock
-(docs/guide.md §6). `lib.npmWorkersOverrides pkgs` does the same with `packages.npm-workers`, the
-package with `/protocol` and `/worker` only, for the builds that make a language's workers;
-`lib.npmWorkerOverrides pkgs` installs `@paidia/protocol` and `/worker` alone (D82).
+(docs/guide.md §6). `lib.npmWorkerOverrides pkgs` installs `@paidia/protocol` and `/worker`
+alone, for the builds that make a language's workers (D82).
 
 On a page:
 
@@ -276,8 +275,7 @@ follow what is linked through `playground-link` (D52).
 three companions as `npm pack` tarballs (D82): `@paidia/protocol` (the package
 protocol's types and validators) and `@paidia/worker` (`serve()`), both MIT OR
 Apache-2.0 and what a language's own build imports, and `@paidia/remote` (AGPL, for
-operators). `paidia` depends on the first two; its `/protocol` and `/worker` re-export
-them for the release-candidate series, so import the scoped names. `packages.cdn` is the
+operators). `paidia` depends on the first two, which are the names to import. `packages.cdn` is the
 elements' files alone (`cdn/element/*`, which the package's exports point into), to self-host.
 Its exports: `paidia` (the framework-free model, an alias of `/core`); `paidia/solid`
 (`<Playground>`, a headless `createPlayground()`) and `/solid/playground.css`; `paidia/themes/<name>.css` (theme presets);
@@ -288,7 +286,7 @@ Its exports: `paidia` (the framework-free model, an alias of `/core`); `paidia/s
 `/protocol`; `paidia/i18n` (`registerLocale`, `createTranslator`) and
 `paidia/locales/<language>` (a message catalogue to register); `paidia/headers`; `paidia/serve` (`serveDirectory`, a built
 directory with its headers); `paidia/build` (`assembleSite`, `verifySite`),
-`/precompute` and `/exercises`; `paidia/worker` (`serve()`, for a language's worker);
+`/precompute` and `/exercises`; `@paidia/worker` (`serve()`, for a language's worker);
 `paidia/testing` (a server and a handle for browser tests, docs/guide.md);
 `paidia/conformance` (the engine, client and router a language's own checks drive);
 `paidia/react`, `/react/server` and `/preact` (wrappers), `/types/solid`, `/types/vue` and
@@ -426,8 +424,8 @@ nixpkgs or flake-parts is not the root's revision.
 A language package depends on this repository's protocol layer (`packages/protocol`,
 `packages/worker`) and the builder, and on nothing else: a change to the element, the Solid
 components or the stylesheet leaves its derivation, and its entry in a binary cache, as it was.
-A language's workers are built in a `node_modules` that holds only `paidia/protocol`
-and `/worker` (`packages.npm-workers`, `lib.npmWorkersOverrides`); `lib.checkLanguageInputs`
+A language's workers are built in a `node_modules` that holds only `@paidia/protocol`
+and `@paidia/worker` (`lib.npmWorkerOverrides`); `lib.checkLanguageInputs`
 fails a build that reaches further, and `checks.language-inputs` runs it on the templates
 (docs/plan.md D77).
 

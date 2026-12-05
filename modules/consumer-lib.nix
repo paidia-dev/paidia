@@ -16,20 +16,14 @@
 #       copy (`npm_config_install_links'), which a store link would break:
 #       its imports would find no node_modules. A site's lock names the
 #       package `file:.paidia' (docs/guide.md).
-#   lib.npmWorkersOverrides pkgs
-#       The same with `packages.npm-workers' (D77): the package name
-#       `paidia' with only `/protocol' and `/worker'. For the
-#       node_modules a language's workers are built with, so that a change to
-#       the element, the Solid components or the stylesheet leaves the language
-#       package as it was (and its place in a binary cache). Anything else
-#       that imports the framework (the conformance kit, a site) uses
-#       `npmOverrides'.
 #   lib.npmWorkerOverrides pkgs
 #       The scoped packages alone (D82): `@paidia/protocol' and
 #       `/worker' from `packages.npm-protocol' and `npm-worker', the node_modules
-#       a language's workers are built with once they import those names
-#       (`npmWorkersOverrides' stays until then). `npmOverrides' installs them
-#       too, for the full package's own imports.
+#       a language's workers are built with, so that a change to the element,
+#       the Solid components or the stylesheet leaves the language package as it
+#       was (and its place in a binary cache). Anything else that imports the
+#       framework (the conformance kit, a site) uses `npmOverrides', which
+#       installs them too, for the full package's own imports.
 #   lib.mkNodeModules pkgs { npmRoot; }
 #       node_modules for a site, built with those: `npmRoot' holds the
 #       site's package.json and package-lock.json.
@@ -47,22 +41,20 @@ let
     "node_modules/@paidia/worker" = config.packages.npm-worker;
   };
 
-  overridesWith =
-    attr: pkgs:
+  npmOverrides =
+    pkgs:
     withSystem pkgs.stdenv.hostPlatform.system (
       { config, ... }:
       {
         packageSourceOverrides = {
-          "node_modules/paidia" = config.packages.${attr};
+          "node_modules/paidia" = config.packages.npm;
         }
         # The scoped packages the full one imports by name (D82), taken from the
         # store like it; an entry the site's lock lacks is ignored.
-        // lib.optionalAttrs (attr == "npm") (scopedOverrides config);
+        // scopedOverrides config;
         env.npm_config_install_links = "true";
       }
     );
-  npmOverrides = overridesWith "npm";
-  npmWorkersOverrides = overridesWith "npm-workers";
   # The scoped protocol and worker packages alone (D82).
   npmWorkerOverrides =
     pkgs:
@@ -144,7 +136,6 @@ in
   config.flake.lib = {
     inherit
       npmOverrides
-      npmWorkersOverrides
       npmWorkerOverrides
       mkNodeModules
       mkLanguageModule

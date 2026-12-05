@@ -4138,6 +4138,18 @@ relies on browsers' module-map behaviour: `checks.embed` tamper tests on each br
 Facts about versions of other projects (React, Next, Angular, Firefox and Safari JSPI) are
 re-checked by each package that depends on them, with the date.
 
+**Amended 2026-12-05 (the author: breaking changes are allowed, no shims).** Every
+compatibility path this decision and D69, D77 and D82 kept is gone: the `./protocol` and
+`./worker` exports of `paidia` (import `@paidia/protocol` and `@paidia/worker`), `packages.npm-workers`
+with `packages/build/npm-workers.ts` and `lib.npmWorkersOverrides` (`checks.language-inputs` now
+builds the scoped packages), the `outputs` attribute, `storage="browser"`, the `seed(output,
+items)` and `run(output, args)` forms with their console warnings, `legacyStorageKeys`
+(a storage key from before `<pathname><search>` is not moved), the old `mkPlaygrounds { pkgs; … }`
+form and `paidia.custom`. Kept because the languages repository still uses them:
+`paidia/core` (the alias `.` has), the engine arguments `modules` and `packages` of
+`paidia.languages.<id>`, and the `{ output: items }` record of `<template data-outputs>`, which
+`precompute` writes. `docs/migrating.md` has the rows.
+
 ### D79. The model's state is a snapshot, a run is a handle (2026-12-05)
 
 The headless model (`packages/core`) gains the reactive contract that every framework binding

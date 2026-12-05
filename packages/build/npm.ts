@@ -11,8 +11,7 @@
  * site's Solid plugin to compile (the `solid` export condition). Packages a
  * page must hold once (Solid and its web renderer, CodeMirror, Lezer) are
  * peer dependencies; the rest are dependencies, with `@paidia/protocol`
- * and `/worker`, which the package imports by name; its own `protocol/` and
- * `worker/` are shims that re-export them, for a release-candidate series.
+ * and `/worker`, which the package imports by name.
  * Versions are this repository's, as ranges.
  */
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -38,7 +37,7 @@ const repo = await readRepo();
 
 // The framework (GPL) and the protocol layer's code that the element's chunks
 // bundle (MIT OR Apache-2.0, docs/plan.md D73); `packages/remote` (AGPL) is
-// not in it. `protocol/` and `worker/` are shims over the scoped packages.
+// not in it.
 const license = licenses.main.expression;
 
 const shared = (name: string) =>
@@ -68,8 +67,6 @@ const exports = {
   "./core": "./core/index.js",
   "./i18n": "./core/i18n.js",
   "./locales/*": { types: "./locales/*.d.ts", default: "./locales/*.js" },
-  "./protocol": { types: "./protocol/index.d.ts", default: "./protocol/index.js" },
-  "./worker": { types: "./worker/index.d.ts", default: "./worker/index.js" },
   "./element": element("index", "index"),
   "./element/define": element("define", "define"),
   "./highlight": element("highlight", "highlight"),
@@ -158,14 +155,6 @@ await rewriteTree(dir, (path) => path === join(dir, "cdn"));
 // `paidia/element/define`: only their declarations belong in `element/` (the built
 // copy is `cdn/element/`, D82).
 for await (const file of walk(join(dir, "element"))) if (/\.jsx?$/.test(file)) await rm(file);
-// The shims hold no framework code: the licence of what they re-export.
-const header = `// ${["SPDX", "License", "Identifier"].join("-")}: MIT OR Apache-2.0\n`;
-for (const part of ["protocol", "worker"]) {
-  await mkdir(join(dir, part), { recursive: true });
-  const reexport = `export * from "@paidia/${part}";\n`;
-  await writeFile(join(dir, part, "index.js"), header + reexport);
-  await writeFile(join(dir, part, "index.d.ts"), reexport);
-}
 
 await writeFile(join(dir, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 await copyFile(
@@ -224,8 +213,6 @@ await copyFile(join(root, "LICENSE"), join(dir, "LICENSE"));
 await writeLicences(dir, "main", [
   {
     path: [
-      "protocol/**",
-      "worker/**",
       "adapters/**",
       "element/generated/**",
       "cdn/element/loader.js",
@@ -252,9 +239,8 @@ computed at build time), \`/exercises\`, \`/conformance\` (what a language's own
 drive its workers under Node.js), \`/testing\`, \`/react\`, \`/react/server\` and \`/preact\` (wrappers; the
 framework is an optional peer), \`/types/solid\`, \`/types/vue\` and \`/types/svelte\` (types of the bare
 elements), and \`/custom-elements.json\`, \`/html-custom-data.json\` and \`/web-types.json\` (editor data).
-\`paidia/protocol\` and \`paidia/worker\` re-export
-\`@paidia/protocol\` and \`@paidia/worker\` for a release-candidate series:
-import the scoped packages. The elements' built files are one copy, in \`cdn/element/\`
+The protocol layer and the worker library are the packages \`@paidia/protocol\` and
+\`@paidia/worker\`. The elements' built files are one copy, in \`cdn/element/\`
 (the exports point into it; a CDN serves it from there), with \`chunks.json\`, the hash of each
 file; \`cdn/embed.js\` and \`cdn/frames/\` (the frame documents) sit beside it. The \`paidia\` command
 (\`check\`, \`exercises\`, \`precompute\`, \`compose\`, \`headers\`, \`frames\`, \`verify\`, \`serve\`, \`theme\`) is its bin.
@@ -263,8 +249,7 @@ Built from https://github.com/paidia-dev/paidia, whose README says how to use it
 
 ## Licence
 
-GPL-3.0-or-later, except the shims \`protocol/\` and \`worker/\` and the protocol layer's code the
-elements bundle, which are MIT OR Apache-2.0 (\`@paidia/protocol\` and \`/worker\` are
+GPL-3.0-or-later, except the protocol layer's code the elements bundle, which are MIT OR Apache-2.0 (\`@paidia/protocol\` and \`/worker\` are
 that alone, so a worker or a server may link them whatever its own licence). Each file's SPDX
 header or \`REUSE.toml\` says which; the texts are in \`LICENSES/\`.
 `,

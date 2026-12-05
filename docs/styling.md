@@ -408,7 +408,7 @@ the hash and registers it; the file is read as data, never run. `paidia verify` 
 every listed catalogue.
 
 **Format.** A catalogue is a flat record from a key to a text (`Messages`, in
-`paidia/protocol`). A text has `{name}` placeholders and no markup. A plural is a
+`@paidia/protocol`). A text has `{name}` placeholders and no markup. A plural is a
 family of keys with a suffix from `Intl.PluralRules`: `key_one` and `key_other`, and `key_zero`,
 `key_two`, `key_few`, `key_many` where the language needs them; `{count}` is the number. Keys
 that start with `$` or `@` are metadata: `$lang` (the tag), `@name` (the language's name in
@@ -436,7 +436,7 @@ who reads it), the longest a text may be, the `{names}` it must keep and the sam
 `locales/en.po` is the same as monolingual gettext (`#.` notes, `#,` flags, plural families as
 `msgid_plural`), for a tool that prefers it. Weblate reads these (JSON as `i18next v4`, or PO);
 it commits back as pull requests. A locale ships when a reader whose language it is has approved
-it. A translation is contributed under MIT OR Apache-2.0, the licence of `locales/`. Check one with `checkCatalogue()` and `catalogueWarnings()` from `paidia/protocol`: the first
+it. A translation is contributed under MIT OR Apache-2.0, the licence of `locales/`. Check one with `checkCatalogue()` and `catalogueWarnings()` from `@paidia/protocol`: the first
 names an unknown key, placeholders that differ from English's, markup, a text over its limit, and a
 plural family without every category its language uses (`new Intl.PluralRules(tag).resolvedOptions().pluralCategories`;
 Arabic has six); a missing key and a text equal to English's are warnings, never a reason to refuse a

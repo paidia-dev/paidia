@@ -651,16 +651,6 @@ describe("the model: storage", () => {
     expect(pg.code).toBe("host's");
   });
 
-  it("moves an entry from its old key once", async () => {
-    const { storage, map } = memory({ old: "legacy" });
-    const { pg } = rig({ storage, storageKey: "new", legacyStorageKeys: ["old"] });
-    await pg.ready;
-    await settle();
-    expect(pg.code).toBe("legacy");
-    expect(map.has("old")).toBe(false);
-    expect(map.get("new")?.files[0]?.text).toBe("legacy");
-  });
-
   it("flush() writes a pending save at once, and clearStored() forgets it", async () => {
     const { storage, map, saves } = memory();
     const { pg } = rig({ storage, storageKey: "k" });

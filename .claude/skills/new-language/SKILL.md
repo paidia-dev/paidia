@@ -35,10 +35,10 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
    - `templates/typescript/` for a server in TypeScript. Replace `src/lambda.ts` with calls
      into your compiler; keep `src/server.ts`'s shape:
      `serve({ outputs, diagnose, hover, completion, produce })`. Outside this repository,
-     import `paidia/worker` and `paidia/protocol` from the npm package in place of
+     import `@paidia/worker` and `@paidia/protocol` from their npm packages in place of
      the template's paths (`docs/guide.md` §2).
-   - The templates are 0BSD: set the copy's `license` to its own. `paidia/worker` and
-     `paidia/protocol` are MIT OR Apache-2.0.
+   - The templates are 0BSD: set the copy's `license` to its own. `@paidia/worker` and
+     `@paidia/protocol` are MIT OR Apache-2.0.
    - `templates/rust/` for a server in Rust, and the pattern for any language that compiles
      to WebAssembly. Replace `src/lambda.rs`; keep `src/server.rs` (JSON-RPC by hand) and
      `glue.js`. Copy `modules/templates/lambda-template-rust.nix` for the build.

@@ -378,35 +378,3 @@ test("runs under a nested base, from a precompressed directory", async ({ page }
   const response = await page.request.get(`${FULL}/chat/paidia/index.json.br`);
   expect(response.ok()).toBe(true);
 });
-
-test("the old names work for one release and warn once (docs/migrating.md)", async ({ page }) => {
-  const warnings: string[] = [];
-  page.on("console", (m) => {
-    if (m.type() === "warning") warnings.push(m.text());
-  });
-  await page.goto(`${FULL}/host.html`);
-  await page.evaluate(() => {
-    for (const id of ["a", "b"]) {
-      const el = document.createElement("paidia-playground");
-      el.id = id;
-      el.setAttribute("language", "echo");
-      el.setAttribute("base", "/");
-      el.setAttribute("outputs", "none");
-      el.setAttribute("storage", "browser");
-      el.textContent = 'echo "old"';
-      document.querySelector("main")?.append(el);
-    }
-  });
-  const a = page.locator("#a");
-  await expect(a.locator(".pg-run")).toBeVisible();
-  // `outputs="none"` is `tabs="none"`: no tabs.
-  await expect(a.locator(".pg-tab")).toHaveCount(0);
-  await a.evaluate(async (el) => {
-    await (el as unknown as { run(o: string, a: unknown): Promise<unknown> }).run("run", {
-      who: "old",
-    });
-  });
-  expect(warnings.filter((w) => /outputs/.test(w))).toHaveLength(1);
-  expect(warnings.filter((w) => /storage/.test(w))).toHaveLength(1);
-  expect(warnings.filter((w) => /run\(output, args\)/.test(w))).toHaveLength(1);
-});

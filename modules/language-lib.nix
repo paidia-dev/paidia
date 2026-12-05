@@ -260,16 +260,14 @@ let
     );
 
   # What a language package may depend on (D77): the protocol layer and the
-  # worker library (the workers' node_modules: the scoped packages, or the old
-  # `packages.npm-workers'), the builder `mkLanguage' runs, and the scripts that
-  # pack those packages.
+  # worker library (the workers' node_modules: the scoped packages), the builder
+  # `mkLanguage' runs, and the scripts that pack those packages.
   languageInputs = [
     "packages/protocol/"
     "packages/worker/"
     "packages/build/assemble.ts"
     "packages/build/npm-common.ts"
     "packages/build/npm-scoped.ts"
-    "packages/build/npm-workers.ts"
   ];
 
   checkLanguageInputs =

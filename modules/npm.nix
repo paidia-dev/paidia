@@ -11,24 +11,14 @@
 #                           into `cdn/element/' (the one physical copy; the
 #                           exports point into it) with their types from
 #                           tsconfig.npm-element.json in `element/', package.json
-#                           from packages/build/npm.ts. Its `protocol/' and
-#                           `worker/' re-export the two scoped packages below
+#                           from packages/build/npm.ts. It depends on the two
+#                           scoped packages below
 #   packages.npm-protocol   `@paidia/protocol' (MIT OR Apache-2.0)
 #   packages.npm-worker     `@paidia/worker' (MIT OR Apache-2.0)
 #   packages.npm-remote     `@paidia/remote' (AGPL-3.0-or-later), for
 #                           operators; nothing a site installs depends on it
 #   packages.cdn            `cdn/' of packages.npm alone, to self-host
 #   packages.npm-tarballs   every package as an `npm pack' tarball, with SHA512SUMS
-#   packages.npm-workers    the old shape of the workers' part (D77): the
-#                           package name `paidia' with only
-#                           `protocol/' and `worker/', which node_modules of a
-#                           language project installs (`lib.npmWorkersOverrides'),
-#                           so that a change to the element, the Solid
-#                           components or the stylesheet leaves every language
-#                           package as it was. Kept until the languages import
-#                           the scoped packages; its sources are those two
-#                           directories and nothing else (checks.language-inputs
-#                           holds the line)
 #   checks.npm              publint on each package and are-the-types-wrong on
 #                           each tarball (the esm-only profile: the packages
 #                           are ESM alone), two `npm pack' runs with equal
@@ -105,17 +95,6 @@
         ];
       };
 
-      # The workers' part in its old shape (D77).
-      workersSources = lib.fileset.unions [
-        config.fileSets.npm
-        layer
-        ../packages/build/npm-workers.ts
-        ../tsconfig.npm.json
-        ../tsconfig.npm-workers.json
-        ../LICENSES/MIT.txt
-        ../LICENSES/Apache-2.0.txt
-      ];
-
       build = ''
         tsc -p tsconfig.npm.json --outDir dist
         node packages/element/build.ts dist/cdn/element
@@ -178,16 +157,6 @@
               ${packEach}
               (cd $out && sha512sum *.tgz > SHA512SUMS)
             '';
-
-        npm-workers = config.npmTask {
-          name = "npm-workers";
-          sources = workersSources;
-          script = ''
-            tsc -p tsconfig.npm-workers.json --outDir dist
-            node packages/build/npm-workers.ts dist
-          '';
-          installPhase = "cp -r dist $out";
-        };
       };
 
       checks.npm = config.npmTask {

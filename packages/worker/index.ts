@@ -5,7 +5,7 @@
  * handlers and nothing else (docs/protocol.md §3.1, §4, §5). A worker in
  * another language does the same by hand; the templates show how.
  *
- *   import { serve } from "paidia/worker"; // packages/worker in this repository
+ *   import { serve } from "@paidia/worker"; // packages/worker in this repository
  *   serve({
  *     name: "toy", outputs: [...],
  *     diagnose: (doc) => [...],

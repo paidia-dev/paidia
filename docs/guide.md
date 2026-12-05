@@ -12,8 +12,8 @@ Two complete examples, the same λ-calculus with five outputs. Copy one to start
 | `templates/rust/` | about 900 lines of Rust and 20 of JavaScript, JSON-RPC by hand, with `cargo test` | `modules/templates/lambda-template-rust.nix` |
 
 The templates are 0BSD: a copy owes nothing, not even a notice. Set the copy's `license` (in
-`source.json`) to its own. A copy that imports `paidia/worker` or
-`paidia/protocol` (MIT OR Apache-2.0) takes that licence for that dependency.
+`source.json`) to its own. A copy that imports `@paidia/worker` or
+`@paidia/protocol` (MIT OR Apache-2.0) takes that licence for that dependency.
 
 The ready-made languages, in `paidia-dev/languages`, are larger examples; its `docs/guide.md`
 lists them by route.
@@ -80,8 +80,8 @@ by a grammar), `tree`, `graph`, `table`, `diagnostics`, `verdicts`, `image/svg+x
 host draws them in the page's style. Prefer them to a renderer of your own.
 
 **In TypeScript**, `serve()` does all of this: you write the handlers
-(`templates/typescript/src/server.ts`). Import it from `paidia/worker`, and the protocol's
-types from `paidia/protocol`: the npm package, installed as the README's "In an npm
+(`templates/typescript/src/server.ts`). Import it from `@paidia/worker`, and the protocol's
+types from `@paidia/protocol`: npm packages, installed as the README's "In an npm
 build" says. In this repository they are `packages/worker` and `packages/protocol`, which the
 templates import by path.
 
@@ -234,8 +234,7 @@ On a page:
 
 `paidia.languages.<name>` is one language of the directory: `package` (a package from
 `lib.mkLanguage` or another flake) or `engine` (a built-in engine, by default the name itself,
-with its arguments); `enable` is on when either is set. `paidia.custom.<name>` is the
-old form of `package`, kept for one release. `packages.playgrounds` is the directory and
+with its arguments); `enable` is on when either is set. `packages.playgrounds` is the directory and
 `checks.playgrounds` checks it: it builds, its index lists a valid manifest for each
 package, every blob is there, and no id or alias names two. The directory holds each file as
 `blobs/<sha256>.<ext>` and no base; `paidia.site` (a built site) adds
@@ -318,10 +317,10 @@ where `npmRoot` holds the site's `package.json` and `package-lock.json`. `lib.np
 pkgs` is `{ packageSourceOverrides; env; }` for nixpkgs' `importNpmLock`, if the site builds
 `node_modules` itself: it replaces the lock's `node_modules/paidia` by `packages.npm`,
 installed as a copy (`npm_config_install_links`; a link into the store would find no
-`node_modules` for the package's own imports). `lib.npmOverrides` also replaces the lock's `node_modules/@paidia/protocol` and `/worker` (the packages `paidia` depends on, D82; `lib.npmWorkerOverrides pkgs` installs those two alone). `lib.npmWorkersOverrides pkgs` is the same with `packages.npm-workers`, the package holding only
-`paidia/protocol` and `/worker`: build the `node_modules` that bundles a language's
-workers with it and a framework change to the UI leaves the language's derivation, and its
-binary-cache entry, as it was (docs/plan.md D77; the lock still names the whole package).
+`node_modules` for the package's own imports). `lib.npmOverrides` also replaces the lock's `node_modules/@paidia/protocol` and `/worker` (the packages `paidia` depends on, D82).
+`lib.npmWorkerOverrides pkgs` installs those two alone: build the `node_modules` that bundles a
+language's workers with it and a framework change to the UI leaves the language's derivation,
+and its binary-cache entry, as it was (docs/plan.md D77, D82).
 `lib.checkLanguageInputs pkgs [ package… ]` is the check that a package reaches no other framework
 file. To refresh the lock, link `nix build
 .#npm` to `.paidia` and run `npm install` (the lock only). The link is a build input,

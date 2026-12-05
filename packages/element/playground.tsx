@@ -29,7 +29,6 @@ import {
   templateText,
 } from "./early.ts";
 import type { Factory, Implementation } from "./shell.ts";
-import { warnOnce } from "./shell.ts";
 
 /** How long a disconnected element keeps its model, for a move in the DOM done by removing and inserting. */
 const GRACE_MS = 30_000;
@@ -41,7 +40,6 @@ const FEATURES: readonly EditorFeature[] = [
   "completion",
   "hover",
 ];
-const RUN_KEYS = ["args", "range", "timeout", "signal", "by"];
 
 function tabsOf(value: string | null): "all" | "none" | string[] {
   const list = words(value);
@@ -106,10 +104,6 @@ class PaidiaPlaygroundImpl implements Implementation {
 
   #storageKinds(): "none" | "local" | "session" | "indexeddb" {
     const kind = this.#attr("storage");
-    if (kind === "browser") {
-      warnOnce("storage-browser", 'storage="browser" is now storage="indexeddb".');
-      return "indexeddb";
-    }
     return kind === "local" || kind === "session" || kind === "indexeddb" ? kind : "none";
   }
 
@@ -127,7 +121,6 @@ class PaidiaPlaygroundImpl implements Implementation {
     const kind = this.#storageKinds();
     const storage: StorageOption | undefined = this.#storage ?? (kind === "none" ? undefined : kind);
     const key = this.#key();
-    const old = host.id ? `${location.pathname}#${host.id}` : undefined;
     const disable = words(this.#attr("disable")).filter((w): w is EditorFeature =>
       (FEATURES as readonly string[]).includes(w),
     );
@@ -150,7 +143,6 @@ class PaidiaPlaygroundImpl implements Implementation {
       ...(share ? { share } : {}),
       ...(storage ? { storage } : {}),
       ...(key && storage ? { storageKey: key } : {}),
-      ...(old && old !== key && storage ? { legacyStorageKeys: [old] } : {}),
       ...(start === "edit" || start === "focus" || start === "run" ? { start } : {}),
       ...(host.hasAttribute("readonly") ? { readOnly: true } : {}),
       ...(this.#attr("keymap") === "vim" ? { keymap: "vim" as Keymap } : {}),
@@ -235,19 +227,6 @@ class PaidiaPlaygroundImpl implements Implementation {
     if (state.variant?.fallback) wanted.push("fallback");
     if (model.code !== (this.#code ?? codeOf(this.#host))) wanted.push("edited");
     setStates(this.#states, wanted);
-  }
-
-  /** `seed(snapshots)`; the old `seed(output, items)` is taken, once with a warning. */
-  #snapshotsOf(args: readonly unknown[]): never {
-    if (typeof args[0] !== "string") return args[0] as never;
-    warnOnce("seed", "`seed(output, items)` is now `seed(snapshot)`.");
-    return {
-      snapshot: 1,
-      output: args[0],
-      language: languageOf(this.#host) ?? "",
-      items: Array.isArray(args[1]) ? args[1] : [],
-      status: "ok",
-    } as never;
   }
 
   #whenModel(): Promise<Model> {
@@ -362,10 +341,6 @@ class PaidiaPlaygroundImpl implements Implementation {
         return;
       case "tabs":
         this.#tabs[1](tabsOf(value));
-        return;
-      case "outputs":
-        warnOnce("outputs", "the `outputs` attribute is now `tabs`.");
-        if (!this.#host.hasAttribute("tabs")) this.#tabs[1](tabsOf(value));
         return;
       case "toolbar": {
         const list = words(value).filter((w): w is ToolbarItem =>
@@ -508,19 +483,8 @@ class PaidiaPlaygroundImpl implements Implementation {
     };
     switch (name) {
       case "run": {
-        // `run(output, args)` was the old signature: a second argument that is no options object is `args`.
-        const [outputs, second] = args;
-        const options =
-          second !== null &&
-          typeof second === "object" &&
-          Object.keys(second).every((k) => RUN_KEYS.includes(k))
-            ? second
-            : second === undefined
-              ? {}
-              : { args: second };
-        if (options && "args" in options && second !== options)
-          warnOnce("run-args", "`run(output, args)` is now `run(output, { args })`.");
-        return this.#whenModel().then((m) => m.run(outputs as never, options as never));
+        const [output, options] = args;
+        return this.#whenModel().then((m) => m.run(output as never, (options ?? {}) as never));
       }
       case "act":
       case "activate":
@@ -546,7 +510,7 @@ class PaidiaPlaygroundImpl implements Implementation {
         this.#later((m) => m.focus(a[0] as never));
         return undefined;
       case "seed":
-        this.#later((m) => m.seed(this.#snapshotsOf(a)));
+        this.#later((m) => m.seed(a[0] as never));
         return undefined;
       case "output":
         return model ? model.output(String(a[0])) : idleSnapshot(String(a[0]));

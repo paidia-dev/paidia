@@ -29,7 +29,6 @@ export const paidiaPlayground: ShellSpec = {
     "storage-key",
     "run-timeout",
     "precompute",
-    "outputs",
     "attach",
     "unstyled",
   ],

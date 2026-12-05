@@ -52,7 +52,6 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `storage-key` : `string` | The key edits are kept under; by default the page and the share name. |
 | `run-timeout` : `number` | Milliseconds before a run is stopped. |
 | `precompute` : `boolean` | Outputs computed at build time are in a `<template data-outputs>`. |
-| `outputs` : `string` | Deprecated: use `tabs`. |
 | `attach` : `boolean` | The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. |
 | `unstyled` : `boolean` | Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). |
 

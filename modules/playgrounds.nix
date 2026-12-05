@@ -13,8 +13,7 @@
 #       renders them. `precompress' adds a brotli `<file>.br' beside each file
 #       a host would compress, and headers that serve them from nginx and
 #       Caddy. The directory references no store path (D74), so copying or
-#       substituting it moves nothing else. The form `mkPlaygrounds { pkgs; … }'
-#       still works, with a warning, for one release.
+#       substituting it moves nothing else.
 #   lib.checkPlaygrounds pkgs directory
 #       A derivation that fails unless the directory's index is version 2,
 #       lists a manifest for each package and a blob for each file, and no id
@@ -41,7 +40,6 @@
 #       attribute sets join by name), `packages' and `extensions' (lists; a
 #       function of `pkgs.haskellPackages' becomes its list). So a project's
 #       module can add its libraries beside a site's own.
-#         paidia.custom.<id> = <a package>;   (the old form of `package')
 #         paidia.base = null;      (or where the site serves them: also renders headers/)
 #         paidia.precompress = false;
 #         paidia.site = <a built site>;   (optional)
@@ -98,15 +96,7 @@ let
         ''
     );
 
-  # `mkPlaygrounds pkgs { … }'; the old `mkPlaygrounds { pkgs; … }' still builds.
-  mkPlaygrounds =
-    first:
-    if first ? stdenv then
-      build first
-    else
-      lib.warn "lib.mkPlaygrounds { pkgs; … } is the old form: call lib.mkPlaygrounds pkgs { … }" (
-        build first.pkgs (removeAttrs first [ "pkgs" ])
-      );
+  mkPlaygrounds = build;
 
   checkPlaygrounds =
     pkgs: directory:
@@ -197,7 +187,7 @@ let
               cfg.engines.${engineName} pkgs args
             else
               throw "paidia: no engine ${engineName} in paidia.engines (a language repository's flake module adds its engines)";
-          languagePackages = lib.mapAttrs packageOf enabled // cfg.custom;
+          languagePackages = lib.mapAttrs packageOf enabled;
           # Collections that several modules may add to.
           collection = lib.types.nullOr (
             lib.types.either (lib.types.listOf lib.types.raw) (lib.types.attrsOf lib.types.raw)
@@ -305,11 +295,6 @@ let
               );
               default = { };
               description = "Languages, by name: engines with their arguments, or packages.";
-            };
-            custom = lib.mkOption {
-              type = lib.types.attrsOf lib.types.package;
-              default = { };
-              description = "Old form of `languages.<name>.package`.";
             };
             languagePackages = lib.mkOption {
               type = lib.types.attrsOf lib.types.package;

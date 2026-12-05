@@ -130,7 +130,6 @@ export const API: ElementApi[] = [
         "boolean",
         "Outputs computed at build time are in a `<template data-outputs>`.",
       ),
-      m("outputs", "string", "Deprecated: use `tabs`."),
       m(
         "attach",
         "boolean",

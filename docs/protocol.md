@@ -175,7 +175,7 @@ The frame's origin is opaque, and its policy allows no request.
   failures restart the worker (§4.4).
 
 You need no library for this. In TypeScript, `serve({ … })` gives you the loop
-(`paidia/worker` in the npm package, `packages/worker` here). `templates/rust` shows it
+(the npm package `@paidia/worker`, `packages/worker` here). `templates/rust` shows it
 by hand in Rust; `languages/koka` and `languages/rocq` drive an existing server from a worker
 of their own.
 

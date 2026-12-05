@@ -3,8 +3,8 @@
  * The λ-calculus's server: LSP for the editor and five outputs, on
  * `packages/worker`'s `serve()`. Bundled into one classic worker script by
  * build.ts. A language of your own starts from a copy of this directory;
- * outside this repository it imports `paidia/worker` and
- * `paidia/protocol` (the npm package) in place of these paths.
+ * outside this repository it imports `@paidia/worker` and
+ * `@paidia/protocol` (npm packages) in place of these paths.
  */
 import type { Item, Range } from "../../../packages/protocol/index.ts";
 import { serve } from "../../../packages/worker/index.ts";

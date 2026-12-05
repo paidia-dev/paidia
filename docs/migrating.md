@@ -61,16 +61,18 @@ ignore lists (`.playgrounds` in `.gitignore`, Biome, treefmt, `tsconfig.json`); 
 
 ## The new elements
 
-The old names below still work for one release. Each warns once in the console; remove it
-before the next release.
+Nothing keeps an old name working (2026-12-05): the attributes and methods below are read no
+more and warn nothing.
 
 | Before | Now |
 |---|---|
 | `outputs="…"` on `<paidia-playground>` | `tabs="…"` |
 | `storage="browser"` | `storage="indexeddb"` |
 | `id="x"` as the share name | `share="x"` (`id` is an ordinary id) |
+| the storage key `<pathname>#<id>` moved to `<pathname><search>#<id>` on first read | not moved: set `storage-key` to the old value, or keep the reader's edits under it |
 | `el.seed(output, items)` | `el.seed(snapshot)`, a snapshot from `output(id)` or a build |
-| `el.run(output, args)` | `el.run(output, { args })` |
+| `el.run(output, args)` | `el.run(output, { args })` (a second argument is the options object) |
+| `PlaygroundOptions.legacyStorageKeys` | removed |
 
 Removed without a replacement of the same name:
 
@@ -83,8 +85,10 @@ Removed without a replacement of the same name:
 | `run` event detail `trigger: "user"` | `by` and `trigger` of the run |
 | the former blue-and-GitHub colours | the default look changed (D76): transparent frame, hairlines mixed from the text colour, calmer syntax colours, quiet buttons. Keywords, strings and the like use other hues now (`--pg-red` is errors and deletions only). To keep a former colour, set its token (`--pg-accent: #0969da`, `--pg-token-keyword: #cf222e`, `--pg-bg: #fff`, `--pg-code-bg: #f6f8fa`, `--pg-border: #d0d7de`); [styling.md](styling.md) lists them all |
 | `data-theme` on an ancestor | `color-scheme` (`light dark` follows the system); see [styling.md](styling.md) |
-| `import … from "paidia/protocol"` and `"paidia/worker"` | `@paidia/protocol` and `@paidia/worker` (D82; the old names re-export them for the release-candidate series; add the packages to the project's `package.json`) |
-| `packages.npm-workers`, `lib.npmWorkersOverrides` | `lib.npmWorkerOverrides` (the scoped packages alone); the old pair stays until the languages have moved |
+| `import … from "paidia/protocol"` and `"paidia/worker"` (the exports `./protocol` and `./worker`) | `@paidia/protocol` and `@paidia/worker` (D82; add the packages to the project's `package.json`) |
+| `packages.npm-workers`, `lib.npmWorkersOverrides` | `lib.npmWorkerOverrides` (the scoped packages alone) |
+| `lib.mkPlaygrounds { pkgs; … }` | `lib.mkPlaygrounds pkgs { … }` |
+| `perSystem.paidia.custom.<id> = package` | `perSystem.paidia.languages.<id>.package = package` |
 | a deep import of `paidia/element/…` files | `paidia/element`, `/element/define`; the files are in `cdn/element/` now |
 | `playgrounds/core/*` imports | `paidia/core`, `paidia/element`, `paidia/highlight`, `paidia/items` |
 | imports from `playgrounds/*` (the npm package's former name) | `paidia/*` |
@@ -115,7 +119,7 @@ framework and holds no real language. A flake that used a language from here cha
 | `inputs.paidia.url = "github:paidia-dev/paidia"`, used for its languages | `github:paidia-dev/languages`, whose `flakeModules.default` imports the framework's module and fills its registry; the framework is its input `paidia` |
 | `packages.<lang>` (`.#ocaml`, `.#haskell`, …) | the same names in `languages` |
 | `engines.<id>` (`inputs.paidia.engines.ocaml pkgs { … }`) | `inputs.languages.engines.<id>`, with the same arguments |
-| `lib.ocamlCheck`, `lib.mk<Lang>Engine` (`mkOcamlEngine`, …) | the same names on `languages`' `lib`; `mk<Lang>Engine` is `engines.<lang>` and still works for one release |
+| `lib.ocamlCheck`, `lib.mk<Lang>Engine` (`mkOcamlEngine`, …) | the same names on `languages`' `lib`; `mk<Lang>Engine` is `engines.<lang>` |
 | the flake module's built-in engines, `paidia.languages.<id>.enable` of a language | the same option, once `languages`' module is imported; with only this repository's module, `paidia.engines` is empty and a language needs `package` or an engine registered there |
 | `packages.site` (the repository's site) | `packages.site` in `languages` |
 
@@ -125,8 +129,7 @@ the engine import `paidia/conformance`.
 
 ## The next API (D78)
 
-Every name above and below keeps working unless a row says otherwise. Each work package adds
-its rows here as it lands: a `sed` line a site or a language can run.
+Each work package adds its rows here as it lands: a `sed` line a site or a language can run.
 
 | Before | Now | `sed` |
 |---|---|---|

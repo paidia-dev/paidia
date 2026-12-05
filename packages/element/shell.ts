@@ -216,11 +216,3 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
 export function defineOnce(tag: string, element: CustomElementConstructor): void {
   if (!customElements.get(tag)) customElements.define(tag, element);
 }
-
-/** Warns once in the console for a name of the old API (docs/plan.md D69: the one-release shim). */
-const warned = new Set<string>();
-export function warnOnce(key: string, message: string): void {
-  if (warned.has(key)) return;
-  warned.add(key);
-  console.warn(`paidia: ${message}`);
-}
