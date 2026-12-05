@@ -13,6 +13,7 @@
     language,
     base,
     unstyled,
+    load,
     playground,
     messages,
     snapshot,
@@ -78,6 +79,7 @@
   language={language}
   base={base}
   unstyled={unstyled ? true : undefined}
+  load={load}
   {...rest}
 >
   {@render children?.()}

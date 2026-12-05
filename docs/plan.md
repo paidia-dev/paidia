@@ -53,6 +53,9 @@ page (any site, its own CSP)                      sandboxed frame, one per langu
   **`playground/*` methods** for running code and producing other outputs (D3, D4).
 - The **page** never runs a package's code. It fetches the package (same origin, or an
   engine origin of its choice) and hands it to the frame.
+- **Being built** (D108): a walled kernel that alone touches frames, ports, settings and
+  markup; a model core with features; a module per declaration, each in
+  `packages/element/modules.ts`. The default sandbox, protection by protection: D109.
 
 ## 3. Decisions
 
@@ -3227,7 +3230,8 @@ left a choice. Sections are added as the layers land.
   (`run`, `activate`, `hover`, …), `answers` members answer from what is known (`output(id)` is
   idle, `state` is `loading`), `lazy` properties are promises (`ready`), and a property set
   before the upgrade is taken over. States go to `ElementInternals.states`. The implementation
-  (`playground.tsx`, `output.tsx`, `items.tsx`) is a chunk loaded with the first instance.
+  (`playground.tsx`, `output.tsx`, `items.tsx`) is a chunk loaded with the first instance
+  (since D110, when the element comes near the viewport, or as its `load` attribute says).
 - **`<paidia-playground>`** makes its model from its attributes and children at its first
   connection and keeps it across a move. Disconnecting detaches the editor and, after 30 s,
   drops the model, keeping the code. Changing `language`, `base` or `scope` makes a new model
@@ -3258,8 +3262,8 @@ left a choice. Sections are added as the layers land.
   views, Vim's bindings, `layoutGraph`. The npm package's entries are named: `core`,
   `element`, `element/define`, `highlight`, `items`; `core/*` is gone.
 - `packages/element/sizes.ts` measures the files and what each entry and each lazy chunk loads;
-  `checks.element-size` holds them under `size-budget.json` (ceilings about 15 % above what is
-  measured). The measured sizes are larger than the specification's estimates for the views
+  `checks.element-size` holds them under budgets (ceilings about 15 % above what is
+  measured; since D108 the rows of `packages/element/modules.ts`, 2 % above). The measured sizes are larger than the specification's estimates for the views
   (about 105 kB each, against 42 kB), because the playground, output and items chunks share one
   common chunk (Solid, the highlighter, the core); a finer split is a follow-up. The editor
   chunk is 237 kB and the language-server client 124 kB, with the editor's own share included.
@@ -4198,6 +4202,12 @@ form and `paidia.custom`. Kept because the languages repository still uses them:
 `paidia.languages.<id>`, and the `{ output: items }` record of `<template data-outputs>`, which
 `precompute` writes. `docs/migrating.md` has the rows.
 
+**Amended 2026-12-05 (D108, D109).** The rule "WP n records D(78 + n)" ends. D108 numbers the
+work packages of the modular architecture W0 to W27: the reserved numbers D90, D91 and D94 to
+D102 keep their meaning, and the new packages take D110 to D125. A package's size rows are rows
+of `packages/element/modules.ts`. Open call 5 is reversed with the author's approval: the
+remote's consent defaults to `notice` (D109 row 22); `ask` and `site` stay.
+
 ### D79. The model's state is a snapshot, a run is a handle (2026-12-05)
 
 The headless model (`packages/core`) gains the reactive contract that every framework binding
@@ -4272,7 +4282,7 @@ root having no slot.
   on a coarse pointer) and the code's padding, font and line height, from the same tokens as
   `playground.css` with its defaults as fallbacks. It applies until the element is
   `:state(mounted)`; new states `static` and `mounted` say which. `chrome="none"` reserves no
-  toolbar. Budget: 1 kB brotli (`size-budget.json`); in the npm package as
+  toolbar. Budget: 1 kB brotli (the `static-sheet` row of `modules.ts`, D108); in the npm package as
   `paidia/static.css`.
 - **Layout shift.** Tests (Chromium, Firefox, WebKit) watch the position of the paragraph after
   each playground in every frame from first paint to the mounted editor: one position, for
@@ -5156,6 +5166,12 @@ supervisor's half (floors, maintenance, the control socket) are in D71's remote 
   script, `data-pg-remote`, the URL and a message, opens no socket in three browsers, A1);
   `checks.remote-vm`.
 
+**Amended 2026-12-05 (D109 row 22, the author's approval).** `consent` defaults to `notice`:
+the framework's Run reads "Run on {host}" until the reader has sent to that host from the page,
+and a trusted press through an element that shows the host sends; any other press gets the
+question; foreign code always does. `by: "reader"` and `remote: true` on `run()` give way to the
+reader's event. `ask` and `site` stay. Built by W6 and W9 (D108); until then `ask` is the default.
+
 ### D103. The translation rework (2026-12-05)
 
 Amends D81. A review of the comparable libraries (Shoelace and Web Awesome, Video.js 10, Lit
@@ -5258,7 +5274,7 @@ frame, which has no catalogue and fetches nothing, gets its one sentence (`could
 frame again.
 
 **Size.** The runtime in the element's first chunk (`localeChain`, the metadata, the formatter seam,
-the editor's phrases follow) grew by a little: see `packages/element/size-budget.json`. The checks
+the editor's phrases follow) grew by a little: see `packages/element/modules.ts`. The checks
 (`catalogueWarnings`, `categoriesOf`) are not imported by the page.
 
 **Licence (the author, 2026-12-05).** `locales/**` is `MIT OR Apache-2.0` (D73 amended): the
@@ -5590,6 +5606,30 @@ source reached by a `base` attribute was fetched without its pin. Why: they deci
 runs and which frame it runs in, so a value changed after an engine starts would change it
 under running code, and a caller holding the settings could change them.
 
+**Amended 2026-12-05 (D108, D109; approved by the author).**
+
+- **`page-origin` leaves the plan,** and `shared-memory`, `sandbox-headers`,
+  `core/page-launcher.ts` and the `worker/` rules with it. It runs a package on the page's
+  origin, which the default forbids (D109 row 1), and no package needs the origin's storage.
+- **The `level` key goes.** Without `page-origin` it has one alternative, frames served from
+  another site, which becomes the switch `sandbox.frameSite: "separate"` with
+  `configure({ frames })` on another registrable domain (`sandbox-site` and the Public Suffix
+  List check go with it): designed, built when a site asks. Its host is then trusted like the
+  page's own origin, since a served document from another origin cannot be pinned.
+- **Levels become switches,** one directory each under `packages/sandbox/` with its escape table
+  beside it (`frame.json` and `frame-network.json` move there, bytes unchanged; W10 of D108).
+- **New defaults,** each from its work package on: `renderers` is `built-in`, and `"package"` or
+  a list of package ids lets a package's own renderer run (D109 row 12); `consent` is `notice`
+  (row 22); a package source on another origin needs `integrity` (row 19). Foreign code runs in
+  an engine of its own on every page, the default page included (row 7).
+- **`autorun` is a mark in the page, with a site-wide off** (D109 row 4): the attribute alone
+  now suffices, fences carry it as an option and `upgrade()` as `data-pg-autorun`, and
+  `configure({ defaults: { autorun: true } })` marks every playground. The switch
+  `sandbox.autorun` takes `"marked"` (the default) or `"off"` (build flag `--autorun off`), which
+  refuses every mark. Why: the idiom (HTML `autoplay`, Quarto Live's per-cell `autorun`) is a
+  per-block opt-in with a site-wide off; the second key cost every site that wants autorun and
+  guarded only against the site's own content authors. Containment is unchanged.
+
 ### D106. Status in the toolbar, and nothing shifts the code (2026-12-05)
 
 The author's request: pressing Run showed a line "Downloading <language>: n%" above the code, which
@@ -5695,7 +5735,7 @@ the rich features need.
   language server's requests, cells, the remote, markers, input) is declared by the page (an
   attribute, a fence, `configure()`) or by the language (its server's capabilities, its
   manifest). Its code is a chunk of its own, loaded on first declared use through `import()`
-  and the loader's hash check (D88), with its own row in `packages/element/size-budget.json`.
+  and the loader's hash check (D88), with its own row in `packages/element/modules.ts` (D108).
 - **Dropped by a bundler.** In `paidia/core` an optional feature is a module of its own, not a
   method on the model's class; a bundler drops it when nothing imports it.
 - **A small core.** `define`, `index` and the playground chunk grow only by the lines that
@@ -5707,9 +5747,470 @@ the rich features need.
   nothing (the model and every toolbar and output feature); the editor 254 kB and the language
   server's client about 120 kB, each loaded only when needed; vim keys, the graph layout,
   Markdown in hovers and the remote's launcher on first use.
-- **Next:** a review panel decides how the existing code splits and which seams the
-  architecture offers; its decision amends this one. Until then the work packages D90, D91
-  and D94 wait.
+- **Next:** D108 decides how the existing code splits and which seams the architecture
+  offers.
+
+**Amended 2026-12-05 (D108).** Refined: a feature's methods stay on `createPlayground()` as
+loaders of its chunk, `createModel()` is what a bundler drops code from, and every module has a
+row and a budget in `packages/element/modules.ts`, which replaces `size-budget.json`. The work
+packages D90, D91 and D94 no longer wait: they are W11 to W13 of D108.
+
+### D108. A walled kernel, a model core with features, a module per declaration (2026-12-05)
+
+How the code splits, which seams it offers, and in what order it is built. Refines D107. A
+revision, not a rewrite: the protocol does not change, `manifest` stays `1`, and every
+documented name stays but `by: "reader"` and `remote: true` (D109). Replaces D78's rule
+"WP n records D(78 + n)" (below). Why: a page that wants less must download less, and a
+feature, a view or a rewrite must not be able to forget a security check.
+
+**Layers.** Each imports only the ones above it.
+
+| Layer | Holds | Package |
+|---|---|---|
+| kernel | `configure` (validated at the call, frozen at the first engine), `settings()`, the catalogue (index, manifests, a package's provenance), integrity, admission, the reader's event, the registries (trusted, foreign), engines by role, frames, ports, validation both ways, the one HTML sink, launchers | `packages/kernel` (W2) |
+| switches | one directory per sandbox switch; only the kernel imports them | `packages/sandbox/<switch>/` (W10) |
+| model core | the snapshot store (D79), document parts with provenance, runs, live and change outputs, `seed`, `use`, `load` | `core/model/` (W8) |
+| features | `lsp`, `storage`, `share`, `cells`, `marks`, `examples`, `remote`, then the planned ones; each alone on the core | `core/features/` (W8 on) |
+| facade | `createPlayground()`: every documented method, as a loader of its feature; `createModel()`, what a bundler drops code from | `core/facade.ts` (W8) |
+| controls | headless: `Control`, `defineControl`, `control(pg, name)`, the built-in definitions as data, the indicator's hold (D106) | `paidia/controls` (W7) |
+| editor | an adapter with rungs `none`, `plain`, `basic`, `full` | `core/editor/` (W5, W14) |
+| view | the base view in plain DOM; rich views in Solid, in a chunk of their own | `packages/solid`, `packages/element` (W9) |
+| elements and wrappers | four shells, `<paidia-control>`, the generated wrappers | `packages/element`, `packages/adapters` |
+
+**The kernel's wall.** Only `packages/kernel/index.ts` is importable from outside the kernel
+(Biome `noRestrictedImports`); ports live in closures; no writable setting is exported. It is a
+wall against code that forgets a check, not against hostile page code: an extension is page
+code and can do what the site's script can. Tests: the lint, the built kernel chunk's export
+list, and a walk of the object graph from a `Connection` and a `FeatureHost` that finds no
+`MessagePort`, `HTMLIFrameElement` or `Window`. A second entry, `kernel/node.ts` (an engine
+with an injected launcher, the `Launcher` type, the test token), is imported only by
+`paidia/testing` and `paidia/conformance`; a check fails a browser chunk that holds it. The
+kernel is not a public export of `paidia`; `paidia/conformance` exports the `Launcher` type.
+
+```ts
+// packages/kernel/index.ts: the kernel's browser entry, all of it
+export function configure(options: PageConfig): void;   // copies its argument; frozen at the first engine
+export function settings(): Readonly<Settings>;         // a deep-frozen copy
+export function catalog(base?: string | URL): Catalog;  // data, hash-checked; computes the package's provenance
+export function open(language: string, o: { base?: string | URL; scope?: string; remote?: string;
+  trust: "trusted" | "foreign"; signal?: AbortSignal }): Promise<Connection>;
+export function drawInFrame(item: Item, into: HTMLElement): Drawing;  // a renderer frame
+export function toNodes(markup: MarkupContent): DocumentFragment;      // the one HTML sink
+export { PlaygroundError };
+
+type By = Event | "host";
+interface Why { document: { provenance: "page" | "reader" | "foreign"; since: number }; by: By }
+interface Connection {
+  readonly manifest: Manifest;
+  readonly package: "site" | "foreign";      // the kernel's; a foreign package uses the foreign registry
+  readonly state: Store<EngineState>;
+  start(role: "outputs" | "lsp", why: Why): Promise<Negotiated>;  // admitted
+  sync(document: ComposedDocument, why: Why): void;               // didOpen, didChange, didClose; admitted
+  produce(params: ProduceParams, why: Why): Run;                  // admitted against the hash last synced
+  request<M extends Query>(method: M, params: Params<M>, signal?: AbortSignal): Promise<Result<M>>;
+  notify<M extends QueryNotification>(method: M, params: Params<M>): void;
+  on<M extends Incoming>(method: M, handler: (params: Params<M>) => void): () => void;  // validated first
+  names(element: Element): void;             // the element that shows the remote's host (D109 row 22)
+  close(): void;
+}
+```
+
+- **Admission runs inside the kernel** (`kernel/admit.ts`), in `start`, `sync` and `produce`
+  and in the remote's launcher, so a rewritten model cannot skip it. The kernel hashes the
+  composed document it sends; a caller passes no hash. `request()` and `notify()` take a closed
+  list of query methods; a method that carries text or makes a worker evaluate it gets an
+  admitted entry of its own. The rules are D109's (rows 5 to 8, 22).
+- **A composed document's provenance is its most foreign part.** A feature that adds text
+  (cells, notes, files, a suffix) states each part's provenance; a part without one is
+  `foreign`. Cells pass the provenance of the cell each part came from (D92).
+- **Settings.** Frozen at the first engine: `sandbox`, `remotes`, `sources`, `base`, `frames`,
+  `frameDocument`, `integrity`. After that a call may only tighten (D109). A package is `site`
+  only when its normalised directory URL equals a listed source's, whose pin it then uses.
+
+**Features.** A feature reaches the model through `FeatureHost`: the public model, its slice
+of the snapshot, document parts, hooks, and a `link()` narrowed to LSP requests and
+notifications and `playground/*` but `produce`, document sync and `initialize`. It never gets
+`start`, `sync`, `produce`, a boot message, a launcher, a writable setting or a way to raise
+provenance. A hook needs two users; one with a single user at the release goes. Built-in
+features are declared by rows of `modules.ts` only. A third party's feature: `configure({
+features: { "acme.grader": () => import("./grader.js") } })`, whose `when(declarations)` says
+which playgrounds use it. Built-in names of controls, features and modules never hold a dot; a
+third party's always do (`acme.submit`).
+
+**Modules as data.** `packages/element/modules.ts` has a row per module a page can download:
+what declares it (an element, an attribute, a `configure()` key, a method, an item kind), when
+it loads (`parse`, `near`: within one viewport, `mount`, `edit`, `active`: Run or Activate,
+`item`: the first item of its kind, `use`: the first call or press that needs it), what it
+needs, its files, its budget and what its code may reach (`kernel`, `page`, `data`). Nothing in
+it runs. `sizes.ts --check` (`checks.element-size`) holds each module within its budget and
+every built file claimed by a row; `docs/modules.md` is printed from it; the elements, the
+facade and the CDN table read it as their packages land. A module's size is what it adds to
+the modules it needs (brotli, quality 11); its budget is 2 % above the size measured when the
+row last moved, rounded up to 100 B, and rises only with the reason in the commit. A chunk is
+loaded through `import()` behind the loader's hash guard (D88); the table stays under 40
+chunks, and a split under 1 kB with no dependency is merged.
+
+**The view.** The base view is plain DOM: the layout, Run, Stop, Reset, Activate, Refresh, the
+indicator, the language and status, the tab row, one pane for text and ANSI, the live region,
+the base sheet, the translator and English. Plain DOM only for a fixed handful of nodes; rich
+views (table, tree, graph, menus, diagnostics, the examples menu, the remote notice) stay in
+Solid, which loads with the first of them. Highlighted code (the static view, the code item)
+is spans with `textContent`. Sheets split per module. Why: 17.7 kB of Solid leaves every page
+without rich output.
+
+**The editor ladder.** The `editor` attribute: `none` (the page's `<pre>` stays, no editor
+downloaded), `plain` (a labelled `<textarea>`, text only, 3 kB), `basic` (CodeMirror: history,
+keys, brackets, line numbers, hidden parts folded, colours, word completion), `full` (the
+default: `basic` and `editor-lsp`, the language server's diagnostics, completion, hover,
+signature help, inlay hints, semantic tokens and keys). The session (D85) becomes the only
+client; `@codemirror/lsp-client`, `core/lsp.ts` and `configure({ lsp })` go (W5).
+`attach(host, { editor })` takes an `EditorAdapter`. The attribute is live: raising the rung
+loads its chunk then; lowering it keeps the text.
+
+**Read-only code.** `readonly` lives in a CodeMirror compartment, changed in place (selection,
+scroll and history kept). A read-only `basic` or `full` editor keeps selection, copy, hover and
+diagnostics and refuses edits, format, rename and code actions; `plain` sets
+`<textarea readonly>`; `editor="none"` implies `readonly`. Making code editable is the site's
+choice, never in the stock toolbar: a site adds `edit` to its `toolbar` list, a
+`<paidia-control name="edit">` (around its own button or empty), a `commandfor` button with
+`--edit`, or calls `edit({ editor? })`. The press clears `readonly` and, from `editor="none"`,
+raises the rung to the call's `editor`, else `configure({ defaults: { editor } })`, else
+`full`, downloading the editor only then. The built-in definition reads "Edit" and is hidden
+while the code is editable; the site sets its label (slots, `messages`), its place and its
+state, and can set `readonly` again. Fences and `upgrade()` may carry `readonly` and `editor`.
+A share link or a stored entry never replaces a read-only playground's code: its `share` and
+`storage` are ignored there, with one console note. Tested by the configuration
+`readonly-none` (no editor chunk until Edit, which loads it once; the code's box does not move)
+and a toggle without a rebuild.
+
+**Controls.** `Control = { name, messages?, needs?, state(snapshot, t), press?(pg, event),
+view? }`; `state` returns `{ label, detail?, disabled?, busy?, pressed?, hidden? }`. One
+element, `<paidia-control>` (attributes `for`, `name`, `output`; states `disabled`, `busy`,
+`running`, `problem`, `unavailable`, `pressed`), wraps the site's `<button>` or draws the
+built-in one; an empty one reserves its box from tokens before its view arrives (D106).
+`commandfor` gains `--format`, `--copy` and `--edit`.
+
+**Loading.** The implementation loads when its element comes near the viewport (`load`:
+`visible`, the default, `idle`, `click`, `eager`; W1). Workers start by role (W4): `outputs`
+on Run or Activate, `lsp` with `full`; a file shared by both roles is fetched once, by hash;
+`index.json` gains `variants[].roles`; Run's label counts the role it starts. The highlighter
+leaves the static path (W3, on `@shikijs/primitive`); `upgrade()` needs none. Precompiled
+grammars are JSON, patterns built with `new RegExp`, never imported (W15).
+
+**Switches.** A sandbox switch is a directory under `packages/sandbox/` (`frame`, the default;
+`network`; `renderers`; `markup`; `autorun`; `frame-site`) with its escape table beside it
+(`expected.json`). Nothing else knows its rules. A closed set: adding or widening one needs the
+author's approval and a table.
+
+```ts
+export interface Switch<S> {
+  readonly id: string;
+  validate(value: unknown): S;  // synchronous, in define.js: configure() throws at the call
+  page?(settings: S): Promise<{ launcher?(inner: Launcher): Launcher; admit?: AdmitHook }>;  // a chunk, first engine
+  build?(settings: S): { frames?: FrameDocument[]; headers?: HeaderRule[]; record: unknown }; // Node only
+  verify?(site: BuiltSite, record: unknown): Finding[];                                       // Node only
+}
+```
+
+A switch's `page.ts` loads at the first engine only when its value is not the default; if it
+fails to load, the engine does not start. The build writes a switch's documents and headers
+only when it is chosen and records its value in `index.json`. `checks.sandbox-default` gains
+one assertion: the chunk graph a default page can reach holds no file of `packages/sandbox/`
+but `frame/` and the validators.
+
+**Markup.** `kernel/html.ts` holds the one function that makes nodes from a package's words,
+`toNodes(markup)`; it returns the sanitised fragment, and nothing parses a cleaned string again.
+A lint rule refuses every other sink outside it and the frame's own files: `innerHTML`,
+`outerHTML`, `insertAdjacentHTML`, `srcdoc`, `dangerouslySetInnerHTML`, `v-html`, `{@html}`,
+`[innerHTML]`, `DOMParser`, `createContextualFragment`, `setHTMLUnsafe`, `document.write`.
+Trusted Types (W16): a policy `paidia` whose `createHTML` works only during the kernel's own
+call and is never handed out; a policy `paidia-loader` whose `createScriptURL` passes only the
+URLs in its table; Solid gets a policy only where it is bundled privately (the element and CDN
+chunks); `paidia headers --trusted-types` names both.
+
+**Extensions.** Every seam but the package renderer and the language package is page code: an
+extension reaches what the site's script reaches and nothing more. `defineItemView` refuses
+`text/html`, every built-in kind and a name without a dot, and requires a `schema`; item data
+is hostile at all times, validated and frozen before a view sees it; items from a foreign
+package or foreign code never reach a site's view (W18).
+
+**Lint now.** W0 adds the layer rules as warnings in `biome.json` (`noRestrictedImports`):
+`packages/core` imports no view, element, wrapper or Solid; `packages/solid` no element or
+wrapper; `packages/element` no wrapper; the files that become the kernel import only the
+protocol, the frame's policies and each other (`catalog.ts` and `registry.ts` join when the
+highlighter and the library client leave them). `lint` fails on a warning, so none fires today;
+W2 turns them into the wall.
+
+**Tested configurations.** `CONFIGURATIONS` in `modules.ts`, run by
+`tests/configurations.spec.ts` (`checks.configurations`) in three browsers: each page works,
+the files it fetches in each phase equal `tests/golden/configurations/<name>.json`, its script
+is within budget, and the code's box does not move. The budget counts every script file of
+the elements a page fetches, in every phase, brotli. Measured at W0 (2026-12-05, whitespace
+kept):
+
+| Configuration | Page | W0 | Target |
+|---|---|---|---|
+| `static` | `<pre>` and `static.css` | 0 | 0 |
+| `below-fold` | playgrounds out of view | 286.5 kB | 6 kB until near |
+| `upgrade` | `data-upgrade`, blocks out of view | 287.8 kB | 21 kB until near |
+| `run` | `editor="none"` | 286.5 kB | 48 kB |
+| `plain` | `editor="plain"` | – | 51 kB |
+| `basic` | `editor="basic"`, a server | 286.5 kB | 172 kB (157 with a precompiled grammar) |
+| `full` | the default, a server | 286.5 kB | 196 kB |
+| `rich` | `full` and every feature | – | 236 kB before Vim, the graph layout and the remote |
+| `headless` | `createPlayground`, one run, bundled | 215.8 kB | 34 kB (`createModel`) |
+| `embed` | `basic` by `embed.js`, inline frame, a host with no headers | 291.1 kB | `basic` + 4 kB |
+| `parts` | controls outside the playground, the site's own buttons | – | `run` + 1 kB |
+| `wrappers` | five frameworks, rendered on a server, hydrated, on `full` | 348.4 kB | `full` + 2 kB of wrapper |
+| `readonly-none` | `editor="none"` and an Edit control | – | `run` until Edit |
+
+Today `run`, `basic` and `full` cost the same: every page loads the playground chunk and the
+editor. Each package lowers its rows' budgets to what it measures.
+
+**Work packages and numbers.** A package records its decision under its number; a reserved
+number (D90, D91, D94 to D102) keeps its meaning and its entry is amended. A package that is
+not built leaves its number marked superseded; what is built only when a site asks
+(`frameSite`, lazy files, renderer packages without a language, `x-<name>/` methods) takes the
+next free number then.
+
+| Wave | Package, decision | Does |
+|---|---|---|
+| 0 | W0, D108 and D109 | these records; `modules.ts`; `docs/modules.md`; `checks.configurations`; the layer lint as warnings |
+| 0 | W1, D110 | whitespace removed from the builds; loading near the viewport; `marked` off the editor's static path |
+| 0 | W2, D111 | the kernel wall: `packages/kernel`, its two entries, `admit.ts`, `toNodes`, the sink lint |
+| 1 | W3, D112 | the highlighter on `@shikijs/primitive`, off the static path |
+| 1 | W4, D113 | workers by role; files fetched once; `variants[].roles` |
+| 1 | W5, D114 | the editor ladder; `editor-lsp`; the session as the only client; read-only in place |
+| 1 | W6, D115 | D109's kernel rows (the author's approval: given 2026-12-05) |
+| 1 | W7, D116 | `paidia/controls` |
+| 2 | W8, D117 | the model core, `FeatureHost`, the facade, `createModel`; the features moved one per commit |
+| 2 | W9, D118 | the plain-DOM view, `<paidia-control>`, the `editor` attribute, `configure({ defaults })`, item views by kind, the remote notice, Edit |
+| 2 | W10, D119 | `packages/sandbox/` and `Switch<S>`; `sandbox.level` removed; the escape tables moved beside their switches |
+| 3 | W11, D90 | markers, `ins` and `del`, labels, `diff` fences, bands, compare |
+| 3 | W12, D91 | input up front, copy, download |
+| 3 | W13, D94 | format, rename, references, highlights, folding, code actions; degradations |
+| 3 | W14, D120 | the `plain` editor |
+| 3 | W15, D121 | precompiled grammars |
+| 3 | W16, D122 | Trusted Types policies, `--trusted-types`, the `markup` switch |
+| 3 | W17, D123 | `autorun` |
+| 3 | W18, D124 | third-party seams: `defineItemView`, `configure({ features, editorExtensions })`, the Markdown plugins' `allow` and `defaults`, module reports |
+| 4 | W19, D95 | follow, options, stepping, progress, tags, `inspect` |
+| 4 | W20, D96 | notes at build time, files, the hidden suffix |
+| 4 | W21, D97 | interactive input |
+| 4 | W22, D98 | sessions kept between runs |
+| 4 | W23, D99 | step engines on the remote |
+| 4 | W24, D125 | a role placed on a remote |
+| 5 | W25, D100 | the snapshot seam, experimental |
+| 5 | W26, D101 | the framed embed |
+| 5 | W27, D102 | release: docs swept, `api-diff` baseline, final budgets, the languages' lock |
+
+The languages repository changes two `Highlighter` imports to `paidia/highlight` (W3) and the
+`Launcher` type import to `paidia/conformance` (W2); its lock moves after W4 and W27.
+
+**Rejected.** Admission once, at `open()`: a later run of other text through the same
+connection would not be admitted. Declarations as predicates in code: kept only for a third
+party's feature, because data can be read without running it. A feature's stubs on the model
+class: the class grows with each feature again. A public kernel (`paidia/kernel`,
+`paidia/engine`): no user. A `plain` editor drawn over highlighted code: it needs the
+highlighter (36 kB against 3). Exempting a site's own asset origins from the integrity pin: the
+tools already write and pass the hash. A Solid base view: about 69 kB for `run` against 48.
+
+### D109. The default sandbox, protection by protection (2026-12-05) *(approved by the author)*
+
+What a page gets with `sandbox` unset, decided one protection at a time by the author's rule: a
+protection most site developers can live with is in the default; one most would turn off is a
+switch; unclear evidence keeps the default as it was; extra security that harms no site belongs
+in the default. Amends D105 (the default of `renderers`; `page-origin` and `level` superseded)
+and D93 (the remote's consent).
+
+**Status.** The author approved this table and its implementation on 2026-12-05, with rule 5
+reworded to point at it. Each row takes effect when its work package lands (column
+"Lands"; D108 lists the packages); until then the built behaviour is D105's. The default's
+frame documents and header files do not change; rows 4, 6 to 9, 12, 13, 19 and 30 change the
+page's code, row 22 its words.
+
+| # | Protection | Before | Verdict | Why | Without it | Lands |
+|---|---|---|---|---|---|---|
+| 1 | Code and packages in a worker in an `<iframe sandbox="allow-scripts">`, opaque origin, never `allow-same-origin` | default | keep | costs a site nothing; every in-browser playground for web code separates origins | read cookies and storage, act as the reader on the site | – |
+| 2 | The frame refuses to run unless its origin is opaque | default | keep | free | run with the site's origin when its URL is framed without the attribute | – |
+| 3 | No network from frames and workers | default | keep | no language package needs it; server-side runners give programs none | send the reader's code and input anywhere, track readers, probe the local network, fetch code | – |
+| 4 | Nothing runs before the reader acts, except the site's own code marked `autorun`: a per-block `autorun` attribute, fence option or `data-pg-autorun`, or `configure({ defaults: { autorun: true } })`; only the page's original text, only in the browser, when near the viewport and the document is visible, one at a time; never foreign code, a stored edit or a script's later `code`; a site turns it off with `sandbox.autorun: "off"` (default `"marked"`) | default | changed | engines are 0.1 to 57.5 MB, so unmarked code never runs; the idiom (HTML `autoplay`, Quarto Live's per-cell `autorun`, Sandpack's lazy start) is a per-block opt-in with a site-wide off, not a second site key; containment is unchanged (sandbox, no network, limits) | megabytes and processor on every view; a site package that turned hostile runs for every visitor | W17 |
+| 5 | The site's `run()` of foreign code waits until the reader ran it | default | keep | binding | run a link's program from a script on load | – |
+| 6 | The reader's action is a trusted, recent, unused input event | a string any script passes | into the default | costs a site with its own Run button one argument its handler already has | a helper, wrapper or extension runs a link's code or records consent to a remote | W6 |
+| 7 | Foreign code and foreign packages in an engine of their own, at the default, on every page | lowered pages only | into the default | costs nothing until a link's code runs, then one engine start from cached files | read the site's playgrounds; leave changed globals so the site's exercise shows a false "passed" | W6 |
+| 8 | No worker receives a foreign document before the reader's press, the language server included | a host `activate()` opens it in the server | into the default | costs a link's code its diagnostics until the reader presses Activate or Run | a checker evaluates a stranger's program on load (a prover's `Compute`) | W6 |
+| 9 | A foreign package draws with built-in views only; its grammar never runs on the page | not distinguished | into the default | foreign packages are rare (a `base` the site did not list); costs them colours | freeze the page with a crafted pattern; leak through a renderer | W6 |
+| 10 | Output as validated typed items; strings as text | default | keep | binding | markup or script in the page | – |
+| 11 | `text/html` and custom kinds only in renderer frames | default | keep | binding | the same, with script | – |
+| 12 | A package's own renderer runs only with `renderers: "package"` (or a list of package ids) | on for every package (D105) | into the default | no language package declares a renderer, so no site loses one; the build names the switch when a manifest declares one | in WebKit, one TCP connection to a host of the package's choosing from every reader who sees the item | W6, W10 |
+| 13 | A server's Markdown becomes nodes in one sanitiser; the page side works under Trusted Types | a string parsed twice; throws under Trusted Types | into the default (enforcing stays the site's) | free | a sanitiser or view bug becomes script on a host with no headers | W2, W16 |
+| 14 | Messages validated both ways | default | keep | no setup | a shape that confuses the page's code | – |
+| 15 | Deny-all `Permissions-Policy` on frame documents | default | keep | free | device prompts where a browser honours the header | – |
+| 16 | The frame reports its policy; the inline frame's 2 s probe | default | keep | free; catches a misconfigured host, not a hostile document | a frame under a weaker policy | – |
+| 17 | WebRTC removed in renderer frames; `<link>` dropped by the built-in renderer | default | keep | free; CSP governs WebRTC nowhere | STUN packets to any address | – |
+| 18 | Settings only from the site's script and build | default | keep | binding | a content author lowers the sandbox | – |
+| 19 | A package source on another origin needs `integrity`; loopback is exempt only on a loopback page | a warning | required | the tools print and pass the hash | a swapped package shows false output and reads its engine's other documents | W6 |
+| 20 | The hash chain for page-side code from a CDN (D88) | default | keep | binding | a swapped chunk runs on the page | – |
+| 21 | A remote only by the site's name, opened by the page's core after the reader's event | default | keep | free | – | – |
+| 22 | Before code first goes to the site's remote, the reader is told | `ask`: a blocking question (D93) | `notice` (below); `ask` and `site` stay | server-side playgrounds tell the reader on the page and ask nothing; most sites would turn a blocking question off | the reader's code reaches a server they were not told of | W6, W9 |
+| 23 | Watchdog, limits per step and run, Stop, engines that end | default | keep | free | a program runs until the tab closes | – |
+| 24 | A strict page policy works: no `style` attributes, hashed inline scripts, no eval source; a host with no headers | default | keep | binding | an injection becomes code execution | – |
+| 25 | No `SharedArrayBuffer`, no cross-origin isolation | default | keep | binding (D7) | – | – |
+| 26 | One engine per playground | off; `scope` is a choice | stays off | it multiplies engine downloads by the number of playgrounds | a program reads other playgrounds' text in its engine (it cannot send it) | – |
+| 27 | Frames on another registrable domain | off | stays off (the `frameSite` switch) | needs a second domain most sites lack | timing side channels outside Chromium | – |
+| 28 | Trusted Types enforced on the page | off | stays off | every other script on the page must comply | another bug's markup sink becomes script | – |
+| 29 | A server's Markdown as plain text for every package | – | off (`markup: "text"`) | formatted hovers are what a language server gives | – (row 13 covers the sink) | W16 |
+| 30 | A server's Markdown is text for a foreign package or foreign code; a site package's link shows its host, and a link with a query or fragment over 64 characters is text | links kept | into the default | costs nothing for a site's own content | one click sends the reader's code to a host the package chose | W6 |
+
+Net: one protection leaves the default, the blocking question of row 22, for a notice that
+names the host. Rows 1, 3 and 4 were weighed and kept, though the rule would allow lowering
+them.
+
+**The reader's action (row 6).** `by` takes the event that caused the call:
+`run(output, { by: event })`. The kernel counts it as the reader's only if:
+
+1. `event.isTrusted`, and it is a `click` or a `keydown` of Enter, Space or Mod+Enter (not
+   `repeat`, not `isComposing`, not from another realm); or a `command` event whose `source`
+   took a trusted `click` in the same task. A framework's synthetic event counts through its
+   `nativeEvent`. The platform's getters are captured when the kernel starts.
+2. It is younger than 5 s, the platform's transient activation, so a handler that saves first
+   keeps the press.
+3. It has admitted nothing before: an event is marked used whenever it is passed.
+
+`by: "reader"` and `remote: true` are removed (a `TypeError` names the change). Every
+framework-drawn control passes its own event; the editor's Mod+Enter passes its `keydown`.
+`paidia/testing` and the conformance kit use a test token that only the kernel's Node entry
+accepts, under the `node` export condition, refused where `document` exists. It stops honest
+mistakes (a "Run all" helper, a wrapper passing the wrong flag), not a page script that waits
+for the reader's next click: that script is the page.
+
+**Foreign code and foreign packages (rows 7 to 9, 30).**
+
+- Code is `foreign` when it comes from a share link, another user's entry (a custom storage
+  adapter's entry is foreign unless it says `reader`), a collaborator's change, or the framed
+  embed. A package is `foreign` when its base is none of the elements' default, a source in
+  `configure({ sources })` or one the embed's script lists.
+- The foreign registry's engines run at the default: no network list, no package renderer, no
+  grammar on the page. A trusted connection refuses a foreign document (`foreign-engine`).
+- **Foreign stays foreign through the reader's edits**, in the foreign engine, until `reset()`
+  or the site's `code`. After the reader's first press on it, the reader's own trusted edits
+  carry the admission to the new text; a change that is not the reader's (a server's format,
+  rename, code action or completion text, a collaborator's change) drops it. `code =` the
+  current foreign text keeps it foreign; `load(text, { provenance })` states it. Why: a
+  downloaded file keeps its mark of origin when edited, and an edited link must never gain
+  what the page's own code has.
+- **Admission is per hash and class.** `check` (starting `lsp`, `sync`) or `run` (`produce`,
+  `playground/action`); `run` includes `check`, and the site may repeat only the class the
+  reader admitted. A foreign document is admitted only if it became the playground's text
+  before the event, and only by a press on a control that names the act (Run, Activate); a
+  click in the editor does not admit. The kernel refuses a request for a document whose current
+  hash is not admitted.
+- Items from a foreign package or foreign code never reach a site's item view; they show their
+  text alternative.
+- A foreign document may go to the site's remote after the blocking question, asked again
+  whenever text that is not the reader's replaces it, in a remote session of its own. A foreign
+  package never goes to a remote.
+
+**The remote's notice (row 22).** Under `notice` the framework-drawn Run (the toolbar, an empty
+`<paidia-control name="run">`, `<paidia-output controls>`) reads "Run on {host}" until the
+reader has sent to that host from this page, and its press sends. The view, or a site's own
+button, registers the element that names the host (`connection.names(element)`); the kernel's
+capture listener records each trusted press's path. A press sends without the question only if
+its path passed through a registered element that was connected, visible
+(`checkVisibility()`) and held the host in its text when pressed; anything else gets the
+blocking question, whose button is registered the same way. The notice is per host. The host is
+the ASCII form of the URL's host, never shortened by the default sheet; a catalogue override
+that drops `{host}` falls back to English. A role that receives text while the reader types is
+named in its own words ("Checked on {host}"), and the indicator shows the host while the socket
+is open. Foreign code always gets the question.
+
+**Settings, for every row.** After the freeze (D108) a call may only tighten (`consent`
+toward `ask`, `markup` to `text`), from the next act; anything else is `sandbox-frozen`. Every
+value stricter than the default has a build flag and a record in `index.json`, so a late
+`configure()` is a `sandbox-mismatch` before an engine starts. A switch's chunk that fails to
+load fails the engine start.
+
+**`autorun`, when built (W17).** A mark is content placement, like `autoplay`: the boolean
+attribute `autorun` on `<paidia-playground>`, the fence option `autorun`, `data-pg-autorun` for
+`upgrade()`, or `configure({ defaults: { autorun: true } })` for every playground of the page.
+`configure({ sandbox: { autorun: "off" } })` and the build flag `--autorun off` refuse every
+mark, for a site that takes markup from strangers; the default is `"marked"`. A marked
+playground runs only its original text: the page's markup when the element was parsed,
+compared by hash (not a script's later `code`, a stored edit, a share link or a collaborator's
+change), and only a composed document whose every part is the page's. It starts when the
+playground is near the viewport and the document is visible, one at a time in document order,
+only in the browser (a placement on a remote shows Run instead), never with Save-Data set, under
+the limits of any run (D50, D57). A refused autorun shows the ordinary Run and nothing else. The
+code is a feature chunk loaded only when a playground carries the mark (D107), admitted by the
+kernel's internal path; there is no public `by: "auto"`.
+
+**Residual risks at the default** (`docs/sandbox.md` states them): a site package's grammar
+runs on the page's thread (the tokenizer's 500 ms limit per line, checked between matches);
+processor and memory beyond the watchdog; the same process as the page in Firefox and possibly
+WebKit (no shared memory, coarse timers; `frameSite` when a site asks); playgrounds of one
+scope share an engine, and foreign documents share the foreign engine (a multi-user site gives
+each user's entry a scope); a listed `network` origin can supply code; a content author can
+place a control around misleading markup (a contained run); a site package's Markdown can carry
+in a link what its server saw; an extension is the page.
+
+### D110. Load near the viewport, lean builds, Markdown off the editor's path (2026-12-05)
+
+The first work package of D108 (W1): three changes that need no new seam.
+
+- **The `load` attribute** on `<paidia-playground>`, `<paidia-output>` and `<paidia-items>`:
+  `visible` (the default) loads the element's implementation when it comes within one viewport
+  of the visible area (one shared `IntersectionObserver`, `rootMargin: 100%`; at once where
+  there is none), `idle` when the browser is idle (`requestIdleCallback`, else a timer),
+  `click` on the first `pointerdown`, `focusin` or `keydown` in the element, `eager` when it is
+  connected (the old behaviour). Until then the static view (D80) shows. A method, a property
+  the implementation owns being set, `ready`, and an element that needs it load it at once: a
+  view loads the playground its `for` (or `playground`) names, and a cell the cells its
+  `depends-on` names (D92), whatever their own `load`; a hidden playground whose outputs are
+  shown elsewhere keeps working. An `attach` playground, hidden until it mounts, comes near
+  when the `<pre>` it attaches to does (D80), and `click` listens on both. The value is read
+  when the element is connected and when it changes; `upgrade()` and the fences never set it.
+  Why: a page whose playgrounds are below the fold paid 286 kB of script on load. The editor
+  still loads when the element is first seen, focused or typed into, as before.
+- **Whitespace removed.** Vite's library mode keeps whitespace in ES output so that a
+  bundler can read pure annotations; the element's files go to browsers as they are (from a
+  site, a CDN, the npm package's `cdn/element/`), so `packages/element/build.ts` sets
+  `minify: true` on the output when it minifies: about 8 % less script (the playground module
+  from about 138 to 126.6 kB). `PG_NOMINIFY` still turns minifying off. `embed.js` is built
+  by its own script and keeps its whitespace for now. The minifier writes a lazy import's
+  specifier as a template literal, which the loader's guard (D88) did not read: the build
+  quotes them before wrapping, then fails if any lazy import is left unchecked (the embed's
+  tampered-lazy-chunk test caught it); `checks.sandbox-default` finds the frame's
+  `allow-scripts` in any of JavaScript's quotes. The default's documents, headers and goldens
+  are unchanged.
+- **`marked` off the editor's static path.** `@codemirror/lsp-client` imports `marked` at its
+  top and renders a server's Markdown synchronously. The element's build resolves that import to
+  a stand-in (`packages/core/editor/marked.ts`): a `Marked` class that keeps the client's options
+  and parses once `loadMarked()` has fetched the real one, which the library client's start
+  calls (`core/lsp.ts`). Until it arrives (a server takes longer to start than 11 kB takes to
+  load) a Markdown answer shows as escaped text. The `markdown` module now loads at `active`
+  (Run or Activate), not with the editor; the editor chunk is 119.4 kB. The session's queries
+  load it on first use, as before. W5 removes the library client and the stand-in with it.
+
+**Measured** (2026-12-05, brotli, the configurations' script in every phase, three browsers):
+
+| Configuration | W0 | W1 | Until near |
+|---|---|---|---|
+| `below-fold` | 286.5 kB | 264.3 kB | `define` only: 6.4 kB |
+| `upgrade` | 287.8 kB | 265.4 kB | `define` and `upgrade`: 68.2 kB |
+| `run`, `basic`, `full` | 286.5 kB | 264.3 kB | – |
+| `headless` (a site's minified build) | 215.8 kB | 198.6 kB | – |
+| `embed` | 291.1 kB | 268.9 kB | – |
+| `wrappers` | 348.4 kB | 349.7 kB | – |
+
+Module and configuration ceilings in `packages/element/modules.ts` moved to these sizes by
+D108's rule, but for `wrappers`, which keeps its ceiling: a framework's build already
+removed the whitespace, so only the additions show there. `define` grew by about 0.5 kB (the
+observer, the four modes, waking what a view or cell needs), to 6.4 kB against D108's target
+of 6 kB. Tests: `tests/load.spec.ts` (each mode, a method, a changed `load`, a view and a cell
+that wake what they need), `tests/static.spec.ts` (an `attach` playground) and
+`tests/configurations.spec.ts`, whose `below-fold` and `upgrade` pages now assert that nothing
+but `define` (and `upgrade`) is fetched before a playground is near, in Chromium, Firefox and
+WebKit; `core/editor/marked.test.ts`.
 
 ## 4. Repository layout
 
@@ -5737,8 +6238,9 @@ packages/
   serve/                  serveDirectory: a built directory served with its headers (D68)
   solid/                  createPlayground, <Playground>, item components, playground.css
   element/                <paidia-playground>, <paidia-output> and <paidia-items>: shells that
-                          load their code with the first instance; the API as data (D69); the loader and the embed
-                          (D88; the loader MIT OR Apache-2.0)
+                          load their code near the viewport (D110); the API as data (D69); every
+                          module a page can download, as data (modules.ts, D108); the loader and
+                          the embed (D88; the loader MIT OR Apache-2.0)
   adapters/               the generators printed from the API, and the React, Preact, Vue,
                           Svelte and Angular wrappers (D87, D89; the wrappers MIT OR Apache-2.0)
   markdown/               the remark, rehype, markdown-it and Vite plugins over one fence
@@ -5757,9 +6259,10 @@ tests/consumers/vite/     React, Preact, Vue and Svelte pages rendered on a serv
 tests/consumers/angular/  an Angular page prerendered by Angular's build and hydrated (D89)
 schemas/                  JSON Schemas generated from packages/protocol; MIT OR Apache-2.0 (D73)
 LICENSES/, REUSE.toml     the licence texts and the licence of each path (D73)
-tests/                    Playwright specs, their harness page and test packages
+tests/                    Playwright specs, their harness page and test packages; the tested
+                          configurations and their golden lists (D108)
 docs/                     plan.md, protocol.md, fences.md, guide.md (adding a language),
-                          elements.md and styling.md (generated), migrating.md, hosts.md,
+                          elements.md, styling.md and modules.md (generated), migrating.md, hosts.md,
                           remote.md, logo/
                           (the logos and make.py, which writes them)
 private/                  notes about the projects that use this one (git-ignored)

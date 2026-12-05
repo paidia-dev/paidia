@@ -85,14 +85,16 @@ Done (decisions in `docs/plan.md`, by number):
    and any fix-up as soon as it is ready. Choose the best current, idiomatic solution;
    research when unsure; record each decision in `docs/plan.md` with its date and reason.
    Ask only before reversing the author's decision or taking an outward action not asked for.
-5. **The default sandbox is not negotiable.** With `sandbox` unset: the frame is
-   `sandbox="allow-scripts"`, never `allow-same-origin`; no network from a frame or worker;
+5. **The default sandbox is not negotiable.** With `sandbox` unset, the default is D109's
+   table, decided protection by protection by the author's rule; a row takes effect when its
+   work package lands, and until then the built behaviour is D105's. Among its rows: the frame
+   is `sandbox="allow-scripts"`, never `allow-same-origin`; no network from a frame or worker;
    nothing runs without the reader's action (`.claude/rules/sandbox.md`). A site lowers it
    only through `configure({ sandbox })` and the matching build flags (D105); never from
-   Markdown, an attribute, a manifest, an index, a message or the URL. Foreign code always
-   runs at the default. Never change the default, add or widen a level, or edit
-   `tests/packages/escape/expected/frame.json` without the author's approval. Every level
-   keeps its escape tests in three browsers.
+   Markdown, an attribute, a manifest, an index, a message or the URL. Changing a row, adding
+   or widening a switch, or editing or moving a default golden or escape table needs the
+   author's approval. Foreign code always runs at the default. Every switch keeps its escape
+   tests in three browsers.
 6. **No language name in the core, frame or UI** (D1).
 7. **Licences by part** (D73; each file's SPDX header or `REUSE.toml` says which; `reuse lint`
    is a check):
@@ -132,11 +134,11 @@ depends on (D72 lists it) needs that repository's lock moved.
 | `packages/core/` | the framework-free host: engine, frame host, client, router, editor, highlighting, registry, the model's snapshot store (`store.ts`, D79), the cells that build on earlier cells (`cells.ts`, D92), `i18n.ts` (language, CLDR catalogue lookup, translator), `locales-gen.ts`, the language-server session (`lsp-session.ts`, `queries/`, `editor/`, D85), the remote's page side (`launch-remote.ts`, the socket per worker; `config.ts`'s `remotes`; placement in `engine.ts`; consent in `playground.ts`, D93) |
 | `packages/frame/` | the sandbox frame and the worker's world |
 | `packages/solid/` | the Solid front end: `createPlayground()`, `<Playground>` (its toolbar items one file each in `toolbar/`, with `Control` for a button's pieces and `Indicator` for the status, D106; `hold.ts` is its delay and minimum time), item components, `messages.ts` (the translator), `playground.css` |
-| `packages/element/` | the three custom elements as shells (`specs.ts`, `shell.ts`) and their implementations, `api.ts` (the documented API), `generated/` (the elements' interfaces and the Solid, Vue and Svelte types, printed), `upgrade.ts` and `static.css` (the static view, D80), the entries and their size budget; `loader.ts`, `chunks.ts`, `embed.ts`, `embed-build.ts`: the hash-checked load from a CDN and the one-script embed (D88) |
+| `packages/element/` | the three custom elements as shells (`specs.ts`, `shell.ts`) and their implementations, `api.ts` (the documented API), `generated/` (the elements' interfaces and the Solid, Vue and Svelte types, printed), `upgrade.ts` and `static.css` (the static view, D80), the entries; `modules.ts` (every module a page can download, as data: what declares it, when it loads, its budget; and the tested configurations, D108), read by `sizes.ts` (`--check`, `--budgets`); `loader.ts`, `chunks.ts`, `embed.ts`, `embed-build.ts`: the hash-checked load from a CDN and the one-script embed (D88) |
 | `packages/testing/` | `paidia/testing`: a test server for a built directory and a handle on a playground, for browser tests from any project |
 | `packages/markdown/` | the Markdown plugins (`remark`, `rehype`, `markdown-it`) and the Vite plugin over one fence transform (`fences.ts`); optional peers, typed structurally (D86) |
 | `packages/static/` | `paidia/static`: `renderStatic`, `itemsToHtml`; pure strings, no DOM (D86) |
-| `packages/adapters/` | `gen/` (the generators: `node packages/adapters/gen/write.ts --write` prints `docs/elements.md`, `custom-elements.json`, `html-custom-data.json`, `web-types.json`, the interfaces, the JSX and framework types and the wrappers' components), `react/` (`index.ts`, `server.ts` with `StaticCode`, `hooks.ts`), `preact/`, `vue/` (`index.ts`, `hooks.ts`), `svelte/` (`index.ts`, `state.ts`; `generated/` holds `.svelte` sources, their `.svelte.d.ts` and `props.ts`), `angular/` (`index.ts`: signals, no component); each `generated/` is printed and compared in tests. A wrapper imports only its framework, the generated types, `paidia/element/define` and the loader (D87, D89) |
+| `packages/adapters/` | `gen/` (the generators: `node packages/adapters/gen/write.ts --write` prints `docs/elements.md`, `docs/modules.md` (from `modules.ts`), `custom-elements.json`, `html-custom-data.json`, `web-types.json`, the interfaces, the JSX and framework types and the wrappers' components), `react/` (`index.ts`, `server.ts` with `StaticCode`, `hooks.ts`), `preact/`, `vue/` (`index.ts`, `hooks.ts`), `svelte/` (`index.ts`, `state.ts`; `generated/` holds `.svelte` sources, their `.svelte.d.ts` and `props.ts`), `angular/` (`index.ts`: signals, no component); each `generated/` is printed and compared in tests. A wrapper imports only its framework, the generated types, `paidia/element/define` and the loader (D87, D89) |
 | `locales/` | the translators' files and the shipped catalogues, `<tag>.json` (MIT OR Apache-2.0, D103); `en.json`, `en.notes.json` and `en.po` are generated from `messages.ts` (D103); a locale ships once a native reader approved it. The pseudo-locales `en-XA` and `ar-XB` are generated for tests, never files |
 | `packages/worker/` | `serve()` and `stdioEndpoint()`, for workers written in TypeScript. MIT OR Apache-2.0 (D73) |
 | `packages/themes/` | the twelve theme presets (`presets.ts`, `theme.ts`, `values.ts`), the generated `css/` and the builder page (`builder/`) |
@@ -145,11 +147,11 @@ depends on (D72 lists it) needs that repository's lock moved.
 | `packages/headers/` | headers as data (`headers.json`), rendered for `_headers`, nginx and Caddy (`none`: a host with no headers, D75); `cdnAdditions`, a page's policy for files from a CDN (D88) |
 | `packages/serve/` | `serveDirectory`: a built directory served with its headers (D68) |
 | `packages/conformance/` | the conformance kit and its echo fixture; `world-host` (`worker world`) and `remote-host` (a worker through a remote) |
-| `tests/` | the Playwright specs on the echo fixture and test packages, their harness page (`pages/`, built as `packages.test-harness`), the sandbox's escape tables (`packages/escape/expected/<level>.json`, read by `escape-table.ts`), a hostile renderer (`packages/escape-renderer`) and the default's goldens (`golden/sandbox-default/`, held by `sandbox-default.ts`), `consumer/` (an Astro site that installs the npm package) and `consumers/vite/` (React, Preact, Vue and Svelte pages, rendered on a server and hydrated) and `consumers/angular/` (an Angular page, prerendered by Angular's build and hydrated) |
+| `tests/` | the Playwright specs on the echo fixture and test packages, their harness page (`pages/`, built as `packages.test-harness`), the sandbox's escape tables (`packages/escape/expected/<level>.json`, read by `escape-table.ts`), a hostile renderer (`packages/escape-renderer`) and the default's goldens (`golden/sandbox-default/`, held by `sandbox-default.ts`), the tested configurations (`configurations.spec.ts`, its pages built by `configurations-prepare.ts`, the files each fetches per phase in `golden/configurations/`, D108), `consumer/` (an Astro site that installs the npm package) and `consumers/vite/` (React, Preact, Vue and Svelte pages, rendered on a server and hydrated) and `consumers/angular/` (an Angular page, prerendered by Angular's build and hydrated) |
 | `schemas/` | JSON Schemas generated from `packages/protocol`. MIT OR Apache-2.0 (D73) |
 | `changes/`, `.github/workflows/release.yml` | change fragments for the release notes; the release workflow (written, never run, D82) |
 | `biome-plugins/` | Biome GritQL rules: no literal text in the view (D81) |
-| `docs/` | `plan.md`, `protocol.md`, `fences.md` (the fence notation), `guide.md` (adding a language), `elements.md` and `styling.md` (generated), `migrating.md`, `hosts.md` (serving a built directory), `remote.md` (engines on a server), `logo/` (the marks, and `make.py`, which writes them) |
+| `docs/` | `plan.md`, `protocol.md`, `fences.md` (the fence notation), `guide.md` (adding a language), `elements.md`, `styling.md` and `modules.md` (generated), `migrating.md`, `hosts.md` (serving a built directory), `remote.md` (engines on a server), `logo/` (the marks, and `make.py`, which writes them) |
 | `templates/typescript/`, `templates/rust/` | the λ-calculus: complete packages (`lambda-template`, `lambda-template-rust`), the templates for new languages. 0BSD (D73) |
 | `changes/` | one fragment per visible change, `changes/<slug>.md` (`changes/README.md`); the release folds them into the notes |
 | `LICENSES/`, `REUSE.toml`, `CONTRIBUTING.md` | the licence texts, the licence of each path, how to contribute (D73) |
@@ -169,13 +171,15 @@ them.
 | `node packages/core/locales-gen.ts --write` | regenerate `locales/en.json`, `en.notes.json`, `en.po` after a message key or note changes (a test holds them equal; `strings-gen.ts --write` does the table in `docs/styling.md`) |
 | `node packages/themes/generate.ts --write` | regenerate `packages/themes/css/` after a token or preset change (a test holds them equal) |
 | `node packages/protocol/write-schemas.ts` | regenerate `schemas/` after a protocol change |
-| `node packages/adapters/gen/write.ts --write` | regenerate everything printed from `packages/element/api.ts` after changing it (docs, manifests, wrappers, types) |
+| `node packages/adapters/gen/write.ts --write` | regenerate everything printed from `packages/element/api.ts` and `modules.ts` after changing them (docs, manifests, wrappers, types) |
+| `node packages/element/sizes.ts <element-dir> [--check\|--budgets]` | each module's size (brotli) against `modules.ts`; `--budgets` prints the ceilings to write there after a row moves |
 | `paidia check <dir>` | check a built language package (also `exercises`, `precompute`, `compose`, `engines`, `worker world`, `headers`, `frames`, `site`, `verify`, `serve`, `theme`: `packages/build/cli.ts`); `--engines <dir>` or `--remote <url>` runs it through a remote |
 | `paidia remote status\|drain\|resume [--socket <path>]` | talks to a running remote's control socket (D93): drain refuses new sessions with 4503 while running ones finish |
 | `paidia serve [<dir>] --engines <dir> --sandbox bubblewrap\|unsafe-process` | the built directory with its headers and a remote's engines on one port, or the remote alone with no `<dir>` (`--origin`, `--listen`, `--seccomp`, `--limits-file`; it prints its ticket secret once; only `unsafe-process` is loopback-only). The engine server is AGPL and not in the npm package |
 | `node packages/remote/cli.ts <engines-dir> --unsafe-process` | the same remote on its own, for harnesses |
 | `e2e [file]` | Playwright in three browsers; builds the templates' packages, the consumer site and the wrappers' site first (`PLAYGROUND_PACKAGES`, `E2E_CONSUMER`, `E2E_FRAMEWORKS` skip that); serves on seven free ports unless `E2E_PORT` is set |
 | `embed [file]` | Playwright on the one-script embed from two local origins (`tests/embed.spec.ts`), in three browsers |
+| `configurations [file]` | the tested configurations in three browsers (`tests/configurations.spec.ts`): files per phase, budgets; `UPDATE_GOLDEN=1 configurations --project chromium` rewrites the lists |
 | `node packages/build/npm-check.ts <tarballs> <node_modules> --update` | rewrite the npm packages' golden lists and size budgets after `nix build .#npm-tarballs` (D82) |
 | `nix run .#logos` | rewrite `docs/logo/*.svg` from `docs/logo/make.py` |
 | `node tests/sandbox-default.ts <dir> [--update]` | compare a built directory's frame documents and header files with the default's goldens (the `sandbox-default` check does it); `--update` rewrites them: only with the author's approval |

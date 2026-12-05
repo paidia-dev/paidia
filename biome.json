@@ -97,6 +97,217 @@
       }
     },
     {
+      "includes": ["packages/core/**", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "warn",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "react",
+                      "react/**",
+                      "react-dom",
+                      "react-dom/**",
+                      "preact",
+                      "preact/**",
+                      "vue",
+                      "vue/**",
+                      "svelte",
+                      "svelte/**",
+                      "@angular/**"
+                    ],
+                    "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, in packages/solid and packages/element."
+                  },
+                  {
+                    "group": [
+                      "../solid/**",
+                      "../../solid/**",
+                      "../../../solid/**",
+                      "../element/**",
+                      "../../element/**",
+                      "../../../element/**",
+                      "../adapters/**",
+                      "../../adapters/**",
+                      "../../../adapters/**",
+                      "solid-js",
+                      "solid-js/**",
+                      "@solidjs/**"
+                    ],
+                    "message": "Layers (docs/plan.md D108): the kernel, the model, its features and the editor import no view, element or wrapper."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/solid/**", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "warn",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "react",
+                      "react/**",
+                      "react-dom",
+                      "react-dom/**",
+                      "preact",
+                      "preact/**",
+                      "vue",
+                      "vue/**",
+                      "svelte",
+                      "svelte/**",
+                      "@angular/**"
+                    ],
+                    "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, in packages/solid and packages/element."
+                  },
+                  {
+                    "group": [
+                      "../element/**",
+                      "../../element/**",
+                      "../../../element/**",
+                      "../adapters/**",
+                      "../../adapters/**",
+                      "../../../adapters/**"
+                    ],
+                    "message": "Layers (docs/plan.md D108): the view imports no element or wrapper."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/element/**", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "warn",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "react",
+                      "react/**",
+                      "react-dom",
+                      "react-dom/**",
+                      "preact",
+                      "preact/**",
+                      "vue",
+                      "vue/**",
+                      "svelte",
+                      "svelte/**",
+                      "@angular/**"
+                    ],
+                    "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, in packages/solid and packages/element."
+                  },
+                  {
+                    "group": ["../adapters/**", "../../adapters/**", "../../../adapters/**"],
+                    "message": "Layers (docs/plan.md D108): an element imports no wrapper; a wrapper imports the element by package name (D87)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/core/config.ts",
+        "packages/core/sandbox.ts",
+        "packages/core/frames.ts",
+        "packages/core/engine.ts",
+        "packages/core/render-host.ts",
+        "packages/core/rpc.ts",
+        "packages/core/router.ts",
+        "packages/core/channel.ts",
+        "packages/core/hash.ts",
+        "packages/core/launch-remote.ts",
+        "packages/core/negotiation.ts",
+        "packages/core/probes.ts",
+        "packages/core/sanitize.ts",
+        "!**/*.test.ts",
+        "!**/*.test.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "warn",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "react",
+                      "react/**",
+                      "react-dom",
+                      "react-dom/**",
+                      "preact",
+                      "preact/**",
+                      "vue",
+                      "vue/**",
+                      "svelte",
+                      "svelte/**",
+                      "@angular/**"
+                    ],
+                    "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, in packages/solid and packages/element."
+                  },
+                  {
+                    "group": [
+                      "./**",
+                      "!./config.ts",
+                      "!./sandbox.ts",
+                      "!./frames.ts",
+                      "!./engine.ts",
+                      "!./render-host.ts",
+                      "!./rpc.ts",
+                      "!./router.ts",
+                      "!./channel.ts",
+                      "!./hash.ts",
+                      "!./launch-remote.ts",
+                      "!./negotiation.ts",
+                      "!./probes.ts",
+                      "!./sanitize.ts",
+                      "!./catalog.ts",
+                      "!./registry.ts",
+                      "!./encoding.ts",
+                      "!./items.ts",
+                      "!./svg.ts",
+                      "../**",
+                      "!../protocol/**",
+                      "!../frame/**",
+                      "@codemirror/**",
+                      "@lezer/**",
+                      "shiki",
+                      "@shikijs/**",
+                      "marked",
+                      "solid-js",
+                      "solid-js/**",
+                      "@solidjs/**"
+                    ],
+                    "message": "Layers (docs/plan.md D108): the kernel's files import the protocol, the frame's policies and each other, never the model, a feature, the editor, the highlighter or the view. catalog.ts (the highlighter, until D112) and registry.ts (the library client, until D114) join when they no longer do."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/adapters/react/**"],
       "linter": {
         "rules": {

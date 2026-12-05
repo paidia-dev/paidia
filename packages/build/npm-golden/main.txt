@@ -99,6 +99,7 @@ core/editor/completion.js
 core/editor/hover.js
 core/editor/index.js
 core/editor/link.js
+core/editor/marked.js
 core/editor/phrases.js
 core/editor/signature.js
 core/editor/tokens.js

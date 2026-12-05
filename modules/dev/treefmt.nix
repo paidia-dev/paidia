@@ -93,6 +93,8 @@
           "tests/consumers/vite/.paidia*/**"
           "packages/conformance/fixtures/**"
           "tests/packages/**"
+          # Written by tests/configurations.spec.ts (UPDATE_GOLDEN=1).
+          "tests/golden/configurations/**"
         ];
       };
 

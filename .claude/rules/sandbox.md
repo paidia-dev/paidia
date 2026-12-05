@@ -16,8 +16,12 @@ A package's code is untrusted: a reader's program can make a worker say anything
 
 ## The default
 
-With `sandbox` unset, these hold (`docs/plan.md` D5–D7, approved 2026-11-30). A site that
-sets `sandbox` changes only what "Levels" below says, and no line here changes by itself.
+With `sandbox` unset, the default is D109's table (`docs/plan.md`), decided protection by
+protection by the author's rule. Changing a row, adding or widening a switch, or editing or
+moving a default golden or escape table needs the author's approval. Foreign code always runs
+at the default. A row takes effect when its work package lands (D108); until then the built
+behaviour is D105's, and these lines hold. A site that sets `sandbox` changes only what
+"Switches" below says, and no line here changes by itself.
 
 - **The frame is `<iframe sandbox="allow-scripts">`, never with `allow-same-origin`.** The two
   together let the frame lift its own sandbox. A check fails on the word in any bundle.
@@ -76,7 +80,7 @@ sets `sandbox` changes only what "Levels" below says, and no line here changes b
 - **Escape tests.** Every change to the frame or its policies keeps the Playwright escape
   tests (origin, cookies, storage, network, `parent`, `top`) passing in Chromium, Firefox
   and WebKit. They are tables: `tests/packages/escape/expected/<level>.json` says what each
-  attempt of the hostile package comes to, and `tests/sandbox.spec.ts` runs every level with
+  attempt of the hostile package comes to, and `tests/sandbox.spec.ts` runs every table with
   full headers, none, and the served and inline frame (`tests/embed.spec.ts`).
   **`expected/frame.json` is the default's table: it changes only with the author's
   approval**, as do the goldens `checks.sandbox-default` holds
@@ -92,19 +96,20 @@ sets `sandbox` changes only what "Levels" below says, and no line here changes b
   renderer drops `<link>`. A new channel found there gets a row in that spec first.
 - **Frame documents are served with a deny-all `Permissions-Policy`** (`packages/headers`).
 
-## Levels (D105)
+## Switches (D105, D108)
 
-The design is `docs/plan.md` D105; the page for a site's author is `docs/sandbox.md`. Waves 1
-and 2 built the groundwork, the default level and the `network` and `renderers` switches; the
-levels and `autorun` are not built.
+The design is `docs/plan.md` D105, amended by D108 and D109 (levels became switches;
+`page-origin` and the `level` key are gone); the page for a site's author is
+`docs/sandbox.md`. Waves 1 and 2 built the groundwork, the default and the `network` and
+`renderers` switches; `autorun`, `markup` and `frameSite` are not built.
 - `network` is exact origins validated by `frame/policy.ts` `validateNetwork` (never `*`); the
   frames for a list are separate documents (`frame/network/`) and the default's stay, for
   foreign code. A change to them keeps `expected/frame-network.json` and `frame.json` passing;
   the CORS test server must see only the listed origin, with no cookie and no referrer.
 
-- The levels (`cross-site`, `frame`, `page-origin`), the switches (`network`, `autorun`) and
-  their exact deltas are D105's table; nothing else changes with a level.
-- At every level: no `allow-same-origin`; renderers and `text/html` in sandboxed frames; both
+- The switches and their exact deltas are D105's and D108's; nothing else changes with a
+  switch.
+- With every switch: no `allow-same-origin`; renderers and `text/html` in sandboxed frames; both
   sides validate; strings are text; the page's policy has no eval source; the remote unchanged.
 - The setting comes only from `configure({ sandbox })` and the matching build flags, never from
   an attribute, `data-pg-*`, a fence, `upgrade()`, `embed.js`'s `data-*`, `index.json`, a
@@ -115,9 +120,6 @@ levels and `autorun` are not built.
   `embed.html`) runs at the default, with no network, in an engine of its own on a lowered
   page. The model records each playground's provenance (`page`, `reader`, `foreign`); foreign
   is sticky until `reset()`, the site's `code` or the reader's edit. The site's `run()` of
-  foreign code waits for the reader at every level, the default included (`foreign-code`).
-- `page-origin` loads `core/page-launcher.ts` only when configured, starts no worker whose
-  response lacks its policy header, and is refused on host `none`.
+  foreign code waits for the reader with every switch, the default included (`foreign-code`).
 - Examples, templates, the test harness's default page and docs snippets use the default; a
-  lowered level appears only in its own tests and in `docs/sandbox.md`.
-- Adding or widening a level, or changing the default, needs the author's approval.
+  lowered sandbox appears only in its own tests and in `docs/sandbox.md`.

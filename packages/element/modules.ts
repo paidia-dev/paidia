@@ -1,0 +1,308 @@
+/**
+ * Every module a page can download, as data (docs/plan.md D108): what declares it,
+ * when it loads, what it needs, its budget and what its code may reach. Nothing here
+ * runs; these read it:
+ *
+ * - `sizes.ts --check` (`checks.element-size`): each module within its budget, every
+ *   built file claimed by a module, every file a row names built;
+ * - `tests/configurations.spec.ts` (`checks.configurations`): each tested page within
+ *   its budget (`CONFIGURATIONS`);
+ * - `packages/adapters/gen/modules.ts`, which prints `docs/modules.md`.
+ *
+ * A module is files of the built `element/` directory: an entry by its file name
+ * (`define.js`), a chunk by its name without the hash (`editor` for
+ * `editor-<hash>.js`). Its size is what it adds to what its `needs` load: the brotli
+ * bytes (quality 11) of its files and their static imports, less those of its needs'
+ * files and theirs. A shared chunk belongs to the first module whose files reach it.
+ *
+ * A budget is a ceiling: 2 % above the size measured when the row last moved, rounded
+ * up to 100 B. Raise one only with the reason in the commit.
+ */
+
+/**
+ * When a module loads: `parse` with the page's script, `near` when its element comes
+ * within one viewport of the visible area, `mount` when the view draws, `edit` when
+ * the editor is made, `active` on Run or Activate, `item` with the first item of its
+ * kind, `use` on the first call or press that needs it.
+ */
+export type Phase = "parse" | "near" | "mount" | "edit" | "active" | "item" | "use";
+
+/**
+ * What its code may reach: `kernel` frames, ports, settings or markup (page code inside
+ * the wall); `page` the public model only; `data` nothing (a sheet).
+ */
+export type Reach = "kernel" | "page" | "data";
+
+export interface ModuleSpec {
+  /** What it holds, in a few words. */
+  holds: string;
+  /** What declares it: an element, an attribute, a `configure()` key, a method, an item kind, a script. */
+  by: readonly string[];
+  loads: Phase;
+  /** Modules loaded before it; their files do not count in its size. */
+  needs: readonly string[];
+  /** Its files: entries by file name, chunks by name without the hash. */
+  files: readonly string[];
+  /** Brotli bytes it may add to its needs. */
+  budget: number;
+  reach: Reach;
+}
+
+export const MODULES = {
+  define: {
+    holds: "the three elements as shells, `configure`, the style registry",
+    by: ["the page's script"],
+    loads: "parse",
+    needs: [],
+    files: ["define.js"],
+    budget: 6600,
+    reach: "kernel",
+  },
+  "static-sheet": {
+    holds: "the static view: the page's `<pre>` in the code's box, the toolbar's reserved row",
+    by: ["the page's `<link>`"],
+    loads: "parse",
+    needs: [],
+    files: ["static.css"],
+    budget: 1500,
+    reach: "data",
+  },
+  upgrade: {
+    holds: "`upgrade()`: plain code blocks wrapped as playgrounds",
+    by: ["`data-upgrade` on the script", "`upgrade()`"],
+    loads: "parse",
+    needs: ["define"],
+    files: ["upgrade"],
+    budget: 63100,
+    reach: "page",
+  },
+  playground: {
+    holds:
+      "the model, the engine, frames, the catalogue and highlighter, the Solid view of `<paidia-playground>`",
+    by: ["`<paidia-playground>`"],
+    loads: "near",
+    needs: ["define"],
+    files: ["playground"],
+    budget: 129200,
+    reach: "kernel",
+  },
+  output: {
+    holds: "`<paidia-output>`'s view",
+    by: ["`<paidia-output>`"],
+    loads: "near",
+    needs: ["define"],
+    files: ["output"],
+    budget: 123500,
+    reach: "page",
+  },
+  items: {
+    holds: "`<paidia-items>`'s view",
+    by: ["`<paidia-items>`"],
+    loads: "near",
+    needs: ["define"],
+    files: ["items"],
+    budget: 120600,
+    reach: "page",
+  },
+  editor: {
+    holds:
+      "CodeMirror, its keys and colours, the language-server client's editor parts, the session's editor parts",
+    by: ["`<paidia-playground>` (every editable one)"],
+    loads: "edit",
+    needs: ["playground"],
+    files: ["editor"],
+    budget: 121800,
+    reach: "page",
+  },
+  lsp: {
+    holds: "the library client (`@codemirror/lsp-client`) on an engine's connection",
+    by: ["a worker serving `lsp`, with `configure({ lsp })` unset or `client`"],
+    loads: "active",
+    needs: ["editor"],
+    files: ["lsp"],
+    budget: 1200,
+    reach: "page",
+  },
+  "lsp-session": {
+    holds: "the model's language-server session and its queries (D85)",
+    by: ['`configure({ lsp: "session" })`', "a query method (`hover`, `inlayHints`)"],
+    loads: "active",
+    needs: ["playground"],
+    files: ["lsp-session"],
+    budget: 4900,
+    reach: "page",
+  },
+  markdown: {
+    holds: "`marked`: a server's Markdown as HTML",
+    by: [
+      "the library client's start (it renders Markdown synchronously)",
+      "a Markdown answer to a query method",
+    ],
+    loads: "active",
+    needs: [],
+    files: ["marked.esm"],
+    budget: 10900,
+    reach: "page",
+  },
+  sanitize: {
+    holds: "the sanitiser of a server's HTML",
+    by: ["a Markdown hover, completion or signature help"],
+    loads: "use",
+    needs: [],
+    files: ["sanitize"],
+    budget: 700,
+    reach: "kernel",
+  },
+  "editor-vim": {
+    holds: "Vim's key bindings",
+    by: ['`keymap="vim"`', "the keymap control"],
+    loads: "use",
+    needs: ["editor"],
+    files: ["dist"],
+    budget: 36700,
+    reach: "page",
+  },
+  "launch-remote": {
+    holds: "the launcher of a worker on the site's remote (D93)",
+    by: ["`configure({ remotes })` and a worker with `remote`"],
+    loads: "active",
+    needs: ["playground"],
+    files: ["launch-remote"],
+    budget: 1600,
+    reach: "kernel",
+  },
+  dagre: {
+    holds: "dagre: the layout of a graph item",
+    by: ["a graph item without positions"],
+    loads: "item",
+    needs: [],
+    files: ["dagre.esm"],
+    budget: 14600,
+    reach: "page",
+  },
+  index: {
+    holds: "`paidia/element`: the classes without defining them, `configure`, `upgrade()`",
+    by: ["a bundler's `import` of `paidia/element`"],
+    loads: "parse",
+    needs: [],
+    files: ["index.js"],
+    budget: 14800,
+    reach: "kernel",
+  },
+  highlight: {
+    holds: "`paidia/highlight`: `highlight()` and the highlighter, no engine",
+    by: ["a bundler's `import` of `paidia/highlight`"],
+    loads: "parse",
+    needs: [],
+    files: ["highlight.js"],
+    budget: 65300,
+    reach: "page",
+  },
+  "items-api": {
+    holds: "`paidia/items`: items checked and printed, no DOM",
+    by: ["a bundler's `import` of `paidia/items`"],
+    loads: "parse",
+    needs: [],
+    files: ["items.js"],
+    budget: 12000,
+    reach: "page",
+  },
+  "highlight-sheet": {
+    holds: "the colours of `highlight()`'s HTML",
+    by: ["the page's `<link>`"],
+    loads: "parse",
+    needs: [],
+    files: ["playground.css"],
+    budget: 5600,
+    reach: "data",
+  },
+  loader: {
+    holds: "`defineFrom()`: the elements from a CDN, every file checked by hash (D88)",
+    by: ["the page's script"],
+    loads: "parse",
+    needs: [],
+    files: ["loader.js"],
+    budget: 1500,
+    reach: "kernel",
+  },
+  embed: {
+    holds: "the one-script embed: the loader with the chunk table inside (D88), in `cdn/`",
+    by: ["the page's script"],
+    loads: "parse",
+    needs: [],
+    files: ["../embed.js"],
+    budget: 8000,
+    reach: "kernel",
+  },
+} as const satisfies Record<string, ModuleSpec>;
+
+export type ModuleName = keyof typeof MODULES;
+
+export interface Configuration {
+  /** The page. */
+  page: string;
+  /**
+   * Script a reader downloads (brotli, every phase): every `.js` file of the elements
+   * the page fetches, and on a framework's page all of its script (the framework bundles
+   * the elements with its own code). The ceiling: 2 % above the measured total, rounded
+   * up to 100 B; the most of the page's variants (a language, a framework).
+   */
+  budget: number;
+  /** What else the check asserts, beyond: it works, the files fetched in each phase equal the golden list, the code's box does not move. */
+  asserts: string;
+}
+
+/**
+ * The tested configurations (docs/plan.md D108): each a page in
+ * `tests/configurations.spec.ts`, in Chromium, Firefox and WebKit, with the files it
+ * fetches in each phase held equal to `tests/golden/configurations/<name>.json`.
+ */
+export const CONFIGURATIONS = {
+  static: {
+    page: "a playground's `<pre>` and `static.css`, no script",
+    budget: 0,
+    asserts: "no script is requested",
+  },
+  "below-fold": {
+    page: "two playgrounds three viewports below the top",
+    budget: 269600,
+    asserts: "nothing but `define` is fetched until a playground comes near (D110)",
+  },
+  upgrade: {
+    page: "one script with `data-upgrade`, blocks three viewports below the top",
+    budget: 270800,
+    asserts: "nothing but `define` and `upgrade` is fetched until a block comes near (D110)",
+  },
+  run: {
+    page: '`editor="none"`, code coloured by the build',
+    budget: 269600,
+    asserts: "",
+  },
+  basic: {
+    page: '`editor="basic"`, a language with a server',
+    budget: 269600,
+    asserts: "",
+  },
+  full: {
+    page: "the default, a language with a server",
+    budget: 269600,
+    asserts: "",
+  },
+  headless: {
+    page: "`createPlayground` and one run, bundled by Vite, in a page",
+    budget: 202600,
+    asserts: "",
+  },
+  embed: {
+    page: '`editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers',
+    budget: 274300,
+    asserts: "",
+  },
+  wrappers: {
+    page: "React, Preact, Vue, Svelte and Angular, rendered on a server and hydrated, on `full`",
+    budget: 355400,
+    asserts: "",
+  },
+} as const satisfies Record<string, Configuration>;
+
+export type ConfigurationName = keyof typeof CONFIGURATIONS;

@@ -1,7 +1,7 @@
 /**
  * The three elements as shells, defined by `define.ts` and exported by
  * `index.ts` without being defined (docs/plan.md D69). Each loads its
- * implementation chunk with its first instance.
+ * implementation chunk when its `load` attribute says (`shell.ts`, D110).
  */
 import { makeShell } from "./shell.ts";
 import { paidiaPlayground, paidiaItems, paidiaOutput } from "./specs.ts";

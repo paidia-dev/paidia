@@ -119,8 +119,9 @@ marks), `argv`, `title`, `label` and `tabs`; never a `src`, `remote`, `base`, `s
 `share` or `load` (text that Markdown authors write must not choose what the page fetches or runs).
 The wrap itself adds the toolbar's height once, when it runs.
 
-`define.js` defines the three elements and loads each one's code with its first instance; an
-element answers before then. It also exports `addStyleSheet()`, `setDefaultStyles()` and
+`define.js` defines the three elements; each loads its code when it comes within one viewport
+of the visible area (`load="idle"`, `"click"` or `"eager"` say otherwise), and answers before
+then. It also exports `addStyleSheet()`, `setDefaultStyles()` and
 `configure()`, for a page without a bundler. Every attribute, property, method, event and state
 is in [docs/elements.md](docs/elements.md), the look in [docs/styling.md](docs/styling.md).
 `paidia/element` exports the classes without defining them, for a page with its own tag

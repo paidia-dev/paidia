@@ -5,6 +5,7 @@
  * model when it makes or drops one, and every view re-binds.
  */
 import type { Playground } from "../core/playground.ts";
+import { wake } from "./shell.ts";
 
 const models = new WeakMap<Element, Playground>();
 const views = new Set<() => void>();
@@ -47,7 +48,11 @@ export function resolveTarget(
   forId: string | null,
 ): Playground | undefined {
   if (isModel(explicit)) return explicit;
-  if (explicit instanceof Element) return models.get(explicit);
+  if (explicit instanceof Element) {
+    // A view shown loads the playground it shows (D110).
+    if (!models.has(explicit)) wake(explicit);
+    return models.get(explicit);
+  }
   if (explicit !== undefined && explicit !== null) return undefined;
   const root = view.getRootNode();
   if (!forId || !(root instanceof Document || root instanceof ShadowRoot)) return undefined;

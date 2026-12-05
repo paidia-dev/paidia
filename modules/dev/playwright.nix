@@ -2,6 +2,7 @@
 # download does not run on NixOS. One set, defined here, for the dev shell
 # and the e2e checks alike: Chromium, Firefox and WebKit, since sandboxing
 # and WebAssembly support differ between them (docs/plan.md D20).
+# `playwrightEnv' is what a check needs to run them in the Nix sandbox.
 #
 # The npm @playwright/test version must equal nixpkgs' playwright-driver
 # version, or Playwright looks for a browser revision that is not there and
@@ -28,6 +29,28 @@
         };
         defaultText = lib.literalExpression "Chromium, Firefox and WebKit from pkgs.playwright-driver";
         description = "The browsers Playwright runs, as PLAYWRIGHT_BROWSERS_PATH.";
+      };
+
+      options.playwrightEnv = lib.mkOption {
+        type = lib.types.attrsOf lib.types.str;
+        readOnly = true;
+        default = {
+          CI = "1";
+          PLAYWRIGHT_BROWSERS_PATH = "${config.playwrightBrowsers}";
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
+          PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+          # Without a fontconfig, headless browsers in the sandbox render no
+          # text and may close mid-test.
+          FONTCONFIG_FILE = "${pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; }}";
+          # WebKit (WebKitGTK) needs an EGL display even headless, and the
+          # sandbox has no GPU driver: Mesa's software renderer, surfaceless.
+          __EGL_VENDOR_LIBRARY_FILENAMES = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
+          LD_LIBRARY_PATH = "${pkgs.mesa}/lib";
+          EGL_PLATFORM = "surfaceless";
+          LIBGL_ALWAYS_SOFTWARE = "1";
+        };
+        defaultText = lib.literalMD "the browsers above, fonts, and Mesa's software renderer for WebKit";
+        description = "The environment of a check that runs Playwright in the Nix sandbox.";
       };
 
       config = {

@@ -2,7 +2,7 @@
  * `<paidia-playground>`'s implementation (docs/plan.md D69): a `Playground`
  * model made from the element's attributes and children, the Solid UI in a
  * shadow root, and the model's events and state on the element. Loaded by the
- * shell with the first instance.
+ * shell when its `load` attribute says (shell.ts).
  */
 import { render } from "@solidjs/web";
 import { createSignal } from "solid-js";

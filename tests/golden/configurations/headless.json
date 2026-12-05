@@ -1,0 +1,29 @@
+{
+  "echo": {
+    "parse": [
+      "/blobs/*.js",
+      "/blobs/*.txt",
+      "/configurations.css",
+      "/element/static.css",
+      "/frame/wasm/*.html",
+      "/headless.html",
+      "/headless/changes-*.js",
+      "/headless/channel-*.js",
+      "/headless/dist-*.js",
+      "/headless/headless.js",
+      "/headless/lsp-*.js",
+      "/headless/marked.esm-*.js",
+      "/headless/markup-*.js",
+      "/headless/messages-*.js",
+      "/headless/negotiation-*.js",
+      "/headless/protocol-*.js",
+      "/headless/remote-*.js",
+      "/headless/rpc-*.js",
+      "/headless/sanitize-*.js",
+      "/headless/semantic-tokens-*.js",
+      "/index.json",
+      "/packages/echo.*/echo.tmLanguage.json",
+      "/packages/echo.*/manifest.json"
+    ]
+  }
+}

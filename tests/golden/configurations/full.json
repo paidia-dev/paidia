@@ -1,0 +1,103 @@
+{
+  "echo": {
+    "parse": [
+      "/configurations.css",
+      "/element/PlaygroundOutput-*.js",
+      "/element/catalog-*.js",
+      "/element/changes-*.js",
+      "/element/common-*.js",
+      "/element/config-*.js",
+      "/element/define.js",
+      "/element/editor-*.js",
+      "/element/graph-*.js",
+      "/element/playground-*.js",
+      "/element/protocol-*.js",
+      "/element/rolldown-runtime-*.js",
+      "/element/sandbox-*.js",
+      "/element/semantic-tokens-*.js",
+      "/element/shells-*.js",
+      "/element/snapshot-*.js",
+      "/element/static.css",
+      "/full-echo.html",
+      "/index.json",
+      "/packages/echo.*/echo.tmLanguage.json",
+      "/packages/echo.*/manifest.json"
+    ],
+    "active": [
+      "/blobs/*.js",
+      "/blobs/*.txt",
+      "/element/lsp-*.js",
+      "/element/marked.esm-*.js",
+      "/element/negotiation-*.js",
+      "/element/sanitize-*.js",
+      "/frame/wasm/*.html"
+    ]
+  },
+  "lambda-template": {
+    "parse": [
+      "/configurations.css",
+      "/element/PlaygroundOutput-*.js",
+      "/element/catalog-*.js",
+      "/element/changes-*.js",
+      "/element/common-*.js",
+      "/element/config-*.js",
+      "/element/define.js",
+      "/element/editor-*.js",
+      "/element/graph-*.js",
+      "/element/playground-*.js",
+      "/element/protocol-*.js",
+      "/element/rolldown-runtime-*.js",
+      "/element/sandbox-*.js",
+      "/element/semantic-tokens-*.js",
+      "/element/shells-*.js",
+      "/element/snapshot-*.js",
+      "/element/static.css",
+      "/full-lambda-template.html",
+      "/index.json",
+      "/packages/lambda-template.*/lambda-template.tmLanguage.json",
+      "/packages/lambda-template.*/manifest.json"
+    ],
+    "active": [
+      "/blobs/*.js",
+      "/element/lsp-*.js",
+      "/element/marked.esm-*.js",
+      "/element/negotiation-*.js",
+      "/element/sanitize-*.js",
+      "/frame/wasm/*.html"
+    ]
+  },
+  "lambda-template-rust": {
+    "parse": [
+      "/configurations.css",
+      "/element/PlaygroundOutput-*.js",
+      "/element/catalog-*.js",
+      "/element/changes-*.js",
+      "/element/common-*.js",
+      "/element/config-*.js",
+      "/element/define.js",
+      "/element/editor-*.js",
+      "/element/graph-*.js",
+      "/element/playground-*.js",
+      "/element/protocol-*.js",
+      "/element/rolldown-runtime-*.js",
+      "/element/sandbox-*.js",
+      "/element/semantic-tokens-*.js",
+      "/element/shells-*.js",
+      "/element/snapshot-*.js",
+      "/element/static.css",
+      "/full-lambda-template-rust.html",
+      "/index.json",
+      "/packages/lambda-template-rust.*/lambda-template.tmLanguage.json",
+      "/packages/lambda-template-rust.*/manifest.json"
+    ],
+    "active": [
+      "/blobs/*.js",
+      "/blobs/*.wasm",
+      "/element/lsp-*.js",
+      "/element/marked.esm-*.js",
+      "/element/negotiation-*.js",
+      "/element/sanitize-*.js",
+      "/frame/wasm/*.html"
+    ]
+  }
+}

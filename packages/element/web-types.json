@@ -173,6 +173,14 @@
               "value": {
                 "kind": "no-value"
               }
+            },
+            {
+              "name": "load",
+              "description": "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
             }
           ],
           "js": {
@@ -351,6 +359,11 @@
                 "name": "attach",
                 "description": "As the `attach` attribute.",
                 "type": "boolean"
+              },
+              {
+                "name": "load",
+                "description": "As the `load` attribute.",
+                "type": "string"
               }
             ],
             "events": [
@@ -418,6 +431,14 @@
               "value": {
                 "kind": "no-value"
               }
+            },
+            {
+              "name": "load",
+              "description": "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
             }
           ],
           "js": {
@@ -461,6 +482,11 @@
                 "name": "unstyled",
                 "description": "As the attribute.",
                 "type": "boolean"
+              },
+              {
+                "name": "load",
+                "description": "As the attribute.",
+                "type": "string"
               }
             ],
             "events": [
@@ -532,6 +558,14 @@
               "value": {
                 "kind": "no-value"
               }
+            },
+            {
+              "name": "load",
+              "description": "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
             }
           ],
           "js": {
@@ -590,6 +624,11 @@
                 "name": "unstyled",
                 "description": "As the attribute.",
                 "type": "boolean"
+              },
+              {
+                "name": "load",
+                "description": "As the attribute.",
+                "type": "string"
               }
             ],
             "events": [

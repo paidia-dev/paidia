@@ -1,7 +1,7 @@
 /**
  * `checks.sandbox-default` (docs/plan.md D105): the default build's frame documents
- * and header files are the goldens in `tests/golden/sandbox-default/`, and no bundle
- * of the build names `allow-same-origin`.
+ * and header files are the goldens in `tests/golden/sandbox-default/`, no bundle
+ * of the build names `allow-same-origin`, and one makes a frame with `allow-scripts`.
  *
  *   node tests/sandbox-default.ts <built-directory>            compare
  *   node tests/sandbox-default.ts <built-directory> --update   rewrite the goldens
@@ -95,7 +95,8 @@ export function problems(built: string): string[] {
       const text = readFileSync(file, "utf8");
       if (text.includes("allow-same-origin"))
         found.push(`${relative(built, file)}: names allow-same-origin`);
-      if (text.includes('"allow-scripts"')) sandboxed = true;
+      // The string literal in any of JavaScript's quotes: minified code writes `allow-scripts`.
+      if (/(["'`])allow-scripts\1/.test(text)) sandboxed = true;
     }
   if (!sandboxed) found.push('no bundle makes a frame with sandbox="allow-scripts"');
   return found;

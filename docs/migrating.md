@@ -1,5 +1,13 @@
 # Migrating
 
+## Loading near the viewport (D110)
+
+| Before | Now |
+|---|---|
+| Each element loaded its code (the model, the view, the editor) when it was connected, on or off screen | when it comes within one viewport of the visible area; `load="eager"` on the element gives the old behaviour, `load="idle"` and `load="click"` load later still |
+| A test or script that waited for an element below the fold to mount (`:state(mounted)`, `.pg-toolbar`) | scroll it near first, or ask for `ready` (`await el.ready`), which loads it at once; the editor still waits until the element is seen, as before |
+| `@codemirror/lsp-client` rendered a server's Markdown with `marked` from the editor's chunk | `marked` is a chunk of its own, fetched when the language-server client starts; until it arrives a Markdown answer shows as text |
+
 ## The name Paidia (D104)
 
 The project, its packages, elements, command and Nix names are Paidia's now. Nothing keeps the

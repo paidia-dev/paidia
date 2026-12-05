@@ -182,6 +182,7 @@ const playgroundSpec: Spec = {
     precompute: "precompute",
     attach: "attach",
     unstyled: "unstyled",
+    load: "load",
   },
   booleans: ["readonly", "precompute", "attach", "unstyled"],
   properties: ["messages"],
@@ -246,6 +247,8 @@ export const Playground = defineComponent({
     attach: { type: Boolean, default: undefined },
     /** Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). */
     unstyled: { type: Boolean, default: undefined },
+    /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+    load: { type: String, default: undefined },
     /** The program, controlled: the element shows it, and `@code-change` or `v-model:code` hears the reader's edits. The server's HTML has it as the static view. */
     code: { type: String, default: undefined },
     /** The program the editor starts with, not controlled. */
@@ -297,6 +300,7 @@ const playgroundOutputSpec: Spec = {
     controls: "controls",
     chrome: "chrome",
     unstyled: "unstyled",
+    load: "load",
   },
   booleans: ["controls", "unstyled"],
   properties: ["playground", "messages"],
@@ -325,6 +329,8 @@ export const PlaygroundOutput = defineComponent({
     chrome: { type: String, default: undefined },
     /** Leaves out the default look; what function needs stays. */
     unstyled: { type: Boolean, default: undefined },
+    /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+    load: { type: String, default: undefined },
     /** The model or its element. */
     playground: { type: null as unknown as PropType<PlaygroundModel | Element>, default: undefined },
     /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
@@ -363,6 +369,7 @@ const playgroundItemsSpec: Spec = {
     language: "language",
     base: "base",
     unstyled: "unstyled",
+    load: "load",
   },
   booleans: ["readonly", "unstyled"],
   properties: ["playground", "messages", "snapshot", "items"],
@@ -395,6 +402,8 @@ export const PlaygroundItems = defineComponent({
     base: { type: String, default: undefined },
     /** Leaves out the default look; what function needs stays. */
     unstyled: { type: Boolean, default: undefined },
+    /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+    load: { type: String, default: undefined },
     /** The model or its element. */
     playground: { type: null as unknown as PropType<PlaygroundModel | Element>, default: undefined },
     /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
