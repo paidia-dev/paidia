@@ -3,7 +3,8 @@
  * packages/element/modules.ts) in Chromium, Firefox and WebKit. Each page works; the
  * files it fetches in each phase equal `tests/golden/configurations/<name>.json` (from
  * the test server's log, so an eager import fails here, not a budget later); the
- * script it downloads is within its budget; the code's box does not move.
+ * script it downloads is within its budget; the code's box does not move; and what
+ * else its row's `asserts` says (below the fold: only `define` until a playground is near).
  *
  * Phases: `parse` (the page loaded, nothing scrolled), `near` (the first playground
  * scrolled into view), `active` (Run pressed, its output shown). A phase ends when the
@@ -19,8 +20,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { CONFIGURATIONS, type ConfigurationName } from "../packages/element/modules.ts";
-import { brotli } from "../packages/element/sizes.ts";
+import {
+  CONFIGURATIONS,
+  type ConfigurationName,
+  type ModuleName,
+} from "../packages/element/modules.ts";
+import { brotli, measure } from "../packages/element/sizes.ts";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
 
 const dir = process.env["E2E_CONFIGURATIONS"];
@@ -46,6 +51,20 @@ function normalisePath(path: string): string {
     .replace(/\/([a-z0-9-]+)\.[0-9a-f]{12}\//, "/$1.*/")
     .replace(/\/[0-9a-f]{64}(\.\w+)$/, "/*$1");
 }
+
+/** The element's script files that modules bring, as the test server logs them. */
+function scriptOf(...names: ModuleName[]): Set<string> {
+  const report = measure(join(dir ?? "", "site", "element"));
+  return new Set(
+    names
+      .flatMap((name) => report.modules[name]?.files ?? [])
+      .map((f) => normalisePath(`/element/${f}`)),
+  );
+}
+
+/** What a phase fetched of the element's script beyond `allowed`. */
+const beyond = (phase: readonly string[] | undefined, allowed: Set<string>) =>
+  (phase ?? []).filter((p) => p.startsWith("/element/") && p.endsWith(".js") && !allowed.has(p));
 
 /**
  * A log of requests: `METHOD /path`, the method dropped for GET; no favicon; each path once
@@ -231,6 +250,8 @@ test("below-fold: playgrounds out of view", async ({ browser, browserName }) => 
     [{ phase: "parse" }, near("p"), run("p", echo.prints)],
     "p",
   );
+  // Nothing but `define` until a playground is near (D110).
+  expect(beyond(phases["parse"], scriptOf("define"))).toEqual([]);
   golden("below-fold", browserName, { echo: phases });
   budget("below-fold", [script]);
 });
@@ -244,6 +265,8 @@ test("upgrade: `data-upgrade`, blocks out of view", async ({ browser, browserNam
     [{ phase: "parse" }, near("p"), run("p", echo.prints)],
     "p",
   );
+  // Nothing but `define` and `upgrade` until a playground is near (D110).
+  expect(beyond(phases["parse"], scriptOf("define", "upgrade"))).toEqual([]);
   golden("upgrade", browserName, { echo: phases });
   budget("upgrade", [script]);
 });

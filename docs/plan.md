@@ -3204,7 +3204,8 @@ left a choice. Sections are added as the layers land.
   (`run`, `activate`, `hover`, …), `answers` members answer from what is known (`output(id)` is
   idle, `state` is `loading`), `lazy` properties are promises (`ready`), and a property set
   before the upgrade is taken over. States go to `ElementInternals.states`. The implementation
-  (`playground.tsx`, `output.tsx`, `items.tsx`) is a chunk loaded with the first instance.
+  (`playground.tsx`, `output.tsx`, `items.tsx`) is a chunk loaded with the first instance
+  (since D110, when the element comes near the viewport, or as its `load` attribute says).
 - **`<paidia-playground>`** makes its model from its attributes and children at its first
   connection and keeps it across a move. Disconnecting detaches the editor and, after 30 s,
   drops the model, keeping the code. Changing `language`, `base` or `scope` makes a new model
@@ -6063,6 +6064,65 @@ each user's entry a scope); a listed `network` origin can supply code; a content
 place a control around misleading markup (a contained run); a site package's Markdown can carry
 in a link what its server saw; an extension is the page.
 
+### D110. Load near the viewport, lean builds, Markdown off the editor's path (2026-12-05)
+
+The first work package of D108 (W1): three changes that need no new seam.
+
+- **The `load` attribute** on `<paidia-playground>`, `<paidia-output>` and `<paidia-items>`:
+  `visible` (the default) loads the element's implementation when it comes within one viewport
+  of the visible area (one shared `IntersectionObserver`, `rootMargin: 100%`; at once where
+  there is none), `idle` when the browser is idle (`requestIdleCallback`, else a timer),
+  `click` on the first `pointerdown`, `focusin` or `keydown` in the element, `eager` when it is
+  connected (the old behaviour). Until then the static view (D80) shows. A method, a property
+  the implementation owns being set, `ready`, and an element that needs it load it at once: a
+  view loads the playground its `for` (or `playground`) names, and a cell the cells its
+  `depends-on` names (D92), whatever their own `load`; a hidden playground whose outputs are
+  shown elsewhere keeps working. An `attach` playground, hidden until it mounts, comes near
+  when the `<pre>` it attaches to does (D80), and `click` listens on both. The value is read
+  when the element is connected and when it changes; `upgrade()` and the fences never set it.
+  Why: a page whose playgrounds are below the fold paid 286 kB of script on load. The editor
+  still loads when the element is first seen, focused or typed into, as before.
+- **Whitespace removed.** Vite's library mode keeps whitespace in ES output so that a
+  bundler can read pure annotations; the element's files go to browsers as they are (from a
+  site, a CDN, the npm package's `cdn/element/`), so `packages/element/build.ts` sets
+  `minify: true` on the output when it minifies: about 8 % less script (the playground module
+  from about 138 to 126.6 kB). `PG_NOMINIFY` still turns minifying off. `embed.js` is built
+  by its own script and keeps its whitespace for now. The minifier writes a lazy import's
+  specifier as a template literal, which the loader's guard (D88) did not read: the build
+  quotes them before wrapping, then fails if any lazy import is left unchecked (the embed's
+  tampered-lazy-chunk test caught it); `checks.sandbox-default` finds the frame's
+  `allow-scripts` in any of JavaScript's quotes. The default's documents, headers and goldens
+  are unchanged.
+- **`marked` off the editor's static path.** `@codemirror/lsp-client` imports `marked` at its
+  top and renders a server's Markdown synchronously. The element's build resolves that import to
+  a stand-in (`packages/core/editor/marked.ts`): a `Marked` class that keeps the client's options
+  and parses once `loadMarked()` has fetched the real one, which the library client's start
+  calls (`core/lsp.ts`). Until it arrives (a server takes longer to start than 11 kB takes to
+  load) a Markdown answer shows as escaped text. The `markdown` module now loads at `active`
+  (Run or Activate), not with the editor; the editor chunk is 119.4 kB. The session's queries
+  load it on first use, as before. W5 removes the library client and the stand-in with it.
+
+**Measured** (2026-12-05, brotli, the configurations' script in every phase, three browsers):
+
+| Configuration | W0 | W1 | Until near |
+|---|---|---|---|
+| `below-fold` | 286.5 kB | 264.3 kB | `define` only: 6.4 kB |
+| `upgrade` | 287.8 kB | 265.4 kB | `define` and `upgrade`: 68.2 kB |
+| `run`, `basic`, `full` | 286.5 kB | 264.3 kB | – |
+| `headless` (a site's minified build) | 215.8 kB | 198.6 kB | – |
+| `embed` | 291.1 kB | 268.9 kB | – |
+| `wrappers` | 348.4 kB | 349.7 kB | – |
+
+Module and configuration ceilings in `packages/element/modules.ts` moved to these sizes by
+D108's rule, but for `wrappers`, which keeps its ceiling: a framework's build already
+removed the whitespace, so only the additions show there. `define` grew by about 0.5 kB (the
+observer, the four modes, waking what a view or cell needs), to 6.4 kB against D108's target
+of 6 kB. Tests: `tests/load.spec.ts` (each mode, a method, a changed `load`, a view and a cell
+that wake what they need), `tests/static.spec.ts` (an `attach` playground) and
+`tests/configurations.spec.ts`, whose `below-fold` and `upgrade` pages now assert that nothing
+but `define` (and `upgrade`) is fetched before a playground is near, in Chromium, Firefox and
+WebKit; `core/editor/marked.test.ts`.
+
 ## 4. Repository layout
 
 ```
@@ -6089,7 +6149,7 @@ packages/
   serve/                  serveDirectory: a built directory served with its headers (D68)
   solid/                  createPlayground, <Playground>, item components, playground.css
   element/                <paidia-playground>, <paidia-output> and <paidia-items>: shells that
-                          load their code with the first instance; the API as data (D69); every
+                          load their code near the viewport (D110); the API as data (D69); every
                           module a page can download, as data (modules.ts, D108); the loader and
                           the embed (D88; the loader MIT OR Apache-2.0)
   adapters/               the generators printed from the API, and the React, Preact, Vue,

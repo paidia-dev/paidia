@@ -12,7 +12,6 @@
       "/paidia/cdn/element/define.js",
       "/paidia/cdn/element/editor-*.js",
       "/paidia/cdn/element/graph-*.js",
-      "/paidia/cdn/element/marked.esm-*.js",
       "/paidia/cdn/element/playground-*.js",
       "/paidia/cdn/element/protocol-*.js",
       "/paidia/cdn/element/rolldown-runtime-*.js",
@@ -26,6 +25,7 @@
       "/echo/cdn/blobs/*.js",
       "/echo/cdn/blobs/*.txt",
       "/paidia/cdn/element/lsp-*.js",
+      "/paidia/cdn/element/marked.esm-*.js",
       "/paidia/cdn/element/negotiation-*.js",
       "/paidia/cdn/element/sanitize-*.js",
       "/paidia/cdn/frames/wasm/*.html"

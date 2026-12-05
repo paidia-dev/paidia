@@ -3,33 +3,33 @@
     "parse": [
       "/below-fold.html",
       "/configurations.css",
+      "/element/config-*.js",
+      "/element/define.js",
+      "/element/shells-*.js",
+      "/element/static.css"
+    ],
+    "near": [
       "/element/PlaygroundOutput-*.js",
       "/element/catalog-*.js",
       "/element/changes-*.js",
       "/element/common-*.js",
-      "/element/config-*.js",
-      "/element/define.js",
+      "/element/editor-*.js",
       "/element/graph-*.js",
       "/element/playground-*.js",
       "/element/protocol-*.js",
       "/element/rolldown-runtime-*.js",
       "/element/sandbox-*.js",
-      "/element/shells-*.js",
+      "/element/semantic-tokens-*.js",
       "/element/snapshot-*.js",
-      "/element/static.css",
       "/index.json",
       "/packages/echo.*/echo.tmLanguage.json",
       "/packages/echo.*/manifest.json"
-    ],
-    "near": [
-      "/element/editor-*.js",
-      "/element/marked.esm-*.js",
-      "/element/semantic-tokens-*.js"
     ],
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
       "/element/lsp-*.js",
+      "/element/marked.esm-*.js",
       "/element/negotiation-*.js",
       "/element/sanitize-*.js",
       "/frame/wasm/*.html"

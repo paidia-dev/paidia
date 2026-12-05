@@ -11,7 +11,6 @@
       "/element/define.js",
       "/element/editor-*.js",
       "/element/graph-*.js",
-      "/element/marked.esm-*.js",
       "/element/playground-*.js",
       "/element/protocol-*.js",
       "/element/rolldown-runtime-*.js",
@@ -28,6 +27,7 @@
       "/blobs/*.js",
       "/blobs/*.txt",
       "/element/lsp-*.js",
+      "/element/marked.esm-*.js",
       "/element/negotiation-*.js",
       "/element/sanitize-*.js",
       "/frame/wasm/*.html"
@@ -45,7 +45,6 @@
       "/element/define.js",
       "/element/editor-*.js",
       "/element/graph-*.js",
-      "/element/marked.esm-*.js",
       "/element/playground-*.js",
       "/element/protocol-*.js",
       "/element/rolldown-runtime-*.js",
@@ -61,6 +60,7 @@
     "active": [
       "/blobs/*.js",
       "/element/lsp-*.js",
+      "/element/marked.esm-*.js",
       "/element/negotiation-*.js",
       "/element/sanitize-*.js",
       "/frame/wasm/*.html"
@@ -78,7 +78,6 @@
       "/element/define.js",
       "/element/editor-*.js",
       "/element/graph-*.js",
-      "/element/marked.esm-*.js",
       "/element/playground-*.js",
       "/element/protocol-*.js",
       "/element/rolldown-runtime-*.js",
@@ -95,6 +94,7 @@
       "/blobs/*.js",
       "/blobs/*.wasm",
       "/element/lsp-*.js",
+      "/element/marked.esm-*.js",
       "/element/negotiation-*.js",
       "/element/sanitize-*.js",
       "/frame/wasm/*.html"

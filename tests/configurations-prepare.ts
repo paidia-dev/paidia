@@ -167,7 +167,8 @@ await build({
       formats: ["es"],
       fileName: () => "headless.js",
     },
-    rollupOptions: { output: { chunkFileNames: "[name]-[hash].js" } },
+    // A site's app build removes whitespace; library mode alone would keep it.
+    rollupOptions: { output: { chunkFileNames: "[name]-[hash].js", minify: true } },
   },
 });
 await writeFile(
