@@ -4,7 +4,8 @@ The reference of the three custom elements, generated from `packages/element/api
 edit it by hand: `node packages/adapters/gen/write.ts --write`). `paidia/element/define` defines
 them under these names; `paidia/element` exports the classes alone. How to use them is in
 the README; the look, with every custom property and how to add a stylesheet, is in
-[styling.md](styling.md). A member that is not listed here is not
+[styling.md](styling.md); what the sandbox holds, and that the site's `run()` of a link's
+program waits for the reader, is in [sandbox.md](sandbox.md). A member that is not listed here is not
 part of the API.
 
 The same description prints the wrappers (`paidia/react`, `/preact`), the JSX and

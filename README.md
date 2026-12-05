@@ -25,7 +25,8 @@ framework, with the flake module that puts them on a site (`docs/plan.md` D72,
   or more workers (WebAssembly, with a JavaScript fallback). Workers speak the Language
   Server Protocol for the editor, and a few `playground/*` methods for running code.
 - **Sandboxed.** Code runs in a Web Worker inside an `<iframe sandbox="allow-scripts">`: an
-  opaque origin, no network, no storage. It runs only when the reader presses Run.
+  opaque origin, no network, no storage. It runs only when the reader presses Run, and code
+  from a link is never run by the site's script before that (docs/sandbox.md).
 - **Nothing large loads early.** Highlighting works at once. The engine downloads when the
   reader activates a playground, on a button that says how much.
 - **One engine per language per page,** shared by every playground on it.

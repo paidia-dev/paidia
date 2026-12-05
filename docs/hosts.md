@@ -53,6 +53,11 @@ removed and the error `frame-policy` names the two fixes and prints this command
 is not blocked by `frame-src`. A frame document opened as a page does nothing: it runs only with
 an opaque origin and a parent.
 
+Frame documents are also sent with a `Permissions-Policy` that denies every browser feature
+(docs/sandbox.md, docs/plan.md D105); a host with no headers does without it. The frame reports
+its own policy in `listening`, and a frame whose policy is not the page's expectation is refused
+(`sandbox-mismatch`). What the sandbox holds, and the setting, is in [sandbox.md](sandbox.md).
+
 `paidia site <out> node_modules/@scope/language …` builds a playgrounds directory from npm
 language packages (a package's `cdn/` is a one-package built directory; `lib.mkLanguageNpm`
 makes it) with the framework's frames and elements; `paidia frames <dir>` copies the frame
