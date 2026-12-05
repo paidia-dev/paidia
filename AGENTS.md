@@ -85,14 +85,16 @@ Done (decisions in `docs/plan.md`, by number):
    and any fix-up as soon as it is ready. Choose the best current, idiomatic solution;
    research when unsure; record each decision in `docs/plan.md` with its date and reason.
    Ask only before reversing the author's decision or taking an outward action not asked for.
-5. **The default sandbox is not negotiable.** With `sandbox` unset: the frame is
-   `sandbox="allow-scripts"`, never `allow-same-origin`; no network from a frame or worker;
+5. **The default sandbox is not negotiable.** With `sandbox` unset, the default is D109's
+   table, decided protection by protection by the author's rule; a row takes effect when its
+   work package lands, and until then the built behaviour is D105's. Among its rows: the frame
+   is `sandbox="allow-scripts"`, never `allow-same-origin`; no network from a frame or worker;
    nothing runs without the reader's action (`.claude/rules/sandbox.md`). A site lowers it
    only through `configure({ sandbox })` and the matching build flags (D105); never from
-   Markdown, an attribute, a manifest, an index, a message or the URL. Foreign code always
-   runs at the default. Never change the default, add or widen a level, or edit
-   `tests/packages/escape/expected/frame.json` without the author's approval. Every level
-   keeps its escape tests in three browsers.
+   Markdown, an attribute, a manifest, an index, a message or the URL. Changing a row, adding
+   or widening a switch, or editing or moving a default golden or escape table needs the
+   author's approval. Foreign code always runs at the default. Every switch keeps its escape
+   tests in three browsers.
 6. **No language name in the core, frame or UI** (D1).
 7. **Licences by part** (D73; each file's SPDX header or `REUSE.toml` says which; `reuse lint`
    is a check):
