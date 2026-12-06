@@ -6990,7 +6990,9 @@ or table of the default changes, and `checks.sandbox-default` passes without `--
   `autorun`, `markup` and `frameSite` follow in their packages. The set is closed.
 - **What moved.** `frame/policy.ts` to `sandbox/frame/policy.ts`, without the network's rules:
   `policies`, `expectedPolicy` and `policyMatches` take the directives a switch adds (`extra`),
-  and the network switch's `policy.ts` holds `connectSrc`, `withNetwork`, `networkOf` and the
+  and the network switch's `policy.ts` holds `connectSrc`, `withNetwork` (written without the
+  frame's module, so that the page chunk shares no file with the kernel and a bundler adds no
+  request to a default page), `networkOf` and the
   `connect-src` a page lists for an inline frame (`withPageConnect`, used by `headers`).
   `validateNetwork` is `network/validate.ts`; the renderers value's validator
   `renderers/validate.ts`; `networkFrames` and the record `network/build.ts`; the flag, the
