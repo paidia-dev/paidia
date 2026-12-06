@@ -138,9 +138,13 @@ paidia headers dist/paidia --base /paidia/ --for json > config/paidia-headers.js
 ```
 
 The file is a list of `{ "path", "name", "value" }`: a `path` is exact, or ends in `*`
-(a prefix). Apply every entry whose path matches the request, and **set** the header (replace
-the value; never append). The frame documents' `Content-Security-Policy` replaces the site's
-own: set the frame rules after the site's headers.
+(a prefix). Apply the entries in the order the list gives them (general paths first, the frame
+paths last), each one whose path matches the request:
+
+- a string `value` **sets** the header (replaces the value; never appends);
+- `"value": null` **removes** the header. A rule's removals come before its sets: the frame
+  documents' `Content-Security-Policy` replaces the site's own, and with `--x-frame-options
+  detach` an `X-Frame-Options: DENY` the site sends is removed from them.
 
 | Framework | Checked | Where |
 |---|---|---|
@@ -157,7 +161,10 @@ class PaidiaHeaders
   def initialize(app) = @app = app
   def call(env)
     status, headers, body = @app.call(env)
-    RULES.each { |r| headers[r["name"]] = r["value"] if File.fnmatch?(r["path"], env["PATH_INFO"]) }
+    RULES.each do |r|
+      next unless File.fnmatch?(r["path"], env["PATH_INFO"])
+      r["value"].nil? ? headers.delete(r["name"]) : headers[r["name"]] = r["value"]
+    end
     [status, headers, body]
   end
 end
@@ -176,7 +183,10 @@ class PaidiaHeaders:
         response = self.get_response(request)
         for r in RULES:
             if fnmatch.fnmatchcase(request.path, r["path"]):
-                response[r["name"]] = r["value"]
+                if r["value"] is None:
+                    response.headers.pop(r["name"], None)
+                else:
+                    response[r["name"]] = r["value"]
         return response
 ```
 
@@ -192,9 +202,12 @@ defmodule MyAppWeb.PaidiaHeaders do
     register_before_send(conn, fn conn ->
       Enum.reduce(@rules, conn, fn %{"path" => path, "name" => name, "value" => value}, conn ->
         prefix = String.trim_trailing(path, "*")
-        if conn.request_path == path or (prefix != path and String.starts_with?(conn.request_path, prefix)),
-          do: put_resp_header(conn, String.downcase(name), value),
-          else: conn
+        matches = conn.request_path == path or (prefix != path and String.starts_with?(conn.request_path, prefix))
+        cond do
+          not matches -> conn
+          is_nil(value) -> delete_resp_header(conn, String.downcase(name))
+          true -> put_resp_header(conn, String.downcase(name), value)
+        end
       end)
     end)
   end
@@ -208,7 +221,11 @@ public function handle($request, Closure $next)
     $response = $next($request);
     foreach (json_decode(file_get_contents(config_path('paidia-headers.json')), true) as $r) {
         if (fnmatch($r['path'], '/'.ltrim($request->path(), '/'))) {
+            if ($r['value'] === null) {
+            $response->headers->remove($r['name']);
+        } else {
             $response->headers->set($r['name'], $r['value']);
+        }
         }
     }
     return $response;
@@ -224,12 +241,15 @@ app.Use(async (context, next) =>
     {
         foreach (var r in rules)
             if (Matches(r.Path, context.Request.Path.Value!))
-                context.Response.Headers[r.Name] = r.Value;
+            {
+                if (r.Value is null) context.Response.Headers.Remove(r.Name);
+                else context.Response.Headers[r.Name] = r.Value;
+            }
         return Task.CompletedTask;
     });
     await next();
 });
-record Rule(string Path, string Name, string Value);
+record Rule(string Path, string Name, string? Value);
 static bool Matches(string pattern, string path) =>
     pattern.EndsWith('*') ? path.StartsWith(pattern[..^1], StringComparison.Ordinal) : path == pattern;
 ```

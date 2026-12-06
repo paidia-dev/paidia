@@ -7968,8 +7968,8 @@ Carries guarantees 7 to 9 of D108's third amendment; `docs/sites.md` is the guid
   holds the whole list (`paidia-playground`, `paidia-output`, `paidia-items`); `template` content
   is not reached by `querySelectorAll`.
 - **`paidia headers --for json`:** `[{ path, name, value }]`, one entry per header of each rule
-  (`toJson`, `FORMATS`); a rule's detaches are not listed, since a framework that assigns headers
-  replaces the value. A row in the headers' golden test.
+  (`toJson`, `FORMATS`); a rule's detaches come first as entries with `value: null`, which
+  means remove the header (`--x-frame-options detach` needs it), then its sets, in rule order. A row in the headers' golden test.
 - **The morph test** (`tests/static.spec.ts`, Chromium): idiomorph 0.8.0 (dev dependency, 0BSD,
   within D73's list; the lock only), the algorithm of htmx 4 and Turbo 8. The same HTML keeps the
   reader's edit and the editor's focus; new text replaces the text; a new element and a clone
