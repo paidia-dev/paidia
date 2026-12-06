@@ -79,8 +79,9 @@ Done (decisions in `docs/plan.md`, by number):
    conversation; standing decisions are stated in their own terms. Notes for the projects that
    use this one go in `private/` (git-ignored). Change nothing outside this repository.
 4. **Work through the plan without asking** (the author, 2026-11-30). Take its next step
-   and any fix-up as soon as it is ready. Choose the best current, idiomatic solution;
-   research when unsure; record each decision in `docs/plan.md` with its date and reason.
+   and any fix-up as soon as it is ready. Choose the best current, idiomatic solution, also
+   over a small detail of a request or brief (2026-12-06; say where you differ); research
+   when unsure; record each decision in `docs/plan.md` with its date and reason.
    Ask only before reversing the author's decision or taking an outward action not asked for.
 5. **The default sandbox is not negotiable.** With `sandbox` unset, the default is D109's
    table, decided protection by protection by the author's rule; a row takes effect when its
