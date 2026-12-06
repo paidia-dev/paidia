@@ -23,7 +23,11 @@ a module only when something declares it, and only when its phase comes. Why and
 | `highlighter` | the highlighter (D112): Shiki's tokenizer primitives and JavaScript regex engine, over a package's grammar | the editor, uncoloured static code in a mounted view (`tokens()`), a code item, `paidia/highlight` | mount | `playground` | 34.3 kB | page |
 | `editor-basic` | CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours; read-only in place | `editor="basic"` or `"full"` (the default) on `<paidia-playground>` | edit | `playground`, `highlighter` | 103.9 kB | page |
 | `editor-lsp` | the editor as a client of the session: diagnostics, completion, hover, signature help, inlay hints, semantic tokens, keys for format and definition | `editor="full"` and a worker serving `lsp`, minus what `disable` names | active | `editor-basic`, `lsp` | 7.6 kB | page |
-| `lsp` | the `lsp` feature (D117): the model's language-server session and its queries (D85) | `editor="full"` and a worker serving `lsp`, a query method (`hover`, `inlayHints`) | active | `playground` | 6.8 kB | page |
+| `lsp` | the `lsp` feature (D117): the model's language-server session and its queries (D85) | `editor="full"` and a worker serving `lsp`, a query method (`hover`, `inlayHints`) | active | `playground` | 7.0 kB | page |
+| `marks` | the `marks` feature (D117): ranges a site marks or links, and the pointer's | every playground; a call before it is in waits for it | near | `playground` | 0.4 kB | page |
+| `cells` | the `cells` feature (D92, D117): the cells a playground builds on | a playground with an `id` or a `depends-on` | near | `playground` | 0.8 kB | page |
+| `remote` | the `remote` feature (D93, D117): the reader's agreement to send code to the site's remote | a playground that names a remote, or whose package has a worker on one | near | `playground` | 0.9 kB | page |
+| `examples` | the `examples` feature (D117): the package's example programs | the examples menu, `examples()` | active | `playground` | 0.3 kB | page |
 | `storage-codec` | the stored program's format, the storage adapters and the share link's codec (D105) | the `storage` or `share` feature | active | `playground` | 1.6 kB | page |
 | `stored` | the `storage` feature (D117): the reader's edits kept in the page's storage | a playground that names a `storage` and a `storageKey` | active | `playground`, `storage-codec` | 0.9 kB | page |
 | `share` | the `share` feature (D117): a program in the page's URL | a playground with `share` | active | `playground`, `storage-codec` | 0.5 kB | page |
@@ -62,6 +66,6 @@ script is within the ceiling below (brotli, every phase).
 | `readonly-none` | `editor="none"` and a site's own Edit button, which clears `readonly` and raises the rung | 244.3 kB | no editor chunk before Edit; Edit loads it once; the code's box does not move (D106) |
 | `basic` | `editor="basic"`, a language with a server | 232.1 kB | no session, completion, lint or `marked` chunk; the highlighter chunk loads; a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114) |
 | `full` | the default, a language with a server | 244.3 kB | – |
-| `headless` | `createModel` and one run, bundled by Vite, in a page | 39.6 kB | – |
+| `headless` | `createModel` and one run, bundled by Vite, in a page | 38.3 kB | – |
 | `embed` | `editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers | 237.4 kB | – |
 | `wrappers` | React, Preact, Vue, Svelte and Angular, rendered on a server and hydrated, on `full` | 329.3 kB | – |

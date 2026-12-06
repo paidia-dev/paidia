@@ -827,19 +827,25 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     expect(engine.produced).toEqual([]);
   });
 
-  it("never lets a share link or a stored entry replace the code of a read-only playground", async () => {
-    await link("evil()");
-    const { storage } = memory({ k: "stored" });
-    const note = vi.spyOn(console, "info").mockImplementation(() => {});
-    const { pg } = rig({ share: "a", storage, storageKey: "k", readOnly: true, code: "site's" });
-    await pg.ready;
-    await vi.waitFor(() => expect(note).toHaveBeenCalledTimes(1));
-    await settle();
-    expect(pg.code).toBe("site's");
-    expect(pg.provenance).toBe("page");
-    expect(note).toHaveBeenCalledTimes(1);
-    note.mockRestore();
-  });
+  it.each([
+    ["readOnly", { readOnly: true }],
+    ['editor="none", which implies it', { editor: "none" as const }],
+  ])(
+    "never lets a share link or a stored entry replace the code of a read-only playground (%s)",
+    async (_name, readOnly) => {
+      await link("evil()");
+      const { storage } = memory({ k: "stored" });
+      const note = vi.spyOn(console, "info").mockImplementation(() => {});
+      const { pg } = rig({ share: "a", storage, storageKey: "k", ...readOnly, code: "site's" });
+      await pg.ready;
+      await vi.waitFor(() => expect(note).toHaveBeenCalledTimes(1));
+      await settle();
+      expect(pg.code).toBe("site's");
+      expect(pg.provenance).toBe("page");
+      expect(note).toHaveBeenCalledTimes(1);
+      note.mockRestore();
+    },
+  );
 
   it("asks for the reader again when the foreign code changes after the reader ran it", async () => {
     await link("evil()");

@@ -959,7 +959,7 @@ export class Model extends EventTarget {
       if (found) break;
     }
     if (!found || this.#disposed) return false;
-    if (this.#options.readOnly) {
+    if (this.#readOnly()) {
       this.#ignored();
       return false;
     }
@@ -2162,7 +2162,7 @@ export class Model extends EventTarget {
         model.#edited = value;
       },
       fallback: (text) => {
-        if (this.#options.readOnly) return this.#ignored();
+        if (this.#readOnly()) return this.#ignored();
         this.#provenanceIs("page");
         if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), text));
         else this.#code = text;
