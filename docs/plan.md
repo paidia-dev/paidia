@@ -7942,3 +7942,33 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   embed builds fail a chunk with a module of it (`packages/element/no-framework.ts`), and
   `npm-check.ts` fails a file of the npm package that imports it. AGENTS.md rule 7 names the
   licence. No file of theirs is in `REUSE.toml`.
+
+### D90. Marks, bands and compare (W11, 2026-12-06)
+
+- **Notation** (`docs/fences.md`): the markers the fence grammar already resolved are now drawn by
+  the editor too. `diff` and `bands` are fence flags and attributes (`<paidia-playground diff
+  bands markers>`, also properties); a `diff` text's signs are stripped by `splitDiff`
+  (`packages/protocol/diff-fence.ts`): `+` inserted, `-` deleted, a space kept, any other first
+  character leaves the line whole. The element runs the after text; the static view keeps the
+  signed text, so the page reads the same before and after the upgrade.
+- **Editor**: `core/editor/markers.ts`, a lazy chunk (`editor-markers`) loaded only when marks,
+  bands or removed lines are declared, over `EditorAdapter.decorate`. One field holds line marks,
+  word marks, band marks and the deleted lines (block widgets that are no part of the document); a
+  span maps through edits and a word mark is dropped when its text is gone. A gutter column of
+  fixed width carries the labels, band numbers and signs, so the code's box never moves. A label is
+  read before its line. The `plain` rung draws nothing.
+- **Bands**: the `marks` feature (`bandsOf`) numbers the distinct source ranges of the outputs'
+  items, in code coordinates, eight colours round; an output part (a code span, a graph node, a
+  frame) matching a range takes the same class and number (`showBand`). Graph nodes take the
+  colour only.
+- **Compare**: `diff` feature (`core/diff.ts`, a Myers line diff capped at 1500 lines, beyond
+  which the whole text is one change); `pg.diff(a, b)` and `pg.pin(output)`; the Pin control;
+  `<paidia-output compare="pinned" | "<output id>" layout="unified" | "split">` over
+  `view/compare.ts`. `previous` is not offered: a pinned result is explicit and costs no history.
+- **Tokens**: `mark`, `ins`, `del` and `band-1` to `band-8` are tints of the hues, so every
+  preset follows; forced colours draw outlines and signs. Catalogue keys for Pin and the compare
+  texts are new.
+- **Pay for use**: `marks` (with the fence reader), `editor-markers`, `diff` and `compare` are
+  chunks of their own; no configuration without these features changes its files.
+- **Deviations from the brief**: regex markers are refused in Markdown and `upgrade()` as before;
+  they pass only through the attribute. The removed lines have no syntax colour.
