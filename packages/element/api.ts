@@ -9,7 +9,8 @@
  *
  *   node packages/adapters/gen/write.ts --write
  */
-import { ALL, plainOf } from "../core/tokens.ts";
+import { plainOf } from "../core/tokens.ts";
+import { ALL } from "../core/tokens-all.ts";
 import { paidiaControl, paidiaItems, paidiaOutput, paidiaPlayground } from "./specs.ts";
 
 export interface Member {

@@ -96,7 +96,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["pane"],
-    budget: 16400,
+    budget: 15800,
     reach: "page",
   },
   playground: {
@@ -106,7 +106,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls", "pane"],
     files: ["playground"],
-    budget: 39100,
+    budget: 39000,
     reach: "kernel",
   },
   control: {
@@ -249,7 +249,7 @@ export const MODULES = {
     loads: "mount",
     needs: ["playground"],
     files: ["highlight"],
-    budget: 17600,
+    budget: 17700,
     reach: "page",
   },
   "highlight-translate": {
@@ -281,7 +281,7 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground", "highlighter"],
     files: ["editor"],
-    budget: 105200,
+    budget: 104500,
     reach: "page",
   },
   "editor-lsp": {
@@ -315,6 +315,33 @@ export const MODULES = {
     budget: 2700,
     reach: "page",
   },
+  bands: {
+    holds: "the bands on the parts of an output (D90): which band a part maps to",
+    by: ["`bands` on `<paidia-playground>`, with an output part that maps to a source range"],
+    loads: "use",
+    needs: ["playground"],
+    files: ["bands"],
+    budget: 1500,
+    reach: "page",
+  },
+  "marks-sheet": {
+    holds: "the look of bands and of the compare pane (D90): `marks.css`",
+    by: ["the first band drawn on an output part", "`<paidia-output compare>`"],
+    loads: "use",
+    needs: ["playground"],
+    files: ["marks-sheet"],
+    budget: 1200,
+    reach: "page",
+  },
+  "diff-host": {
+    holds: "the `diff` attribute (D90): the after text and the marks that come from the signs",
+    by: ["`diff` on `<paidia-playground>`"],
+    loads: "near",
+    needs: ["playground"],
+    files: ["diff-host"],
+    budget: 400,
+    reach: "page",
+  },
   "editor-markers": {
     holds:
       "the editor's marks (D90): line and word marks, labels, deleted lines, band colours and the gutter column, mapped through edits",
@@ -322,7 +349,7 @@ export const MODULES = {
     loads: "edit",
     needs: ["editor-basic", "marks"],
     files: ["markers"],
-    budget: 1700,
+    budget: 2900,
     reach: "page",
   },
   diff: {
@@ -341,7 +368,7 @@ export const MODULES = {
     loads: "use",
     needs: ["playground", "diff"],
     files: ["compare"],
-    budget: 1000,
+    budget: 2200,
     reach: "page",
   },
   cells: {
@@ -523,7 +550,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["playground.css"],
-    budget: 6400,
+    budget: 5800,
     reach: "data",
   },
   loader: {

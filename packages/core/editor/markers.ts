@@ -17,7 +17,14 @@
  * - **Deleted lines** are block widgets above the line they stood before, struck through and not
  *   in the document.
  */
-import type { Extension, Range, StateEffect, StateField, Text } from "@codemirror/state";
+import type {
+  Compartment,
+  Extension,
+  Range,
+  StateEffect,
+  StateField,
+  Text,
+} from "@codemirror/state";
 import type {
   Decoration as Deco,
   DecorationSet,
@@ -27,6 +34,9 @@ import type {
   WidgetType,
 } from "@codemirror/view";
 import { type Marker, type MarkType, resolveMarkers } from "../../protocol/fence.ts";
+import { addDefaultSheet } from "../styles.ts";
+import { plainOf } from "../tokens.ts";
+import { MARK_TOKENS } from "../tokens-marks.ts";
 import type { EditorDecorations } from "../editor.ts";
 
 /**
@@ -50,6 +60,16 @@ export interface MarksSetup {
   start(): number;
   /** The words a screen reader hears. */
   words(): { inserted: string; deleted: string; marked: string };
+}
+
+/** The editor the marks are drawn in: its view, the compartment they take, the page's words. */
+export interface MarksHost {
+  view: EditorView;
+  slot: Compartment;
+  start(): number;
+  t(key: "markInserted" | "markDeleted" | "markMarked"): string;
+  /** A design token as a CSS value. */
+  v(token: string): string;
 }
 
 interface Span {
@@ -82,8 +102,53 @@ interface Marks extends Parts {
 
 const SIGN = { mark: "", ins: "+", del: "-" } as const;
 
+/**
+ * The marks' look in the editor (D90), on the page's tokens: a sheet the editor adds to every
+ * root the first time it draws a mark, in the default look's cascade layer.
+ */
+export const marksCss = (base: (token: string) => string): string => {
+  const v = (token: string): string => {
+    const own = MARK_TOKENS.find((t) => t.name === token);
+    return own
+      ? `var(--pg-${token}, var(--pgd-${token}, var(--pgt-${token}, ${plainOf(own)})))`
+      : base(token);
+  };
+  return `
+@layer paidia {
+/* The page's marks, bands and deleted lines (D90): the static view's classes, on the same tokens. */
+.cm-editor .pg-line-mark { background: ${v("mark")}; }
+.cm-editor .pg-line-ins { background: ${v("ins")}; }
+.cm-editor .pg-line-del { background: ${v("del")}; }
+.cm-editor .pg-word-mark { background: ${v("mark")}; border-radius: ${v("radius-small")}; }
+.cm-editor .pg-word-ins { background: ${v("ins")}; border-radius: ${v("radius-small")}; }
+.cm-editor .pg-word-del { background: ${v("del")}; border-radius: ${v("radius-small")}; }
+${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `.cm-editor .pg-band-${n} { background: ${v(`band-${n}`)}; }`).join("\n")}
+.cm-editor .pg-band { border-radius: ${v("radius-small")}; }
+.cm-editor .pg-marks-gutter { color: ${v("gutter")}; width: 0; min-width: 0; overflow: visible; }
+.cm-editor .pg-marks-gutter .cm-gutterElement { position: relative; padding: 0; }
+.cm-editor .pg-marks-cell { position: absolute; inset-inline-start: 0; display: inline-flex;
+  pointer-events: none; font-size: 0.7em; line-height: inherit; }
+.cm-editor .pg-marks-label { opacity: 0.7; font-size: 0.85em; user-select: none; }
+.cm-editor .pg-marks-band { min-width: 1.2em; text-align: center; border-radius: ${v("radius-small")};
+  color: ${v("fg")}; }
+.cm-editor .pg-removed { cursor: default; }
+.cm-editor .pg-removed-line { padding-inline: ${v("editor-padding-inline")}; }
+.cm-editor .pg-removed del { text-decoration: line-through; }
+.cm-editor .pg-removed .pg-sign { user-select: none; padding-inline-end: 1ch; }
+@media (forced-colors: active) {
+  .cm-editor :is(.pg-line-mark, .pg-word-mark, .pg-band) { background: transparent;
+    outline: 1px solid Highlight; outline-offset: -1px; }
+  .cm-editor :is(.pg-line-ins, .pg-word-ins) { background: transparent;
+    outline: 1px solid LinkText; outline-offset: -1px; }
+  .cm-editor :is(.pg-line-del, .pg-word-del) { background: transparent;
+    outline: 1px dashed ActiveText; outline-offset: -1px; }
+  .cm-editor .pg-marks-band { outline: 1px solid CanvasText; background: transparent; } }
+}
+`;
+};
+
 /** The marks extension over the editor's CodeMirror. */
-export function createMarks(cm: Cm) {
+export function createMarks(cm: Cm, host: MarksHost) {
   const { StateEffect, StateField, Decoration, EditorView, GutterMarker, gutter, WidgetType } = cm;
   /** Replaces what is drawn; `null` takes it all away. */
   const setMarks = StateEffect.define<EditorDecorations | null>();
@@ -371,5 +436,29 @@ export function createMarks(cm: Cm) {
     ];
   }
 
-  return { setMarks, marksExtension };
+  let ready = false;
+  return {
+    /** Draws what the editor was given, or takes it away (`null`). */
+    draw(drawn: EditorDecorations | null): void {
+      if (!ready) {
+        ready = true;
+        addDefaultSheet(marksCss(host.v));
+        host.view.dispatch({
+          effects: host.slot.reconfigure(
+            marksExtension({
+              start: host.start,
+              words: () => ({
+                inserted: host.t("markInserted"),
+                deleted: host.t("markDeleted"),
+                marked: host.t("markMarked"),
+              }),
+            }),
+          ),
+        });
+      }
+      host.view.dispatch({ effects: setMarks.of(drawn) });
+    },
+    setMarks,
+    marksExtension,
+  };
 }

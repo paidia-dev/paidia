@@ -8,7 +8,7 @@
 import { offsetIn } from "../../core/ranges.ts";
 import type { KindData } from "../../protocol/index.ts";
 import { h } from "../dom.ts";
-import { linkState, showBand } from "../linker.ts";
+import { linkState, paintBand } from "../linker.ts";
 import type { ItemViewFactory } from "./types.ts";
 
 type Code = KindData<"application/vnd.playground.code+json">;
@@ -64,7 +64,6 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   /** Sets the classes of the mapped pieces: hovered here or linked now, and marked. */
   function refresh(): void {
     const states = mappings().map((m) => linkState(ctx.linker, m.to));
-    const bands = mappings().map((m) => ctx.linker?.band?.(m.to));
     for (const span of code.querySelectorAll<HTMLElement>(".pg-map")) {
       const maps = (span.dataset["maps"] ?? "").split(" ").map(Number);
       span.classList.toggle(
@@ -75,9 +74,10 @@ const view: ItemViewFactory = (host, _first, ctx) => {
         "pg-marked",
         maps.some((i) => states[i]?.marked),
       );
-      showBand(
+      paintBand(
         span,
-        maps.map((i) => bands[i]).find((n) => n !== undefined),
+        ctx.linker,
+        maps.flatMap((i) => mappings()[i]?.to ?? []),
       );
     }
   }

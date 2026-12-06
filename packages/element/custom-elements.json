@@ -1347,52 +1347,52 @@
             {
               "name": "--pg-ins",
               "description": "Inserted lines and words (`ins`, a `diff` fence).",
-              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 24%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 14%, transparent)"
             },
             {
               "name": "--pg-del",
               "description": "Deleted lines and words (`del`, a `diff` fence).",
-              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 24%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 14%, transparent)"
             },
             {
               "name": "--pg-band-1",
               "description": "Band 1: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)"
             },
             {
               "name": "--pg-band-2",
               "description": "Band 2: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 16%, transparent)"
             },
             {
               "name": "--pg-band-3",
               "description": "Band 3: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 16%, transparent)"
             },
             {
               "name": "--pg-band-4",
               "description": "Band 4: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 16%, transparent)"
             },
             {
               "name": "--pg-band-5",
               "description": "Band 5: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 16%, transparent)"
             },
             {
               "name": "--pg-band-6",
               "description": "Band 6: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 16%, transparent)"
             },
             {
               "name": "--pg-band-7",
               "description": "Band 7: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 16%, transparent)"
             },
             {
               "name": "--pg-band-8",
               "description": "Band 8: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 26%, transparent)"
+              "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)"
             },
             {
               "name": "--pg-space-1",
@@ -2092,52 +2092,52 @@
             {
               "name": "--pg-ins",
               "description": "Inserted lines and words (`ins`, a `diff` fence).",
-              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 24%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 14%, transparent)"
             },
             {
               "name": "--pg-del",
               "description": "Deleted lines and words (`del`, a `diff` fence).",
-              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 24%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 14%, transparent)"
             },
             {
               "name": "--pg-band-1",
               "description": "Band 1: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)"
             },
             {
               "name": "--pg-band-2",
               "description": "Band 2: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 16%, transparent)"
             },
             {
               "name": "--pg-band-3",
               "description": "Band 3: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 16%, transparent)"
             },
             {
               "name": "--pg-band-4",
               "description": "Band 4: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 16%, transparent)"
             },
             {
               "name": "--pg-band-5",
               "description": "Band 5: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 16%, transparent)"
             },
             {
               "name": "--pg-band-6",
               "description": "Band 6: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 16%, transparent)"
             },
             {
               "name": "--pg-band-7",
               "description": "Band 7: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 16%, transparent)"
             },
             {
               "name": "--pg-band-8",
               "description": "Band 8: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 26%, transparent)"
+              "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)"
             },
             {
               "name": "--pg-space-1",
@@ -2965,52 +2965,52 @@
             {
               "name": "--pg-ins",
               "description": "Inserted lines and words (`ins`, a `diff` fence).",
-              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 24%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 14%, transparent)"
             },
             {
               "name": "--pg-del",
               "description": "Deleted lines and words (`del`, a `diff` fence).",
-              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 24%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 14%, transparent)"
             },
             {
               "name": "--pg-band-1",
               "description": "Band 1: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)"
             },
             {
               "name": "--pg-band-2",
               "description": "Band 2: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 16%, transparent)"
             },
             {
               "name": "--pg-band-3",
               "description": "Band 3: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 16%, transparent)"
             },
             {
               "name": "--pg-band-4",
               "description": "Band 4: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 16%, transparent)"
             },
             {
               "name": "--pg-band-5",
               "description": "Band 5: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 16%, transparent)"
             },
             {
               "name": "--pg-band-6",
               "description": "Band 6: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 16%, transparent)"
             },
             {
               "name": "--pg-band-7",
               "description": "Band 7: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 16%, transparent)"
             },
             {
               "name": "--pg-band-8",
               "description": "Band 8: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 26%, transparent)"
+              "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)"
             },
             {
               "name": "--pg-space-1",
@@ -3753,52 +3753,52 @@
             {
               "name": "--pg-ins",
               "description": "Inserted lines and words (`ins`, a `diff` fence).",
-              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 24%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 14%, transparent)"
             },
             {
               "name": "--pg-del",
               "description": "Deleted lines and words (`del`, a `diff` fence).",
-              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 24%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 14%, transparent)"
             },
             {
               "name": "--pg-band-1",
               "description": "Band 1: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)"
             },
             {
               "name": "--pg-band-2",
               "description": "Band 2: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 16%, transparent)"
             },
             {
               "name": "--pg-band-3",
               "description": "Band 3: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 16%, transparent)"
             },
             {
               "name": "--pg-band-4",
               "description": "Band 4: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 16%, transparent)"
             },
             {
               "name": "--pg-band-5",
               "description": "Band 5: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 16%, transparent)"
             },
             {
               "name": "--pg-band-6",
               "description": "Band 6: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 16%, transparent)"
             },
             {
               "name": "--pg-band-7",
               "description": "Band 7: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 26%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 16%, transparent)"
             },
             {
               "name": "--pg-band-8",
               "description": "Band 8: a source range that parts of an output map to (`bands`).",
-              "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 26%, transparent)"
+              "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)"
             },
             {
               "name": "--pg-space-1",

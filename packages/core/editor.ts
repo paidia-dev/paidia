@@ -431,34 +431,6 @@ ${ROLES.map((r) => `.pg-t-${r} { color: ${v(`token-${r}`)}; }`).join("\n")}
 .cm-editor .pg-prelude-line { opacity: 0.7; }
 .cm-editor .pg-marked { background: ${v("marked")}; border-radius: ${v("radius-small")}; }
 .cm-editor .pg-linked { background: ${v("linked")}; border-radius: ${v("radius-small")}; }
-/* The page's marks, bands and deleted lines (D90): the static view's classes, on the same tokens. */
-.cm-editor .pg-line-mark { background: ${v("mark")}; }
-.cm-editor .pg-line-ins { background: ${v("ins")}; }
-.cm-editor .pg-line-del { background: ${v("del")}; }
-.cm-editor .pg-word-mark { background: ${v("mark")}; border-radius: ${v("radius-small")}; }
-.cm-editor .pg-word-ins { background: ${v("ins")}; border-radius: ${v("radius-small")}; }
-.cm-editor .pg-word-del { background: ${v("del")}; border-radius: ${v("radius-small")}; }
-${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `.cm-editor .pg-band-${n} { background: ${v(`band-${n}`)}; }`).join("\n")}
-.cm-editor .pg-band { border-radius: ${v("radius-small")}; }
-.cm-editor .pg-marks-gutter { color: ${v("gutter")}; width: 0; min-width: 0; overflow: visible; }
-.cm-editor .pg-marks-gutter .cm-gutterElement { position: relative; padding: 0; }
-.cm-editor .pg-marks-cell { position: absolute; inset-inline-start: 0; display: inline-flex;
-  pointer-events: none; font-size: 0.7em; line-height: inherit; }
-.cm-editor .pg-marks-label { opacity: 0.7; font-size: 0.85em; user-select: none; }
-.cm-editor .pg-marks-band { min-width: 1.2em; text-align: center; border-radius: ${v("radius-small")};
-  color: ${v("fg")}; }
-.cm-editor .pg-removed { cursor: default; }
-.cm-editor .pg-removed-line { padding-inline: ${v("editor-padding-inline")}; }
-.cm-editor .pg-removed del { text-decoration: line-through; }
-.cm-editor .pg-removed .pg-sign { user-select: none; padding-inline-end: 1ch; }
-@media (forced-colors: active) {
-  .cm-editor :is(.pg-line-mark, .pg-word-mark, .pg-band) { background: transparent;
-    outline: 1px solid Highlight; outline-offset: -1px; }
-  .cm-editor :is(.pg-line-ins, .pg-word-ins) { background: transparent;
-    outline: 1px solid LinkText; outline-offset: -1px; }
-  .cm-editor :is(.pg-line-del, .pg-word-del) { background: transparent;
-    outline: 1px dashed ActiveText; outline-offset: -1px; }
-  .cm-editor .pg-marks-band { outline: 1px solid CanvasText; background: transparent; } }
 .cm-editor .cm-lintRange-error, .cm-editor .cm-lintRange-warning,
 .cm-editor .cm-lintRange-info, .cm-editor .cm-lintRange-hint {
   background-image: none !important; text-decoration: underline wavy; text-underline-offset: 3px; }
@@ -982,38 +954,17 @@ export function createEditor(options: EditorOptions): Editor {
 
   // The marks' module is a chunk of its own, fetched when something is to be drawn (D90).
   let drawn: EditorDecorations | null = null;
-  let marksReady = false;
   let marks: ReturnType<typeof import("./editor/markers.ts").createMarks> | undefined;
   let gone = false;
   const decorate = (decorations: EditorDecorations | null): void => {
     drawn = decorations;
     void import("./editor/markers.ts").then((m) => {
       if (gone) return;
-      marks ??= m.createMarks({
-        StateEffect,
-        StateField,
-        Decoration,
-        EditorView,
-        GutterMarker,
-        gutter,
-        WidgetType,
-      });
-      if (!marksReady) {
-        marksReady = true;
-        view.dispatch({
-          effects: marking.reconfigure(
-            marks.marksExtension({
-              start: () => start,
-              words: () => ({
-                inserted: t("markInserted"),
-                deleted: t("markDeleted"),
-                marked: t("markMarked"),
-              }),
-            }),
-          ),
-        });
-      }
-      view.dispatch({ effects: marks.setMarks.of(drawn) });
+      marks ??= m.createMarks(
+        { StateEffect, StateField, Decoration, EditorView, GutterMarker, gutter, WidgetType },
+        { view, slot: marking, start: () => start, t, v },
+      );
+      marks.draw(drawn);
     });
   };
 

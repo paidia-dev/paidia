@@ -11,6 +11,7 @@ import type { Playground } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { OutputSnapshot } from "../protocol/index.ts";
 import { h, set, setText } from "./dom.ts";
+import { useMarksSheet } from "./marks-sheet.ts";
 import type { Pane } from "./pane.ts";
 
 export type CompareLayout = "unified" | "split";
@@ -65,6 +66,7 @@ function splitRows(
 }
 
 export function createCompare(options: CompareOptions): Pane {
+  useMarksSheet();
   const { pg, output, compare } = options;
   const releases = [pg.follow(output), ...(compare === "pinned" ? [] : [pg.follow(compare)])];
   let destroyed = false;
