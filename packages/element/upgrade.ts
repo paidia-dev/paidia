@@ -12,7 +12,7 @@
  *
  * - the code, the `language-x` class of the `<code>` (or `<pre>`), and these
  *   `data-pg-*` attributes: `id`, `depends-on`, `markers` (line and plain-text
- *   marks only), `argv`, `title`, `label`, `tabs`, `editor` (`none`, `basic`, `full`),
+ *   marks only), `argv`, `title`, `label`, `tabs`, `editor` (`none`, `plain`, `basic`, `full`),
  *   `readonly` (a flag);
  * - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`,
  *   `storage-key`, `share`, `load`, or any other attribute: the element's
@@ -141,7 +141,9 @@ function clean(name: (typeof ALLOWED)[number], raw: string): string | undefined 
     case "markers":
       return plainMarkers(value) || undefined;
     case "editor":
-      return value === "none" || value === "basic" || value === "full" ? value : undefined;
+      return value === "none" || value === "plain" || value === "basic" || value === "full"
+        ? value
+        : undefined;
     case "readonly":
       return value === "false" ? undefined : "";
     default:

@@ -257,7 +257,7 @@ function checkSandbox(given: unknown): Sandbox {
 /** What an element does when the page does not say (`configure({ defaults })`, D118). */
 export interface Defaults {
   /** The editor rung of a playground with no `editor` attribute (D114); `"full"` where unset. */
-  editor?: "none" | "basic" | "full";
+  editor?: "none" | "plain" | "basic" | "full";
   /** Mark every playground to run when it comes near (recorded; inert until D108's W17). */
   autorun?: boolean;
 }
@@ -275,8 +275,8 @@ function checkDefaults(given: unknown): Readonly<Defaults> {
   for (const [key, value] of Object.entries(given as Record<string, unknown>)) {
     if (value === undefined) continue;
     if (key === "editor") {
-      if (value !== "none" && value !== "basic" && value !== "full")
-        bad(`editor ${JSON.stringify(value)} must be "none", "basic" or "full"`);
+      if (value !== "none" && value !== "plain" && value !== "basic" && value !== "full")
+        bad(`editor ${JSON.stringify(value)} must be "none", "plain", "basic" or "full"`);
       next.editor = value as NonNullable<Defaults["editor"]>;
     } else if (key === "autorun") {
       if (typeof value !== "boolean") bad(`autorun ${JSON.stringify(value)} must be true or false`);

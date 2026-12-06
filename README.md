@@ -207,10 +207,11 @@ and `await pg.diagnosticsSettled()` (the server's diagnostics for the document a
 Positions are in the reader's code; an edit that reaches hidden code is refused. A query asks only
 what the server offers (`pg.capabilities`, also in the snapshot, all false until it is ready) and
 answers nothing before the engine runs. The editor is a client of the same session (docs/plan.md
-D85, D114); with `editor: "basic"` or `"none"` there is no session and the queries answer nothing.
+D85, D114); with `editor: "plain"`, `"basic"` or `"none"` there is no session and the queries answer nothing.
 
 **How much editor.** `editor` (an option, and the attribute on `<paidia-playground>`) is `none`
-(the page's own code stays, read-only, and no editor is downloaded), `basic` (CodeMirror without
+(the page's own code stays, read-only, and no editor is downloaded), `plain` (the browser's own
+text field: no colours while typing, no server, a chunk of about 3 kB), `basic` (CodeMirror without
 the language server) or `full` (the default: the server's diagnostics, hover, completion and the
 rest, as a chunk of its own). It is live: `pg.update({ editor: "full" })` raises the rung and
 loads what it needs then, lowering it keeps the text. `readOnly` is live too: it changes the editor
@@ -329,7 +330,7 @@ string), and each scope gets an engine of its own (docs/plan.md D63). An engine 
 its last playground leaves the page.
 
 It fits any width down to 320 px and is sized for touch. Add `keymap="vim"` for Vim's key
-bindings, `readonly`, `editor="none"`, `"basic"` or `"full"` (how much editor to download; `none`
+bindings, `readonly`, `editor="none"`, `"plain"`, `"basic"` or `"full"` (how much editor to download; `none`
 keeps your `<pre>` and ships none), `label` (the editor's accessible name), `start="edit"` or
 `start="focus"` to start the language server on the reader's first edit or focus, not only on
 Run, or `storage="indexeddb"` or `storage="local"` (localStorage) to keep the reader's edits

@@ -40,7 +40,7 @@ export type {
 export { PlaygroundError };
 
 /** How much editor a playground has (D114). */
-export type EditorRung = "none" | "basic" | "full";
+export type EditorRung = "none" | "plain" | "basic" | "full";
 
 /** `live`: which `change` and `demand` outputs stay current (protocol §5.1). */
 export type Live = "shown" | "all" | "none" | readonly string[];
@@ -352,8 +352,9 @@ export interface PlaygroundOptions {
   readOnly?: boolean;
   /**
    * How much editor the playground has (D114): `none` keeps the page's code as it is and
-   * downloads no editor (read-only is implied), `basic` is CodeMirror alone, `full` (the
-   * default) adds the language server's session and what it draws. Live (`update()`): raising
+   * downloads no editor (read-only is implied), `plain` is the browser's own text field (D120),
+   * `basic` is CodeMirror alone, `full` (the default) adds the language server's session and
+   * what it draws. Live (`update()`): raising
    * the rung loads its chunk then, lowering it keeps the text.
    */
   editor?: EditorRung;

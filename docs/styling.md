@@ -250,7 +250,7 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | `status` | one line below the code, only for why the package, the engine or the language server failed |
 | `uses`, `uses-link` | the toolbar's "Uses" label that links to the cells this one builds on (`depends-on`), and one link |
 | `editor` | the box that holds the editor |
-| `editor-view`, `editor-scroller`, `editor-content`, `editor-gutters`, `editor-line-numbers`, `editor-tooltip`, `prelude-toggle` | CodeMirror's insides, exported from the editor's own shadow root (`exportparts`) |
+| `editor-view`, `editor-scroller`, `editor-content`, `editor-gutters`, `editor-line-numbers`, `editor-tooltip`, `prelude-toggle` | CodeMirror's insides, exported from the editor's own shadow root (`exportparts`); the `plain` rung's `<textarea>` carries `editor-view`, `editor-scroller` and `editor-content` itself |
 | `tabs`, `tab`, `output`, `placeholder` | the outputs |
 | `item`, `item-text`, `item-ansi`, `item-code`, `item-tree`, `item-table`, `item-diagnostics`, `item-verdicts`, `item-graph`, `item-svg`, `item-custom`, `actions`, `action`, `graph-save` | items |
 
