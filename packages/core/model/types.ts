@@ -393,17 +393,17 @@ export interface PlaygroundOptions {
    * {"A":6-10} "word" /re/`), or markers. Lines count the reader's code from 1. They follow the
    * reader's edits and leave with their text; a `/regex/` here is the page's own.
    */
-  markers?: string | readonly Marker[];
+  markers?: string | readonly Marker[] | undefined;
   /**
    * Colours each distinct source range that an output part maps to, with its number in the gutter
    * (`--pg-band-1` to `-8`): the editor's lines and the output parts share it (D90).
    */
-  bands?: boolean;
+  bands?: boolean | undefined;
   /**
    * Deleted lines of a `diff` fence (`splitDiff`): not part of the code, shown above the line
    * they stood before (D90).
    */
-  removed?: readonly RemovedLine[];
+  removed?: readonly RemovedLine[] | undefined;
   /**
    * When `attach()` makes the editor (the elements pass what the page asks):
    * `eager` at once (default), `visible` when the host is on screen, `idle`

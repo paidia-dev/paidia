@@ -300,22 +300,14 @@ class PlaygroundFacade extends Model implements Playground {
     if (options.remote !== undefined && options.remote !== "off")
       void this.loadFeature("remote").catch(() => {});
     // Marks, bands or deleted lines the page declares are drawn from the first frame (D90).
-    if (this.#declaresMarks()) void this.loadFeature("marks").catch(() => {});
+    if (options.bands || options.removed?.length || options.markers?.length)
+      void this.loadFeature("marks").catch(() => {});
     // The page marked it `autorun` (D123): the only playgrounds that load the feature.
     if (options.autorun) void this.loadFeature("autorun").catch(() => {});
     // After the package: a package with a worker on the site's remote loads that feature.
     this.#ready = super.ready.then(() => this.whenInstalled());
     // A rejection nobody reads is not an unhandled one: `ready` is what reports it.
     this.#ready.catch(() => {});
-  }
-
-  #declaresMarks(): boolean {
-    const o = this.#options;
-    return (
-      o.bands === true ||
-      (o.removed?.length ?? 0) > 0 ||
-      (typeof o.markers === "string" ? o.markers.trim() !== "" : (o.markers?.length ?? 0) > 0)
-    );
   }
 
   /** The page asked for the reader's edits to be kept. */

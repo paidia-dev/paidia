@@ -225,13 +225,12 @@ class PaidiaPlaygroundImpl implements Implementation {
    * fence's inserted lines and deleted lines. A property's markers are kept as the site gave them.
    */
   #marks(): Pick<PlaygroundOptions, "markers" | "bands" | "removed"> {
-    const given = this.#markers ?? this.#attr("markers");
+    const given = this.#markers ?? this.#attr("markers") ?? undefined;
     const diff = this.#diff?.withDiff(given, codeOf(this.#host));
-    const markers = diff ? diff.markers : given;
     return {
-      ...(markers === undefined || markers === null ? {} : { markers }),
-      ...(this.#host.hasAttribute("bands") ? { bands: true } : {}),
-      ...(diff && diff.removed.length > 0 ? { removed: diff.removed } : {}),
+      markers: diff ? diff.markers : given,
+      bands: this.#host.hasAttribute("bands"),
+      removed: diff?.removed,
     };
   }
 
@@ -250,12 +249,6 @@ class PaidiaPlaygroundImpl implements Implementation {
       this.#diff = module;
       then();
     });
-  }
-
-  /** What `update()` takes when the page's marks changed: each part, empty when the page has none. */
-  #markChanges(): Pick<PlaygroundOptions, "markers" | "removed"> {
-    const { markers, removed } = this.#marks();
-    return { markers: markers ?? "", removed: removed ?? [] };
   }
 
   #identity(): string {
@@ -363,7 +356,7 @@ class PaidiaPlaygroundImpl implements Implementation {
       this.#pageText = text;
       this.#siteWrote(text);
       // A `diff` fence's inserted and deleted lines come from the same text.
-      if (this.#diff) this.#model?.update(this.#markChanges());
+      if (this.#diff) this.#model?.update(this.#marks());
     });
     const init = { childList: true, subtree: true, characterData: true } as const;
     watcher.observe(this.#host, init);
@@ -664,11 +657,10 @@ class PaidiaPlaygroundImpl implements Implementation {
     else if (name === "readonly") model.update({ readOnly: value !== null || this.#disabled });
     else if (name === "editor") model.update({ editor: rungOf(value) });
     else if (name === "diff" && value !== null && !this.#diff) this.#withDiff(() => this.#remake());
-    else if (name === "markers") {
-      this.#markers = undefined;
-      model.update(this.#markChanges());
-    } else if (name === "bands") model.update({ bands: value !== null });
-    else if (name === "share") model.update(value ? { share: value } : {});
+    else if (name === "markers" || name === "bands") {
+      if (name === "markers") this.#markers = undefined;
+      model.update(this.#marks());
+    } else if (name === "share") model.update(value ? { share: value } : {});
     else if (name === "run-timeout") {
       const ms = Number(value);
       if (Number.isFinite(ms) && ms > 0) model.update({ runTimeout: ms });
@@ -746,13 +738,8 @@ class PaidiaPlaygroundImpl implements Implementation {
         return;
       }
       case "markers":
-        this.#markers =
-          value === undefined || value === null
-            ? undefined
-            : typeof value === "string"
-              ? value
-              : (value as readonly Marker[]);
-        this.#model?.update(this.#markChanges());
+        this.#markers = (value ?? undefined) as string | readonly Marker[] | undefined;
+        this.#model?.update(this.#marks());
         return;
       case "messages":
         this.#messages = messagesOf(value);
