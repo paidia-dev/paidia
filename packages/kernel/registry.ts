@@ -17,10 +17,20 @@
  */
 import { Catalog, type CatalogEntry, catalog, defaultBase, releaseFrames } from "./catalog.ts";
 import { PlaygroundError } from "../protocol/error.ts";
+import type { FrameOpener } from "../sandbox/switch.ts";
 import { type RemoteSettings, sandboxSettings } from "./config.ts";
 import { Engine } from "./engine.ts";
 import { frameSource } from "./frames.ts";
 import { openFrame, openInlineFrame } from "./sandbox.ts";
+import { networkHooks, rendererHooks } from "./switches.ts";
+import type { PageHost } from "../sandbox/switch.ts";
+
+/** What a switch's page side may use of the kernel: the frames, nothing else (D119). */
+const host: PageHost = {
+  frameSource: async (kind, variant) => frameSource(kind, await releaseFrames(), variant),
+  openFrame,
+  openInlineFrame,
+};
 
 /** A package as a registry knows it: the catalog's entry and its engine, made when first read. */
 export interface Language extends CatalogEntry {
@@ -83,11 +93,6 @@ export class Registry {
             if (l.engine.remoteWorkers.length > 0) l.engine.close();
           });
       });
-  }
-
-  /** The origins this registry's engines may reach: the page's list, none for foreign code. */
-  #network(): readonly string[] {
-    return this.#isForeign ? [] : sandboxSettings().network;
   }
 
   /**
@@ -185,13 +190,20 @@ export class Registry {
           base,
           ...(blobs === undefined ? {} : { blobs: new URL(blobs, root) }),
           launch: async (policy) => {
-            // Foreign code runs at the default: no network, whatever the page lists (D105).
-            const network = this.#network();
             // The elements' own frame documents, whatever directory lists the package (D68).
-            const source = await frameSource(policy, await releaseFrames(), network);
-            return "url" in source
-              ? openFrame(source.url, { policy, network })
-              : openInlineFrame(source.srcdoc, { policy, network });
+            const byDefault: FrameOpener = async (kind) => {
+              const source = await frameSource(kind, await releaseFrames());
+              return "url" in source
+                ? openFrame(source.url, { policy: kind })
+                : openInlineFrame(source.srcdoc, { policy: kind });
+            };
+            // Foreign code runs at the default: no network, whatever the page lists (D105).
+            if (isForeign) return byDefault(policy);
+            // The page's switches (D119); one that cannot load fails the start.
+            // A switch that cannot load stops the start, never runs it without (D119).
+            await rendererHooks();
+            const { launcher } = await networkHooks(host);
+            return (launcher ? launcher(byDefault) : byDefault)(policy);
           },
           ...(remote
             ? {

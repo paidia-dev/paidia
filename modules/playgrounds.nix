@@ -68,7 +68,7 @@ let
           ../packages/protocol
           ../packages/build
           ../packages/headers
-          ../packages/frame/policy.ts
+          ../packages/sandbox
           ../packages/conformance/findings.ts
           ../package.json
         ])

@@ -52,8 +52,10 @@ import {
   toHeadersFile,
   toNginx,
 } from "../headers/index.ts";
-import { validateNetwork, withNetwork } from "../frame/policy.ts";
-import { parseRenderers, type Renderers } from "./sandbox-record.ts";
+import { networkFrames, networkRecord } from "../sandbox/network/build.ts";
+import { validateNetwork } from "../sandbox/network/validate.ts";
+import { noteRenderers, parseRenderers, rendererRecord } from "../sandbox/renderers/build.ts";
+import type { Renderers } from "./sandbox-record.ts";
 import {
   blobName,
   type Catalogue,
@@ -264,33 +266,6 @@ export async function copyFrames(dir: string, out: string): Promise<FrameEntries
 }
 
 /**
- * The worker frames made for a network list (D105): each default document with its policy
- * replaced, written to `frame/network/<policy>/<hash>.html`. The entries' keys are the
- * directory under `frame/`, so the header rules and `verify` treat them like any other.
- */
-export async function networkFrames(
-  out: string,
-  frames: Record<"wasm" | "eval" | "plain", { path: string }>,
-  network: readonly string[],
-  prefix = "frame/",
-): Promise<Record<"wasm" | "eval" | "plain", { path: string; header: string }>> {
-  const made = {} as Record<"wasm" | "eval" | "plain", { path: string; header: string }>;
-  // A frame directory copied from the Nix store keeps its read-only mode.
-  const { mode } = await stat(join(out, prefix));
-  if (!(mode & 0o200)) await chmod(join(out, prefix), mode | 0o200);
-  for (const kind of ["wasm", "eval", "plain"] as const) {
-    const html = withNetwork(await readFile(join(out, frames[kind].path), "utf8"), kind, network);
-    const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)?.[1];
-    const hash = createHash("sha256").update(html).digest("hex").slice(0, 12);
-    const path = `${prefix}network/${kind}/${hash}.html`;
-    await mkdir(join(out, prefix, "network", kind), { recursive: true });
-    await writeFile(join(out, path), html);
-    made[kind] = { path, header: `${meta}; sandbox allow-scripts` };
-  }
-  return made;
-}
-
-/**
  * The page's script for a sandbox the build was given (D105): it loads `define.js` and calls
  * `configure` with the values `index.json` records. A page loads this in place of `define.js`.
  */
@@ -397,16 +372,7 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
       ...indexEntry(manifest, path),
       hash: createHash("sha256").update(text).digest("hex"),
     });
-    // A package's own renderer runs only when the site says so (D109 row 12): say how.
-    if (manifest.renderers && manifest.renderers.length > 0) {
-      const runs =
-        options.renderers === "package" ||
-        (Array.isArray(options.renderers) && options.renderers.includes(manifest.id));
-      if (!runs)
-        console.warn(
-          `note: ${manifest.id} declares renderers (${manifest.renderers.map((r) => r.kind).join(", ")}); they draw only if the site allows them: paidia site --renderers package (or --renderers ${manifest.id}), and configure({ sandbox: { renderers } }) to match`,
-        );
-    }
+    noteRenderers(manifest, options.renderers);
   }
 
   const messages = options.messages ? await writeMessages(options.messages, out) : undefined;
@@ -425,24 +391,8 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
     ...(lowered
       ? {
           sandbox: {
-            ...(network.length > 0 ? { network } : {}),
-            ...(options.renderers
-              ? {
-                  renderers:
-                    typeof options.renderers === "string"
-                      ? options.renderers
-                      : [...options.renderers],
-                }
-              : {}),
-            ...(listed
-              ? {
-                  frames: {
-                    wasm: listed.wasm.path,
-                    eval: listed.eval.path,
-                    plain: listed.plain.path,
-                  },
-                }
-              : {}),
+            ...networkRecord(network, listed),
+            ...rendererRecord(options.renderers),
           },
         }
       : {}),

@@ -71,10 +71,11 @@ import {
   manifestSchema,
   validate,
   validateIndex,
-  type Renderers,
-  renderersKey,
 } from "../protocol/index.ts";
-import { type FrameKind, policyMatches, validateNetwork } from "../frame/policy.ts";
+import { type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
+import { connectSrc } from "../sandbox/network/policy.ts";
+import { connectProblem, recordFindings } from "../sandbox/network/verify.ts";
+import { recordSummary } from "../sandbox/renderers/verify.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
 import { pieces } from "./site.ts";
 
@@ -315,30 +316,11 @@ function listedFrames(index: DirectoryIndex): { policy: string; path: string; ne
 const sandboxRecordCheck: Check = ({ index }) => {
   const recorded = index.sandbox;
   if (recorded === undefined) return [];
-  const findings: Finding[] = [];
+  const findings = recordFindings(recorded);
   const network = recorded.network ?? [];
-  try {
-    const sound = validateNetwork(network, "index.json sandbox.network");
-    if (sound.join(" ") !== network.join(" "))
-      findings.push(fail("sandbox network", "the list is not sorted, or repeats an origin"));
-  } catch (error) {
-    findings.push(fail("sandbox network", error instanceof Error ? error.message : String(error)));
-  }
-  if (network.length > 0 !== (recorded.frames !== undefined))
-    findings.push(
-      fail(
-        "sandbox frames",
-        network.length > 0
-          ? "a network list is recorded with no frames made for it"
-          : "frames for a network list are recorded with no list",
-      ),
-    );
   if (findings.length === 0)
     findings.push(
-      ok(
-        "sandbox record",
-        `network [${network.join(" ")}], renderers ${renderersKey(recorded.renderers as Renderers | undefined)}`,
-      ),
+      ok("sandbox record", `network [${network.join(" ")}], ${recordSummary(recorded.renderers)}`),
     );
   return findings;
 };
@@ -407,14 +389,8 @@ const frameDocumentsCheck: Check = async ({ dir, index }) => {
       findings.push(fail(name, "its policy lacks default-src 'none'"));
     if (listed) {
       // The frames for the list: connect-src is the list and nothing else.
-      const sources = directives.get("connect-src") ?? [];
-      if (sources.join(" ") !== network.join(" "))
-        findings.push(
-          fail(
-            name,
-            `connect-src is [${sources.join(" ")}], the recorded list is [${network.join(" ")}]`,
-          ),
-        );
+      const problem = connectProblem(directives.get("connect-src"), network, "meta policy");
+      if (problem) findings.push(fail(name, problem));
     }
     for (const directive of ["connect-src", "frame-src", "child-src", "img-src", "font-src"]) {
       if (listed && directive === "connect-src") continue;
@@ -472,7 +448,7 @@ const frameReleaseCheck: Check = async ({ dir, index }) => {
         problems.push(`its script differs from the other ${group} frames'`);
     }
     const csp = firstMetaPolicy(html);
-    if (csp === undefined || !policyMatches(kind, csp, listed ? network : []))
+    if (csp === undefined || !policyMatches(kind, csp, listed ? connectSrc(network) : []))
       problems.push(`its policy is not the ${kind} frame's`);
     else if (script !== undefined) {
       const hash = createHash("sha256").update(script).digest("base64");
@@ -594,14 +570,8 @@ const headersFileCheck: Check = async ({ site, base, host, index, data, options 
         findings.push(fail(name, "its policy lacks sandbox or frame-ancestors"));
       else if (network) {
         const sources = /(?:^|;)\s*connect-src\s+([^;]*)/.exec(csp)?.[1]?.trim();
-        const recorded = (index.sandbox?.network ?? []).join(" ");
-        if (sources !== recorded)
-          findings.push(
-            fail(
-              name,
-              `its header's connect-src is [${sources ?? ""}], the recorded list is [${recorded}]`,
-            ),
-          );
+        const problem = connectProblem(sources, index.sandbox?.network ?? [], "header");
+        if (problem) findings.push(fail(name, problem));
       }
       const frameOptions = headers["X-Frame-Options"];
       if (frameOptions !== undefined && options.xFrameOptions !== "detach")

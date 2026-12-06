@@ -1,9 +1,10 @@
 /**
- * The escape suite's tables (docs/plan.md D105): for each sandbox level and switch,
- * `tests/packages/escape/expected/<level>[-<switch>].json` says what each attempt of the
- * hostile package (`tests/packages/escape`) must come to. `build` says which build of the
- * test directory it describes: the default's (`"default"`, as when absent), or the one made
- * for a network list (`"network"`, served on its own ports, listing the CORS test server).
+ * The escape suite's tables (docs/plan.md D105, D119): for the default and each switch,
+ * `packages/sandbox/<switch>/expected.json` (the default's is `frame/`) says what each attempt
+ * of the hostile package (`tests/packages/escape`) must come to. `build` says which build of
+ * the test directory it describes: the default's (`"default"`, as when absent), or the one made
+ * with that one switch lowered (`"network"`, listing the CORS test server; `"renderers"`),
+ * each served on its own ports.
  *
  * - `blocked`: refused (the row starts with `blocked`);
  * - `allowed`: the attempt succeeded (the row starts with `ALLOWED`), as a listed origin's
@@ -12,19 +13,21 @@
  *   Cache Storage there), never in the page's, which `pageMustNotSee` checks;
  * - an attempt the table does not list must be `blocked`.
  *
- * `frame.json` is the default's table, today's assertions as data. It changes only
+ * `frame/expected.json` is the default's table, today's assertions as data. It changes only
  * with the author's approval (`.claude/rules/sandbox.md`).
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { playground } from "../packages/testing/index.ts";
 
 export type Outcome = "blocked" | "frame-only" | "allowed";
 
+export type Build = "default" | "network" | "renderers";
+
 export interface EscapeTable {
-  level: string;
   /** Which build of the test directory the table describes (default `default`). */
-  build?: "default" | "network";
+  build?: Build;
   /** The attempts reported must outnumber this: a package that reports none passes nothing. */
   minimumAttempts: number;
   attempts: Record<string, Outcome>;
@@ -32,21 +35,21 @@ export interface EscapeTable {
   pageMustNotSee: { caches: string; databases: string };
 }
 
-const dir = join(import.meta.dirname, "packages", "escape", "expected");
+const root = join(import.meta.dirname, "..", "packages", "sandbox");
 
-/** The tables there are, by file name. */
-export const LEVELS: string[] = readdirSync(dir)
-  .filter((f) => f.endsWith(".json"))
-  .map((f) => f.slice(0, -".json".length))
+/** The switches with a table (the default's is `frame`), by directory name. */
+export const SWITCHES: string[] = readdirSync(root, { withFileTypes: true })
+  .filter((e) => e.isDirectory() && existsSync(join(root, e.name, "expected.json")))
+  .map((e) => e.name)
   .sort();
 
-export function escapeTable(level: string): EscapeTable {
-  return JSON.parse(readFileSync(join(dir, `${level}.json`), "utf8")) as EscapeTable;
+export function escapeTable(name: string): EscapeTable {
+  return JSON.parse(readFileSync(join(root, name, "expected.json"), "utf8")) as EscapeTable;
 }
 
 /** The tables of one build of the test directory. */
-export const tablesOf = (build: "default" | "network"): string[] =>
-  LEVELS.filter((name) => (escapeTable(name).build ?? "default") === build);
+export const tablesOf = (build: Build): string[] =>
+  SWITCHES.filter((name) => (escapeTable(name).build ?? "default") === build);
 
 /** Checks the rows the package reported, `[attempt, outcome]`, against a table. */
 export function checkAttempts(rows: readonly (readonly [string, string])[], table: EscapeTable) {
@@ -59,4 +62,35 @@ export function checkAttempts(rows: readonly (readonly [string, string])[], tabl
     if (expected === "blocked") expect(outcome, attempt).toMatch(/^blocked/);
     if (expected === "allowed") expect(outcome, attempt).toMatch(/^ALLOWED/);
   }
+}
+
+/** A share link's fragment: deflate-raw, then base64url (core/storage.ts). */
+export async function sharePayload(page: Page, language: string, text: string): Promise<string> {
+  return page.evaluate(
+    async ([lang, code]) => {
+      const bytes = new TextEncoder().encode(
+        JSON.stringify({ language: lang, files: [{ name: "main", text: code }] }),
+      );
+      const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+      const out = new Uint8Array(await new Response(stream).arrayBuffer());
+      return btoa(String.fromCharCode(...out))
+        .replaceAll("+", "-")
+        .replaceAll("/", "_")
+        .replace(/=+$/, "");
+    },
+    [language, text] as const,
+  );
+}
+
+/**
+ * Runs the escape playground at `selector` (once its editor has mounted: it replaces the page's
+ * `<pre>`, and a click a frame early lands on the page behind it) and returns the rows its run
+ * reported.
+ */
+export async function escapeRows(page: Page, selector: string): Promise<[string, string][]> {
+  await expect(page.locator(`${selector} .cm-content`)).toBeVisible();
+  await page.locator(`${selector} .pg-run`).click();
+  const snapshot = await playground(page, selector).settled("run", { timeout: 45_000 });
+  const first = snapshot.items?.[0]?.data as { rows: [string, string][] } | undefined;
+  return first?.rows ?? [];
 }

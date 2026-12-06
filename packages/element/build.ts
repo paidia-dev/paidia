@@ -53,7 +53,14 @@ export async function buildElement(out: string): Promise<void> {
         },
         output: {
           entryFileNames: "[name].js",
-          chunkFileNames: "[name]-[hash].js",
+          // A switch's page side is `packages/sandbox/<switch>/page.ts` (D119): its chunk is
+          // named `sandbox-<switch>`, not the file's own name, which every switch shares.
+          chunkFileNames: (chunk) => {
+            const switchPage = /\/packages\/sandbox\/([a-z-]+)\/page\.ts$/.exec(
+              chunk.facadeModuleId ?? "",
+            );
+            return switchPage ? `sandbox-${switchPage[1]}-[hash].js` : "[name]-[hash].js";
+          },
           // Library mode keeps whitespace in ES output, for a bundler's pure annotations.
           // These files go to browsers as they are (from a site, a CDN, the npm package's
           // `cdn/element/`), so they lose it too (D110).

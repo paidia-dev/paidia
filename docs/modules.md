@@ -15,7 +15,7 @@ a module only when something declares it, and only when its phase comes. Why and
 |---|---|---|---|---|---|---|
 | `define` | the three elements as shells, `configure`, the style registry | the page's script | parse | – | 8.2 kB | kernel |
 | `static-sheet` | the static view: the page's `<pre>` in the code's box, the toolbar's reserved row | the page's `<link>` | parse | – | 1.5 kB | data |
-| `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 10.8 kB | page |
+| `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 11.1 kB | page |
 | `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 10.6 kB | page |
 | `playground` | the model, the engine, frames, the catalogue, the Solid view of `<paidia-playground>` | `<paidia-playground>` | near | `define`, `controls` | 80.0 kB | kernel |
 | `output` | `<paidia-output>`'s view | `<paidia-output>` | near | `define`, `controls` | 74.2 kB | page |
@@ -27,6 +27,8 @@ a module only when something declares it, and only when its phase comes. Why and
 | `markdown` | `marked`: a server's Markdown as HTML | a Markdown answer to a hover, completion or `inspect` | use | – | 10.8 kB | page |
 | `editor-vim` | Vim's key bindings | `keymap="vim"`, the keymap control | use | `editor-basic` | 36.7 kB | page |
 | `launch-remote` | the launcher of a worker on the site's remote (D93) | `configure({ remotes })` and a worker with `remote` | active | `playground` | 2.4 kB | kernel |
+| `sandbox-network` | the `network` switch's page side (D119): the frame documents made for the site's list, and the policy each must report | `configure({ sandbox: { network } })`, built by `paidia site --network` | active | `playground` | 0.8 kB | kernel |
+| `sandbox-renderers` | the `renderers` switch's page side (D119): which site packages' own renderers the catalogue hands out | `configure({ sandbox: { renderers } })`, built by `paidia site --renderers` | active | `playground` | 0.1 kB | kernel |
 | `dagre` | dagre: the layout of a graph item | a graph item without positions | item | – | 14.6 kB | page |
 | `index` | `paidia/element`: the classes without defining them, `configure`, `upgrade()` | a bundler's `import` of `paidia/element` | parse | – | 8.7 kB | kernel |
 | `highlight` | `paidia/highlight`: `highlight()` and the highlighter, no engine | a bundler's `import` of `paidia/highlight` | parse | – | 48.7 kB | page |

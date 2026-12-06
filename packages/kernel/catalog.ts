@@ -29,16 +29,11 @@ import {
   type Policy,
   validate,
 } from "../protocol/index.ts";
-import { configure, defaultBase, frameSettings, sandboxSettings } from "./config.ts";
+import { configure, defaultBase, frameSettings } from "./config.ts";
 import { type FrameSource, frameSource, type Release } from "./frames.ts";
 import { type Grammar, loadGrammar } from "./grammar.ts";
 import { checkHash, httpError, sha256 } from "./hash.ts";
-
-/** Whether the page lets package `id`'s own renderers run: `renderers: "package"` or a list with it. */
-const rendersFor = (id: string): boolean => {
-  const { renderers } = sandboxSettings();
-  return renderers === "package" || (typeof renderers !== "string" && renderers.includes(id));
-};
+import { rendererAllowed } from "./switches.ts";
 
 export { configure, defaultBase, httpError };
 export type { Grammar };
@@ -235,7 +230,8 @@ export class Catalog {
     if (!entry) return undefined;
     // A package's own code runs in a document only if the site said so for it (D109 row 12), and
     // never for a foreign package (D115).
-    if (language.provenance === "foreign" || !rendersFor(language.manifest.id)) return undefined;
+    if (language.provenance === "foreign" || !(await rendererAllowed(language.manifest.id)))
+      return undefined;
     const url = new URL(entry.module, language.base).href;
     let module = this.#renderers.get(url);
     if (!module) {

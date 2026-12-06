@@ -1,17 +1,16 @@
 /**
- * `sandbox.network` and `sandbox.renderers` in real browsers (docs/plan.md D105, wave 2): a
+ * `sandbox.network` in real browsers (docs/plan.md D105, D119): a
  * page configured for a list of origins (`element/sandbox.js`, written by the build) runs its
  * own programs with `connect-src` for that list and no more, while code that came from a share
  * link runs at the default, in an engine of its own, with none. The directory was built for
  * the list (tests/prepare.ts writes `<out>-network`), so the frames, the page's `configure`
  * and `index.json` hold the same values.
  *
- * The escape tables are `expected/frame-network.json` (the page's own program) and
- * `expected/frame.json` (foreign code, which must not change); `tests/sandbox.spec.ts` runs the
- * same tables through the harness.
+ * The escape tables are `packages/sandbox/network/expected.json` (the page's own program) and
+ * `packages/sandbox/frame/expected.json` (foreign code, which must not change);
+ * `tests/sandbox.spec.ts` runs the same tables through the harness.
  */
-import { playground } from "../packages/testing/index.ts";
-import { checkAttempts, escapeTable } from "./escape-table.ts";
+import { checkAttempts, escapeRows, escapeTable, sharePayload } from "./escape-table.ts";
 import { LISTED, NETWORK, NETWORK_FULL, NETWORK_NONE, UNLISTED } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -29,38 +28,8 @@ const seenByCors = async (): Promise<Seen[]> =>
 const requests = async (site: string): Promise<string[]> =>
   (await (await fetch(`${site}/__requests`)).json()) as string[];
 
-/** A share link's fragment: deflate-raw, then base64url (core/storage.ts). */
-async function payload(page: Page, text: string): Promise<string> {
-  return page.evaluate(async (code) => {
-    const bytes = new TextEncoder().encode(
-      JSON.stringify({ language: "escape", files: [{ name: "main", text: code }] }),
-    );
-    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
-    const out = new Uint8Array(await new Response(stream).arrayBuffer());
-    return btoa(String.fromCharCode(...out))
-      .replaceAll("+", "-")
-      .replaceAll("/", "_")
-      .replace(/=+$/, "");
-  }, text);
-}
-
-/**
- * Waits until the playground's editor has mounted: it replaces the page's `<pre>` and moves what
- * sits below it, and a click aimed at Run a frame before lands on the page behind it (the
- * element dispatched it, not the button).
- */
-async function mounted(page: Page, selector: string): Promise<void> {
-  await expect(page.locator(`${selector} .cm-content`)).toBeVisible();
-}
-
-/** The rows an escape playground's run reported. */
-async function rows(page: Page, selector: string): Promise<[string, string][]> {
-  await mounted(page, selector);
-  await page.locator(`${selector} .pg-run`).click();
-  const snapshot = await playground(page, selector).settled("run", { timeout: 45_000 });
-  const first = snapshot.items?.[0]?.data as { rows: [string, string][] } | undefined;
-  return first?.rows ?? [];
-}
+const payload = (page: Page, text: string) => sharePayload(page, "escape", text);
+const rows = escapeRows;
 
 for (const [mode, site] of Object.entries(SITES)) {
   test.describe(`a page with sandbox.network, ${mode}`, () => {
@@ -71,7 +40,7 @@ for (const [mode, site] of Object.entries(SITES)) {
       await page.goto(`${site}/network.html`);
       await requests(site);
       const reported = await rows(page, "#own");
-      checkAttempts(reported, escapeTable("frame-network"));
+      checkAttempts(reported, escapeTable("network"));
       // The frame the page opened is the one the build made for the list.
       const log = await requests(site);
       expect(log.some((r) => /^GET \/frame\/network\/eval\/[0-9a-f]{12}\.html$/.test(r))).toBe(
@@ -131,20 +100,6 @@ for (const [mode, site] of Object.entries(SITES)) {
       expect(sources.filter((s) => s?.includes("/frame/network/"))).toHaveLength(1);
     });
 
-    test("a package's own renderer draws where the site says so, in a frame of its own", {
-      tag: "@cross-browser",
-    }, async ({ page }) => {
-      await page.goto(`${site}/network.html`);
-      const rich = page.locator("#rich");
-      await mounted(page, "#rich");
-      await rich.locator(".pg-run").click();
-      await expect(rich.locator(".pg-output")).toContainText("echo");
-      await rich.locator(".pg-tab", { hasText: "Rich" }).click();
-      // The build says `renderers: "package"` and the page configures the same (D109 row 12).
-      await expect(rich.locator("iframe.pg-render-frame")).toHaveCount(2);
-      await expect(rich.locator(".pg-item-unknown")).toHaveCount(0);
-    });
-
     test("the build's documents carry the list, the default's carry none", {
       tag: "@cross-browser",
     }, async () => {
@@ -153,7 +108,7 @@ for (const [mode, site] of Object.entries(SITES)) {
         sandbox: { network: string[]; renderers?: string; frames: Record<string, string> };
       };
       expect(index.sandbox.network).toEqual([...NETWORK].sort());
-      expect(index.sandbox.renderers).toBe("package");
+      expect(index.sandbox.renderers).toBeUndefined();
       for (const kind of ["wasm", "eval", "plain"]) {
         const own = await fetch(`${site}/${index.sandbox.frames[kind]}`);
         const plain = await fetch(`${site}/${index.frames[kind]}`);

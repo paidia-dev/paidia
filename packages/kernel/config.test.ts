@@ -14,13 +14,13 @@ import {
   defaultBase,
   frameSettings,
   freezeSandbox,
+  type SandboxOptions,
   sandboxSettings,
 } from "./config.ts";
 import { webStorage } from "../core/storage.ts";
 
 /** What a page that never configured the sandbox has (the default, byte for byte). */
 const DEFAULT = {
-  level: "frame",
   network: [],
   renderers: "built-in",
   autorun: false,
@@ -37,7 +37,7 @@ describe("configure({ sandbox }) (D105)", () => {
   it("accepts the default spelled out, and an empty object", () => {
     configure({ sandbox: {} });
     configure({
-      sandbox: { level: "frame", network: [], renderers: "built-in", autorun: false },
+      sandbox: { network: [], renderers: "built-in", autorun: false },
     });
     expect(sandboxSettings()).toEqual(DEFAULT);
   });
@@ -72,10 +72,8 @@ describe("configure({ sandbox }) (D105)", () => {
   });
 
   it.each([
-    [{ level: "page-origin" }, /level "page-origin"/],
-    [{ level: "cross-site" }, /level "cross-site"/],
-    [{ level: "other" }, /level "other"/],
-    [{ level: 3 }, /level 3/],
+    [{ level: "page-origin" }, /unknown key "level"/],
+    [{ level: "frame" }, /unknown key "level"/],
     [{ network: "*" }, /network must be an array/],
     [{ network: ["*"] }, /"\*" is not an exact origin/],
     [{ network: ["https:"] }, /"https:" is not an exact origin/],
@@ -423,23 +421,44 @@ describe("frozen when the first engine starts (D105)", () => {
     expect(defaultBase()).toBe(settled.base);
   });
 
-  it("accepts consent until then, and the same values after", () => {
-    configure({ sandbox: { consent: "site" } });
+  it("takes each switch until then, and after it the same values or stricter ones only (D119)", () => {
+    configure({
+      sandbox: {
+        consent: "site",
+        network: ["https://a.example", "https://b.example"],
+        renderers: "package",
+      },
+    });
     expect(sandboxSettings().consent).toBe("site");
     freezeSandbox();
-    configure({ sandbox: { consent: "site" } });
-    configure({ sandbox: { level: "frame" } });
+    const frozen = expect.objectContaining({ code: "sandbox-frozen" });
+    configure({
+      sandbox: { consent: "site", network: ["https://b.example", "https://a.example"] },
+    });
+    // Weaker or wider: refused, and nothing set.
+    for (const wider of [
+      { network: ["https://a.example", "https://b.example", "https://c.example"] },
+      { network: ["https://c.example"] },
+      { renderers: "package" as const, consent: "site" as const, network: ["https://z.example"] },
+    ] satisfies SandboxOptions[])
+      expect(() => configure({ sandbox: wider }), JSON.stringify(wider)).toThrowError(frozen);
+    expect(sandboxSettings().network).toEqual(["https://a.example", "https://b.example"]);
+    // Stricter: applies from the next engine.
+    configure({ sandbox: { network: ["https://a.example"], renderers: ["toy"] } });
+    expect(sandboxSettings()).toMatchObject({ network: ["https://a.example"], renderers: ["toy"] });
+    expect(() => configure({ sandbox: { renderers: "package" } })).toThrowError(frozen);
+    expect(() => configure({ sandbox: { renderers: ["toy", "other"] } })).toThrowError(frozen);
+    configure({ sandbox: { renderers: "built-in", consent: "ask" } });
+    expect(sandboxSettings()).toMatchObject({ renderers: "built-in", consent: "ask" });
+    expect(() => configure({ sandbox: { consent: "site" } })).toThrowError(frozen);
+    expect(sandboxSettings().consent).toBe("ask");
   });
 
-  it("throws sandbox-frozen on a change after it", () => {
-    expect(() => configure({ sandbox: { consent: "ask" } })).toThrowError(
-      expect.objectContaining({ code: "sandbox-frozen" }),
+  it("still refuses a bad value with a TypeError, and the old level key", () => {
+    expect(() => configure({ sandbox: { level: "frame" } as never })).toThrow(
+      /unknown key "level"/,
     );
-    expect(sandboxSettings().consent).toBe("site");
-  });
-
-  it("still refuses a bad value with a TypeError", () => {
-    expect(() => configure({ sandbox: { level: "page-origin" } as never })).toThrow(TypeError);
+    expect(() => configure({ sandbox: { network: ["*"] } })).toThrow(TypeError);
   });
 
   it("freezes the remotes too: the same ones pass, another set is sandbox-frozen", () => {

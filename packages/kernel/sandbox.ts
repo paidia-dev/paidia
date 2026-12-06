@@ -8,11 +8,10 @@
  * tested without a browser.
  */
 import { fromFrame, listening } from "../frame/messages.ts";
-import { expectedPolicy, type FrameKind, policyMatches } from "../frame/policy.ts";
+import { expectedPolicy, type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
 import { PlaygroundError } from "../protocol/snapshot.ts";
 import { is } from "../protocol/schema.ts";
 import { type Channel, Listeners } from "./channel.ts";
-import { sandboxSettings } from "./config.ts";
 import { diagnoseSandbox } from "./diagnose.ts";
 import { setFrameDocument } from "./html.ts";
 
@@ -50,7 +49,8 @@ export async function openInlineFrame(
   html: string,
   options: {
     policy: FrameKind;
-    network?: readonly string[];
+    /** Directives the page's switches add to the policy the frame must report (D119). */
+    extra?: readonly string[];
     parent?: HTMLElement;
     timeoutMs?: number;
   },
@@ -78,7 +78,8 @@ export async function openFrame(
   url: string,
   options: {
     policy: FrameKind;
-    network?: readonly string[];
+    /** Directives the page's switches add to the policy the frame must report (D119). */
+    extra?: readonly string[];
     parent?: HTMLElement;
     timeoutMs?: number;
     loadGraceMs?: number;
@@ -99,7 +100,8 @@ async function openFrameOnce(
   source: { url: string } | { srcdoc: string },
   options: {
     policy: FrameKind;
-    network?: readonly string[];
+    /** Directives the page's switches add to the policy the frame must report (D119). */
+    extra?: readonly string[];
     parent?: HTMLElement;
     timeoutMs?: number;
     loadGraceMs?: number;
@@ -148,12 +150,12 @@ async function openFrameOnce(
     const onMessage = (event: MessageEvent) => {
       if (event.source !== iframe.contentWindow || !is(listening, event.data)) return;
       answered = true;
-      // A frame that runs under another policy than its kind's (and the engine's list) is not connected (D105).
-      const network = options.network ?? sandboxSettings().network;
-      if (!policyMatches(options.policy, event.data.policy, network)) {
+      // A frame that runs under another policy than its kind's (and its switches') is not connected (D105).
+      const extra = options.extra ?? [];
+      if (!policyMatches(options.policy, event.data.policy, extra)) {
         const failure = new PlaygroundError(
           "sandbox-mismatch",
-          `the sandbox frame ${url} reports the policy "${event.data.policy.slice(0, 300)}", expected "${expectedPolicy(options.policy, network)}" (its script hash apart): the wrong document is served, or it was changed`,
+          `the sandbox frame ${url} reports the policy "${event.data.policy.slice(0, 300)}", expected "${expectedPolicy(options.policy, extra)}" (its script hash apart): the wrong document is served, or it was changed`,
           "url" in source ? { url } : {},
         );
         console.error(failure.message);

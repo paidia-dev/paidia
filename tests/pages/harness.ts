@@ -13,7 +13,8 @@ import { LspConnection, type LspSession } from "../../packages/core/lsp-session.
 import { Client } from "../../packages/kernel/rpc.ts";
 import { addStyleSheet, setDefaultStyles } from "../../packages/core/styles.ts";
 import { openFrame } from "../../packages/kernel/sandbox.ts";
-import type { FrameKind } from "../../packages/frame/policy.ts";
+import type { FrameKind } from "../../packages/sandbox/frame/policy.ts";
+import { connectSrc } from "../../packages/sandbox/network/policy.ts";
 import { browserStorage } from "../../packages/core/storage.ts";
 import { createPlayground } from "../../packages/core/playground.ts";
 import { configure, open, type Why } from "../../packages/kernel/index.ts";
@@ -83,7 +84,7 @@ async function load(id: string, options: { jsFallback?: boolean; brokenWasm?: bo
       const network = found.sandbox?.network ?? [];
       const path =
         network.length > 0 ? (found.sandbox?.frames?.[policy] ?? known[policy]) : known[policy];
-      return openFrame(new URL(path, location.href).href, { policy, network });
+      return openFrame(new URL(path, location.href).href, { policy, extra: connectSrc(network) });
     },
     ...(options.jsFallback ? { missing: (probes: readonly string[]) => probes } : {}),
   });
@@ -310,7 +311,10 @@ const harness = {
   /** Opens a frame at `url`, expected to carry the policy of `policy`, and says how it went, and how long it took. */
   async frameAt(url: string, policy: FrameKind = "wasm", network: string[] = []) {
     const start = performance.now();
-    const outcome = await openFrame(new URL(url, location.href).href, { policy, network }).then(
+    const outcome = await openFrame(new URL(url, location.href).href, {
+      policy,
+      extra: connectSrc(network),
+    }).then(
       () => "opened",
       (e: unknown) =>
         e instanceof Error ? `${(e as { code?: string }).code ?? e.name}: ${e.message}` : String(e),

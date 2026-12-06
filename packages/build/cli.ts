@@ -117,7 +117,9 @@ import {
   renderFor,
   validateHeadersData,
 } from "../headers/index.ts";
-import { validateNetwork } from "../frame/policy.ts";
+import { networkFrames } from "../sandbox/network/build.ts";
+import { validateNetwork } from "../sandbox/network/validate.ts";
+import { parseRenderers } from "../sandbox/renderers/build.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 import { customValues, PRESETS, scopedCss, themeCss } from "../themes/theme.ts";
 import { writeEngine } from "./engines.ts";
@@ -129,8 +131,8 @@ import {
   remoteControl,
 } from "./remote-control.ts";
 import { precomputeSite } from "./precompute.ts";
-import { parseRenderers, type Renderers } from "./sandbox-record.ts";
-import { assembleSite, networkFrames } from "./site.ts";
+import type { Renderers } from "./sandbox-record.ts";
+import { assembleSite } from "./site.ts";
 import { verifySite } from "./verify.ts";
 
 export interface Io {

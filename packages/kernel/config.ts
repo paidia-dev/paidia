@@ -4,14 +4,18 @@
  *
  * When the first engine starts (`freezeSandbox`), what decides where code runs and what it
  * may reach stops changing: `sandbox`, `remotes`, `sources`, `base`, `frames`,
- * `frameDocument` and `integrity` (D105). A later call may repeat a value; a change is
- * `sandbox-frozen`. `configure` copies its argument, and the settings it hands out are
- * frozen snapshots, never the live values.
+ * `frameDocument` and `integrity` (D105). A later call may repeat a value, and a switch's
+ * value may be made stricter (D119: `consent` to `"ask"`, a shorter `network` list, fewer
+ * `renderers`; the build must have been given the stricter value too, else the next engine
+ * is a `sandbox-mismatch`); any other change is `sandbox-frozen`. `configure` copies its
+ * argument, and the settings it hands out are frozen snapshots, never the live values.
  */
 import { renderersKey } from "../protocol/renderers.ts";
 import type { Catalogue } from "../protocol/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
-import { type FrameKind, validateNetwork } from "../frame/policy.ts";
+import type { FrameKind } from "../sandbox/frame/policy.ts";
+import { validateNetwork } from "../sandbox/network/validate.ts";
+import { validateRenderers } from "../sandbox/renderers/validate.ts";
 import type { PageLimits } from "../protocol/remote.ts";
 import { startReader } from "./reader.ts";
 
@@ -137,11 +141,10 @@ export function configure(given: {
  * site's own script sets them: never an attribute, `data-pg-*`, a fence, `upgrade()`,
  * `embed.js`'s `data-*`, `index.json`, a manifest, a message, the URL or storage.
  * Built so far: `network`, `renderers` and `consent`. Planned (D109): `autorun`, a mark in the
- * page that `"off"` here refuses. The `level` key goes (D105, amended).
+ * page that `"off"` here refuses. Each switch's value is checked by its directory's
+ * `validate.ts` under `packages/sandbox/` (D119).
  */
 export interface SandboxOptions {
-  /** Only `"frame"`, the default; the key goes (D105, amended: frames on another site become a switch). */
-  level?: "frame";
   /**
    * Origins programs may reach, exact (`https://api.example.org`, `wss://…`; `http://localhost`
    * for development); none by default. A listed origin can send what programs send it and can
@@ -163,7 +166,6 @@ export interface SandboxOptions {
 
 /** What `sandboxSettings()` returns: every key set. */
 export interface Sandbox {
-  level: "frame";
   /** Sorted, without repeats. */
   network: readonly string[];
   renderers: "built-in" | "package" | readonly string[];
@@ -173,13 +175,32 @@ export interface Sandbox {
 
 /** The settings, replaced (never changed in place) by `configure`: what callers hold stays as it was. */
 let sandbox: Readonly<Sandbox> = Object.freeze({
-  level: "frame",
   network: Object.freeze([]),
   renderers: "built-in",
   autorun: false,
   consent: "ask",
 });
 let frozen = false;
+
+/**
+ * Whether `next` is at least as strict as `current` for every switch (D119): what a call may
+ * still do after the freeze. `network` may only lose origins, `renderers` narrow
+ * (`"package"`, then a list, then `"built-in"`), `consent` go to `"ask"`.
+ */
+function stricter(next: Sandbox, current: Sandbox): boolean {
+  const rank = (r: Sandbox["renderers"]): number =>
+    r === "built-in" ? 0 : r === "package" ? 2 : 1;
+  const subset = (a: readonly string[], b: readonly string[]) => a.every((x) => b.includes(x));
+  return (
+    subset(next.network, current.network) &&
+    (next.consent === current.consent || next.consent === "ask") &&
+    (renderersKey(next.renderers) === renderersKey(current.renderers) ||
+      rank(next.renderers) < rank(current.renderers) ||
+      (typeof next.renderers !== "string" &&
+        typeof current.renderers !== "string" &&
+        subset(next.renderers, current.renderers)))
+  );
+}
 
 /** The settings a `configure({ sandbox })` value makes, or a `TypeError`; nothing is changed. */
 function checkSandbox(given: unknown): Sandbox {
@@ -191,50 +212,27 @@ function checkSandbox(given: unknown): Sandbox {
   const next: Sandbox = { ...sandbox };
   for (const [key, value] of Object.entries(given as Record<string, unknown>)) {
     if (value === undefined) continue;
-    if (key === "level") {
-      if (value !== "frame")
-        bad(
-          `level ${JSON.stringify(value)} is not available: only "frame" (the default); the key is being removed`,
-        );
-    } else if (key === "network") {
-      try {
-        next.network = validateNetwork(value);
-      } catch (error) {
-        bad(error instanceof Error ? error.message : String(error));
-      }
-    } else if (key === "renderers") {
-      if (value === "default")
-        bad(
-          'renderers "default" is gone: a package\'s own renderers do not run unless you say so; use "built-in" (the default), "package" or a list of package ids',
-        );
-      if (value === "built-in" || value === "package") next.renderers = value;
-      else if (
-        Array.isArray(value) &&
-        value.length > 0 &&
-        value.every((id) => typeof id === "string" && /^[a-z][a-z0-9-]*$/.test(id))
-      )
-        next.renderers = Object.freeze([...new Set(value as string[])].sort());
-      else
-        bad(
-          `renderers ${JSON.stringify(value)} must be "built-in", "package" or a list of package ids`,
-        );
-    } else if (key === "autorun") {
-      if (value !== false)
-        bad(`autorun ${JSON.stringify(value)} is not available: only false so far`);
-    } else if (key === "consent") {
-      if (value !== "ask" && value !== "site")
-        bad(`consent ${JSON.stringify(value)} must be "ask" or "site"`);
-      next.consent = value as "ask" | "site";
-    } else bad(`unknown key ${JSON.stringify(key)}`);
+    try {
+      if (key === "network") next.network = validateNetwork(value);
+      else if (key === "renderers") next.renderers = validateRenderers(value);
+      else if (key === "autorun") {
+        if (value !== false)
+          bad(`autorun ${JSON.stringify(value)} is not available: only false so far`);
+      } else if (key === "consent") {
+        if (value !== "ask" && value !== "site")
+          bad(`consent ${JSON.stringify(value)} must be "ask" or "site"`);
+        next.consent = value as "ask" | "site";
+      } else bad(`unknown key ${JSON.stringify(key)}`);
+    } catch (error) {
+      if (error instanceof TypeError && error.message.startsWith("configure({ sandbox })"))
+        throw error;
+      bad(error instanceof Error ? error.message : String(error));
+    }
   }
-  const changed =
-    next.consent !== sandbox.consent ||
-    renderersKey(next.renderers) !== renderersKey(sandbox.renderers) ||
-    next.network.join(" ") !== sandbox.network.join(" ");
-  if (frozen && changed)
+  if (frozen && !stricter(next, sandbox))
     throw new PlaygroundError(
       "sandbox-frozen",
-      "configure({ sandbox }) changed after the first engine started: set it once, before any playground runs",
+      "configure({ sandbox }) widened or changed a setting after the first engine started: set it once, before any playground runs (a later call may only make a switch stricter)",
     );
   return next;
 }

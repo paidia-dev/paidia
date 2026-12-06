@@ -17,6 +17,7 @@
             lib.fileset.fileFilter (f: lib.hasSuffix ".test.ts" f.name) ../packages/frame
           ))
           ../packages/protocol
+          ../packages/sandbox
         ];
         script = "node packages/frame/build.ts dist";
         installPhase = "cp -r dist $out";
