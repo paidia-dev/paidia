@@ -266,7 +266,6 @@ export class Model extends EventTarget {
   #changeTimer: ReturnType<typeof setTimeout> | undefined;
   #running = new Set<string>();
   #serial = 0;
-  #examples: Promise<{ name: string; code: string }[]> | undefined;
   #lastSeen = "";
   // Features (D117).
   readonly #loaders: FeatureLoaders | undefined;
@@ -2004,27 +2003,6 @@ export class Model extends EventTarget {
     this.#touched();
   }
 
-  examples(): Promise<{ name: string; code: string }[]> {
-    this.#examples ??= this.#ready.then(async () => {
-      const l = (this.#conn as Connection).package;
-      return Promise.all(
-        l.manifest.examples.map(async (e) => {
-          const url = new URL(e.path, l.base);
-          const response = await fetch(url);
-          if (!response.ok)
-            throw new PlaygroundError("network", `${e.path}: HTTP ${response.status}`, {
-              url: url.href,
-            });
-          return { name: e.name, code: await response.text() };
-        }),
-      );
-    });
-    this.#examples.catch(() => {
-      this.#examples = undefined;
-    });
-    return this.#examples;
-  }
-
   // ---- the editor
 
   attach(
@@ -2361,6 +2339,7 @@ export class Model extends EventTarget {
       options: this.#options,
       ready: this.#ready,
       connection: () => this.#conn,
+      package: () => (this.#conn as Connection).package,
       why: (by) => this.#why(by),
       document: () => this.#document(),
       layout: () => this.#layout,

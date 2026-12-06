@@ -833,6 +833,7 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     const note = vi.spyOn(console, "info").mockImplementation(() => {});
     const { pg } = rig({ share: "a", storage, storageKey: "k", readOnly: true, code: "site's" });
     await pg.ready;
+    await vi.waitFor(() => expect(note).toHaveBeenCalledTimes(1));
     await settle();
     expect(pg.code).toBe("site's");
     expect(pg.provenance).toBe("page");

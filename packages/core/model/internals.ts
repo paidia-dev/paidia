@@ -64,6 +64,8 @@ export interface Internals {
   /** The model's `ready`: the package is loaded. */
   readonly ready: Promise<void>;
   connection(): Connection | undefined;
+  /** The loaded package; only after `ready`. */
+  package(): Connection["package"];
   /** Why the model asks its connection (D105): who asks, about the document as it is when the kernel looks. */
   why(by: By | "auto"): Why;
   document(): ComposedDocument;

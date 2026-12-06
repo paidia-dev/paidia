@@ -14,6 +14,7 @@ import type { Token } from "./highlight.ts";
 import { type FeatureLoaders, Model } from "./model/model.ts";
 import type {} from "./features/lsp.ts";
 import type {} from "./features/share.ts";
+import type {} from "./features/examples.ts";
 import type {} from "./features/stored.ts";
 import type {
   CodeAction,
@@ -233,6 +234,7 @@ const LOADERS: FeatureLoaders = {
   lsp: () => import("./features/lsp.ts").then((m) => m.lsp),
   storage: () => import("./features/stored.ts").then((m) => m.storage),
   share: () => import("./features/share.ts").then((m) => m.share),
+  examples: () => import("./features/examples.ts").then((m) => m.examples),
 };
 
 /** The snapshot keys of the features, empty until one is installed. */
@@ -301,6 +303,10 @@ class PlaygroundFacade extends Model implements Playground {
   }
   async shareLink(): Promise<string> {
     return (await this.loadFeature("share")).shareLink();
+  }
+
+  async examples() {
+    return (await this.loadFeature("examples")).list();
   }
 
   // ---- lsp
