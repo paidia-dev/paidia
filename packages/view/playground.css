@@ -84,6 +84,92 @@
         transparent
       )
     );
+    --pgd-mark: var(--pgt-mark, color-mix(in oklab, currentColor 14%, transparent));
+    --pgd-ins: var(
+      --pgt-ins,
+      color-mix(
+        in oklab,
+        var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 24%,
+        transparent
+      )
+    );
+    --pgd-del: var(
+      --pgt-del,
+      color-mix(
+        in oklab,
+        var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 24%,
+        transparent
+      )
+    );
+    --pgd-band-1: var(
+      --pgt-band-1,
+      color-mix(
+        in oklab,
+        var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 26%,
+        transparent
+      )
+    );
+    --pgd-band-2: var(
+      --pgt-band-2,
+      color-mix(
+        in oklab,
+        var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 26%,
+        transparent
+      )
+    );
+    --pgd-band-3: var(
+      --pgt-band-3,
+      color-mix(
+        in oklab,
+        var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 26%,
+        transparent
+      )
+    );
+    --pgd-band-4: var(
+      --pgt-band-4,
+      color-mix(
+        in oklab,
+        var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 26%,
+        transparent
+      )
+    );
+    --pgd-band-5: var(
+      --pgt-band-5,
+      color-mix(
+        in oklab,
+        var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 26%,
+        transparent
+      )
+    );
+    --pgd-band-6: var(
+      --pgt-band-6,
+      color-mix(
+        in oklab,
+        var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 26%,
+        transparent
+      )
+    );
+    --pgd-band-7: var(
+      --pgt-band-7,
+      color-mix(
+        in oklab,
+        var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 26%,
+        transparent
+      )
+    );
+    --pgd-band-8: var(
+      --pgt-band-8,
+      color-mix(
+        in oklab,
+        color-mix(
+            in oklab,
+            var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%,
+            var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))
+          )
+          26%,
+        transparent
+      )
+    );
     --pgd-space-1: var(--pgt-space-1, 4px);
     --pgd-space-2: var(--pgt-space-2, 8px);
     --pgd-space-3: var(--pgt-space-3, 12px);
@@ -783,6 +869,75 @@
     font-weight: 700;
   }
 
+  /* Bands (docs/plan.md D90): a source range that parts of an output map to, with its number. */
+  .pg-band-1 {
+    background: var(--pg-band-1, var(--pgd-band-1));
+  }
+  .pg-graph-node.pg-band-1 rect {
+    fill: var(--pg-band-1, var(--pgd-band-1));
+  }
+  .pg-band-2 {
+    background: var(--pg-band-2, var(--pgd-band-2));
+  }
+  .pg-graph-node.pg-band-2 rect {
+    fill: var(--pg-band-2, var(--pgd-band-2));
+  }
+  .pg-band-3 {
+    background: var(--pg-band-3, var(--pgd-band-3));
+  }
+  .pg-graph-node.pg-band-3 rect {
+    fill: var(--pg-band-3, var(--pgd-band-3));
+  }
+  .pg-band-4 {
+    background: var(--pg-band-4, var(--pgd-band-4));
+  }
+  .pg-graph-node.pg-band-4 rect {
+    fill: var(--pg-band-4, var(--pgd-band-4));
+  }
+  .pg-band-5 {
+    background: var(--pg-band-5, var(--pgd-band-5));
+  }
+  .pg-graph-node.pg-band-5 rect {
+    fill: var(--pg-band-5, var(--pgd-band-5));
+  }
+  .pg-band-6 {
+    background: var(--pg-band-6, var(--pgd-band-6));
+  }
+  .pg-graph-node.pg-band-6 rect {
+    fill: var(--pg-band-6, var(--pgd-band-6));
+  }
+  .pg-band-7 {
+    background: var(--pg-band-7, var(--pgd-band-7));
+  }
+  .pg-graph-node.pg-band-7 rect {
+    fill: var(--pg-band-7, var(--pgd-band-7));
+  }
+  .pg-band-8 {
+    background: var(--pg-band-8, var(--pgd-band-8));
+  }
+  .pg-graph-node.pg-band-8 rect {
+    fill: var(--pg-band-8, var(--pgd-band-8));
+  }
+  .pg-band {
+    border-radius: var(--pg-radius-small, var(--pgd-radius-small));
+  }
+  .pg-band[data-pg-band]:not(.pg-graph-node)::after {
+    content: attr(data-pg-band);
+    margin-inline-start: 0.2em;
+    font-size: 0.7em;
+    vertical-align: super;
+  }
+  @media (forced-colors: active) {
+    .pg-band {
+      background: transparent;
+      outline: 1px solid CanvasText;
+    }
+    .pg-graph-node.pg-band rect {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+  }
+
   /* Links between an output and the document (docs/plan.md D39). */
   .pg-map.pg-linked,
   .pg-tree-leaf.pg-linkable:hover,
@@ -830,6 +985,51 @@
   .pg-item-frame.pg-marked {
     outline: 2px solid var(--pg-accent, var(--pgd-accent));
     outline-offset: 2px;
+  }
+
+  /* A pane that compares two outputs (docs/plan.md D90). */
+  .pg-compare .pg-diff-line {
+    display: flex;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .pg-compare ins,
+  .pg-compare del {
+    text-decoration: none;
+  }
+  .pg-compare .pg-diff-sign {
+    flex: none;
+    width: 2ch;
+    user-select: none;
+    text-align: center;
+  }
+  .pg-compare .pg-diff-ins {
+    background: var(--pg-ins, var(--pgd-ins));
+  }
+  .pg-compare .pg-diff-del {
+    background: var(--pg-del, var(--pgd-del));
+  }
+  .pg-compare .pg-diff-empty {
+    background: var(--pg-hover, var(--pgd-hover));
+  }
+  .pg-compare[data-layout="split"] .pg-diff-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .pg-compare .pg-diff-name {
+    padding-inline-start: 2ch;
+    color: var(--pg-muted, var(--pgd-muted));
+  }
+  @media (forced-colors: active) {
+    .pg-compare .pg-diff-ins {
+      outline: 1px solid LinkText;
+      outline-offset: -1px;
+    }
+    .pg-compare .pg-diff-del {
+      outline: 1px dashed ActiveText;
+      outline-offset: -1px;
+    }
   }
 }
 

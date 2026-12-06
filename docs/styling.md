@@ -84,6 +84,17 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-info` | `--pg-blue` |  | Information. |
 | `--pg-linked` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 32%, transparent)` |  | Code linked to a hovered item. |
 | `--pg-marked` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 22%, transparent)` |  | Code marked by `mark()`. |
+| `--pg-mark` | `color-mix(in oklab, currentColor 14%, transparent)` |  | Lines and words the page marks in the code (`markers`). |
+| `--pg-ins` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 24%, transparent)` |  | Inserted lines and words (`ins`, a `diff` fence). |
+| `--pg-del` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 24%, transparent)` |  | Deleted lines and words (`del`, a `diff` fence). |
+| `--pg-band-1` | `color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 26%, transparent)` |  | Band 1: a source range that parts of an output map to (`bands`). |
+| `--pg-band-2` | `color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 26%, transparent)` |  | Band 2: a source range that parts of an output map to (`bands`). |
+| `--pg-band-3` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 26%, transparent)` |  | Band 3: a source range that parts of an output map to (`bands`). |
+| `--pg-band-4` | `color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 26%, transparent)` |  | Band 4: a source range that parts of an output map to (`bands`). |
+| `--pg-band-5` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 26%, transparent)` |  | Band 5: a source range that parts of an output map to (`bands`). |
+| `--pg-band-6` | `color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 26%, transparent)` |  | Band 6: a source range that parts of an output map to (`bands`). |
+| `--pg-band-7` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 26%, transparent)` |  | Band 7: a source range that parts of an output map to (`bands`). |
+| `--pg-band-8` | `color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 26%, transparent)` |  | Band 8: a source range that parts of an output map to (`bands`). |
 | `--pg-space-1` | `4px` |  | Spacing scale: 4px. |
 | `--pg-space-2` | `8px` |  | Spacing scale: 8px. |
 | `--pg-space-3` | `12px` |  | Spacing scale: 12px. |
@@ -573,6 +584,7 @@ The keys:
 | `edit` | `Edit` | Button that makes read-only code editable, for a site that offers it. |
 | `examples` | `Examples` | Name of the menu of example programs, and its first entry. |
 | `vimKeys` | `Vim keys` | Checkbox: use Vim's key bindings in the editor. |
+| `pin` | `Pin` | Toggle button that holds an output's current result to compare later results with. |
 | `jsFallback` | `JavaScript fallback` | Note: the engine runs as plain JavaScript because this browser lacks something. |
 | `missingFeatures` | `This browser lacks {features}` | Tooltip of that note: {features} is a list of browser features. |
 | `outputsLabel` | `Outputs` | Name of the row of tabs, one per output. |
@@ -617,9 +629,15 @@ The keys:
 | `prelude` | `prelude` | The place of a message that is in the code shown before the reader's own. |
 | `needsRenderer` | `This output needs a renderer the page does not have ({kind}).` | An output of a kind the page cannot draw: {kind} is the kind (a MIME type). |
 | `couldNotDraw` | `This output could not be drawn: {message}` | Shown in an output's frame when its renderer failed: {message} is the renderer's error. |
+| `compareNone` | `No differences.` | Shown in a pane that compares two outputs when they are the same. |
+| `compareWaiting` | `Nothing to compare yet: run both outputs, or pin a result and run again.` | Shown in a pane that compares two outputs while one of them has no result yet. |
+| `comparePinned` | `Pinned` | The name of the result a reader pinned, in the pane that compares an output with it. |
 | `editorLabel` | `Code` | Name of the code field (screen readers). |
 | `preludeToggle_one` | `Prelude ({count} line)` | Button that shows or hides the code before the reader's own: one line. |
 | `preludeToggle_other` | `Prelude ({count} lines)` | The same, {count} lines. |
+| `markInserted` | `inserted` | Said before a line of code that the page marked as inserted (screen readers). |
+| `markDeleted` | `deleted` | Said before a line of code that the page marked as deleted (screen readers). |
+| `markMarked` | `marked` | Said before a line of code that the page marked, with its label after it when it has one (screen readers). |
 | `uses` | `Uses:` | Said before the links to the cells that this one builds on (D92), with its colon. |
 | `keysIndent` | `Tab indents; Escape, then Tab, leaves the editor.` | Instruction read with the code field: the keys that leave it. |
 | `keysType` | `{mod}+I reads the type at the cursor.` | Instruction: {mod} is the name of the modifier key. |
