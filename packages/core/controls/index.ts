@@ -11,7 +11,7 @@ export { BUILT_IN } from "./builtin.ts";
 export {
   type BoundControl,
   type Control,
-  type ControlFacts,
+  type ControlLanguage,
   type ControlSnapshot,
   type ControlState,
   control,

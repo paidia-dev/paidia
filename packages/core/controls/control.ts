@@ -36,32 +36,26 @@ export interface ControlState {
   act?: "run" | "activate";
 }
 
-/**
- * The facts of a playground a control's state reads that the model's snapshot does not carry:
- * the package's declared outputs and language (known once it loaded), and what the view that
- * draws the control knows of itself. All plain data, so a test builds one by hand.
- */
-export interface ControlFacts {
-  /** The outputs the package declares (`pg.outputs`). */
-  readonly declared: readonly { readonly id: string; readonly triggers: readonly string[] }[];
-  /** The language, once its package loaded. */
-  readonly language?: { readonly name: string; readonly download: number } | undefined;
-  /** The one output a control acts on (a `<paidia-output>`'s Run, Refresh, Stop); else the playground's own. */
-  readonly output?: string | undefined;
-  /** The editor refuses edits: the site's text is what the reader sees. */
-  readonly readOnly?: boolean | undefined;
-  /** The editor's key bindings. */
-  readonly keymap?: Keymap | undefined;
-  /** How many examples the page or the package offers. */
-  readonly examples?: number | undefined;
+/** The package a control draws from: its name, what Run downloads and the outputs it declares. */
+export interface ControlLanguage {
+  readonly name: string;
+  readonly download: number;
+  readonly outputs: readonly { readonly id: string; readonly triggers: readonly string[] }[];
 }
 
-/** What a control's `state` and `press` read: the model's snapshot parts it draws from, and the facts. */
+/**
+ * What a control's `state` and `press` read: the model's snapshot (D117: the package, the
+ * read-only flag, the keymap and the example count are keys of it), and the one output a
+ * control acts on, which only the view that draws it knows (a `<paidia-output>`'s Run,
+ * Refresh, Stop); else the playground's own. All plain data, so a test builds one by hand.
+ */
 export type ControlSnapshot = Pick<
   PlaygroundSnapshot,
-  "phase" | "state" | "outputs" | "progress" | "usesError"
-> &
-  ControlFacts;
+  "phase" | "state" | "outputs" | "progress" | "usesError" | "readOnly" | "keymap" | "examples"
+> & {
+  readonly language: ControlLanguage | undefined;
+  readonly output?: string | undefined;
+};
 
 export interface Control {
   /** Built-in names never contain a dot; a third party's do (`acme.submit`). */
@@ -92,8 +86,17 @@ export interface BoundControl {
   subscribe(listener: () => void): () => void;
 }
 
-/** What a view adds to the facts it knows of itself (`ControlFacts` less what the model holds). */
-export type ViewFacts = Partial<Omit<ControlFacts, "declared">>;
+/**
+ * What a view knows that the model does not, or knows better: the output it stands for, and
+ * a `readOnly`, `keymap` or `examples` count of its own (the page's examples, for one), which
+ * replace the model's.
+ */
+export interface ViewFacts {
+  readonly output?: string | undefined;
+  readonly readOnly?: boolean | undefined;
+  readonly keymap?: Keymap | undefined;
+  readonly examples?: number | undefined;
+}
 
 /** Built-in names are taken; the built-in definitions are data (`builtin.ts`). */
 const registry = new Map<string, Control>(BUILT_IN.map((c) => [c.name, c]));
@@ -122,19 +125,25 @@ export function controlNames(): string[] {
   return [...registry.keys()];
 }
 
-/** The snapshot a control reads: the model's, with the facts the model and the view know. */
+/** The snapshot a control reads: the model's, with what the view adds. */
 export function controlSnapshot(pg: Playground, view: ViewFacts = {}): ControlSnapshot {
-  const { phase, state, outputs, progress, usesError } = pg.snapshot;
-  const language = pg.language;
+  const { phase, state, outputs, progress, usesError, language, readOnly, keymap, examples } =
+    pg.snapshot;
   return {
     phase,
     state,
     outputs,
     progress,
     usesError,
-    declared: pg.outputs,
-    language: language && { name: language.name, download: language.download },
-    ...view,
+    language: language && {
+      name: language.name,
+      download: language.download,
+      outputs: language.outputs,
+    },
+    readOnly: view.readOnly ?? readOnly,
+    keymap: view.keymap ?? keymap,
+    examples: view.examples ?? examples,
+    ...(view.output === undefined ? {} : { output: view.output }),
   };
 }
 

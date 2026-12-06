@@ -17,16 +17,22 @@ type State = ControlSnapshot["state"];
 
 /** A snapshot by hand: a package that runs, loaded and idle, unless the test says otherwise. */
 function snap(
-  over: Omit<Partial<ControlSnapshot>, "state"> & { state?: Partial<State> } = {},
+  over: Omit<Partial<ControlSnapshot>, "state"> & {
+    state?: Partial<State>;
+    /** The package's outputs, a shorthand for `language.outputs`. */
+    declared?: { id: string; triggers: string[] }[];
+  } = {},
 ): ControlSnapshot {
-  const { state, ...rest } = over;
+  const { state, declared = [{ id: "run", triggers: ["run"] }], ...rest } = over;
   return {
     phase: "mounted",
     outputs: {},
     progress: {},
     usesError: undefined,
-    declared: [{ id: "run", triggers: ["run"] }],
-    language: { name: "Echo", download: 840_000 },
+    readOnly: false,
+    keymap: undefined,
+    examples: 0,
+    language: { name: "Echo", download: 840_000, outputs: declared },
     state: {
       package: "loaded",
       editor: "ready",
@@ -94,7 +100,10 @@ describe("the built-in definitions", () => {
     const check = snap({ declared: [{ id: "check", triggers: ["change"] }] });
     expect(stateOf("run", check).label).toBe("Activate");
     expect(stateOf("activate", check).label).toBe("Activate");
-    const served = snap({ declared: check.declared, state: { server: "ready", engine: "ready" } });
+    const served = snap({
+      declared: [{ id: "check", triggers: ["change"] }],
+      state: { server: "ready", engine: "ready" },
+    });
     expect(stateOf("run", served).hidden).toBe(true);
     expect(stateOf("activate", served).hidden).toBe(true);
     expect(stateOf("activate", snap()).hidden).toBe(true);
@@ -178,8 +187,6 @@ function fakePlayground(over: Record<string, unknown> = {}) {
   const listeners = new Set<() => void>();
   const pg = {
     snapshot: snap(),
-    language: { name: "Echo", download: 840_000 },
-    outputs: [{ id: "run", triggers: ["run"] }],
     run: record("run", Promise.resolve({})),
     cancel: record("cancel"),
     reset: record("reset", Promise.resolve()),
@@ -199,8 +206,11 @@ describe("control(pg, name)", () => {
   test("states come from the playground's snapshot and what it declares", () => {
     const { pg } = fakePlayground();
     const snapshot = controlSnapshot(pg, { keymap: "vim" });
-    expect(snapshot.declared).toEqual([{ id: "run", triggers: ["run"] }]);
-    expect(snapshot.language).toEqual({ name: "Echo", download: 840_000 });
+    expect(snapshot.language).toEqual({
+      name: "Echo",
+      download: 840_000,
+      outputs: [{ id: "run", triggers: ["run"] }],
+    });
     expect(snapshot.keymap).toBe("vim");
     expect(control(pg, "run").state(t).label).toBe("Run");
   });
@@ -215,7 +225,7 @@ describe("control(pg, name)", () => {
   });
 
   test("a press with no event is the site's own call, and a check-only Run activates", async () => {
-    const { pg, calls } = fakePlayground({ outputs: [] });
+    const { pg, calls } = fakePlayground({ snapshot: snap({ declared: [] }) });
     expect(control(pg, "run").state(t).act).toBe("activate");
     await control(pg, "run").press();
     await control(pg, "activate").press();
@@ -297,7 +307,7 @@ describe("defineControl", () => {
     expect(press).toHaveBeenCalledWith(
       pg,
       event,
-      expect.objectContaining({ declared: [expect.anything()] }),
+      expect.objectContaining({ language: expect.anything() }),
     );
   });
 

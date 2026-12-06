@@ -19,12 +19,12 @@ const running = (s: ControlSnapshot) =>
 
 /** The outputs a Run produces (D56); one output when the control stands for one. */
 const runOutputs = (s: ControlSnapshot) =>
-  s.declared.filter(
+  (s.language?.outputs ?? []).filter(
     (o) => o.triggers.includes("run") && (s.output === undefined || o.id === s.output),
   );
 
 /** The declaration of the output a control stands for. */
-const decl = (s: ControlSnapshot) => s.declared.find((o) => o.id === s.output);
+const decl = (s: ControlSnapshot) => (s.language?.outputs ?? []).find((o) => o.id === s.output);
 
 /** A demand-only output has Refresh in place of Run. */
 const refreshable = (s: ControlSnapshot) => {
