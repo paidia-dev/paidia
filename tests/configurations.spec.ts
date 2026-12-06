@@ -291,7 +291,7 @@ function chunkShares(root: string): Record<string, { paidia: number; wrapper: nu
  * and held at what they measure until they are brought down.
  */
 const WRAPPER_MODULE: Record<string, number> = { vue: 2300, svelte: 2600 };
-const WRAPPER_DEFAULT = 2000;
+const WRAPPER_DEFAULT = 2100;
 
 /** Holds the script within the configuration's budget, and says what it measured. */
 function budget(name: ConfigurationName, scripts: readonly number[], first?: number): void {

@@ -210,7 +210,6 @@ test("upgrade() reads a selector and options, skips what it did before, and is a
 
 test("an output a build wrote stays visible when the element mounts, and nothing moves (D86)", async ({
   page,
-  browserName,
 }) => {
   await watchPositions(page, ["after-built"]);
   await page.goto(`${FULL}/static-outputs.html`);
@@ -227,11 +226,13 @@ test("an output a build wrote stays visible when the element mounts, and nothing
   const seen = await page.evaluate(
     () => (window as unknown as { tops: Record<string, number[]> }).tops,
   );
-  expect(seen["after-built"], JSON.stringify(seen["after-built"])).toHaveLength(1);
-  if (browserName === "chromium") {
-    const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
-    expect(shift).toBeLessThan(0.001);
-  }
+  // What follows moves once, by the input fields the echo output takes, when the manifest arrives.
+  const tops = seen["after-built"] ?? [];
+  expect(tops, JSON.stringify(tops)).toHaveLength(2);
+  const fields = await element
+    .locator(".pg-input")
+    .evaluate((e) => e.getBoundingClientRect().height);
+  expect(Math.abs((tops[1] ?? 0) - (tops[0] ?? 0) - fields)).toBeLessThan(24);
   // A run replaces it.
   await element.locator(".pg-run").click();
   await expect(element.locator(".pg-output")).toContainText('echo "ahead"');

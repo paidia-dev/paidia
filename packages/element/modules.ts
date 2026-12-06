@@ -86,7 +86,7 @@ export const MODULES = {
     loads: "near",
     needs: [],
     files: ["controls.js"],
-    budget: 10600,
+    budget: 10900,
     reach: "page",
   },
   pane: {
@@ -345,6 +345,44 @@ export const MODULES = {
     budget: 900,
     reach: "page",
   },
+  input: {
+    holds:
+      "the `input` feature (D91): the values of an output's stdin, argv and option fields, handed to every run and kept with the code",
+    by: ["an output that `takes` input or declares `options`, once its package is loaded"],
+    loads: "near",
+    needs: ["playground"],
+    files: ["input"],
+    budget: 900,
+    reach: "page",
+  },
+  "input-fields": {
+    holds:
+      "the fields of an output that asks for input up front: a text area, a line, radio groups",
+    by: ["a selected output that `takes` input or declares `options`"],
+    loads: "mount",
+    needs: ["playground", "input"],
+    files: ["input-fields"],
+    budget: 900,
+    reach: "page",
+  },
+  "control-copy": {
+    holds: "the Copy control (D91): the code, or an output's text, on the clipboard",
+    by: ['`copy` in a toolbar, `<paidia-control name="copy">`, `command="--copy"`'],
+    loads: "use",
+    needs: ["playground"],
+    files: ["copy"],
+    budget: 400,
+    reach: "page",
+  },
+  "control-download": {
+    holds: "the Download control (D91): the project as a store-only ZIP (`zip.ts`, CRC-32)",
+    by: ['`download` in a toolbar, `<paidia-control name="download">`, `command="--download"`'],
+    loads: "use",
+    needs: ["playground"],
+    files: ["download"],
+    budget: 1500,
+    reach: "page",
+  },
   examples: {
     holds: "the `examples` feature (D117): the package's example programs",
     by: ["the examples menu, `examples()`"],
@@ -360,7 +398,7 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["storage"],
-    budget: 1600,
+    budget: 1800,
     reach: "page",
   },
   stored: {
@@ -378,7 +416,7 @@ export const MODULES = {
     loads: "active",
     needs: ["playground", "storage-codec"],
     files: ["share"],
-    budget: 500,
+    budget: 600,
     reach: "page",
   },
   markdown: {

@@ -190,7 +190,7 @@ test("editor=plain: the browser's own field, named, run by its key, Tab and Esca
 }, async ({ page }) => {
   const scripts = await open(page, 'editor="none"');
   const box = () => page.locator("#p .pg-editor").boundingBox();
-  const field = page.locator("#p textarea");
+  const field = page.locator("#p textarea:not([part=stdin])");
   await page.evaluate(() => {
     const label = document.createElement("label");
     label.id = "l";

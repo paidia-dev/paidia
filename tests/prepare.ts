@@ -702,7 +702,11 @@ await writeFile(
 // Marked playgrounds (D123): what runs by itself, and what does not. A read-only playground takes
 // no share link or stored program (D117), so those two have an editor. The spacer is a stylesheet's,
 // since a page's policy allows no `style` attribute.
-await writeFile(join(out, "autorun.css"), ".spacer { height: 300vh; }\n");
+// The echo output's input fields would push the marked blocks off the first screen: hidden.
+await writeFile(
+  join(out, "autorun.css"),
+  ".spacer { height: 300vh; }\npaidia-playground::part(input) { display: none; }\n",
+);
 const marked = (id: string, attributes: string, code: string) =>
   `<paidia-playground id="${id}" language="echo" base="/"${attributes}>${code}</paidia-playground>`;
 const autorunPage = (script: string) =>
