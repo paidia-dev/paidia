@@ -44,8 +44,18 @@ async function payload(page: Page, text: string): Promise<string> {
   }, text);
 }
 
+/**
+ * Waits until the playground's editor has mounted: it replaces the page's `<pre>` and moves what
+ * sits below it, and a click aimed at Run a frame before lands on the page behind it (the
+ * element dispatched it, not the button).
+ */
+async function mounted(page: Page, selector: string): Promise<void> {
+  await expect(page.locator(`${selector} .cm-content`)).toBeVisible();
+}
+
 /** The rows an escape playground's run reported. */
 async function rows(page: Page, selector: string): Promise<[string, string][]> {
+  await mounted(page, selector);
   await page.locator(`${selector} .pg-run`).click();
   const snapshot = await playground(page, selector).settled("run", { timeout: 45_000 });
   const first = snapshot.items?.[0]?.data as { rows: [string, string][] } | undefined;
@@ -124,6 +134,7 @@ for (const [mode, site] of Object.entries(SITES)) {
     }) => {
       await page.goto(`${site}/network.html`);
       const rich = page.locator("#rich");
+      await mounted(page, "#rich");
       await rich.locator(".pg-run").click();
       await expect(rich.locator(".pg-output")).toContainText("echo");
       await rich.locator(".pg-tab", { hasText: "Rich" }).click();

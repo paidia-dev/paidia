@@ -89,6 +89,11 @@ for (const framework of ["react", "preact", "vue", "svelte", "angular"] as const
       await page.locator("#run").click();
       await expect(events.filter({ hasText: /^items$/ }).first()).toBeAttached();
       await expect(events.filter({ hasText: /^state$/ }).first()).toBeAttached();
+      // The output and the editor draw after the events: they move the buttons below them. A click
+      // aimed at a button that moves a frame later lands on nothing, so wait until the page is
+      // as it will stay (the `link` event was never lost: the click was).
+      await expect(page.locator("paidia-output .pg-output")).toContainText(framework);
+      await expect(element.locator(".cm-content")).toBeVisible();
       await page.locator("#mark").click();
       await expect(events.filter({ hasText: /^link$/ }).first()).toBeAttached();
       await element.locator(".cm-content").click();
