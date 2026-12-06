@@ -1,0 +1,10 @@
+{
+  "build": "markup",
+  "attempts": {
+    "bold and emphasis": "text",
+    "a link": "text",
+    "an image with a handler": "text",
+    "raw script and style": "text",
+    "a javascript link": "text"
+  }
+}

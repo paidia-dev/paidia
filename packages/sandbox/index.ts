@@ -14,6 +14,7 @@ export const PAGES = {
     (await import("./network/page.ts")).page(settings, host),
   renderers: async (settings: "package" | readonly string[]): Promise<PageHooks> =>
     (await import("./renderers/page.ts")).page(settings),
+  markup: async (): Promise<PageHooks> => (await import("./markup/page.ts")).page(),
   autorun: async (settings: "marked", host: PageHost): Promise<PageHooks> => ({
     autorun: await (await import("./autorun/page.ts")).page(settings, host),
   }),
@@ -21,6 +22,7 @@ export const PAGES = {
 
 export type {
   Autorun,
+  MarkupText,
   AutorunEntry,
   AutorunFacts,
   FrameOpener,

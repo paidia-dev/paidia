@@ -383,7 +383,9 @@ export const MODULES = {
   },
   markdown: {
     holds: "`marked`: a server's Markdown as HTML",
-    by: ["a Markdown answer to a hover, completion or `inspect`"],
+    by: [
+      'a Markdown answer to a hover, completion or `inspect`, unless `configure({ sandbox: { markup: "text" } })`',
+    ],
     loads: "use",
     needs: [],
     files: ["marked.esm"],
@@ -426,6 +428,16 @@ export const MODULES = {
     needs: ["playground"],
     files: ["sandbox-renderers"],
     budget: 100,
+    reach: "kernel",
+  },
+  "sandbox-markup": {
+    holds:
+      "the `markup` switch's page side (D122): a server's Markdown shown as the text it is, in place of `marked`",
+    by: ['a Markdown answer, when `configure({ sandbox: { markup: "text" } })`'],
+    loads: "use",
+    needs: [],
+    files: ["sandbox-markup"],
+    budget: 400,
     reach: "kernel",
   },
   "sandbox-autorun": {
@@ -497,12 +509,13 @@ export const MODULES = {
     reach: "data",
   },
   loader: {
-    holds: "`defineFrom()`: the elements from a CDN, every file checked by hash (D88)",
+    holds:
+      "`defineFrom()`: the elements from a CDN, every file checked by hash (D88), its script elements typed by the `paidia-loader` Trusted Types policy (D122)",
     by: ["the page's script"],
     loads: "parse",
     needs: [],
     files: ["loader.js"],
-    budget: 1500,
+    budget: 1600,
     reach: "kernel",
   },
   embed: {

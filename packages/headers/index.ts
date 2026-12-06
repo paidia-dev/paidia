@@ -274,6 +274,24 @@ export function cdnAdditions(options: CdnOptions): Record<string, string[]> {
   return options.servedFrames ? additions : withPageConnect(additions, options.network ?? []);
 }
 
+/**
+ * What a page adds to its policy to enforce Trusted Types (docs/plan.md D122): every DOM and
+ * script-URL sink takes only a typed value, and only the framework's policies may make one.
+ * `paidia` is the kernel's HTML sink (`kernel/html.ts`). A page with other scripts that use a
+ * sink lists their policies too (`trusted-types paidia their-policy`).
+ */
+export const TRUSTED_TYPES_POLICIES = ["paidia", "paidia-loader"] as const;
+
+export function trustedTypesAdditions(policies: readonly string[] = []): Record<string, string[]> {
+  return {
+    "require-trusted-types-for": ["'script'"],
+    "trusted-types": [...new Set([...TRUSTED_TYPES_POLICIES, ...policies])],
+  };
+}
+
+/** Directives with no fetch fallback to `default-src`. */
+const NO_FALLBACK = new Set(["require-trusted-types-for", "trusted-types"]);
+
 /** A page's CSP with the additions merged into it, each source once. */
 export function mergeCsp(policy: string, additions: Record<string, string[]>): string {
   const directives = new Map<string, string[]>();
@@ -282,7 +300,9 @@ export function mergeCsp(policy: string, additions: Record<string, string[]>): s
     if (name) directives.set(name, sources);
   }
   for (const [name, sources] of Object.entries(additions)) {
-    const current = directives.get(name) ?? [...(directives.get("default-src") ?? [])];
+    const current =
+      directives.get(name) ??
+      (NO_FALLBACK.has(name) ? [] : [...(directives.get("default-src") ?? [])]);
     const filtered = current.filter((s) => s !== "'none'");
     for (const s of sources) if (!filtered.includes(s)) filtered.push(s);
     directives.set(name, filtered);

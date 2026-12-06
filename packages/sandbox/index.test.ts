@@ -5,6 +5,7 @@ import { build } from "vite";
 import { describe, expect, it } from "vitest";
 import { PAGES } from "./index.ts";
 import { validateAutorun } from "./autorun/validate.ts";
+import { validateMarkup } from "./markup/validate.ts";
 import { validateNetwork } from "./network/validate.ts";
 import { validateRenderers } from "./renderers/validate.ts";
 
@@ -36,12 +37,14 @@ function staticGraph(entry: string): Set<string> {
 }
 
 describe("the switches as directories (D119)", () => {
-  it("every switch with a value has its validator and its page side, and a table", () => {
-    for (const id of ["autorun", "network", "renderers"] as const) {
+  it("every switch with a value has its validator and a table, and its page side where the page needs one", () => {
+    for (const id of ["autorun", "markup", "network", "renderers"] as const) {
       expect(statSync(join(import.meta.dirname, id, "validate.ts")).isFile()).toBe(true);
       expect(statSync(join(import.meta.dirname, id, "page.ts")).isFile()).toBe(true);
     }
-    expect(Object.keys(PAGES).sort()).toEqual(["autorun", "network", "renderers"]);
+    expect(Object.keys(PAGES).sort()).toEqual(["autorun", "markup", "network", "renderers"]);
+    expect(statSync(join(import.meta.dirname, "markup", "validate.ts")).isFile()).toBe(true);
+    expect(statSync(join(import.meta.dirname, "markup", "expected.json")).isFile()).toBe(true);
     expect(statSync(join(import.meta.dirname, "frame", "expected.json")).isFile()).toBe(true);
     expect(statSync(join(import.meta.dirname, "network", "expected.json")).isFile()).toBe(true);
   });
@@ -100,5 +103,7 @@ describe("the switches as directories (D119)", () => {
     expect(validateRenderers(["b", "a", "b"])).toEqual(["a", "b"]);
     expect(() => validateAutorun(true)).toThrow(TypeError);
     expect(validateAutorun("off")).toBe("off");
+    expect(() => validateMarkup("markdown")).toThrow(TypeError);
+    expect(validateMarkup("text")).toBe("text");
   });
 });

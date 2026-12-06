@@ -6,7 +6,7 @@
  * may reach stops changing: `sandbox`, `remotes`, `sources`, `base`, `frames`,
  * `frameDocument` and `integrity` (D105). A later call may repeat a value, and a switch's
  * value may be made stricter (D119: `consent` along `site`, `notice`, `ask`, a shorter `network` list, fewer
- * `renderers`, `autorun` from `"marked"` to `"off"`; the build must have been given the stricter value too, else the next engine
+ * `renderers`, `autorun` from `"marked"` to `"off"`, `markup` from `"html"` to `"text"`; the build must have been given the stricter value too, else the next engine
  * is a `sandbox-mismatch`); any other change is `sandbox-frozen`. `configure` copies its
  * argument, and the settings it hands out are frozen snapshots, never the live values.
  */
@@ -15,6 +15,7 @@ import type { Catalogue } from "../protocol/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import type { FrameKind } from "../sandbox/frame/policy.ts";
 import { validateAutorun } from "../sandbox/autorun/validate.ts";
+import { validateMarkup } from "../sandbox/markup/validate.ts";
 import { validateNetwork } from "../sandbox/network/validate.ts";
 import { validateRenderers } from "../sandbox/renderers/validate.ts";
 import type { PageLimits } from "../protocol/remote.ts";
@@ -69,7 +70,7 @@ let indexIntegrity: string | undefined;
 export function configure(given: {
   base?: string | URL;
   messages?: Record<string, Omit<Catalogue, "$lang">>;
-  /** The sandbox's settings (D105, D109): `network`, `renderers`, `autorun` and `consent`. */
+  /** The sandbox's settings (D105, D109): `network`, `renderers`, `autorun`, `markup` and `consent`. */
   sandbox?: SandboxOptions;
   /**
    * The remotes this site operates (D93), by name: `remote="<name>"` on an element, or
@@ -175,6 +176,13 @@ export interface SandboxOptions {
    */
   autorun?: "marked" | "off";
   /**
+   * How a server's Markdown is shown (D109 rows 13 and 29, D122). `"html"` (the default): made
+   * into nodes by the one sanitiser, with a link showing its host. `"text"`: the Markdown as
+   * text for every package, and the Markdown renderer never loads; for a site that would
+   * rather show no formatting at all. The build must be given the same value (`--markup text`).
+   */
+  markup?: "html" | "text";
+  /**
    * How the reader agrees to send code to a remote (D93, D109 row 22, D118). `"notice"` (the
    * default): the Run the framework draws reads "Run on {host}", and a press of it sends; any
    * other press asks in a notice. `"ask"`: every press asks first. `"site"`: the page consents
@@ -189,6 +197,7 @@ export interface Sandbox {
   network: readonly string[];
   renderers: "built-in" | "package" | readonly string[];
   autorun: "marked" | "off";
+  markup: "html" | "text";
   consent: "notice" | "ask" | "site";
 }
 
@@ -197,6 +206,7 @@ let sandbox: Readonly<Sandbox> = Object.freeze({
   network: Object.freeze([]),
   renderers: "built-in",
   autorun: "marked",
+  markup: "html",
   consent: "notice",
 });
 let frozen = false;
@@ -207,7 +217,7 @@ const consentRank = (c: Sandbox["consent"]): number => (c === "site" ? 0 : c ===
 /**
  * Whether `next` is at least as strict as `current` for every switch (D119): what a call may
  * still do after the freeze. `network` may only lose origins, `renderers` narrow
- * (`"package"`, then a list, then `"built-in"`), `consent` move along `site`, `notice`, `ask`, `autorun` go from `"marked"` to `"off"`.
+ * (`"package"`, then a list, then `"built-in"`), `consent` move along `site`, `notice`, `ask`, `autorun` go from `"marked"` to `"off"`, `markup` from `"html"` to `"text"`.
  */
 function stricter(next: Sandbox, current: Sandbox): boolean {
   const rank = (r: Sandbox["renderers"]): number =>
@@ -217,6 +227,7 @@ function stricter(next: Sandbox, current: Sandbox): boolean {
     subset(next.network, current.network) &&
     consentRank(next.consent) >= consentRank(current.consent) &&
     (next.autorun === current.autorun || next.autorun === "off") &&
+    (next.markup === current.markup || next.markup === "text") &&
     (renderersKey(next.renderers) === renderersKey(current.renderers) ||
       rank(next.renderers) < rank(current.renderers) ||
       (typeof next.renderers !== "string" &&
@@ -239,6 +250,7 @@ function checkSandbox(given: unknown): Sandbox {
       if (key === "network") next.network = validateNetwork(value);
       else if (key === "renderers") next.renderers = validateRenderers(value);
       else if (key === "autorun") next.autorun = validateAutorun(value);
+      else if (key === "markup") next.markup = validateMarkup(value);
       else if (key === "consent") {
         if (value !== "notice" && value !== "ask" && value !== "site")
           bad(`consent ${JSON.stringify(value)} must be "notice", "ask" or "site"`);

@@ -164,6 +164,28 @@ describe("the paidia command", () => {
     expect(await run(["headers", dir, "--base", "/p/"], capture().io)).toBe(2);
   });
 
+  it("prints the Trusted Types directives alone or with a CDN page's additions (D122)", async () => {
+    const alone = capture();
+    expect(await run(["headers", "--trusted-types"], alone.io)).toBe(0);
+    expect(alone.out.join("")).toBe(
+      "require-trusted-types-for 'script';\ntrusted-types paidia paidia-loader;",
+    );
+    const withCdn = capture();
+    expect(
+      await run(["headers", "--cdn", "https://cdn.example/npm/", "--trusted-types"], withCdn.io),
+    ).toBe(0);
+    expect(withCdn.out.join("")).toContain("script-src https://cdn.example/npm/;");
+    expect(withCdn.out.join("")).toContain("trusted-types paidia paidia-loader;");
+    // A directory's rules are the frames', not the page's.
+    const dir = await echoDirectory();
+    expect(
+      await run(
+        ["headers", dir, "--base", "/p/", "--for", "nginx", "--trusted-types"],
+        capture().io,
+      ),
+    ).toBe(2);
+  });
+
   it("verifies a site, and fails with the findings", async () => {
     const root = await mkdtemp(join(tmpdir(), "cli-site-"));
     const dir = join(root, "paidia");

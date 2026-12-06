@@ -25,6 +25,7 @@ const DEFAULT = {
   network: [],
   renderers: "built-in",
   autorun: "marked",
+  markup: "html",
   consent: "notice",
 };
 
@@ -52,7 +53,7 @@ describe("configure({ sandbox }) (D105)", () => {
   it("accepts the default spelled out, and an empty object", () => {
     configure({ sandbox: {} });
     configure({
-      sandbox: { network: [], renderers: "built-in", autorun: "marked" },
+      sandbox: { network: [], renderers: "built-in", autorun: "marked", markup: "html" },
     });
     expect(sandboxSettings()).toEqual(DEFAULT);
   });
@@ -106,6 +107,7 @@ describe("configure({ sandbox }) (D105)", () => {
     [{ renderers: "none" }, /renderers "none"/],
     [{ autorun: true }, /autorun true must be "marked" or "off"/],
     [{ autorun: false }, /autorun false is gone/],
+    [{ markup: "markdown" }, /markup "markdown" must be "html" or "text"/],
     [{ consent: "always" }, /consent "always"/],
     [{ allowSameOrigin: true }, /unknown key "allowSameOrigin"/],
   ])("refuses %j with a TypeError naming the value", (sandbox, message) => {
@@ -476,6 +478,12 @@ describe("frozen when the first engine starts (D105)", () => {
     expect(sandboxSettings().autorun).toBe("off");
     expect(() => configure({ sandbox: { autorun: "marked" } })).toThrowError(frozen);
     expect(sandboxSettings().autorun).toBe("off");
+    // Markup goes from "html" to "text", never back (D122).
+    configure({ sandbox: { markup: "html" } });
+    configure({ sandbox: { markup: "text" } });
+    expect(sandboxSettings().markup).toBe("text");
+    expect(() => configure({ sandbox: { markup: "html" } })).toThrowError(frozen);
+    expect(sandboxSettings().markup).toBe("text");
   });
 
   it("still refuses a bad value with a TypeError, and the old level key", () => {

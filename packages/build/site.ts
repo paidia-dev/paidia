@@ -37,7 +37,7 @@
  * The frame documents come from `frames`: the frame build's output (`frames.json` and
  * `frame/`), or the framework's npm package `cdn/` (`frames/<policy>/<hash>.html`).
  *
- *   node packages/build/site.ts [--precompress] [--base <base>] [--messages <dir>] [--network <origin>]… [--renderers package|<ids>] [--autorun off] <out> <frames-dir> <element-dir|-> <package-dir>…
+ *   node packages/build/site.ts [--precompress] [--base <base>] [--messages <dir>] [--network <origin>]… [--renderers package|<ids>] [--autorun off] [--markup text] <out> <frames-dir> <element-dir|-> <package-dir>…
  */
 import { createHash } from "node:crypto";
 import { chmod, copyFile, cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -55,6 +55,7 @@ import {
 import { networkFrames, networkRecord } from "../sandbox/network/build.ts";
 import { validateNetwork } from "../sandbox/network/validate.ts";
 import { autorunRecord, parseAutorun } from "../sandbox/autorun/build.ts";
+import { markupRecord, parseMarkup } from "../sandbox/markup/build.ts";
 import { noteRenderers, parseRenderers, rendererRecord } from "../sandbox/renderers/build.ts";
 import type { Renderers } from "./sandbox-record.ts";
 import {
@@ -108,6 +109,11 @@ export interface SiteOptions {
    * Recorded in `index.json`; left out, a marked playground runs.
    */
   autorun?: "off";
+  /**
+   * `"text"`: a server's Markdown is shown as text (D122); the page sets `sandbox.markup` the
+   * same. Recorded in `index.json`; left out, it is made into nodes.
+   */
+  markup?: "text";
 }
 
 /**
@@ -279,11 +285,13 @@ export function sandboxScript(sandbox: {
   network: string[];
   renderers?: Renderers;
   autorun?: "off";
+  markup?: "text";
 }): string {
   const value = {
     ...(sandbox.network.length > 0 ? { network: sandbox.network } : {}),
     ...(sandbox.renderers ? { renderers: sandbox.renderers } : {}),
     ...(sandbox.autorun ? { autorun: sandbox.autorun } : {}),
+    ...(sandbox.markup ? { markup: sandbox.markup } : {}),
   };
   return `import { configure } from "./define.js";\nconfigure({ sandbox: ${JSON.stringify(value)} });\n`;
 }
@@ -326,7 +334,10 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
   const network = validateNetwork(options.network ?? [], "network");
   const frameEntries = await copyFrames(options.frames, out);
   const lowered =
-    network.length > 0 || options.renderers !== undefined || options.autorun !== undefined;
+    network.length > 0 ||
+    options.renderers !== undefined ||
+    options.autorun !== undefined ||
+    options.markup !== undefined;
   const listed = network.length > 0 ? await networkFrames(out, frameEntries, network) : undefined;
   if (options.element) {
     await cp(options.element, join(out, "element"), { recursive: true });
@@ -339,6 +350,7 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
           network,
           ...(options.renderers ? { renderers: options.renderers } : {}),
           ...(options.autorun ? { autorun: options.autorun } : {}),
+          ...(options.markup ? { markup: options.markup } : {}),
         }),
       );
     }
@@ -410,6 +422,7 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
             ...networkRecord(network, listed),
             ...rendererRecord(options.renderers),
             ...autorunRecord(options.autorun),
+            ...markupRecord(options.markup),
           },
         }
       : {}),
@@ -454,6 +467,7 @@ if (import.meta.main) {
   const origins: string[] = [];
   let renderers: Renderers | undefined;
   let autorun: "off" | undefined;
+  let markup: "text" | undefined;
   for (;;) {
     if (args[0] === "--precompress") {
       precompressed = true;
@@ -483,12 +497,20 @@ if (import.meta.main) {
         console.error(error instanceof Error ? error.message : String(error));
         process.exit(2);
       }
+    } else if (args[0] === "--markup") {
+      args.shift();
+      try {
+        markup = parseMarkup(args.shift() ?? "");
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exit(2);
+      }
     } else break;
   }
   const [out, frames, element, ...packages] = args;
   if (!out || !frames || element === undefined) {
     console.error(
-      "usage: site.ts [--precompress] [--base <base>] [--messages <dir>] [--network <origin>]… [--renderers package|<ids>] [--autorun off] <out> <frames-dir> <element-dir|-> <package-dir>…",
+      "usage: site.ts [--precompress] [--base <base>] [--messages <dir>] [--network <origin>]… [--renderers package|<ids>] [--autorun off] [--markup text] <out> <frames-dir> <element-dir|-> <package-dir>…",
     );
     process.exit(2);
   }
@@ -507,6 +529,7 @@ if (import.meta.main) {
     ...(origins.length > 0 ? { network: origins } : {}),
     ...(renderers === undefined ? {} : { renderers }),
     ...(autorun === undefined ? {} : { autorun }),
+    ...(markup === undefined ? {} : { markup }),
     ...(precompressed ? { precompress: true } : {}),
     ...(root.version === undefined ? {} : { version: root.version }),
   });

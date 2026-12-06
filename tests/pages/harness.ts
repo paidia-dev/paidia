@@ -115,6 +115,22 @@ function get(id: string) {
 }
 
 /** `addStyleSheet` and `setDefaultStyles` are a second copy of the style registry (docs/styling.md). */
+/**
+ * The harness parses markup itself to compare trees. A page that enforces Trusted Types
+ * (tests/trusted-types.spec.ts) lists this policy for it, as a site lists its own scripts'.
+ */
+let testPolicy: { createHTML(html: string): string } | undefined;
+function typedByTest(html: string): string {
+  const types = (
+    window as unknown as {
+      trustedTypes?: { createPolicy(name: string, rules: object): typeof testPolicy };
+    }
+  ).trustedTypes;
+  if (types === undefined) return html;
+  testPolicy ??= types.createPolicy("paidia-test", { createHTML: (text: string) => text });
+  return testPolicy?.createHTML(html) ?? html;
+}
+
 const harness = {
   addStyleSheet,
   setDefaultStyles,
@@ -250,7 +266,7 @@ const harness = {
     const first = inert.createElement("div");
     first.append(inert.importNode(nodes, true));
     const again = inert.createElement("div");
-    again.innerHTML = html;
+    again.innerHTML = typedByTest(html);
     const outside = [first, again].flatMap((box) =>
       [...box.querySelectorAll("*")].flatMap((el) => {
         const name = el.localName;

@@ -37,6 +37,11 @@
  *       `style-src` with `--styles` (a linked theme preset), and each `--network` origin (the
  *       page's `sandbox.network`, D105) in `connect-src` for an inline frame, which inherits
  *       the page's policy. Never `'unsafe-eval'`.
+ *   paidia headers --trusted-types [--cdn …]
+ *       The two directives of a page that enforces Trusted Types (D122):
+ *       `require-trusted-types-for 'script'` and `trusted-types paidia paidia-loader`, alone or
+ *       with the rest of a CDN page's additions. A page's own scripts that use a sink add their
+ *       policies by hand; an inline frame cannot run under them (serve the frames).
  *   paidia frames <out-dir> [--from <dir>] [--network <origin>…]
  *       Copies the frame documents (`<policy>/<hash>.html`) of the framework's
  *       npm package (`cdn/frames/`, or `--from`) into `<out-dir>`, for a page that
@@ -44,7 +49,7 @@
  *       With `--network` it also writes the frames made for that list (D105) in `network/`.
  *   paidia site <out> [--base <base>] [--precompress] [--messages <dir>]
  *                    [--frames <dir>] [--element <dir>] [--network <origin>…]
- *                    [--renderers package|<ids>] [--autorun off] <package>…
+ *                    [--renderers package|<ids>] [--autorun off] [--markup text] <package>…
  *       A playgrounds directory (D68) from built package directories and from npm
  *       language packages (a directory with `cdn/index.json`), with the framework's
  *       frame documents and elements (default: this npm package's `cdn/`). `--network` and
@@ -115,11 +120,13 @@ import {
   rulesFor,
   type RenderOptions,
   renderFor,
+  trustedTypesAdditions,
   validateHeadersData,
 } from "../headers/index.ts";
 import { networkFrames } from "../sandbox/network/build.ts";
 import { validateNetwork } from "../sandbox/network/validate.ts";
 import { parseAutorun } from "../sandbox/autorun/build.ts";
+import { parseMarkup } from "../sandbox/markup/build.ts";
 import { parseRenderers } from "../sandbox/renderers/build.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 import { customValues, PRESETS, scopedCss, themeCss } from "../themes/theme.ts";
@@ -148,9 +155,10 @@ const USAGE = `usage: paidia <command> …
   exercises <package-dir> <dir> [--output <id>] [--mode tests|gaps]
   precompute <site-dir> <playgrounds-dir>
   headers <dir> --base <base> --for cloudflare|netlify|nginx|caddy [--frame-ancestors <sources>] [--x-frame-options keep|detach]
-  headers --cdn <url>… [--connect <source>…] [--served-frames] [--styles] [--network <origin>…]
+  headers --cdn <url>… [--connect <source>…] [--served-frames] [--styles] [--network <origin>…] [--trusted-types]
+  headers --trusted-types
   frames <out-dir> [--from <dir>] [--network <origin>…]
-  site <out> [--base <base>] [--precompress] [--messages <dir>] [--frames <dir>] [--element <dir>] [--network <origin>…] [--renderers package|<ids>] [--autorun off] <package>…
+  site <out> [--base <base>] [--precompress] [--messages <dir>] [--frames <dir>] [--element <dir>] [--network <origin>…] [--renderers package|<ids>] [--autorun off] [--markup text] <package>…
   verify <site-dir> --base <base> [--host cloudflare|netlify|nginx|caddy|none] [--frame-ancestors <sources>] [--x-frame-options keep|detach]
   serve [<dir>] [--base <base>] [--port <n>] [--html-handling none|cloudflare] [--precompressed]
         [--engines <dir>… [--origin <origin>…] [--listen <host:port>] --sandbox bubblewrap|unsafe-process
@@ -241,6 +249,12 @@ const RENDER_FLAGS = {
   "frame-ancestors": { type: "string" },
   "x-frame-options": { type: "string" },
 } as const;
+
+/** A page's directives, one per line as `name sources;`. */
+const directives = (additions: Record<string, string[]>): string =>
+  Object.entries(additions)
+    .map(([name, sources]) => `${name} ${sources.join(" ")};`)
+    .join("\n");
 
 /** `--frame-ancestors` and `--x-frame-options` as render options, or the problem as a string. */
 function renderOptions(values: {
@@ -406,9 +420,15 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             "served-frames": { type: "boolean" },
             styles: { type: "boolean" },
             network: { type: "string", multiple: true },
+            "trusted-types": { type: "boolean" },
             ...RENDER_FLAGS,
           },
         });
+        const trusted = values["trusted-types"] ? trustedTypesAdditions() : {};
+        if (values.cdn === undefined && values["trusted-types"] && positionals.length === 0) {
+          io.out(directives(trusted));
+          return 0;
+        }
         if (values.cdn !== undefined) {
           let network: string[] | undefined;
           try {
@@ -426,16 +446,14 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             ...(values["served-frames"] ? { servedFrames: true } : {}),
             ...(values.styles ? { styles: true } : {}),
           });
-          io.out(
-            Object.entries(additions)
-              .map(([name, sources]) => `${name} ${sources.join(" ")};`)
-              .join("\n"),
-          );
+          io.out(directives({ ...additions, ...trusted }));
           return 0;
         }
         const [dir] = positionals;
         if (!dir || !values.base || !values.for)
           return usage("headers needs a directory, --base and --for");
+        if (values["trusted-types"])
+          return usage("--trusted-types is the page's policy: use it alone or with --cdn");
         const host = values.for as Host;
         if (!HOSTS.includes(host)) return usage(`unknown host ${values.for}`);
         if (host === "none") return usage("none sends no headers: there is nothing to render");
@@ -495,13 +513,16 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             network: { type: "string", multiple: true },
             renderers: { type: "string" },
             autorun: { type: "string" },
+            markup: { type: "string" },
           },
         });
         let renderers: Renderers | undefined;
         let autorun: "off" | undefined;
+        let markup: "text" | undefined;
         try {
           renderers = values.renderers === undefined ? undefined : parseRenderers(values.renderers);
           autorun = values.autorun === undefined ? undefined : parseAutorun(values.autorun);
+          markup = values.markup === undefined ? undefined : parseMarkup(values.markup);
         } catch (error) {
           return usage(error instanceof Error ? error.message : String(error));
         }
@@ -525,6 +546,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           ...(values.network === undefined ? {} : { network: values.network }),
           ...(renderers === undefined ? {} : { renderers }),
           ...(autorun === undefined ? {} : { autorun }),
+          ...(markup === undefined ? {} : { markup }),
           ...(root.version === undefined ? {} : { version: root.version }),
         });
         io.out(`wrote ${out}`);

@@ -141,4 +141,14 @@ describe("the frame for a network list (D105)", () => {
     configure({ sandbox: { renderers: "package" } });
     expect(await frameSource("render", recorded)).toHaveProperty("url");
   });
+
+  it("refuses an index built for other markup (D122)", async () => {
+    page("https://site.example");
+    const recorded = release(here, { frames, sandbox: { markup: "text" } });
+    await expect(frameSource("render", recorded)).rejects.toMatchObject({
+      code: "sandbox-mismatch",
+    });
+    configure({ sandbox: { markup: "text" } });
+    expect(await frameSource("render", recorded)).toHaveProperty("url");
+  });
 });

@@ -47,11 +47,12 @@ a module only when something declares it, and only when its phase comes. Why and
 | `storage-codec` | the stored program's format, the storage adapters and the share link's codec (D105) | the `storage` or `share` feature | active | `playground` | 1.6 kB | page |
 | `stored` | the `storage` feature (D117): the reader's edits kept in the page's storage | a playground that names a `storage` and a `storageKey` | active | `playground`, `storage-codec` | 0.9 kB | page |
 | `share` | the `share` feature (D117): a program in the page's URL | a playground with `share` | active | `playground`, `storage-codec` | 0.5 kB | page |
-| `markdown` | `marked`: a server's Markdown as HTML | a Markdown answer to a hover, completion or `inspect` | use | – | 10.8 kB | page |
+| `markdown` | `marked`: a server's Markdown as HTML | a Markdown answer to a hover, completion or `inspect`, unless `configure({ sandbox: { markup: "text" } })` | use | – | 10.8 kB | page |
 | `editor-vim` | Vim's key bindings | `keymap="vim"`, the keymap control | use | `editor-basic` | 36.7 kB | page |
 | `launch-remote` | the launcher of a worker on the site's remote (D93) | `configure({ remotes })` and a worker with `remote` | active | `playground` | 2.4 kB | kernel |
 | `sandbox-network` | the `network` switch's page side (D119): the frame documents made for the site's list, and the policy each must report | `configure({ sandbox: { network } })`, built by `paidia site --network` | active | `playground` | 0.5 kB | kernel |
 | `sandbox-renderers` | the `renderers` switch's page side (D119): which site packages' own renderers the catalogue hands out | `configure({ sandbox: { renderers } })`, built by `paidia site --renderers` | active | `playground` | 0.1 kB | kernel |
+| `sandbox-markup` | the `markup` switch's page side (D122): a server's Markdown shown as the text it is, in place of `marked` | a Markdown answer, when `configure({ sandbox: { markup: "text" } })` | use | – | 0.4 kB | kernel |
 | `sandbox-autorun` | the `autorun` switch's page side (D123): when a marked playground runs by itself, one at a time, and the kernel's admission for it | a playground the page marked `autorun`, unless `configure({ sandbox: { autorun: "off" } })` | near | `playground` | 0.5 kB | kernel |
 | `dagre` | dagre: the layout of a graph item | a graph item without positions | item | – | 14.6 kB | page |
 | `index` | `paidia/element`: the classes without defining them, `configure`, `upgrade()` | a bundler's `import` of `paidia/element` | parse | – | 8.9 kB | kernel |
@@ -59,7 +60,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `highlight-build` | `paidia/highlight`, for a build or a bundler: the same, and the `Highlighter` that colours code at build time, translating a grammar's patterns itself (D121) | a bundler's `import` of `paidia/highlight` | parse | – | 50.4 kB | page |
 | `items-api` | `paidia/items`: items checked and printed, no DOM | a bundler's `import` of `paidia/items` | parse | – | 7.7 kB | page |
 | `highlight-sheet` | the colours of `highlight()`'s HTML | the page's `<link>` | parse | – | 5.8 kB | data |
-| `loader` | `defineFrom()`: the elements from a CDN, every file checked by hash (D88) | the page's script | parse | – | 1.5 kB | kernel |
+| `loader` | `defineFrom()`: the elements from a CDN, every file checked by hash (D88), its script elements typed by the `paidia-loader` Trusted Types policy (D122) | the page's script | parse | – | 1.6 kB | kernel |
 | `embed` | the one-script embed: the loader with the chunk table inside (D88), in `cdn/` | the page's script | parse | – | 7.5 kB | kernel |
 
 **Loads:** `parse` with the page's script; `near` when its element comes within one

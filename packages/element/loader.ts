@@ -33,6 +33,11 @@
  * - a `<link rel="modulepreload">` of a listed chunk without the table's `integrity` stops
  *   the load. The loader writes no preload itself.
  *
+ * Trusted Types (docs/plan.md D122): a page that enforces them lists the one policy this file
+ * makes, `paidia-loader`, in its `trusted-types` (`paidia headers --trusted-types`). Its
+ * `createScriptURL` passes only a URL that a loaded chunk table lists, which is the one string
+ * this file assigns to a script element's `src`. One policy for every copy of the loader.
+ *
  * This file imports nothing from the framework: it is one small module under the
  * permissive licence (MIT OR Apache-2.0, docs/plan.md D88), so any page or tool may
  * copy it.
@@ -91,6 +96,7 @@ export class ChunkError extends Error {
 const GUARD = Symbol.for("paidia.guard");
 const CHECKS = Symbol.for("paidia.checks");
 const DOCUMENTS = Symbol.for("paidia.frameDocuments");
+const SCRIPT_URLS = Symbol.for("paidia.scriptUrlPolicy");
 
 type Guard = (spec: string, importer: string) => Promise<void> | undefined;
 type FrameDocument = (kind: "wasm" | "eval" | "plain" | "render") => Promise<string>;
@@ -98,6 +104,13 @@ type Slot = {
   [GUARD]?: Guard;
   [CHECKS]?: Map<string, () => Promise<void>>;
   [DOCUMENTS]?: Map<string, FrameDocument>;
+  [SCRIPT_URLS]?: { createScriptURL(url: string): string };
+  trustedTypes?: {
+    createPolicy(
+      name: string,
+      rules: { createScriptURL(url: string): string },
+    ): { createScriptURL(url: string): string };
+  };
 };
 
 /** The checks for lazy chunks, by absolute URL, of every table any loader copy loaded. */
@@ -105,6 +118,22 @@ function checks(): Map<string, () => Promise<void>> {
   const slot = globalThis as Slot;
   slot[CHECKS] ??= new Map();
   return slot[CHECKS];
+}
+
+/**
+ * `url` as the type a script element's `src` takes: a `TrustedScriptURL` of the `paidia-loader`
+ * policy where the browser has Trusted Types, else the text. Only a URL some table lists passes.
+ */
+function scriptUrl(url: string): string {
+  const slot = globalThis as Slot;
+  if (slot.trustedTypes === undefined) return url;
+  slot[SCRIPT_URLS] ??= slot.trustedTypes.createPolicy("paidia-loader", {
+    createScriptURL: (input) => {
+      if (checks().has(input)) return input;
+      throw new TypeError("not in a chunk table");
+    },
+  });
+  return slot[SCRIPT_URLS].createScriptURL(url);
 }
 
 function installGuard(): void {
@@ -141,7 +170,7 @@ function script(url: string, integrity: string): Promise<void> {
     element.type = "module";
     element.crossOrigin = "anonymous";
     element.integrity = integrity;
-    element.src = url;
+    element.src = scriptUrl(url);
     element.onload = () => {
       element.remove();
       resolve();

@@ -7,9 +7,36 @@
  *
  * The result is stable: its serialisation, parsed again, gives the same tree. Unknown
  * elements are renamed, not unwrapped, so no nesting appears that the parser would undo.
+ *
+ * Trusted Types (D122): where the browser has them, this file makes one policy, `paidia`, and
+ * it is never handed out, and only `toNodes` and `setFrameDocument` use it. A page that enforces them (`require-trusted-types-for 'script'`,
+ * `paidia headers --trusted-types`) lists `paidia` in its `trusted-types`; a page that does
+ * not enforce them is unaffected. No default policy.
  */
 
 const HTML = "http://www.w3.org/1999/xhtml";
+
+/** What of the Trusted Types API this file uses (TypeScript's DOM library has no types for it). */
+interface TrustedTypes {
+  createPolicy(
+    name: string,
+    rules: { createHTML(input: string): string },
+  ): { createHTML(input: string): unknown };
+}
+
+let policy: ReturnType<TrustedTypes["createPolicy"]> | undefined;
+
+/**
+ * `text` as the type an HTML sink takes: a `TrustedHTML` of the `paidia` policy where the browser
+ * has Trusted Types, else the text itself. Typed `string`, as the DOM's setters are. The policy
+ * lives in this module and is never handed out, so only this file's two sinks can use it.
+ */
+function typed(text: string): string {
+  const types = (globalThis as { trustedTypes?: TrustedTypes }).trustedTypes;
+  if (types === undefined) return text;
+  policy ??= types.createPolicy("paidia", { createHTML: (input) => input });
+  return policy.createHTML(text) as string;
+}
 
 const words = (text: string) => new Set(text.split(" "));
 
@@ -186,7 +213,7 @@ function settle(box: Element): void {
  */
 export function toNodes(markup: string, options: { foreign?: boolean } = {}): DocumentFragment {
   const box = inertDocument().createElement("div");
-  box.innerHTML = markup;
+  box.innerHTML = typed(markup);
   clean(box);
   const fragment = document.createDocumentFragment();
   // A foreign package's or document's server shows words only, with no link to click (D115).
@@ -228,5 +255,5 @@ export function htmlOf(nodes: DocumentFragment): string {
 
 /** Gives a sandboxed frame its inline document (D88): the framework's own frame document, never markup from a package. */
 export function setFrameDocument(iframe: HTMLIFrameElement, html: string): void {
-  iframe.srcdoc = html;
+  iframe.srcdoc = typed(html);
 }

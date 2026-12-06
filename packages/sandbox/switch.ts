@@ -77,8 +77,17 @@ export interface Autorun {
   enlist(entry: AutorunEntry): () => void;
 }
 
+/** A server's Markdown shown as text (the markup switch's `"text"`, D122): the words, their nodes and their HTML. */
+export type MarkupText = (parts: readonly { readonly value: string }[]) => {
+  text: string;
+  nodes: DocumentFragment;
+  html: string;
+};
+
 /** What a switch's `page.ts` hands the kernel. */
 export interface PageHooks {
+  /** Shows Markdown as text (the markup switch's page chunk). */
+  markup?: MarkupText;
   /** Runs marked playgrounds when they come near. */
   autorun?: Autorun;
   /** Replaces how this page's worker frames are opened: `inner` is the default's way. */

@@ -5971,8 +5971,8 @@ but `frame/` and the validators.
 A lint rule refuses every other sink outside it and the frame's own files: `innerHTML`,
 `outerHTML`, `insertAdjacentHTML`, `srcdoc`, `dangerouslySetInnerHTML`, `v-html`, `{@html}`,
 `[innerHTML]`, `DOMParser`, `createContextualFragment`, `setHTMLUnsafe`, `document.write`.
-Trusted Types (W16): a policy `paidia` whose `createHTML` works only during the kernel's own
-call and is never handed out; a policy `paidia-loader` whose `createScriptURL` passes only the
+Trusted Types (W16): a policy `paidia` that only the kernel's own sinks use and that is never
+handed out; a policy `paidia-loader` whose `createScriptURL` passes only the
 URLs in its table; `paidia headers --trusted-types` names both. No framework runs inside the
 framework's chunks, so no other policy is needed.
 
@@ -7670,6 +7670,55 @@ changed; the grammar can write `[\s\S]`. The compiler is not changed now. The ki
 deterministic: `sampleText` keeps its 200 000-character limit (cut at a line end) and both
 tokenizers run with no `tokenizeTimeLimit`, which Shiki sets to 500 ms and which made a
 slow line end early on one side under load (`Highlighter` has the option; pages never set it).
+
+### D122. Trusted Types, `paidia headers --trusted-types` and the `markup` switch (W16, 2026-12-06)
+
+D109 rows 13 and 29 (approved with D109), built. The default's frame documents, header files,
+goldens and escape table are unchanged (`checks.sandbox-default` without `--update`).
+
+- **The enforcement test came first.** A page under `require-trusted-types-for 'script';
+  trusted-types paidia paidia-loader`, in Chromium, Firefox and WebKit
+  (`tests/trusted-types.spec.ts`, `tests/embed.spec.ts`). Violations found before any change: the
+  kernel's `innerHTML` (every hover, completion and signature help that has Markdown), the inline
+  frame's `srcdoc`, the loader's `script.src`, and an inline frame's `new Worker` (below). None from
+  CodeMirror, Vim, `marked` or dagre: a run, outputs, diagnostics, a graph, Vim's keymap and a
+  Markdown hover pass with no violation in the three browsers.
+- **Two policies, no default policy.** `paidia` (`kernel/html.ts`), made when `trustedTypes`
+  exists, whose handle is module-private (only `toNodes` and `setFrameDocument` call it), and a page script cannot make the name again under `trusted-types` without
+  `'allow-duplicates'`. `paidia-loader` (`element/loader.ts`): the loader sets a script
+  element's `src` for each module it checks, and that is a script-URL sink; its `createScriptURL`
+  passes only a URL some loaded chunk table lists, on one policy shared by every copy of the loader
+  (a global slot, as the checks have). No `eval` or `Function` sink exists in the page's code; the
+  frame's own files run in the frame. A page that does not enforce Trusted Types makes the policies
+  and notices nothing; a policy name the page does not list is the browser's own error.
+- **`paidia headers --trusted-types`**, alone or with `--cdn`, prints the two directives;
+  `trustedTypesAdditions()` in `packages/headers` (extra names for a site's own scripts) and
+  `mergeCsp` no longer starts these directives from `default-src`. The directory's header files,
+  `pageAdditions` and the default are unchanged: enforcing stays the site's (row 28).
+- **An inline frame cannot run under enforcement.** It inherits the page's policy, and
+  `new Worker(blobUrl)` in the frame (a golden file) needs a `TrustedScriptURL` the frame cannot
+  make: the frame's own policy list is the page's. A page that enforces serves the frame documents
+  (`paidia frames`). The kernel does not change the frame; it adds to the error of an inline
+  frame's refused worker the words that say so. `checks.trusted-types` and the embed spec hold both.
+- **The `markup` switch** (`packages/sandbox/markup/`): `"html"` (default) or `"text"`, validated in
+  `define.js` (the validators stay under 1.5 kB), tightened only after the first engine, recorded
+  in `index.json` (`sandbox.markup`), a build flag `--markup text`, `mkPlaygrounds { sandbox.markup }`,
+  `element/sandbox.js`, `paidia verify`, and `sandbox-mismatch` when page and build differ. With
+  `"text"`, `core/queries/markup.ts` shows each part as a paragraph of text nodes and line breaks
+  (its `html` is the escaped text) and never imports `marked`; foreign words were text already.
+  Its table (`expected.json`, five rows) is held by `tests/markup.spec.ts` in three browsers, with
+  the default build as the contrast.
+- **Support, checked 2026-12-06:** Chromium 83 (2020) and later, Firefox 148 (released 2026-02-24)
+  and later, Safari 26 (released 2025-09-15) and later (caniuse and MDN: baseline 2026 "newly
+  available"). The tests skip, naming the reason, in a browser without `trustedTypes`; the three of
+  this repository's pinned Playwright browsers have it.
+- **Deviations from the brief.** `markup/page.ts` is the switch's guarded chunk (`sandbox-markup`,
+  loaded on the first Markdown answer of a `"text"` page, like `autorun/page.ts`); the default
+  page keeps only the branch that asks the kernel, and no default graph reaches the file. The
+  sanitiser's file stays in the `playground` group, since the frames' documents pass through it
+  too, so `"text"` skips its use, not its download; the Markdown renderer is never fetched. `checks.trusted-types` lives in `modules/dev/e2e.nix` beside the other browser
+  checks. The `markup` build is served by the spec on a port of its own choice, so the ten e2e
+  ports stay ten. The `paidia-loader` budget row moves from 1.5 to 1.6 kB.
 
 ### D123. Autorun (W17, 2026-12-06)
 
