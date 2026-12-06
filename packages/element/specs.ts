@@ -203,6 +203,7 @@ export const paidiaControl: ShellSpec = {
   waits: [],
   queued: [],
   answers: {},
+  keepsPress: true,
   load: () => import("./control.ts").then((m) => m.create),
   needs: named("for"),
 };

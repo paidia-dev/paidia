@@ -382,4 +382,46 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
     .toBe("ok");
   // Edit is hidden while the code is editable.
   expect(await page.locator("#edit").evaluate((e) => e.matches(":state(unavailable)"))).toBe(true);
+
+  await test.step("a press on the site's own button before the control's chunk loads runs once (D61)", async () => {
+    const early = await page.context().newPage();
+    // The control's chunk arrives late; the playground's own is not held.
+    await early.route("**/element/control-*.js", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    await early.goto(`${SITE}/element.html`);
+    await early.evaluate(() => {
+      const main = document.querySelector("main") as HTMLElement;
+      main.insertAdjacentHTML(
+        "beforeend",
+        '<paidia-playground id="e" language="echo" base="/" chrome="none"><pre><code>echo "e"</code></pre></paidia-playground><paidia-control id="early" for="e" name="run" load="eager"><button id="go" type="button">Go</button></paidia-control>',
+      );
+      const el = document.getElementById("e") as HTMLElement;
+      const w = window as unknown as { starts: number };
+      w.starts = 0;
+      let was = false;
+      el.addEventListener("playground-state", () => {
+        const now = el.matches(":state(running)");
+        if (now && !was) w.starts++;
+        was = now;
+      });
+    });
+    await early.locator("#go").click();
+    await expect
+      .poll(
+        () =>
+          early
+            .locator("#e")
+            .evaluate(
+              (e) =>
+                (e as never as { output(id: string): { status: string } }).output("run").status,
+            ),
+        { timeout: 15000 },
+      )
+      .toBe("ok");
+    await early.waitForTimeout(1000);
+    expect(await early.evaluate(() => (window as unknown as { starts: number }).starts)).toBe(1);
+    await early.close();
+  });
 });

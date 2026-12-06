@@ -50,6 +50,8 @@ class ControlImpl implements Implementation {
   /** The attributes this element set on the site's own button, to take back. */
   #set = new Map<Element, string[]>();
   #overrides: MessageOverrides | undefined;
+  /** A click the shell kept from before this was there, until the control is bound. */
+  #early: Event | undefined;
   #onClick = (event: Event): void => {
     // The site's own element is wrapped: its press is the control's, with the reader's event.
     if (!this.#control || this.#drawn || this.#custom) return;
@@ -62,6 +64,12 @@ class ControlImpl implements Implementation {
     this.#states = states;
     host.addEventListener("click", this.#onClick);
     this.#messages.subscribe(() => this.#sync());
+  }
+
+  /** The shell's kept click (D61): pressed once bound; admission refuses it if old, used or untrusted. */
+  press(event: Event): void {
+    if (this.#control) this.#onClick(event);
+    else this.#early = event;
   }
 
   #attr(name: string): string | null {
@@ -150,6 +158,9 @@ class ControlImpl implements Implementation {
     this.#watcher.observe(this.#host, { childList: true });
     this.#off = wanted.subscribe(() => this.#sync());
     this.#sync();
+    const early = this.#early;
+    this.#early = undefined;
+    if (early) this.#onClick(early);
     fire(this.#host, "playground-bind", { playground: wanted });
   }
 

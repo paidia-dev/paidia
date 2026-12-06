@@ -40,6 +40,8 @@ export interface Implementation {
   read(name: string): unknown;
   write(name: string, value: unknown): void;
   call(name: string, args: readonly unknown[]): unknown;
+  /** The last click on the element from before this was there (`ShellSpec.keepsPress`); admission still weighs it. */
+  press?(event: Event): void;
 }
 
 export type Factory = (
@@ -73,6 +75,12 @@ export interface ShellSpec {
   form?: { value: (host: HTMLElement) => string };
   /** Called once, when the element first connects: what the page's markup said is kept (D123). */
   seen?: (host: HTMLElement) => void;
+  /**
+   * Keep the last click on the element until the implementation is there, then hand it to its
+   * `press(event)` (D61): a site's own button in a `<paidia-control>` exists before the chunk
+   * does. The reader's rule still decides (trusted, at most 5 s old, unused, D115).
+   */
+  keepsPress?: boolean;
   /** Loads the chunk. */
   load: () => Promise<Factory>;
   /** Elements whose implementation this one's needs, loaded with it whatever their `load`. */
@@ -163,10 +171,15 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     readonly #states: Set<string> | undefined;
     readonly #pending = new Map<string, unknown>();
     #stopWaiting: (() => void) | undefined;
+    #early: Event | undefined;
 
     constructor() {
       super();
       loaders.set(this, () => void this.#load());
+      if (spec.keepsPress)
+        this.addEventListener("click", (event) => {
+          if (!this.#impl) this.#early = event;
+        });
       const internals =
         typeof this.attachInternals === "function" ? this.attachInternals() : undefined;
       this.#internals = internals;
@@ -221,6 +234,9 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
         for (const [name, value] of this.#pending) impl.write(name, value);
         this.#pending.clear();
         for (const run of this.#queue.splice(0)) run(impl);
+        const early = this.#early;
+        this.#early = undefined;
+        if (early) impl.press?.(early);
         if (this.isConnected) impl.connected();
         return impl;
       });
