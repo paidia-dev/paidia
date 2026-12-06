@@ -103,6 +103,7 @@
           ../package.json
           ../package-lock.json
           ../tsconfig.json
+          ../tsconfig.angular.json
         ];
         # The TypeScript sources of the framework, without their tests and
         # the golden files those compare against.

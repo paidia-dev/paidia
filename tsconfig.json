@@ -13,7 +13,6 @@
     "noPropertyAccessFromIndexSignature": true,
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
-    "experimentalDecorators": true,
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
@@ -29,5 +28,5 @@
     "jsxImportSource": "@solidjs/web"
   },
   "include": ["packages", "tests", "*.ts"],
-  "exclude": ["node_modules", "dist", "result", "**/vendor", "tests/consumer", "tests/consumers"]
+  "exclude": ["node_modules", "dist", "result", "**/vendor", "tests/consumer", "tests/consumers", "packages/adapters/angular"]
 }

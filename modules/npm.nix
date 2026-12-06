@@ -63,6 +63,7 @@
           config.fileSets.packages
           ../locales
           ../tsconfig.npm.json
+          ../tsconfig.angular.json
           ../tsconfig.npm-angular.json
           ../tsconfig.npm-element.json
         ]
