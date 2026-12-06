@@ -19,7 +19,6 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "vite";
-import { withoutInput } from "./echo-variants.ts";
 import { assemble, type ManifestSource } from "../packages/build/assemble.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { buildElement } from "../packages/element/build.ts";
@@ -53,7 +52,7 @@ const echo = join(parts, "packages", "echo");
 await cp(join(root, "packages", "conformance", "fixtures", "echo"), echo, { recursive: true });
 await assemble(
   echo,
-  withoutInput(JSON.parse(await readFile(join(echo, "source.json"), "utf8")) as ManifestSource),
+  JSON.parse(await readFile(join(echo, "source.json"), "utf8")) as ManifestSource,
 );
 dirs.push(echo);
 const roles = join(parts, "packages", "roles");

@@ -3,8 +3,6 @@
 # echo fixture and the templates: the framework has no language of its own.
 #
 #   packages.echo           the conformance kit's echo language, as a demo
-#   packages.echo-plain     the same without the input its outputs declare, for the sites that
-#                           measure layout and size (D91)
 #   checks.playgrounds      a directory of echo and the TypeScript template
 #                           assembles, and index.json lists each package
 #   checks.playgrounds-nested   echo under a nested base, precompressed
@@ -55,25 +53,6 @@ in
         nodeModules = config.packages.node-modules;
       };
 
-      # The fixture without the input its outputs declare (`takes`, `options`): the sites the
-      # consumer checks and the wrappers' measurements build use it, as their pages measure
-      # layout and size and draw no fields (D91). `echo` stays whole for the conformance kit.
-      echoSource = lib.importJSON (echoDir + "/source.json");
-      echo-plain = self.lib.mkLanguage pkgs {
-        id = "echo";
-        src = echoDir;
-        source = echoSource // {
-          outputs = map (
-            output:
-            removeAttrs output [
-              "takes"
-              "options"
-            ]
-          ) echoSource.outputs;
-        };
-        nodeModules = config.packages.node-modules;
-      };
-
       # Engines for the consumer checks: the registry a language repository
       # fills, here with the fixture and the template.
       engines = {
@@ -115,7 +94,6 @@ in
     in
     {
       packages.echo = echo;
-      packages.echo-plain = echo-plain;
 
       checks.playgrounds = self.lib.checkPlaygrounds pkgs directory;
 

@@ -97,7 +97,7 @@
         ];
       };
       playgrounds = self.lib.mkPlaygrounds pkgs {
-        packages = [ config.packages.echo-plain ];
+        packages = [ config.packages.echo ];
       };
     in
     {

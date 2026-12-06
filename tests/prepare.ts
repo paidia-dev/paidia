@@ -35,7 +35,6 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assemble, type ManifestSource } from "../packages/build/assemble.ts";
-import { asEchoInput, withoutInput } from "./echo-variants.ts";
 import { precomputeSite } from "../packages/build/precompute.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { renderStatic } from "../packages/static/index.ts";
@@ -60,7 +59,6 @@ await buildElement(element);
 
 const packages: Record<string, string> = {
   echo: join(root, "packages", "conformance", "fixtures", "echo"),
-  "echo-input": join(root, "packages", "conformance", "fixtures", "echo"),
   escape: join(root, "tests", "packages", "escape"),
   "escape-renderer": join(root, "tests", "packages", "escape-renderer"),
   checker: join(root, "tests", "packages", "checker"),
@@ -71,10 +69,7 @@ const dirs: string[] = [];
 for (const [id, dir] of Object.entries(packages)) {
   const target = join(parts, "packages", id);
   await cp(dir, target, { recursive: true });
-  const read = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
-  // The fixture declares input; the sites serve `echo` without it and `echo-input` whole (D91).
-  const source =
-    id === "echo" ? withoutInput(read) : id === "echo-input" ? asEchoInput(read) : read;
+  const source = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
   await assemble(target, source);
   dirs.push(target);
 }

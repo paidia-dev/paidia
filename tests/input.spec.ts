@@ -14,9 +14,21 @@ const PAGE = [
   '<link rel="stylesheet" href="/element/static.css">',
   '<script type="module" src="/element/define.js"></script></head>',
   "<body><main>",
-  '<paidia-playground id="p" language="echo-input" base="/" title="My demo" argv="--page" toolbar="run copy download"><pre><code>hello</code></pre></paidia-playground>',
+  '<paidia-playground id="p" language="echo" base="/" title="My demo" argv="--page" inputs toolbar="run copy download"><pre><code>hello</code></pre></paidia-playground>',
   '<button id="cmd" type="button" commandfor="p" command="--copy">Copy by command</button>',
   '<paidia-playground id="alien" language="echo" base="/chat/paidia/" toolbar="run copy download"><pre><code>alien</code></pre></paidia-playground>',
+  '<paidia-playground id="only" language="echo" base="/" inputs="stdin"><pre><code>only</code></pre></paidia-playground>',
+  "</main></body></html>",
+].join("\n");
+
+/** The same language without `inputs`, over a program in the store that carries input. */
+const OFF = [
+  "<!doctype html>",
+  '<html lang="en"><head><meta charset="utf-8"><title>input off</title>',
+  '<link rel="stylesheet" href="/element/static.css">',
+  '<script type="module" src="/element/define.js"></script></head>',
+  "<body><main>",
+  '<paidia-playground id="off" language="echo" base="/" argv="--page" storage="local" storage-key="input-off" toolbar="run"><pre><code>hello</code></pre></paidia-playground>',
   "</main></body></html>",
 ].join("\n");
 
@@ -26,8 +38,36 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
   await page.route(`${FULL}/input-test.html`, (route) =>
     route.fulfill({ contentType: "text/html", body: PAGE }),
   );
+  await page.route(`${FULL}/input-off.html`, (route) =>
+    route.fulfill({ contentType: "text/html", body: OFF }),
+  );
   if (browserName === "chromium")
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await test.step("without `inputs` no field is drawn, no chunk of them loads, and a run sends no stored input", async () => {
+    const requested: string[] = [];
+    page.on("request", (request) => requested.push(request.url()));
+    await page.addInitScript(() => {
+      if (location.pathname !== "/input-off.html") return;
+      localStorage.setItem(
+        "paidia:input-off",
+        JSON.stringify({
+          language: "echo",
+          files: [{ name: "main", text: "stored" }],
+          input: { run: { stdin: "|SECRET", options: { mode: "upper" } } },
+        }),
+      );
+    });
+    await page.goto(`${FULL}/input-off.html`);
+    const off = page.locator("#off");
+    await off.locator(".pg-run").click();
+    await expect(off.locator(".pg-output")).toContainText("stored--page");
+    await expect(off.locator(".pg-output")).not.toContainText(/SECRET|STORED/);
+    await expect(off.locator(".pg-input, [part=stdin], [part=argv]")).toHaveCount(0);
+    expect(requested.filter((url) => /\/element\/input(-fields)?-[\w-]+\.js/.test(url))).toEqual(
+      [],
+    );
+  });
+
   // The code's box, every frame from when it is there to when the fields are: it never moves (D106).
   await page.addInitScript(() => {
     const seen: string[] = [];
@@ -101,6 +141,13 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     expect(text.startsWith("PK")).toBe(true);
     expect(text).toContain("hello");
     expect(text).toContain("README.txt");
+  });
+
+  await test.step("`inputs` with a list shows only those kinds", async () => {
+    const only = page.locator("#only");
+    await expect(only.getByLabel("Input")).toBeVisible();
+    await expect(only.getByLabel("Arguments")).toHaveCount(0);
+    await expect(only.locator("[part=option]")).toHaveCount(0);
   });
 
   await test.step("a package from outside the site's sources has Copy and no Download", async () => {

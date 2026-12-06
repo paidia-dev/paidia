@@ -11,7 +11,6 @@
 import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { withoutInput } from "./echo-variants.ts";
 import { assemble, type ManifestSource } from "../packages/build/assemble.ts";
 import { writeLanguageNpm } from "../packages/build/npm-language.ts";
 import { buildElement } from "../packages/element/build.ts";
@@ -39,8 +38,8 @@ const languages: Record<string, string> = {
 for (const [id, dir] of Object.entries(languages)) {
   const target = join(parts, "packages", id);
   await cp(dir, target, { recursive: true });
-  const read = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
-  await assemble(target, id === "echo" ? withoutInput(read) : read);
+  const source = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
+  await assemble(target, source);
   await writeLanguageNpm({ out: join(out, "cdn-root", id), packageDir: target, frames });
 }
 console.log(`prepared ${out}`);
