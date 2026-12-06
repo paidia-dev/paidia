@@ -15,7 +15,7 @@
 #       Caddy. The directory references no store path (D74), so copying or
 #       substituting it moves nothing else. `sandbox' is the page's
 #       `configure({ sandbox })' (D105), as `{ network = [ origins ]; renderers =
-#       "built-in"; }': the directory also holds the frames made for the list
+#       "built-in"; autorun = "off"; }': the directory also holds the frames made for the list
 #       and `element/sandbox.js', which a page loads in place of `define.js'
 #       to configure the same values; `index.json' records them.
 #   lib.checkPlaygrounds pkgs directory
@@ -46,7 +46,7 @@
 #       module can add its libraries beside a site's own.
 #         paidia.base = null;      (or where the site serves them: also renders headers/)
 #         paidia.precompress = false;
-#         paidia.sandbox = { network = [ ]; renderers = null; };   (D105)
+#         paidia.sandbox = { network = [ ]; renderers = null; autorun = null; };   (D105)
 #         paidia.site = <a built site>;   (optional)
 #         paidia.host = "cloudflare";
 #       gives packages.playgrounds and checks.playgrounds, and with `site'
@@ -109,6 +109,7 @@ let
               lib.optionalString (r != null)
                 "--renderers ${if builtins.isList r then lib.concatStringsSep "," r else r}"
             } \
+            ${lib.optionalString ((sandbox.autorun or null) != null) "--autorun ${sandbox.autorun}"} \
             $out ${config.packages.frame} ${config.packages.element} ${lib.escapeShellArgs packages}
         ''
     );
@@ -257,6 +258,11 @@ let
                 default = [ ];
                 description = "Origins programs may reach (D105), exact: `https://api.example.org`, `wss://…`, `http://localhost` for development. The page's `configure({ sandbox: { network } })` must list the same; `element/sandbox.js` in the directory does it. A listed origin can send what programs send it and can supply code: list only hosts you trust to serve code.";
               };
+              autorun = lib.mkOption {
+                type = lib.types.nullOr (lib.types.enum [ "off" ]);
+                default = null;
+                description = "`\"off\"` refuses every `autorun` mark (D109 row 4, D123), for a site that takes markup from strangers; `null` (the default), a marked playground runs its own text. The page's `configure({ sandbox: { autorun } })` must say the same; `element/sandbox.js` does it.";
+              };
               renderers = lib.mkOption {
                 type = lib.types.nullOr (
                   lib.types.either (lib.types.enum [ "package" ]) (lib.types.listOf lib.types.str)
@@ -341,7 +347,7 @@ let
                 packages = lib.attrValues languagePackages;
                 inherit (cfg) base precompress;
                 sandbox = {
-                  inherit (cfg.sandbox) network renderers;
+                  inherit (cfg.sandbox) network renderers autorun;
                 };
               };
               checks.playgrounds = checkPlaygrounds pkgs config.packages.playgrounds;

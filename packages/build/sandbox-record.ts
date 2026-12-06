@@ -12,19 +12,21 @@ import { type Renderers, renderersKey } from "../protocol/directory.ts";
 
 export type { Renderers };
 
-/** What a site says its sandbox is: `mkPlaygrounds { sandbox }`, `paidia site --network --renderers`. */
+/** What a site says its sandbox is: `mkPlaygrounds { sandbox }`, `paidia site --network --renderers --autorun`. */
 export interface SandboxBuild {
   /** Origins programs may reach, exact (`https://api.example.org`). */
   network?: readonly string[];
   /** Whose renderers run; left out, a package's own renderers do not run. */
   renderers?: Renderers;
+  /** `"off"` refuses every `autorun` mark (D123); left out, a marked playground runs. */
+  autorun?: "off";
 }
 
-/** The sandbox an `index.json` records: `network` sorted, `renderers` only when set. */
+/** The sandbox an `index.json` records: `network` sorted, `renderers` and `autorun` only when set. */
 export function recordedSandbox(
   dir: string,
-): Required<Pick<SandboxBuild, "network">> & Pick<SandboxBuild, "renderers"> {
-  let index: { sandbox?: { network?: string[]; renderers?: Renderers } };
+): Required<Pick<SandboxBuild, "network">> & Pick<SandboxBuild, "renderers" | "autorun"> {
+  let index: { sandbox?: { network?: string[]; renderers?: Renderers; autorun?: "off" } };
   try {
     index = JSON.parse(readFileSync(join(dir, "index.json"), "utf8"));
   } catch {
@@ -34,6 +36,7 @@ export function recordedSandbox(
   return {
     network: [...(recorded?.network ?? [])].sort(),
     ...(recorded?.renderers ? { renderers: renderersOf(recorded.renderers) } : {}),
+    ...(recorded?.autorun === "off" ? { autorun: "off" as const } : {}),
   };
 }
 
@@ -48,15 +51,21 @@ export function checkSandboxRecord(dir: string, expected: SandboxBuild | undefin
   const want = {
     network: validateNetwork(expected?.network ?? [], "sandbox.network"),
     renderers: expected?.renderers === undefined ? undefined : renderersOf(expected.renderers),
+    autorun: expected?.autorun,
   };
   const have = recordedSandbox(dir);
-  const show = (s: { network: readonly string[]; renderers?: Renderers | undefined }) =>
-    `network [${s.network.join(" ")}], renderers ${renderersKey(s.renderers)}`;
+  const show = (s: {
+    network: readonly string[];
+    renderers?: Renderers | undefined;
+    autorun?: "off" | undefined;
+  }) =>
+    `network [${s.network.join(" ")}], renderers ${renderersKey(s.renderers)}, autorun ${s.autorun ?? "marked"}`;
   if (
     want.network.join(" ") !== have.network.join(" ") ||
-    renderersKey(want.renderers) !== renderersKey(have.renderers)
+    renderersKey(want.renderers) !== renderersKey(have.renderers) ||
+    want.autorun !== have.autorun
   )
     throw new Error(
-      `the playgrounds directory ${dir} was built for ${show(have)} and the site's sandbox option says ${show(want)}: build the directory with the same values (mkPlaygrounds { sandbox }, or paidia site --network --renderers)`,
+      `the playgrounds directory ${dir} was built for ${show(have)} and the site's sandbox option says ${show(want)}: build the directory with the same values (mkPlaygrounds { sandbox }, or paidia site --network --renderers --autorun)`,
     );
 }
