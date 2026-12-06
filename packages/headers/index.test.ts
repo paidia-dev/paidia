@@ -97,6 +97,24 @@ describe("headers", () => {
     golden("headers.json", toJson(fixture));
   });
 
+  it("list a detach as a null value, before the rule's sets", () => {
+    const rules = rulesFor(headersData({ frames }), { base: "/", xFrameOptions: "detach" });
+    const entries = JSON.parse(toJson(rules)) as {
+      path: string;
+      name: string;
+      value: string | null;
+    }[];
+    const frame = entries.filter((e) => e.path === "/frame/wasm/*");
+    expect(frame).toContainEqual({ path: "/frame/wasm/*", name: "X-Frame-Options", value: null });
+    const first = (name: string, value: string | null) =>
+      frame.findIndex(
+        (e) => e.name === name && (value === null ? e.value === null : e.value !== null),
+      );
+    expect(first("Content-Security-Policy", null)).toBeLessThan(
+      first("Content-Security-Policy", "set"),
+    );
+  });
+
   it("serve brotli siblings from nginx and Caddy when precompressed, under a nested base", () => {
     const nested = rulesFor(headersData({ frames, precompressed: true }), {
       base: "/chat/paidia/",

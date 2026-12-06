@@ -361,15 +361,17 @@ export function toCaddy(list: Rule[]): string {
 }
 
 /**
- * One entry per header of each rule: `path` (a pattern, exact or ending in `*`), `name`,
- * `value`. For a server framework that sets headers in code (Rails, Django, Phoenix, Laravel,
- * ASP.NET Core): a loop over the list, not a file in a host's syntax. A rule's detaches are
- * left out: the site's own policy must not apply under a frame's paths (docs/sites.md).
+ * One entry per header of each rule, in rule order: `path` (a pattern, exact or ending in
+ * `*`), `name`, `value`. A rule's detaches come first, each with `value: null`, which means
+ * "remove the header"; then its sets. For a server framework that sets headers in code (Rails,
+ * Django, Phoenix, Laravel, ASP.NET Core): a loop over the list, not a file in a host's syntax
+ * (docs/sites.md).
  */
 export function toJson(list: Rule[]): string {
-  const entries = list.flatMap((rule) =>
-    Object.entries(rule.set).map(([name, value]) => ({ path: rule.pattern, name, value })),
-  );
+  const entries = list.flatMap((rule) => [
+    ...rule.detach.map((name) => ({ path: rule.pattern, name, value: null })),
+    ...Object.entries(rule.set).map(([name, value]) => ({ path: rule.pattern, name, value })),
+  ]);
   return `${JSON.stringify(entries, null, 2)}\n`;
 }
 
