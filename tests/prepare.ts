@@ -670,6 +670,29 @@ await writeFile(
   ].join("\n"),
 );
 
+// A page that morphs its content (D128): idiomorph, the algorithm of htmx 4 and Turbo 8, is the
+// page's own `morph(html)`; `data-upgrade` observes, so a plain block the morph brings is upgraded.
+await cp(join("node_modules", "idiomorph", "dist", "idiomorph.esm.js"), join(out, "idiomorph.js"));
+await writeFile(
+  join(out, "morph.js"),
+  'import { Idiomorph } from "/idiomorph.js";\nwindow.morph = (html) => Idiomorph.morph(document.getElementById("app"), html, { morphStyle: "innerHTML" });\n',
+);
+await writeFile(
+  join(out, "morph.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds morph test</title>',
+    '<script type="module" src="/element/define.js" data-upgrade></script>',
+    '<script type="module" src="/morph.js"></script></head>',
+    '<body><main id="app">',
+    '<paidia-playground id="m1" language="echo" base="/" tabs="none"><pre><code>echo "one"</code></pre></paidia-playground>',
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
 // Provenance (D115): a package nobody listed, and a cell that builds on a foreign cell.
 await writeFile(
   join(out, "provenance.html"),

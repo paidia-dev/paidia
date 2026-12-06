@@ -15,7 +15,7 @@ a module only when something declares it, and only when its phase comes. Why and
 |---|---|---|---|---|---|---|
 | `define` | the four elements as shells, `configure`, the style registry | the page's script | parse | – | 8.4 kB | kernel |
 | `static-sheet` | the static view: the page's `<pre>` in the code's box, the toolbar's reserved row | the page's `<link>` | parse | – | 1.5 kB | data |
-| `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 11.1 kB | page |
+| `upgrade` | `upgrade()`: plain code blocks, and generators' blocks, wrapped as playgrounds; the observer | `data-upgrade` on the script, `upgrade()` | parse | `define` | 11.2 kB | page |
 | `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 10.6 kB | page |
 | `pane` | the pane's base: text and ANSI items, the item frame and its links, the status indicator; what `<paidia-output>` and `<paidia-items>` draw with and `playground` shares, so neither carries the kernel (D126) | `<paidia-playground>`, `<paidia-output>`, `<paidia-items>` | near | `define`, `controls` | 15.6 kB | page |
 | `playground` | the model, the engine, frames, the catalogue, the plain-DOM view of `<paidia-playground>` (toolbar, tabs, a pane with its text and ANSI items and its item frames, the live region) | `<paidia-playground>` | near | `define`, `controls`, `pane` | 38.5 kB | kernel |

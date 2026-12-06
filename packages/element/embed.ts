@@ -23,8 +23,8 @@
  *   optionally followed by the Subresource Integrity value of that `index.json`; several
  *   are merged, and a language two have is the first one's. Resolved against the page's
  *   own address, never `document.baseURI`, which a `<base>` element moves;
- * - `upgrade`: a selector; matching `<pre><code class="language-x">` blocks become
- *   playgrounds (`upgrade()`, docs/plan.md D80);
+ * - `upgrade`: a selector; matching `<pre><code class="language-x">` blocks, and the generators' (docs/sites.md),
+ *   become playgrounds, those that arrive later too (`upgrade()` with `observe`, docs/plan.md D80, D128);
  * - `frames`: `inline` or `auto` (the default). A URL of frame documents is the site
  *   script's own `configure({ frames })`, never an attribute;
  * - `lang`: language tags (space-separated) whose message catalogue to load;
@@ -120,10 +120,10 @@ if (typeof document !== "undefined") {
     if (theme) await loaded.theme(theme);
     if (upgrade !== null) {
       // The upgrader is part of `index.js`; its chunk is checked like the others.
-      const index = await loaded.entry<{ upgrade(selector?: string): Promise<unknown> }>(
-        "index.js",
-      );
-      await index.upgrade(upgrade.trim() || undefined);
+      const index = await loaded.entry<{
+        upgrade(selector?: string, options?: { observe: boolean }): Promise<unknown>;
+      }>("index.js");
+      await index.upgrade(upgrade.trim() || undefined, { observe: true });
     }
   }
 }

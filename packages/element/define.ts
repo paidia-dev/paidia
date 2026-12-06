@@ -23,9 +23,9 @@ defineOnce("paidia-output", PaidiaOutput);
 defineOnce("paidia-items", PaidiaItems);
 defineOnce("paidia-control", PaidiaControl);
 
-// `data-upgrade` on the script that loads this file: wrap the page's plain code blocks (D80).
+// `data-upgrade` on the script that loads this file: wrap the page's plain code blocks, and those a later change brings (D80, D128).
 for (const script of document.querySelectorAll<HTMLScriptElement>("script[data-upgrade]"))
   if (script.src === import.meta.url)
     void import("./upgrade.ts").then((m) =>
-      m.upgrade(script.getAttribute("data-upgrade")?.trim() || undefined),
+      m.upgrade(script.getAttribute("data-upgrade")?.trim() || undefined, { observe: true }),
     );

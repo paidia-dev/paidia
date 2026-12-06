@@ -10,7 +10,7 @@
  * changes the page's nodes. Markdown output can hold text from untrusted
  * authors, so it gives the element very little (docs/plan.md D80):
  *
- * - the code, the `language-x` class of the `<code>` (or `<pre>`), and these
+ * - the code, the language the block's markup names (`blockLanguage`), and these
  *   `data-pg-*` attributes: `id`, `depends-on`, `markers` (line and plain-text
  *   marks only), `argv`, `title`, `label`, `tabs`, `editor` (`none`, `plain`, `basic`, `full`),
  *   `readonly` and `autorun` (flags);
@@ -20,7 +20,6 @@
  * - only a language the page's playgrounds know (the index of the base).
  */
 import { catalog, defaultBase } from "../kernel/index.ts";
-import { languageClass } from "./early.ts";
 
 export const DEFAULT_SELECTOR = "pre > code[class*='language-']";
 
@@ -33,6 +32,40 @@ export interface UpgradeOptions {
   known?: (language: string) => boolean | Promise<boolean>;
   /** Where to look (default: the document). */
   root?: ParentNode;
+  /**
+   * Also upgrade the blocks that arrive later (a page that swaps its content): a
+   * `MutationObserver` on the root, one pass per frame, until `signal` aborts.
+   */
+  observe?: boolean;
+  signal?: AbortSignal;
+}
+
+/** An element's attributes, as far as the language's detection reads them. */
+export type Attributes = (name: string) => string | null | undefined;
+
+const LANGUAGE = /^[A-Za-z0-9_+#.-]+$/;
+/** The classes that name no language when a node has `sourceCode` (Pandoc's). */
+const NOT_LANGUAGE = /^(?:sourceCode|number|lineAnchors|startFrom|$)/;
+
+/**
+ * The language a block's markup names. `chain` is the block's nodes, nearest first: its
+ * `<code>`, its `<pre>`, and the one or two wrapping blocks above. On each node, the first of:
+ * a class `language-x`, `lang-x` or `highlight-x` (Markdown renderers, Hugo, mdBook, MkDocs,
+ * Jekyll, Sphinx), `data-lang` or `data-language` (Hugo, Zola, Jekyll), or the class beside
+ * `sourceCode` (Pandoc). The text is read as it is: a generator's colouring spans are text to
+ * the element (docs/sites.md).
+ */
+export function blockLanguage(chain: readonly Attributes[]): string | undefined {
+  for (const attribute of chain) {
+    const classes = (attribute("class") ?? "").split(/\s+/);
+    const found =
+      classes.map((name) => /^(?:language|lang|highlight)-(.+)$/.exec(name)?.[1]).find(Boolean) ??
+      attribute("data-lang") ??
+      attribute("data-language") ??
+      (classes.includes("sourceCode") ? classes.find((name) => !NOT_LANGUAGE.test(name)) : "");
+    if (found && LANGUAGE.test(found)) return found;
+  }
+  return undefined;
 }
 
 /** The `data-pg-*` names a block may set, and what each becomes. */
@@ -169,6 +202,16 @@ export function allowedAttributes(pre: Element, code: Element | null): Record<st
   return found;
 }
 
+/** A block's nodes for `blockLanguage`: the `<code>`, the `<pre>`, up to two `<div>` or `<figure>` above. */
+function chainOf(pre: Element, code: Element | null): Attributes[] {
+  const wrapper = (node: Element | null | undefined) =>
+    node && /^(?:div|figure)$/.test(node.localName) ? node : null;
+  const parent = wrapper(pre.parentElement);
+  return [code, pre, parent, parent && wrapper(parent.parentElement)]
+    .filter((node) => node !== null)
+    .map((node) => (name) => node.getAttribute(name));
+}
+
 /**
  * Wraps each matching block in a `<paidia-playground>`: the block's `<pre>`
  * moves into it unchanged. Blocks already in a playground and languages the
@@ -179,18 +222,36 @@ export async function upgrade(
   selector: string = DEFAULT_SELECTOR,
   options: UpgradeOptions = {},
 ): Promise<HTMLElement[]> {
+  const first = await pass(selector, options);
+  const { signal } = options;
+  if (options.observe && !signal?.aborted) {
+    let frame = 0;
+    const observer = new MutationObserver(() => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!signal?.aborted) pass(selector, options).catch(() => {});
+      });
+    });
+    observer.observe((options.root ?? document) as Node, { childList: true, subtree: true });
+    signal?.addEventListener("abort", () => observer.disconnect(), { once: true });
+  }
+  return first;
+}
+
+/** One look at the root: wraps what is new. */
+async function pass(selector: string, options: UpgradeOptions): Promise<HTMLElement[]> {
   const root = options.root ?? document;
   const blocks: { pre: HTMLPreElement; code: Element | null; language: string }[] = [];
   for (const match of root.querySelectorAll(selector)) {
     const pre = match instanceof HTMLPreElement ? match : match.parentElement;
     if (!(pre instanceof HTMLPreElement)) continue;
-    if (pre.closest("paidia-playground, paidia-output, paidia-items, template")) continue;
     if (blocks.some((b) => b.pre === pre)) continue;
     const code = pre.querySelector(":scope > code");
     const given =
       typeof options.language === "function" ? code && options.language(code) : options.language;
-    const language = (languageClass(pre) ?? given ?? "").toLowerCase();
-    if (/^[a-z0-9_+#.-]+$/.test(language)) blocks.push({ pre, code, language });
+    const language = (blockLanguage(chainOf(pre, code)) ?? given ?? "").toLowerCase();
+    if (LANGUAGE.test(language)) blocks.push({ pre, code, language });
   }
   const checks = new Map<string, Promise<boolean>>();
   const known =
@@ -207,7 +268,7 @@ export async function upgrade(
     if (!checks.has(language)) checks.set(language, Promise.resolve(known(language)));
     if (!(await checks.get(language))) continue;
     // The page may have changed while the index loaded.
-    if (!pre.isConnected || pre.closest("paidia-playground")) continue;
+    if (!pre.isConnected || pre.closest("paidia-playground, paidia-output, paidia-items")) continue;
     const element = document.createElement("paidia-playground");
     element.setAttribute("language", language);
     for (const [name, value] of Object.entries(allowedAttributes(pre, code)))
