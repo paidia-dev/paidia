@@ -1,25 +1,134 @@
 // A check-only language for the browser tests: diagnostics, no outputs. Any
-// line with "TODO" is flagged. Written without this repo's libraries.
+// line with "TODO" is flagged, and offers a fix. A word of lowercase letters is a name:
+// `let name` writes it, any other use reads it. A line that ends with "{" folds to its "}".
+// The server also formats (trailing spaces go), renames and lists references. Written
+// without this repo's libraries.
+var documents = {};
 function send(m) {
   postMessage(JSON.stringify(m));
 }
-function check(uri, text) {
-  var lines = text.split("\n");
+function respond(m, result) {
+  send({ jsonrpc: "2.0", id: m.id, result: result });
+}
+function lines(uri) {
+  return documents[uri].split("\n");
+}
+function check(uri) {
   var out = [];
-  for (var i = 0; i < lines.length; i++) {
-    var at = lines[i].indexOf("TODO");
+  lines(uri).forEach(function (line, i) {
+    var at = line.indexOf("TODO");
     if (at >= 0)
       out.push({ range: { start: { line: i, character: at }, end: { line: i, character: at + 4 } }, severity: 2, message: "unfinished" });
-  }
+  });
   send({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: { uri: uri, diagnostics: out } });
+}
+/** Every name in the document: its text, where it is, and whether `let` writes it. */
+function names(uri) {
+  var found = [];
+  lines(uri).forEach(function (line, i) {
+    var re = /[a-z]+/g;
+    var hit;
+    while ((hit = re.exec(line)))
+      found.push({ word: hit[0], line: i, from: hit.index, to: hit.index + hit[0].length, write: /\blet\s+$/.test(line.slice(0, hit.index)) });
+  });
+  return found;
+}
+function nameAt(uri, p) {
+  return names(uri).filter(function (n) {
+    return n.line === p.line && n.from <= p.character && p.character <= n.to;
+  })[0];
+}
+function rangeOf(n) {
+  return { start: { line: n.line, character: n.from }, end: { line: n.line, character: n.to } };
+}
+function trailing(uri, first, last) {
+  var edits = [];
+  lines(uri).forEach(function (line, i) {
+    var kept = line.replace(/\s+$/, "");
+    if (i >= first && i <= last && kept.length < line.length)
+      edits.push({ range: { start: { line: i, character: kept.length }, end: { line: i, character: line.length } }, newText: "" });
+  });
+  return edits;
 }
 addEventListener("message", function (event) {
   var m = JSON.parse(event.data);
-  if (m.method === "textDocument/didOpen") return check(m.params.textDocument.uri, m.params.textDocument.text);
-  if (m.method === "textDocument/didChange") return check(m.params.textDocument.uri, m.params.contentChanges[0].text);
+  var uri = m.params && m.params.textDocument && m.params.textDocument.uri;
+  if (m.method === "textDocument/didOpen") {
+    documents[uri] = m.params.textDocument.text;
+    return check(uri);
+  }
+  if (m.method === "textDocument/didChange") {
+    documents[uri] = m.params.contentChanges[0].text;
+    return check(uri);
+  }
   if (m.id === undefined) return;
   if (m.method === "initialize")
-    return send({ jsonrpc: "2.0", id: m.id, result: { capabilities: { textDocumentSync: 1 }, serverInfo: { name: "checker" } } });
-  if (m.method === "shutdown") return send({ jsonrpc: "2.0", id: m.id, result: null });
+    return send({
+      jsonrpc: "2.0",
+      id: m.id,
+      result: {
+        capabilities: {
+          textDocumentSync: 1,
+          documentHighlightProvider: true,
+          referencesProvider: true,
+          foldingRangeProvider: true,
+          renameProvider: { prepareProvider: true },
+          codeActionProvider: true,
+          documentFormattingProvider: true,
+          documentRangeFormattingProvider: true,
+        },
+        serverInfo: { name: "checker" },
+      },
+    });
+  if (m.method === "shutdown") return respond(m, null);
+  if (m.method === "textDocument/documentHighlight") {
+    var at = nameAt(uri, m.params.position);
+    return respond(
+      m,
+      at
+        ? names(uri).filter(function (n) { return n.word === at.word; }).map(function (n) { return { range: rangeOf(n), kind: n.write ? 3 : 2 }; })
+        : [],
+    );
+  }
+  if (m.method === "textDocument/references") {
+    var ref = nameAt(uri, m.params.position);
+    return respond(
+      m,
+      ref ? names(uri).filter(function (n) { return n.word === ref.word; }).map(function (n) { return { uri: uri, range: rangeOf(n) }; }) : [],
+    );
+  }
+  if (m.method === "textDocument/prepareRename") {
+    var prep = nameAt(uri, m.params.position);
+    return respond(m, prep ? { range: rangeOf(prep), placeholder: prep.word } : null);
+  }
+  if (m.method === "textDocument/rename") {
+    var target = nameAt(uri, m.params.position);
+    var edits = target
+      ? names(uri).filter(function (n) { return n.word === target.word; }).map(function (n) { return { range: rangeOf(n), newText: m.params.newName }; })
+      : [];
+    var changes = {};
+    changes[uri] = edits;
+    return respond(m, target ? { changes: changes } : null);
+  }
+  if (m.method === "textDocument/foldingRange") {
+    var open = [];
+    var ranges = [];
+    lines(uri).forEach(function (line, i) {
+      if (/\{\s*$/.test(line)) open.push(i);
+      else if (/^\s*\}/.test(line) && open.length > 0) ranges.push({ startLine: open.pop(), endLine: i });
+    });
+    return respond(m, ranges);
+  }
+  if (m.method === "textDocument/formatting") return respond(m, trailing(uri, 0, lines(uri).length));
+  if (m.method === "textDocument/rangeFormatting")
+    return respond(m, trailing(uri, m.params.range.start.line, m.params.range.end.line));
+  if (m.method === "textDocument/codeAction") {
+    var fixes = (m.params.context.diagnostics || []).map(function (d) {
+      var change = {};
+      change[uri] = [{ range: d.range, newText: "DONE" }];
+      return { title: "Replace TODO with DONE", kind: "quickfix", isPreferred: true, edit: { changes: change } };
+    });
+    return respond(m, fixes);
+  }
   send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: m.method } });
 });
