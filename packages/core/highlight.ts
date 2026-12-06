@@ -265,7 +265,7 @@ function loadTranslator(): Promise<Translate> {
 /**
  * Registers with the catalogue how a grammar's patterns become expressions: the compiled
  * form if the package has a usable one, else the translator. A grammar is resolved before
- * anything asks `highlighterOf` for its highlighter, and a page whose grammars are all
+ * anything asks `highlighterOf` for its highlighter (`patternsReady`), and a page whose grammars are all
  * compiled never fetches the translator (D121).
  */
 export async function resolvePatterns(entry: PatternHolder): Promise<void> {
@@ -275,6 +275,11 @@ export async function resolvePatterns(entry: PatternHolder): Promise<void> {
     compiled ? { compiled } : { translate: await loadTranslator() },
   );
 }
-await useResolver(resolvePatterns);
+/**
+ * Resolves when the entries that were waiting for this module have their patterns: a caller
+ * that loads this module awaits it before `highlighterOf` (a top-level await here would
+ * split the chunks of every importer).
+ */
+export const patternsReady: Promise<void> = useResolver(resolvePatterns);
 
 export { escapeHtml };

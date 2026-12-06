@@ -46,7 +46,7 @@ const waiting = new Set<PatternHolder>();
 
 /**
  * Registers the resolver (the highlighter's module does, when it loads) and runs it on the
- * entries already waiting. Resolves when they are done, so a module that awaits this has its
+ * entries already waiting. Resolves when they are done: a module that exports this for its callers to await has its
  * patterns before `highlighterOf` runs.
  */
 export async function useResolver(resolve: (entry: PatternHolder) => Promise<void>): Promise<void> {

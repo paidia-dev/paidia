@@ -3013,7 +3013,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
   }
 
   #loadHighlight(): Promise<typeof import("./highlight.ts")> {
-    this.#highlighting ??= import("./highlight.ts").then((m) => {
+    this.#highlighting ??= import("./highlight.ts").then(async (m) => {
+      await m.patternsReady;
       this.#highlight = m;
       return m;
     });
