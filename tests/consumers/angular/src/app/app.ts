@@ -6,10 +6,12 @@ import { Component, signal, viewChild } from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
 import { elementPlayground, Playground, PlaygroundOutput } from "paidia/angular";
 import { Phase } from "./phase";
+import { THEME } from "./shout";
 
 @Component({
   selector: "app-root",
   imports: [Playground, PlaygroundOutput, FormField, Phase],
+  providers: [{ provide: THEME, useValue: "ocean" }],
   template: `
     <main>
       <p id="mirror">{{ code() }}</p>
@@ -33,7 +35,8 @@ import { Phase } from "./phase";
         <span slot="run-icon"><b>R</b></span>
       </paidia-playground>
       <paidia-output for="lesson" output="run" controls />
-      <!-- W18 puts an item view, written as an Angular component, here. -->
+      <paidia-output for="lesson" output="rich" />
+      <button type="button" id="rich" (click)="model()?.run('rich')">Rich</button>
       <button type="button" id="set" (click)="code.set('echo &quot;set by the page&quot;')">Set</button>
       <button type="button" id="run" (click)="run()">Run from the page</button>
       <button type="button" id="mark" (click)="mark()">Link</button>

@@ -23,7 +23,9 @@ const problems = (page: Page) => {
   // settles under load (a page's handler changed the page while an observer was delivering).
   // The browser's own notice about timing, no script error and no hydration problem: Angular's
   // error handler prints it to the console, the other frameworks leave it to `pageerror`.
-  const benign = /ResizeObserver loop/;
+  // Firefox says "Layout was forced before the page was fully loaded" of a renderer frame (the
+  // echo package's `rich` output draws `text/html` in one) that is still loading its sheet.
+  const benign = /ResizeObserver loop|Layout was forced before the page was fully loaded/;
   page.on("console", (m) => {
     const text = m.text();
     if (benign.test(text)) return;
@@ -94,7 +96,9 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
       await expect(page.locator("#mirror")).toHaveText(/ # a$/);
       expect(await renders(page)).toBe(settled);
       await page.locator("#run").click();
-      await expect(page.locator("paidia-output .pg-output")).toContainText(framework);
+      await expect(page.locator('paidia-output .pg-output[data-output="run"]')).toContainText(
+        framework,
+      );
       expect(await renders(page)).toBeGreaterThan(settled);
     });
 
@@ -138,6 +142,24 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
           display: getComputedStyle(el).display,
         })),
       ).toEqual({ button: expect.stringContaining("pg-run"), display: "contents" });
+    });
+
+    await test.step("an item view written in the framework is drawn through the wrapper's portal, in the light DOM", async () => {
+      await page.locator("#rich").click();
+      const shout = page.locator("#shout");
+      // The site's own context reaches the component, with the item's language.
+      await expect(shout).toHaveText("ocean|echo|# setup <b>");
+      // The host is in the light DOM, a child of the output element.
+      expect(
+        await shout.evaluate((el) => el.closest("[data-pg-item]")?.parentElement?.localName),
+      ).toBe("paidia-output");
+      // The next run replaces the item: the old component is unmounted, none is left behind.
+      await element.evaluate((el) => {
+        (el as unknown as { setup: string }).setup = "# again";
+      });
+      await page.locator("#rich").click();
+      await expect(shout).toHaveText("ocean|echo|# again");
+      await expect(shout).toHaveCount(1);
     });
 
     if (framework === "angular")

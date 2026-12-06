@@ -1,8 +1,11 @@
 <script setup lang="ts">
 // A Vue page that uses `paidia/vue` as a site would: the server renders it, the client hydrates it.
 import { Playground, PlaygroundOutput, useElementPlayground } from "paidia/vue";
-import { ref } from "vue";
+import { provide, ref } from "vue";
 import PhaseReader from "./PhaseReader.vue";
+
+// The site's own context, read by the item view.
+provide("theme", "ocean");
 
 const messages = { downloadSize: "[{size}]" };
 const examples = [{ id: "one", label: "One", code: 'echo "one"' }];
@@ -36,7 +39,8 @@ const heard = (name: string) => events.value.push(name);
       <template #run-icon><b>R</b></template>
     </Playground>
     <PlaygroundOutput for="lesson" output="run" controls />
-    <!-- W18 puts an item view, written as a Vue component, here. -->
+    <PlaygroundOutput for="lesson" output="rich" />
+    <button type="button" id="rich" @click="void model?.run('rich')">Rich</button>
     <button type="button" id="set" @click="code = 'echo &quot;set by the page&quot;'">Set</button>
     <button type="button" id="run" @click="void model?.run()">Run from the page</button>
     <button type="button" id="mark" @click="model?.link([{ from: 0, to: 4 }])">Link</button>

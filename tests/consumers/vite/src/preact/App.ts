@@ -1,5 +1,7 @@
 // A Preact page that uses `paidia/preact`: the server renders it, the client hydrates it.
 import {
+  itemView,
+  type ItemViewProps,
   type PaidiaPlaygroundElement,
   Playground,
   PlaygroundOutput,
@@ -7,9 +9,10 @@ import {
   useElementPlayground,
   usePlaygroundState,
 } from "paidia/preact";
-import { h } from "preact";
+import type { SiteItemCtx } from "paidia/element";
+import { createContext, h } from "preact";
 import { memo } from "preact/compat";
-import { useRef, useState } from "preact/hooks";
+import { useContext, useRef, useState } from "preact/hooks";
 
 const MESSAGES = { downloadSize: "[{size}]" };
 
@@ -24,6 +27,18 @@ const Phase = memo(function Phase(props: { model: PlaygroundModel | undefined })
   return h("p", { id: "phase" }, phase ?? "none");
 });
 
+/** The site's own context: the item view below reads it through the wrapper's portal. */
+const Theme = createContext("none");
+
+/** The echo package's own kind, drawn by a Preact component (`defineItemView` in `client.ts`). */
+function Shout(props: ItemViewProps<{ text: string }, SiteItemCtx>) {
+  const theme = useContext(Theme);
+  return h("p", { id: "shout" }, `${theme}|${props.ctx.language}|${props.item.data.text}`);
+}
+
+/** The view to register: `defineItemView({ kind, schema, view: shout })`. */
+export const shout = itemView(Shout);
+
 export function App() {
   const [code, setCode] = useState('echo "preact"');
   const [events, setEvents] = useState<string[]>([]);
@@ -31,50 +46,59 @@ export function App() {
   const model = useElementPlayground(ref);
   const heard = (name: string) => setEvents((list) => [...list, name]);
   return h(
-    "main",
-    null,
-    h("p", { id: "mirror" }, code),
-    h(Phase, { model }),
-    h(Playground, {
-      ref,
-      id: "lesson",
-      language: "echo",
-      base: "/paidia/",
-      value: code,
-      onChange: (value, detail) => {
-        setCode(value);
-        heard(`code:${detail.by}`);
-      },
-      onState: () => heard("state"),
-      onItems: () => heard("items"),
-      onDiagnostics: () => heard("diagnostics"),
-      onLink: () => heard("link"),
-      messages: MESSAGES,
-      setup: "# setup <b>",
-      examples: [{ id: "one", label: "One", code: 'echo "one"' }],
-      runIcon: h("b", null, "R"),
-    }),
-    h(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
-    // W18 puts an item view, written as a Preact component, here.
+    Theme.Provider,
+    { value: "ocean" },
     h(
-      "button",
-      { type: "button", id: "set", onClick: () => setCode('echo "set by the page"') },
-      "Set",
-    ),
-    h(
-      "button",
-      { type: "button", id: "run", onClick: () => void ref.current?.run() },
-      "Run from the page",
-    ),
-    h(
-      "button",
-      { type: "button", id: "mark", onClick: () => ref.current?.link([{ from: 0, to: 4 }]) },
-      "Link",
-    ),
-    h(
-      "ul",
-      { id: "events" },
-      events.map((name, i) => h("li", { key: i }, name)),
+      "main",
+      null,
+      h("p", { id: "mirror" }, code),
+      h(Phase, { model }),
+      h(Playground, {
+        ref,
+        id: "lesson",
+        language: "echo",
+        base: "/paidia/",
+        value: code,
+        onChange: (value, detail) => {
+          setCode(value);
+          heard(`code:${detail.by}`);
+        },
+        onState: () => heard("state"),
+        onItems: () => heard("items"),
+        onDiagnostics: () => heard("diagnostics"),
+        onLink: () => heard("link"),
+        messages: MESSAGES,
+        setup: "# setup <b>",
+        examples: [{ id: "one", label: "One", code: 'echo "one"' }],
+        runIcon: h("b", null, "R"),
+      }),
+      h(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
+      h(PlaygroundOutput, { htmlFor: "lesson", output: "rich" }),
+      h(
+        "button",
+        { type: "button", id: "rich", onClick: () => void ref.current?.run("rich") },
+        "Rich",
+      ),
+      h(
+        "button",
+        { type: "button", id: "set", onClick: () => setCode('echo "set by the page"') },
+        "Set",
+      ),
+      h(
+        "button",
+        { type: "button", id: "run", onClick: () => void ref.current?.run() },
+        "Run from the page",
+      ),
+      h(
+        "button",
+        { type: "button", id: "mark", onClick: () => ref.current?.link([{ from: 0, to: 4 }]) },
+        "Link",
+      ),
+      h(
+        "ul",
+        { id: "events" },
+        events.map((name, i) => h("li", { key: i }, name)),
+      ),
     ),
   );
 }
