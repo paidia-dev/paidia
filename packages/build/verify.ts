@@ -76,6 +76,7 @@ import { type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
 import { connectSrc } from "../sandbox/network/policy.ts";
 import { connectProblem, recordFindings } from "../sandbox/network/verify.ts";
 import { autorunSummary } from "../sandbox/autorun/verify.ts";
+import { markupSummary } from "../sandbox/markup/verify.ts";
 import { recordSummary } from "../sandbox/renderers/verify.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
 import { pieces } from "./site.ts";
@@ -323,7 +324,7 @@ const sandboxRecordCheck: Check = ({ index }) => {
     findings.push(
       ok(
         "sandbox record",
-        `network [${network.join(" ")}], ${recordSummary(recorded.renderers)}, ${autorunSummary(recorded.autorun)}`,
+        `network [${network.join(" ")}], ${recordSummary(recorded.renderers)}, ${autorunSummary(recorded.autorun)}, ${markupSummary(recorded.markup)}`,
       ),
     );
   return findings;

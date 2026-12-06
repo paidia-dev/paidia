@@ -49,7 +49,7 @@
  *       With `--network` it also writes the frames made for that list (D105) in `network/`.
  *   paidia site <out> [--base <base>] [--precompress] [--messages <dir>]
  *                    [--frames <dir>] [--element <dir>] [--network <origin>…]
- *                    [--renderers package|<ids>] [--autorun off] <package>…
+ *                    [--renderers package|<ids>] [--autorun off] [--markup text] <package>…
  *       A playgrounds directory (D68) from built package directories and from npm
  *       language packages (a directory with `cdn/index.json`), with the framework's
  *       frame documents and elements (default: this npm package's `cdn/`). `--network` and
@@ -126,6 +126,7 @@ import {
 import { networkFrames } from "../sandbox/network/build.ts";
 import { validateNetwork } from "../sandbox/network/validate.ts";
 import { parseAutorun } from "../sandbox/autorun/build.ts";
+import { parseMarkup } from "../sandbox/markup/build.ts";
 import { parseRenderers } from "../sandbox/renderers/build.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 import { customValues, PRESETS, scopedCss, themeCss } from "../themes/theme.ts";
@@ -157,7 +158,7 @@ const USAGE = `usage: paidia <command> …
   headers --cdn <url>… [--connect <source>…] [--served-frames] [--styles] [--network <origin>…] [--trusted-types]
   headers --trusted-types
   frames <out-dir> [--from <dir>] [--network <origin>…]
-  site <out> [--base <base>] [--precompress] [--messages <dir>] [--frames <dir>] [--element <dir>] [--network <origin>…] [--renderers package|<ids>] [--autorun off] <package>…
+  site <out> [--base <base>] [--precompress] [--messages <dir>] [--frames <dir>] [--element <dir>] [--network <origin>…] [--renderers package|<ids>] [--autorun off] [--markup text] <package>…
   verify <site-dir> --base <base> [--host cloudflare|netlify|nginx|caddy|none] [--frame-ancestors <sources>] [--x-frame-options keep|detach]
   serve [<dir>] [--base <base>] [--port <n>] [--html-handling none|cloudflare] [--precompressed]
         [--engines <dir>… [--origin <origin>…] [--listen <host:port>] --sandbox bubblewrap|unsafe-process
@@ -512,13 +513,16 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             network: { type: "string", multiple: true },
             renderers: { type: "string" },
             autorun: { type: "string" },
+            markup: { type: "string" },
           },
         });
         let renderers: Renderers | undefined;
         let autorun: "off" | undefined;
+        let markup: "text" | undefined;
         try {
           renderers = values.renderers === undefined ? undefined : parseRenderers(values.renderers);
           autorun = values.autorun === undefined ? undefined : parseAutorun(values.autorun);
+          markup = values.markup === undefined ? undefined : parseMarkup(values.markup);
         } catch (error) {
           return usage(error instanceof Error ? error.message : String(error));
         }
@@ -542,6 +546,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           ...(values.network === undefined ? {} : { network: values.network }),
           ...(renderers === undefined ? {} : { renderers }),
           ...(autorun === undefined ? {} : { autorun }),
+          ...(markup === undefined ? {} : { markup }),
           ...(root.version === undefined ? {} : { version: root.version }),
         });
         io.out(`wrote ${out}`);
