@@ -28,5 +28,13 @@
     "jsxImportSource": "@solidjs/web"
   },
   "include": ["packages", "tests", "*.ts"],
-  "exclude": ["node_modules", "dist", "result", "**/vendor", "tests/consumer", "tests/consumers", "packages/adapters/angular"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "result",
+    "**/vendor",
+    "tests/consumer",
+    "tests/consumers",
+    "packages/adapters/angular"
+  ]
 }

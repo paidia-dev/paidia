@@ -7660,8 +7660,209 @@ wrapper (React, Preact, Vue, Svelte, Solid, Angular) takes the same shape, print
   (`tsconfig.npm-angular.json`): Angular's library format, linked by the site's build, because
   compiling in the browser (JIT) needs `eval`, which a page's policy refuses.
   `@angular/compiler-cli` is a dev dependency (MIT, 22.3.2, the version of `@angular/core`).
-  Peers: `@angular/core` and `@angular/forms` 22 or later (signal forms' `FormValueControl`),
-  `@preact/signals-core` 1.9 or later, all optional.
+  Peers (all optional): `@angular/core` 19 or later, `@angular/forms` 21.1 or later,
+  `@preact/signals-core` 1.9 or later. Floors (2026-12-06): the components' `ɵɵngDeclareComponent`
+  calls declare `minVersion` 17.1.0 (signal inputs; the rest 12.0.0); `input()` is 17.1,
+  `model()` 17.2, `output()` 17.3, `afterRenderEffect` 19.0 (developer preview there, stable
+  later), so the core floor is 19. `FormValueControl` is a type-only import, so the forms
+  package is needed only for `[formField]`, which exists from 21.1 (the directive was `[field]`
+  before, and `FormValueControl` is stable from 22.0; angular.dev, the Angular 21.1 release
+  notes). Only 22.3.2 is tested; the floors come from those release facts, not from runs on 19
+  to 21. Zoneless needs nothing of the wrapper: every state is a signal.
+- **Preact signals, found:** `signal(initial, { watched, unwatched })` of `@preact/signals-core`
+  calls `watched` when the first subscriber (an effect, or a component through
+  `@preact/signals`) reads it and `unwatched` when the last goes, so the model's `select()`
+  subscription exists only while the slice is read; a test holds this.
+- **Angular `[formField]`, found:** it binds any node whose directive has a `value` model (it
+  looks for the `FormValueControl` contract on the directives of the node), writes `readonly`,
+  `disabled` and `name` as inputs, and calls `touch`; the consumer page proves a field written by
+  the form shows in the editor and the reader's edits reach the field.
+
+**Measured** (2026-12-06, brotli, Chromium; the pages are built in the frameworks' development
+modes to see hydration warnings, minified). The `wrappers` budget is paidia's bytes, not the
+framework's or the page's: for each file a page loads, its brotli size times the share of its
+code that the bundler says comes from paidia (Vite's modules per chunk; Angular's `stats.json`),
+summed, with the rest reported beside it and never budgeted. Paidia's bytes: React 229.8 kB,
+Preact 230.8, Vue 230.4, Svelte 230.3, Solid 229.9, Angular 236.7; the ceiling is 237.0 kB (they
+carry the element, with Solid inside it until the rich views are plain DOM, W9b: `full` is then
+near 202.7, and so is this). Each wrapper's own module, bundled alone and minified with the
+framework and the rest of paidia left out: React 1,932 B, Preact 1,985, Solid 1,945, Angular
+1,402 (its share of the build), Vue 2,232 and Svelte 2,506. The target is 2 kB each; Vue and
+Svelte are above it (their components declare every prop at run time) and are held at 2.3 and
+2.6 kB until they are brought down. What brought the others under: the wrappers print each
+element's wiring as short strings and derive the names a prop implies (its attribute, slot and
+event), Vue declares a prop by its constructor, the Svelte components share `host.ts` and draw
+their attributes and slots from one spread and one `{#each}`. Packed npm package 939,008 to
+944,128 bytes.
+
+**Decorators.** `experimentalDecorators` is on only in `tsconfig.angular.json`, which covers
+`packages/adapters/angular` (the root leaves that folder out; `lint` and `checks.typecheck` run
+`tsc -p` on both, and `ngc` extends the Angular one). The rest of the repository stays strict
+and erasable.
+
+**Locks.** The consumers' locks are made by `npm install` in each consumer with the store's
+`paidia` linked (`.paidia*`), with the `node_modules/paidia` entry dropped first: npm keeps a
+`file:` package's stored peers and dependencies and does not re-read them (the Astro lock still
+carried peers of an older package), so a changed peer list needs the entry re-resolved.
+
+**Facts relied on** (2026-12-06). Shiki 4.6.0: `@shikijs/engine-javascript` exports
+  `createJavaScriptRawEngine` (`/raw`, for precompiled grammars: its constructor throws for a
+  string pattern), `createJavaScriptRegexEngine` and `defaultJavaScriptRegexConstructor`; the
+  raw engine takes `RegExp` objects in the grammar and so cannot hold `\A` or `\G`, which the
+  tokenizer resolves per call. `@shikijs/langs-precompiled` ships grammars as JavaScript
+  modules; marked experimental by Shiki. `oniguruma-to-es` 4.3.6 `toRegExp` options as the
+  engine's (`global`, `hasIndices`, `lazyCompileLength` 3000, `rules`), result `RegExp` or
+  `EmulatedRegExp` (`rawOptions`: `strategy` `clip_search` for a `\G` inside an alternative,
+  `hiddenCaptures`, `transfers`); `sideEffects: false`. `@shikijs/vscode-textmate` 4.6.0
+  (`dist/index.js`): an `end` or `while` pattern is a `RegExpSource` whose
+  `resolveBackReferences(lineText, captureIndices)` replaces each `/\\(\d+)/` with
+  `escapeRegExpCharacters` of the captured text and hands the new string to the scanner, which
+  Shiki's JavaScript scanner builds with the constructor per string (cached by it).
+- **Of the languages repository's 13 grammars** (read only; brotli bytes as source and compiled,
+  tokens equal the full highlighter's, D112, and the compiled form's the translated grammar's):
+
+  | Grammar | Compiles | Source | Compiled |
+  |---|---|---|---|
+  | Effekt | yes | 1891 | 2385 |
+  | Haskell | no: `(?:\G\|^)` is a `\G` inside an alternative | | |
+  | Lua | yes (one template) | 1459 | 1912 |
+  | OCaml | yes (one template) | 4730 | 6183 |
+  | OxCaml | yes (one template) | 5299 | 6894 |
+  | Scheme | yes | 1429 | 1759 |
+  | Standard ML | yes | 1140 | 1435 |
+  | SQL | yes | 1227 | 1543 |
+  | logic: calculus, lambda, linear logic, logic, modal logic | yes | 398, 517, 522, 473, 415 | 531, 670, 683, 624, 572 |
+
+  Haskell would need the translator's `EmulatedRegExp` (and `oniguruma-to-es` as a direct
+  dependency); it ships its grammar alone and is translated on the page.
+- **Rejected.** `createJavaScriptRawEngine` with `RegExp` objects in the grammar (no anchors, no
+  back references, and the grammar itself changes); Shiki's `langs-precompiled` modules (code);
+  the translator in the kernel (D111's layers); a handwritten dependency on `oniguruma-to-es`
+  (it is a dependency of `@shikijs/engine-javascript` already); the page validating the form with
+  `schema.ts` (it pulls the schema code into the highlighter's chunk; `readCompiled` checks the
+  same shape, and the build checks the schema too); fetching the compiled form beside the grammar
+  file (a page would download both: about twice the grammar's bytes, to save the translator once);
+  a translator loaded after the first `highlighterOf` (the editor would keep an uncoloured
+  highlighter); a top-level await in the highlighter's module (above).
+- **Tests.** `token-equality.test.ts` holds, for each grammar of this repository, the tokens
+  against the full highlighter and the compiled form against the translated grammar;
+  `grammar-compile.test.ts` holds that end patterns with references compile as templates, give
+  the translated grammar's tokens and that a form for another grammar file is refused;
+  `registry.test.ts` holds that the catalogue fetches no grammar until `grammarSource()` is
+  called, and refuses one whose hash differs then;
+  `kernel/grammar.test.ts` holds that a package with a form is read from the form alone and that
+  a form with another grammar's hash, no grammar, another shape or bytes the manifest does not
+  list gives one note and the grammar file; `highlight-resolver.test.ts` holds that a form with a
+  flag outside the list, a repeated flag, no indices, a pattern or template that does not build or
+  another shape is refused with one note and the grammar is translated; the kit's test holds that
+  a stale form fails; the configurations' goldens hold that the translator and the grammar file
+  are not fetched.
+
+### D129. The fewest tests that prove every feature (2026-12-06)
+
+The author's instruction: keep as few tests as possible that guarantee every feature works as
+planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
+
+- **Three browsers only where the browser decides.** A Playwright test that needs Firefox and
+  WebKit carries `{ tag: "@cross-browser" }`. In `playwright.config.ts` Chromium runs every
+  test and the Firefox and WebKit projects set `grep: /@cross-browser\b/`. Tagged: the sandbox,
+  renderer, network, provenance, hostile-index, reader-action, wall, remote, access, framework and
+  consumer (hydration) specs; the policy, frame, event, focus, layout and visibility tests of
+  the others (`element`, `editor`, `editor-rung`, `load`, `indicator`, `static`, `host`, `chat`,
+  `panes`, `narrow`, `items-html`, `lambda-template`). `configurations` and `embed` keep their
+  own configs and all three browsers. Checked 2026-12-06 (Playwright 1.64.1): a project's
+  `grep` filters the tests of that project; the tag is part of the string it matches, so the
+  pattern names the tag exactly.
+- **Merged or removed:** three `i18n` tests that each booted the page are one with steps;
+  `host`'s graph-item test (held by `protocol` outputs and `links`); the `themes` loop over
+  three presets is `nord` alone (every preset's tokens are held by `packages/themes`), and its
+  switching test (the loop switches); in `manifest.test.ts` five "accepts" cases are one and a
+  duplicate size case went; `json-schemas.test.ts` is one loop; `messages.test.ts` lost "holds
+  no markup" (held by the catalogue check). Specs that exercise the Solid components are left
+  for their replacement (D108's amendment).
+- **The conformance kit's tests run concurrently** (`describe.concurrent`; each builds its own
+  package in a temporary directory): 89 s to 34 s with the same patience.
+- **Kept in full:** the escape tables and their specs, `checks.sandbox-default` and its goldens,
+  the refusal tests, `configurations`, the conformance checks and `remote-vm`.
+- **Mutation testing.** StrykerJS 10.1.1 with `@stryker-mutator/vitest-runner` (Apache-2.0;
+  peer `vitest >=2`, so Vitest 5.1.0 works; checked 2026-12-06) and `@vitest/coverage-v8`
+  5.1.0 (MIT; its peer is the exact Vitest version). `mutate [files]` runs it
+  (`stryker.config.json`: per-test coverage, no bail); it is too slow for `check`. On
+  `packages/protocol`: 3737 mutants, 78.05 % before and 78.50 % after the trim, and no mutant
+  that the old tests killed survives the new. Dev dependencies only; `caniuse-lite`
+  (CC-BY-4.0 data, through a Babel dependency of Stryker) is the one licence outside D73's list,
+  never shipped; the Angular consumer's build already locks it. The author approved it
+  (2026-12-06). Others treat it alike (checked 2026-12-06): licence tools class CC-BY-4.0 as a
+  notice licence (Google's `licenseclassifier`, `js-green-licenses`' default list, Angular CLI's
+  check); the ASF takes it in binary form only (Category B), Fedora for content but not code;
+  products that ship it credit it in their third-party notices. A shipped file holding it
+  would need that credit (caniuse.com as the source).
+- **Measured** (2026-12-06, base `e0fb7d84`): unit 107 files, 1204 cases, 90 s; now 1189 cases,
+  34 s. Browser: 36 specs and 750 runs (633 passed, 115 skipped for want of the consumer and
+  wrappers' sites in that run), 12.4 min; now 482 runs, 5.3 min, with both sites built.
+  `e2e` stops when a site build fails; before, the specs that needed it skipped silently.
+- **Faults the suite must catch** (25 one-line mutations over the areas, all applied at once to a
+  scratch tree and run in Chromium with the unit tests): 22 are caught by a browser or unit test.
+  Three survive. Two (the age of a press, the trusted flag) are also refused by another layer, the
+  reader's registry of presses, so no test can reach them alone. One (`upgrade()`'s early skip of
+  code inside an element) is repeated by the check below it. The second layers stay, as defence
+  in depth.
+
+### D127. Wrappers native to their frameworks (W9c, 2026-12-06)
+
+`paidia/solid` is a generated wrapper like the others (`packages/adapters/solid`), and every
+wrapper (React, Preact, Vue, Svelte, Solid, Angular) takes the same shape, printed from
+`packages/element/api.ts`:
+
+- **The code is bound both ways.** `value` and `defaultValue`, `onChange(value, detail)`
+  (Vue `v-model`, Svelte `bind:value`, Angular `[(value)]`). The static view (a `<pre><code>`)
+  is made once from the first value and never changes: the element reads a change of its light
+  DOM as the site's new text (D118). The wrapper writes `element.value` only when the prop
+  changed, with the first value seeded as already applied, and never over the reader's edits: an
+  echo of a text the element reported is ignored by the element (a window of 32 texts), so a page
+  that is slow to write the text back (the React page in the test waits 30 ms) loses nothing. The
+  page's own write is not reported as an edit (`detail.by === "host"`).
+- **State is `select()`.** `usePlaygroundState(model, pick)` (React, Preact, Vue),
+  `playgroundState(getter, pick).current` (Svelte, over `createSubscriber`), `playgroundSignal`
+  (Angular; Preact's in `paidia/preact/signals` over `@preact/signals-core`),
+  `createPlaygroundState(model, pick)` (Solid, an accessor). A component renders when its slice
+  changes, not for the code: the consumer pages count renders to prove it. Svelte's
+  `playgroundStore` is gone.
+- **Setup, prelude, tests and examples are properties**, not `<template>` children; **slots are
+  props, snippets or content**, each in a `<span slot>` (the element's sheet gives it
+  `display: contents`). A slot named like an attribute (`toolbar`) is `toolbarSlot` in React,
+  Preact, Solid and Svelte props; Vue keeps `#toolbar`, Angular `slot="toolbar"`.
+- **No HTML sink in a wrapper:** no `createStaticVNode`, `{@html}` or `dangerouslySetInnerHTML`;
+  the three sink exemptions in `biome.json` went. `StaticCode` takes `tokens`.
+- **Solid** is written with `Dynamic` and `createComponent`, no JSX, so tsc gives plain JavaScript
+  and a site needs no Solid compiler plugin for it. Solid 2 has no `prop:` or `on:`: properties
+  and listeners are set in `createEffect(compute, apply)` and `onSettled`. `createElementPlayground()`
+  returns `[model, ref]` (a tuple: a ref callback has to exist before the model does). A
+  server's HTML leaves the hydration runtime to the page, as an inline script: a strict policy
+  admits it by hash (`solidHydrationHash()` of the Astro integration stays for `@astrojs/solid-js`).
+- **Angular** is a standalone component per element on the element's selector, with
+  `template: "<ng-content />"`, signal `input()`s, `output()`s, and `value = model<string>()`
+  implementing `FormValueControl<string>` (a type-only import of `@angular/forms/signals`), so
+  `[(value)]` and `[formField]` both bind it, with no `ControlValueAccessor`. It works zoneless:
+  every state is a signal, properties are written in `afterRenderEffect` (browser only) and
+  attributes are host bindings (so a prerendered page has them). It is a component, not a
+  directive, because the template checker accepts a custom element's tag without
+  `CUSTOM_ELEMENTS_SCHEMA` only where a component matches it. Outputs are the events' names,
+  except `edited` for `playground-change` (an output `change` would collide with the DOM event),
+  and `touch` (focus left the element) for signal forms. The field's inputs use the names
+  `FormUiControl` gives them (`readonly`, `name`). The package is compiled by `ngc` in partial mode
+  (`tsconfig.npm-angular.json`): Angular's library format, linked by the site's build, because
+  compiling in the browser (JIT) needs `eval`, which a page's policy refuses.
+  `@angular/compiler-cli` is a dev dependency (MIT, 22.3.2, the version of `@angular/core`).
+  Peers (all optional): `@angular/core` 19 or later, `@angular/forms` 21.1 or later,
+  `@preact/signals-core` 1.9 or later. Floors (2026-12-06): the components' `ɵɵngDeclareComponent`
+  calls declare `minVersion` 17.1.0 (signal inputs; the rest 12.0.0); `input()` is 17.1,
+  `model()` 17.2, `output()` 17.3, `afterRenderEffect` 19.0 (developer preview there, stable
+  later), so the core floor is 19. `FormValueControl` is a type-only import, so the forms
+  package is needed only for `[formField]`, which exists from 21.1 (the directive was `[field]`
+  before, and `FormValueControl` is stable from 22.0; angular.dev, the Angular 21.1 release
+  notes). Only 22.3.2 is tested; the floors come from those release facts, not from runs on 19
+  to 21. Zoneless needs nothing of the wrapper: every state is a signal.
 - **Preact signals, found:** `signal(initial, { watched, unwatched })` of `@preact/signals-core`
   calls `watched` when the first subscriber (an effect, or a component through
   `@preact/signals`) reads it and `unwatched` when the last goes, so the model's `select()`
@@ -7685,7 +7886,5 @@ Angular 22.3.2 (`input()`, `output()`, `model()`, `afterRenderEffect`, `FormValu
 `watchPostEffect` and `SlotsType`; React 19 and Preact 11 layout effects.
 
 **Deviations from the brief.** `createElementPlayground()` returns `[model, ref]`; Angular's
-`playground-change` output is `edited`; `@angular/core` 22 or later (signal forms), the earlier
-peer was 20; the page's Solid hydration needs the inline script and its hash; the consumer
-`wrappers` ceiling grew by 2.7 kB. `packages/solid` stays until W9b's merge (the element still
+`playground-change` output is `edited`; `@angular/core` 19 or later and `@angular/forms` 21.1 or later for `[formField]`; the page's Solid hydration needs the inline script and its hash; the `wrappers` ceiling counts paidia's bytes. `packages/solid` stays until W9b's merge (the element still
 draws its rich panes with it).

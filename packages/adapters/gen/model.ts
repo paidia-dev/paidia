@@ -262,3 +262,75 @@ export function allImports(all: ElementModel[]): { imports: Imports; names: stri
     .concat(["ExampleItem", "TextChange"]);
   return { imports, names: [...new Set(names)].sort() };
 }
+
+/** The few attributes whose prop is not their camelCase: `readonly` is `readOnly`, `for` is `htmlFor`. */
+const ATTRIBUTE_PROPS: Record<string, string> = { readOnly: "readonly", htmlFor: "for" };
+const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+/**
+ * An element's wiring as short strings, which `expand` (`COMPACT_RUNTIME`) turns into the spec at
+ * load: the names a prop implies (its attribute, its slot, its event) are not written out, which
+ * keeps a wrapper's module small. Throws where a name is not what the runtime derives.
+ */
+export function compactSpec(e: ElementModel): string {
+  for (const a of e.attributes)
+    if ((ATTRIBUTE_PROPS[a.prop] ?? kebab(a.prop)) !== a.attribute)
+      throw new Error(`${e.tag}: attribute ${a.attribute} is not derived from prop ${a.prop}`);
+  for (const s of e.slots)
+    if (kebab(s.prop.replace(/Slot$/, "")) !== s.name)
+      throw new Error(`${e.tag}: slot ${s.name} is not derived from prop ${s.prop}`);
+  for (const v of e.events)
+    if (`playground${kebab(v.prop.slice(2))}` !== v.event)
+      throw new Error(`${e.tag}: event ${v.event} is not derived from prop ${v.prop}`);
+  const words = (list: string[]) => JSON.stringify(list.join(" "));
+  return `{
+  tag: ${JSON.stringify(e.tag)},
+  attributes: ${words(e.attributes.map((a) => a.prop))},
+  booleans: ${words(e.attributes.filter((a) => a.type === "boolean").map((a) => a.prop))},
+  properties: ${words(e.properties.map((p) => p.prop))},
+  slots: ${words(e.slots.map((s) => s.prop))},
+  events: ${words(e.events.map((v) => v.prop))},
+  value: ${hasCode(e)},
+}`;
+}
+
+/** The runtime half of `compactSpec`, for a file that declares `Spec` (the one the wrapper reads). */
+export const COMPACT_RUNTIME = `
+/** An element's wiring as short strings (the names a prop implies are derived). */
+interface Compact {
+  tag: string;
+  attributes: string;
+  booleans: string;
+  properties: string;
+  slots: string;
+  events: string;
+  value: boolean;
+}
+
+const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => \`-\${c.toLowerCase()}\`);
+const words = (list: string): string[] => (list ? list.split(" ") : []);
+
+/** What an event would have told, for a state reached before the listener was there. */
+const REPLAY: Record<string, (el: any) => unknown> = {
+  onState: (el) => el.state,
+  onDiagnostics: (el) => ({ diagnostics: el.diagnostics }),
+};
+
+function expand(c: Compact): Spec {
+  const events = words(c.events);
+  return {
+    tag: c.tag,
+    attributes: Object.fromEntries(
+      words(c.attributes).map((p) => [p, p === "readOnly" ? "readonly" : p === "htmlFor" ? "for" : kebab(p)]),
+    ),
+    booleans: words(c.booleans),
+    properties: words(c.properties),
+    slots: Object.fromEntries(words(c.slots).map((p) => [p, kebab(p.replace(/Slot$/, ""))])),
+    events: Object.fromEntries(
+      events.map((p) => [p, { type: \`playground\${kebab(p.slice(2))}\`, value: p === "onChange" }]),
+    ),
+    replay: Object.fromEntries(events.filter((p) => p in REPLAY).map((p) => [p, REPLAY[p]])),
+    value: c.value,
+  } as Spec;
+}
+`;

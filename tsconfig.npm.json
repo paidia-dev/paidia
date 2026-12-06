@@ -24,6 +24,7 @@
     "packages/adapters/solid/index.ts",
     "packages/adapters/vue/index.ts",
     "packages/adapters/svelte/index.ts",
+    "packages/adapters/svelte/host.ts",
     "packages/serve",
     "packages/build/index.ts",
     "packages/build/copy-site.ts",

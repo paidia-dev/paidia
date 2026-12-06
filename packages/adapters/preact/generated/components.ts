@@ -36,6 +36,45 @@ interface Spec {
   value: boolean;
 }
 
+
+/** An element's wiring as short strings (the names a prop implies are derived). */
+interface Compact {
+  tag: string;
+  attributes: string;
+  booleans: string;
+  properties: string;
+  slots: string;
+  events: string;
+  value: boolean;
+}
+
+const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+const words = (list: string): string[] => (list ? list.split(" ") : []);
+
+/** What an event would have told, for a state reached before the listener was there. */
+const REPLAY: Record<string, (el: any) => unknown> = {
+  onState: (el) => el.state,
+  onDiagnostics: (el) => ({ diagnostics: el.diagnostics }),
+};
+
+function expand(c: Compact): Spec {
+  const events = words(c.events);
+  return {
+    tag: c.tag,
+    attributes: Object.fromEntries(
+      words(c.attributes).map((p) => [p, p === "readOnly" ? "readonly" : p === "htmlFor" ? "for" : kebab(p)]),
+    ),
+    booleans: words(c.booleans),
+    properties: words(c.properties),
+    slots: Object.fromEntries(words(c.slots).map((p) => [p, kebab(p.replace(/Slot$/, ""))])),
+    events: Object.fromEntries(
+      events.map((p) => [p, { type: `playground${kebab(p.slice(2))}`, value: p === "onChange" }]),
+    ),
+    replay: Object.fromEntries(events.filter((p) => p in REPLAY).map((p) => [p, REPLAY[p]])),
+    value: c.value,
+  } as Spec;
+}
+
 let defined: Promise<unknown> | undefined;
 
 /**
@@ -49,13 +88,11 @@ export function defineElements(): Promise<void> {
 }
 
 /** Equal by identity, or two plain objects or arrays of equal JSON: an inline `messages={{ … }}` is not a change. */
+const plain = (v: unknown): boolean =>
+  typeof v === "object" && v !== null && [Object.prototype, Array.prototype].includes(Object.getPrototypeOf(v));
 function same(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  const plain = (v: object) => [Object.prototype, Array.prototype, null].includes(Object.getPrototypeOf(v));
-  if (!plain(a) || !plain(b)) return false;
   try {
-    return JSON.stringify(a) === JSON.stringify(b);
+    return Object.is(a, b) || (plain(a) && plain(b) && JSON.stringify(a) === JSON.stringify(b));
   } catch {
     return false;
   }
@@ -273,62 +310,15 @@ export interface PlaygroundProps extends HostProps {
   children?: ComponentChildren;
 }
 
-const playgroundSpec: Spec = {
+const playgroundSpec = /* @__PURE__ */ expand({
   tag: "paidia-playground",
-  attributes: {
-    name: "name",
-    language: "language",
-    base: "base",
-    scope: "scope",
-    remote: "remote",
-    chrome: "chrome",
-    tabs: "tabs",
-    live: "live",
-    toolbar: "toolbar",
-    readOnly: "readonly",
-    editor: "editor",
-    keymap: "keymap",
-    start: "start",
-    label: "label",
-    dependsOn: "depends-on",
-    disable: "disable",
-    share: "share",
-    storage: "storage",
-    storageKey: "storage-key",
-    runTimeout: "run-timeout",
-    precompute: "precompute",
-    attach: "attach",
-    unstyled: "unstyled",
-    load: "load",
-  },
-  booleans: ["readOnly", "precompute", "attach", "unstyled"],
-  properties: ["setup", "prelude", "tests", "examples", "messages"],
-  slots: {
-    toolbarSlot: "toolbar",
-    runIcon: "run-icon",
-    runLabel: "run-label",
-    stopIcon: "stop-icon",
-    stopLabel: "stop-label",
-    resetIcon: "reset-icon",
-    resetLabel: "reset-label",
-    editIcon: "edit-icon",
-    editLabel: "edit-label",
-    activateIcon: "activate-icon",
-    activateLabel: "activate-label",
-  },
-  events: {
-    onChange: { type: "playground-change", value: true },
-    onState: { type: "playground-state" },
-    onItems: { type: "playground-items" },
-    onDiagnostics: { type: "playground-diagnostics" },
-    onLink: { type: "playground-link" },
-  },
-  replay: {
-    onState: (el) => el.state,
-    onDiagnostics: (el) => ({ diagnostics: el.diagnostics }),
-  },
+  attributes: "name language base scope remote chrome tabs live toolbar readOnly editor keymap start label dependsOn disable share storage storageKey runTimeout precompute attach unstyled load",
+  booleans: "readOnly precompute attach unstyled",
+  properties: "setup prelude tests examples messages",
+  slots: "toolbarSlot runIcon runLabel stopIcon stopLabel resetIcon resetLabel editIcon editLabel activateIcon activateLabel",
+  events: "onChange onState onItems onDiagnostics onLink",
   value: true,
-};
+});
 
 export function Playground(
   props: PlaygroundProps & { ref?: Ref<PaidiaPlaygroundElement> },
@@ -361,29 +351,15 @@ export interface PlaygroundControlProps extends HostProps {
   children?: ComponentChildren;
 }
 
-const playgroundControlSpec: Spec = {
+const playgroundControlSpec = /* @__PURE__ */ expand({
   tag: "paidia-control",
-  attributes: {
-    htmlFor: "for",
-    name: "name",
-    output: "output",
-    unstyled: "unstyled",
-    load: "load",
-  },
-  booleans: ["unstyled"],
-  properties: ["playground", "messages"],
-  slots: {
-    runIcon: "run-icon",
-    runLabel: "run-label",
-  },
-  events: {
-    onBind: { type: "playground-bind" },
-  },
-  replay: {
-
-  },
+  attributes: "htmlFor name output unstyled load",
+  booleans: "unstyled",
+  properties: "playground messages",
+  slots: "runIcon runLabel",
+  events: "onBind",
   value: false,
-};
+});
 
 export function PlaygroundControl(
   props: PlaygroundControlProps & { ref?: Ref<PaidiaControlElement> },
@@ -428,35 +404,15 @@ export interface PlaygroundOutputProps extends HostProps {
   children?: ComponentChildren;
 }
 
-const playgroundOutputSpec: Spec = {
+const playgroundOutputSpec = /* @__PURE__ */ expand({
   tag: "paidia-output",
-  attributes: {
-    htmlFor: "for",
-    output: "output",
-    controls: "controls",
-    chrome: "chrome",
-    unstyled: "unstyled",
-    load: "load",
-  },
-  booleans: ["controls", "unstyled"],
-  properties: ["playground", "messages"],
-  slots: {
-    runIcon: "run-icon",
-    runLabel: "run-label",
-    refreshIcon: "refresh-icon",
-    refreshLabel: "refresh-label",
-    stopIcon: "stop-icon",
-    stopLabel: "stop-label",
-  },
-  events: {
-    onBind: { type: "playground-bind" },
-    onRender: { type: "playground-render" },
-  },
-  replay: {
-
-  },
+  attributes: "htmlFor output controls chrome unstyled load",
+  booleans: "controls unstyled",
+  properties: "playground messages",
+  slots: "runIcon runLabel refreshIcon refreshLabel stopIcon stopLabel",
+  events: "onBind onRender",
   value: false,
-};
+});
 
 export function PlaygroundOutput(
   props: PlaygroundOutputProps & { ref?: Ref<PaidiaOutputElement> },
@@ -497,32 +453,15 @@ export interface PlaygroundItemsProps extends HostProps {
   children?: ComponentChildren;
 }
 
-const playgroundItemsSpec: Spec = {
+const playgroundItemsSpec = /* @__PURE__ */ expand({
   tag: "paidia-items",
-  attributes: {
-    htmlFor: "for",
-    output: "output",
-    chrome: "chrome",
-    readOnly: "readonly",
-    language: "language",
-    base: "base",
-    unstyled: "unstyled",
-    load: "load",
-  },
-  booleans: ["readOnly", "unstyled"],
-  properties: ["playground", "messages", "snapshot", "items"],
-  slots: {
-
-  },
-  events: {
-    onBind: { type: "playground-bind" },
-    onRender: { type: "playground-render" },
-  },
-  replay: {
-
-  },
+  attributes: "htmlFor output chrome readOnly language base unstyled load",
+  booleans: "readOnly unstyled",
+  properties: "playground messages snapshot items",
+  slots: "",
+  events: "onBind onRender",
   value: false,
-};
+});
 
 export function PlaygroundItems(
   props: PlaygroundItemsProps & { ref?: Ref<PaidiaItemsElement> },

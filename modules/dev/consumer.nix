@@ -170,8 +170,10 @@
         mkdir node_modules
         ln -s ${angularModules}/node_modules/* node_modules/
         export HOME=$TMPDIR CI=1 NG_CLI_ANALYTICS=false
-        node node_modules/@angular/cli/bin/ng.js build
+        node node_modules/@angular/cli/bin/ng.js build --stats-json
         cp -r dist/browser $out
+        # What each chunk is made of, for the size configuration (tests/configurations.spec.ts).
+        cp dist/browser-stats.json $out/stats.json
       '';
 
       # Every wrapper's page in one directory, served by tests/frameworks.spec.ts (E2E_FRAMEWORKS):

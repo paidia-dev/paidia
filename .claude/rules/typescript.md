@@ -10,6 +10,8 @@ paths:
 - **Strict, erasable TypeScript.** `tsconfig.json` sets `strict`, `exactOptionalPropertyTypes`,
   `noUncheckedIndexedAccess` and `erasableSyntaxOnly`: no enums, namespaces or parameter
   properties. Node runs the files directly (type stripping), so imports name the `.ts` file.
+  Decorators are only in `packages/adapters/angular`, which `tsconfig.angular.json` covers
+  (`experimentalDecorators`; the root config leaves it out) and `ngc` compiles (D127).
 - **A file in `packages/protocol` or `packages/worker` starts with the
   SPDX header of an MIT OR Apache-2.0 file (copy one) and imports nothing from another package
   of the repository (`worker` may import `protocol`): Biome's `noRestrictedImports` fails on

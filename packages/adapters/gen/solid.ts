@@ -19,7 +19,15 @@
  * The hand-written parts are the two primitives over the model (`state.ts`).
  */
 import { HEADER } from "./element-types.ts";
-import { allImports, type ElementModel, elements, hasCode, oneLine } from "./model.ts";
+import {
+  allImports,
+  COMPACT_RUNTIME,
+  compactSpec,
+  type ElementModel,
+  elements,
+  hasCode,
+  oneLine,
+} from "./model.ts";
 
 const lit = (value: string) => JSON.stringify(value);
 
@@ -60,46 +68,7 @@ function propsInterface(e: ElementModel): string {
 }
 
 function spec(e: ElementModel): string {
-  const attributes = e.attributes.map((a) => `    ${a.prop}: ${lit(a.attribute)},`).join("\n");
-  const booleans = e.attributes
-    .filter((a) => a.type === "boolean")
-    .map((a) => lit(a.prop))
-    .join(", ");
-  const properties = e.properties.map((p) => lit(p.prop)).join(", ");
-  const slots = e.slots.map((s) => `    ${s.prop}: ${lit(s.name)},`).join("\n");
-  const events = e.events
-    .map((v) =>
-      v.event === "playground-change"
-        ? `    ${v.prop}: { type: ${lit(v.event)}, value: true },`
-        : `    ${v.prop}: { type: ${lit(v.event)} },`,
-    )
-    .join("\n");
-  const replay = e.events
-    .filter((v) => v.event === "playground-state" || v.event === "playground-diagnostics")
-    .map((v) =>
-      v.event === "playground-state"
-        ? `    ${v.prop}: (el) => el.state,`
-        : `    ${v.prop}: (el) => ({ diagnostics: el.diagnostics }),`,
-    )
-    .join("\n");
-  return `const ${specName(e)}: Spec = {
-  tag: ${lit(e.tag)},
-  attributes: {
-${attributes}
-  },
-  booleans: [${booleans}],
-  properties: [${properties}],
-  slots: {
-${slots}
-  },
-  events: {
-${events}
-  },
-  replay: {
-${replay}
-  },
-  value: ${hasCode(e)},
-};
+  return `const ${specName(e)} = /* @__PURE__ */ expand(${compactSpec(e)});
 `;
 }
 
@@ -141,6 +110,7 @@ interface Spec {
   value: boolean;
 }
 
+${COMPACT_RUNTIME}
 let defined: Promise<unknown> | undefined;
 
 /**
@@ -154,13 +124,11 @@ export function defineElements(): Promise<void> {
 }
 
 /** Equal by identity, or two plain objects or arrays of equal JSON: an inline \`messages={{ … }}\` is not a change. */
+const plain = (v: unknown): boolean =>
+  typeof v === "object" && v !== null && [Object.prototype, Array.prototype].includes(Object.getPrototypeOf(v));
 function same(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  const plain = (v: object) => [Object.prototype, Array.prototype, null].includes(Object.getPrototypeOf(v));
-  if (!plain(a) || !plain(b)) return false;
   try {
-    return JSON.stringify(a) === JSON.stringify(b);
+    return Object.is(a, b) || (plain(a) && plain(b) && JSON.stringify(a) === JSON.stringify(b));
   } catch {
     return false;
   }

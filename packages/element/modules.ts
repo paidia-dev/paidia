@@ -459,8 +459,8 @@ export const CONFIGURATIONS = {
     asserts: "",
   },
   wrappers: {
-    page: "React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full`",
-    budget: 324600,
+    page: "React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full`; the budget is paidia's bytes (the element's files and the wrapper's module), not the framework's or the page's",
+    budget: 237000,
     asserts: "",
   },
 } as const satisfies Record<string, Configuration>;

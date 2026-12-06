@@ -32,42 +32,41 @@ const camel = (name: string) => name.replace(/-([a-z])/g, (_, c: string) => c.to
 export const vueEvent = (event: string): string => event.replace(/^playground-/, "");
 
 const specName = (e: ElementModel) => `${e.component[0]?.toLowerCase()}${e.component.slice(1)}Spec`;
+const propsName = (e: ElementModel) =>
+  `${e.component[0]?.toLowerCase()}${e.component.slice(1)}Props`;
 
 /** The Vue type of a prop's runtime declaration. */
 const runtimeType = (type: string) =>
   type === "boolean" ? "Boolean" : type === "number" ? "Number" : "String";
+
+/**
+ * A prop's declaration: only a Boolean needs a default (without one, Vue turns a missing prop
+ * into false); the others are their constructor, which keeps the module small.
+ */
+const declared = (type: string): string =>
+  type === "Boolean" ? "{ type: Boolean, default: undefined }" : type;
 
 function propsOf(e: ElementModel): string {
   const lines: string[] = [];
   const add = (name: string, doc: string, declaration: string) =>
     lines.push(`    /** ${oneLine(doc)} */`, `    ${name}: ${declaration},`);
   for (const a of e.attributes)
-    add(camel(a.attribute), a.description, `{ type: ${runtimeType(a.type)}, default: undefined }`);
+    add(camel(a.attribute), a.description, declared(runtimeType(a.type)));
   if (hasCode(e)) {
     add(
       "modelValue",
       "The program, for `v-model`: the element shows it and `update:modelValue` hears the reader's edits; the reader's text stays (the element ignores a text it reported). The server's HTML has it as the static view.",
-      "{ type: String, default: undefined }",
+      "String",
     );
-    add(
-      "defaultValue",
-      "The program the editor starts with, not bound.",
-      "{ type: String, default: undefined }",
-    );
+    add("defaultValue", "The program the editor starts with, not bound.", "String");
   }
   for (const p of e.properties)
-    add(
-      p.prop,
-      p.description,
-      `{ type: null as unknown as PropType<${p.type}>, default: undefined }`,
-    );
+    add(p.prop, p.description, `null as unknown as PropType<${p.type}>`);
   for (const name of ["id", "title", "lang", "dir"])
     add(
       name,
       `The element's \`${name}\`.`,
-      name === "dir"
-        ? '{ type: String as PropType<"ltr" | "rtl" | "auto">, default: undefined }'
-        : "{ type: String, default: undefined }",
+      name === "dir" ? 'String as PropType<"ltr" | "rtl" | "auto">' : "String",
     );
   add("hidden", "The element's `hidden`.", "{ type: Boolean, default: undefined }");
   return lines.join("\n");
@@ -84,39 +83,18 @@ function emitsOf(e: ElementModel): string {
 }
 
 function spec(e: ElementModel): string {
-  const attributes = e.attributes
-    .map((a) => `    ${camel(a.attribute)}: ${lit(a.attribute)},`)
-    .join("\n");
-  const booleans = e.attributes
-    .filter((a) => a.type === "boolean")
-    .map((a) => lit(camel(a.attribute)))
-    .join(", ");
-  const properties = e.properties.map((p) => lit(p.prop)).join(", ");
-  const events = e.events.map((v) => `    ${lit(vueEvent(v.event))}: ${lit(v.event)},`).join("\n");
-  const replay = e.events
-    .filter((v) => v.event === "playground-state" || v.event === "playground-diagnostics")
-    .map((v) =>
-      v.event === "playground-state"
-        ? `    ${lit("state")}: (el) => el.state,`
-        : `    ${lit("diagnostics")}: (el) => ({ diagnostics: el.diagnostics }),`,
-    )
-    .join("\n");
-  return `const ${specName(e)}: Spec = {
-  tag: ${lit(e.tag)},
-  attributes: {
-${attributes}
-  },
-  booleans: [${booleans}],
-  properties: [${properties}],
-  slots: [${e.slots.map((s) => lit(s.name)).join(", ")}],
-  events: {
-${events}
-  },
-  replay: {
-${replay}
-  },
-  value: ${hasCode(e)},
+  const words = (list: string[]) => lit(list.join(" "));
+  return `const ${propsName(e)} = {
+${propsOf(e)}
 };
+
+const ${specName(e)} = /* @__PURE__ */ expand({
+  tag: ${lit(e.tag)},
+  properties: ${words(e.properties.map((p) => p.prop))},
+  slots: ${words(e.slots.map((s) => s.name))},
+  events: ${words(e.events.map((v) => vueEvent(v.event)))},
+  value: ${hasCode(e)},
+}, ${propsName(e)});
 `;
 }
 
@@ -134,9 +112,7 @@ function component(e: ElementModel): string {
 export const ${e.component} = defineComponent({
   name: ${lit(e.component)},
   inheritAttrs: false,
-  props: {
-${propsOf(e)}
-  },
+  props: ${propsName(e)},
   emits: {
 ${emitsOf(e)}
   },
@@ -168,6 +144,43 @@ interface Spec {
   value: boolean;
 }
 
+/** An element's wiring as short strings: attribute, property, slot and event names, spaced. */
+interface Compact {
+  tag: string;
+  properties: string;
+  slots: string;
+  events: string;
+  value: boolean;
+}
+
+const words = (list: string): string[] => (list ? list.split(" ") : []);
+
+/** What an event would have told, for a state reached before the listener was there. */
+const REPLAY: Record<string, (el: any) => unknown> = {
+  state: (el) => el.state,
+  diagnostics: (el) => ({ diagnostics: el.diagnostics }),
+};
+
+/** The props that are not attributes of the element. */
+const NOT_ATTRIBUTES = new Set(["modelValue", "defaultValue", "id", "title", "lang", "dir", "hidden"]);
+const hyphenate = (name: string): string => name.replace(/[A-Z]/g, (c) => \`-\${c.toLowerCase()}\`);
+
+/** The wiring from the short strings and the component's declared props (their names are the attributes'). */
+function expand(c: Compact, declared: Record<string, unknown>): Spec {
+  const events = words(c.events);
+  const props = Object.keys(declared).filter((k) => !NOT_ATTRIBUTES.has(k) && !c.properties.split(" ").includes(k));
+  return {
+    tag: c.tag,
+    attributes: Object.fromEntries(props.map((k) => [k, hyphenate(k)])),
+    booleans: props.filter((k) => (declared[k] as { type?: unknown } | null)?.type === Boolean),
+    properties: words(c.properties),
+    slots: words(c.slots),
+    events: Object.fromEntries(events.map((n) => [n, \`playground-\${n}\`])),
+    replay: Object.fromEntries(events.filter((n) => n in REPLAY).map((n) => [n, REPLAY[n]])),
+    value: c.value,
+  } as Spec;
+}
+
 let defined: Promise<unknown> | undefined;
 
 /**
@@ -181,13 +194,11 @@ export function defineElements(): Promise<void> {
 }
 
 /** Equal by identity, or two plain objects or arrays of equal JSON: an inline \`:messages="{ … }"\` is not a change. */
+const plain = (v: unknown): boolean =>
+  typeof v === "object" && v !== null && [Object.prototype, Array.prototype].includes(Object.getPrototypeOf(v));
 function same(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  const plain = (v: object) => [Object.prototype, Array.prototype, null].includes(Object.getPrototypeOf(v));
-  if (!plain(a) || !plain(b)) return false;
   try {
-    return JSON.stringify(a) === JSON.stringify(b);
+    return Object.is(a, b) || (plain(a) && plain(b) && JSON.stringify(a) === JSON.stringify(b));
   } catch {
     return false;
   }

@@ -24,6 +24,7 @@ adapters/svelte/generated/PlaygroundControl.svelte
 adapters/svelte/generated/PlaygroundItems.svelte
 adapters/svelte/generated/PlaygroundOutput.svelte
 adapters/svelte/generated/props.js
+adapters/svelte/host.js
 adapters/svelte/index.js
 adapters/svelte/state.js
 adapters/vue/generated/components.js

@@ -23,6 +23,43 @@ interface Spec {
   value: boolean;
 }
 
+/** An element's wiring as short strings: attribute, property, slot and event names, spaced. */
+interface Compact {
+  tag: string;
+  properties: string;
+  slots: string;
+  events: string;
+  value: boolean;
+}
+
+const words = (list: string): string[] => (list ? list.split(" ") : []);
+
+/** What an event would have told, for a state reached before the listener was there. */
+const REPLAY: Record<string, (el: any) => unknown> = {
+  state: (el) => el.state,
+  diagnostics: (el) => ({ diagnostics: el.diagnostics }),
+};
+
+/** The props that are not attributes of the element. */
+const NOT_ATTRIBUTES = new Set(["modelValue", "defaultValue", "id", "title", "lang", "dir", "hidden"]);
+const hyphenate = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+/** The wiring from the short strings and the component's declared props (their names are the attributes'). */
+function expand(c: Compact, declared: Record<string, unknown>): Spec {
+  const events = words(c.events);
+  const props = Object.keys(declared).filter((k) => !NOT_ATTRIBUTES.has(k) && !c.properties.split(" ").includes(k));
+  return {
+    tag: c.tag,
+    attributes: Object.fromEntries(props.map((k) => [k, hyphenate(k)])),
+    booleans: props.filter((k) => (declared[k] as { type?: unknown } | null)?.type === Boolean),
+    properties: words(c.properties),
+    slots: words(c.slots),
+    events: Object.fromEntries(events.map((n) => [n, `playground-${n}`])),
+    replay: Object.fromEntries(events.filter((n) => n in REPLAY).map((n) => [n, REPLAY[n]])),
+    value: c.value,
+  } as Spec;
+}
+
 let defined: Promise<unknown> | undefined;
 
 /**
@@ -36,13 +73,11 @@ export function defineElements(): Promise<void> {
 }
 
 /** Equal by identity, or two plain objects or arrays of equal JSON: an inline `:messages="{ … }"` is not a change. */
+const plain = (v: unknown): boolean =>
+  typeof v === "object" && v !== null && [Object.prototype, Array.prototype].includes(Object.getPrototypeOf(v));
 function same(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  const plain = (v: object) => [Object.prototype, Array.prototype, null].includes(Object.getPrototypeOf(v));
-  if (!plain(a) || !plain(b)) return false;
   try {
-    return JSON.stringify(a) === JSON.stringify(b);
+    return Object.is(a, b) || (plain(a) && plain(b) && JSON.stringify(a) === JSON.stringify(b));
   } catch {
     return false;
   }
@@ -140,96 +175,47 @@ function useHost(
   };
 }
 
-const playgroundSpec: Spec = {
-  tag: "paidia-playground",
-  attributes: {
-    name: "name",
-    language: "language",
-    base: "base",
-    scope: "scope",
-    remote: "remote",
-    chrome: "chrome",
-    tabs: "tabs",
-    live: "live",
-    toolbar: "toolbar",
-    readonly: "readonly",
-    editor: "editor",
-    keymap: "keymap",
-    start: "start",
-    label: "label",
-    dependsOn: "depends-on",
-    disable: "disable",
-    share: "share",
-    storage: "storage",
-    storageKey: "storage-key",
-    runTimeout: "run-timeout",
-    precompute: "precompute",
-    attach: "attach",
-    unstyled: "unstyled",
-    load: "load",
-  },
-  booleans: ["readonly", "precompute", "attach", "unstyled"],
-  properties: ["setup", "prelude", "tests", "examples", "messages"],
-  slots: ["toolbar", "run-icon", "run-label", "stop-icon", "stop-label", "reset-icon", "reset-label", "edit-icon", "edit-label", "activate-icon", "activate-label"],
-  events: {
-    "change": "playground-change",
-    "state": "playground-state",
-    "items": "playground-items",
-    "diagnostics": "playground-diagnostics",
-    "link": "playground-link",
-  },
-  replay: {
-    "state": (el) => el.state,
-    "diagnostics": (el) => ({ diagnostics: el.diagnostics }),
-  },
-  value: true,
-};
-
-/** <paidia-playground>. An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text; a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests` and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
-export const Playground = defineComponent({
-  name: "Playground",
-  inheritAttrs: false,
-  props: {
+const playgroundProps = {
     /** The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`). */
-    name: { type: String, default: undefined },
+    name: String,
     /** The language package: a name from the package index, or an alias. */
-    language: { type: String, default: undefined },
+    language: String,
     /** Where the packages are served from; the default is beside the built element. */
-    base: { type: String, default: undefined },
+    base: String,
     /** Playgrounds share one engine (one loaded runtime and language server) only when their language, base and scope are equal; with no scope, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63). */
-    scope: { type: String, default: undefined },
+    scope: String,
     /** Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"` (docs/plan.md D93). */
-    remote: { type: String, default: undefined },
+    remote: String,
     /** `none` is the editor alone, with no toolbar, tabs or outputs. */
-    chrome: { type: String, default: undefined },
+    chrome: String,
     /** The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. */
-    tabs: { type: String, default: undefined },
+    tabs: String,
     /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
-    live: { type: String, default: undefined },
+    live: String,
     /** The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). */
-    toolbar: { type: String, default: undefined },
+    toolbar: String,
     /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
     readonly: { type: Boolean, default: undefined },
     /** How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). */
-    editor: { type: String, default: undefined },
+    editor: String,
     /** `vim` for Vim's key bindings; otherwise the default. */
-    keymap: { type: String, default: undefined },
+    keymap: String,
     /** `edit` or `focus` starts the language server on the reader's first edit or focus, not only on Run. */
-    start: { type: String, default: undefined },
+    start: String,
     /** The accessible name of the editor. */
-    label: { type: String, default: undefined },
+    label: String,
     /** The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92). */
-    dependsOn: { type: String, default: undefined },
+    dependsOn: String,
     /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`. */
-    disable: { type: String, default: undefined },
+    disable: String,
     /** A name under which `#<name>=…` in the address pre-fills this playground. */
-    share: { type: String, default: undefined },
+    share: String,
     /** Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. */
-    storage: { type: String, default: undefined },
+    storage: String,
     /** The key edits are kept under; by default the page and the share name. */
-    storageKey: { type: String, default: undefined },
+    storageKey: String,
     /** Milliseconds before a run is stopped. */
-    runTimeout: { type: Number, default: undefined },
+    runTimeout: Number,
     /** Outputs computed at build time are in a `<template data-outputs>`. */
     precompute: { type: Boolean, default: undefined },
     /** The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. */
@@ -237,32 +223,46 @@ export const Playground = defineComponent({
     /** Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). */
     unstyled: { type: Boolean, default: undefined },
     /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
-    load: { type: String, default: undefined },
+    load: String,
     /** The program, for `v-model`: the element shows it and `update:modelValue` hears the reader's edits; the reader's text stays (the element ignores a text it reported). The server's HTML has it as the static view. */
-    modelValue: { type: String, default: undefined },
+    modelValue: String,
     /** The program the editor starts with, not bound. */
-    defaultValue: { type: String, default: undefined },
+    defaultValue: String,
     /** Code run before the program, not shown. */
-    setup: { type: null as unknown as PropType<string>, default: undefined },
+    setup: null as unknown as PropType<string>,
     /** Code shown before the program. */
-    prelude: { type: null as unknown as PropType<string>, default: undefined },
+    prelude: null as unknown as PropType<string>,
     /** Checks run with the program. */
-    tests: { type: null as unknown as PropType<string>, default: undefined },
+    tests: null as unknown as PropType<string>,
     /** The page's own examples; the package's are `packageExamples()`. */
-    examples: { type: null as unknown as PropType<ExampleItem[]>, default: undefined },
+    examples: null as unknown as PropType<ExampleItem[]>,
     /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
-    messages: { type: null as unknown as PropType<MessageOverrides | undefined>, default: undefined },
+    messages: null as unknown as PropType<MessageOverrides | undefined>,
     /** The element's `id`. */
-    id: { type: String, default: undefined },
+    id: String,
     /** The element's `title`. */
-    title: { type: String, default: undefined },
+    title: String,
     /** The element's `lang`. */
-    lang: { type: String, default: undefined },
+    lang: String,
     /** The element's `dir`. */
-    dir: { type: String as PropType<"ltr" | "rtl" | "auto">, default: undefined },
+    dir: String as PropType<"ltr" | "rtl" | "auto">,
     /** The element's `hidden`. */
     hidden: { type: Boolean, default: undefined },
-  },
+};
+
+const playgroundSpec = /* @__PURE__ */ expand({
+  tag: "paidia-playground",
+  properties: "setup prelude tests examples messages",
+  slots: "toolbar run-icon run-label stop-icon stop-label reset-icon reset-label edit-icon edit-label activate-icon activate-label",
+  events: "change state items diagnostics link",
+  value: true,
+}, playgroundProps);
+
+/** <paidia-playground>. An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text; a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests` and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
+export const Playground = defineComponent({
+  name: "Playground",
+  inheritAttrs: false,
+  props: playgroundProps,
   emits: {
     "change": (_value: string, _detail: { changes: unknown[]; value: string; by: "reader" | "host" }) => true,
     "update:modelValue": (_value: string) => true,
@@ -302,57 +302,46 @@ export const Playground = defineComponent({
   },
 });
 
-const playgroundControlSpec: Spec = {
-  tag: "paidia-control",
-  attributes: {
-    for: "for",
-    name: "name",
-    output: "output",
-    unstyled: "unstyled",
-    load: "load",
-  },
-  booleans: ["unstyled"],
-  properties: ["playground", "messages"],
-  slots: ["run-icon", "run-label"],
-  events: {
-    "bind": "playground-bind",
-  },
-  replay: {
-
-  },
-  value: false,
+const playgroundControlProps = {
+    /** The id of the `paidia-playground` to control. */
+    for: String,
+    /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`. */
+    name: String,
+    /** The output a control such as Run or Refresh is for; every output by default. */
+    output: String,
+    /** Leaves out the default look; what function needs stays. */
+    unstyled: { type: Boolean, default: undefined },
+    /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+    load: String,
+    /** The model or its element. */
+    playground: null as unknown as PropType<PlaygroundModel | Element>,
+    /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
+    messages: null as unknown as PropType<MessageOverrides | undefined>,
+    /** The element's `id`. */
+    id: String,
+    /** The element's `title`. */
+    title: String,
+    /** The element's `lang`. */
+    lang: String,
+    /** The element's `dir`. */
+    dir: String as PropType<"ltr" | "rtl" | "auto">,
+    /** The element's `hidden`. */
+    hidden: { type: Boolean, default: undefined },
 };
+
+const playgroundControlSpec = /* @__PURE__ */ expand({
+  tag: "paidia-control",
+  properties: "playground messages",
+  slots: "run-icon run-label",
+  events: "bind",
+  value: false,
+}, playgroundControlProps);
 
 /** <paidia-control>. One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap or Refresh, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives. */
 export const PlaygroundControl = defineComponent({
   name: "PlaygroundControl",
   inheritAttrs: false,
-  props: {
-    /** The id of the `paidia-playground` to control. */
-    for: { type: String, default: undefined },
-    /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`. */
-    name: { type: String, default: undefined },
-    /** The output a control such as Run or Refresh is for; every output by default. */
-    output: { type: String, default: undefined },
-    /** Leaves out the default look; what function needs stays. */
-    unstyled: { type: Boolean, default: undefined },
-    /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
-    load: { type: String, default: undefined },
-    /** The model or its element. */
-    playground: { type: null as unknown as PropType<PlaygroundModel | Element>, default: undefined },
-    /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
-    messages: { type: null as unknown as PropType<MessageOverrides | undefined>, default: undefined },
-    /** The element's `id`. */
-    id: { type: String, default: undefined },
-    /** The element's `title`. */
-    title: { type: String, default: undefined },
-    /** The element's `lang`. */
-    lang: { type: String, default: undefined },
-    /** The element's `dir`. */
-    dir: { type: String as PropType<"ltr" | "rtl" | "auto">, default: undefined },
-    /** The element's `hidden`. */
-    hidden: { type: Boolean, default: undefined },
-  },
+  props: playgroundControlProps,
   emits: {
     "bind": (_detail: { playground: PlaygroundModel | Element | null }, _event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => true,
   },
@@ -369,61 +358,48 @@ export const PlaygroundControl = defineComponent({
   },
 });
 
-const playgroundOutputSpec: Spec = {
-  tag: "paidia-output",
-  attributes: {
-    for: "for",
-    output: "output",
-    controls: "controls",
-    chrome: "chrome",
-    unstyled: "unstyled",
-    load: "load",
-  },
-  booleans: ["controls", "unstyled"],
-  properties: ["playground", "messages"],
-  slots: ["run-icon", "run-label", "refresh-icon", "refresh-label", "stop-icon", "stop-label"],
-  events: {
-    "bind": "playground-bind",
-    "render": "playground-render",
-  },
-  replay: {
-
-  },
-  value: false,
+const playgroundOutputProps = {
+    /** The id of the `paidia-playground` to show. */
+    for: String,
+    /** The output to show; the first by default. */
+    output: String,
+    /** A run button and the status. */
+    controls: { type: Boolean, default: undefined },
+    /** `full` or `none`. */
+    chrome: String,
+    /** Leaves out the default look; what function needs stays. */
+    unstyled: { type: Boolean, default: undefined },
+    /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+    load: String,
+    /** The model or its element. */
+    playground: null as unknown as PropType<PlaygroundModel | Element>,
+    /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
+    messages: null as unknown as PropType<MessageOverrides | undefined>,
+    /** The element's `id`. */
+    id: String,
+    /** The element's `title`. */
+    title: String,
+    /** The element's `lang`. */
+    lang: String,
+    /** The element's `dir`. */
+    dir: String as PropType<"ltr" | "rtl" | "auto">,
+    /** The element's `hidden`. */
+    hidden: { type: Boolean, default: undefined },
 };
+
+const playgroundOutputSpec = /* @__PURE__ */ expand({
+  tag: "paidia-output",
+  properties: "playground messages",
+  slots: "run-icon run-label refresh-icon refresh-label stop-icon stop-label",
+  events: "bind render",
+  value: false,
+}, playgroundOutputProps);
 
 /** <paidia-output>. Shows one output of a `paidia-playground`, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property. */
 export const PlaygroundOutput = defineComponent({
   name: "PlaygroundOutput",
   inheritAttrs: false,
-  props: {
-    /** The id of the `paidia-playground` to show. */
-    for: { type: String, default: undefined },
-    /** The output to show; the first by default. */
-    output: { type: String, default: undefined },
-    /** A run button and the status. */
-    controls: { type: Boolean, default: undefined },
-    /** `full` or `none`. */
-    chrome: { type: String, default: undefined },
-    /** Leaves out the default look; what function needs stays. */
-    unstyled: { type: Boolean, default: undefined },
-    /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
-    load: { type: String, default: undefined },
-    /** The model or its element. */
-    playground: { type: null as unknown as PropType<PlaygroundModel | Element>, default: undefined },
-    /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
-    messages: { type: null as unknown as PropType<MessageOverrides | undefined>, default: undefined },
-    /** The element's `id`. */
-    id: { type: String, default: undefined },
-    /** The element's `title`. */
-    title: { type: String, default: undefined },
-    /** The element's `lang`. */
-    lang: { type: String, default: undefined },
-    /** The element's `dir`. */
-    dir: { type: String as PropType<"ltr" | "rtl" | "auto">, default: undefined },
-    /** The element's `hidden`. */
-    hidden: { type: Boolean, default: undefined },
-  },
+  props: playgroundOutputProps,
   emits: {
     "bind": (_detail: { playground: PlaygroundModel | Element | null }, _event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => true,
     "render": (_detail: { width: number; height: number }, _event: CustomEvent<{ width: number; height: number }>) => true,
@@ -449,71 +425,56 @@ export const PlaygroundOutput = defineComponent({
   },
 });
 
-const playgroundItemsSpec: Spec = {
-  tag: "paidia-items",
-  attributes: {
-    for: "for",
-    output: "output",
-    chrome: "chrome",
-    readonly: "readonly",
-    language: "language",
-    base: "base",
-    unstyled: "unstyled",
-    load: "load",
-  },
-  booleans: ["readonly", "unstyled"],
-  properties: ["playground", "messages", "snapshot", "items"],
-  slots: [],
-  events: {
-    "bind": "playground-bind",
-    "render": "playground-render",
-  },
-  replay: {
-
-  },
-  value: false,
+const playgroundItemsProps = {
+    /** The id of the `paidia-playground` to show. */
+    for: String,
+    /** The output to show. */
+    output: String,
+    /** `full` or `none`. */
+    chrome: String,
+    /** Items offer no actions. */
+    readonly: { type: Boolean, default: undefined },
+    /** The language whose renderers draw the items, with no playground. */
+    language: String,
+    /** Where the packages are served from. */
+    base: String,
+    /** Leaves out the default look; what function needs stays. */
+    unstyled: { type: Boolean, default: undefined },
+    /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+    load: String,
+    /** The model or its element. */
+    playground: null as unknown as PropType<PlaygroundModel | Element>,
+    /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
+    messages: null as unknown as PropType<MessageOverrides | undefined>,
+    /** What to draw. */
+    snapshot: null as unknown as PropType<RunInfo>,
+    /** What to draw, as bare items. */
+    items: null as unknown as PropType<Item[]>,
+    /** The element's `id`. */
+    id: String,
+    /** The element's `title`. */
+    title: String,
+    /** The element's `lang`. */
+    lang: String,
+    /** The element's `dir`. */
+    dir: String as PropType<"ltr" | "rtl" | "auto">,
+    /** The element's `hidden`. */
+    hidden: { type: Boolean, default: undefined },
 };
+
+const playgroundItemsSpec = /* @__PURE__ */ expand({
+  tag: "paidia-items",
+  properties: "playground messages snapshot items",
+  slots: "",
+  events: "bind render",
+  value: false,
+}, playgroundItemsProps);
 
 /** <paidia-items>. Draws output items: of a `paidia-playground` (by `for`), or the ones it is given in `items` or `snapshot`, with no model at all. */
 export const PlaygroundItems = defineComponent({
   name: "PlaygroundItems",
   inheritAttrs: false,
-  props: {
-    /** The id of the `paidia-playground` to show. */
-    for: { type: String, default: undefined },
-    /** The output to show. */
-    output: { type: String, default: undefined },
-    /** `full` or `none`. */
-    chrome: { type: String, default: undefined },
-    /** Items offer no actions. */
-    readonly: { type: Boolean, default: undefined },
-    /** The language whose renderers draw the items, with no playground. */
-    language: { type: String, default: undefined },
-    /** Where the packages are served from. */
-    base: { type: String, default: undefined },
-    /** Leaves out the default look; what function needs stays. */
-    unstyled: { type: Boolean, default: undefined },
-    /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
-    load: { type: String, default: undefined },
-    /** The model or its element. */
-    playground: { type: null as unknown as PropType<PlaygroundModel | Element>, default: undefined },
-    /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
-    messages: { type: null as unknown as PropType<MessageOverrides | undefined>, default: undefined },
-    /** What to draw. */
-    snapshot: { type: null as unknown as PropType<RunInfo>, default: undefined },
-    /** What to draw, as bare items. */
-    items: { type: null as unknown as PropType<Item[]>, default: undefined },
-    /** The element's `id`. */
-    id: { type: String, default: undefined },
-    /** The element's `title`. */
-    title: { type: String, default: undefined },
-    /** The element's `lang`. */
-    lang: { type: String, default: undefined },
-    /** The element's `dir`. */
-    dir: { type: String as PropType<"ltr" | "rtl" | "auto">, default: undefined },
-    /** The element's `hidden`. */
-    hidden: { type: Boolean, default: undefined },
-  },
+  props: playgroundItemsProps,
   emits: {
     "bind": (_detail: { playground: PlaygroundModel | Element | null }, _event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => true,
     "render": (_detail: { width: number; height: number }, _event: CustomEvent<{ width: number; height: number }>) => true,

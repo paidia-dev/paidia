@@ -166,7 +166,7 @@ them.
 | Command | Does |
 |---|---|
 | `tests [file]` | Vitest unit tests |
-| `lint` | Biome lint, then `tsc --noEmit` |
+| `lint` | Biome lint, then `tsc --noEmit` and `tsc --noEmit -p tsconfig.angular.json` (decorators are only in the Angular wrapper, D127) |
 | `check` | every flake check: the gate before a commit |
 | `up` | update `flake.lock` and `nix/inputs/flake.lock` (`nix flake update --flake ./nix/inputs` moves the second alone) and commit both with jj |
 | `nix fmt` | format everything (a hook formats each edited file) |
