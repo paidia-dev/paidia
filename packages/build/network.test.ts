@@ -9,7 +9,7 @@ import {
   toHeadersFile,
   validateHeadersData,
 } from "../headers/index.ts";
-import { networkOf } from "../frame/policy.ts";
+import { networkOf } from "../sandbox/network/policy.ts";
 import { validateIndex } from "../protocol/index.ts";
 import { run } from "./cli.ts";
 import { echoPackage, fakeFrames } from "./fixtures.ts";

@@ -16,7 +16,7 @@
 import { is } from "../protocol/schema.ts";
 import { bootstrap } from "./bootstrap.ts";
 import { connect, FRAME_PROTOCOL, type FromFrame, policyOf, toFrame } from "./messages.ts";
-import { networkOf } from "./policy.ts";
+import { networkOf } from "../sandbox/network/policy.ts";
 import { installWorld } from "./world.ts";
 
 const WORKER_SOURCE = `(${bootstrap.toString()})(${installWorld.toString()});\n`;

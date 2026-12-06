@@ -18,15 +18,15 @@
  *   `frame/` that the site serves (`paidia frames`) or a frame host serves as `text/html`.
  *
  * With `sandbox.network` the documents are the build's for that list (`index.sandbox.frames`;
- * an inline frame's text is the default's with the list, `withNetwork`), and the release's
- * recorded sandbox must equal the page's (`checkIndexSandbox`).
+ * an inline frame's text is the default's with the list, `withNetwork`): the switch's page
+ * side (`sandbox/network/page.ts`) asks for them through a `FrameVariant`. Either way the
+ * release's recorded sandbox must equal the page's (`checkIndexSandbox`).
  *
  * The inline form needs `configure({ frameDocument })`, the source of its text
  * (`embed.js` and `defineFrom` set it, each checking the text against a hash).
  */
 import { PlaygroundError } from "../protocol/error.ts";
 import { renderersKey } from "../protocol/renderers.ts";
-import { withNetwork } from "../frame/policy.ts";
 import { type FrameKind, frameSettings, sandboxSettings } from "./config.ts";
 
 /** A frame document: where it is served, or its text. */
@@ -78,34 +78,50 @@ export function checkIndexSandbox(index: FrameIndex, served: boolean): void {
     );
 }
 
-/** A frame document's path in a built directory: `frame/<kind>/<name>.html`, or under `frame/network/`. */
-const FRAME_PATH = /^frame\/(network\/)?(wasm|eval|plain|render)\/[A-Za-z0-9_-]+\.html$/;
+/**
+ * The documents a switch made for its value, beside the default's (D119): the directory they
+ * are in under `frame/`, where the index lists them, and how an inline frame's pinned
+ * default document becomes one.
+ */
+export interface FrameVariant {
+  directory: string;
+  /** Where the index lists the variant's document of a worker policy. */
+  listed(index: FrameIndex, kind: Exclude<FrameKind, "render">): string | undefined;
+  /** What the missing document asks the site to build. */
+  missing: string;
+  /** The inline frame's text for the variant, from the default document's. */
+  text(html: string, kind: Exclude<FrameKind, "render">): string;
+}
+
+/** A frame document's path in a built directory: `frame/<kind>/<name>.html`, or under `frame/<directory>/`. */
+const framePath = (directory?: string): RegExp =>
+  new RegExp(
+    `^frame/${directory === undefined ? "" : `${directory}/`}(wasm|eval|plain|render)/[A-Za-z0-9_-]+\\.html$`,
+  );
 
 /**
- * The source for `kind` from the elements' release. The engine's `network` (the page's list,
- * or none for foreign code, which runs at the default) picks the document: the default's, or
- * the one the build made for the list.
+ * The source for `kind` from the elements' release: the default's document, or with a
+ * `variant` (a switch's, only for a worker policy) the one the build made for the page's value.
  */
 export async function frameSource(
   kind: FrameKind,
   release: Release,
-  network: readonly string[] = sandboxSettings().network,
+  variant?: FrameVariant,
 ): Promise<FrameSource> {
   const { index, root } = release;
   const { frames, frameDocument } = frameSettings();
-  const listed = kind !== "render" && network.length > 0;
+  const made = kind !== "render" ? variant : undefined;
   const path = (): string => {
-    const own = listed ? index.sandbox?.frames?.[kind] : index.frames[kind];
+    const own = made ? made.listed(index, kind as "wasm") : index.frames[kind];
     if (own === undefined)
       throw new PlaygroundError(
         "sandbox-mismatch",
-        `the directory has no frame for network [${network.join(" ")}]: build it with \`paidia site --network\``,
+        `the directory has no frame for ${made?.missing}`,
       );
-    const match = FRAME_PATH.exec(own);
-    if (match?.[2] !== kind || (match[1] !== undefined) !== listed)
+    if (framePath(made?.directory).exec(own)?.[1] !== kind)
       throw new PlaygroundError(
         "package-invalid",
-        `${root.href} names ${JSON.stringify(own)} as the ${kind} frame document: a frame document is frame/${listed ? "network/" : ""}${kind}/<hash>.html of the built directory`,
+        `${root.href} names ${JSON.stringify(own)} as the ${kind} frame document: a frame document is frame/${made ? `${made.directory}/` : ""}${kind}/<hash>.html of the built directory`,
         { url: root.href },
       );
     return own;
@@ -128,7 +144,7 @@ export async function frameSource(
           `the frame documents of ${root.href} are on another origin than the page, and a page opens a served frame only from its own: serve the built directory from this origin, copy the documents (\`paidia frames <dir>\`) and call configure({ frames: "<their URL>" }), or load the elements through embed.js or defineFrom(), which pin an inline copy`,
           { url: root.href },
         );
-  // The pinned default document, its policy line made for the list.
+  // The pinned default document, its policy line made for the variant.
   const text = await frameDocument(kind);
-  return { srcdoc: listed ? withNetwork(text, kind, network) : text };
+  return { srcdoc: made ? made.text(text, kind as "wasm") : text };
 }

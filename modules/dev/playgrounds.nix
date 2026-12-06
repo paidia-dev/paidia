@@ -143,6 +143,7 @@ in
                 ]
               ))
               ../../packages/protocol
+              ../../packages/sandbox
             ];
           };
         in

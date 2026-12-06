@@ -5,9 +5,10 @@
 #   checks.e2e         tests/prepare.ts builds the frames, the test packages,
 #                      the built template packages and the harness page;
 #                      Playwright serves them twice (full headers, none),
-#                      and a second build for a network list (`<out>-network`)
-#                      twice more, beside a CORS server (tests/cors-server.ts)
-#                      that the listed origin points at (D105), and
+#                      and one build per switch lowered (`<out>-network`,
+#                      `<out>-renderers`, D119) twice more each, beside a CORS
+#                      server (tests/cors-server.ts) that the listed origin
+#                      points at (D105), and
 #                      checks that a package runs contained, that a hostile
 #                      one cannot get out, the editor, the elements, and each
 #                      template package.
@@ -22,7 +23,7 @@
 #
 # The dev shell's `e2e' runs the same against .cache/e2e; it builds the
 # template packages first (a minute, once), unless PLAYGROUND_PACKAGES is set,
-# and serves on the first seven free ports from 4310 unless E2E_PORT is set.
+# and serves on the first nine free ports from 4310 unless E2E_PORT is set.
 {
   perSystem =
     {
@@ -130,10 +131,10 @@
             export E2E_CONSUMER
             [ -n "''${E2E_FRAMEWORKS:-}" ] || E2E_FRAMEWORKS=$(nix build --no-link --print-out-paths ".#frameworks-site") || exit 1
             export E2E_FRAMEWORKS
-            # Seven free ports, so that runs in several workspaces never share servers.
+            # Nine free ports, so that runs in several workspaces never share servers.
             if [ -z "''${E2E_PORT:-}" ]; then
               for ((base = 4310; base < 5000; base += 10)); do
-                for ((p = base; p < base + 7; p++)); do
+                for ((p = base; p < base + 9; p++)); do
                   if (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then continue 2; fi
                 done
                 E2E_PORT=$base
@@ -141,7 +142,7 @@
               done
               export E2E_PORT
             fi
-            echo "e2e: servers on ports $E2E_PORT to $((E2E_PORT + 6))"
+            echo "e2e: servers on ports $E2E_PORT to $((E2E_PORT + 8))"
             node tests/prepare.ts .cache/e2e && exec playwright test "$@"
           '';
         }

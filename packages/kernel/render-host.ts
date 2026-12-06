@@ -8,7 +8,7 @@
  * frame's document itself and takes the built-in renderer by name.
  */
 import { type FrameTexts, listening } from "../frame/messages.ts";
-import { expectedPolicy, policyMatches } from "../frame/policy.ts";
+import { expectedPolicy, policyMatches } from "../sandbox/frame/policy.ts";
 import { HTML_RENDERER, type Links } from "../frame/render.ts";
 import { range, type Range } from "../protocol/outputs.ts";
 import {

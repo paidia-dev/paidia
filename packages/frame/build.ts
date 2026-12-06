@@ -22,7 +22,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { build } from "vite";
 import type { Policy } from "../protocol/manifest.ts";
-import { policies, renderPolicy } from "./policy.ts";
+import { policies, renderPolicy } from "../sandbox/frame/policy.ts";
 
 export { policies, renderPolicy };
 

@@ -116,6 +116,7 @@
       "includes": [
         "packages/**",
         "!packages/kernel/**",
+        "!packages/sandbox/**",
         "!**/*.test.ts",
         "!**/*.test.tsx",
         "!packages/core/lsp-fake.ts",
@@ -137,7 +138,7 @@
                       "../../../kernel/**",
                       "!../../../kernel/index.ts"
                     ],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel (and the switches of packages/sandbox, its own, D119), code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
                   }
                 ]
               }
@@ -238,7 +239,7 @@
                       "../../../kernel/**",
                       "!../../../kernel/index.ts"
                     ],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel (and the switches of packages/sandbox, its own, D119), code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
                   }
                 ]
               }
@@ -292,7 +293,7 @@
                       "../../../kernel/**",
                       "!../../../kernel/index.ts"
                     ],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel (and the switches of packages/sandbox, its own, D119), code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
                   }
                 ]
               }
@@ -339,7 +340,7 @@
                       "../../../kernel/**",
                       "!../../../kernel/index.ts"
                     ],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel (and the switches of packages/sandbox, its own, D119), code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
                   }
                 ]
               }
@@ -381,6 +382,7 @@
                       "!../core/svg.ts",
                       "!../protocol/**",
                       "!../frame/**",
+                      "!../sandbox/**",
                       "@codemirror/**",
                       "@lezer/**",
                       "shiki",
@@ -390,7 +392,7 @@
                       "solid-js/**",
                       "@solidjs/**"
                     ],
-                    "message": "Layers (docs/plan.md D108, D111): the kernel's files import the protocol, the frame's policies and each other, never the model, a feature, the editor, the highlighter or the view."
+                    "message": "Layers (docs/plan.md D108, D111): the kernel's files import the protocol, the frame's messages, the switches of packages/sandbox and each other, never the model, a feature, the editor, the highlighter or the view."
                   }
                 ]
               }

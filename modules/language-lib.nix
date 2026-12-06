@@ -70,7 +70,7 @@ let
     ../packages/core
     ../packages/kernel
     ../packages/frame/world.ts
-    ../packages/frame/policy.ts
+    ../packages/sandbox
     # The kernel's browser entry, which the session (core/lsp-session.ts) imports, loads these.
     ../packages/frame/messages.ts
     ../packages/frame/render.ts

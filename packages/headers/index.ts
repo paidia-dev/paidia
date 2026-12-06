@@ -44,6 +44,7 @@ import {
   string,
   validate,
 } from "../protocol/schema.ts";
+import { withPageConnect } from "../sandbox/network/policy.ts";
 
 export interface Rule {
   /** A path pattern: exact, or ending in `*`. In `headers.json` relative to the directory. */
@@ -269,12 +270,8 @@ export function cdnAdditions(options: CdnOptions): Record<string, string[]> {
     "connect-src": options.connect ?? prefixes,
   };
   if (options.servedFrames) additions["frame-src"] = ["'self'"];
-  else if (options.network && options.network.length > 0)
-    additions["connect-src"] = [
-      ...new Set([...(additions["connect-src"] ?? []), ...options.network]),
-    ];
   if (options.styles) additions["style-src"] = prefixes;
-  return additions;
+  return options.servedFrames ? additions : withPageConnect(additions, options.network ?? []);
 }
 
 /** A page's CSP with the additions merged into it, each source once. */

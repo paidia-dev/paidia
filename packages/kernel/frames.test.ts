@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { policies } from "../frame/policy.ts";
+import { frameVariant } from "../sandbox/network/page.ts";
+import { connectSrc } from "../sandbox/network/policy.ts";
+import { policies } from "../sandbox/frame/policy.ts";
 import { configure } from "./config.ts";
 import { type FrameIndex, frameSource, type Release } from "./frames.ts";
 
@@ -69,6 +71,7 @@ describe("which way a frame document is opened (D88)", () => {
 
 describe("the frame for a network list (D105)", () => {
   const network = ["https://api.example.org"];
+  const variant = frameVariant(network);
   const built: FrameIndex = {
     frames,
     sandbox: { network, frames: { wasm: "frame/network/wasm/aaaaaaaaaaaa.html" } },
@@ -77,15 +80,15 @@ describe("the frame for a network list (D105)", () => {
   it("serves the document the build made for the list, and the default's for foreign code", async () => {
     page("https://site.example");
     configure({ sandbox: { network } });
-    expect(await frameSource("wasm", release(here, built))).toEqual({
+    expect(await frameSource("wasm", release(here, built), variant)).toEqual({
       url: "https://site.example/pg/frame/network/wasm/aaaaaaaaaaaa.html",
     });
     // Foreign code runs at the default: no network, the default's document.
-    expect(await frameSource("wasm", release(here, built), [])).toEqual({
+    expect(await frameSource("wasm", release(here, built))).toEqual({
       url: `https://site.example/pg/${path}`,
     });
     // The renderer frame never takes a list.
-    expect(await frameSource("render", release(here, built))).toEqual({
+    expect(await frameSource("render", release(here, built), variant)).toEqual({
       url: `https://site.example/pg/${frames.render}`,
     });
   });
@@ -94,7 +97,7 @@ describe("the frame for a network list (D105)", () => {
     page("https://site.example");
     configure({ sandbox: { network } });
     const odd = { frames, sandbox: { network, frames: { wasm: "frame/wasm/aaaaaaaaaaaa.html" } } };
-    await expect(frameSource("wasm", release(here, odd))).rejects.toMatchObject({
+    await expect(frameSource("wasm", release(here, odd), variant)).rejects.toMatchObject({
       code: "package-invalid",
     });
   });
@@ -104,18 +107,18 @@ describe("the frame for a network list (D105)", () => {
     const plain = policies("abc=", {}).wasm.meta;
     const html = `<head><meta http-equiv="Content-Security-Policy" content="${plain}"></head>`;
     configure({ frames: "inline", frameDocument: async () => html, sandbox: { network } });
-    const source = await frameSource("wasm", release(here, built));
+    const source = await frameSource("wasm", release(here, built), variant);
     expect(source).toEqual({
-      srcdoc: `<head><meta http-equiv="Content-Security-Policy" content="${policies("abc=", { network }).wasm.meta}"></head>`,
+      srcdoc: `<head><meta http-equiv="Content-Security-Policy" content="${policies("abc=", { extra: connectSrc(network) }).wasm.meta}"></head>`,
     });
     // The foreign engine's frame keeps the default's text.
-    expect(await frameSource("wasm", release(here, built), [])).toEqual({ srcdoc: html });
+    expect(await frameSource("wasm", release(here, built))).toEqual({ srcdoc: html });
   });
 
   it("refuses an index built for another list, or for none, as sandbox-mismatch", async () => {
     page("https://site.example");
     configure({ sandbox: { network: ["https://other.example"] } });
-    await expect(frameSource("wasm", release(here, built))).rejects.toMatchObject({
+    await expect(frameSource("wasm", release(here, built), variant)).rejects.toMatchObject({
       code: "sandbox-mismatch",
     });
     configure({ sandbox: { network: [] } });
@@ -124,7 +127,7 @@ describe("the frame for a network list (D105)", () => {
     });
     configure({ sandbox: { network } });
     // A page with a list and a directory that has no frames for it.
-    await expect(frameSource("wasm", release(here))).rejects.toMatchObject({
+    await expect(frameSource("wasm", release(here), variant)).rejects.toMatchObject({
       code: "sandbox-mismatch",
     });
   });

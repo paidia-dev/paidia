@@ -73,7 +73,7 @@ export const MODULES = {
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 10800,
+    budget: 11100,
     reach: "page",
   },
   controls: {
@@ -185,6 +185,26 @@ export const MODULES = {
     needs: ["playground"],
     files: ["launch-remote"],
     budget: 2400,
+    reach: "kernel",
+  },
+  "sandbox-network": {
+    holds:
+      "the `network` switch's page side (D119): the frame documents made for the site's list, and the policy each must report",
+    by: ["`configure({ sandbox: { network } })`, built by `paidia site --network`"],
+    loads: "active",
+    needs: ["playground"],
+    files: ["sandbox-network"],
+    budget: 800,
+    reach: "kernel",
+  },
+  "sandbox-renderers": {
+    holds:
+      "the `renderers` switch's page side (D119): which site packages' own renderers the catalogue hands out",
+    by: ["`configure({ sandbox: { renderers } })`, built by `paidia site --renderers`"],
+    loads: "active",
+    needs: ["playground"],
+    files: ["sandbox-renderers"],
+    budget: 100,
     reach: "kernel",
   },
   dagre: {

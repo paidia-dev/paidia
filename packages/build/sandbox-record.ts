@@ -7,19 +7,10 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { validateNetwork } from "../frame/policy.ts";
+import { validateNetwork } from "../sandbox/network/validate.ts";
 import { type Renderers, renderersKey } from "../protocol/directory.ts";
 
 export type { Renderers };
-
-/** The value a flag or option gives: `package`, or package ids joined by commas. */
-export function parseRenderers(value: string): Renderers {
-  if (value === "package") return "package";
-  const ids = value.split(",");
-  if (!ids.every((id) => /^[a-z][a-z0-9-]*$/.test(id)))
-    throw new Error(`renderers takes "package" or package ids joined by commas, got "${value}"`);
-  return [...new Set(ids)].sort();
-}
 
 /** What a site says its sandbox is: `mkPlaygrounds { sandbox }`, `paidia site --network --renderers`. */
 export interface SandboxBuild {
