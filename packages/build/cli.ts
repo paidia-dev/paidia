@@ -8,6 +8,8 @@
  *       The conformance kit on a built package. `options.json` holds the
  *       kit's options (docs/guide.md). With `--update`, the expected files
  *       the manifest names are written into `<examples-dir>`, not compared.
+ *       `--modules [--json] [--element <dir>]` also prints the modules of the elements a
+ *       playground of the package loads and their sizes (D124).
  *   paidia exercises <package-dir> <dir> [--output <id>] [--mode tests|gaps]
  *       The cells and exercises under `<dir>`, on the package.
  *       `--remote <url>` runs every worker through a running remote instead
@@ -44,13 +46,15 @@
  *       With `--network` it also writes the frames made for that list (D105) in `network/`.
  *   paidia site <out> [--base <base>] [--precompress] [--messages <dir>]
  *                    [--frames <dir>] [--element <dir>] [--network <origin>…]
- *                    [--renderers package|<ids>] [--autorun off] <package>…
+ *                    [--renderers package|<ids>] [--autorun off] [--modules [--json]] <package>…
  *       A playgrounds directory (D68) from built package directories and from npm
  *       language packages (a directory with `cdn/index.json`), with the framework's
  *       frame documents and elements (default: this npm package's `cdn/`). `--network` and
  *       `--renderers` are the page's `sandbox` settings (D105): the build makes frames for the
  *       list, records both in `index.json` and writes `element/sandbox.js`, which a page loads
- *       in place of `define.js` to configure the same values.
+ *       in place of `define.js` to configure the same values. `--modules` prints, for each
+ *       package, the modules of the elements a playground loads and their sizes; `--json`
+ *       as data (D124).
  *   paidia verify <site-dir> --base <base> [--host cloudflare|netlify|nginx|caddy|none]
  *                      [--frame-ancestors <sources>] [--x-frame-options keep|detach]
  *       Checks a built site that holds the directory at `<base>`, as its host
@@ -131,6 +135,7 @@ import {
   type RemoteCommand,
   remoteControl,
 } from "./remote-control.ts";
+import { formatReport, type ModuleReport, moduleReport } from "./module-report.ts";
 import { precomputeSite } from "./precompute.ts";
 import type { Renderers } from "./sandbox-record.ts";
 import { assembleSite } from "./site.ts";
@@ -237,6 +242,10 @@ async function manifestOf(dir: string): Promise<Manifest> {
   return result.value;
 }
 
+/** The reports as text, or as one JSON array. */
+const printModules = (reports: ModuleReport[], json: boolean): string =>
+  json ? JSON.stringify(reports, null, 2) : reports.map(formatReport).join("\n\n");
+
 const RENDER_FLAGS = {
   "frame-ancestors": { type: "string" },
   "x-frame-options": { type: "string" },
@@ -282,6 +291,9 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             remote: { type: "string" },
             "secret-file": { type: "string" },
             engines: { type: "string" },
+            modules: { type: "boolean" },
+            json: { type: "boolean" },
+            element: { type: "string" },
           },
         });
         const [dir, optionsFile] = positionals;
@@ -322,6 +334,18 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             ...(remote ? { remote } : {}),
           });
           io.out(report(findings));
+          if (values.modules)
+            io.out(
+              printModules(
+                [
+                  moduleReport(
+                    values.element ?? join(frameworkCdn(), "element"),
+                    await manifestOf(dir),
+                  ),
+                ],
+                values.json === true,
+              ),
+            );
           return findings.every((f) => f.ok) ? 0 : 1;
         } finally {
           await server?.close();
@@ -495,6 +519,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             network: { type: "string", multiple: true },
             renderers: { type: "string" },
             autorun: { type: "string" },
+            modules: { type: "boolean" },
+            json: { type: "boolean" },
           },
         });
         let renderers: Renderers | undefined;
@@ -528,6 +554,12 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           ...(root.version === undefined ? {} : { version: root.version }),
         });
         io.out(`wrote ${out}`);
+        if (values.modules) {
+          const reports: ModuleReport[] = [];
+          for (const dir of packages)
+            reports.push(moduleReport(element, await manifestOf(dir).catch(() => undefined)));
+          io.out(printModules(reports, values.json === true));
+        }
         return 0;
       }
       case "verify": {
