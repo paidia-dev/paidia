@@ -8,9 +8,10 @@
  *   leaves. **Words** are matched again on each change. The classes are the static view's
  *   (`pg-line-mark`, `pg-line-ins`, `pg-line-del`, `pg-word-*`), so a block reads the same
  *   before and after the editor mounts.
- * - **The gutter** holds a range's label, the number of each band that starts on a line and the
- *   sign of an inserted or deleted line: text, never colour alone. Its width is reserved from
- *   the first draw, so a mark or a band that appears later moves nothing (D106).
+ * - **The gutter** holds the number of each band that starts on a line and the
+ *   sign of an inserted or deleted line: text, never colour alone. It has no width of its own:
+ *   its cells sit in the code's padding, so a mark or a band that appears later moves nothing
+ *   (D106). A range's label follows its first line's text, as in the static view.
  * - **A screen reader** hears a hidden word before the first line of a range: what it is (the
  *   page's language) and its label.
  * - **Deleted lines** are block widgets above the line they stood before, struck through and not
@@ -102,6 +103,28 @@ export function createMarks(cm: Cm) {
       cue.className = "pg-sr";
       cue.textContent = this.text;
       return cue;
+    }
+  }
+
+  /** A range's label, after the text of its first line, as the static view draws it. */
+  class Label extends WidgetType {
+    readonly text: string;
+    constructor(text: string) {
+      super();
+      this.text = text;
+    }
+    override eq(other: Label): boolean {
+      return other.text === this.text;
+    }
+    toDOM(): HTMLElement {
+      const label = document.createElement("span");
+      label.className = "pg-marks-label";
+      label.setAttribute("aria-hidden", "true");
+      label.textContent = ` ${this.text}`;
+      return label;
+    }
+    override ignoreEvent(): boolean {
+      return true;
     }
   }
 
@@ -205,6 +228,10 @@ export function createMarks(cm: Cm) {
             : span.type === "del"
               ? spoken.deleted
               : spoken.marked;
+        if (span.label)
+          ranges.push(
+            Decoration.widget({ widget: new Label(span.label), side: 1 }).range(doc.line(first).to),
+          );
         ranges.push(
           Decoration.widget({
             widget: new Cue(`${word}${span.label ? ` ${span.label}` : ""}: `),
@@ -326,21 +353,19 @@ export function createMarks(cm: Cm) {
           if (!marks) return null;
           const doc = view.state.doc;
           const n = doc.lineAt(line.from).number;
-          let label = "";
           let sign = "";
           for (const span of marks.lines) {
             const first = doc.lineAt(span.from).number;
             if (n < first || n > doc.lineAt(span.to).number) continue;
             sign ||= SIGN[span.type];
-            if (n === first && span.label) label ||= span.label;
           }
           const bands = marks.bands.filter((b) => doc.lineAt(b.from).number === n).map((b) => b.n);
-          return label || sign || bands.length > 0 ? new Cell(label, bands, sign) : null;
+          return sign || bands.length > 0 ? new Cell("", bands, sign) : null;
         },
         lineMarkerChange: (update) =>
           update.docChanged ||
           update.transactions.some((tr) => tr.effects.some((e) => e.is(setMarks))),
-        // The column's width, so that the first label or number moves nothing.
+        // The column has no width: its cells sit in the code's own padding, so nothing moves (D106).
         initialSpacer: () => new Cell("", [8], "+"),
       }),
     ];

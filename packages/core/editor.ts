@@ -440,9 +440,11 @@ ${ROLES.map((r) => `.pg-t-${r} { color: ${v(`token-${r}`)}; }`).join("\n")}
 .cm-editor .pg-word-del { background: ${v("del")}; border-radius: ${v("radius-small")}; }
 ${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `.cm-editor .pg-band-${n} { background: ${v(`band-${n}`)}; }`).join("\n")}
 .cm-editor .pg-band { border-radius: ${v("radius-small")}; }
-.cm-editor .pg-marks-gutter { color: ${v("gutter")}; }
-.cm-editor .pg-marks-cell { display: inline-flex; gap: 0.25em; padding-inline-end: 0.25em;
-  font-size: ${v("font-size-ui")}; }
+.cm-editor .pg-marks-gutter { color: ${v("gutter")}; width: 0; min-width: 0; overflow: visible; }
+.cm-editor .pg-marks-gutter .cm-gutterElement { position: relative; padding: 0; }
+.cm-editor .pg-marks-cell { position: absolute; inset-inline-start: 0; display: inline-flex;
+  pointer-events: none; font-size: 0.7em; line-height: inherit; }
+.cm-editor .pg-marks-label { opacity: 0.7; font-size: 0.85em; user-select: none; }
 .cm-editor .pg-marks-band { min-width: 1.2em; text-align: center; border-radius: ${v("radius-small")};
   color: ${v("fg")}; }
 .cm-editor .pg-removed { cursor: default; }
