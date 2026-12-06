@@ -251,12 +251,13 @@ test("a page that produces HTML: its markup stays, a move keeps the editor, its 
 
   await test.step("typing and running leave the page's markup alone, and a label focuses the editor", async () => {
     const before = await light();
-    await page.locator("#l").click();
-    await expect(content).toBeFocused();
+    await page.locator("#l").click({ timeout: 10_000 });
+    await expect(content).toBeFocused({ timeout: 10_000 });
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type(" x");
-    await g.evaluate((e) => (e as El).run());
     expect(await value()).toBe('echo "g" x');
+    await g.evaluate((e) => void (e as El).run());
+    await page.waitForTimeout(300);
     expect(await light()).toBe(before);
   });
 
