@@ -383,7 +383,9 @@ export const MODULES = {
   },
   markdown: {
     holds: "`marked`: a server's Markdown as HTML",
-    by: ["a Markdown answer to a hover, completion or `inspect`"],
+    by: [
+      'a Markdown answer to a hover, completion or `inspect`, unless `configure({ sandbox: { markup: "text" } })`',
+    ],
     loads: "use",
     needs: [],
     files: ["marked.esm"],
@@ -497,12 +499,13 @@ export const MODULES = {
     reach: "data",
   },
   loader: {
-    holds: "`defineFrom()`: the elements from a CDN, every file checked by hash (D88)",
+    holds:
+      "`defineFrom()`: the elements from a CDN, every file checked by hash (D88), its script elements typed by the `paidia-loader` Trusted Types policy (D122)",
     by: ["the page's script"],
     loads: "parse",
     needs: [],
     files: ["loader.js"],
-    budget: 1500,
+    budget: 1600,
     reach: "kernel",
   },
   embed: {
