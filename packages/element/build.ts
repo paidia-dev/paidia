@@ -19,6 +19,74 @@ import { build } from "vite";
 import { guardDynamicImports, inlineTinyChunks, writeChunkTable } from "./chunks.ts";
 import { noNodeEntry } from "./no-node-entry.ts";
 
+/**
+ * The parse path's files, as groups of modules (paths below `packages/`):
+ * - `playground`: the model and the view's base (the pane, the item frame, the linker, the
+ *   indicator), with the frame protocol and the HTML sink the engines' frames use;
+ * - `outputs`: the protocol's output schemas;
+ * - `snapshot`: the output snapshot, with the ANSI parser the pane draws with (not in `outputs`,
+ *   which a static page fetches);
+ * - `catalog`: the catalogue, with the manifest's validators (a static page reads both).
+ */
+const GROUP_PATHS = {
+  playground: [
+    "protocol/blobs.ts",
+    "protocol/chain.ts",
+    "protocol/jsonrpc.ts",
+    "protocol/roles.ts",
+    "kernel/admit.ts",
+    "kernel/channel.ts",
+    "core/encoding.ts",
+    "core/items.ts",
+    "kernel/probes.ts",
+    "kernel/router.ts",
+    "kernel/rpc.ts",
+    "kernel/engine.ts",
+    "kernel/sandbox.ts",
+    "sandbox/index.ts",
+    "kernel/switches.ts",
+    "kernel/registry.ts",
+    "kernel/connection.ts",
+    "kernel/negotiation.ts",
+    "core/changes.ts",
+    "core/cells.ts",
+    "core/model/internals.ts",
+    "core/model/since.ts",
+    "core/code-range.ts",
+    "core/queries/capabilities.ts",
+    "core/store.ts",
+    "core/model/model.ts",
+    "core/model/types.ts",
+    "core/facade.ts",
+    "view/playground.ts",
+    "element/playground.ts",
+    "view/pane.ts",
+    "view/item.ts",
+    "view/linker.ts",
+    "view/indicator.ts",
+    "core/ansi.ts",
+    "core/ranges.ts",
+    "frame/messages.ts",
+    "sandbox/frame/policy.ts",
+    "kernel/html.ts",
+  ],
+  outputs: ["protocol/schema.ts", "protocol/features.ts", "protocol/outputs.ts"],
+  snapshot: ["protocol/snapshot.ts", "protocol/ansi.ts"],
+  catalog: [
+    "protocol/directory.ts",
+    "kernel/frames.ts",
+    "kernel/hash.ts",
+    "kernel/grammar.ts",
+    "kernel/catalog.ts",
+    "protocol/manifest.ts",
+  ],
+};
+
+const CHUNK_GROUPS = Object.entries(GROUP_PATHS).map(([name, paths]) => ({
+  name,
+  test: (id: string) => paths.some((path) => id.endsWith(`/packages/${path}`)),
+}));
+
 export async function buildElement(out: string): Promise<void> {
   const minify = process.env["PG_NOMINIFY"] === undefined;
   await build({
@@ -47,12 +115,19 @@ export async function buildElement(out: string): Promise<void> {
         formats: ["es"],
       },
       rollupOptions: {
+        // Groups that keep to their own modules (below) need entries free to gain exports.
+        preserveEntrySignatures: "allow-extension",
         // The kernel's modules run nothing when imported (D111): a chunk that imports one name
         // through its one entry (`configure`, `catalog`) gets that module, not the engine.
         treeshake: {
           moduleSideEffects: (id: string) => !/\/packages\/(kernel|protocol)\//.test(id),
         },
         output: {
+          // What a page always fetches together is one file (docs/plan.md D126). Rolldown
+          // splits a module that a lazy view and the playground both reach into a file of its
+          // own; the groups name the modules each parse-time file keeps, so a lazy view imports
+          // them from the file already loaded.
+          codeSplitting: { includeDependenciesRecursively: false, groups: CHUNK_GROUPS },
           entryFileNames: "[name].js",
           // A switch's page side is `packages/sandbox/<switch>/page.ts` (D119): its chunk is
           // named `sandbox-<switch>`, not the file's own name, which every switch shares.

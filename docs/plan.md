@@ -7649,10 +7649,18 @@ question and each kind of item are views of `packages/view`.
   `RemoteNotice` and `rich-pane`; the elements' build has no Solid plugin. Still there until
   the Solid wrapper (D127): `<Playground>`, which draws its pane through `createPane`, and its
   toolbar, `Uses` and `createPlayground`.
-- **Measured** (brotli kB; main `7fff5bdf` in brackets): `playground` 53.5 (52.5), `output`
-  11.7 (73.3), `items` 24.1 (75.0), the views 0.2 to 2.8 each, `item-host` 0.5, `remote-notice`
-  0.4, `pane-toolbar` 0.5. Configurations: `basic` 188.6 (215.9), `full` 202.7 (230.1),
-  `readonly-none` 204.4 (231.7), `wrappers` 285.9 (315.1), `headless` 38.35 (38.35); `run`
-  86.4 and `parts` 88.1 now count all four languages (the carve-out is gone; with text only,
-  72.3). The frame protocol's validators moved to a chunk shared by the pane and `view-frame`,
-  so `upgrade` (module) is 11.1 against 10.8: its budget is 11.4.
+- **Chunking** (`CHUNK_GROUPS` in `build.ts`, rolldown `codeSplitting.groups`): a module that
+  several entries share becomes a file of its own, and each file costs a request at parse. So
+  four groups fix the files: `playground` (the model, the kernel, the pane, the item frame, the
+  linker, the indicator, ANSI and the HTML sink the kernel imports; the same file set as before
+  W9b), `outputs` (the item validators), `snapshot` and `catalog`. Groups use
+  `includeDependenciesRecursively: false` and `preserveEntrySignatures: "allow-extension"`.
+  What a view needs but the base does not (item hosts, views, notice, toolbar) stays out of
+  every static graph. Because the pane lives in `playground`, `output` and `items` need it.
+- **Measured** (brotli kB; main `7fff5bdf` in brackets): `playground` 52.2 (52.5), `upgrade` 10.8
+  (10.8), `output` 1.2 (73.3, with its own pane), `items` 1.6 (75.0), the views 0.3 to 2.9 each,
+  `item-host` 0.6, `remote-notice` 0.4, `pane-toolbar` 0.5. Configurations: `basic` 187.2
+  (215.9), `full` 201.3 (230.1), `readonly-none` 203.0 (231.7), `wrappers` 281.3 (315.1),
+  `headless` 38.35 (38.35); `run` 85.1 and `parts` 86.7 now count all four languages (the
+  carve-out is gone); `run` with text only is 66.1 (66.4 on main). The parse phase fetches
+  main's number of files in every configuration (`items-*` stands where `linker-*` stood).

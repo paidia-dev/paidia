@@ -400,6 +400,7 @@ for (const name of ["run", "parts", "basic", "full"] as const)
       // `run` and `basic` never start the `lsp` role: no file only its worker lists (D113, D114).
       if (name !== "full")
         for (const file of lspOnlyFiles(language)) expect(requested).not.toContain(file);
+      console.log(`configuration ${name}, ${language}: ${script} B`);
       found[language] = phases;
       scripts.push(script);
     }

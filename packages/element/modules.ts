@@ -73,7 +73,7 @@ export const MODULES = {
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 11400,
+    budget: 11000,
     reach: "page",
   },
   controls: {
@@ -96,7 +96,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["playground"],
-    budget: 54700,
+    budget: 53300,
     reach: "kernel",
   },
   control: {
@@ -112,9 +112,9 @@ export const MODULES = {
     holds: "`<paidia-output>`'s view: the pane on its own, its toolbar with `controls`",
     by: ["`<paidia-output>`"],
     loads: "near",
-    needs: ["define", "controls"],
+    needs: ["define", "controls", "playground"],
     files: ["output"],
-    budget: 12000,
+    budget: 1200,
     reach: "page",
   },
   "item-host": {
@@ -151,7 +151,7 @@ export const MODULES = {
     loads: "item",
     needs: ["playground"],
     files: ["view-tree"],
-    budget: 700,
+    budget: 800,
     reach: "page",
   },
   "view-diagnostics": {
@@ -222,9 +222,9 @@ export const MODULES = {
     holds: "`<paidia-items>`'s view: checked items, drawn as a pane draws them",
     by: ["`<paidia-items>`"],
     loads: "near",
-    needs: ["define"],
+    needs: ["define", "playground"],
     files: ["items"],
-    budget: 24600,
+    budget: 1600,
     reach: "page",
   },
   highlighter: {
@@ -239,7 +239,7 @@ export const MODULES = {
     loads: "mount",
     needs: ["playground"],
     files: ["highlight"],
-    budget: 17600,
+    budget: 17700,
     reach: "page",
   },
   "highlight-translate": {
@@ -261,7 +261,7 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground", "highlighter"],
     files: ["editor"],
-    budget: 104300,
+    budget: 104200,
     reach: "page",
   },
   "editor-lsp": {
@@ -319,7 +319,7 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["examples"],
-    budget: 400,
+    budget: 300,
     reach: "page",
   },
   "storage-codec": {
@@ -440,7 +440,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["items.js"],
-    budget: 7700,
+    budget: 7800,
     reach: "page",
   },
   "highlight-sheet": {
@@ -449,7 +449,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["playground.css"],
-    budget: 5700,
+    budget: 5800,
     reach: "data",
   },
   loader: {
@@ -514,29 +514,29 @@ export const CONFIGURATIONS = {
   },
   run: {
     page: '`editor="none"`, code coloured by the build',
-    budget: 88100,
+    budget: 86800,
     asserts:
       "no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no item view, notice or toolbar chunk (D118, D126); a package with a worker per role fetches only the `outputs` worker's files (D113)",
   },
   parts: {
     page: '`run` and a `<paidia-control name="run">` beside the playground',
-    budget: 89900,
+    budget: 88500,
     asserts: "the control's chunk is the one file more than `run` fetches (D118)",
   },
   "readonly-none": {
     page: '`editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung',
-    budget: 208500,
+    budget: 207100,
     asserts: "no editor chunk before Edit; Edit loads it once; the code's box does not move (D106)",
   },
   basic: {
     page: '`editor="basic"`, a language with a server',
-    budget: 192400,
+    budget: 190900,
     asserts:
       "no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114)",
   },
   full: {
     page: "the default, a language with a server",
-    budget: 206800,
+    budget: 205300,
     asserts: "",
   },
   headless: {
@@ -551,7 +551,7 @@ export const CONFIGURATIONS = {
   },
   wrappers: {
     page: "React, Preact, Vue, Svelte and Angular, rendered on a server and hydrated, on `full`",
-    budget: 292500,
+    budget: 287000,
     asserts: "",
   },
 } as const satisfies Record<string, Configuration>;
