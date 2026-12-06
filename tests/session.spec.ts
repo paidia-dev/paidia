@@ -103,8 +103,8 @@ async function requestsPage(page: Page, attributes = ""): Promise<void> {
         '<html lang="en"><head><meta charset="utf-8"><title>requests</title>',
         '<link rel="stylesheet" href="/element/static.css">',
         '<script type="module" src="/element/define.js"></script></head><body><main>',
-        `<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" toolbar="format rename code-actions" ${attributes}><pre><code>let foo = 1   \nfn {\n  foo\n}\nTODO later</code></pre></paidia-playground>`,
-        '<paidia-playground id="e" language="echo" base="/" scope="e" start="focus" toolbar="run format rename code-actions"><pre><code>echo "x"</code></pre></paidia-playground>',
+        `<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" toolbar="diff copy download format rename code-actions" ${attributes}><pre><code>let foo = 1   \nfn {\n  foo\n}\nTODO later</code></pre></paidia-playground>`,
+        '<paidia-playground id="e" language="echo" base="/" scope="e" start="focus" toolbar="run diff copy download format rename code-actions"><pre><code>echo "x"</code></pre></paidia-playground>',
         "</main></body></html>",
       ].join("\n"),
     }),
@@ -180,7 +180,7 @@ test("the server's format, highlights, folding, references, rename and code acti
     await expect(r.locator(`button.pg-${name}`)).toBeDisabled();
 });
 
-test("a control the server cannot answer is not there, and the toolbar keeps its line (D94)", async ({
+test("a control the server cannot answer is not there, and the toolbar keeps its line with every control declared (D94, D106)", async ({
   page,
 }) => {
   // The toolbar's height at every frame from the first one that has it.

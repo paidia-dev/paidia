@@ -139,3 +139,104 @@ test("under the policy, toNodes gives nodes that parse again to the same tree", 
   );
   expect(await reported(page), "violations").toEqual([]);
 });
+
+/** A page of the test server, written here: the playgrounds its test needs, with the default's own scripts. */
+function pageOf(title: string, body: string[]): string {
+  return [
+    "<!doctype html>",
+    `<html lang="en"><head><meta charset="utf-8"><title>${title}</title>`,
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/define.js"></script></head>',
+    `<body><main>${body.join("\n")}</main></body></html>`,
+  ].join("\n");
+}
+
+test("a page that enforces Trusted Types runs marks, compare, the input fields, copy, download, rename and code actions with no violation", {
+  tag: "@cross-browser",
+}, async ({ page, context, browserName }) => {
+  const found = await watch(page);
+  if (browserName === "chromium")
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const pages: Record<string, string> = {
+    "/tt-marks.html": pageOf("marks", [
+      '<paidia-playground id="mk" language="links" base="/" bands toolbar="run diff" markers="{1} ins={3} &quot;beta&quot;"><pre><code>alpha\nbeta\ngamma</code></pre></paidia-playground>',
+      '<paidia-output id="cmp" for="mk" output="run" compare="pinned"></paidia-output>',
+      '<paidia-playground id="df" language="links" base="/" diff><pre><code> alpha\n-beta\n+BETAX\n gamma</code></pre></paidia-playground>',
+    ]),
+    "/tt-input.html": pageOf("input", [
+      '<paidia-playground id="p" language="echo" base="/" title="My demo" argv="--page" inputs toolbar="run copy download"><pre><code>hello</code></pre></paidia-playground>',
+    ]),
+    "/tt-requests.html": pageOf("requests", [
+      '<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" toolbar="format rename code-actions"><pre><code>let foo = 1   \nfn {\n  foo\n}\nTODO later</code></pre></paidia-playground>',
+    ]),
+  };
+  for (const [path, body] of Object.entries(pages))
+    await page.route(`${server.url}${path}`, (route) =>
+      route.fulfill({ contentType: "text/html", body }),
+    );
+
+  await page.goto(`${server.url}/tt-marks.html`);
+  test.skip(
+    !(await page.evaluate(() => "trustedTypes" in window)),
+    "this browser has no Trusted Types",
+  );
+  const mk = page.locator("#mk");
+  const df = page.locator("#df");
+  await test.step("marks, a diff fence, bands and the compare pane", async () => {
+    await expect(mk.locator(".cm-line.pg-line-ins")).toContainText("gamma");
+    await expect(df.locator(".pg-removed")).toContainText("beta");
+    await mk.locator(".pg-run").click();
+    await expect(mk.locator(".pg-item-code .pg-map[data-pg-band]").first()).toContainText("ALPHA");
+    await mk.getByRole("button", { name: /pin/i }).click();
+    await mk.locator(".cm-content").click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("x");
+    await mk.locator(".pg-run").click();
+    await expect(page.locator("#cmp").locator(".pg-diff-ins").first()).toContainText("GAMMAX");
+  });
+
+  await test.step("the input fields, Copy and Download", async () => {
+    await page.goto(`${server.url}/tt-input.html`);
+    const own = page.locator("#p");
+    const fields = own.locator(".pg-input");
+    await fields.getByLabel("Input").fill("|IN");
+    await own.locator(".pg-run").click();
+    await expect(own.locator(".pg-output")).toContainText("hello|IN");
+    if (browserName === "chromium") {
+      await own.getByRole("button", { name: "Copy", exact: true }).click();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("hello");
+    }
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      own.getByRole("button", { name: "Download", exact: true }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("My-demo.zip");
+  });
+
+  await test.step("rename and code actions", async () => {
+    await page.goto(`${server.url}/tt-requests.html`);
+    const r = page.locator("#r");
+    await expect(r.locator(".cm-editor")).toBeVisible();
+    await r.locator(".cm-content").click();
+    for (const name of ["format", "rename", "code-actions"])
+      await expect(r.locator(`button.pg-${name}`)).toBeEnabled({ timeout: 15000 });
+    await page.keyboard.press("ControlOrMeta+Home");
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("F2");
+    const input = r.locator(".pg-rename-input");
+    await input.fill("bar");
+    await input.press("Enter");
+    await expect
+      .poll(() => page.evaluate(() => (document.getElementById("r") as { value?: string }).value))
+      .toContain("let bar = 1");
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Control+.");
+    await expect(r.locator(".pg-list li")).toHaveText(["Replace TODO with DONE"]);
+    await page.keyboard.press("Enter");
+    await r.locator("button.pg-format").click();
+  });
+
+  expect(await reported(page), "violations").toEqual([]);
+  expect(found, found.join("\n")).toEqual([]);
+});
