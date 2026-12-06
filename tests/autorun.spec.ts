@@ -83,6 +83,8 @@ test("a marked block runs once when near, the next after it, and the others show
     document.addEventListener("DOMContentLoaded", () => {
       (document.getElementById("late") as HTMLElement & { value: string }).value =
         'echo "from the script"';
+      // A framework re-rendering the children after `define.js` ran, before the chunk loads.
+      (document.getElementById("edited") as HTMLElement).textContent = 'echo "mirrored"';
     });
   });
   await page.goto(`${FULL}/autorun.html`);
@@ -114,6 +116,10 @@ test("a marked block runs once when near, the next after it, and the others show
   expect(await started(page, "far")).toBe(false);
   await page.locator("#far").scrollIntoViewIfNeeded();
   await expect(page.locator("#far .pg-output")).toContainText('echo "far"');
+  await page.locator("#edited").scrollIntoViewIfNeeded();
+  await expect(page.locator("#edited .pg-run")).toBeVisible();
+  await page.waitForTimeout(1000);
+  row("the page's text changed before the element loaded", await outcome(page, "edited", true));
   expect((await runs(page)).filter((entry) => entry.endsWith(":on")).sort()).toEqual(
     ["far:on", "first:on", "last:on", "second:on"].sort(),
   );

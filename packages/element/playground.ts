@@ -29,6 +29,7 @@ import { announce, modelOf } from "./bind.ts";
 import { adoptElementStyles, fire, messagesOf, setStates, words } from "./common.ts";
 import {
   codeOf,
+  parsedOf,
   colouredOf,
   exampleTemplates,
   idleSnapshot,
@@ -236,7 +237,8 @@ class PaidiaPlaygroundImpl implements Implementation {
     return {
       autorun: {
         near: host.hasAttribute("attach") ? (preOf(host) ?? host) : host,
-        hash: documentHash(codeOf(host)),
+        // The text when the element was first seen, not what the children are now (D123).
+        hash: documentHash(parsedOf(host) ?? codeOf(host)),
       },
     };
   }

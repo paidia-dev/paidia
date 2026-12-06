@@ -4,7 +4,14 @@
  * D69), and the elements its implementation needs (D110). `shell.ts` makes the
  * classes from these; `api.ts` documents them.
  */
-import { codeOf, exampleTemplates, idleSnapshot, initialState, templateText } from "./early.ts";
+import {
+  codeOf,
+  exampleTemplates,
+  idleSnapshot,
+  initialState,
+  noteParsed,
+  templateText,
+} from "./early.ts";
 import type { ShellSpec } from "./shell.ts";
 
 const none = () => undefined;
@@ -119,6 +126,7 @@ export const paidiaPlayground: ShellSpec = {
     progressOf: () => ({}),
   },
   form: { value: codeOf },
+  seen: noteParsed,
   load: () => import("./playground.ts").then((m) => m.create),
   // A cell's document holds the cells it builds on (D92).
   needs: named("depends-on"),

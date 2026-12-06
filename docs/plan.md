@@ -7620,7 +7620,9 @@ D109 row 4, built as the `autorun` switch (`packages/sandbox/autorun/`) and a fe
 - **The mark.** `autorun` on `<paidia-playground>` (boolean, reflected), the fence flag, `data-pg-autorun`
   (allowed by `upgrade()`, so a site with untrusted Markdown sets `sandbox.autorun: "off"`), and
   `configure({ defaults: { autorun: true } })` (first model of an element only). The element takes
-  the hash of its own text when its chunk loads; the feature runs only the model whose
+  the hash of its own text as the shell first saw it (`noteParsed`, kept as a string in a `WeakMap`
+  for every playground element, no hashing in `define.js`; at the end of parsing while the parser still reads), not when its chunk loads, so that a
+  framework re-rendering the children in between cannot change what runs; the feature runs only the model whose
   document still hashes to it.
 - **The switch.** `sandbox.autorun` is `"marked"` (default) or `"off"`; `false` is a `TypeError`.
   `"off"` has the build flag `--autorun off`, the `mkPlaygrounds { sandbox.autorun }` option, the

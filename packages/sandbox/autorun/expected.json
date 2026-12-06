@@ -6,6 +6,7 @@
     "a marked block far from the viewport": "waits",
     "an unmarked block": "refused",
     "a later write of value": "refused",
+    "the page's text changed before the element loaded": "refused",
     "a share link": "refused",
     "a stored entry": "refused",
     "Save-Data": "refused",

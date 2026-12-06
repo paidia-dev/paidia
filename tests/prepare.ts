@@ -723,6 +723,8 @@ const autorunPage = (script: string) =>
     marked("last", ' editor="none" autorun', 'echo "last"'),
     '<div class="spacer"></div>',
     marked("far", ' editor="none" autorun', 'echo "far"'),
+    // Changed by a script before its chunk loads, which is near the viewport: not the markup's text.
+    marked("edited", ' editor="none" autorun', 'echo "markup"'),
     "</main></body>",
     "</html>",
     "",

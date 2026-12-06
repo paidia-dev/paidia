@@ -20,6 +20,25 @@ export interface ExampleItem {
 const templateContent = (template: HTMLTemplateElement) =>
   template.content.textContent || template.textContent || "";
 
+/** The code each element had when it was first seen, by element (D123). */
+const parsed = new WeakMap<Element, string>();
+
+/**
+ * Keeps the element's code as the page's markup gave it: what `autorun` runs, whatever a framework
+ * does to the children before the chunk loads. While the parser is still reading, at the end of
+ * the document; no hash here, so that `define.js` stays small.
+ */
+export function noteParsed(host: Element): void {
+  if (parsed.has(host)) return;
+  const note = () => parsed.has(host) || parsed.set(host, codeOf(host));
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", note, { once: true });
+  else note();
+}
+
+/** The code `noteParsed` kept; undefined if it was not asked for yet. */
+export const parsedOf = (host: Element): string | undefined => parsed.get(host);
+
 /** The text of the first `<template data-role>` child, dedented; undefined if there is none or it is empty. */
 export function templateText(host: Element, role: string): string | undefined {
   const template = host.querySelector(`:scope > template[data-${role}]`);

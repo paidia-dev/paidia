@@ -71,6 +71,8 @@ export interface ShellSpec {
    * implementation is there; `form` and `labels` are the element's own.
    */
   form?: { value: (host: HTMLElement) => string };
+  /** Called once, when the element first connects: what the page's markup said is kept (D123). */
+  seen?: (host: HTMLElement) => void;
   /** Loads the chunk. */
   load: () => Promise<Factory>;
   /** Elements whose implementation this one's needs, loaded with it whatever their `load`. */
@@ -233,6 +235,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     }
 
     connectedCallback(): void {
+      if (!this.#impl) spec.seen?.(this);
       this.#formValue();
       if (this.#impl) this.#impl.connected();
       else if (!this.#loading) this.#wait();
