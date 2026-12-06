@@ -123,7 +123,7 @@ Pandoc's `sourceCode x`, on the `<code>`, the `<pre>` or its wrappers: the outpu
 Sphinx, Jekyll, Zola, mdBook and Pandoc). With `observe: true` (the script tag does) it also
 wraps blocks a later swap brings. A block gives the element only its
 text, its class and the `data-pg-*` attributes `id`, `depends-on`, `markers` (line and plain-text
-marks), `argv`, `title`, `label`, `tabs`, `editor`, `readonly` and `autorun`; never a `src`, `remote`, `base`, `scope`, `storage`,
+marks), `bands`, `diff`, `argv`, `title`, `label`, `tabs`, `editor`, `readonly` and `autorun`; never a `src`, `remote`, `base`, `scope`, `storage`,
 `share` or `load` (text that Markdown authors write must not choose what the page fetches or runs).
 The wrap itself adds the toolbar's height once, when it runs.
 
@@ -392,6 +392,13 @@ role: "tests" }]}>`. `lib.checkExercises` checks a site's own exercises in its b
 Outputs can live anywhere on the page, each styled on its own: `tabs="none"` (or a list of
 ids) on `<paidia-playground>` limits its tabs, and `<paidia-output for="p1"
 output="run" controls>` shows one output where it is placed (docs/plan.md D40).
+
+Marks (docs/fences.md): `markers="{2} ins={3} &quot;word&quot;"` marks lines and words in the editor and
+the static view alike, and they follow the text as it is edited; a `diff` fence runs its after
+text; `bands` colours the source ranges an output links to, the same number in the gutter and in
+the output. `<paidia-output compare="pinned">` shows what changed against the pinned result
+(`pin()`, or the Pin control), `compare="<output id>"` against another output; `layout="split"`
+sets the sides apart. Pages that use none of these load none of this code (docs/plan.md D90).
 
 A host that keeps code and outputs in a shared document listens for `playground-change`,
 `playground-items` and `playground-state`, and calls `applyChanges()`, `seed()` and `run()`

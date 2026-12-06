@@ -13,7 +13,7 @@
  * - the code, the language the block's markup names (`blockLanguage`), and these
  *   `data-pg-*` attributes: `id`, `depends-on`, `markers` (line and plain-text
  *   marks only), `argv`, `title`, `label`, `tabs`, `editor` (`none`, `plain`, `basic`, `full`),
- *   `readonly` and `autorun` (flags);
+ *   `readonly`, `autorun`, `diff` and `bands` (flags);
  * - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`,
  *   `storage-key`, `share`, `load`, or any other attribute: the element's
  *   attributes are made here, from this list, and nothing is copied across;
@@ -80,6 +80,8 @@ const ALLOWED = [
   "editor",
   "readonly",
   "autorun",
+  "diff",
+  "bands",
 ] as const;
 
 const NAME = /^[A-Za-z][\w-]{0,63}$/;
@@ -180,6 +182,8 @@ function clean(name: (typeof ALLOWED)[number], raw: string): string | undefined 
         : undefined;
     case "readonly":
     case "autorun":
+    case "diff":
+    case "bands":
       return value === "false" ? undefined : "";
     default:
       return value.replace(/\p{Cc}/gu, " ").trim() || undefined;

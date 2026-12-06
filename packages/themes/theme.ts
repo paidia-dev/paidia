@@ -13,7 +13,8 @@
  * Pure: Node's generator, the tests and the builder page share it.
  */
 import { hex, luminance, over, type Rgb, ratio, toHex } from "../core/contrast.ts";
-import { ALL, type Token } from "../core/tokens.ts";
+import { ALL } from "../core/tokens-all.ts";
+import type { Token } from "../core/tokens.ts";
 import { PRESETS, type Preset, type Scheme } from "./presets.ts";
 import { refusal } from "./values.ts";
 

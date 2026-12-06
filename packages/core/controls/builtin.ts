@@ -153,6 +153,21 @@ export const keymap: Control = {
   },
 };
 
+/** The toggle that pins an output's result, to compare later ones with it (D90). Without an output, the first one. */
+export const diff: Control = {
+  name: "diff",
+  messages: ["pin"],
+  state(s, t) {
+    const output = s.output ?? s.language?.outputs[0]?.id;
+    if (output === undefined) return hiddenState;
+    return { label: t("pin"), pressed: s.pinned?.includes(output) === true };
+  },
+  async press(pg, _event, s) {
+    const output = s.output ?? s.language?.outputs[0]?.id;
+    if (output !== undefined) await pg.pin(output, s.pinned?.includes(output) !== true);
+  },
+};
+
 export const examples: Control = {
   name: "examples",
   messages: ["examples"],
@@ -177,6 +192,7 @@ export const BUILT_IN: readonly Control[] = [
   activate,
   refresh,
   keymap,
+  diff,
   examples,
   edit,
 ];

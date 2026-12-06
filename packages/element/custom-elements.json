@@ -77,7 +77,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named)."
+              "description": "The toolbar's items, from `run stop reset activate edit examples keymap diff`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named)."
             },
             {
               "name": "readonly",
@@ -169,6 +169,27 @@
                 "text": "boolean"
               },
               "description": "Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: \"off\" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123)."
+            },
+            {
+              "name": "markers",
+              "type": {
+                "text": "string"
+              },
+              "description": "Lines and words of the code to mark, in the notation of a fence (docs/fences.md): `{3,5-7} ins={3} del={2} {\"A\":6-10} \"word\" /re/`. `ins` and `del` mark inserted and deleted code, a label names a range, `\"word\"` and `/re/` mark every match. Lines count the code from 1. The editor and the static view draw the same classes (`--pg-mark`, `--pg-ins`, `--pg-del`; `<mark>`, `<ins>`, `<del>` in the static view) and a label, a sign and a hidden word say what colour does; marks follow the reader's edits and leave with their text (the `plain` editor draws none). A `/re/` here is the page's own: `upgrade()` and Markdown never pass one. As a property, an array of `{ lines: [from, to], type?, label? }` and `{ text, type? }` markers."
+            },
+            {
+              "name": "bands",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Colours each distinct source range that a part of an output maps to (an item's `source`, a code item's `mappings`, a tree or graph node's `range`) with `--pg-band-1` to `-8`, in the editor and in the output parts alike, with its number in the editor's gutter and by the part. Kept while the reader edits elsewhere."
+            },
+            {
+              "name": "diff",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "The code has `+` and `-` lines (a space starts a kept one): the text that runs is the \"after\", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. Read when the element makes its model."
             },
             {
               "name": "attach",
@@ -512,6 +533,30 @@
                 "text": "boolean"
               },
               "description": "As the `autorun` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "markers",
+              "type": {
+                "text": "string | Marker[]"
+              },
+              "description": "As the `markers` attribute, or markers as data; setting it replaces the attribute's."
+            },
+            {
+              "kind": "field",
+              "name": "bands",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "As the `bands` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "diff",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "As the `diff` attribute."
             },
             {
               "kind": "field",
@@ -1089,6 +1134,10 @@
               "description": "An SVG image."
             },
             {
+              "name": "item-compare",
+              "description": "The line diff of a pane that compares two outputs (`compare`)."
+            },
+            {
               "name": "item-custom",
               "description": "An item the language's renderer draws."
             },
@@ -1149,6 +1198,14 @@
             {
               "name": "activate-label",
               "description": "Replaces Activate's label."
+            },
+            {
+              "name": "diff-icon",
+              "description": "An icon before Pin's label."
+            },
+            {
+              "name": "diff-label",
+              "description": "Replaces Pin's label."
             }
           ],
           "cssProperties": [
@@ -1281,6 +1338,61 @@
               "name": "--pg-marked",
               "description": "Code marked by `mark()`.",
               "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 22%, transparent)"
+            },
+            {
+              "name": "--pg-mark",
+              "description": "Lines and words the page marks in the code (`markers`).",
+              "default": "color-mix(in oklab, currentColor 14%, transparent)"
+            },
+            {
+              "name": "--pg-ins",
+              "description": "Inserted lines and words (`ins`, a `diff` fence).",
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 14%, transparent)"
+            },
+            {
+              "name": "--pg-del",
+              "description": "Deleted lines and words (`del`, a `diff` fence).",
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 14%, transparent)"
+            },
+            {
+              "name": "--pg-band-1",
+              "description": "Band 1: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-2",
+              "description": "Band 2: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-3",
+              "description": "Band 3: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-4",
+              "description": "Band 4: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-5",
+              "description": "Band 5: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-6",
+              "description": "Band 6: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-7",
+              "description": "Band 7: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-8",
+              "description": "Band 8: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)"
             },
             {
               "name": "--pg-space-1",
@@ -1636,7 +1748,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`."
+              "description": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`) or one the site defined with `defineControl`."
             },
             {
               "name": "output",
@@ -1815,6 +1927,14 @@
               "description": "Refresh's label."
             },
             {
+              "name": "diff",
+              "description": "The Pin button: holds an output's result to compare later ones with."
+            },
+            {
+              "name": "diff-label",
+              "description": "Pin's label."
+            },
+            {
               "name": "examples",
               "description": "The examples menu."
             },
@@ -1963,6 +2083,61 @@
               "name": "--pg-marked",
               "description": "Code marked by `mark()`.",
               "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 22%, transparent)"
+            },
+            {
+              "name": "--pg-mark",
+              "description": "Lines and words the page marks in the code (`markers`).",
+              "default": "color-mix(in oklab, currentColor 14%, transparent)"
+            },
+            {
+              "name": "--pg-ins",
+              "description": "Inserted lines and words (`ins`, a `diff` fence).",
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 14%, transparent)"
+            },
+            {
+              "name": "--pg-del",
+              "description": "Deleted lines and words (`del`, a `diff` fence).",
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 14%, transparent)"
+            },
+            {
+              "name": "--pg-band-1",
+              "description": "Band 1: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-2",
+              "description": "Band 2: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-3",
+              "description": "Band 3: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-4",
+              "description": "Band 4: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-5",
+              "description": "Band 5: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-6",
+              "description": "Band 6: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-7",
+              "description": "Band 7: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-8",
+              "description": "Band 8: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)"
             },
             {
               "name": "--pg-space-1",
@@ -2321,6 +2496,20 @@
               "description": "The output to show; the first by default."
             },
             {
+              "name": "compare",
+              "type": {
+                "text": "string"
+              },
+              "description": "Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90)."
+            },
+            {
+              "name": "layout",
+              "type": {
+                "text": "string"
+              },
+              "description": "How `compare` draws the diff: `unified` (default) or `split`, side by side."
+            },
+            {
               "name": "controls",
               "type": {
                 "text": "boolean"
@@ -2385,6 +2574,22 @@
             {
               "kind": "field",
               "name": "output",
+              "type": {
+                "text": "string"
+              },
+              "description": "As the attribute."
+            },
+            {
+              "kind": "field",
+              "name": "compare",
+              "type": {
+                "text": "string"
+              },
+              "description": "As the attribute."
+            },
+            {
+              "kind": "field",
+              "name": "layout",
               "type": {
                 "text": "string"
               },
@@ -2575,6 +2780,10 @@
               "description": "An SVG image."
             },
             {
+              "name": "item-compare",
+              "description": "The line diff of a pane that compares two outputs (`compare`)."
+            },
+            {
               "name": "item-custom",
               "description": "An item the language's renderer draws."
             },
@@ -2747,6 +2956,61 @@
               "name": "--pg-marked",
               "description": "Code marked by `mark()`.",
               "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 22%, transparent)"
+            },
+            {
+              "name": "--pg-mark",
+              "description": "Lines and words the page marks in the code (`markers`).",
+              "default": "color-mix(in oklab, currentColor 14%, transparent)"
+            },
+            {
+              "name": "--pg-ins",
+              "description": "Inserted lines and words (`ins`, a `diff` fence).",
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 14%, transparent)"
+            },
+            {
+              "name": "--pg-del",
+              "description": "Deleted lines and words (`del`, a `diff` fence).",
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 14%, transparent)"
+            },
+            {
+              "name": "--pg-band-1",
+              "description": "Band 1: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-2",
+              "description": "Band 2: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-3",
+              "description": "Band 3: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-4",
+              "description": "Band 4: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-5",
+              "description": "Band 5: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-6",
+              "description": "Band 6: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-7",
+              "description": "Band 7: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-8",
+              "description": "Band 8: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)"
             },
             {
               "name": "--pg-space-1",
@@ -3329,6 +3593,10 @@
               "description": "An SVG image."
             },
             {
+              "name": "item-compare",
+              "description": "The line diff of a pane that compares two outputs (`compare`)."
+            },
+            {
               "name": "item-custom",
               "description": "An item the language's renderer draws."
             },
@@ -3476,6 +3744,61 @@
               "name": "--pg-marked",
               "description": "Code marked by `mark()`.",
               "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 22%, transparent)"
+            },
+            {
+              "name": "--pg-mark",
+              "description": "Lines and words the page marks in the code (`markers`).",
+              "default": "color-mix(in oklab, currentColor 14%, transparent)"
+            },
+            {
+              "name": "--pg-ins",
+              "description": "Inserted lines and words (`ins`, a `diff` fence).",
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 14%, transparent)"
+            },
+            {
+              "name": "--pg-del",
+              "description": "Deleted lines and words (`del`, a `diff` fence).",
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 14%, transparent)"
+            },
+            {
+              "name": "--pg-band-1",
+              "description": "Band 1: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-2",
+              "description": "Band 2: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-3",
+              "description": "Band 3: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-4",
+              "description": "Band 4: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-5",
+              "description": "Band 5: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-6",
+              "description": "Band 6: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-7",
+              "description": "Band 7: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-band-8",
+              "description": "Band 8: a source range that parts of an output map to (`bands`).",
+              "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)"
             },
             {
               "name": "--pg-space-1",

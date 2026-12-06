@@ -35,7 +35,7 @@ export interface PaidiaPlaygroundAttributes {
   "tabs"?: string;
   /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
   "live"?: string;
-  /** The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). */
+  /** The toolbar's items, from `run stop reset activate edit examples keymap diff`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). */
   "toolbar"?: string;
   /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   "readonly"?: boolean;
@@ -63,6 +63,12 @@ export interface PaidiaPlaygroundAttributes {
   "precompute"?: boolean;
   /** Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). */
   "autorun"?: boolean;
+  /** Lines and words of the code to mark, in the notation of a fence (docs/fences.md): `{3,5-7} ins={3} del={2} {"A":6-10} "word" /re/`. `ins` and `del` mark inserted and deleted code, a label names a range, `"word"` and `/re/` mark every match. Lines count the code from 1. The editor and the static view draw the same classes (`--pg-mark`, `--pg-ins`, `--pg-del`; `<mark>`, `<ins>`, `<del>` in the static view) and a label, a sign and a hidden word say what colour does; marks follow the reader's edits and leave with their text (the `plain` editor draws none). A `/re/` here is the page's own: `upgrade()` and Markdown never pass one. As a property, an array of `{ lines: [from, to], type?, label? }` and `{ text, type? }` markers. */
+  "markers"?: string;
+  /** Colours each distinct source range that a part of an output maps to (an item's `source`, a code item's `mappings`, a tree or graph node's `range`) with `--pg-band-1` to `-8`, in the editor and in the output parts alike, with its number in the editor's gutter and by the part. Kept while the reader edits elsewhere. */
+  "bands"?: boolean;
+  /** The code has `+` and `-` lines (a space starts a kept one): the text that runs is the "after", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. Read when the element makes its model. */
+  "diff"?: boolean;
   /** The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. */
   "attach"?: boolean;
   /** Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). */
@@ -85,7 +91,7 @@ export interface PaidiaPlaygroundEventMap {
 }
 
 /** The properties of `<paidia-playground>` a page may set. */
-export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "unstyled" | "autorun" | "attach" | "load">>;
+export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "attach" | "load">>;
 
 /** An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests` and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
 export interface PaidiaPlaygroundElement extends HTMLElement {
@@ -169,6 +175,12 @@ export interface PaidiaPlaygroundElement extends HTMLElement {
   unstyled: boolean;
   /** As the `autorun` attribute. */
   autorun: boolean;
+  /** As the `markers` attribute, or markers as data; setting it replaces the attribute's. */
+  markers: string | unknown[];
+  /** As the `bands` attribute. */
+  bands: boolean;
+  /** As the `diff` attribute. */
+  diff: boolean;
   /** As the `attach` attribute. */
   attach: boolean;
   /** As the `load` attribute. */
@@ -247,7 +259,7 @@ export interface PaidiaPlaygroundElement extends HTMLElement {
 export interface PaidiaControlAttributes {
   /** The id of the `paidia-playground` to control. */
   "for"?: string;
-  /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`. */
+  /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`) or one the site defined with `defineControl`. */
   "name"?: string;
   /** The output a control such as Run or Refresh is for; every output by default. */
   "output"?: string;
@@ -309,6 +321,10 @@ export interface PaidiaOutputAttributes {
   "for"?: string;
   /** The output to show; the first by default. */
   "output"?: string;
+  /** Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). */
+  "compare"?: string;
+  /** How `compare` draws the diff: `unified` (default) or `split`, side by side. */
+  "layout"?: string;
   /** A run button and the status. */
   "controls"?: boolean;
   /** `full` or `none`. */
@@ -327,7 +343,7 @@ export interface PaidiaOutputEventMap {
 }
 
 /** The properties of `<paidia-output>` a page may set. */
-export type PaidiaOutputProperties = Partial<Pick<PaidiaOutputElement, "playground" | "messages" | "htmlFor" | "output" | "controls" | "chrome" | "unstyled" | "load">>;
+export type PaidiaOutputProperties = Partial<Pick<PaidiaOutputElement, "playground" | "messages" | "htmlFor" | "output" | "compare" | "layout" | "controls" | "chrome" | "unstyled" | "load">>;
 
 /** Shows one output of a `paidia-playground`, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property. */
 export interface PaidiaOutputElement extends HTMLElement {
@@ -341,6 +357,10 @@ export interface PaidiaOutputElement extends HTMLElement {
   htmlFor: string;
   /** As the attribute. */
   output: string;
+  /** As the attribute. */
+  compare: string;
+  /** As the attribute. */
+  layout: string;
   /** As the attribute. */
   controls: boolean;
   /** As the attribute. */

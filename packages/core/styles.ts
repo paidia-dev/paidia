@@ -25,6 +25,8 @@ export interface RootSheets {
 
 interface State {
   added: CSSStyleSheet[];
+  /** Parts of the default look that load when first used (marks, bands, compare; D90). */
+  lazy: CSSStyleSheet[];
   defaults: boolean;
   roots: Set<WeakRef<ShadowRoot>>;
   plans: WeakMap<ShadowRoot, RootSheets>;
@@ -38,6 +40,7 @@ function state(): State {
   const g = globalThis as unknown as Record<symbol, State | undefined>;
   g[KEY] ??= {
     added: [],
+    lazy: [],
     defaults: true,
     roots: new Set(),
     plans: new WeakMap(),
@@ -60,7 +63,7 @@ function apply(root: ShadowRoot): void {
   const before = new Set(s.applied.get(root));
   const ours = [
     plan.required,
-    ...(s.defaults && !plan.unstyled?.() ? [plan.defaults] : []),
+    ...(s.defaults && !plan.unstyled?.() ? [plan.defaults, ...s.lazy] : []),
     ...s.added,
   ];
   // Sheets that are not ours (CodeMirror's) stay where they are, ahead of ours.
@@ -104,6 +107,19 @@ export function addStyleSheet(sheet: CSSStyleSheet | string): () => void {
     s.added.splice(at, 1);
     refreshStyles();
   };
+}
+
+/**
+ * Adds a part of the default look that a page downloads only when it first needs it: it goes
+ * to every root with the default look, right after it, and goes with it when a page drops the
+ * look (`unstyled`). A sheet given twice is added once.
+ */
+export function addDefaultSheet(sheet: CSSStyleSheet | string): void {
+  const s = state();
+  const added = typeof sheet === "string" ? sheetOf(sheet) : sheet;
+  if (s.lazy.includes(added)) return;
+  s.lazy.push(added);
+  refreshStyles();
 }
 
 /**

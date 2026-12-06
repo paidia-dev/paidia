@@ -14,8 +14,10 @@ import {
   PlaygroundError,
   type Position,
   type Diagnostic as ProtocolDiagnostic,
+  type Marker,
   type Range,
   type RangeInput,
+  type RemovedLine,
   type RunInfo,
   type RunResult,
 } from "../../protocol/index.ts";
@@ -246,12 +248,29 @@ export interface CellsKeys {
   readonly usesError: { code: string; message: string } | undefined;
 }
 
-/** The keys of the `marks` feature (D39, D52, D117). */
+/**
+ * A source range that parts of an output map to, and its band's number (1 to 8, docs/plan.md
+ * D90). The range is in the reader's code, lines from 0, as the run saw it: a part of an output
+ * has its band by the same numbers, whatever the reader typed since.
+ */
+export interface Band {
+  readonly n: number;
+  readonly range: Range;
+}
+
+/** The keys of the `marks` feature (D39, D52, D90, D117). */
 export interface MarksKeys {
   readonly marked: readonly CodeRange[];
   readonly linked: readonly CodeRange[];
   /** The range the pointer is over in the editor. */
   readonly hovered: CodeRange | undefined;
+  /** With `bands`: each distinct source range the outputs map to, in the order of the code. */
+  readonly bands: readonly Band[];
+}
+
+/** The keys of the `diff` feature (D90, D117): the outputs a reader pinned, by output id. */
+export interface DiffKeys {
+  readonly pinned: Readonly<Record<string, OutputSnapshot>>;
 }
 
 /**
@@ -259,7 +278,7 @@ export interface MarksKeys {
  * (`Object.is`), and every part that did not change keeps its identity. The facade has every
  * key from the start, a feature's empty until it is installed (D117).
  */
-export type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys;
+export type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys;
 
 /**
  * A run: awaitable (it settles with the `RunResult`, as `run()` always did),
@@ -369,6 +388,22 @@ export interface PlaygroundOptions {
   disable?: readonly EditorFeature[];
   /** A ceiling for a whole `run()`, in ms (default none). */
   runTimeout?: number;
+  /**
+   * Lines and words of the code to mark (D90): `markers`' notation (`{3,5-7} ins={3} del={2}
+   * {"A":6-10} "word" /re/`), or markers. Lines count the reader's code from 1. They follow the
+   * reader's edits and leave with their text; a `/regex/` here is the page's own.
+   */
+  markers?: string | readonly Marker[] | undefined;
+  /**
+   * Colours each distinct source range that an output part maps to, with its number in the gutter
+   * (`--pg-band-1` to `-8`): the editor's lines and the output parts share it (D90).
+   */
+  bands?: boolean | undefined;
+  /**
+   * Deleted lines of a `diff` fence (`splitDiff`): not part of the code, shown above the line
+   * they stood before (D90).
+   */
+  removed?: readonly RemovedLine[] | undefined;
   /**
    * When `attach()` makes the editor (the elements pass what the page asks):
    * `eager` at once (default), `visible` when the host is on screen, `idle`

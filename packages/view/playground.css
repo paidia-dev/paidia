@@ -606,6 +606,10 @@
   .pg-place {
     color: var(--pg-muted, var(--pgd-muted));
   }
+  /* A place in a row that has its severity's colour keeps it: a muted tint of it is too faint. */
+  .pg-item-diagnostics .pg-place {
+    color: inherit;
+  }
   .pg-graph {
     white-space: normal;
   }

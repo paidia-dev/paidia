@@ -9,7 +9,8 @@
  *
  *   node packages/adapters/gen/write.ts --write
  */
-import { ALL, plainOf } from "../core/tokens.ts";
+import { plainOf } from "../core/tokens.ts";
+import { ALL } from "../core/tokens-all.ts";
 import { paidiaControl, paidiaItems, paidiaOutput, paidiaPlayground } from "./specs.ts";
 
 export interface Member {
@@ -61,6 +62,7 @@ const itemParts = (): Member[] => [
   m("item-verdicts", "", "A list of verdicts."),
   m("item-graph", "", "A graph, drawn as SVG."),
   m("item-svg", "", "An SVG image."),
+  m("item-compare", "", "The line diff of a pane that compares two outputs (`compare`)."),
   m("item-custom", "", "An item the language's renderer draws."),
   m("actions", "", "The row of an item's action buttons."),
   m("action", "", "An item's action button."),
@@ -109,7 +111,7 @@ export const API: ElementApi[] = [
       m(
         "toolbar",
         "string",
-        "The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named).",
+        "The toolbar's items, from `run stop reset activate edit examples keymap diff`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named).",
       ),
       m(
         "readonly",
@@ -163,6 +165,21 @@ export const API: ElementApi[] = [
         "autorun",
         "boolean",
         "Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: \"off\" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123).",
+      ),
+      m(
+        "markers",
+        "string",
+        'Lines and words of the code to mark, in the notation of a fence (docs/fences.md): `{3,5-7} ins={3} del={2} {"A":6-10} "word" /re/`. `ins` and `del` mark inserted and deleted code, a label names a range, `"word"` and `/re/` mark every match. Lines count the code from 1. The editor and the static view draw the same classes (`--pg-mark`, `--pg-ins`, `--pg-del`; `<mark>`, `<ins>`, `<del>` in the static view) and a label, a sign and a hidden word say what colour does; marks follow the reader\'s edits and leave with their text (the `plain` editor draws none). A `/re/` here is the page\'s own: `upgrade()` and Markdown never pass one. As a property, an array of `{ lines: [from, to], type?, label? }` and `{ text, type? }` markers.',
+      ),
+      m(
+        "bands",
+        "boolean",
+        "Colours each distinct source range that a part of an output maps to (an item's `source`, a code item's `mappings`, a tree or graph node's `range`) with `--pg-band-1` to `-8`, in the editor and in the output parts alike, with its number in the editor's gutter and by the part. Kept while the reader edits elsewhere.",
+      ),
+      m(
+        "diff",
+        "boolean",
+        'The code has `+` and `-` lines (a space starts a kept one): the text that runs is the "after", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. Read when the element makes its model.',
       ),
       m(
         "attach",
@@ -233,6 +250,13 @@ export const API: ElementApi[] = [
       m("runTimeout", "number", "As the `run-timeout` attribute."),
       m("unstyled", "boolean", "As the `unstyled` attribute."),
       m("autorun", "boolean", "As the `autorun` attribute."),
+      m(
+        "markers",
+        "string | Marker[]",
+        "As the `markers` attribute, or markers as data; setting it replaces the attribute's.",
+      ),
+      m("bands", "boolean", "As the `bands` attribute."),
+      m("diff", "boolean", "As the `diff` attribute."),
       m("attach", "boolean", "As the `attach` attribute."),
       m("load", "string", "As the `load` attribute."),
     ],
@@ -424,6 +448,8 @@ export const API: ElementApi[] = [
       m("edit-label", "", "Replaces Edit's label."),
       m("activate-icon", "", "An icon before Activate's label."),
       m("activate-label", "", "Replaces Activate's label."),
+      m("diff-icon", "", "An icon before Pin's label."),
+      m("diff-label", "", "Replaces Pin's label."),
     ],
     commands: [
       m("--run", "", "Runs."),
@@ -443,7 +469,7 @@ export const API: ElementApi[] = [
       m(
         "name",
         "string",
-        "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`.",
+        "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`) or one the site defined with `defineControl`.",
       ),
       m(
         "output",
@@ -492,6 +518,8 @@ export const API: ElementApi[] = [
       m("activate-label", "", "Activate's label."),
       m("refresh", "", "The Refresh button."),
       m("refresh-label", "", "Refresh's label."),
+      m("diff", "", "The Pin button: holds an output's result to compare later ones with."),
+      m("diff-label", "", "Pin's label."),
       m("examples", "", "The examples menu."),
       m("keymap", "", "The Vim keys checkbox and its label."),
     ],
@@ -513,6 +541,16 @@ export const API: ElementApi[] = [
     attributes: [
       m("for", "string", "The id of the `paidia-playground` to show."),
       m("output", "string", "The output to show; the first by default."),
+      m(
+        "compare",
+        "string",
+        "Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90).",
+      ),
+      m(
+        "layout",
+        "string",
+        "How `compare` draws the diff: `unified` (default) or `split`, side by side.",
+      ),
       m("controls", "boolean", "A run button and the status."),
       m("chrome", "string", "`full` or `none`."),
       m("unstyled", "boolean", "Leaves out the default look; what function needs stays."),
@@ -524,6 +562,8 @@ export const API: ElementApi[] = [
       m("snapshot", "RunInfo", "What is shown."),
       m("htmlFor", "string", "As `for`."),
       m("output", "string", "As the attribute."),
+      m("compare", "string", "As the attribute."),
+      m("layout", "string", "As the attribute."),
       m("controls", "boolean", "As the attribute."),
       m("chrome", "string", "As the attribute."),
       m("unstyled", "boolean", "As the attribute."),

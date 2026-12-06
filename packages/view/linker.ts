@@ -21,6 +21,8 @@ export interface Linker {
   linked?(): readonly Range[];
   /** The ranges the page marks: a part overlapping one is marked until they change (D52). */
   marked?(): readonly Range[];
+  /** The bands of the code's source ranges, with `bands` on; none otherwise (D90). */
+  bands?(): readonly { n: number; range: Range }[];
 }
 
 /** A `Linker` for items of `pg`, drawn from a snapshot whose code started at `firstLine()` of the document. */
@@ -43,7 +45,21 @@ export function linkerFor(pg: Playground, firstLine: () => number | undefined): 
     lineOffset: base,
     linked: () => pg.linked.filter((r) => r.part === undefined).map(toDoc),
     marked: () => pg.marked.filter((r) => r.part === undefined).map(toDoc),
+    bands: () => pg.snapshot.bands,
   };
+}
+
+/**
+ * Gives a part of an output the colour and number of its band, or takes them off (D90). The
+ * work is a module of its own: a page with no bands never loads it.
+ */
+export function paintBand(
+  element: Element,
+  linker: Linker | undefined,
+  ranges: readonly Range[],
+): void {
+  if (linker?.bands?.().length || element.hasAttribute("data-pg-band"))
+    void import("./bands.ts").then((m) => m.paint(element, linker, ranges));
 }
 
 /** Whether a part with `range` is linked now (hover, here or in another output) or marked by the page. */

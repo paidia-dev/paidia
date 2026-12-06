@@ -8,7 +8,7 @@
 import { offsetIn } from "../../core/ranges.ts";
 import type { KindData } from "../../protocol/index.ts";
 import { h } from "../dom.ts";
-import { linkState } from "../linker.ts";
+import { linkState, paintBand } from "../linker.ts";
 import type { ItemViewFactory } from "./types.ts";
 
 type Code = KindData<"application/vnd.playground.code+json">;
@@ -73,6 +73,11 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       span.classList.toggle(
         "pg-marked",
         maps.some((i) => states[i]?.marked),
+      );
+      paintBand(
+        span,
+        ctx.linker,
+        maps.flatMap((i) => mappings()[i]?.to ?? []),
       );
     }
   }

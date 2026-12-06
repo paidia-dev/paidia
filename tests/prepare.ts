@@ -928,6 +928,33 @@ await writeFile(
   ].join("\n"),
 );
 
+// Marks, bands, a diff fence and a compare (D90). The first block is also written for scripts off.
+await writeFile(
+  join(renderersOut, "marks.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds marks test</title>',
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/sandbox.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="mk" language="links" base="/" bands toolbar="run diff" markers="{1} ins={3} &quot;beta&quot;">',
+    '  <pre class="pg-static"><code><mark class="pg-line-mark">alpha',
+    "</mark>beta",
+    '<ins class="pg-line-ins">gamma</ins></code></pre>',
+    "</paidia-playground>",
+    '<paidia-output id="cmp" for="mk" output="run" compare="pinned"></paidia-output>',
+    '<paidia-playground id="df" language="links" base="/" diff><pre class="pg-static"><code> alpha',
+    "-beta",
+    "+BETAX",
+    " gamma</code></pre></paidia-playground>",
+    '<p id="after">after</p>',
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
 await buildHarness(renderersOut);
 
 // The same packages, built to refuse every `autorun` mark (D123): one switch lowered.

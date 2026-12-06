@@ -44,6 +44,8 @@ export interface Messages {
   examples: string;
   /** Checkbox: use Vim's key bindings in the editor. @max 18 */
   vimKeys: string;
+  /** Toggle button that holds an output's current result to compare later results with. @max 14 */
+  pin: string;
   /** Note: the engine runs as plain JavaScript because this browser lacks something. @max 36 */
   jsFallback: string;
   /** Tooltip of that note: {features} is a list of browser features. */
@@ -138,6 +140,12 @@ export interface Messages {
   needsRenderer: string;
   /** Shown in an output's frame when its renderer failed: {message} is the renderer's error. */
   couldNotDraw: string;
+  /** Shown in a pane that compares two outputs when they are the same. */
+  compareNone: string;
+  /** Shown in a pane that compares two outputs while one of them has no result yet. */
+  compareWaiting: string;
+  /** The name of the result a reader pinned, in the pane that compares an output with it. @max 14 */
+  comparePinned: string;
 
   // ---- The editor
   /** Name of the code field (screen readers). @max 18 */
@@ -146,6 +154,12 @@ export interface Messages {
   preludeToggle_one: string;
   /** The same, {count} lines. */
   preludeToggle_other: string;
+  /** Said before a line of code that the page marked as inserted (screen readers). @max 14 */
+  markInserted: string;
+  /** Said before a line of code that the page marked as deleted (screen readers). @max 14 */
+  markDeleted: string;
+  /** Said before a line of code that the page marked, with its label after it when it has one (screen readers). @max 14 */
+  markMarked: string;
   /** Said before the links to the cells that this one builds on (D92), with its colon. @max 14 */
   uses: string;
   /** Instruction read with the code field: the keys that leave it. */
@@ -222,6 +236,7 @@ export const english: Messages = {
   edit: "Edit",
   examples: "Examples",
   vimKeys: "Vim keys",
+  pin: "Pin",
   jsFallback: "JavaScript fallback",
   missingFeatures: "This browser lacks {features}",
   outputsLabel: "Outputs",
@@ -269,10 +284,16 @@ export const english: Messages = {
   prelude: "prelude",
   needsRenderer: "This output needs a renderer the page does not have ({kind}).",
   couldNotDraw: "This output could not be drawn: {message}",
+  compareNone: "No differences.",
+  compareWaiting: "Nothing to compare yet: run both outputs, or pin a result and run again.",
+  comparePinned: "Pinned",
 
   editorLabel: "Code",
   preludeToggle_one: "Prelude ({count} line)",
   preludeToggle_other: "Prelude ({count} lines)",
+  markInserted: "inserted",
+  markDeleted: "deleted",
+  markMarked: "marked",
   uses: "Uses:",
   keysIndent: "Tab indents; Escape, then Tab, leaves the editor.",
   keysType: "{mod}+I reads the type at the cursor.",

@@ -290,7 +290,7 @@ function chunkShares(root: string): Record<string, { paidia: number; wrapper: nu
  * Svelte's are above that today (their components carry a runtime declaration of every prop),
  * and held at what they measure until they are brought down.
  */
-const WRAPPER_MODULE: Record<string, number> = { vue: 2300, svelte: 2600 };
+const WRAPPER_MODULE: Record<string, number> = { preact: 2100, vue: 2300, svelte: 2600 };
 const WRAPPER_DEFAULT = 2000;
 
 /** Holds the script within the configuration's budget, and says what it measured. */

@@ -16,10 +16,12 @@ import type {} from "./features/lsp.ts";
 import type {} from "./features/share.ts";
 import type {} from "./features/examples.ts";
 import type {} from "./features/marks.ts";
+import type {} from "./features/diff.ts";
 import type {} from "./features/cells.ts";
 import type {} from "./features/remote.ts";
 import type {} from "./features/autorun.ts";
 import type {} from "./features/stored.ts";
+import type { LineDiff } from "./diff.ts";
 import type {
   CodeAction,
   CodeLocation,
@@ -174,6 +176,13 @@ export interface Playground extends EventTarget {
   mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
   /** What hovering an output marks (an item's range); `null` clears. */
   link(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
+  /**
+   * The lines of output `a` against output `b`, each an output's id or a snapshot of one
+   * (`snapshot.pinned` holds the pinned ones): a line diff of what the items say as text (D90).
+   */
+  diff(a: string | OutputSnapshot, b: string | OutputSnapshot): Promise<LineDiff>;
+  /** Holds the output's result as it is now, to compare later ones with (`snapshot.pinned`); `false` lets it go. */
+  pin(output: string, pinned?: boolean): Promise<void>;
   readonly marked: readonly CodeRange[];
   readonly linked: readonly CodeRange[];
   /** The place under the pointer in the editor, as an empty range. */
@@ -197,7 +206,7 @@ export interface Playground extends EventTarget {
   setKeymap(keymap: Keymap): void;
   /** Switches to the program kept under `key`; where none is, to `fallback`, which is saved only once the reader edits it. */
   openKey(key: string, fallback: string): Promise<void>;
-  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `storage`. */
+  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `storage`, `markers`, `bands`, `removed`. */
   update(
     changes: Partial<
       Pick<
@@ -213,6 +222,9 @@ export interface Playground extends EventTarget {
         | "disable"
         | "keymap"
         | "live"
+        | "markers"
+        | "bands"
+        | "removed"
       >
     >,
   ): void;
@@ -249,6 +261,7 @@ const LOADERS: FeatureLoaders = {
   share: () => import("./features/share.ts").then((m) => m.share),
   examples: () => import("./features/examples.ts").then((m) => m.examples),
   marks: () => import("./features/marks.ts").then((m) => m.marks),
+  diff: () => import("./features/diff.ts").then((m) => m.diff),
   remote: () => import("./features/remote.ts").then((m) => m.remote),
   cells: () => import("./features/cells.ts").then((m) => m.cells),
   autorun: () => import("./features/autorun.ts").then((m) => m.autorun),
@@ -259,6 +272,8 @@ const EMPTY = {
   marked: [],
   linked: [],
   hovered: undefined,
+  bands: [],
+  pinned: {},
   uses: [],
   usesError: undefined,
   diagnostics: [],
@@ -284,6 +299,9 @@ class PlaygroundFacade extends Model implements Playground {
     // A remote the page names: its unknown name is an error state from the start (D93).
     if (options.remote !== undefined && options.remote !== "off")
       void this.loadFeature("remote").catch(() => {});
+    // Marks, bands or deleted lines the page declares are drawn from the first frame (D90).
+    if (options.bands || options.removed?.length || options.markers?.length)
+      void this.loadFeature("marks").catch(() => {});
     // The page marked it `autorun` (D123): the only playgrounds that load the feature.
     if (options.autorun) void this.loadFeature("autorun").catch(() => {});
     // After the package: a package with a worker on the site's remote loads that feature.
@@ -305,6 +323,8 @@ class PlaygroundFacade extends Model implements Playground {
 
   override update(changes: Parameters<Model["update"]>[0]): void {
     super.update(changes);
+    if ("markers" in changes || "bands" in changes || "removed" in changes)
+      void this.loadFeature("marks").then((f) => f.configure());
     if ("storage" in changes || "storageKey" in changes)
       void this.loadFeature("storage").then((f) => f.updated(changes));
   }
@@ -396,6 +416,14 @@ class PlaygroundFacade extends Model implements Playground {
     const marks = this.installed("marks");
     if (marks) marks.link(ranges, options);
     else void this.loadFeature("marks").then((f) => f.link(ranges, options));
+  }
+
+  // ---- diff
+  async diff(a: string | OutputSnapshot, b: string | OutputSnapshot): Promise<LineDiff> {
+    return (await this.loadFeature("diff")).diff(a, b);
+  }
+  async pin(output: string, pinned = true): Promise<void> {
+    (await this.loadFeature("diff")).pin(output, pinned);
   }
 
   // ---- lsp

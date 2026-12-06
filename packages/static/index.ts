@@ -18,7 +18,7 @@
  * them, in a `<div>` a crawler reads.
  *
  * What may become an attribute of the element is a list: `FENCE_ATTRIBUTES`
- * (cleaned) and the flags `readonly`, `autorun` and `precompute` come from `input`,
+ * (cleaned) and the flags `readonly`, `autorun`, `diff`, `bands` and `precompute` come from `input`,
  * which may carry text of a stranger (a Markdown fence); `options.attributes`
  * is the site's own and is written as given, its names checked.
  */
@@ -33,12 +33,15 @@ import {
   type ItemsHtmlOptions,
   cleanFenceAttribute,
   itemsToHtml,
+  type LineMark,
   type Marker,
   type OutputSnapshot,
   parseFence,
   printMarkers,
   resolveMarkers,
+  splitDiff,
   validateSnapshot,
+  type WordMark,
 } from "../protocol/index.ts";
 
 export { itemsToHtml } from "../protocol/index.ts";
@@ -46,13 +49,13 @@ export { itemsToHtml } from "../protocol/index.ts";
 export interface StaticInput {
   /** The language package's id: the element's `language`. */
   language: string;
-  /** The reader's code. */
+  /** The reader's code; with the attribute `diff`, its `+` and `-` lines (D90). */
   code: string;
   /** Marks: a Markdown fence's notation, or markers (`parseFence`'s). */
   markers?: string | readonly Marker[];
   /** Outputs computed in advance, shown to a reader with no script and seeded into the element. */
   outputs?: readonly unknown[];
-  /** `id`, `depends-on`, `argv`, `title`, `label`, `tabs` (cleaned), `readonly`, `autorun` and `precompute`; nothing else. */
+  /** `id`, `depends-on`, `argv`, `title`, `label`, `tabs` (cleaned), `readonly`, `autorun`, `diff`, `bands` and `precompute`; nothing else. */
   attributes?: Readonly<Record<string, string | boolean>>;
   /** Code that goes before and around the reader's, as the element reads it (D49). */
   parts?: Partial<Record<FenceRole, string>>;
@@ -86,6 +89,80 @@ const attribute = (name: string, value: string | boolean | undefined): string =>
       ? ` ${name}`
       : ` ${name}="${escapeAttribute(value)}"`;
 
+/** The tokens of a `diff` fence's text: the "after" and the "before" code coloured apart, put where their lines are. */
+function diffTokens(
+  code: string,
+  language: string,
+  highlight: NonNullable<StaticOptions["highlight"]>,
+): CodeToken[] {
+  const lines = code.split("\n");
+  /** The text of the lines that are in `side`, and the offset in `code` of each of its lines' first character. */
+  const side = (keep: (sign: string | undefined) => boolean) => {
+    const text: string[] = [];
+    const starts: number[] = [];
+    let at = 0;
+    for (const line of lines) {
+      if (keep(line[0])) {
+        text.push(/^[-+ ]/.test(line) ? line.slice(1) : line);
+        starts.push(at + (/^[-+ ]/.test(line) ? 1 : 0));
+      }
+      at += line.length + 1;
+    }
+    return { text: text.join("\n"), starts };
+  };
+  const found = new Map<number, CodeToken>();
+  // The kept lines are in both: the "after" colouring of them stands.
+  for (const { text, starts } of [side((c) => c !== "-"), side((c) => c !== "+")]) {
+    // Where each line of this text begins in it, to find the line a token is on.
+    const begins = [0];
+    for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) begins.push(i + 1);
+    let line = 0;
+    // Tokens come in order and never across a line feed.
+    for (const t of highlight(language, text) ?? []) {
+      while ((begins[line + 1] ?? Number.POSITIVE_INFINITY) <= t.from) line++;
+      const from = (starts[line] as number) + (t.from - (begins[line] as number));
+      if (!found.has(from))
+        found.set(from, { from, to: from + (t.to - t.from), classes: t.classes });
+    }
+  }
+  return [...found.values()].sort((a, b) => a.from - b.from);
+}
+
+/** The marks of a `diff` fence's text as it is shown: the page's markers by the lines of the "after" code, then each run of `+` and `-` lines. */
+function diffMarks(
+  code: string,
+  markers: readonly Marker[],
+): { lines: LineMark[]; words: WordMark[] } {
+  const rows = code.split("\n");
+  /** For each line of the "after" code: its line in the shown text (from 1), and the sign taken off it. */
+  const shown: { line: number; sign: number }[] = [];
+  rows.forEach((row, i) => {
+    if (row[0] !== "-") shown.push({ line: i + 1, sign: /^[+ ]/.test(row) ? 1 : 0 });
+  });
+  const found = resolveMarkers(splitDiff(code).code, markers);
+  const at = (n: number) => shown[Math.min(n, shown.length) - 1] ?? { line: n, sign: 0 };
+  const lines: LineMark[] = found.lines.map((m) => ({
+    ...m,
+    from: at(m.from).line,
+    to: at(m.to).line,
+  }));
+  const words: WordMark[] = found.words.map((w) => ({
+    ...w,
+    line: at(w.line).line,
+    start: w.start + at(w.line).sign,
+    end: w.end + at(w.line).sign,
+  }));
+  for (let i = 0; i < rows.length; i++) {
+    const sign = rows[i]?.[0];
+    if (sign !== "+" && sign !== "-") continue;
+    let to = i;
+    while (rows[to + 1]?.[0] === sign) to++;
+    lines.push({ from: i + 1, to: to + 1, type: sign === "+" ? "ins" : "del" });
+    i = to;
+  }
+  return { lines, words };
+}
+
 /**
  * The element for `input`, as HTML. Throws on a language that is not a
  * package's name; everything else it is given it cleans or drops.
@@ -97,9 +174,15 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     typeof input.markers === "string"
       ? parseFence(input.markers, { regex: options.regex === true }).markers
       : [...(input.markers ?? [])];
-  const marks = resolveMarkers(input.code, markers);
-  const tokens = options.highlight?.(input.language, input.code);
   const given = input.attributes ?? {};
+  // A `diff` fence shows its `+` and `-` lines with their signs; its marks follow the lines.
+  const diff = given["diff"] === true;
+  const marks = diff ? diffMarks(input.code, markers) : resolveMarkers(input.code, markers);
+  const tokens = options.highlight
+    ? diff
+      ? diffTokens(input.code, input.language, options.highlight)
+      : options.highlight(input.language, input.code)
+    : undefined;
   let attrs = attribute("language", input.language);
   attrs += attribute("base", options.base);
   for (const name of FENCE_ATTRIBUTES) {
@@ -108,6 +191,8 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
   }
   attrs += attribute("readonly", given["readonly"] === true);
   attrs += attribute("autorun", given["autorun"] === true);
+  attrs += attribute("diff", diff);
+  attrs += attribute("bands", given["bands"] === true);
   attrs += attribute("precompute", given["precompute"] === true);
   if (markers.length > 0) attrs += attribute("markers", printMarkers(markers));
   for (const [name, value] of Object.entries(options.attributes ?? {}))

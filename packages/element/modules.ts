@@ -55,7 +55,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["define.js"],
-    budget: 8400,
+    budget: 8500,
     reach: "kernel",
   },
   "static-sheet": {
@@ -64,7 +64,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["static.css"],
-    budget: 1500,
+    budget: 1700,
     reach: "data",
   },
   upgrade: {
@@ -87,7 +87,7 @@ export const MODULES = {
     loads: "near",
     needs: [],
     files: ["controls.js"],
-    budget: 10600,
+    budget: 10800,
     reach: "page",
   },
   pane: {
@@ -97,7 +97,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["pane"],
-    budget: 15600,
+    budget: 15800,
     reach: "page",
   },
   playground: {
@@ -107,7 +107,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls", "pane"],
     files: ["playground"],
-    budget: 38500,
+    budget: 38800,
     reach: "kernel",
   },
   control: {
@@ -125,7 +125,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls", "pane"],
     files: ["output"],
-    budget: 1200,
+    budget: 1400,
     reach: "page",
   },
   "item-host": {
@@ -162,7 +162,7 @@ export const MODULES = {
     loads: "item",
     needs: ["playground"],
     files: ["view-tree"],
-    budget: 700,
+    budget: 800,
     reach: "page",
   },
   "view-diagnostics": {
@@ -282,7 +282,7 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground", "highlighter"],
     files: ["editor"],
-    budget: 104300,
+    budget: 104500,
     reach: "page",
   },
   "editor-lsp": {
@@ -308,11 +308,68 @@ export const MODULES = {
     holds: "the `marks` feature (D117): ranges a site marks or links, and the pointer's",
     by: [
       "`mark()` or `link()`, or the first read of what is marked, linked or hovered (an item with ranges)",
+      "a playground with `markers` or `bands` (D90)",
     ],
     loads: "active",
     needs: ["playground"],
     files: ["marks"],
+    budget: 2700,
+    reach: "page",
+  },
+  bands: {
+    holds: "the bands on the parts of an output (D90): which band a part maps to",
+    by: ["`bands` on `<paidia-playground>`, with an output part that maps to a source range"],
+    loads: "use",
+    needs: ["playground"],
+    files: ["bands"],
+    budget: 1600,
+    reach: "page",
+  },
+  "marks-sheet": {
+    holds: "the look of bands and of the compare pane (D90): `marks.css`",
+    by: ["the first band drawn on an output part", "`<paidia-output compare>`"],
+    loads: "use",
+    needs: ["playground"],
+    files: ["marks-sheet"],
+    budget: 1300,
+    reach: "page",
+  },
+  "diff-host": {
+    holds: "the `diff` attribute (D90): the after text and the marks that come from the signs",
+    by: ["`diff` on `<paidia-playground>`"],
+    loads: "near",
+    needs: ["playground"],
+    files: ["diff-host"],
     budget: 400,
+    reach: "page",
+  },
+  "editor-markers": {
+    holds:
+      "the editor's marks (D90): line and word marks, labels, deleted lines, band colours and the gutter column, mapped through edits",
+    by: ["a playground with `markers`, `bands` or a `diff` fence, in an editor above `plain`"],
+    loads: "edit",
+    needs: ["editor-basic", "marks"],
+    files: ["markers"],
+    budget: 2900,
+    reach: "page",
+  },
+  diff: {
+    holds:
+      "the `diff` feature (D90): the line diff of two outputs and the pinned result a compare reads",
+    by: ["`diff()` or `pin()`, a `<paidia-output compare>`, the Pin control"],
+    loads: "use",
+    needs: ["playground"],
+    files: ["diff"],
+    budget: 1000,
+    reach: "page",
+  },
+  compare: {
+    holds: "the view of a compare (D90): two outputs' text, the changes drawn, unified or split",
+    by: ["`<paidia-output compare>`"],
+    loads: "use",
+    needs: ["playground", "diff"],
+    files: ["compare"],
+    budget: 2200,
     reach: "page",
   },
   cells: {
@@ -468,7 +525,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["index.js"],
-    budget: 8900,
+    budget: 9000,
     reach: "kernel",
   },
   highlight: {
@@ -478,7 +535,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 32000,
+    budget: 32100,
     reach: "page",
   },
   "highlight-build": {
@@ -488,7 +545,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight-build.js"],
-    budget: 50400,
+    budget: 50500,
     reach: "page",
   },
   "items-api": {
@@ -561,61 +618,61 @@ export const CONFIGURATIONS = {
   },
   "below-fold": {
     page: "two playgrounds three viewports below the top",
-    budget: 204700,
+    budget: 205700,
     asserts: "nothing but `define` is fetched until a playground comes near (D110)",
   },
   upgrade: {
     page: "one script with `data-upgrade`, blocks three viewports below the top",
-    budget: 205900,
-    parse: 19400,
+    budget: 207000,
+    parse: 19700,
     asserts: "nothing but `define` and `upgrade` is fetched until a block comes near (D110)",
   },
   run: {
     page: '`editor="none"`, code coloured by the build',
-    budget: 87800,
+    budget: 88600,
     asserts:
       "no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no item view, notice or toolbar chunk (D118, D126); a package with a worker per role fetches only the `outputs` worker's files (D113)",
   },
   parts: {
     page: '`run` and a `<paidia-control name="run">` beside the playground',
-    budget: 89500,
+    budget: 90300,
     asserts: "the control's chunk is the one file more than `run` fetches (D118)",
   },
   "readonly-none": {
     page: '`editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung',
-    budget: 208100,
+    budget: 209200,
     asserts: "no editor chunk before Edit; Edit loads it once; the code's box does not move (D106)",
   },
   plain: {
     page: '`editor="plain"`, code coloured by the build',
-    budget: 89900,
+    budget: 90800,
     asserts:
       "the field's chunk, no CodeMirror chunk and no highlighter chunk; the code's box does not move (D120)",
   },
   basic: {
     page: '`editor="basic"`, a language with a server',
-    budget: 192000,
+    budget: 193100,
     asserts:
       "no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114)",
   },
   full: {
     page: "the default, a language with a server",
-    budget: 206400,
+    budget: 207400,
     asserts: "",
   },
   headless: {
     page: "`createModel` and one run, bundled by Vite, in a page",
-    budget: 39600,
+    budget: 39700,
     asserts: "",
   },
   embed: {
     page: '`editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers',
-    budget: 197600,
+    budget: 199100,
     asserts: "",
   },
   wrappers: {
     page: "React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full`; the budget is paidia's bytes (the element's files and the wrapper's module), not the framework's or the page's",
-    budget: 212500,
+    budget: 214200,
     asserts: "",
   },
 } as const satisfies Record<string, Configuration>;

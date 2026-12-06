@@ -10,6 +10,7 @@ import type { Playground as Model } from "../core/facade.ts";
 import type { OutputSnapshot } from "../protocol/index.ts";
 import { h, set } from "../view/dom.ts";
 import { createViewMessages } from "../view/messages.ts";
+import type { CompareLayout } from "../view/compare.ts";
 import { createPane, type Pane } from "../view/pane.ts";
 import type { PaneToolbar } from "../view/pane-toolbar.ts";
 import { resolveTarget, watchModels } from "./bind.ts";
@@ -23,6 +24,8 @@ class OutputImpl implements Implementation {
   #explicit: unknown;
   #bound: Model | undefined;
   #boundOutput = "";
+  /** What the pane compares with, and how (D90): part of what the pane was made for. */
+  #boundCompare = "";
   #pane: Pane | undefined;
   #toolbar: PaneToolbar | undefined;
   #stopMessages: (() => void) | undefined;
@@ -51,8 +54,12 @@ class OutputImpl implements Implementation {
   #rebind(): void {
     const target = this.#target();
     const output = this.#attr("output") ?? "";
+    const compare = this.#attr("compare") ?? "";
+    const layout: CompareLayout = this.#attr("layout") === "split" ? "split" : "unified";
     const wanted = target && output ? target : undefined;
-    if (wanted === this.#bound && output === this.#boundOutput) return;
+    const how = `${compare}|${layout}`;
+    if (wanted === this.#bound && output === this.#boundOutput && how === this.#boundCompare)
+      return;
     const had = this.#bound;
     this.#clear();
     if (!wanted) {
@@ -61,20 +68,39 @@ class OutputImpl implements Implementation {
     }
     this.#bound = wanted;
     this.#boundOutput = output;
+    this.#boundCompare = how;
+    const chrome = this.#attr("chrome") === "none" ? "none" : "full";
+    const controls = this.#host.hasAttribute("controls");
+    const translator = () => this.#messages.translator();
+    // A pane that compares is a module of its own, loaded with the first one (D90).
+    const pane: Pane | Promise<Pane> = compare
+      ? import("../view/compare.ts").then((m) =>
+          m.createCompare({ pg: wanted, output, compare, layout, translator, chrome }),
+        )
+      : createPane({
+          pg: wanted,
+          output,
+          translator,
+          chrome,
+          // The consent question shows in the pane of the run that asked, here too with the controls (D93).
+          notice: controls,
+        });
+    if (pane instanceof Promise)
+      void pane.then(
+        (made) => {
+          if (this.#bound === wanted && this.#boundCompare === how) this.#mount(wanted, made);
+          else made.destroy();
+        },
+        () => {},
+      );
+    else this.#mount(wanted, pane);
+  }
+
+  #mount(wanted: Model, pane: Pane): void {
     const root = this.#host.shadowRoot ?? this.#host.attachShadow({ mode: "open" });
     adoptElementStyles(root, this.#host);
     const mount = document.createElement("div");
     root.replaceChildren(mount);
-    const chrome = this.#attr("chrome") === "none" ? "none" : "full";
-    const controls = this.#host.hasAttribute("controls");
-    const pane = createPane({
-      pg: wanted,
-      output,
-      translator: () => this.#messages.translator(),
-      chrome,
-      // The consent question shows in the pane of the run that asked, here too with the controls (D93).
-      notice: controls,
-    });
     const frame = h("div", { class: "pg pg-pane", part: "root" }, ...pane.nodes);
     mount.append(frame);
     this.#root = frame;
@@ -157,6 +183,7 @@ class OutputImpl implements Implementation {
     this.#off = undefined;
     this.#bound = undefined;
     this.#boundOutput = "";
+    this.#boundCompare = "";
     this.#host.shadowRoot?.replaceChildren();
     setStates(this.#states, []);
   }

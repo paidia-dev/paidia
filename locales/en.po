@@ -81,6 +81,11 @@ msgstr "Examples"
 msgid "vimKeys"
 msgstr "Vim keys"
 
+#. Toggle button that holds an output's current result to compare later results with.
+#, max-length:14
+msgid "pin"
+msgstr "Pin"
+
 #. Note: the engine runs as plain JavaScript because this browser lacks something.
 #, max-length:36
 msgid "jsFallback"
@@ -298,6 +303,21 @@ msgstr "This output needs a renderer the page does not have ({kind})."
 msgid "couldNotDraw"
 msgstr "This output could not be drawn: {message}"
 
+#. Shown in a pane that compares two outputs when they are the same.
+#, max-length:40
+msgid "compareNone"
+msgstr "No differences."
+
+#. Shown in a pane that compares two outputs while one of them has no result yet.
+#, max-length:145
+msgid "compareWaiting"
+msgstr "Nothing to compare yet: run both outputs, or pin a result and run again."
+
+#. The name of the result a reader pinned, in the pane that compares an output with it.
+#, max-length:14
+msgid "comparePinned"
+msgstr "Pinned"
+
 #. Name of the code field (screen readers).
 #, max-length:18
 msgid "editorLabel"
@@ -309,6 +329,21 @@ msgid "preludeToggle"
 msgid_plural "preludeToggle"
 msgstr[0] "Prelude ({count} line)"
 msgstr[1] "Prelude ({count} lines)"
+
+#. Said before a line of code that the page marked as inserted (screen readers).
+#, max-length:14
+msgid "markInserted"
+msgstr "inserted"
+
+#. Said before a line of code that the page marked as deleted (screen readers).
+#, max-length:14
+msgid "markDeleted"
+msgstr "deleted"
+
+#. Said before a line of code that the page marked, with its label after it when it has one (screen readers).
+#, max-length:14
+msgid "markMarked"
+msgstr "marked"
 
 #. Said before the links to the cells that this one builds on (D92), with its colon.
 #, max-length:14

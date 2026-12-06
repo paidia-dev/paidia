@@ -55,10 +55,21 @@ const CLASS: Record<string, string> = {
   stop: "pg-stop",
   reset: "pg-reset",
   edit: "pg-reset pg-edit",
+  diff: "pg-reset pg-diff",
 };
 
 /** The names `drawControl` draws. */
-export const DRAWN = ["run", "stop", "reset", "activate", "refresh", "keymap", "examples", "edit"];
+export const DRAWN = [
+  "run",
+  "stop",
+  "reset",
+  "activate",
+  "refresh",
+  "keymap",
+  "diff",
+  "examples",
+  "edit",
+];
 
 export function drawControl(
   name: string,
@@ -114,6 +125,7 @@ function drawButton(
       set(button, "title", words);
       set(button, "disabled", s.disabled ?? false);
       set(button, "aria-busy", s.busy ? "true" : undefined);
+      set(button, "aria-pressed", s.pressed === undefined ? undefined : String(s.pressed));
       set(button, "data-pg-act", s.act);
       if (s.detail) {
         setText(size, s.detail);

@@ -83,6 +83,12 @@
     "placeholders": [],
     "flags": "max-length:18"
   },
+  "pin": {
+    "note": "Toggle button that holds an output's current result to compare later results with.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
   "jsFallback": {
     "note": "Note: the engine runs as plain JavaScript because this browser lacks something.",
     "max": 36,
@@ -347,6 +353,24 @@
     "placeholders": ["message"],
     "flags": "max-length:85, placeholders:\"{message}\""
   },
+  "compareNone": {
+    "note": "Shown in a pane that compares two outputs when they are the same.",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
+  "compareWaiting": {
+    "note": "Shown in a pane that compares two outputs while one of them has no result yet.",
+    "max": 145,
+    "placeholders": [],
+    "flags": "max-length:145"
+  },
+  "comparePinned": {
+    "note": "The name of the result a reader pinned, in the pane that compares an output with it.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
   "editorLabel": {
     "note": "Name of the code field (screen readers).",
     "max": 18,
@@ -364,6 +388,24 @@
     "max": 50,
     "placeholders": [],
     "flags": "max-length:50"
+  },
+  "markInserted": {
+    "note": "Said before a line of code that the page marked as inserted (screen readers).",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "markDeleted": {
+    "note": "Said before a line of code that the page marked as deleted (screen readers).",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "markMarked": {
+    "note": "Said before a line of code that the page marked, with its label after it when it has one (screen readers).",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
   },
   "uses": {
     "note": "Said before the links to the cells that this one builds on (D92), with its colon.",

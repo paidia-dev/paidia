@@ -56,6 +56,7 @@ export async function mountItemView(
     lineOffset: () => outer()?.lineOffset?.() ?? 0,
     linked: () => outer()?.linked?.() ?? [],
     marked: () => outer()?.marked?.() ?? [],
+    bands: () => outer()?.bands?.() ?? [],
   };
   const ctx: ItemCtx = {
     get catalog() {

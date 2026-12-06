@@ -46,10 +46,12 @@ build/sandbox-record.js
 build/site.js
 build/verify.js
 cdn/element/autorun-HASH.js
+cdn/element/bands-HASH.js
 cdn/element/catalog-HASH.js
 cdn/element/cells-HASH.js
 cdn/element/chunks.json
 cdn/element/common-HASH.js
+cdn/element/compare-HASH.js
 cdn/element/config-HASH.js
 cdn/element/control-HASH.js
 cdn/element/controls-HASH.js
@@ -58,10 +60,13 @@ cdn/element/controls.js
 cdn/element/dagre.esm-HASH.js
 cdn/element/define.js
 cdn/element/diagnose-HASH.js
+cdn/element/diff-HASH.js
+cdn/element/diff-host-HASH.js
 cdn/element/dist-HASH.js
 cdn/element/editor-HASH.js
 cdn/element/editor-lsp-HASH.js
 cdn/element/examples-HASH.js
+cdn/element/fence-HASH.js
 cdn/element/graph-HASH.js
 cdn/element/highlight-HASH.js
 cdn/element/highlight-build.js
@@ -78,7 +83,9 @@ cdn/element/links-HASH.js
 cdn/element/loader.js
 cdn/element/lsp-HASH.js
 cdn/element/marked.esm-HASH.js
+cdn/element/markers-HASH.js
 cdn/element/marks-HASH.js
+cdn/element/marks-sheet-HASH.js
 cdn/element/messages-HASH.js
 cdn/element/output-HASH.js
 cdn/element/outputs-HASH.js
@@ -133,6 +140,7 @@ core/controls/hold.js
 core/controls/index.js
 core/controls/status.js
 core/dedent.js
+core/diff.js
 core/editor-lsp.js
 core/editor.js
 core/editor/actions.js
@@ -140,6 +148,7 @@ core/editor/completion.js
 core/editor/hover.js
 core/editor/index.js
 core/editor/link.js
+core/editor/markers.js
 core/editor/phrases.js
 core/editor/plain.js
 core/editor/signature.js
@@ -149,6 +158,7 @@ core/escape.js
 core/facade.js
 core/features/autorun.js
 core/features/cells.js
+core/features/diff.js
 core/features/examples.js
 core/features/lsp.js
 core/features/marks.js
@@ -183,6 +193,8 @@ core/storage.js
 core/store.js
 core/styles.js
 core/svg.js
+core/tokens-all.js
+core/tokens-marks.js
 core/tokens.js
 element/custom-elements.json
 element/html-custom-data.json
@@ -263,6 +275,8 @@ themes/solarized.css
 themes/theme.js
 themes/tokyo-night.css
 themes/values.js
+view/bands.js
+view/compare.js
 view/controls.js
 view/dom.js
 view/indicator.js
@@ -280,6 +294,7 @@ view/items/view-svg.js
 view/items/view-table.js
 view/items/view-tree.js
 view/linker.js
+view/marks-sheet.js
 view/messages.js
 view/pane-toolbar.js
 view/pane.js

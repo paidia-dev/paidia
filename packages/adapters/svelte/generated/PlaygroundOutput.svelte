@@ -9,6 +9,8 @@
   let {
     for: htmlFor,
     output,
+    compare,
+    layout,
     controls,
     chrome,
     unstyled,
@@ -28,7 +30,7 @@
     ...rest
   }: PlaygroundOutputProps = $props();
 
-  const attrs = $derived({ for: htmlFor, output, controls: controls ? true : undefined, chrome, unstyled: unstyled ? true : undefined, load });
+  const attrs = $derived({ for: htmlFor, output, compare, layout, controls: controls ? true : undefined, chrome, unstyled: unstyled ? true : undefined, load });
   const slotted = $derived(
     Object.entries({ "run-icon": runIcon, "run-label": runLabel, "refresh-icon": refreshIcon, "refresh-label": refreshLabel, "stop-icon": stopIcon, "stop-label": stopLabel }).filter(
       (entry): entry is [string, Snippet] => entry[1] !== undefined,

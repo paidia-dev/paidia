@@ -92,7 +92,7 @@
           "name": "toolbar",
           "description": {
             "kind": "markdown",
-            "value": "The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named)."
+            "value": "The toolbar's items, from `run stop reset activate edit examples keymap diff`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named)."
           }
         },
         {
@@ -214,6 +214,27 @@
           }
         },
         {
+          "name": "markers",
+          "description": {
+            "kind": "markdown",
+            "value": "Lines and words of the code to mark, in the notation of a fence (docs/fences.md): `{3,5-7} ins={3} del={2} {\"A\":6-10} \"word\" /re/`. `ins` and `del` mark inserted and deleted code, a label names a range, `\"word\"` and `/re/` mark every match. Lines count the code from 1. The editor and the static view draw the same classes (`--pg-mark`, `--pg-ins`, `--pg-del`; `<mark>`, `<ins>`, `<del>` in the static view) and a label, a sign and a hidden word say what colour does; marks follow the reader's edits and leave with their text (the `plain` editor draws none). A `/re/` here is the page's own: `upgrade()` and Markdown never pass one. As a property, an array of `{ lines: [from, to], type?, label? }` and `{ text, type? }` markers."
+          }
+        },
+        {
+          "name": "bands",
+          "description": {
+            "kind": "markdown",
+            "value": "Colours each distinct source range that a part of an output maps to (an item's `source`, a code item's `mappings`, a tree or graph node's `range`) with `--pg-band-1` to `-8`, in the editor and in the output parts alike, with its number in the editor's gutter and by the part. Kept while the reader edits elsewhere."
+          }
+        },
+        {
+          "name": "diff",
+          "description": {
+            "kind": "markdown",
+            "value": "The code has `+` and `-` lines (a space starts a kept one): the text that runs is the \"after\", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. Read when the element makes its model."
+          }
+        },
+        {
           "name": "attach",
           "description": {
             "kind": "markdown",
@@ -254,7 +275,7 @@
           "name": "name",
           "description": {
             "kind": "markdown",
-            "value": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`."
+            "value": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`) or one the site defined with `defineControl`."
           }
         },
         {
@@ -299,6 +320,20 @@
           "description": {
             "kind": "markdown",
             "value": "The output to show; the first by default."
+          }
+        },
+        {
+          "name": "compare",
+          "description": {
+            "kind": "markdown",
+            "value": "Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90)."
+          }
+        },
+        {
+          "name": "layout",
+          "description": {
+            "kind": "markdown",
+            "value": "How `compare` draws the diff: `unified` (default) or `split`, side by side."
           }
         },
         {

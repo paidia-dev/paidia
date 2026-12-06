@@ -21,6 +21,8 @@ export interface Token {
   dark?: string;
   /** Another token this one is by default: its default is then that token's. */
   from?: string;
+  /** Defined in `marks.css` (`tokens-marks.ts`), which loads when a page first uses marks, bands or compare. */
+  lazy?: true;
   doc: string;
 }
 
@@ -83,11 +85,13 @@ const ANSI_HUE: Record<number, string> = {
 };
 
 /** `currentColor` at a share: a line, a tint or muted text on any page. */
-const ink = (percent: number) => `color-mix(in oklab, currentColor ${percent}%, transparent)`;
+export const ink = (percent: number) =>
+  `color-mix(in oklab, currentColor ${percent}%, transparent)`;
 /** A token with its default and plain value, so that a value built on it holds outside a `.pg`. */
-const use = (name: string, plain: string) => `var(--pg-${name}, var(--pgd-${name}, ${plain}))`;
+export const use = (name: string, plain: string) =>
+  `var(--pg-${name}, var(--pgd-${name}, ${plain}))`;
 const ACCENT = use("accent", "light-dark(#2e61a0, #8ebaf4)");
-const YELLOW = use("yellow", "light-dark(#7a5b00, #d3b36e)");
+export const YELLOW = use("yellow", "light-dark(#7a5b00, #d3b36e)");
 const RADIUS = use("radius", "8px");
 const BORDER = use("border", ink(16));
 const SURFACE = ["#ffffff", "#1e2127"] as const;
@@ -300,8 +304,6 @@ export const TOKENS: Token[] = [
   ),
 ];
 
-export const ALL = [...HUES, ...TOKENS];
-
 export const plainOf = (t: Token): string =>
   t.dark === undefined ? t.light : `light-dark(${t.light}, ${t.dark})`;
 
@@ -312,6 +314,6 @@ export function defaultOf(t: Token): string {
 
 /** A fallback chain for an editor outside a `.pg`: the page's, the default, the theme's, the plain value. */
 export function fallback(name: string): string {
-  const t = ALL.find((x) => x.name === name);
+  const t = [...HUES, ...TOKENS].find((x) => x.name === name);
   return `var(--pg-${name}, var(--pgd-${name}, var(--pgt-${name}, ${t ? plainOf(t) : "inherit"})))`;
 }

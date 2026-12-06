@@ -31,7 +31,13 @@ closes skips to the next white space. Nothing throws.
 | `"text"` or `'text'` (typed: `ins="x"`) | Every occurrence of the text, line by line. |
 | `/regex/flags` | Every match. **Never read from Markdown** (below). Flags `gimsuy`; a pattern over 200 characters, or one that does not compile, is dropped. |
 
-A diff fence (`diff lang="python" playground`) is read (`lang` is an attribute) but not yet drawn.
+| `diff` | A diff fence (`diff lang="python" playground`). A line led by `+` is inserted, `-` deleted, a space kept; the sign is not part of the code. The element runs the text without deleted lines (the **after** text); the editor draws inserted lines as `ins` marks and deleted lines as struck-through rows that are not part of the document. A line with any other first character is kept whole. `lang` is an attribute. |
+| `bands` | Colour each source range an output part links to, with the same number in the gutter and in the output (eight colours, then again). |
+
+A mark in the editor is the same mark as in the static view, and moves with the text: a range
+follows an edit, and a word mark is dropped when its text is gone. A label shows in the gutter and
+is read aloud before the line ("inserted: label"). Colour is never the only cue: every mark has a
+gutter sign or number, and forced colours draw an outline.
 
 Limits: 4000 characters of meta, 100 markers, 32 attributes, 32 flags, 1000 characters per value;
 a text over 1 MiB gets no regex; at most 2000 word marks are resolved.
@@ -66,7 +72,7 @@ plugin passes that option. `upgrade()` and `data-upgrade` drop them too.
 The code ends with one line feed. It is coloured by the language's grammar (`pg-t-*` classes, no `style` attributes) and
 marked: a marked line is `<mark class="pg-line-mark">` (`<ins class="pg-line-ins">`,
 `<del class="pg-line-del">`) holding its line feed, a label is `data-pg-label`, a word is
-`<mark class="pg-word-mark">`. The text of the `<pre>` is exactly the code, so the element reads
+`<mark class="pg-word-mark">` (`<ins class="pg-word-ins">`, `<del class="pg-word-del">`). A diff fence keeps its signed text in the `<pre>`, and the element derives the after text. The text of the `<pre>` is exactly the code, so the element reads
 it unchanged. A block for a language the playgrounds do not have is left as it is. With outputs
 computed in advance, `<template data-outputs>` and a `<div slot="output-<id>">` per output follow (`renderStatic`
 in `paidia/static`).

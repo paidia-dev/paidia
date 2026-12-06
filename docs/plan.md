@@ -5057,6 +5057,44 @@ the exports are new.
   client and the server with no warning, `playgroundStore`), `gen.test.ts` (the new files equal the
   print), `tests/frameworks.spec.ts` (60 runs: five pages, four tests, three browsers).
 
+### D90. Marks, bands and compare (W11, 2026-12-06)
+
+- **Notation** (`docs/fences.md`): the markers the fence grammar already resolved are now drawn by
+  the editor too. `diff` and `bands` are fence flags and attributes (`<paidia-playground diff
+  bands markers>`, also properties); a `diff` text's signs are stripped by `splitDiff`
+  (`packages/protocol/diff-fence.ts`): `+` inserted, `-` deleted, a space kept, any other first
+  character leaves the line whole. The element runs the after text; the static view keeps the
+  signed text, so the page reads the same before and after the upgrade.
+- **Editor**: `core/editor/markers.ts`, a lazy chunk (`editor-markers`) loaded only when marks,
+  bands or removed lines are declared, over `EditorAdapter.decorate`. One field holds line marks,
+  word marks, band marks and the deleted lines (block widgets that are no part of the document); a
+  span maps through edits and a word mark is dropped when its text is gone. A gutter column of
+  fixed width carries the labels, band numbers and signs, so the code's box never moves. A label is
+  read before its line. The `plain` rung draws nothing.
+- **Bands**: the `marks` feature (`bandsOf`) numbers the distinct source ranges of the outputs'
+  items, in code coordinates, eight colours round; an output part (a code span, a graph node, a
+  frame) matching a range takes the same class and number (`showBand`). Graph nodes take the
+  colour only.
+- **Compare**: `diff` feature (`core/diff.ts`, a Myers line diff capped at 1500 lines, beyond
+  which the whole text is one change); `pg.diff(a, b)` and `pg.pin(output)`; the Pin control;
+  `<paidia-output compare="pinned" | "<output id>" layout="unified" | "split">` over
+  `view/compare.ts`. `previous` is not offered: a pinned result is explicit and costs no history.
+- **Tokens**: `mark`, `ins`, `del` and `band-1` to `band-8` are tints of the hues, so every
+  preset follows; forced colours draw outlines and signs. Catalogue keys for Pin and the compare
+  texts are new.
+- **Pay for use**: `marks` (with the fence reader), `editor-markers`, `diff` and `compare` are
+  chunks of their own; no configuration without these features changes its files.
+- **Weight on a page that uses none** (measured against the same tool on the base): the marks'
+  tokens and rules (`marks.css`), the editor's marks controller and sheet, the bands' mapping
+  (`view/bands.ts`), a `diff` host's after text (`element/diff-host.ts`) and the compare pane load
+  on use, and the tokens of marks sit in `tokens-marks.ts` out of the editor's table. What stays
+  eager is the attribute and property names with their checks, the model's and facade's
+  marks/pin/diff API (loaders, empty snapshot keys), the Pin control's definition, the pane's
+  calls that paint a band, the static sheet's word rules (they must precede the scripts), and the
+  catalogue's seven texts: about 0.8 to 1.0 kB brotli per configuration, 1.4 kB with the embed and 1.7 kB with the wrappers (their extra shells), 75 B on the headless one.
+- **Deviations from the brief**: regex markers are refused in Markdown and `upgrade()` as before;
+  they pass only through the attribute. The removed lines have no syntax colour.
+
 ### D92. Cells that build on earlier cells (2026-12-05)
 
 A page with several playgrounds of one language often means one program told in parts: the
@@ -7959,6 +7997,40 @@ package, except Solid under `adapters/solid/` and in the Astro integration's hyd
 playground.css`; the former export `paidia/solid/playground.css` is gone, because the element
 adopts its sheet and a site that wants a look takes a preset.
 
+### D128. Any site that produces HTML: generators' blocks, `observe`, `--for json` (W28, 2026-12-06)
+
+Carries guarantees 7 to 9 of D108's third amendment; `docs/sites.md` is the guide.
+
+- **The language of a generated block** is read by `blockLanguage` (`packages/element/upgrade.ts`),
+  a pure function of a chain of nodes: the `<code>`, the `<pre>` and up to two `<div>` or
+  `<figure>` above it. On each node, nearest first, the first of a class `language-x`, `lang-x` or
+  `highlight-x`, `data-lang` or `data-language`, the class beside `sourceCode`. The value must
+  match `[A-Za-z0-9_+#.-]+`; the catalogue's aliases resolve it, and only a language of the index
+  is upgraded. The default selector and D80's allowlist are unchanged: a generator whose block
+  the default does not match (Sphinx, Zola, Pandoc, Material) gets a selector in the guide.
+  Output checked by running each generator on 2026-12-06: Hugo 0.170.0, MkDocs 1.6.1 (Material
+  9.7.7, pymdownx 11.0.2), Sphinx 9.1.0 with MyST 5.1.0, Jekyll 4.4.1, Zola 0.23.6, mdBook 0.5.4,
+  Pandoc 3.11. The unit test holds one fixture per generator (their opening tags).
+- **Why wrappers are limited to `div` and `figure`:** a `lang-` class on `<body>` or `<main>`
+  (a page's own language) must not name the language of a block.
+- **`upgrade({ observe: true, signal })`:** a `MutationObserver` on the root (child list,
+  subtree) runs one pass per animation frame until `signal` aborts. A pass skips what is in a
+  playground, so the wrap's own mutation ends in one empty pass. `data-upgrade` observes, on the
+  embed and on `define.js`. Rejected: a document-wide observer in the element (custom elements
+  already upgrade where they appear).
+- **The early `closest()` skip** of `upgrade.ts` is gone: the check after the index lookup now
+  holds the whole list (`paidia-playground`, `paidia-output`, `paidia-items`); `template` content
+  is not reached by `querySelectorAll`.
+- **`paidia headers --for json`:** `[{ path, name, value }]`, one entry per header of each rule
+  (`toJson`, `FORMATS`); a rule's detaches come first as entries with `value: null`, which
+  means remove the header (`--x-frame-options detach` needs it), then its sets, in rule order. A row in the headers' golden test.
+- **The morph test** (`tests/static.spec.ts`, Chromium): idiomorph 0.8.0 (dev dependency, 0BSD,
+  within D73's list; the lock only), the algorithm of htmx 4 and Turbo 8. The same HTML keeps the
+  reader's edit and the editor's focus; new text replaces the text; a new element and a clone
+  start from the page's text; a plain block that the morph brings is upgraded by the observer.
+- **Size:** the `upgrade` module grows from 10.8 kB to 11.14 kB (budget 11.1 to 11.2 kB); its
+  parse phase stays within 19.4 kB (19.39 kB measured).
+
 ### D129. The fewest tests that prove every feature (2026-12-06)
 
 The author's instruction: keep as few tests as possible that guarantee every feature works as
@@ -8017,37 +8089,3 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   embed builds fail a chunk with a module of it (`packages/element/no-framework.ts`), and
   `npm-check.ts` fails a file of the npm package that imports it. AGENTS.md rule 7 names the
   licence. No file of theirs is in `REUSE.toml`.
-
-### D128. Any site that produces HTML: generators' blocks, `observe`, `--for json` (W28, 2026-12-06)
-
-Carries guarantees 7 to 9 of D108's third amendment; `docs/sites.md` is the guide.
-
-- **The language of a generated block** is read by `blockLanguage` (`packages/element/upgrade.ts`),
-  a pure function of a chain of nodes: the `<code>`, the `<pre>` and up to two `<div>` or
-  `<figure>` above it. On each node, nearest first, the first of a class `language-x`, `lang-x` or
-  `highlight-x`, `data-lang` or `data-language`, the class beside `sourceCode`. The value must
-  match `[A-Za-z0-9_+#.-]+`; the catalogue's aliases resolve it, and only a language of the index
-  is upgraded. The default selector and D80's allowlist are unchanged: a generator whose block
-  the default does not match (Sphinx, Zola, Pandoc, Material) gets a selector in the guide.
-  Output checked by running each generator on 2026-12-06: Hugo 0.170.0, MkDocs 1.6.1 (Material
-  9.7.7, pymdownx 11.0.2), Sphinx 9.1.0 with MyST 5.1.0, Jekyll 4.4.1, Zola 0.23.6, mdBook 0.5.4,
-  Pandoc 3.11. The unit test holds one fixture per generator (their opening tags).
-- **Why wrappers are limited to `div` and `figure`:** a `lang-` class on `<body>` or `<main>`
-  (a page's own language) must not name the language of a block.
-- **`upgrade({ observe: true, signal })`:** a `MutationObserver` on the root (child list,
-  subtree) runs one pass per animation frame until `signal` aborts. A pass skips what is in a
-  playground, so the wrap's own mutation ends in one empty pass. `data-upgrade` observes, on the
-  embed and on `define.js`. Rejected: a document-wide observer in the element (custom elements
-  already upgrade where they appear).
-- **The early `closest()` skip** of `upgrade.ts` is gone: the check after the index lookup now
-  holds the whole list (`paidia-playground`, `paidia-output`, `paidia-items`); `template` content
-  is not reached by `querySelectorAll`.
-- **`paidia headers --for json`:** `[{ path, name, value }]`, one entry per header of each rule
-  (`toJson`, `FORMATS`); a rule's detaches come first as entries with `value: null`, which
-  means remove the header (`--x-frame-options detach` needs it), then its sets, in rule order. A row in the headers' golden test.
-- **The morph test** (`tests/static.spec.ts`, Chromium): idiomorph 0.8.0 (dev dependency, 0BSD,
-  within D73's list; the lock only), the algorithm of htmx 4 and Turbo 8. The same HTML keeps the
-  reader's edit and the editor's focus; new text replaces the text; a new element and a clone
-  start from the page's text; a plain block that the morph brings is upgraded by the observer.
-- **Size:** the `upgrade` module grows from 10.8 kB to 11.14 kB (budget 11.1 to 11.2 kB); its
-  parse phase stays within 19.4 kB (19.39 kB measured).
