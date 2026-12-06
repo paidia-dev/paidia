@@ -17,6 +17,12 @@
 #                      the elements, the embed, the frames and two languages as
 #                      npm packages; tests/embed.spec.ts runs the hash chain, the
 #                      tampered files and the escape tests for each frame form.
+#   checks.trusted-types  A page that enforces Trusted Types (docs/plan.md D122) runs
+#                      the elements, the editor, Vim, a graph and a server's Markdown
+#                      with no violation, and the loader makes its script elements
+#                      under its policy: tests/trusted-types.spec.ts and the one
+#                      test of tests/embed.spec.ts that names it, in three browsers
+#                      (a browser without Trusted Types skips them, with its reason).
 #   packages.e2e-packages
 #                      The built template packages the tests use, one
 #                      directory each (PLAYGROUND_PACKAGES for prepare.ts).
@@ -88,6 +94,27 @@
           export HOME=$TMPDIR
           node tests/embed-prepare.ts $TMPDIR/embed
           E2E_EMBED=$TMPDIR/embed npx playwright test -c playwright.embed.config.ts --reporter=line
+        '';
+        env = config.playwrightEnv;
+      };
+
+      checks.trusted-types = config.npmTask {
+        name = "trusted-types";
+        sources = lib.fileset.unions [
+          config.fileSets.npm
+          config.fileSets.packages
+          ../../packages/conformance/fixtures
+          ../../tests
+          ../../playwright.config.ts
+          ../../playwright.embed.config.ts
+        ];
+        script = ''
+          export HOME=$TMPDIR
+          node tests/prepare.ts $TMPDIR/e2e
+          E2E_DIR=$TMPDIR/e2e npx playwright test tests/trusted-types.spec.ts --reporter=line
+          node tests/embed-prepare.ts $TMPDIR/embed
+          E2E_EMBED=$TMPDIR/embed npx playwright test -c playwright.embed.config.ts \
+            -g "enforces Trusted Types" --reporter=line
         '';
         env = config.playwrightEnv;
       };
