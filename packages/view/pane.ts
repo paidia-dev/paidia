@@ -83,8 +83,7 @@ export function createPane(options: PaneOptions): Pane {
     live: (item) => pg.isLive(output) && !!item.id,
     act: (item, action, args, event) =>
       void pg.act(output, item.id ?? "", action, args, { by: event ?? "host" }).catch(() => {}),
-    owned: () => !pg.foreign,
-    owner: () => options.owner,
+    siteOwner: () => (pg.foreign ? undefined : options.owner),
   };
   const items = keyedList<Item>(
     root,

@@ -8,7 +8,7 @@
  */
 import { parseAnsi } from "../core/ansi.ts";
 import type { Translator } from "../core/i18n.ts";
-import { type CatalogView, siteItemGate } from "../kernel/index.ts";
+import { type CatalogView, siteSettings } from "../kernel/index.ts";
 import type { Item, Range } from "../protocol/index.ts";
 import { type Entry, h, outputSink, set } from "./dom.ts";
 import { type Linker, linkState } from "./linker.ts";
@@ -27,13 +27,12 @@ export interface ItemEnv {
   /** Runs an action of an item. */
   act(item: Item, action: string, args: unknown, event: Event | undefined): void;
   /**
-   * Whether the items come from the site's own code and package, so a view the site wrote may
-   * draw them (D124): false for foreign code or a foreign package, and for items the site only
-   * holds (a stored snapshot).
+   * The element whose light DOM holds a view the site wrote, so the site's stylesheet reaches it
+   * (D124); none where there is none, and none when the items may come from foreign code or a
+   * foreign package, or are items the site only holds (a stored snapshot): no site view draws
+   * those.
    */
-  owned(): boolean;
-  /** The element whose light DOM holds a site's view, so the site's stylesheet reaches it; none where there is none. */
-  owner(): HTMLElement | undefined;
+  siteOwner(): HTMLElement | undefined;
 }
 
 const PLAIN = new Set(["text/plain", "text/x-ansi"]);
@@ -117,42 +116,40 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
     }
   }
 
-  function drawView(first: Item): void {
-    // A kind the site wrote a view for, whose item the kernel checked and froze: the site's view
-    // draws it. Anything else is the framework's (D124).
-    const site = env.owner() ? siteItemGate()?.(first, env.owned()) : undefined;
-    const item = site?.item ?? first;
-    const drawn = site ? `site ${item.kind}` : item.kind;
-    if (kind !== drawn) {
+  function drawView(item: Item): void {
+    if (kind !== item.kind) {
       view?.destroy();
       view = undefined;
       text?.sink?.destroy();
       text = undefined;
       body.replaceChildren();
     }
-    kind = drawn;
     if (view) {
       view.update(item);
       return;
     }
-    if (loading === drawn) return;
-    const wanted = drawn;
+    if (loading === item.kind) return;
+    const wanted = item.kind;
     loading = wanted;
     // The view's chunk, with the host that gives it its context, loads with the first item of its kind.
     void import("./items/host.ts")
       .then((m) =>
-        m.mountItemView(body, item, { env, current: () => current, outer, setPart }, site?.view),
+        m.mountItemView(
+          body,
+          current,
+          { env, current: () => current, outer, setPart },
+          siteSettings.views.length > 0,
+        ),
       )
       .then(
         (mounted) => {
-          if (destroyed || loading !== wanted) {
+          if (destroyed || loading !== wanted || current.kind !== wanted) {
             mounted.destroy();
             return;
           }
           loading = undefined;
           view = mounted;
-          // The item may have changed while the view loaded.
-          drawView(current);
+          view.update(current);
         },
         () => {
           if (loading === wanted) loading = undefined;
@@ -172,7 +169,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
         }
         drawText(item);
       } else drawView(item);
-      if (PLAIN.has(item.kind)) kind = item.kind;
+      kind = item.kind;
       shown = item;
       // Hover, focus and the page's marks.
       const range = item.source;

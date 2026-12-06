@@ -104,8 +104,8 @@ export function mountItems(
         .catch(() => {}),
     // Only what the bound playground produced and still follows: a snapshot the page holds
     // (a store, a share) may come from anywhere, so no view of the site's draws it (D124).
-    owned: () => ownOutput && !!props.playground && !props.playground.foreign,
-    owner: () => props.owner,
+    siteOwner: () =>
+      ownOutput && props.playground && !props.playground.foreign ? props.owner : undefined,
   };
   const items = keyedList<Item>(
     root,

@@ -55,7 +55,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["define.js"],
-    budget: 8800,
+    budget: 8400,
     reach: "kernel",
   },
   "static-sheet": {
@@ -86,7 +86,7 @@ export const MODULES = {
     loads: "near",
     needs: [],
     files: ["controls.js"],
-    budget: 11000,
+    budget: 10600,
     reach: "page",
   },
   pane: {
@@ -212,12 +212,12 @@ export const MODULES = {
   },
   "site-view": {
     holds:
-      "a view the site wrote (D124): its host in the element's light DOM, the narrow context, the guard around the view's calls",
-    by: ["`defineItemView`'s kind"],
+      "the views the site wrote (D124): the registry and its checks, the gate (schema, frozen copy, foreign items refused), the host in the element's light DOM, the narrow context, the guard around the view's calls",
+    by: ["an item drawn on a page that called `defineItemView`"],
     loads: "item",
     needs: ["playground"],
     files: ["site"],
-    budget: 500,
+    budget: 1200,
     reach: "page",
   },
   "remote-notice": {
@@ -311,6 +311,25 @@ export const MODULES = {
     needs: ["playground"],
     files: ["lsp"],
     budget: 7000,
+    reach: "page",
+  },
+  "site-features": {
+    holds:
+      "the site's own features (D124): the checks of `configure({ features })`, `when()`, and the install",
+    by: ["`configure({ features })`, on each playground"],
+    loads: "active",
+    needs: ["playground"],
+    files: ["site-features"],
+    budget: 700,
+    reach: "page",
+  },
+  "editor-extensions": {
+    holds: "the site's CodeMirror extensions (D124): their sources resolved and merged",
+    by: ["`configure({ editorExtensions })` or the property, with CodeMirror"],
+    loads: "active",
+    needs: ["editor-basic"],
+    files: ["editor-extensions"],
+    budget: 400,
     reach: "page",
   },
   marks: {
@@ -465,7 +484,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["index.js"],
-    budget: 9800,
+    budget: 8900,
     reach: "kernel",
   },
   highlight: {
@@ -563,7 +582,7 @@ export const CONFIGURATIONS = {
   upgrade: {
     page: "one script with `data-upgrade`, blocks three viewports below the top",
     budget: 205900,
-    parse: 19900,
+    parse: 19400,
     asserts: "nothing but `define` and `upgrade` is fetched until a block comes near (D110)",
   },
   run: {

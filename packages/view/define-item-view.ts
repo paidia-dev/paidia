@@ -17,7 +17,7 @@
  *
  * - Its own kinds only: `application/vnd.<package>.<name>+json`. A kind the framework draws,
  *   `text/html` and a name without a package are refused, as is a second view of one kind.
- * - A schema is required. The kernel checks every item's data against it and gives the view a
+ * - A schema is required. The framework checks every item's data against it and gives the view a
  *   frozen copy; an item that does not fit is drawn the built-in way, never by the view.
  * - Items from foreign code (a share link, another user's program) or from a foreign package
  *   never reach the view, and nor do items a page only holds in a snapshot.
@@ -28,7 +28,7 @@
  * - `ctx` has the language id, the translator, the links to the document and the item's actions;
  *   not the catalogue, a renderer, a port or a setting, and no way to lower a sandbox switch.
  */
-import { defineItemKind } from "../kernel/index.ts";
+import { siteSettings } from "../kernel/index.ts";
 import type { Item, Schema } from "../protocol/index.ts";
 import type { ItemView, SiteItemCtx } from "./items/types.ts";
 
@@ -50,12 +50,13 @@ export interface ItemViewSpec<T> {
   view(host: HTMLElement, item: SiteItem<T>, ctx: SiteItemCtx): SiteItemViewHandle<T>;
 }
 
-/** Registers a view for a kind of the site's own; a `TypeError` says what is refused. */
-export function defineItemView<T>(spec: ItemViewSpec<T>): void {
-  if (typeof spec !== "object" || spec === null)
-    throw new TypeError("defineItemView: expected { kind, schema, view }");
-  const { kind, schema, view } = spec;
-  defineItemKind(kind, schema as Schema<unknown>, view);
-}
+/**
+ * Registers a view for a kind of the site's own. Checked when the first item is drawn (a `TypeError`
+ * said in the console: a kind that is built in, `text/html` or not a package's own, no schema, a
+ * second view of one kind), so a page that registers none carries none of the checks.
+ */
+export const defineItemView = <T>(spec: ItemViewSpec<T>): void => {
+  siteSettings.views.push(spec);
+};
 
 export type { ItemView, SiteItemCtx };

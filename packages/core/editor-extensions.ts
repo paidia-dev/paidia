@@ -4,7 +4,7 @@
  * them after its own, so its keys and marks keep their precedence, and CodeMirror itself says
  * when a value is not an extension (a second copy of its packages is the usual cause).
  */
-import { type EditorExtensionsSource, siteEditorExtensions } from "../kernel/index.ts";
+import type { EditorExtensionsSource } from "../kernel/index.ts";
 
 const flatten = (value: unknown): unknown[] => {
   if (Array.isArray(value)) return value;
@@ -22,12 +22,21 @@ const flatten = (value: unknown): unknown[] => {
  */
 export async function resolveEditorExtensions(
   own: EditorExtensionsSource | undefined,
+  site: readonly unknown[],
 ): Promise<readonly unknown[]> {
   const found: unknown[] = [];
-  for (const source of [siteEditorExtensions(), own]) {
+  for (const source of [...site, own]) {
     if (source === undefined) continue;
+    if (!Array.isArray(source) && typeof source !== "function") {
+      console.error(
+        "editorExtensions: expected an array of CodeMirror extensions, or a function that imports a module of them",
+      );
+      continue;
+    }
     try {
-      found.push(...flatten(typeof source === "function" ? await source() : source));
+      found.push(
+        ...flatten(typeof source === "function" ? await (source as () => unknown)() : source),
+      );
     } catch (error) {
       console.error("editorExtensions did not load; the editor starts without them:", error);
     }

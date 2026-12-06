@@ -213,7 +213,7 @@ class PaidiaPlaygroundImpl implements Implementation {
       ...(this.#attr("label") ? { label: this.#attr("label") as string } : {}),
       ...(disable.length > 0 ? { disable } : {}),
       ...(this.#editorExtensions ? { editorExtensions: this.#editorExtensions } : {}),
-      attributes: new Map(host.getAttributeNames().map((n) => [n, host.getAttribute(n) ?? ""])),
+      element: host,
       ...(Number.isFinite(timeout) && timeout > 0 ? { runTimeout: timeout } : {}),
     };
   }

@@ -19,6 +19,7 @@
  *   `Transaction.remote`, outside the undo history; the selection maps
  *   through them. `onLocalChange` reports every other change.
  */
+import type { EditorExtensionsSource } from "../kernel/index.ts";
 import {
   createTranslator,
   onLocales,
@@ -714,6 +715,18 @@ const accessExtension = (readOnly: boolean): Extension =>
   readOnly
     ? [EditorState.readOnly.of(true), EditorView.contentAttributes.of({ "aria-readonly": "true" })]
     : [];
+
+/**
+ * The site's CodeMirror extensions, then the playground's own (D124): nothing, and no more code,
+ * unless one is given.
+ */
+export const siteExtensions = (
+  own: EditorExtensionsSource | undefined,
+  site: readonly unknown[],
+) =>
+  own === undefined && site.length === 0
+    ? []
+    : import("./editor-extensions.ts").then((m) => m.resolveEditorExtensions(own, site));
 
 export function createEditor(options: EditorOptions): Editor {
   const root = options.host.shadowRoot ?? options.host.attachShadow({ mode: "open" });

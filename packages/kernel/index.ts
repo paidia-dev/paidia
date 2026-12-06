@@ -26,7 +26,11 @@ export {
   type Sandbox,
   type SandboxOptions,
   type Settings,
+  type EditorExtensionsSource,
+  type FeatureDeclarations,
   type SiteFeatureOptions,
+  type SiteSettings,
+  siteSettings,
   type Source,
   settings,
 } from "./config.ts";
@@ -43,16 +47,7 @@ export {
   type QueryNotification,
 } from "./connection.ts";
 export type { Autorun, AutorunEntry, AutorunFacts } from "../sandbox/switch.ts";
-export { siteItemGate } from "./config.ts";
 export { diagnoseSandbox } from "./diagnose.ts";
-export { defineItemKind } from "./item-kinds.ts";
-export {
-  type EditorExtensionsSource,
-  type FeatureDeclarations,
-  type SiteFeature,
-  siteEditorExtensions,
-  siteFeatures,
-} from "./seams.ts";
 export type { EngineState, RunLimits } from "./engine.ts";
 export type { GrammarSource } from "./grammar.ts";
 export { htmlOf, toNodes } from "./html.ts";

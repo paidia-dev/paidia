@@ -374,10 +374,10 @@ export interface PlaygroundOptions {
    */
   editorExtensions?: EditorExtensionsSource;
   /**
-   * What the page declared for this playground, for a site feature's `when` (D124): the element's
-   * attributes by name. The element passes it; a playground made in script has none.
+   * The element this playground is for, so a site feature's `when` (D124) can read its attributes.
+   * The element passes itself; a playground made in script has none.
    */
-  attributes?: ReadonlyMap<string, string>;
+  element?: { getAttributeNames(): string[]; getAttribute(name: string): string | null };
   /** A ceiling for a whole `run()`, in ms (default none). */
   runTimeout?: number;
   /**

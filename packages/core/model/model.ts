@@ -42,6 +42,7 @@ import {
   type QueryNotification,
   type RunLimits,
   settings,
+  siteSettings,
   type Why,
   type WhyDocument,
 } from "../../kernel/index.ts";
@@ -80,7 +81,6 @@ import {
   toDocumentRange,
 } from "../code-range.ts";
 import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
-import { resolveEditorExtensions } from "../editor-extensions.ts";
 
 import type { Playground } from "../facade.ts";
 import type { Highlighter, Token } from "../highlight.ts";
@@ -126,7 +126,10 @@ type CoreSnapshot = ModelSnapshot;
 
 /** The built-in features a model may load by name: the facade passes them, `createModel()` has none (D117). */
 export type FeatureLoaders = {
-  [N in keyof FeatureApis]?: () => Promise<BuiltinFeature<FeatureApis[N]>>;
+  [N in keyof FeatureApis]?: (
+    model: Model,
+    options: PlaygroundOptions,
+  ) => Promise<BuiltinFeature<FeatureApis[N]>>;
 };
 
 /** What a model keeps per output. */
@@ -1978,7 +1981,11 @@ export class Model extends EventTarget {
     }
     // The site's CodeMirror extensions, for the editor that is CodeMirror (D124).
     const extensions =
-      plain || this.#adapter ? [] : await resolveEditorExtensions(this.#options.editorExtensions);
+      plain || this.#adapter
+        ? []
+        : await import("../editor.ts").then((m) =>
+            m.siteExtensions(this.#options.editorExtensions, siteSettings.editorExtensions),
+          );
     const highlighter = plain
       ? (undefined as never)
       : await this.#loadHighlight((this.#conn as Connection).package).catch((e) => {
@@ -2110,7 +2117,7 @@ export class Model extends EventTarget {
             `no loader for the feature "${name}": a model made by createModel() takes the feature you import, use(feature)`,
           ),
         );
-      loading = load().then((feature) => this.use(feature));
+      loading = load(this, this.#options).then((feature) => this.use(feature));
       this.#loading.set(name, loading);
       const done = () => this.#loading.delete(name);
       loading.then(done, done);

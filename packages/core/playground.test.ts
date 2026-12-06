@@ -1514,7 +1514,9 @@ describe("a site's features (D124)", () => {
       },
     });
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { pg } = rig({ attributes: new Map([["data-acme", "on"]]) });
+    const { pg } = rig({
+      element: { getAttributeNames: () => ["data-acme"], getAttribute: () => "on" },
+    });
     await pg.ready;
     await settle();
     expect(installed).toEqual(["acme.yes"]);

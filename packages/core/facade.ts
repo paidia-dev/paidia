@@ -5,13 +5,12 @@
  * and the features it names. The core's own members come from `Model`.
  */
 
-import { type By, type CatalogView, siteFeatures } from "../kernel/index.ts";
+import { type By, type CatalogView, siteSettings } from "../kernel/index.ts";
 import type { OutputDecl, Position, Range, RangeInput } from "../protocol/index.ts";
 import type { Use } from "./cells.ts";
 import type { TextChange } from "./changes.ts";
 import type { EditorFactory, Keymap } from "./editor.ts";
 import type { Token } from "./highlight.ts";
-import type { Feature } from "./model/feature.ts";
 import { type FeatureLoaders, Model } from "./model/model.ts";
 import type {} from "./features/lsp.ts";
 import type {} from "./features/share.ts";
@@ -249,7 +248,9 @@ export interface Playground extends EventTarget {
  * The built-in features by their names in `modules.ts`, each its own chunk: a bundler sees
  * one `import()` per feature, and a reader downloads one when a method or an option needs it.
  */
-const LOADERS: FeatureLoaders = {
+const LOADERS = {
+  "paidia.site": (m: Model, o: PlaygroundOptions) =>
+    import("./site-features.ts").then((x) => x.installSiteFeatures(m, o)),
   lsp: () => import("./features/lsp.ts").then((m) => m.lsp),
   storage: () => import("./features/stored.ts").then((m) => m.storage),
   share: () => import("./features/share.ts").then((m) => m.share),
@@ -258,40 +259,7 @@ const LOADERS: FeatureLoaders = {
   remote: () => import("./features/remote.ts").then((m) => m.remote),
   cells: () => import("./features/cells.ts").then((m) => m.cells),
   autorun: () => import("./features/autorun.ts").then((m) => m.autorun),
-};
-
-/**
- * The site's features this playground uses (D124): those whose `when(declarations)` says yes,
- * each as a loader of the feature its `load()` imports. A `when` that throws is no.
- */
-function siteLoaders(options: PlaygroundOptions): Record<string, () => Promise<Feature>> {
-  const found: Record<string, () => Promise<Feature>> = {};
-  const declarations = Object.freeze({
-    language: options.language,
-    attributes: options.attributes ?? new Map<string, string>(),
-  });
-  for (const site of siteFeatures()) {
-    let uses = false;
-    try {
-      uses = site.when(declarations) === true;
-    } catch (error) {
-      console.error(`the feature ${site.id}: when() threw:`, error);
-    }
-    if (!uses) continue;
-    found[site.id] = async () => {
-      const loaded = (await site.load()) as Record<string, unknown> | undefined;
-      const feature = (loaded?.["default"] ?? loaded?.["feature"] ?? loaded) as
-        | Partial<Feature>
-        | undefined;
-      if (feature?.name !== site.id || typeof feature.install !== "function")
-        throw new TypeError(
-          `the feature ${site.id}: load() must give a Feature named "${site.id}" (as its default export or as \`feature\`)`,
-        );
-      return feature as Feature;
-    };
-  }
-  return found;
-}
+} as FeatureLoaders;
 
 /** The snapshot keys of the features, empty until one is installed. */
 const EMPTY = {
@@ -313,13 +281,11 @@ class PlaygroundFacade extends Model implements Playground {
   readonly #ready: Promise<void>;
 
   constructor(options: PlaygroundOptions) {
-    const site = siteLoaders(options);
-    super(options, { loaders: { ...LOADERS, ...site } as unknown as FeatureLoaders, empty: EMPTY });
+    super(options, { loaders: LOADERS, empty: EMPTY });
     this.#options = options;
-    for (const id of Object.keys(site))
-      void this.loadFeature(id as never).catch((error) =>
-        console.error(`the feature ${id} did not load:`, error),
-      );
+    // The site's features (D124): checked and installed by a chunk only a page with some loads.
+    if (siteSettings.features.length > 0)
+      void this.loadFeature("paidia.site" as never).catch(() => {});
     // What the page's options declare loads with the playground, and the first run waits for it.
     if (this.#stores()) void this.loadFeature("storage").catch(() => {});
     if (options.share) void this.loadFeature("share").catch(() => {});

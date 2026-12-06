@@ -85,11 +85,12 @@ defineItemView({
 });
 ```
 
-- A `schema` is required: the kernel checks the item's data with it, copies the item and freezes
+- A `schema` is required: the framework checks the item's data with it, copies the item and freezes
   it before the view sees it. An item that fails is drawn the built-in way, with one console error
   per kind.
-- Refused with a `TypeError`: `text/html`, the framework's `application/vnd.playground.*`
-  kinds, a name with no package, a kind that has a view already.
+- Refused, with a console error when the first item is drawn (the checks load only then):
+  `text/html`, the framework's `application/vnd.playground.*` kinds, a name with no package, a
+  kind that has a view already.
 - `host` is an element in the output's light DOM, slotted into its shadow tree: your stylesheet
   and your framework's contexts reach it. Make nodes with the DOM or with your framework, never
   from a string of markup. `ctx` is `{ language, translator, linker, act }`: the words, the links

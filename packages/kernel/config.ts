@@ -13,31 +13,29 @@
 import { renderersKey } from "../protocol/renderers.ts";
 import type { Catalogue } from "../protocol/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
-import type { Item } from "../protocol/index.ts";
 import type { FrameKind } from "../sandbox/frame/policy.ts";
 import { validateAutorun } from "../sandbox/autorun/validate.ts";
 import { validateNetwork } from "../sandbox/network/validate.ts";
 import { validateRenderers } from "../sandbox/renderers/validate.ts";
 import type { PageLimits } from "../protocol/remote.ts";
 import { startReader } from "./reader.ts";
-import {
-  type EditorExtensionsSource,
-  type FeatureDeclarations,
-  checkEditorExtensions,
-  checkFeatures,
-} from "./seams.ts";
-
 /**
- * The gate for a site's item views (`item-kinds.ts` sets it with the first view a site registers):
- * the pane asks it, so a page that registers none loads none of it. Held here, in a chunk too
- * large to be copied into another, so that the pane and the registry share one.
+ * What a site adds besides settings (D124), raw: `configure` only keeps what it was given, and the
+ * chunks that use it (`core/site-features.ts`, `core/editor-extensions.ts`, `view/items/site.ts`)
+ * check it when a page first needs it, so a page that adds nothing loads none of that code.
  */
-let itemGate:
-  | ((item: Item, owned: boolean) => { view: unknown; item: Item } | undefined)
-  | undefined;
-export const siteItemGate = () => itemGate;
-export const setSiteItemGate = (gate: NonNullable<typeof itemGate>): void => {
-  itemGate = gate;
+export interface SiteSettings {
+  /** Each `configure({ features })` object, in order. */
+  features: unknown[];
+  /** Each `configure({ editorExtensions })` value, in order. */
+  editorExtensions: unknown[];
+  /** Each `defineItemView` spec, in order. */
+  readonly views: unknown[];
+}
+export const siteSettings: SiteSettings = {
+  features: [],
+  editorExtensions: [],
+  views: [],
 };
 
 /**
@@ -55,7 +53,19 @@ const catalogues: Readonly<Catalogue>[] = [];
 declare const __PAIDIA_BUILT__: boolean | undefined;
 let configured: string | undefined;
 
-export type { EditorExtensionsSource, FeatureDeclarations } from "./seams.ts";
+/**
+ * CodeMirror extensions of the site (D124): given as they are, or as a lazy import of a module
+ * whose default export or whose `extensions` are them. The editor resolves them.
+ */
+export type EditorExtensionsSource = readonly unknown[] | (() => Promise<unknown>);
+
+/** What a playground declares, for a site feature's `when`: plain data, nothing live. */
+export interface FeatureDeclarations {
+  /** The package id or alias the playground asks for. */
+  readonly language: string;
+  /** The element's attributes by name (empty for a playground made in script). */
+  readonly attributes: ReadonlyMap<string, string>;
+}
 
 /** A site feature as `configure({ features })` takes it. */
 export interface SiteFeatureOptions {
@@ -160,11 +170,6 @@ export function configure(given: {
         : configured;
   const integrity = options.integrity ?? indexIntegrity;
   const nextDefaults = options.defaults === undefined ? undefined : checkDefaults(options.defaults);
-  const addFeatures = options.features === undefined ? undefined : checkFeatures(options.features);
-  const addExtensions =
-    options.editorExtensions === undefined
-      ? undefined
-      : checkEditorExtensions(options.editorExtensions);
   if (frozen) {
     const changed = Object.entries({
       sources: nextSources !== undefined && JSON.stringify(nextSources) !== JSON.stringify(sources),
@@ -191,8 +196,8 @@ export function configure(given: {
   if (options.integrity !== undefined) indexIntegrity = options.integrity;
   for (const [$lang, texts] of Object.entries(options.messages ?? {}))
     catalogues.push(Object.freeze({ ...texts, $lang }));
-  addFeatures?.();
-  addExtensions?.();
+  for (const key of ["features", "editorExtensions"] as const)
+    if (options[key] !== undefined) siteSettings[key].push(options[key]);
 }
 
 /**
