@@ -376,7 +376,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["../embed.js"],
-    budget: 5000,
+    budget: 5800,
     reach: "kernel",
   },
 } as const satisfies Record<string, ModuleSpec>;
