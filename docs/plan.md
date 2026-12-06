@@ -4309,12 +4309,12 @@ root having no slot.
   each playground in every frame from first paint to the mounted editor: one position, for
   wrap, `attach`, the class form and `chrome="none"`. Chromium's layout-shift score stays under
   0.001: the code text starts a few pixels further right where the gutter is. Not covered: the
-  tabs row and the input fields (D91), which appear below the code when the package's outputs are
-  known (use `tabs="none"` or reserve the room; a page whose language declares no input has no
-  fields); a toolbar that wraps on a narrow screen; code that the editor wraps differently from the
+  tabs row, which appears when the package's outputs are known (use `tabs="none"` or reserve
+  it), and the input fields (D91), which a page gets only with `inputs` and which then appear below
+  the code the same way; a toolbar that wraps on a narrow screen; code that the editor wraps differently from the
   static `pre-wrap`. `upgrade()` itself adds the toolbar's height when it runs.
 - **Not here.** Static outputs (`itemsToHtml`), `renderStatic` and the Markdown plugins; the
-  attributes `markers`, `depends-on` and `argv` are carried to the element, which does not yet
+  attributes `markers`, `depends-on`, `argv` and `inputs` are carried to the element, which does not yet
   read them (`depends-on` is read since D92).
 
 ### D81. Translation, and the toolbar in a file per item (2026-12-05)
@@ -5743,7 +5743,7 @@ reserved height) and D81 (the toolbar's items, the status words).
   | The toolbar wrapping on a narrow screen when the sized label gets shorter | the toolbar may lose a row | not fixed: it depends on the page's width and the language; hiding `run-size` makes the label constant |
   | Gutter with the first diagnostics | none: line numbers are always there, diagnostics are underlines | none needed |
   | The line-number gutter growing a digit (9 to 10 lines) | the code starts a few pixels to the right | inherent to line numbers, not a shift of the box |
-  | The input fields appearing below the code when the manifest arrives (D91) | below the code only, as the tabs row | below the code, not the code (`input.spec.ts` watches the code's box); a page that cares reserves the room or the site's language declares no input |
+  | The input fields appearing below the code when the manifest arrives, only with `inputs` (D91) | below the code only, as the tabs row | below the code, not the code (`input.spec.ts` watches the code's box); a playground without `inputs` never has them, so its height is unchanged; a page that asks reserves the room |
   | The tabs row appearing when the package's outputs are known | below the code only | below the code, not the code; `tabs="none"` or a reserved row for a page that cares (D80) |
   | Fonts | the code uses the page's monospace; a web font swapping in changes the page's own text equally | the page's `font-display`; not ours |
   | Reset, a second run, a failure | the code's box is the same | measured |
@@ -7945,22 +7945,32 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   `npm-check.ts` fails a file of the npm package that imports it. AGENTS.md rule 7 names the
   licence. No file of theirs is in `REUSE.toml`.
 
-### D91. Input up front, copy and download (W12, 2026-12-06)
+### D91. Input up front, copy and download (W12, 2026-12-06; amended 2026-12-06)
 
-An output that asks the reader for input gets fields for it, and two controls act on the code.
+A playground can show fields for the input an output asks for, and two controls act on the code.
 
-- **Fields.** An output that `takes` `stdin` or `argv`, or declares `options`, shows a text area, a
-  line and a radio group per option, below the code (D106: never above it), for the selected
-  output. `core/features/input.ts` holds the values (the snapshot's `input`, by output id; `setInput()`
-  on the facade); the facade loads it when a connection binds and an output asks, so a page with
-  no such output downloads nothing of it. The view's fields are a lazy chunk (`view/input-fields.ts`),
-  drawn once the feature holds values. Every run of the output (Run, a live output, Refresh) sends
+- **Amended (the author, 2026-12-06): the fields are opt-in.** They are the site's choice, and a
+  playground keeps its look and height unless the page asks. The element's `inputs` attribute
+  (present and empty: every field the selected output declares; or a list of `stdin`, `argv`,
+  `options`), the model option `inputs` (`true` or that list), a fence's `inputs` flag and a block's
+  `data-pg-inputs` (the one new Markdown name) ask. Without it: no field is drawn, `input` and
+  `input-fields` never load, a run sends only the page's own `argv` (an `argv` feature of a few
+  lines supplies it), and a stored or shared `Program.input` is neither applied nor written. With
+  `inputs` and an output that declares none of the kinds asked: nothing is drawn.
+
+- **Fields.** With `inputs`, an output that `takes` `stdin` or `argv`, or declares `options`, shows a
+  text area, a line and a radio group per option, below the code (D106: never above it), for the
+  selected output. `core/features/input.ts` holds the values (the snapshot's `input`, by output
+  id, with the `kinds` the page asked for); the model loads it when a connection binds, `inputs` is
+  set and an output declares input. There is no `setInput` on the `Playground`: the fields write
+  through the feature. The view's fields are a lazy chunk (`view/input-fields.ts`, with their
+  layout sheet, adopted by the root they are in), drawn once the feature holds values. Every run of the output (Run, a live output, Refresh) sends
   the values through a new hook of the engine clients, `inputs(output)`; a value the call of `run()`
   names wins; the model still sends only what the output declares (D84), so a step that does not
   declare `argv` never gets the reader's. `stdin` is sent when not empty, `argv` when it has a word,
   `options` only the choices made.
 - **argv.** The field is one command line, split by `splitArgv` as a shell without expansion would
-  (spaces, `'…'`, `"…"`, backslash); the worker gets the list. It starts as the page's own text:
+  (spaces, `'…'`, `"…"`, backslash; `core/argv.ts`); the worker gets the list. It starts as the page's own text:
   `argv` on the element, a fence's `argv` or a block's `data-pg-argv` (both already reach the element
   as that attribute; the model option is `argv`). It is never stored and never in a share link, and a
   program loaded from either leaves it as the page wrote it: no link or store can pass arguments.
@@ -7986,9 +7996,10 @@ An output that asks the reader for input gets fields for it, and two controls ac
   unchanged.
 - **Test.** `tests/input.spec.ts` (three browsers; the clipboard step only in Chromium, which grants
   the permission): fields below the code, `argv` from the attribute, stdin, argv and an option
-  reaching the run of `echo-input`, Copy by a press and by `command="--copy"`, Download's file, a foreign
+  reaching the run of `echo`, `echo` without `inputs` (no field, no `input` or `input-fields` request, no stored input sent), the list form, Copy by a press and by `command="--copy"`, Download's file, a foreign
   package without Download, one axe scan over the fields and controls. Unit tests: the ZIP read back,
-  `splitArgv`, the sources of each value, the controls' state.
+  `splitArgv`, the sources of each value, a stored program's input ignored without the feature,
+  the controls' state.
 - **Deviations from the brief.** Download fetches the package's project files on the press (the
   files are the package's, not in the page); Copy's acknowledgement ("Copied") is not drawn; the
   `<paidia-output>` pane has no fields yet (the playground's pane does); `--copy` did not exist
@@ -7998,23 +8009,24 @@ An output that asks the reader for input gets fields for it, and two controls ac
   functional language with a toplevel) takes `stdin` and `argv`; a compiled language that builds and
   runs a program takes both on its run step; a checker or a proof assistant takes neither.
 - **Size.** The brief's ceiling of 300 B per configuration for a page that uses none of it is not
-  met. Measured with `configurations` (the same tool, main `c0a025d2` against this change, echo
-  served without input): below-fold +579 B, upgrade +579, readonly-none +628, run +605, parts +643,
-  plain +598, basic +573, full +590, headless +105, embed +836, wrappers +609 (React +699). The
-  files every page loads, in brotli (element build, same tool): `playground` +279, `common` +51
-  (the sheet's rules for the fields), `control` +39, `messages` +33 (four keys), `shells` +13 (the
-  `argv` attribute), `controls` +11, `define` -6: 420 B. In `playground`: the view's mount of the
-  fields and its path to a lazy control about 56 B, the element's `argv` attribute and
-  `--copy`/`--download` commands about 35, and the model's and facade's part about 190 (the
-  `inputs` hook of a run, the load of the `input` feature when a manifest has an output that
-  takes input, `setInput`, the loader row, the snapshot key, `foreign`). What moved out already:
-  the fields, their values and the storage and share cleaning (the `input` chunk), Copy and
-  Download, the message texts of the fields' labels stay (they are the translator's). A language
-  with `takes` or `options` also loads `input` and `input-fields` (about 1.8 kB together).
-  Budgets moved: `controls` 10600 to 10900, `input` 1000, `input-fields` 900, `control-copy` 300,
-  `control-download` 1500, `share` 500 to 600 (it carries the input), the wrappers' ceiling 2000 to
-  2100.
-- **Layout.** The fields appear below the code when the manifest arrives, as the tabs row does; they
-  never move the code, and what follows them moves once (D80's "Not covered", D106's table). The
-  test sites serve `echo` without its `takes` and `options`, so the layout tests measure what they
-  did; `echo-input` is the fixture whole, for `tests/input.spec.ts`, which watches the code's box.
+  met. Measured with `configurations` (the same tool; main `c0a025d2` against this change; the echo
+  fixture served whole, no page asks for fields): below-fold +535 B, upgrade +601, readonly-none
+  +577, run +565, parts +603, plain +571, basic +524, full +539, headless +116, embed +853, wrappers
+  +571 (React +730). The fields' sheet moved into the `input-fields` chunk, `setInput` went, the
+  page's `argv` has a feature of its own, `cleanInput` is in the `input` chunk, and the goldens are
+  main's. What stays eager, in brotli (element build, the same tool, about 20 B of noise between
+  builds): `playground` +264 to +334, `control` +38, `messages` +33 (four keys), `shells` +12 (the
+  attribute names `argv` and `inputs`), `controls` +11, `common` -19, `define` +1: 340 to 410 B.
+  In `playground`: the view's path to a lazy control (`ready`, the drawn names) and its mount of
+  the fields, the element's `argv` and `inputs` options and its `--copy`/`--download` commands and
+  `title`, the model's trigger for the `input` feature, its `inputs` hook of a run, the load of a
+  stored program's input and `foreign`, and the facade's loader rows and snapshot key: about 18 to
+  50 B each, none larger. `control` is `<paidia-control>`'s lazy rebind and `title`. A page with
+  `inputs` also loads `input` (1.0 kB) and `input-fields` (1.1 kB with the sheet); one with `argv`
+  and no `inputs` loads `argv` (0.3 kB). Rows and ceilings: `controls` and `share` are back at
+  main's, the wrappers' ceiling stays at 2100 (Preact's wrapper is 2008 B); new rows `input` 1100,
+  `input-fields` 1100, `argv` 400, `control-copy` 300, `control-download` 1500.
+- **Layout.** With `inputs` the fields appear below the code when the manifest arrives, as the tabs
+  row does; they never move the code, and what follows them moves once (D80's "Not covered",
+  D106's table). The echo fixture declares input and is served whole: no layout test moved, since
+  none of their pages asks.

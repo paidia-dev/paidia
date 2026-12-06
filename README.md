@@ -148,10 +148,13 @@ code and the package's project files, named after the element's `title`; name th
 or press them from any button with `command="--copy"` or `--download`. Download is not there for
 a package from outside the site's sources.
 
-An output whose package declares `takes` or `options` shows fields below the code for its standard
-input, its arguments and its options, and sends them with every run. `argv="--fast"` on the
-element is the arguments' first text; the reader's input is kept and shared with the code, the
-arguments never are (docs/plan.md D91).
+A page that wants fields adds `inputs` to the element (or a list of `stdin`, `argv`, `options`; a
+fence's `inputs` flag does the same): an output whose package declares `takes` or `options` then
+shows fields below the code for its standard input, its arguments and its options, and sends them
+with every run. Without `inputs` a playground has none and keeps its height. `argv="--fast"` on
+the element is the arguments sent to an output that takes them, and the first text of the
+arguments' field; the reader's input is kept and shared with the code, the arguments never are
+(docs/plan.md D91).
 
 The model alone is enough for a chat, a REPL or a Markdown preview, and any framework can bind
 it (docs/plan.md D79):
