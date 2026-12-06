@@ -66,6 +66,8 @@ cdn/element/output-HASH.js
 cdn/element/outputs-HASH.js
 cdn/element/playground-HASH.js
 cdn/element/playground.css
+cdn/element/sandbox-network-HASH.js
+cdn/element/sandbox-renderers-HASH.js
 cdn/element/shells-HASH.js
 cdn/element/static.css
 cdn/element/upgrade-HASH.js
@@ -133,7 +135,6 @@ element/html-custom-data.json
 element/static.css
 element/web-types.json
 frame/messages.js
-frame/policy.js
 frame/render.js
 frame/world.js
 headers/index.js
@@ -159,6 +160,7 @@ kernel/render-host.js
 kernel/router.js
 kernel/rpc.js
 kernel/sandbox.js
+kernel/switches.js
 locales/en.js
 markdown/fences.js
 markdown/markdown-it.js
@@ -166,6 +168,18 @@ markdown/rehype.js
 markdown/remark.js
 markdown/vite.js
 package.json
+sandbox/frame/policy.js
+sandbox/index.js
+sandbox/network/build.js
+sandbox/network/page.js
+sandbox/network/policy.js
+sandbox/network/validate.js
+sandbox/network/verify.js
+sandbox/renderers/build.js
+sandbox/renderers/page.js
+sandbox/renderers/validate.js
+sandbox/renderers/verify.js
+sandbox/switch.js
 serve/index.js
 solid/Playground.jsx
 solid/PlaygroundItems.jsx
