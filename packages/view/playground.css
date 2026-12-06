@@ -199,6 +199,10 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* A framework wrapper's element for a slot adds no box of its own (D118). */
+  ::slotted(:is(span, div)[slot]) {
+    display: contents;
+  }
   /* required:end */
 
   /* The frame: one hairline, one radius, no shadow. Transparent: the page shows through. */
@@ -218,6 +222,17 @@
   /* The editor alone (chrome="none"): no frame, so it is exactly as tall as its lines (D66). */
   .pg.pg-bare {
     border: none;
+  }
+  /* Wraps a pane drawn by the rich view; it adds no box. */
+  .pg-rich {
+    display: contents;
+  }
+  /* A control drawn on its own (<paidia-control>): the tokens, none of the frame. */
+  .pg.pg-control {
+    display: inline-block;
+    overflow: visible;
+    border: none;
+    border-radius: 0;
   }
   .pg :focus-visible {
     outline: 2px solid var(--pg-focus, var(--pgd-focus));

@@ -302,6 +302,49 @@
       }
     },
     {
+      "includes": ["packages/view/**", "!**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "react",
+                      "react/**",
+                      "react-dom",
+                      "react-dom/**",
+                      "preact",
+                      "preact/**",
+                      "vue",
+                      "vue/**",
+                      "svelte",
+                      "svelte/**",
+                      "@angular/**",
+                      "solid-js",
+                      "solid-js/**",
+                      "@solidjs/**"
+                    ],
+                    "message": "No framework inside the framework (docs/plan.md D118): packages/view is plain DOM on dom.ts."
+                  },
+                  {
+                    "group": ["../solid/**", "../element/**", "../adapters/**"],
+                    "message": "Layers (docs/plan.md D108): the view imports no Solid code, element or wrapper."
+                  },
+                  {
+                    "group": ["../kernel/**", "!../kernel/index.ts"],
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/element/**", "!**/*.test.ts", "!**/*.test.tsx"],
       "linter": {
         "rules": {

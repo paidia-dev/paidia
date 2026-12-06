@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+/**
+ * Draws a built-in control from its definition (`paidia/controls`, docs/plan.md D116, D118): a
+ * button with its pieces named (D106), the examples menu, the Vim keys checkbox. The toolbar
+ * and `<paidia-control>` both draw through here, so a control looks and acts the same in both.
+ *
+ * A button's pieces: an icon slot, a label and, for Run, the download's size. A site restyles
+ * each piece with `::part(<part>-label)`, hides it, or fills it from the element's light DOM
+ * (`<svg slot="run-icon">`, `<span slot="run-label">`); the button's name and tooltip stay the
+ * words, so an icon-only button is still named. Every drawn control passes the reader's event
+ * to the model and names its act (`data-pg-act`, D115).
+ */
+import { type BoundControl, control, type ViewFacts } from "../core/controls/index.ts";
+import type { Playground } from "../core/playground.ts";
+import type { Translator } from "../core/i18n.ts";
+import { h, set, setText } from "./dom.ts";
+
+/** An example the page offers in the examples menu. */
+export interface ExampleEntry {
+  id: string;
+  label: string;
+  code: string;
+}
+
+export interface ControlEnv {
+  pg: Playground;
+  /** The translator now: the language can change. */
+  translator(): Translator;
+  /** What only the view knows (`keymap`, `readOnly`, `examples`, `output`, `notice`). */
+  facts(): ViewFacts;
+  /** The view's own part of a press, before the model's (showing a tab). */
+  before?(name: string, event: Event): void;
+  /** The examples menu's entries, and what choosing one does. */
+  examples?: {
+    list(): readonly ExampleEntry[];
+    choose(example: ExampleEntry): void;
+  };
+}
+
+export interface DrawnControl {
+  /** The control's node: a button, a menu or a label. */
+  readonly node: HTMLElement;
+  /** Whether the control applies now: a control that does not is not in the DOM. */
+  readonly hidden: boolean;
+  /** Reads the control's state again and sets what changed. */
+  update(): void;
+  destroy(): void;
+}
+
+/** The class a control's button carries: the look it shares with the built-in buttons. */
+const CLASS: Record<string, string> = {
+  run: "pg-run",
+  activate: "pg-run",
+  refresh: "pg-run",
+  stop: "pg-stop",
+  reset: "pg-reset",
+  edit: "pg-reset pg-edit",
+};
+
+/** The names `drawControl` draws. */
+export const DRAWN = ["run", "stop", "reset", "activate", "refresh", "keymap", "examples", "edit"];
+
+export function drawControl(
+  name: string,
+  env: ControlEnv,
+  options: { part?: string } = {},
+): DrawnControl {
+  const bound = control(env.pg, name, () => env.facts());
+  if (name === "examples") return drawExamples(bound, env);
+  if (name === "keymap") return drawKeymap(bound, env);
+  return drawButton(name, options.part ?? name, bound, env);
+}
+
+function drawButton(
+  name: string,
+  part: string,
+  bound: BoundControl,
+  env: ControlEnv,
+): DrawnControl {
+  const labelText = document.createTextNode("");
+  const label = h(
+    "span",
+    { class: "pg-label", part: `${part}-label` },
+    h("slot", { name: `${part}-label` }, labelText),
+  );
+  const size = h("span", { class: "pg-size", part: `${part}-size` });
+  const gap = document.createTextNode(" ");
+  const button = h(
+    "button",
+    {
+      type: "button",
+      class: CLASS[name] ?? `pg-${name}`,
+      part,
+      onclick: (event: MouseEvent) => {
+        env.before?.(name, event);
+        void bound.press(event);
+      },
+    },
+    h("slot", { name: `${part}-icon` }),
+    label,
+  );
+  // The framework-drawn Run names the site's remote while the reader has not agreed: a press of
+  // it is that agreement (D115, D118). The kernel registers nothing without a remote.
+  const named = name === "run" ? env.pg.nameRemoteHost(button) : undefined;
+  let hidden = true;
+  const state = {
+    update() {
+      const s = bound.state(env.translator());
+      hidden = s.hidden === true;
+      if (hidden) return;
+      const words = s.words ?? (s.detail ? `${s.label} ${s.detail}` : s.label);
+      setText(labelText, s.label);
+      set(button, "aria-label", words);
+      set(button, "title", words);
+      set(button, "disabled", s.disabled ?? false);
+      set(button, "aria-busy", s.busy ? "true" : undefined);
+      set(button, "data-pg-act", s.act);
+      if (s.detail) {
+        setText(size, s.detail);
+        if (!size.parentNode) button.append(gap, size);
+      } else if (size.parentNode) {
+        gap.remove();
+        size.remove();
+      }
+    },
+  };
+  state.update();
+  return {
+    node: button,
+    get hidden() {
+      return hidden;
+    },
+    update: state.update,
+    destroy: () => named?.(),
+  };
+}
+
+function drawKeymap(bound: BoundControl, env: ControlEnv): DrawnControl {
+  const input = h("input", {
+    type: "checkbox",
+    onchange: () => env.pg.setKeymap(input.checked ? "vim" : "default"),
+  });
+  const text = document.createTextNode("");
+  const node = h("label", { class: "pg-keymap", part: "keymap" }, input, " ", text);
+  let pressed: boolean | undefined;
+  return {
+    node,
+    hidden: false,
+    update() {
+      const s = bound.state(env.translator());
+      setText(text, s.label);
+      // The box keeps what the reader chose until the view's own `keymap` changes.
+      if (pressed !== (s.pressed ?? false)) {
+        pressed = s.pressed ?? false;
+        input.checked = pressed;
+      }
+    },
+    destroy() {},
+  };
+}
+
+function drawExamples(bound: BoundControl, env: ControlEnv): DrawnControl {
+  let listed = "";
+  let hidden = true;
+  const first = h("option", { value: "" });
+  const select = h(
+    "select",
+    {
+      class: "pg-examples",
+      part: "examples",
+      onchange: () => {
+        const chosen = env.examples?.list().find((e) => e.id === select.value);
+        if (chosen) env.examples?.choose(chosen);
+        select.value = "";
+      },
+    },
+    first,
+  );
+  return {
+    node: select,
+    get hidden() {
+      return hidden;
+    },
+    update() {
+      const s = bound.state(env.translator());
+      hidden = s.hidden === true;
+      if (hidden) return;
+      set(select, "aria-label", s.label);
+      setText(first, s.label);
+      const list = env.examples?.list() ?? [];
+      const signature = JSON.stringify(list.map((e) => [e.id, e.label]));
+      if (signature !== listed) {
+        listed = signature;
+        select.replaceChildren(first, ...list.map((e) => h("option", { value: e.id }, e.label)));
+      }
+    },
+    destroy() {},
+  };
+}

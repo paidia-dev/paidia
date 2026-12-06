@@ -2793,8 +2793,11 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   edit(options: { editor?: EditorRung } = {}): void {
     const fallback = settings().defaults.editor;
-    const raised = options.editor ?? (fallback === undefined || fallback === "none" ? "full" : fallback);
-    this.update(this.#rung() === "none" ? { readOnly: false, editor: raised } : { readOnly: false });
+    const raised =
+      options.editor ?? (fallback === undefined || fallback === "none" ? "full" : fallback);
+    this.update(
+      this.#rung() === "none" ? { readOnly: false, editor: raised } : { readOnly: false },
+    );
   }
 
   /** Read-only, or with no editor to type in (the `none` rung implies it, D114). */

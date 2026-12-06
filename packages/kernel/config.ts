@@ -238,7 +238,7 @@ function checkSandbox(given: unknown): Sandbox {
     } else if (key === "consent") {
       if (value !== "notice" && value !== "ask" && value !== "site")
         bad(`consent ${JSON.stringify(value)} must be "notice", "ask" or "site"`);
-      next.consent = value;
+      next.consent = value as Sandbox["consent"];
     } else bad(`unknown key ${JSON.stringify(key)}`);
   }
   const changed =
@@ -276,7 +276,7 @@ function checkDefaults(given: unknown): Readonly<Defaults> {
     if (key === "editor") {
       if (value !== "none" && value !== "basic" && value !== "full")
         bad(`editor ${JSON.stringify(value)} must be "none", "basic" or "full"`);
-      next.editor = value;
+      next.editor = value as NonNullable<Defaults["editor"]>;
     } else if (key === "autorun") {
       if (typeof value !== "boolean") bad(`autorun ${JSON.stringify(value)} must be true or false`);
       next.autorun = value as boolean;

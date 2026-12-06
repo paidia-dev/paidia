@@ -88,7 +88,11 @@ export interface Control {
    * stylesheet reaches it. `update` is called when the playground changed, `destroy` when the
    * control goes.
    */
-  readonly view?: (host: HTMLElement, control: BoundControl, context: ControlViewContext) => ControlViewHandle;
+  readonly view?: (
+    host: HTMLElement,
+    control: BoundControl,
+    context: ControlViewContext,
+  ) => ControlViewHandle;
 }
 
 /** What a control's view reads besides its control. */
