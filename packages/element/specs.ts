@@ -144,7 +144,7 @@ export const paidiaOutput: ShellSpec = {
   waits: [],
   queued: [],
   answers: {},
-  load: () => import("./output.tsx").then((m) => m.create),
+  load: () => import("./output.ts").then((m) => m.create),
   needs: named("for"),
 };
 
@@ -171,7 +171,7 @@ export const paidiaItems: ShellSpec = {
   waits: [],
   queued: [],
   answers: {},
-  load: () => import("./items.tsx").then((m) => m.create),
+  load: () => import("./items.ts").then((m) => m.create),
   needs: named("for"),
 };
 

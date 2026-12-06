@@ -240,6 +240,10 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `tab` | One tab. |
 | `output` | The selected output. |
 | `placeholder` | The text in an output that has not run. |
+| `remote` | The question whether the code may go to the site's remote, in an output. |
+| `remote-text` | Its words, with the host's name. |
+| `remote-send` | Its button that agrees and runs. |
+| `remote-cancel` | Its button that closes it. |
 | `item` | One item's container. |
 | `item-text` | A plain text item. |
 | `item-ansi` | Text with terminal colours. |
@@ -417,6 +421,10 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 | `stop-label` | Stop's label. |
 | `status` | A line of status: why a run failed or timed out. |
 | `placeholder` | The text in an output that has not run. |
+| `remote` | The question whether the code may go to the site's remote, in an output. |
+| `remote-text` | Its words, with the host's name. |
+| `remote-send` | Its button that agrees and runs. |
+| `remote-cancel` | Its button that closes it. |
 | `item` | One item's container. |
 | `item-text` | A plain text item. |
 | `item-ansi` | Text with terminal colours. |

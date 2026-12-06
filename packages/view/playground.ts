@@ -22,7 +22,7 @@ import { DRAWN, type DrawnControl, drawControl, type ExampleEntry } from "./cont
 import { type Entry, h, keyedList, set, setText } from "./dom.ts";
 import { createIndicator } from "./indicator.ts";
 import { createViewMessages } from "./messages.ts";
-import { createPane, type Pane, type RichOptions, type RichPane } from "./pane.ts";
+import { createPane, type Pane } from "./pane.ts";
 
 export type { ExampleEntry };
 
@@ -51,8 +51,6 @@ export interface PlaygroundViewOptions {
   disabled?: boolean | undefined;
   /** The element whose light DOM may hold a copy of an output the page wrote beside its code (D86). */
   host?: Element | undefined;
-  /** Loads the rich view of an output, when its items need it; without, the base view alone. */
-  rich?: ((options: RichOptions) => Promise<RichPane>) | undefined;
 }
 
 export interface PlaygroundView {
@@ -305,7 +303,6 @@ export function mountPlayground(
           labelledBy: tabId(id),
           notice: true,
           chrome: options.chrome ?? "full",
-          ...(options.rich ? { rich: options.rich } : {}),
         }),
       };
     } else pane.view.update();

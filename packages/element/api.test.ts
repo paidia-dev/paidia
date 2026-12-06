@@ -20,24 +20,19 @@ describe("the elements' documented API", () => {
   /** The buttons the view draws from a control (D118): each has a part, `<name>-label` and two slots. */
   const BUTTONS = ["run", "stop", "reset", "activate", "refresh", "edit"];
   const viewFiles = () => [
-    ...readdirSync(join(root, "packages/view"))
-      .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
-      .map((f) => `packages/view/${f}`),
+    ...["packages/view", "packages/view/items"].flatMap((dir) =>
+      readdirSync(join(root, dir))
+        .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+        .map((f) => `${dir}/${f}`),
+    ),
     "packages/element/playground.ts",
     "packages/element/control.ts",
+    "packages/element/output.ts",
+    "packages/element/items.ts",
   ];
 
   test("the documented parts are the ones the markup names, and nothing else", () => {
-    // The rich panes are still Solid's until their own views land (D118).
-    const files = [
-      ...viewFiles(),
-      "packages/solid/PlaygroundOutput.tsx",
-      "packages/solid/PlaygroundItems.tsx",
-      "packages/solid/items.tsx",
-      "packages/solid/toolbar/Control.tsx",
-      "packages/solid/toolbar/Indicator.tsx",
-      "packages/element/output.tsx",
-    ];
+    const files = [...viewFiles()];
     const used = new Set<string>(EDITOR_PART_NAMES);
     for (const file of files) {
       const text = readFileSync(join(root, file), "utf8");
@@ -65,7 +60,7 @@ describe("the elements' documented API", () => {
 
   test("the documented slots are the ones the markup has, and nothing else", () => {
     const used = new Set<string>();
-    for (const file of [...viewFiles(), "packages/solid/PlaygroundOutput.tsx"]) {
+    for (const file of viewFiles()) {
       const text = readFileSync(join(root, file), "utf8");
       for (const [, name] of text.matchAll(/h\("slot", \{ name: "([^"$]+)"/g))
         used.add(name as string);

@@ -387,12 +387,10 @@ for (const name of ["run", "parts", "basic", "full"] as const)
       if (noEditor) expect((phases["parse"] ?? []).filter((p) => highlighter.has(p))).toEqual([]);
       else expect(highlighted).not.toEqual([]);
       if (noEditor) expect(fetched.filter((p) => /\/element\/editor-/.test(p))).toEqual([]);
-      // Text and ANSI are the base pane's: a language that prints only those loads no rich pane, so
-      // no Solid, in a run (D118). A built language whose run prints a code item loads it, until
-      // the rich views are plain DOM; its pages still hold the golden list, but not the budget.
+      // Text and ANSI are the base pane's: a language that prints only those loads no item view (D118, D126).
       const textOnly = language === "echo" || language === "roles";
       if (noEditor && textOnly)
-        expect(fetched.filter((p) => /\/element\/(PlaygroundOutput|rich-pane)-/.test(p))).toEqual(
+        expect(fetched.filter((p) => /\/element\/(view-|pane-toolbar-|remote-notice-)/.test(p))).toEqual(
           [],
         );
       if (name === "basic")
@@ -403,7 +401,7 @@ for (const name of ["run", "parts", "basic", "full"] as const)
       if (name !== "full")
         for (const file of lspOnlyFiles(language)) expect(requested).not.toContain(file);
       found[language] = phases;
-      if (textOnly || !noEditor) scripts.push(script);
+      scripts.push(script);
     }
     golden(name, browserName, found);
     budget(name, scripts);

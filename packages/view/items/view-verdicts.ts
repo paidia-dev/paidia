@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+/** Test verdicts (docs/protocol.md §5.3, docs/plan.md D126): a mark, the name, the message. */
+import type { KindData } from "../../protocol/index.ts";
+import { h } from "../dom.ts";
+import type { ItemViewFactory } from "./types.ts";
+
+const view: ItemViewFactory = (host, _first, ctx) => {
+  let shown: unknown;
+  let words = "";
+  const list = h("ul", { class: "pg-item pg-item-verdicts", part: "item-verdicts" });
+  host.replaceChildren(list);
+  return {
+    update(item) {
+      const t = ctx.translator;
+      const key = `${t.lang}\0${t("passed")}\0${t("failed")}`;
+      if (item.data === shown && key === words) return;
+      shown = item.data;
+      words = key;
+      list.replaceChildren(
+        ...(item.data as KindData<"application/vnd.playground.verdicts+json">).map((v) =>
+          h(
+            "li",
+            { class: v.ok ? "pg-ok" : "pg-fail" },
+            h("span", { class: "pg-verdict", "aria-hidden": "true" }, v.ok ? "✓" : "✗"),
+            h("span", { class: "pg-sr" }, v.ok ? t("passed") : t("failed")),
+            ` ${v.name}`,
+            v.message ? h("pre", { class: "pg-verdict-message" }, v.message) : null,
+          ),
+        ),
+      );
+    },
+    destroy: () => list.remove(),
+  };
+};
+
+export default view;

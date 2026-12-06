@@ -2,7 +2,7 @@
  * Builds the elements: `node packages/element/build.ts <out>` writes
  * `<out>/define.js` (registers the four elements as small shells) and
  * `<out>/index.js` (the classes), `<out>/highlight.js` (`highlight()`, no
- * engine and no Solid), `<out>/highlight-build.js` (`paidia/highlight`: the same with the
+ * engine), `<out>/highlight-build.js` (`paidia/highlight`: the same with the
  * build-time `Highlighter`, which holds the translator), `<out>/items.js` (items without a DOM) and `<out>/loader.js`
  * (`defineFrom()`, D88), with each element's implementation, the
  * editor (`editor`, and `editor-lsp` for the `full` rung), the language-server
@@ -15,7 +15,6 @@
  */
 import { copyFile } from "node:fs/promises";
 import { join } from "node:path";
-import solid from "@solidjs/vite-plugin";
 import { build } from "vite";
 import { guardDynamicImports, inlineTinyChunks, writeChunkTable } from "./chunks.ts";
 import { noNodeEntry } from "./no-node-entry.ts";
@@ -25,7 +24,7 @@ export async function buildElement(out: string): Promise<void> {
   await build({
     configFile: false,
     logLevel: "warn",
-    plugins: [solid(), noNodeEntry],
+    plugins: [noNodeEntry],
     // Module paths in the bundle stay under node_modules, never the store path it links to (D74).
     resolve: { preserveSymlinks: true },
     // The element's files sit in `element/` of the built directory: its packages are one level up.

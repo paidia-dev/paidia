@@ -223,8 +223,9 @@
   .pg.pg-bare {
     border: none;
   }
-  /* Wraps a pane drawn by the rich view; it adds no box. */
-  .pg-rich {
+  /* Wrap a pane drawn into another framework's tree, and an item's view; they add no box. */
+  .pg-rich,
+  .pg-item-body {
     display: contents;
   }
   /* A control drawn on its own (<paidia-control>): the tokens, none of the frame. */
@@ -536,7 +537,7 @@
     white-space: pre-wrap;
     overflow-x: auto;
   }
-  .pg-item-frame:last-child > .pg-item:last-child {
+  .pg-item-frame:last-child .pg-item:last-child {
     margin-bottom: 0;
   }
   .pg-stderr,

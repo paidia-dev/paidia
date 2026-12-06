@@ -43,9 +43,9 @@ import {
   type StorageOption,
 } from "../core/facade.ts";
 import type { CodeRange, ItemsDetail } from "../protocol/index.ts";
-import { trackPlayground } from "./create-playground.ts";
-import { createMessages, MessagesContext } from "./messages.ts";
-import { PlaygroundOutput } from "./PlaygroundOutput.tsx";
+import { trackPlayground, untracked } from "./create-playground.ts";
+import { createMessages, MessagesContext, useMessages } from "./messages.ts";
+import { createPane } from "../view/pane.ts";
 import {
   type Activity,
   formatBytes,
@@ -402,14 +402,7 @@ export function Playground(props: PlaygroundProps) {
         </div>
         <Show when={current()} keyed>
           {(id) => (
-            <PlaygroundOutput
-              playground={pg}
-              output={id}
-              role="tabpanel"
-              id={panelId}
-              labelledBy={tabId(id)}
-              notice
-            />
+            <PanePlain pg={pg} output={id} id={panelId} labelledBy={tabId(id)} />
           )}
         </Show>
       </Show>
@@ -434,6 +427,37 @@ export function Playground(props: PlaygroundProps) {
       ?.querySelector<HTMLElement>(`[id="${tabId(to)}"]`)
       ?.focus();
   }
+}
+
+/** The selected output's pane: the plain-DOM pane of `paidia/element`, drawn into a box that adds none. */
+function PanePlain(props: { pg: PlaygroundModel; output: string; id: string; labelledBy: string }) {
+  const t = useMessages();
+  let host!: HTMLDivElement;
+  let pane: ReturnType<typeof createPane> | undefined;
+  createEffect(
+    () => t.lang,
+    () => pane?.update(),
+  );
+  onSettled(() => {
+    const model = untracked(props.pg);
+    pane = createPane({
+      pg: model,
+      output: props.output,
+      translator: () => t,
+      role: "tabpanel",
+      id: props.id,
+      labelledBy: props.labelledBy,
+      notice: true,
+    });
+    host.replaceChildren(...pane.nodes);
+    const off = model.subscribe(() => pane?.update());
+    return () => {
+      off();
+      pane?.destroy();
+      pane = undefined;
+    };
+  });
+  return <div class="pg-rich" ref={host} />;
 }
 
 export type { PlaygroundOptions };
