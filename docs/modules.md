@@ -30,6 +30,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `marks` | the `marks` feature (D117): ranges a site marks or links, and the pointer's | `mark()` or `link()`, or the first read of what is marked, linked or hovered (an item with ranges) | active | `playground` | 0.4 kB | page |
 | `cells` | the `cells` feature (D92, D117): the cells a playground builds on | a playground with a `depends-on` (one with only an `id` is found without it) | near | `playground` | 0.8 kB | page |
 | `remote` | the `remote` feature (D93, D117): the reader's agreement to send code to the site's remote | a playground that names a remote, or whose package has a worker on one | near | `playground` | 0.9 kB | page |
+| `autorun` | the `autorun` feature (D123): the playground's side of a run by itself, the facts the switch weighs | a playground the page marked `autorun`: the attribute, a fence option, `data-pg-autorun`, or `configure({ defaults: { autorun: true } })` | near | `playground` | 0.9 kB | page |
 | `examples` | the `examples` feature (D117): the package's example programs | the examples menu, `examples()` | active | `playground` | 0.4 kB | page |
 | `storage-codec` | the stored program's format, the storage adapters and the share link's codec (D105) | the `storage` or `share` feature | active | `playground` | 1.6 kB | page |
 | `stored` | the `storage` feature (D117): the reader's edits kept in the page's storage | a playground that names a `storage` and a `storageKey` | active | `playground`, `storage-codec` | 0.9 kB | page |
@@ -39,6 +40,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `launch-remote` | the launcher of a worker on the site's remote (D93) | `configure({ remotes })` and a worker with `remote` | active | `playground` | 2.4 kB | kernel |
 | `sandbox-network` | the `network` switch's page side (D119): the frame documents made for the site's list, and the policy each must report | `configure({ sandbox: { network } })`, built by `paidia site --network` | active | `playground` | 0.5 kB | kernel |
 | `sandbox-renderers` | the `renderers` switch's page side (D119): which site packages' own renderers the catalogue hands out | `configure({ sandbox: { renderers } })`, built by `paidia site --renderers` | active | `playground` | 0.1 kB | kernel |
+| `sandbox-autorun` | the `autorun` switch's page side (D123): when a marked playground runs by itself, one at a time, and the kernel's admission for it | a playground the page marked `autorun`, unless `configure({ sandbox: { autorun: "off" } })` | near | `playground` | 0.5 kB | kernel |
 | `dagre` | dagre: the layout of a graph item | a graph item without positions | item | – | 14.6 kB | page |
 | `index` | `paidia/element`: the classes without defining them, `configure`, `upgrade()` | a bundler's `import` of `paidia/element` | parse | – | 8.7 kB | kernel |
 | `highlight` | `highlight()` and `highlightRanges()` for a page (`highlight.js`): no engine, no translator | a page's import of the element's `highlight.js` | parse | – | 31.9 kB | page |

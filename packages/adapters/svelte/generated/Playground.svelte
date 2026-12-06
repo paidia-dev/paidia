@@ -27,6 +27,7 @@
     storageKey,
     runTimeout,
     precompute,
+    autorun,
     attach,
     unstyled,
     load,
@@ -143,6 +144,7 @@
   storage-key={storageKey}
   run-timeout={runTimeout}
   precompute={precompute ? true : undefined}
+  autorun={autorun ? true : undefined}
   attach={attach ? true : undefined}
   unstyled={unstyled ? true : undefined}
   load={load}

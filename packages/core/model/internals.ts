@@ -7,7 +7,14 @@
  * connection's own admission (D111, D115).
  */
 
-import type { By, Connection, DocumentSync, EngineState, Why } from "../../kernel/index.ts";
+import type {
+  Autorun,
+  By,
+  Connection,
+  DocumentSync,
+  EngineState,
+  Why,
+} from "../../kernel/index.ts";
 import type { PlaygroundError, Position } from "../../protocol/index.ts";
 import type { DocumentLayout } from "../code-range.ts";
 import type { EditorAdapter } from "../editor.ts";
@@ -61,7 +68,7 @@ export interface EngineClient {
   /**
    * Whether a run or an output that follows the code waits (`true`): a press of the reader's
    * (`reader`), the site's call (`host`), or an output that follows the code (`auto`). `by` is
-   * the event that caused a press. Users: `remote`; expected second: W17's `autorun`.
+   * the event that caused a press. Users: `remote`, `autorun`.
    */
   held?(conn: Connection, kind: "reader" | "host" | "auto", by: By | "auto"): boolean;
   /** The pointer is over this position of the document, or left the editor. Users: `marks`; expected second: the `lsp` feature's hover card (D85). */
@@ -81,8 +88,7 @@ export interface EngineClient {
   declared?(): void;
   /**
    * A run is about to start, after the engine is ready. Users: `cells` (a dependency's text
-   * that the editor holds is put in place first); expected second: W12's stdin and argv up front,
-   * or W17's `autorun`.
+   * that the editor holds is put in place first); expected second: W12's stdin and argv up front.
    */
   beforeRun?(): void;
   /** Whether this client holds the document open at the worker. */
@@ -114,6 +120,10 @@ export interface Internals {
   document(): ComposedDocument;
   /** The composed document's most foreign part (D115). */
   trust(): Provenance;
+  /** The autorun switch's rules, loaded now; none when the site turned autorun off (D123). Users: `autorun`. */
+  autorun(): Promise<Autorun | undefined>;
+  /** Who wrote each part of the composed document: the cells it builds on (`foreign` when a part does not say), then its own code. */
+  provenances(): readonly Provenance[];
   /** What the editor holds before the code (`Prefix`): the used cells' documents, setup, prelude. */
   prefix(): Prefix | undefined;
   /**

@@ -88,6 +88,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `storage-key` : `string` | The key edits are kept under; by default the page and the share name. |
 | `run-timeout` : `number` | Milliseconds before a run is stopped. |
 | `precompute` : `boolean` | Outputs computed at build time are in a `<template data-outputs>`. |
+| `autorun` : `boolean` | Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). |
 | `attach` : `boolean` | The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. |
 | `unstyled` : `boolean` | Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). |
 | `load` : `string` | When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
@@ -135,6 +136,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `storageKey` : `string` | As the `storage-key` attribute. |
 | `runTimeout` : `number` | As the `run-timeout` attribute. |
 | `unstyled` : `boolean` | As the `unstyled` attribute. |
+| `autorun` : `boolean` | As the `autorun` attribute. |
 | `attach` : `boolean` | As the `attach` attribute. |
 | `load` : `string` | As the `load` attribute. |
 

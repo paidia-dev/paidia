@@ -160,6 +160,11 @@ export const API: ElementApi[] = [
         "Outputs computed at build time are in a `<template data-outputs>`.",
       ),
       m(
+        "autorun",
+        "boolean",
+        "Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: \"off\" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123).",
+      ),
+      m(
         "attach",
         "boolean",
         "The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden.",
@@ -227,6 +232,7 @@ export const API: ElementApi[] = [
       m("storageKey", "string", "As the `storage-key` attribute."),
       m("runTimeout", "number", "As the `run-timeout` attribute."),
       m("unstyled", "boolean", "As the `unstyled` attribute."),
+      m("autorun", "boolean", "As the `autorun` attribute."),
       m("attach", "boolean", "As the `attach` attribute."),
       m("load", "string", "As the `load` attribute."),
     ],

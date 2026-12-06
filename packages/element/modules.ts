@@ -222,6 +222,18 @@ export const MODULES = {
     budget: 900,
     reach: "page",
   },
+  autorun: {
+    holds:
+      "the `autorun` feature (D123): the playground's side of a run by itself, the facts the switch weighs",
+    by: [
+      "a playground the page marked `autorun`: the attribute, a fence option, `data-pg-autorun`, or `configure({ defaults: { autorun: true } })`",
+    ],
+    loads: "near",
+    needs: ["playground"],
+    files: ["autorun"],
+    budget: 900,
+    reach: "page",
+  },
   examples: {
     holds: "the `examples` feature (D117): the package's example programs",
     by: ["the examples menu, `examples()`"],
@@ -303,6 +315,18 @@ export const MODULES = {
     needs: ["playground"],
     files: ["sandbox-renderers"],
     budget: 100,
+    reach: "kernel",
+  },
+  "sandbox-autorun": {
+    holds:
+      "the `autorun` switch's page side (D123): when a marked playground runs by itself, one at a time, and the kernel's admission for it",
+    by: [
+      'a playground the page marked `autorun`, unless `configure({ sandbox: { autorun: "off" } })`',
+    ],
+    loads: "near",
+    needs: ["playground"],
+    files: ["sandbox-autorun"],
+    budget: 500,
     reach: "kernel",
   },
   dagre: {

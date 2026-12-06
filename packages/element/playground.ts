@@ -18,6 +18,7 @@ import {
 import type { Storage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { settings } from "../kernel/index.ts";
+import { documentHash } from "../protocol/index.ts";
 import { DRAWN } from "../view/controls.ts";
 import {
   mountPlayground,
@@ -109,6 +110,8 @@ class PaidiaPlaygroundImpl implements Implementation {
   /** The reader changed the code since the element last fired `change`. */
   #dirty = false;
   #disabled = false;
+  /** The first model took the `autorun` mark (D123). */
+  #autoran = false;
 
   constructor(
     host: HTMLElement,
@@ -220,8 +223,26 @@ class PaidiaPlaygroundImpl implements Implementation {
     ]);
   }
 
+  /**
+   * The mark of a playground the page said `autorun` for, or the site's default for every one
+   * (D123): the element to watch, and the hash of the page's markup. Only the first model of an
+   * element carries it, so that a remade or reconnected playground never runs again.
+   */
+  #autorun(): Pick<PlaygroundOptions, "autorun"> {
+    const host = this.#host;
+    if (this.#autoran || !(host.hasAttribute("autorun") || settings().defaults.autorun === true))
+      return {};
+    this.#autoran = true;
+    return {
+      autorun: {
+        near: host.hasAttribute("attach") ? (preOf(host) ?? host) : host,
+        hash: documentHash(codeOf(host)),
+      },
+    };
+  }
+
   #make(): Model {
-    const options = this.#options();
+    const options = { ...this.#options(), ...this.#autorun() };
     const model = createPlayground(options);
     this.#model = model;
     this.#made = this.#identity();

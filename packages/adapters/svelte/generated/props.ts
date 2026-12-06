@@ -50,6 +50,8 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   runTimeout?: number;
   /** Outputs computed at build time are in a `<template data-outputs>`. */
   precompute?: boolean;
+  /** Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). */
+  autorun?: boolean;
   /** The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. */
   attach?: boolean;
   /** Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). */

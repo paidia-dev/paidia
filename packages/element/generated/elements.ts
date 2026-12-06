@@ -61,6 +61,8 @@ export interface PaidiaPlaygroundAttributes {
   "run-timeout"?: number;
   /** Outputs computed at build time are in a `<template data-outputs>`. */
   "precompute"?: boolean;
+  /** Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). */
+  "autorun"?: boolean;
   /** The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. */
   "attach"?: boolean;
   /** Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). */
@@ -83,7 +85,7 @@ export interface PaidiaPlaygroundEventMap {
 }
 
 /** The properties of `<paidia-playground>` a page may set. */
-export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "unstyled" | "attach" | "load">>;
+export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "unstyled" | "autorun" | "attach" | "load">>;
 
 /** An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text; a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests` and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
 export interface PaidiaPlaygroundElement extends HTMLElement {
@@ -165,6 +167,8 @@ export interface PaidiaPlaygroundElement extends HTMLElement {
   runTimeout: number;
   /** As the `unstyled` attribute. */
   unstyled: boolean;
+  /** As the `autorun` attribute. */
+  autorun: boolean;
   /** As the `attach` attribute. */
   attach: boolean;
   /** As the `load` attribute. */

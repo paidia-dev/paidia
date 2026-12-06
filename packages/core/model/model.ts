@@ -2170,6 +2170,14 @@ export class Model extends EventTarget {
       why: (by) => this.#why(by),
       document: () => this.#document(),
       trust: () => this.#trust(),
+      autorun: async () => {
+        await this.#ready;
+        return this.#conn?.autorun();
+      },
+      provenances: () => [
+        ...this.#parts().before.map((part) => part.provenance ?? "foreign"),
+        this.#provenance,
+      ],
       prefix: () => this.#prefix(),
       placeEngine: () => this.#placeEngine(),
       scheduleLive: () => this.#scheduleLive(),

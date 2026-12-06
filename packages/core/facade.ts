@@ -18,6 +18,7 @@ import type {} from "./features/examples.ts";
 import type {} from "./features/marks.ts";
 import type {} from "./features/cells.ts";
 import type {} from "./features/remote.ts";
+import type {} from "./features/autorun.ts";
 import type {} from "./features/stored.ts";
 import type {
   CodeAction,
@@ -250,6 +251,7 @@ const LOADERS: FeatureLoaders = {
   marks: () => import("./features/marks.ts").then((m) => m.marks),
   remote: () => import("./features/remote.ts").then((m) => m.remote),
   cells: () => import("./features/cells.ts").then((m) => m.cells),
+  autorun: () => import("./features/autorun.ts").then((m) => m.autorun),
 };
 
 /** The snapshot keys of the features, empty until one is installed. */
@@ -282,6 +284,8 @@ class PlaygroundFacade extends Model implements Playground {
     // A remote the page names: its unknown name is an error state from the start (D93).
     if (options.remote !== undefined && options.remote !== "off")
       void this.loadFeature("remote").catch(() => {});
+    // The page marked it `autorun` (D123): the only playgrounds that load the feature.
+    if (options.autorun) void this.loadFeature("autorun").catch(() => {});
     // After the package: a package with a worker on the site's remote loads that feature.
     this.#ready = super.ready.then(() => this.whenInstalled());
     // A rejection nobody reads is not an unhandled one: `ready` is what reports it.

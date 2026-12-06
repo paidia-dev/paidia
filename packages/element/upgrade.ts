@@ -13,7 +13,7 @@
  * - the code, the `language-x` class of the `<code>` (or `<pre>`), and these
  *   `data-pg-*` attributes: `id`, `depends-on`, `markers` (line and plain-text
  *   marks only), `argv`, `title`, `label`, `tabs`, `editor` (`none`, `basic`, `full`),
- *   `readonly` (a flag);
+ *   `readonly` and `autorun` (flags);
  * - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`,
  *   `storage-key`, `share`, `load`, or any other attribute: the element's
  *   attributes are made here, from this list, and nothing is copied across;
@@ -46,6 +46,7 @@ const ALLOWED = [
   "tabs",
   "editor",
   "readonly",
+  "autorun",
 ] as const;
 
 const NAME = /^[A-Za-z][\w-]{0,63}$/;
@@ -143,6 +144,7 @@ function clean(name: (typeof ALLOWED)[number], raw: string): string | undefined 
     case "editor":
       return value === "none" || value === "basic" || value === "full" ? value : undefined;
     case "readonly":
+    case "autorun":
       return value === "false" ? undefined : "";
     default:
       return value.replace(/\p{Cc}/gu, " ").trim() || undefined;
