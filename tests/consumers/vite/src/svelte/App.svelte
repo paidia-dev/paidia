@@ -39,7 +39,7 @@
     {#snippet runIcon()}<b>R</b>{/snippet}
   </Playground>
   <PlaygroundOutput for="lesson" output="run" controls />
-  <!-- W18 puts an item view, written as a Svelte component, here. -->
+  <!-- A site's item view, written as Svelte component, is on the page of ViewsApp (`/<name>-views/`), so that this page registers nothing (D124). -->
   <button type="button" id="set" onclick={() => (code = 'echo "set by the page"')}>Set</button>
   <button type="button" id="run" onclick={() => void model.current?.run()}>Run from the page</button>
   <button type="button" id="mark" onclick={() => model.current?.link([{ from: 0, to: 4 }])}>

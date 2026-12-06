@@ -5,7 +5,7 @@
  * and the features it names. The core's own members come from `Model`.
  */
 
-import type { By, CatalogView } from "../kernel/index.ts";
+import { type By, type CatalogView, siteSettings } from "../kernel/index.ts";
 import type { OutputDecl, Position, Range, RangeInput } from "../protocol/index.ts";
 import type { Use } from "./cells.ts";
 import type { TextChange } from "./changes.ts";
@@ -86,6 +86,11 @@ export interface Playground extends EventTarget {
    * site's `run()` of it fails with `foreign-code` until the reader has pressed Run on it.
    */
   readonly provenance: Provenance;
+  /**
+   * Whether what the outputs show comes from foreign code (the composed document, its cells
+   * included) or a foreign package: a view the site wrote never draws such items (D109, D124).
+   */
+  readonly foreign: boolean;
   setup: string | undefined;
   prelude: string | undefined;
   tests: string | undefined;
@@ -264,7 +269,9 @@ export interface Playground extends EventTarget {
  * The built-in features by their names in `modules.ts`, each its own chunk: a bundler sees
  * one `import()` per feature, and a reader downloads one when a method or an option needs it.
  */
-const LOADERS: FeatureLoaders = {
+const LOADERS = {
+  "paidia.site": (m: Model, o: PlaygroundOptions) =>
+    import("./site-features.ts").then((x) => x.installSiteFeatures(m, o)),
   lsp: () => import("./features/lsp.ts").then((m) => m.lsp),
   storage: () => import("./features/stored.ts").then((m) => m.storage),
   share: () => import("./features/share.ts").then((m) => m.share),
@@ -277,7 +284,7 @@ const LOADERS: FeatureLoaders = {
   degradations: () => import("./features/degradations.ts").then((m) => m.degradations),
   input: () => import("./features/input.ts").then((m) => m.input),
   argv: () => import("./features/argv.ts").then((m) => m.argv),
-};
+} as FeatureLoaders;
 
 /** The snapshot keys of the features, empty until one is installed. */
 const EMPTY = {
@@ -305,6 +312,9 @@ class PlaygroundFacade extends Model implements Playground {
   constructor(options: PlaygroundOptions) {
     super(options, { loaders: LOADERS, empty: EMPTY });
     this.#options = options;
+    // The site's features (D124): checked and installed by a chunk only a page with some loads.
+    if (siteSettings.features.length > 0)
+      void this.loadFeature("paidia.site" as never).catch(() => {});
     // What the page's options declare loads with the playground, and the first run waits for it.
     if (this.#stores()) void this.loadFeature("storage").catch(() => {});
     if (options.share) void this.loadFeature("share").catch(() => {});

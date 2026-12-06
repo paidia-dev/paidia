@@ -36,7 +36,7 @@ const heard = (name: string) => events.value.push(name);
       <template #run-icon><b>R</b></template>
     </Playground>
     <PlaygroundOutput for="lesson" output="run" controls />
-    <!-- W18 puts an item view, written as a Vue component, here. -->
+    <!-- A site's item view, written as Vue component, is on the page of ViewsApp (`/<name>-views/`), so that this page registers nothing (D124). -->
     <button type="button" id="set" @click="code = 'echo &quot;set by the page&quot;'">Set</button>
     <button type="button" id="run" @click="void model?.run()">Run from the page</button>
     <button type="button" id="mark" @click="model?.link([{ from: 0, to: 4 }])">Link</button>

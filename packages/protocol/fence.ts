@@ -416,6 +416,29 @@ export const FENCE_ATTRIBUTES = [
 ] as const;
 export type FenceAttribute = (typeof FENCE_ATTRIBUTES)[number];
 
+/**
+ * Options a fence may give only where the site's build names them (`allow` of the Markdown
+ * plugins, docs/fences.md): each is a closed vocabulary, none a setting, a `base`, a `remote`,
+ * a `scope` or a place to keep or send code. `start` and `live` change when the reader's browser
+ * downloads an engine and runs the code, so they stay out unless named.
+ */
+export const ALLOWABLE_FENCE_ATTRIBUTES = [
+  "toolbar",
+  "keymap",
+  "live",
+  "start",
+  "disable",
+] as const;
+export type AllowableFenceAttribute = (typeof ALLOWABLE_FENCE_ATTRIBUTES)[number];
+
+const EDITOR_FEATURE_NAMES = [
+  "semantic-tokens",
+  "signature-help",
+  "inlay-hints",
+  "completion",
+  "hover",
+];
+
 const NAME = /^[A-Za-z][\w-]{0,63}$/;
 
 /**
@@ -449,6 +472,33 @@ export function cleanFenceAttribute(name: string, raw: string): string | undefin
       const kinds = value.split(/[\s,]+/).filter((k) => /^(stdin|argv|options)$/.test(k));
       return kinds.length > 0 ? [...new Set(kinds)].join(" ") : undefined;
     }
+    case "toolbar": {
+      // Built-in names and a site's own controls (`acme.submit`); an unknown name draws nothing.
+      const names = value.trim().split(/\s+/);
+      return value.trim() !== "" &&
+        names.length <= 16 &&
+        names.every((n) => /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/.test(n))
+        ? names.join(" ")
+        : undefined;
+    }
+    case "keymap":
+      return value === "default" || value === "vim" ? value : undefined;
+    case "start":
+      return value === "run" || value === "edit" || value === "focus" ? value : undefined;
+    case "live": {
+      const ids = value.trim().split(/\s+/);
+      return value.trim() !== "" &&
+        ids.length <= 16 &&
+        ids.every((id) => /^[a-z][a-z0-9-]{0,63}$/.test(id))
+        ? ids.join(" ")
+        : undefined;
+    }
+    case "disable": {
+      const names = value.trim().split(/\s+/);
+      return value.trim() !== "" && names.every((n) => EDITOR_FEATURE_NAMES.includes(n))
+        ? names.join(" ")
+        : undefined;
+    }
     case "argv":
     case "title":
     case "label":
@@ -459,10 +509,16 @@ export function cleanFenceAttribute(name: string, raw: string): string | undefin
   }
 }
 
-/** The allowlisted attributes of a fence, cleaned; the names of the list only, in its order. */
-export function fenceAttributes(fence: Fence): Partial<Record<FenceAttribute, string>> {
-  const out: Partial<Record<FenceAttribute, string>> = {};
-  for (const name of FENCE_ATTRIBUTES) {
+/**
+ * The allowlisted attributes of a fence, cleaned; the names of the list only, in its order, and
+ * the `allow`ed ones of `ALLOWABLE_FENCE_ATTRIBUTES` after them.
+ */
+export function fenceAttributes(
+  fence: Fence,
+  allow: readonly AllowableFenceAttribute[] = [],
+): Partial<Record<FenceAttribute | AllowableFenceAttribute, string>> {
+  const out: Partial<Record<FenceAttribute | AllowableFenceAttribute, string>> = {};
+  for (const name of [...FENCE_ATTRIBUTES, ...allow]) {
     const raw = fence.attributes[name];
     const value = raw === undefined ? undefined : cleanFenceAttribute(name, raw);
     if (value !== undefined) out[name] = value;

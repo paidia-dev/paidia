@@ -20,6 +20,24 @@ import { validateNetwork } from "../sandbox/network/validate.ts";
 import { validateRenderers } from "../sandbox/renderers/validate.ts";
 import type { PageLimits } from "../protocol/remote.ts";
 import { startReader } from "./reader.ts";
+/**
+ * What a site adds besides settings (D124), raw: `configure` only keeps what it was given, and the
+ * chunks that use it (`core/site-features.ts`, `core/editor-extensions.ts`, `view/items/site.ts`)
+ * check it when a page first needs it, so a page that adds nothing loads none of that code.
+ */
+export interface SiteSettings {
+  /** Each `configure({ features })` object, in order. */
+  features: unknown[];
+  /** Each `configure({ editorExtensions })` value, in order. */
+  editorExtensions: unknown[];
+  /** Each `defineItemView` spec, in order. */
+  readonly views: unknown[];
+}
+export const siteSettings: SiteSettings = {
+  features: [],
+  editorExtensions: [],
+  views: [],
+};
 
 /**
  * Catalogues `configure` was given, each frozen, in order (`settings().messages`). The
@@ -35,6 +53,26 @@ const catalogues: Readonly<Catalogue>[] = [];
  */
 declare const __PAIDIA_BUILT__: boolean | undefined;
 let configured: string | undefined;
+
+/**
+ * CodeMirror extensions of the site (D124): given as they are, or as a lazy import of a module
+ * whose default export or whose `extensions` are them. The editor resolves them.
+ */
+export type EditorExtensionsSource = readonly unknown[] | (() => Promise<unknown>);
+
+/** What a playground declares, for a site feature's `when`: plain data, nothing live. */
+export interface FeatureDeclarations {
+  /** The package id or alias the playground asks for. */
+  readonly language: string;
+  /** The element's attributes by name (empty for a playground made in script). */
+  readonly attributes: ReadonlyMap<string, string>;
+}
+
+/** A site feature as `configure({ features })` takes it. */
+export interface SiteFeatureOptions {
+  when(declarations: FeatureDeclarations): boolean;
+  load(): Promise<unknown>;
+}
 
 /** The frame documents a page may ask for: the worker policies, and the renderer frame (D13). */
 export type { FrameKind };
@@ -95,6 +133,20 @@ export function configure(given: {
    * choose how much a page draws.
    */
   defaults?: Defaults;
+  /**
+   * The site's own features (D124), by id with a dot (`acme.grader`): `when(declarations)` says
+   * which playgrounds use one, `load()` imports it (a lazy `import()` of a module whose default
+   * export, or whose `feature`, is the `Feature`). Page code like the site's script: it gets the
+   * public model and nothing of the kernel, and cannot change the sandbox. Unstable until 1.0.0.
+   */
+  features?: Record<string, SiteFeatureOptions>;
+  /**
+   * CodeMirror extensions for every editor with CodeMirror (the `basic` and `full` rungs), as an
+   * array or a lazy `() => import(...)` of a module whose default export or `extensions` are
+   * them. They come after the editor's own, so its keys and marks keep their precedence. Needs a
+   * bundler that gives the site and the framework one copy of `@codemirror/state` and `view`.
+   */
+  editorExtensions?: EditorExtensionsSource;
 }): void {
   startReader();
   // A copy, each getter read once: what is checked is what is set.
@@ -145,6 +197,8 @@ export function configure(given: {
   if (options.integrity !== undefined) indexIntegrity = options.integrity;
   for (const [$lang, texts] of Object.entries(options.messages ?? {}))
     catalogues.push(Object.freeze({ ...texts, $lang }));
+  for (const key of ["features", "editorExtensions"] as const)
+    if (options[key] !== undefined) siteSettings[key].push(options[key]);
 }
 
 /**

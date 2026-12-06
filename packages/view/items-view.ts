@@ -42,6 +42,8 @@ export interface ItemsViewProps {
   language?: string | undefined;
   base?: string | undefined;
   chrome?: "full" | "none" | undefined;
+  /** The element that holds the view: a view the site wrote gets its host in its light DOM (D124). */
+  owner?: HTMLElement | undefined;
   /** Texts for these items only, over the page's catalogues (D81). */
   messages?: MessageOverrides | undefined;
 }
@@ -84,6 +86,8 @@ export function mountItems(
   let checkedFrom: { snapshot: unknown; items: unknown; key: string } | undefined;
   let linker: Linker | undefined;
   let linkerFor_: { pg: Playground; linker: Linker } | undefined;
+  /** The items are the bound playground's own output, not a snapshot or items the page gave. */
+  let ownOutput = false;
   const messages = createViewMessages();
   const root = h("div", { part: "root items" });
   const catalog = (): CatalogView => props.playground?.catalog ?? catalogOf(props.base);
@@ -98,6 +102,10 @@ export function mountItems(
       void props.playground
         ?.act(output() as string, item.id as string, action, args, { by: event ?? "host" })
         .catch(() => {}),
+    // Only what the bound playground produced and still follows: a snapshot the page holds
+    // (a store, a share) may come from anywhere, so no view of the site's draws it (D124).
+    siteOwner: () =>
+      ownOutput && props.playground && !props.playground.foreign ? props.owner : undefined,
   };
   const items = keyedList<Item>(
     root,
@@ -117,6 +125,7 @@ export function mountItems(
         ? pg.output(id)
         : undefined;
     const given = props.snapshot ?? followed;
+    ownOutput = followed !== undefined;
     // Drawn again only when the input changed: a followed snapshot is new at each change of the model.
     const key = given === followed && followed ? JSON.stringify(followed) : "";
     if (

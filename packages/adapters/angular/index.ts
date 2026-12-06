@@ -3,8 +3,9 @@
  * `paidia/angular` (docs/plan.md D89, D127): the four elements as standalone components on
  * their own selectors (`Playground`, `PlaygroundOutput`, `PlaygroundItems`,
  * `PlaygroundControl`), with signal inputs, `output()`s and `value = model<string>()`, so a
- * template needs no `CUSTOM_ELEMENTS_SCHEMA`, is type-checked and works zoneless; and signals
- * over the model. The components are printed from the elements' API
+ * template needs no `CUSTOM_ELEMENTS_SCHEMA`, is type-checked and works zoneless; signals
+ * over the model; and `itemView` and `controlView` (an Angular component as the view of an item
+ * kind or a control, docs/plan.md D124). The components are printed from the elements' API
  * (`packages/adapters/gen`) and compiled by `ngc` in partial mode, Angular's library format.
  * Angular 19 and later; `[formField]` of a signal form needs `@angular/forms` 21.1 or later.
  *
@@ -28,6 +29,13 @@ import type {
 } from "../../element/generated/elements.ts";
 
 export * from "./generated/components.ts";
+export {
+  type ControlViewInputs,
+  controlView,
+  type ItemViewInputs,
+  itemView,
+  type SiteItem,
+} from "./views.ts";
 
 // The elements' interfaces and the maps of their events come with the components:
 // `event as PaidiaPlaygroundEventMap["playground-change"]` types a handler in a template.

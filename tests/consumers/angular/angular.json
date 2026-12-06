@@ -3,7 +3,9 @@
   "version": 1,
   "cli": {
     "analytics": false,
-    "cache": { "enabled": false }
+    "cache": {
+      "enabled": false
+    }
   },
   "newProjectRoot": "projects",
   "projects": {
@@ -28,7 +30,44 @@
             "assets": [],
             "optimization": {
               "scripts": true,
-              "styles": { "minify": true, "inlineCritical": false },
+              "styles": {
+                "minify": true,
+                "inlineCritical": false
+              },
+              "fonts": false
+            },
+            "extractLicenses": false,
+            "sourceMap": false,
+            "outputHashing": "all"
+          }
+        }
+      }
+    },
+    "site-views": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/views/main.ts",
+            "server": "src/views/main.server.ts",
+            "outputMode": "static",
+            "outputPath": "dist-views",
+            "baseHref": "/angular-views/",
+            "index": "src/index.html",
+            "tsConfig": "tsconfig.app.json",
+            "polyfills": [],
+            "styles": [],
+            "assets": [],
+            "optimization": {
+              "scripts": true,
+              "styles": {
+                "minify": true,
+                "inlineCritical": false
+              },
               "fonts": false
             },
             "extractLicenses": false,

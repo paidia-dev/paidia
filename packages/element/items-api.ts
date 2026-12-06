@@ -15,6 +15,19 @@ import {
   validateItems,
   validateSnapshot,
 } from "../protocol/index.ts";
+import {
+  array,
+  boolean,
+  literal,
+  number,
+  object,
+  oneOf,
+  optional,
+  record,
+  string,
+  union,
+  unknown,
+} from "../protocol/schema.ts";
 
 export {
   applyItems,
@@ -25,6 +38,24 @@ export {
   validateItems,
   validateSnapshot,
 };
+/**
+ * The schema builders (`schema.object({ text: schema.string() })`) for `defineItemView`'s
+ * `schema` (D124); `Schema<T>` and `Infer` are their types.
+ */
+export const schema = {
+  string,
+  number,
+  boolean,
+  literal,
+  oneOf,
+  unknown,
+  array,
+  optional,
+  object,
+  record,
+  union,
+};
+export type { Infer, Schema } from "../protocol/schema.ts";
 export type {
   Item,
   ItemsDetail,

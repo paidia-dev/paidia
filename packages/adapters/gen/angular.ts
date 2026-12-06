@@ -151,6 +151,8 @@ ${applied}
 ${members.join("\n\n")}
 
   constructor() {
+    // The views a site registered (itemView, controlView) are created with this component's injectors.
+    ownElement(this.element);
     // The elements' definition, in the browser only.
     afterNextRender(() => void defineElements());
 ${effects.join("\n")}
@@ -200,6 +202,7 @@ import {
   output,
 } from "@angular/core";
 import type { FormValueControl } from "@angular/forms/signals";
+import { ownElement } from "../portals.ts";
 ${elementImport}
 ${RUNTIME}
 ${all.map(classOf).join("\n")}

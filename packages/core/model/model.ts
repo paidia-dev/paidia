@@ -42,6 +42,7 @@ import {
   type QueryNotification,
   type RunLimits,
   settings,
+  siteSettings,
   type Why,
   type WhyDocument,
 } from "../../kernel/index.ts";
@@ -127,7 +128,10 @@ type CoreSnapshot = ModelSnapshot;
 
 /** The built-in features a model may load by name: the facade passes them, `createModel()` has none (D117). */
 export type FeatureLoaders = {
-  [N in keyof FeatureApis]?: () => Promise<BuiltinFeature<FeatureApis[N]>>;
+  [N in keyof FeatureApis]?: (
+    model: Model,
+    options: PlaygroundOptions,
+  ) => Promise<BuiltinFeature<FeatureApis[N]>>;
 };
 
 /** What a model keeps per output. */
@@ -668,6 +672,10 @@ export class Model extends EventTarget {
 
   get provenance(): Provenance {
     return this.#provenance;
+  }
+
+  get foreign(): boolean {
+    return this.#trust() === "foreign" || this.#conn?.package.provenance === "foreign";
   }
 
   /**
@@ -1997,6 +2005,13 @@ export class Model extends EventTarget {
       this.#editorMaking = undefined;
       return;
     }
+    // The site's CodeMirror extensions, for the editor that is CodeMirror (D124).
+    const extensions =
+      plain || this.#adapter
+        ? []
+        : await import("../editor.ts").then((m) =>
+            m.siteExtensions(this.#options.editorExtensions, siteSettings.editorExtensions),
+          );
     const highlighter = plain
       ? (undefined as never)
       : await this.#loadHighlight((this.#conn as Connection).package).catch((e) => {
@@ -2026,6 +2041,7 @@ export class Model extends EventTarget {
       ...(l.manifest.editor?.indentUnit ? { indent: l.manifest.editor.indentUnit } : {}),
       ...(l.manifest.editor?.wordChars ? { wordChars: l.manifest.editor.wordChars } : {}),
       ...(options.disable ? { disable: options.disable } : {}),
+      ...(extensions.length > 0 ? { extensions } : {}),
       unavailable: () =>
         this.#state.server === "none"
           ? "This language has no language server."
@@ -2127,7 +2143,7 @@ export class Model extends EventTarget {
             `no loader for the feature "${name}": a model made by createModel() takes the feature you import, use(feature)`,
           ),
         );
-      loading = load().then((feature) => this.use(feature));
+      loading = load(this, this.#options).then((feature) => this.use(feature));
       this.#loading.set(name, loading);
       const done = () => this.#loading.delete(name);
       loading.then(done, done);

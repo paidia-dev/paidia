@@ -1,0 +1,51 @@
+<script setup lang="ts">
+// A Vue page that uses `paidia/vue` as a site would: the server renders it, the client hydrates it.
+import { Playground, PlaygroundOutput, useElementPlayground } from "paidia/vue";
+import { provide, ref } from "vue";
+import PhaseReader from "./PhaseReader.vue";
+
+// The site's own context, read by the item view.
+provide("theme", "ocean");
+
+const messages = { downloadSize: "[{size}]" };
+const examples = [{ id: "one", label: "One", code: 'echo "one"' }];
+
+const code = ref('echo "vue"');
+const events = ref<string[]>([]);
+const lesson = ref<InstanceType<typeof Playground> | null>(null);
+const model = useElementPlayground(lesson);
+const heard = (name: string) => events.value.push(name);
+</script>
+
+<template>
+  <main>
+    <p id="mirror">{{ code }}</p>
+    <PhaseReader :model="model" />
+    <Playground
+      id="lesson"
+      ref="lesson"
+      language="echo"
+      base="/paidia/"
+      v-model="code"
+      :messages="messages"
+      setup="# setup <b>"
+      :examples="examples"
+      @change="(_value, detail) => heard(`code:${detail.by}`)"
+      @state="heard('state')"
+      @items="heard('items')"
+      @diagnostics="heard('diagnostics')"
+      @link="heard('link')"
+    >
+      <template #run-icon><b>R</b></template>
+    </Playground>
+    <PlaygroundOutput for="lesson" output="run" controls />
+    <PlaygroundOutput for="lesson" output="rich" />
+    <button type="button" id="rich" @click="void model?.run('rich')">Rich</button>
+    <button type="button" id="set" @click="code = 'echo &quot;set by the page&quot;'">Set</button>
+    <button type="button" id="run" @click="void model?.run()">Run from the page</button>
+    <button type="button" id="mark" @click="model?.link([{ from: 0, to: 4 }])">Link</button>
+    <ul id="events">
+      <li v-for="(name, i) in events" :key="i">{{ name }}</li>
+    </ul>
+  </main>
+</template>

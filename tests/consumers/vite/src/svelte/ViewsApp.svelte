@@ -1,0 +1,58 @@
+<script lang="ts">
+  // A Svelte page that uses `paidia/svelte` as a site would: the server renders it, the client hydrates it.
+  import {
+    elementPlayground,
+    Playground,
+    PlaygroundOutput,
+    type PlaygroundProps,
+  } from "paidia/svelte";
+  import { setContext } from "svelte";
+  import Phase from "./Phase.svelte";
+
+  // The site's own context, read by the item view.
+  setContext("theme", "ocean");
+
+  const messages = { downloadSize: "[{size}]" };
+  const examples = [{ id: "one", label: "One", code: 'echo "one"' }];
+
+  let code = $state('echo "svelte"');
+  let events = $state<string[]>([]);
+  let element = $state<PlaygroundProps["element"]>(null);
+  const model = elementPlayground(() => element);
+  const heard = (name: string) => events.push(name);
+</script>
+
+<main>
+  <p id="mirror">{code}</p>
+  <Phase model={model.current} />
+  <Playground
+    id="lesson"
+    bind:element
+    language="echo"
+    base="/paidia/"
+    bind:value={code}
+    {messages}
+    setup="# setup <b>"
+    {examples}
+    onchange={(_value, detail) => heard(`code:${detail.by}`)}
+    onstate={() => heard("state")}
+    onitems={() => heard("items")}
+    ondiagnostics={() => heard("diagnostics")}
+    onlink={() => heard("link")}
+  >
+    {#snippet runIcon()}<b>R</b>{/snippet}
+  </Playground>
+  <PlaygroundOutput for="lesson" output="run" controls />
+  <PlaygroundOutput for="lesson" output="rich" />
+  <button type="button" id="rich" onclick={() => void element?.run("rich")}>Rich</button>
+  <button type="button" id="set" onclick={() => (code = 'echo "set by the page"')}>Set</button>
+  <button type="button" id="run" onclick={() => void model.current?.run()}>Run from the page</button>
+  <button type="button" id="mark" onclick={() => model.current?.link([{ from: 0, to: 4 }])}>
+    Link
+  </button>
+  <ul id="events">
+    {#each events as name, i (i)}
+      <li>{name}</li>
+    {/each}
+  </ul>
+</main>

@@ -20,6 +20,9 @@ import { build } from "vite";
 import { App as PreactApp } from "./src/preact/App.ts";
 import { App as SolidApp } from "./src/solid/App.ts";
 import { App as ReactApp } from "./src/react/App.ts";
+import { App as PreactViewsApp } from "./src/preact/ViewsApp.ts";
+import { App as SolidViewsApp } from "./src/solid/ViewsApp.ts";
+import { App as ReactViewsApp } from "./src/react/ViewsApp.ts";
 
 const [out] = process.argv.slice(2);
 const playgrounds = process.env["PLAYGROUNDS_DIR"];
@@ -103,6 +106,49 @@ await build({
   },
 });
 
+// The pages that register a site's item view or control (D124, tests/ext.spec.ts) are built apart
+// from the pages above, so that no chunk is shared between them: the size configuration measures
+// the pages that register nothing as a bundler would build them alone.
+process.env["NODE_ENV"] = "production";
+await build({
+  configFile: false,
+  logLevel: "warn",
+  plugins: [shares()],
+  build: {
+    outDir: out,
+    emptyOutDir: false,
+    target: "es2022",
+    rollupOptions: {
+      input: {
+        "ext-client": join(import.meta.dirname, "src/ext/client.ts"),
+        "react-views-client": join(import.meta.dirname, "src/react/views-client.ts"),
+        "preact-views-client": join(import.meta.dirname, "src/preact/views-client.ts"),
+      },
+      output,
+    },
+  },
+});
+process.env["NODE_ENV"] = "development";
+await build({
+  configFile: false,
+  mode: "development",
+  logLevel: "warn",
+  plugins: [vue(), svelte({ compilerOptions: { dev: true } }), shares()],
+  build: {
+    outDir: out,
+    emptyOutDir: false,
+    target: "es2022",
+    rollupOptions: {
+      input: {
+        "vue-views-client": join(import.meta.dirname, "src/vue/views-client.ts"),
+        "svelte-views-client": join(import.meta.dirname, "src/svelte/views-client.ts"),
+        "solid-views-client": join(import.meta.dirname, "src/solid/views-client.ts"),
+      },
+      output,
+    },
+  },
+});
+
 // The page's own policy, as a meta element: what a page with playgrounds needs and no more.
 const policy =
   "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'";
@@ -120,9 +166,9 @@ const page = (title: string, body: string, client: string) => `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="${client === "solid-client" ? policy.replace("script-src 'self'", `script-src 'self' 'sha256-${hydrationHash}'`) : policy}" />
+    <meta http-equiv="Content-Security-Policy" content="${client.startsWith("solid") ? policy.replace("script-src 'self'", `script-src 'self' 'sha256-${hydrationHash}'`) : policy}" />
     <title>${title}</title>
-    ${client === "solid-client" ? hydration : ""}
+    ${client.startsWith("solid") ? hydration : ""}
   </head>
   <body>
     <div id="root">${body}</div>
@@ -142,10 +188,13 @@ await build({
   plugins: [vue(), svelte()],
   build: { ssr: join(import.meta.dirname, "src/server.ts"), outDir: ssr, emptyOutDir: true },
 });
-const { renderVuePage, renderSveltePage } = (await import(join(ssr, "server.js"))) as {
-  renderVuePage: () => Promise<string>;
-  renderSveltePage: () => string;
-};
+const { renderVuePage, renderSveltePage, renderVueViewsPage, renderSvelteViewsPage } =
+  (await import(join(ssr, "server.js"))) as {
+    renderVuePage: () => Promise<string>;
+    renderSveltePage: () => string;
+    renderVueViewsPage: () => Promise<string>;
+    renderSvelteViewsPage: () => string;
+  };
 await rm(ssr, { recursive: true });
 const pages: [string, string, string][] = [
   ["react", renderToString(createElement(ReactApp)), "react-client"],
@@ -153,46 +202,71 @@ const pages: [string, string, string][] = [
   ["vue", await renderVuePage(), "vue-client"],
   ["svelte", renderSveltePage(), "svelte-client"],
   ["solid", renderSolid(() => SolidApp()), "solid-client"],
+  // The same pages with a site's item view, written in the framework (D124): pages of their own,
+  // so that the size configuration measures the pages that register nothing.
+  ["react-views", renderToString(createElement(ReactViewsApp)), "react-views-client"],
+  ["preact-views", render(h(PreactViewsApp, null)), "preact-views-client"],
+  ["vue-views", await renderVueViewsPage(), "vue-views-client"],
+  ["svelte-views", renderSvelteViewsPage(), "svelte-views-client"],
+  ["solid-views", renderSolid(() => SolidViewsApp()), "solid-views-client"],
 ];
 for (const [name, body, client] of pages) {
   await mkdir(join(out, name), { recursive: true });
   await writeFile(join(out, name, "index.html"), page(`${name} wrappers`, body, client));
 }
+// A third party's extensions (tests/ext.spec.ts): plain HTML, one script, the same strict policy.
+const extBody = `<paidia-playground id="marked" language="echo" base="/paidia/" data-acme-mark><pre><code class="language-echo">echo "marked"</code></pre></paidia-playground>
+<paidia-control for="marked" name="acme.shout"></paidia-control>
+<paidia-output for="marked" output="rich"></paidia-output>
+<paidia-playground id="plain" language="echo" base="/paidia/"><pre><code class="language-echo">echo "plain"</code></pre></paidia-playground>
+<paidia-control for="plain" name="acme.shout"></paidia-control>
+<paidia-output for="plain" output="rich"></paidia-output>`;
+await mkdir(join(out, "ext"), { recursive: true });
+await writeFile(
+  join(out, "ext", "index.html"),
+  page("third-party extensions", extBody, "ext-client"),
+);
 await cp(playgrounds, join(out, "paidia"), { recursive: true });
 
 // Each wrapper's own module, as a site's production build keeps it: the wrapper bundled alone,
 // minified, with its framework and the rest of paidia left out (brotli bytes, the size
-// configuration holds each to 2 kB: tests/configurations.spec.ts).
+// configuration holds each to its ceiling: tests/configurations.spec.ts).
 process.env["NODE_ENV"] = "production";
 const alone = join(import.meta.dirname, "dist-alone");
 await mkdir(alone, { recursive: true });
 const modules: Record<string, number> = {};
-for (const name of ["react", "preact", "vue", "svelte", "solid"]) {
-  const entry = join(alone, `${name}.ts`);
-  await writeFile(entry, `export * from "paidia/${name}";\n`);
-  const result = await build({
-    configFile: false,
-    logLevel: "silent",
-    plugins: [vue(), svelte()],
-    build: {
-      write: false,
-      minify: true,
-      target: "es2022",
-      lib: { entry, formats: ["es"], fileName: name },
-      rollupOptions: {
-        external: (id: string) =>
-          id !== `paidia/${name}` &&
-          /^(react|preact|vue|svelte|solid-js|@solidjs|paidia)(\/|$)/.test(id),
+// `all`: every export of the wrapper. `components`: only `Playground`, as a page that draws no
+// item view or control view of its own imports it; the views' code is gone from it (D124).
+for (const [suffix, exported] of [
+  ["", "*"],
+  ["-components", "{ Playground }"],
+] as const)
+  for (const name of ["react", "preact", "vue", "svelte", "solid"]) {
+    const entry = join(alone, `${name}${suffix}.ts`);
+    await writeFile(entry, `export ${exported} from "paidia/${name}";\n`);
+    const result = await build({
+      configFile: false,
+      logLevel: "silent",
+      plugins: [vue(), svelte()],
+      build: {
+        write: false,
+        minify: true,
+        target: "es2022",
+        lib: { entry, formats: ["es"], fileName: name },
+        rollupOptions: {
+          external: (id: string) =>
+            id !== `paidia/${name}` &&
+            /^(react|react-dom|preact|vue|svelte|solid-js|@solidjs|paidia)(\/|$)/.test(id),
+        },
       },
-    },
-  });
-  const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) =>
-    "output" in r ? r.output : [],
-  );
-  modules[name] = outputs.reduce(
-    (sum, o) => sum + (o.type === "chunk" ? brotliCompressSync(o.code).length : 0),
-    0,
-  );
-}
+    });
+    const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) =>
+      "output" in r ? r.output : [],
+    );
+    modules[`${name}${suffix}`] = outputs.reduce(
+      (sum, o) => sum + (o.type === "chunk" ? brotliCompressSync(o.code).length : 0),
+      0,
+    );
+  }
 await rm(alone, { recursive: true, force: true });
 await writeFile(join(out, "wrapper-modules.json"), JSON.stringify(modules));

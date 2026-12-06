@@ -1,0 +1,61 @@
+// A third party's control, feature and item view on a strict page, built from the npm package's
+// public entries (tests/consumers/vite/src/ext; docs/plan.md D124).
+import { expect, type Page, test } from "@playwright/test";
+import { FRAMEWORKS } from "./sites.ts";
+
+test.skip(!process.env["E2E_FRAMEWORKS"], "no wrapper site (E2E_FRAMEWORKS)");
+
+/** Console warnings, errors and policy reports of the page. */
+const problems = (page: Page) => {
+  const found: string[] = [];
+  // Firefox notes that a frame's policy makes its X-Frame-Options moot, and a renderer frame loading its sheet.
+  const benign = /Layout was forced before the page was fully loaded|Ignoring .x-frame-options./i;
+  page.on("console", (m) => {
+    if (benign.test(m.text())) return;
+    if (m.type() === "error" || m.type() === "warning" || /Content.Security.Policy/i.test(m.text()))
+      found.push(`${m.type()}: ${m.text()}`);
+  });
+  page.on("pageerror", (e) => found.push(`pageerror: ${e.message}`));
+  return found;
+};
+
+test("a third party's control, feature and item view work on a strict page", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const found = problems(page);
+  await page.goto(`${FRAMEWORKS}/ext/`);
+  await expect(page.locator("html")).toHaveAttribute("data-ready", "");
+  const marked = page.locator("paidia-playground#marked");
+  const plain = page.locator("paidia-playground#plain");
+
+  await test.step("the control draws its own view in the light DOM, in the site's own element", async () => {
+    const control = page.locator("paidia-control[for=marked]");
+    await expect(control.locator("button.acme-shout")).toHaveText("Shout");
+    // The view is the control's light DOM, not its shadow root.
+    expect(
+      await control.evaluate((el) => el.shadowRoot?.querySelector(".acme-shout") ?? null),
+    ).toBe(null);
+  });
+
+  await test.step("its press runs the output, and the item view draws the item in the light DOM", async () => {
+    await page.locator("paidia-control[for=marked] button").click();
+    const drawn = page.locator("paidia-output[for=marked] .acme-item");
+    await expect(drawn).toHaveCount(1);
+    // The feature added its line to the document of the playground that asked for it.
+    await expect(drawn).toHaveText("acme|echo|# acme mark");
+    expect(
+      await drawn.evaluate((el) => el.closest("[data-pg-item]")?.parentElement?.localName),
+    ).toBe("paidia-output");
+  });
+
+  await test.step("a playground that did not ask for the feature does not get it", async () => {
+    await page.locator("paidia-control[for=plain] button").click();
+    await expect(page.locator("paidia-output[for=plain] .acme-item")).toHaveText(
+      'acme|echo|echo "plain"',
+    );
+    await expect(plain).toBeVisible();
+    await expect(marked).toBeVisible();
+  });
+
+  expect(found, found.join("\n")).toEqual([]);
+});

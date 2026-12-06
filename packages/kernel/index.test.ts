@@ -20,6 +20,7 @@ const KERNEL_EXPORTS = [
   "markupText",
   "open",
   "settings",
+  "siteSettings",
   "toNodes",
 ];
 

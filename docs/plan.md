@@ -8208,3 +8208,126 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   embed builds fail a chunk with a module of it (`packages/element/no-framework.ts`), and
   `npm-check.ts` fails a file of the npm package that imports it. AGENTS.md rule 7 names the
   licence. No file of theirs is in `REUSE.toml`.
+
+### D124. Third-party seams, public and proven (W18, 2026-12-06)
+
+What a site adds to the framework from its own script: item views, features, CodeMirror
+extensions, Markdown fence options, each by name and each behind the kernel's wall. None can
+lower a switch, reach a port or a frame, or be named by content (`docs/elements.md`,
+"Extending").
+
+- **`defineItemView({ kind, schema, view })`** (`paidia/element`, not `define.js`, which a page
+  loads for every playground; the schema builders are `schema` of `paidia/items`). The call
+  (`packages/view/define-item-view.ts`) only keeps the spec in `siteSettings.views`, a raw store
+  in `kernel/config.ts` that `configure` also fills. Everything else is in one chunk,
+  `view/items/site.ts`, which the pane's host loads on the first non-text item of a page whose
+  `views` is not empty (`item.ts` holds the one check): the registry and its checks, the gate and
+  the host below. A page that registers none never loads it. Because the checks run when the first
+  item is drawn, a refused value (`text/html`, `application/vnd.playground.*`, a name that is not
+  `application/vnd.<package>.<name>+json`, no `schema`, no `view`, a second view of a kind) is a
+  console error, not a thrown `TypeError`, and the view is left out. The gate gives a
+  `structuredClone`, deep-frozen, only when the kind has a view, the playground's code and
+  package are the site's own (`Model.foreign` is false) and the data passes the schema; else the
+  item is drawn the built-in way, with one console error per kind for a schema failure; each
+  update is gated again, and an update that no longer fits is not shown to the view. A
+  `<paidia-items>` follows the same rule and draws site views only for the output it follows.
+- **The host** is `div[slot=pg-site-N][data-pg-item]`, appended to the owning element's light DOM
+  and slotted into the pane body (the existing `::slotted(:is(span, div)[slot])` rule gives it
+  `display: contents`), so the site's stylesheet and its framework's contexts reach the view and
+  `plainText` ignores it. `view(host, item, ctx)` gets `ctx = { language, translator, linker, act
+  }` (`SiteItemCtx`), nothing of the catalogue or the kernel. Its `linker` is the built-in views'
+  own (D90): a part that links to the code, the page's marks and the bands of the editor read
+  through it; the compare pane draws lines, not items, so no item view is in it. A view that throws, or fails to be
+  made, is replaced by the built-in one (`view-frame`); no wrapper or helper writes markup.
+- **Wrappers.** Each wrapper component registers itself as the owner of its element; `itemView`
+  and `controlView` find it through the host's parent and draw the component through the owner's
+  portal: React and Preact `createPortal` in an `Outlet` child (core Preact's, no compat), Vue
+  `<Teleport>`, Svelte `mount` with `context: new Map(getAllContexts())` (props as getters over
+  `createSubscriber`), Solid `<Portal mount>` over a views signal, Angular `createComponent` with
+  `hostElement`, the app's `EnvironmentInjector` and the owner's injector, attached to the
+  `ApplicationRef`. React, Preact, Vue and Solid give a host no wrapper owns a root of their own
+  (no contexts). Svelte mounts without contexts. Angular has no injector to give: it throws a
+  `TypeError`, the item view says so in the console and the item is drawn the built-in way.
+  `react-dom` is an optional peer. The registration and `Outlet` are in each wrapper's component;
+  `itemView` and `controlView` are tree-shaken from a page that does not use them.
+- **`configure({ features })`.** An id with a dot (built-in names have none; `paidia.` is the
+  framework's) to `{ when, load }`. `configure` only keeps the object in `siteSettings.features`;
+  a playground that finds any loads `core/site-features.ts`, which checks the ids and values (a
+  refused one is a console error and is left out), asks `when({ language, attributes })`, a
+  decision from plain data (a throw is "no"), and installs each feature that says yes with
+  `model.use`. `load()` is a lazy import of a module whose default export, or `feature`, is a
+  `Feature` named the id (else the playground logs it and goes on). The chunk is installed as one
+  more feature, so `ready` and the editor wait for it. `FeatureHost` is as D117 built it and stays
+  marked unstable. The playground option `attributes` became `element`, the element itself, read
+  by the chunk.
+- **`configure({ editorExtensions })`** (an array, or a lazy import of a module whose default
+  export or `extensions` are them) and the playground's property of the same name (`api.ts`,
+  `specs.ts`): the site's, then the playground's, appended after the editor's own so its keys and
+  marks keep precedence. `configure` keeps the value in `siteSettings.editorExtensions`; the
+  editor module (`editor.ts`, `siteExtensions`) loads `core/editor-extensions.ts` only when one is
+  given. The `basic` and `full` rungs only; the `plain` rung and a model with an adapter ignore
+  them. A failed load, or a value that is neither an array nor a function, is a console error
+  and the editor starts without it. CodeMirror itself says when a value is not an extension; a
+  bundler must give the site one copy of `@codemirror/state` and `@codemirror/view`.
+- **Markdown `allow` and `defaults`** (the three plugins, one transform, `packages/markdown/fences.ts`).
+  `allow` is a subset of `toolbar keymap live start disable` and adds to the default list (`id
+  depends-on argv title label tabs editor` and the flags). `start` and `live` decide when a
+  reader's browser downloads an engine and runs code, so they stay out unless named; `docs/fences.md`
+  says what each lets a content author do. `defaults` takes those names and `editor tabs readonly
+  autorun`, is cleaned once when the plugin is made and is overridden by a fence only where that
+  option is allowed. Never `src`, `base`, `remote`, `scope`, `storage`, `share`, `load`.
+- **Module reports.** `paidia site` and `paidia check` take `--modules` (`--json`): the modules a
+  playground of each package loads by phase with their brotli sizes, from `modules.ts` and the
+  built `element/` directory (`packages/build/module-report.ts`). The package's output kinds pick
+  the item views, a worker that serves `lsp` the language-server modules; the page's editor rung,
+  features and the site's own views are the page's and left out.
+- **The third-party proof** lives in the frameworks' Vite site as the page `/ext/`
+  (`tests/consumers/vite/src/ext/`, `tests/ext.spec.ts`, three browsers): a control with a view of
+  its own, an item view and a feature written against the npm package's public entries, under the
+  strict policy. Each wrapper's twin page `/<name>-views/` draws the echo package's own kind with a component
+  of its framework (`tests/frameworks.spec.ts`: the site's context reaches it, the host is a child of the
+  output element, a second run leaves no component behind).
+- **Deviations.** The ext page is a page of the frameworks' site, not a site of its own
+  (`tests/packages/ext/`): that site already installs the npm tarballs, builds under the strict
+  policy and has the ports; a second one would need a lock, a Nix build and an eleventh port.
+  The policy is strict without `require-trusted-types-for` until the Trusted Types work is
+  merged; the integration turns it on. A view's props are updated in place by the portals, but an
+  output's items are cleared when a run starts, so no echo-package test can observe an update in
+  place: the e2e shows the host, the context and the clean unmount; the in-place path is in the
+  wrappers' code only.
+- **Sizes** (brotli, 2026-12-06; main `c0a025d2` and this change, the same tool,
+  `configurations`). The author's condition is no weight on a page that uses none of the seams and
+  budgets held; every budget is main's (`define` 8400, `controls` 10600, `index` 8900, `upgrade`
+  at parse 19400), and the only new rows are the lazy chunks: `site-view` (the registry, the gate
+  and the host; 1.1 kB), `site-features` (0.7 kB) and `editor-extensions` (0.3 kB). A page that
+  uses none loads none of them. Main to this change, per configuration: upgrade at parse 19053 to
+  19088 B; below-fold 200711 to 201103; upgrade 201946 to 202334; readonly-none 204138 to
+  204585; run 86083 to 86410; parts 87796 to 88123; plain 88212 to 88539; basic 188320 to
+  188731; full 202425 to 202872; headless 38763 to 38890; embed 193807 to 194351. That is
+  +35 B at parse, +127 B headless and +327 to +447 B elsewhere (embed +544 B), accepted by the
+  coordinator over the 150 B target; the wave-4 kernel trim takes it up. The pieces that stay
+  eager, by module: the `siteSettings` store and the two pushes in `configure` (about 40 to 50 B
+  each in `define`, `controls`, `highlight`); the `defineItemView` stub (about 30 B in `index`);
+  in `playground`, the `editorExtensions` property of the element (about 60 B), `Model.foreign`
+  with `siteOwner` in the pane and the items view (about 50 to 90 B), the `paidia.site` loader and
+  its one trigger line (about 100 B) and the argument passing to the lazy chunks (about 30 to
+  60 B, which keeps `kernel-*.js` out of the headless build); in `pane` and `item-host`, the one
+  check (`siteSettings.views.length`) and the branch to `site.ts` (about 50 B each); `editor.ts`
+  gives `siteExtensions` (about 80 B in the `basic` and `full` editors). Embed pays about 140 B
+  more than the others: its chunk table holds a name, a SHA-384 hash and a size per chunk, so
+  the three new chunks add entries to `embed.js` and to nothing else; its bundle holds one copy of
+  `siteSettings`, in the shared config chunk. `items-api` 7.5 to 7.6 kB (the schema builders, a
+  subset). Wrappers (budget 212500, main's): the consumer pages
+  are main's pages, which register nothing; the pages that draw an item view are twins,
+  `/<name>-views/`, built apart (their own `build()` call and, for Angular, their own project
+  `site-views`) so that no chunk is shared with the measured page, and `configurations` never loads
+  them (`tests/frameworks.spec.ts` drives them). Paidia bytes, main to this change: react
+  202498 to 203009, preact 203477 to 204093, vue 203378 to 203721, svelte 203217 to 203525,
+  solid 202806 to 203154, angular 208344 to 208749 (the largest, 4 kB under the ceiling); in
+  all, with the framework and the page: react 262686 to 263295, preact 210977 to 211559, vue
+  241984 to 242356, svelte 227843 to 228240, solid 255530 to 257756, angular 296038 to 296446.
+  The golden file list equals main's. A wrapper's module as a whole grew with `itemView`,
+  `controlView` and the portals (1943, 1991, 2232, 2513, 1954 and 1425 B for angular to 2399,
+  2414, 2630, 2875, 2397 and 1511), held by ceilings of their own (2600, 2600, 2800, 3000, 2600); a
+  page that imports only `Playground` is held to main's ceilings (components alone: react 1901,
+  preact 1784, vue 2050, svelte 1824, solid 1785 B).

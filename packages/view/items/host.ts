@@ -48,6 +48,8 @@ export async function mountItemView(
   host: HTMLElement,
   item: Item,
   frame: Frame,
+  /** The site registered views: ask them first (D124). */
+  site?: boolean,
 ): Promise<ItemView> {
   const { env, outer } = frame;
   const linker: Linker = {
@@ -78,6 +80,10 @@ export async function mountItemView(
         : undefined;
     },
   };
+  if (site) {
+    const mounted = await (await import("./site.ts")).mountSiteView(env, host, item, ctx);
+    if (mounted) return mounted;
+  }
   const view = (await load(item.kind)).default;
   return view(host, item, ctx);
 }

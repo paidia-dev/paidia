@@ -7,6 +7,13 @@
  */
 export { configure, diagnoseSandbox } from "../kernel/index.ts";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
+export { defineItemView } from "../view/define-item-view.ts";
+export type {
+  ItemViewSpec,
+  SiteItem,
+  SiteItemCtx,
+  SiteItemViewHandle,
+} from "../view/define-item-view.ts";
 export { PaidiaControl, PaidiaItems, PaidiaOutput, PaidiaPlayground } from "./shells.ts";
 export type { UpgradeOptions } from "./upgrade.ts";
 

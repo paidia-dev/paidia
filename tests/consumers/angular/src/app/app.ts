@@ -33,7 +33,6 @@ import { Phase } from "./phase";
         <span slot="run-icon"><b>R</b></span>
       </paidia-playground>
       <paidia-output for="lesson" output="run" controls />
-      <!-- W18 puts an item view, written as an Angular component, here. -->
       <button type="button" id="set" (click)="code.set('echo &quot;set by the page&quot;')">Set</button>
       <button type="button" id="run" (click)="run()">Run from the page</button>
       <button type="button" id="mark" (click)="mark()">Link</button>

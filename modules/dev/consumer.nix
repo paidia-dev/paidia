@@ -22,7 +22,9 @@
 #                           Svelte and Solid; packages.frameworks-vite-site) and tests/consumers/angular
 #                           (packages.angular-site: Angular's build, which prerenders), joined
 #                           in one directory; the locks are made like the Astro site's;
-#                           tests/frameworks.spec.ts runs them (E2E_FRAMEWORKS)
+#                           tests/frameworks.spec.ts runs them (E2E_FRAMEWORKS); the Vite site
+#                           also has /ext/, a third party's control, feature and item view on a
+#                           strict page (tests/ext.spec.ts, D124)
 #
 # To change a site's dependencies: link `nix build .#npm', `.#npm-protocol' and `.#npm-worker'
 # to .paidia, .paidia-protocol and .paidia-worker in tests/consumer (or tests/consumers/<name>)
@@ -170,24 +172,41 @@
         mkdir node_modules
         ln -s ${angularModules}/node_modules/* node_modules/
         export HOME=$TMPDIR CI=1 NG_CLI_ANALYTICS=false
-        node node_modules/@angular/cli/bin/ng.js build --stats-json
+        node node_modules/@angular/cli/bin/ng.js build site --stats-json
         cp -r dist/browser $out
         # What each chunk is made of, for the size configuration (tests/configurations.spec.ts).
         cp dist/browser-stats.json $out/stats.json
       '';
 
+      # The same Angular page with a site's item view (D124), a project of its own in the same
+      # source: the size configuration measures the page above, which registers nothing.
+      packages.angular-views-site =
+        pkgs.runCommand "angular-views-site" { nativeBuildInputs = [ config.nodejs ]; }
+          ''
+            cp -r ${angularSource} site
+            chmod -R u+w site
+            cd site
+            mkdir node_modules
+            ln -s ${angularModules}/node_modules/* node_modules/
+            export HOME=$TMPDIR CI=1 NG_CLI_ANALYTICS=false
+            node node_modules/@angular/cli/bin/ng.js build site-views
+            cp -r dist-views/browser $out
+          '';
+
       # Every wrapper's page in one directory, served by tests/frameworks.spec.ts (E2E_FRAMEWORKS):
-      # /react/, /preact/, /vue/, /svelte/, /solid/ and /angular/, with the playgrounds at /paidia/.
+      # /react/, /preact/, /vue/, /svelte/, /solid/, /angular/ and /ext/, each with a twin
+      # /<name>-views/ that has a site's item view, and the playgrounds at /paidia/.
       packages.frameworks-site = pkgs.runCommand "frameworks-site" { } ''
         cp -r ${config.packages.frameworks-vite-site} $out
         chmod -R u+w $out
         cp -r ${config.packages.angular-site} $out/angular
+        cp -r ${config.packages.angular-views-site} $out/angular-views
       '';
 
       checks.frameworks = pkgs.runCommand "check-frameworks" { } ''
         site=${config.packages.frameworks-site}
         fail() { echo "frameworks: $*" >&2; exit 1; }
-        for page in react preact vue svelte solid angular; do
+        for page in react preact vue svelte solid angular react-views preact-views vue-views svelte-views solid-views angular-views; do
           html=$site/$page/index.html
           grep -q '<paidia-playground ' $html || fail "$page: no element in the server's HTML"
           grep -q 'language-echo' $html || fail "$page: the code is not in the server's HTML"
@@ -195,7 +214,7 @@
           if grep -q ' style=' $html; then fail "$page: a style attribute, which the policy refuses"; fi
           # The setup and the examples are properties the wrapper sets, never markup of its own.
           if grep -q '<template' $html; then fail "$page: a template child"; fi
-          if [ $page = solid ]; then
+          if [ $page = solid ] || [ $page = solid-views ]; then
             # Solid's server rendering leaves its hydration script to the page, admitted by hash.
             grep -q "script-src 'self' 'sha256-" $html || fail "$page: the hydration script has no hash"
           elif grep -q '<script>' $html; then

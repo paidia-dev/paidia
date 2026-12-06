@@ -2,8 +2,9 @@
 /**
  * `paidia/svelte` (docs/plan.md D89, D127): the four elements as Svelte 5
  * components (`Playground`, `PlaygroundOutput`, `PlaygroundItems`, `PlaygroundControl`), shipped as
- * source (the site's build compiles them), their props, and the helpers that
- * read the model's snapshot. The components are printed from the elements' API
+ * source (the site's build compiles them), their props, the helpers that
+ * read the model's snapshot, and `itemView` and `controlView` (a Svelte component as the view of an
+ * item kind or a control, docs/plan.md D124). The components are printed from the elements' API
  * (`packages/adapters/gen`).
  *
  *   <Playground language="python" bind:value onitems={(d) => log(d)} />
@@ -21,4 +22,11 @@ export type {
   PlaygroundProps,
 } from "./generated/props.ts";
 export { elementPlayground, playgroundState } from "./state.ts";
+export {
+  type ControlViewProps,
+  controlView,
+  type ItemViewProps,
+  itemView,
+  type SiteItem,
+} from "./views.ts";
 export type { PlaygroundModel, PlaygroundSnapshot } from "../../element/generated/elements.ts";

@@ -80,6 +80,10 @@ let
     ../packages/frame/messages.ts
     ../packages/frame/render.ts
     ../packages/conformance
+    # The module report of `paidia site' and `paidia check' (D124): the table and the size tool.
+    ../packages/element/modules.ts
+    ../packages/element/sizes.ts
+    ../packages/element/chunks.ts
     # `paidia theme' (D83): the preset code, not the builder page or the generated CSS.
     ../packages/themes/theme.ts
     ../packages/themes/presets.ts

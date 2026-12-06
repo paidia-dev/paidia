@@ -212,6 +212,27 @@ button.onclick = (event) => run.press(event);
 defineControl({ name: "acme.submit", state: () => ({ label: "Submit" }), press: (pg) => send(pg.code) });
 ```
 
+A site adds its own item views, controls and features from its own script, and draws them in
+its framework (docs/elements.md, "Extending"; docs/plan.md D124):
+
+```ts
+import { defineItemView } from "paidia/element";
+import { itemView } from "paidia/react";           // or /preact, /vue, /svelte, /solid, /angular
+import { schema } from "paidia/items";
+
+defineItemView({
+  kind: "application/vnd.acme.chart+json",
+  schema: schema.object({ points: schema.array(schema.number()) }),
+  view: itemView(Chart),                            // Chart({ item, ctx }) is a React component
+});
+```
+
+The framework checks each item with the `schema` and freezes it before the view sees it; an item
+from foreign code is never given to one. `configure({ features, editorExtensions })` adds a
+feature or CodeMirror extensions, and the Markdown plugins' `allow` and `defaults` say which
+fence options content may use (docs/fences.md). `paidia site --modules` and `paidia check --modules`
+print the modules a playground loads and their sizes.
+
 `pg.snapshot` (also `pg.getSnapshot()`) is immutable and the same object until something changes
 (`Object.is`; parts that did not change keep their identity). `pg.subscribe(listener)` is one
 stable function; the listener gets no argument and runs at most once per microtask, so
@@ -443,7 +464,7 @@ Its exports: `paidia` (the framework-free model, an alias of `/core`); `paidia/s
 `paidia/astro` (the integration) and `/astro/Playground.astro`; `paidia/static` (`renderStatic`, `itemsToHtml`: a playground as HTML, no DOM); `paidia/remark`, `/rehype`, `/markdown-it` and `/vite` (Markdown and Vite plugins, docs/fences.md); `paidia/element` and `/element/define`;
 `paidia/loader` (`defineFrom()`: the elements from a CDN, each file checked by hash) and
 `/embed` (the one script for a page with no build);
-`paidia/highlight`; `paidia/items`; `paidia/controls`; `paidia/core` and
+`paidia/highlight`; `paidia/items` (also the `schema` builders for `defineItemView`); `paidia/controls`; `paidia/core` and
 `/protocol`; `paidia/i18n` (`registerLocale`, `createTranslator`) and
 `paidia/locales/<language>` (a message catalogue to register); `paidia/headers`; `paidia/serve` (`serveDirectory`, a built
 directory with its headers); `paidia/build` (`assembleSite`, `verifySite`),

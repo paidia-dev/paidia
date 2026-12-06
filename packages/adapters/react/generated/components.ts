@@ -5,6 +5,7 @@
 
 import { createElement, forwardRef, useCallback, useLayoutEffect, useRef } from "react";
 import type { ForwardRefExoticComponent, ReactElement, ReactNode, Ref, RefAttributes } from "react";
+import { Outlet } from "../portals.ts";
 import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, CodeRange, Diagnostic, ExampleItem, Hover, InlayHint, Item, Live, MessageOverrides, OutputDecl, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RangeInput, RunInfo, RunOptions, StorageOption, TextChange, Token } from "../../../element/generated/elements.ts";
 
 /** The props every element takes. `style` is left out: the page's policy refuses a `style` attribute. */
@@ -208,7 +209,8 @@ function useHost(
   const slots = Object.entries(spec.slots).map(([prop, slot]) =>
     props[prop] === undefined ? null : createElement("span", { slot }, props[prop]),
   );
-  return createElement(spec.tag, attributes, props["children"] ?? first.current.view, ...slots);
+  // The portals of the views a site registered (itemView, controlView) draw after the element's children.
+  return createElement(spec.tag, attributes, props["children"] ?? first.current.view, ...slots, createElement(Outlet, { owner: host }));
 }
 
 export interface PlaygroundProps extends HostProps {
@@ -286,6 +288,8 @@ export interface PlaygroundProps extends HostProps {
   examples?: ExampleItem[];
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
+  /** CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`: an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` (docs/elements.md, "Extending"). */
+  editorExtensions?: readonly unknown[] | (() => Promise<unknown>) | undefined;
   /** Slot `toolbar`. Your own controls, at the end of the toolbar. */
   toolbarSlot?: ReactNode;
   /** Slot `run-icon`. An icon or any content before Run's label. Run keeps its name and tooltip. */
@@ -350,7 +354,7 @@ const playgroundSpec = /* @__PURE__ */ expand({
   tag: "paidia-playground",
   attributes: "name language base scope remote chrome tabs live toolbar readOnly editor keymap start label argv inputs dependsOn disable share storage storageKey runTimeout precompute autorun markers bands diff attach unstyled load",
   booleans: "readOnly precompute autorun bands diff attach unstyled",
-  properties: "setup prelude tests examples messages",
+  properties: "setup prelude tests examples messages editorExtensions",
   slots: "toolbarSlot runIcon runLabel stopIcon stopLabel resetIcon resetLabel editIcon editLabel activateIcon activateLabel diffIcon diffLabel formatIcon formatLabel renameIcon renameLabel codeActionsIcon codeActionsLabel copyIcon copyLabel downloadIcon downloadLabel",
   events: "onChange onState onItems onDiagnostics onLink",
   value: true,

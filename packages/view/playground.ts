@@ -325,6 +325,7 @@ export function mountPlayground(
           labelledBy: tabId(id),
           notice: true,
           chrome: options.chrome ?? "full",
+          ...(options.host instanceof HTMLElement ? { owner: options.host } : {}),
         }),
       };
     } else pane.view.update();

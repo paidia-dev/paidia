@@ -32,6 +32,8 @@ export interface PaneOptions {
   /** Show the consent question here, when a press of Run was held back (D93). */
   notice?: boolean;
   chrome?: "full" | "none";
+  /** The element that holds the pane: a view the site wrote gets its host in its light DOM (D124). */
+  owner?: HTMLElement;
 }
 
 export interface Pane {
@@ -82,6 +84,7 @@ export function createPane(options: PaneOptions): Pane {
     live: (item) => pg.isLive(output) && !!item.id,
     act: (item, action, args, event) =>
       void pg.act(output, item.id ?? "", action, args, { by: event ?? "host" }).catch(() => {}),
+    siteOwner: () => (pg.foreign ? undefined : options.owner),
   };
   const items = keyedList<Item>(
     root,

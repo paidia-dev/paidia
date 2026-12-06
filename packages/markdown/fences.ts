@@ -28,7 +28,16 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defaultJavaScriptRegexConstructor } from "@shikijs/engine-javascript";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
-import { type FenceRole, fenceAttributes, fenceInfo, parseFence } from "../protocol/index.ts";
+import {
+  ALLOWABLE_FENCE_ATTRIBUTES,
+  type AllowableFenceAttribute,
+  cleanFenceAttribute,
+  FENCE_ATTRIBUTES,
+  type FenceRole,
+  fenceAttributes,
+  fenceInfo,
+  parseFence,
+} from "../protocol/index.ts";
 import { renderStatic, type StaticInput } from "../static/index.ts";
 
 export interface MarkdownOptions {
@@ -38,6 +47,89 @@ export interface MarkdownOptions {
   base: string;
   /** Mark every playground for outputs computed at build time, not only `precompute` blocks. */
   precomputeAll?: boolean;
+  /**
+   * The options a fence's content may use besides the default list (`id`, `depends-on`, `argv`,
+   * `title`, `label`, `tabs`, `editor` and the flags `readonly`, `autorun`, `precompute`): any of
+   * `toolbar`, `keymap`, `live`, `start`, `disable` (docs/fences.md says what each lets a content
+   * author do). Each value is cleaned to a closed vocabulary. `start` and `live` are out unless
+   * named here; a name outside the list is a `TypeError`.
+   */
+  allow?: readonly AllowableFenceAttribute[];
+  /**
+   * Options for every fence, the site's own, before the content's: they are written as given
+   * (checked here, at build time) and a fence overrides them only where it may (the default list
+   * and `allow`). Never `id`, `base`, `remote`, `scope`, `storage` or `share`.
+   */
+  defaults?: FenceDefaults;
+}
+
+/** The options `defaults` may set for every fence: the site's choices, checked when the plugin is made. */
+export interface FenceDefaults {
+  editor?: "none" | "plain" | "basic" | "full";
+  tabs?: string;
+  toolbar?: string;
+  keymap?: "default" | "vim";
+  live?: string;
+  start?: "run" | "edit" | "focus";
+  disable?: string;
+  readonly?: boolean;
+  autorun?: boolean;
+}
+
+const DEFAULT_NAMES = [
+  "editor",
+  "tabs",
+  "toolbar",
+  "keymap",
+  "live",
+  "start",
+  "disable",
+  "readonly",
+  "autorun",
+] as const;
+
+/** `allow`, checked: names from the closed list, once each. */
+function checkedAllow(given: unknown): readonly AllowableFenceAttribute[] {
+  if (given === undefined) return [];
+  if (!Array.isArray(given))
+    throw new TypeError(
+      `allow: an array of ${ALLOWABLE_FENCE_ATTRIBUTES.join(", ")}, got ${JSON.stringify(given)}`,
+    );
+  for (const name of given)
+    if (!(ALLOWABLE_FENCE_ATTRIBUTES as readonly unknown[]).includes(name))
+      throw new TypeError(
+        `allow: ${JSON.stringify(name)} is not an option a fence may be given (${ALLOWABLE_FENCE_ATTRIBUTES.join(", ")}; the rest are in the default list or never reach an element)`,
+      );
+  return [...new Set(given as AllowableFenceAttribute[])];
+}
+
+/** `defaults`, checked: attributes cleaned as a fence's are, flags booleans; anything else is a `TypeError`. */
+function checkedDefaults(given: unknown): {
+  attributes: Record<string, string>;
+  readonly: boolean;
+  autorun: boolean;
+} {
+  const out = { attributes: {} as Record<string, string>, readonly: false, autorun: false };
+  if (given === undefined) return out;
+  if (typeof given !== "object" || given === null || Array.isArray(given))
+    throw new TypeError(`defaults: an object, got ${JSON.stringify(given)}`);
+  for (const [name, value] of Object.entries(given)) {
+    if (value === undefined) continue;
+    if (!(DEFAULT_NAMES as readonly string[]).includes(name))
+      throw new TypeError(
+        `defaults: ${JSON.stringify(name)} cannot be set for every fence (${DEFAULT_NAMES.join(", ")})`,
+      );
+    if (name === "readonly" || name === "autorun") {
+      if (typeof value !== "boolean") throw new TypeError(`defaults.${name} is true or false`);
+      out[name] = value;
+      continue;
+    }
+    const cleaned = typeof value === "string" ? cleanFenceAttribute(name, value) : undefined;
+    if (cleaned === undefined)
+      throw new TypeError(`defaults.${name}: ${JSON.stringify(value)} is not a value it may take`);
+    out.attributes[name] = cleaned;
+  }
+  return out;
 }
 
 interface Entry {
@@ -128,6 +220,13 @@ export class Document {
     }
     if (!fence.playground) return undefined;
     const code = block.value ?? "";
+    const { allowed, defaults } = this.#fences;
+    // The site's defaults first, the fence's cleaned options over them; the fence's only where allowed.
+    const given = fenceAttributes(fence, allowed);
+    const merged: Record<string, string> = { ...defaults.attributes, ...given };
+    const known = new Set<string>(FENCE_ATTRIBUTES);
+    const here = Object.fromEntries(Object.entries(merged).filter(([name]) => known.has(name)));
+    const more = Object.fromEntries(Object.entries(merged).filter(([name]) => !known.has(name)));
     const parts = this.#pending.get(language.id);
     this.#pending.delete(language.id);
     const html = renderStatic(
@@ -136,16 +235,20 @@ export class Document {
         code,
         markers: fence.markers,
         attributes: {
-          ...fenceAttributes(fence),
-          readonly: fence.readonly,
-          autorun: fence.autorun,
+          ...here,
+          readonly: fence.readonly || defaults.readonly,
+          autorun: fence.autorun || defaults.autorun,
           diff: fence.diff,
           bands: fence.bands,
           precompute: fence.precompute || options.precomputeAll === true,
         },
         ...(parts ? { parts } : {}),
       },
-      { base, highlight: (_, text) => language.highlighter.tokenize(language.grammar, text) },
+      {
+        base,
+        highlight: (_, text) => language.highlighter.tokenize(language.grammar, text),
+        attributes: more,
+      },
     );
     const script = this.#first
       ? `<script type="module" src="${escapeAttr(`${base}element/${this.#fences.script}`)}"></script>\n`
@@ -165,8 +268,14 @@ export class Fences {
   readonly options: MarkdownOptions;
   /** The element's script in the directory: `sandbox.js` if the build was given a `sandbox`, else `define.js`. */
   readonly script: "define.js" | "sandbox.js";
+  /** The options content may use besides the default list (`allow`). */
+  readonly allowed: readonly AllowableFenceAttribute[];
+  /** The site's options for every fence (`defaults`). */
+  readonly defaults: ReturnType<typeof checkedDefaults>;
 
   constructor(options: MarkdownOptions) {
+    this.allowed = checkedAllow(options.allow);
+    this.defaults = checkedDefaults(options.defaults);
     this.options = options;
     this.languages = load(options.dir);
     this.base = normaliseBase(options.base);
@@ -207,7 +316,13 @@ const cache = new Map<string, Fences>();
 
 /** The `Fences` of a directory and base, loaded once per process. */
 export function fencesFor(options: MarkdownOptions): Fences {
-  const key = JSON.stringify([options.dir, options.base]);
+  const key = JSON.stringify([
+    options.dir,
+    options.base,
+    options.precomputeAll === true,
+    options.allow ?? [],
+    options.defaults ?? {},
+  ]);
   let fences = cache.get(key);
   if (!fences) {
     fences = new Fences(options);

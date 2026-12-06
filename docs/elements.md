@@ -63,6 +63,86 @@ script) (docs/plan.md D118):
 6. Event names are lowercase ASCII with dashes; each event bubbles and is composed; every detail
    is JSON.
 
+## Extending
+
+What a site adds to the framework (docs/plan.md D124). Each seam is the site's own page code,
+registered by name from its own script; none can lower a sandbox switch, reach a frame or a
+port, or be named by content. Foreign code (a share link) and foreign packages never reach a
+site's view.
+
+**An item view** draws one of your own kinds, `application/vnd.<package>.<name>+json`:
+
+```ts
+import { defineItemView } from "paidia/element";
+import { schema } from "paidia/items";
+
+defineItemView({
+  kind: "application/vnd.acme.chart+json",
+  schema: schema.object({ points: schema.array(schema.number()) }),
+  view(host, item, ctx) {
+    const line = document.createElement("p");
+    host.append(line);
+    const draw = (data) => (line.textContent = data.points.join(", "));
+    draw(item.data);
+    return { update: (next) => draw(next.data), destroy: () => line.remove() };
+  },
+});
+```
+
+- A `schema` is required: the framework checks the item's data with it, copies the item and freezes
+  it before the view sees it. An item that fails is drawn the built-in way, with one console error
+  per kind.
+- Refused, with a console error when the first item is drawn (the checks load only then):
+  `text/html`, the framework's `application/vnd.playground.*` kinds, a name with no package, a
+  kind that has a view already.
+- `host` is an element in the output's light DOM, slotted into its shadow tree: your stylesheet
+  and your framework's contexts reach it. Make nodes with the DOM or with your framework, never
+  from a string of markup. `ctx` is `{ language, translator, linker, act }`: the words, the links
+  to the document and the item's actions. A view that throws is replaced by the built-in one.
+- An item of foreign code or a foreign package is never given to a view.
+
+**In a framework**, write the view as a component of it: `itemView(Component)` and
+`controlView(Component)` of `paidia/react`, `/preact`, `/vue`, `/svelte`, `/solid` and
+`/angular` return the `view` for `defineItemView({ view })` or `defineControl({ view })`. The
+component gets the props `item` and `ctx` (a control: `control`, `context`, `version`) and is
+drawn through the wrapper that owns the element (React and Preact `createPortal`, Vue
+`<Teleport>`, Svelte `mount` with the owner's contexts, Solid `<Portal>`, Angular
+`createComponent` with the owner's injector), so the site's contexts and providers reach it.
+Props are updated in place; the component unmounts with the view. A host no wrapper owns (a bare
+element) gets a root of its own, and no contexts; Angular has none to give and draws the
+built-in view.
+
+**A feature** adds behaviour to the playgrounds that ask for it, by id (with a dot):
+
+```ts
+import { configure } from "paidia/element/define";
+
+configure({
+  features: {
+    "acme.grader": {
+      when: ({ language, attributes }) => attributes.has("data-grade"),
+      load: () => import("./grader.ts"),
+    },
+  },
+});
+```
+
+`when` gets `{ language, attributes }` (plain data) and decides per playground; `load` is a lazy
+import of a module whose default export, or `feature`, is a `Feature` of `paidia/core` named the same.
+Features see the public model only (`FeatureHost`) and are not stable yet.
+
+**CodeMirror extensions** (the `basic` and `full` editors): `configure({ editorExtensions })` takes an
+array or a lazy import of a module whose default export or `extensions` are them, and the
+`editorExtensions` property of a playground adds its own. They come after the editor's own, whose
+keys and marks keep their precedence. A bundler must give the site and Paidia one copy of
+`@codemirror/state` and `@codemirror/view`; a failed load leaves the editor without them.
+
+**Markdown:** which fence options content may use, and the defaults for all, are the plugins'
+`allow` and `defaults` ([fences.md](fences.md)).
+
+**Reports:** `paidia site` and `paidia check` with `--modules` (and `--json`) print the modules
+a playground of each package loads and their sizes.
+
 ## `<paidia-playground>`
 
 An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests` and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.
@@ -118,6 +198,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `live` : `Live` | As the attribute. |
 | `storage` : `StorageOption` | As the attribute. |
 | `messages` : `MessageOverrides \| undefined` | Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). |
+| `editorExtensions` : `readonly unknown[] \| (() => Promise<unknown>) \| undefined` | CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`: an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` (docs/elements.md, "Extending"). |
 | `playground` : `Playground \| undefined` | The model; undefined until the element has made it. |
 | `state` : `PlaygroundState` | `engine`, `server`, `editor`: `loading` before the chunk. |
 | `outputs` : `OutputInfo[]` | The package's outputs. |

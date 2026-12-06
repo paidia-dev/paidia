@@ -145,3 +145,49 @@ describe("the three pipelines", () => {
     expect(el).not.toMatch(/evil|scope|\/a\//);
   });
 });
+
+describe("allow and defaults", () => {
+  const fence = (meta: string) => `\`\`\`echo playground ${meta}\necho 1\n\`\`\``;
+  async function make(extra: object, markdown: string): Promise<string[]> {
+    const out = await unified()
+      .use(remarkParse)
+      .use(remarkPlaygrounds, { dir: await playgroundsDir(), base: "/paidia/", ...extra } as never)
+      .use(remarkRehype, { allowDangerousHtml: true })
+      .use(rehypeStringify, { allowDangerousHtml: true })
+      .process(markdown);
+    return elements(String(out));
+  }
+
+  test("start and live stay out of a fence unless the site names them", async () => {
+    const markdown = fence("start=focus live=all keymap=vim toolbar=run disable=hover src=x");
+    const [plain] = await make({}, markdown);
+    expect(plain).not.toMatch(/ (start|live|keymap|toolbar|disable)=/);
+    const [allowed] = await make({ allow: ["start", "keymap", "disable"] }, markdown);
+    expect(allowed).toContain('keymap="vim"');
+    expect(allowed).toContain('start="focus"');
+    expect(allowed).toContain('disable="hover"');
+    expect(allowed).not.toMatch(/ (live|toolbar)=/);
+  });
+
+  test("defaults reach every fence, and a fence overrides only where it may", async () => {
+    const defaults = { editor: "basic", live: "none", readonly: true };
+    const [one, two] = (await make(
+      { defaults },
+      `${fence("editor=none live=all")}\n\n${fence("")}`,
+    )) as [string, string];
+    expect(one).toContain('editor="none"');
+    expect(one).toContain('live="none"');
+    expect(two).toContain('editor="basic"');
+    expect(two).toMatch(/ readonly[ >]/);
+    expect(one.match(/editor=/g)).toHaveLength(1);
+  });
+
+  test("a name outside the closed lists is refused when the plugin is made", async () => {
+    const dir = await playgroundsDir();
+    const made = (extra: object) => () =>
+      remarkPlaygrounds({ dir, base: "/p/", ...extra } as never);
+    expect(made({ allow: ["remote"] })).toThrow(/not an option/);
+    expect(made({ defaults: { remote: "x" } })).toThrow(/cannot be set/);
+    expect(made({ defaults: { editor: "vim" } })).toThrow(/not a value/);
+  });
+});

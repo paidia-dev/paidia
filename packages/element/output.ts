@@ -84,6 +84,7 @@ class OutputImpl implements Implementation {
           chrome,
           // The consent question shows in the pane of the run that asked, here too with the controls (D93).
           notice: controls,
+          owner: this.#host,
         });
     if (pane instanceof Promise)
       void pane.then(

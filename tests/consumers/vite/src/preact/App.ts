@@ -55,7 +55,7 @@ export function App() {
       runIcon: h("b", null, "R"),
     }),
     h(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
-    // W18 puts an item view, written as a Preact component, here.
+    // A site's item view, written as Preact component, is on the page of ViewsApp (`/<name>-views/`), so that this page registers nothing (D124).
     h(
       "button",
       { type: "button", id: "set", onClick: () => setCode('echo "set by the page"') },

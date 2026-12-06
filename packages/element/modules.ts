@@ -211,6 +211,16 @@ export const MODULES = {
     budget: 2200,
     reach: "kernel",
   },
+  "site-view": {
+    holds:
+      "the views the site wrote (D124): the registry and its checks, the gate (schema, frozen copy, foreign items refused), the host in the element's light DOM, the narrow context, the guard around the view's calls",
+    by: ["an item drawn on a page that called `defineItemView`"],
+    loads: "item",
+    needs: ["playground"],
+    files: ["site"],
+    budget: 1200,
+    reach: "page",
+  },
   "remote-notice": {
     holds: "the consent question for the site's remote, in the pane of the run that asked (D93)",
     by: ["a held-back press of Run (D93)"],
@@ -325,6 +335,25 @@ export const MODULES = {
     needs: ["playground"],
     files: ["lsp"],
     budget: 7000,
+    reach: "page",
+  },
+  "site-features": {
+    holds:
+      "the site's own features (D124): the checks of `configure({ features })`, `when()`, and the install",
+    by: ["`configure({ features })`, on each playground"],
+    loads: "active",
+    needs: ["playground"],
+    files: ["site-features"],
+    budget: 700,
+    reach: "page",
+  },
+  "editor-extensions": {
+    holds: "the site's CodeMirror extensions (D124): their sources resolved and merged",
+    by: ["`configure({ editorExtensions })` or the property, with CodeMirror"],
+    loads: "active",
+    needs: ["editor-basic"],
+    files: ["editor-extensions"],
+    budget: 400,
     reach: "page",
   },
   marks: {

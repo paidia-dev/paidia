@@ -26,6 +26,11 @@ export {
   type Sandbox,
   type SandboxOptions,
   type Settings,
+  type EditorExtensionsSource,
+  type FeatureDeclarations,
+  type SiteFeatureOptions,
+  type SiteSettings,
+  siteSettings,
   type Source,
   settings,
 } from "./config.ts";

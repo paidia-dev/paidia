@@ -19,6 +19,7 @@
  *   `Transaction.remote`, outside the undo history; the selection maps
  *   through them. `onLocalChange` reports every other change.
  */
+import type { EditorExtensionsSource } from "../kernel/index.ts";
 import {
   createTranslator,
   onLocales,
@@ -553,6 +554,11 @@ export interface EditorOptions {
   wordChars?: string;
   /** Editor features to leave out (`disable`): the server's ones, and the editor's own marks of them. */
   disable?: readonly EditorFeature[];
+  /**
+   * CodeMirror extensions of the site (D124), added after the editor's own so that its keys and
+   * marks keep their precedence.
+   */
+  extensions?: readonly unknown[];
   /** What Ctrl/Cmd+I says while no language server answers (default: the translated sentence). */
   unavailable?: () => string;
   /**
@@ -742,6 +748,18 @@ const accessExtension = (readOnly: boolean): Extension =>
     ? [EditorState.readOnly.of(true), EditorView.contentAttributes.of({ "aria-readonly": "true" })]
     : [];
 
+/**
+ * The site's CodeMirror extensions, then the playground's own (D124): nothing, and no more code,
+ * unless one is given.
+ */
+export const siteExtensions = (
+  own: EditorExtensionsSource | undefined,
+  site: readonly unknown[],
+) =>
+  own === undefined && site.length === 0
+    ? []
+    : import("./editor-extensions.ts").then((m) => m.resolveEditorExtensions(own, site));
+
 export function createEditor(options: EditorOptions): Editor {
   const root = options.host.shadowRoot ?? options.host.attachShadow({ mode: "open" });
   // The element that holds this editor is the one whose `unstyled` attribute drops the default look.
@@ -920,6 +938,7 @@ export function createEditor(options: EditorOptions): Editor {
               },
             })
           : [],
+        (options.extensions ?? []) as Extension[],
       ],
     }),
   });

@@ -147,6 +147,8 @@ function host(spec: Spec, props: Record<string, any>): JSX.Element {
   const [language] = createSignal<string | undefined>(() => props["language"]);
   let element: any;
   const given: Record<string, unknown> = {};
+  // The views a site registered (itemView, controlView) are portals this component renders.
+  const [views, setViews] = createSignal<readonly Entry[]>([]);
 
   // The value and the properties: written when they changed, never over what the reader typed.
   createEffect(
@@ -174,6 +176,10 @@ function host(spec: Spec, props: Record<string, any>): JSX.Element {
     void defineElements();
     const el = element;
     if (!el) return;
+    const release = adopt(el, {
+      add: (entry) => void setViews((list) => [...list.filter((e) => e.host !== entry.host), entry]),
+      remove: (at) => void setViews((list) => list.filter((e) => e.host !== at)),
+    });
     given["value"] ??= first();
     const offs = Object.entries(spec.events).map(([prop, { type, value }]) => {
       const listener = (event: Event) => {
@@ -202,6 +208,7 @@ function host(spec: Spec, props: Record<string, any>): JSX.Element {
       }
     return () => {
       for (const off of offs) off();
+      release();
     };
   });
 
@@ -252,6 +259,13 @@ function host(spec: Spec, props: Record<string, any>): JSX.Element {
           () =>
             props[prop] === undefined ? undefined : make("span", { slot, children: props[prop] }),
       ),
+      () =>
+        createComponent(For, {
+          get each() {
+            return views();
+          },
+          children: (entry: Entry) => entry.render(),
+        } as never),
     ],
   });
   return make(spec.tag, attributes);
@@ -267,8 +281,9 @@ export function solidComponents(): string {
     ...names,
   ].join(", ")} } from "../../../element/generated/elements.ts";`;
   return `${HEADER("the Solid wrapper of each element")}
-import { createComponent, createEffect, createSignal, onSettled } from "solid-js";
+import { createComponent, createEffect, createSignal, For, onSettled } from "solid-js";
 import { Dynamic, type JSX } from "@solidjs/web";
+import { adopt, type Entry } from "../portals.ts";
 ${elementImport}
 ${RUNTIME}
 ${all.map((e) => `${propsInterface(e)}\n${spec(e)}\n${component(e)}`).join("\n")}

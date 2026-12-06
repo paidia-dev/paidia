@@ -258,7 +258,8 @@ function useHost(
   const slots = Object.entries(spec.slots).map(([prop, slot]) =>
     props[prop] === undefined ? null : createElement("span", { slot }, props[prop]),
   );
-  return createElement(spec.tag, attributes, props["children"] ?? first.current.view, ...slots);
+  // The portals of the views a site registered (itemView, controlView) draw after the element's children.
+  return createElement(spec.tag, attributes, props["children"] ?? first.current.view, ...slots, createElement(Outlet, { owner: host }));
 }
 `;
 
@@ -273,10 +274,12 @@ export function wrapperComponents(fw: Framework): string {
   const framework =
     fw === "react"
       ? `import { createElement, forwardRef, useCallback, useLayoutEffect, useRef } from "react";
-import type { ForwardRefExoticComponent, ReactElement, ReactNode, Ref, RefAttributes } from "react";`
+import type { ForwardRefExoticComponent, ReactElement, ReactNode, Ref, RefAttributes } from "react";
+import { Outlet } from "../portals.ts";`
       : `import { createElement } from "preact";
 import type { ComponentChildren, Ref, VNode } from "preact";
-import { useCallback, useLayoutEffect, useRef } from "preact/hooks";`;
+import { useCallback, useLayoutEffect, useRef } from "preact/hooks";
+import { Outlet } from "../portals.ts";`;
   return `${fw === "react" ? '"use client";\n' : ""}${HEADER(`the ${fw === "react" ? "React" : "Preact"} wrapper of each element`)}
 ${framework}
 ${elementImport}
