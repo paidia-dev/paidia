@@ -107,9 +107,42 @@ export function wake(element: Element | null | undefined): void {
 
 /** One observer for every shell that waits to come near: within a viewport of the visible area. */
 let nearby: IntersectionObserver | undefined;
-const whenNear = new WeakMap<Element, () => void>();
+/** What waits on each observed element: the host itself, or a stand-in for hosts with no area. */
+const whenNear = new WeakMap<Element, Set<() => void>>();
+/** The element a host's wait moved to (see `standIn`), by waiting call, so that stopping unobserves it. */
+const movedTo = new WeakMap<() => void, Element>();
 
-/** Calls `then` once `host` is near; returns what stops waiting. At once where nothing can tell. */
+/** The nearest ancestor with a box, for a host that has none. */
+function standIn(host: Element): Element | undefined {
+  for (let up = host.parentElement; up; up = up.parentElement) {
+    const box = up.getBoundingClientRect();
+    if (box.width * box.height > 0) return up;
+  }
+  return undefined;
+}
+
+function watch(target: Element, then: () => void): void {
+  const waiting = whenNear.get(target) ?? new Set<() => void>();
+  whenNear.set(target, waiting);
+  waiting.add(then);
+  nearby?.observe(target);
+}
+
+function unwatch(target: Element, then: () => void): void {
+  const waiting = whenNear.get(target);
+  waiting?.delete(then);
+  if (waiting?.size === 0) {
+    whenNear.delete(target);
+    nearby?.unobserve(target);
+  }
+}
+
+/**
+ * Calls `then` once `host` is near; returns what stops waiting. At once where nothing can tell.
+ * A host with no area (an empty view before it loads) can report "not intersecting" while it is in
+ * view, when a clipping ancestor's pixel-snapped edge lies a fraction beyond it (WebKit): its
+ * first entry then moves the wait to the nearest ancestor with a box.
+ */
 function onceNear(host: Element, then: () => void): () => void {
   if (typeof IntersectionObserver === "undefined") {
     then();
@@ -117,15 +150,33 @@ function onceNear(host: Element, then: () => void): () => void {
   }
   nearby ??= new IntersectionObserver(
     (entries) => {
-      for (const entry of entries) if (entry.isIntersecting) whenNear.get(entry.target)?.();
+      for (const entry of entries) {
+        const waiting = whenNear.get(entry.target);
+        if (!waiting) continue;
+        if (entry.isIntersecting) {
+          for (const call of [...waiting]) call();
+        } else if (
+          waiting.size > 0 &&
+          entry.boundingClientRect.width * entry.boundingClientRect.height === 0
+        ) {
+          // Hosts waiting here have no area: wait on the ancestor instead.
+          const target = standIn(entry.target);
+          if (!target) continue;
+          nearby?.unobserve(entry.target);
+          whenNear.delete(entry.target);
+          for (const call of waiting) {
+            movedTo.set(call, target);
+            watch(target, call);
+          }
+        }
+      }
     },
     { rootMargin: "100%" },
   );
-  whenNear.set(host, then);
-  nearby.observe(host);
+  watch(host, then);
   return () => {
-    whenNear.delete(host);
-    nearby?.unobserve(host);
+    unwatch(movedTo.get(then) ?? host, then);
+    movedTo.delete(then);
   };
 }
 

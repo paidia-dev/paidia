@@ -6512,6 +6512,14 @@ The first work package of D108 (W1): three changes that need no new seam.
   when the element is connected and when it changes; `upgrade()` and the fences never set it.
   Why: a page whose playgrounds are below the fold paid 286 kB of script on load. The editor
   still loads when the element is first seen, focused or typed into, as before.
+- **A host with no area waits on an ancestor (2026-12-06).** An empty view (0 px tall before it
+  loads) in a clipping ancestor at a fractional offset (in WebKit, a rounded clip in a flex item) can get `isIntersecting: false` from
+  WebKit while in view (the clip's edge is pixel-snapped, the target has no area to overlap it).
+  `onceNear` (`shell.ts`) moves the wait, on the first non-intersecting entry whose
+  `boundingClientRect` has zero area, to the nearest ancestor with a box; no layout is read in
+  `connectedCallback`. The case that reproduces it (`tests/load.spec.ts`): an empty view in a
+  flex item with `overflow: hidden` and a border radius, after a fractional height; drop the
+  flex wrapper or the radius and WebKit reports true. The step fails in WebKit without the change.
 - **Whitespace removed.** Vite's library mode keeps whitespace in ES output so that a
   bundler can read pure annotations; the element's files go to browsers as they are (from a
   site, a CDN, the npm package's `cdn/element/`), so `packages/element/build.ts` sets

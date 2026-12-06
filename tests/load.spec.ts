@@ -111,3 +111,28 @@ test("a method, a changed `load`, a view and a cell built on it load an element 
   await page.evaluate(() => document.getElementById("changed")?.setAttribute("load", "eager"));
   await expect.poll(() => loaded(page, "changed")).toBe(true);
 });
+
+test("an empty view in a rounded clip inside a flex item still loads when near", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // WebKit reports a zero-area target there as not intersecting, though it is in view.
+  await open(
+    page,
+    [
+      "<style>",
+      ".lead { height: 200.4px; }",
+      ".row { display: flex; flex-wrap: wrap; gap: 4px 12px; }",
+      ".tag { flex: 0 0 4.5rem; }",
+      ".clip { flex: 1 1 16rem; overflow: hidden; border: 1px solid; border-radius: 6px; min-width: 0; }",
+      ".fill { height: 142.2px; }",
+      ".rule { border-top: 1px solid; }",
+      "</style>",
+      playground("shown", 'load="click"'),
+      '<div class="lead"></div>',
+      '<div class="row"><div class="tag">In</div><div class="clip"><div class="fill"></div>',
+      '<div class="rule"><paidia-output id="view" for="shown" output="run" controls></paidia-output></div></div></div>',
+      '<div class="gap"></div>',
+    ].join("\n"),
+  );
+  await expect(page.locator("#view .pg-run")).toBeVisible();
+});
