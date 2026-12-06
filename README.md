@@ -459,7 +459,8 @@ installs it from the store:
    titles) is in `docs/fences.md`.
 4. Add `precompute` to a fence (` ```my-language playground precompute `), or `precompute: "all"` to
    the integration's options, and its outputs are computed when the site builds: readers see
-   them before any engine downloads. Other static sites run
+   them before any engine downloads, in a static copy of each output (as `paidia/static` writes
+   it), so the playground does not grow when it mounts. Other static sites run
    `node packages/build/precompute.ts <site> <playgrounds>` on `<paidia-playground precompute>`
    elements (docs/plan.md D41).
 

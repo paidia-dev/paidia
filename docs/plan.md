@@ -4690,6 +4690,12 @@ the Markdown processors that write it. Part of D78.
   layout shift); while the package that declares the outputs loads, a tab-row skeleton and the
   pane hold the copy in its place; "Press Run" is not shown while a copy is there. `static.css` draws the marks and
   the copy's box until the element mounts.
+- **`paidia precompute` writes the copy too (2026-12-06).** It wrote only the template, so the
+  element drew the items when it mounted and a precomputed playground grew (203 to 231 px on a
+  hero with a one-line output). It now writes each output's `<div slot="output-<id>"
+  class="pg-static-output">` with `itemsToHtml` beside the template, unless the page has a copy of
+  that slot. The copy's tab row already equals the mounted one at the default tokens, which the
+  layout test shows (one position, layout-shift score under 0.001).
 - **`packages/markdown`**: `fences.ts` (the directory's languages, one
   highlighter, `Fences`, one `Document` per page: the element's script once, part fences handed
   to the next playground of their language) and the shells `remark`, `rehype` (a `raw` node; reads

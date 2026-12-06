@@ -215,11 +215,10 @@ test("upgrade() reads a selector and options, skips what it did before, and is a
   await expect(page.locator("paidia-playground").first().locator(".cm-editor")).toBeVisible();
 });
 
-test("an output a build wrote stays visible when the element mounts, and nothing moves (D86)", async ({
-  page,
-  browserName,
-}) => {
-  await watchPositions(page, ["after-built"]);
+test("an output a build wrote stays visible when the element mounts, and nothing moves (D86)", {
+  tag: "@cross-browser",
+}, async ({ page, browserName }) => {
+  await watchPositions(page, ["after-built", "after-filled"]);
   await page.goto(`${FULL}/static-outputs.html`);
   const element = page.locator("#built");
   // With scripts still to load, the copy is on the page after the code, marks included.
@@ -235,6 +234,9 @@ test("an output a build wrote stays visible when the element mounts, and nothing
     () => (window as unknown as { tops: Record<string, number[]> }).tops,
   );
   expect(seen["after-built"], JSON.stringify(seen["after-built"])).toHaveLength(1);
+  // The output `paidia precompute` fills has the same copy, so its box is the mounted one.
+  await expect(page.locator("#filled .pg-output")).toContainText("filled ahead");
+  expect(seen["after-filled"], JSON.stringify(seen["after-filled"])).toHaveLength(1);
   if (browserName === "chromium") {
     const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
     expect(shift).toBeLessThan(0.001);

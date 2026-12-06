@@ -82,6 +82,9 @@ describe("outputs computed at build time", () => {
     );
     expect(seen).toEqual(['echo:echo "a"\n  b']);
     expect(page.match(/<template data-outputs>/g)).toHaveLength(2);
+    // Each output also has its static copy (D86), unless the page has one.
+    expect(page.match(/<div slot="output-run" class="pg-static-output">/g)).toHaveLength(1);
+    expect(page).toContain('<pre class="pg-item pg-item-text">echo "a"\n  b</pre></div>');
     expect(page).toContain('echo "skip"</paidia-playground>');
   });
 

@@ -37,6 +37,7 @@ import { join } from "node:path";
 import { assemble, type ManifestSource } from "../packages/build/assemble.ts";
 import { precomputeSite } from "../packages/build/precompute.ts";
 import { assembleSite } from "../packages/build/site.ts";
+import { precomputePage } from "../packages/build/precompute.ts";
 import { renderStatic } from "../packages/static/index.ts";
 import { german, pseudoLatin, pseudoRtl } from "../packages/core/testing-locales.ts";
 import { buildElement } from "../packages/element/build.ts";
@@ -462,6 +463,15 @@ await writeFile(
       { base: "/" },
     ),
     '<p id="after-built">after the playground</p>',
+    // The build step's own copy (`paidia precompute`, D41): the same box.
+    await precomputePage(
+      renderStatic(
+        { language: "echo", code: 'echo "pre"', attributes: { id: "filled", precompute: true } },
+        { base: "/" },
+      ),
+      async () => ({ run: [{ kind: "text/plain", data: "filled ahead" }] }),
+    ),
+    '<p id="after-filled">after the precomputed one</p>',
     "</main></body>",
     "</html>",
     "",

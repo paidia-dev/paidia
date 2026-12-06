@@ -3,8 +3,9 @@
  * `<paidia-playground precompute>` in a built site's HTML, runs its code once
  * under Node.js, with the package's own workers (the conformance kit's
  * host), and writes the outputs into the element as
- * `<template data-outputs>{ "<output>": [items…] }</template>`. The element
- * shows them as seeded outputs at once, before any engine downloads; a
+ * `<template data-outputs>{ "<output>": [items…] }</template>` and a static copy
+ * of each in a slotted `<div class="pg-static-output">`, as `renderStatic` writes it (D86), so
+ * the box does not grow when the element mounts. The element shows them as seeded outputs at once, before any engine downloads; a
  * reader's Run replaces them. Nothing runs in the reader's browser by itself
  * (D5).
  *
@@ -31,6 +32,7 @@ import {
   type DocumentParts,
   dependencyOrder,
   formatIssues,
+  itemsToHtml,
   type Item,
   KINDS,
   type Manifest,
@@ -80,6 +82,21 @@ export function outputsTemplate(outputs: Outputs): string {
     .replaceAll(">", "\\u003e")
     .replaceAll("&", "\\u0026");
   return `<template data-outputs>${json}</template>`;
+}
+
+/**
+ * The static copy of each output (D86): `<div slot="output-<id>" class="pg-static-output">`, which
+ * the pane's slot shows until the items arrive, so the playground does not grow when it mounts.
+ * An output the page already has a copy of keeps it.
+ */
+function outputCopies(outputs: Outputs, inner: string): string {
+  let copies = "";
+  for (const [output, items] of Object.entries(outputs)) {
+    const id = output.replace(/[^a-z0-9-]/g, "");
+    if (new RegExp(`\\sslot\\s*=\\s*["']?output-${id}["'\\s>]`, "i").test(inner)) continue;
+    copies += `<div slot="output-${id}" class="pg-static-output">${itemsToHtml(items)}</div>`;
+  }
+  return copies;
 }
 
 const ELEMENT = /<paidia-playground\b([^>]*)>([\s\S]*?)<\/paidia-playground>/gi;
@@ -184,7 +201,8 @@ export async function precomputePage(
     const start = match.index ?? 0;
     out +=
       html.slice(at, start + whole.length - "</paidia-playground>".length) +
-      outputsTemplate(outputs);
+      outputsTemplate(outputs) +
+      outputCopies(outputs, inner);
     at = start + whole.length - "</paidia-playground>".length;
   }
   return out + html.slice(at);
