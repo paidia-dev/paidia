@@ -7,8 +7,9 @@
  *
  *   node packages/build/npm.ts <dir>
  *
- * The package is JavaScript with types, the Solid components as JSX for the
- * site's Solid plugin to compile (the `solid` export condition). Packages a
+ * The package is JavaScript with types; the Svelte components are source, which the site's
+ * Svelte build compiles, and the Angular components are partially compiled (Angular's library
+ * format; the site's build links them). Packages a
  * page must hold once (Solid and its web renderer, CodeMirror, Lezer) are
  * peer dependencies; the rest are dependencies, with `@paidia/protocol`
  * and `/worker`, which the package imports by name.
@@ -73,8 +74,6 @@ const exports = {
   "./controls": element("controls", "controls"),
   "./loader": element("loader", "loader"),
   "./embed": "./cdn/embed.js",
-  "./solid": { solid: "./solid/index.js", default: "./solid/index.js" },
-  "./solid/playground.css": "./solid/playground.css",
   "./static.css": "./element/static.css",
   "./themes/*.css": "./themes/*.css",
   "./headers": "./headers/index.js",
@@ -105,6 +104,10 @@ const exports = {
     default: "./adapters/react/server.js",
   },
   "./preact": { types: "./adapters/preact/index.d.ts", default: "./adapters/preact/index.js" },
+  "./preact/signals": {
+    types: "./adapters/preact/signals.d.ts",
+    default: "./adapters/preact/signals.js",
+  },
   "./vue": { types: "./adapters/vue/index.d.ts", default: "./adapters/vue/index.js" },
   // Svelte libraries ship components as source: the site's build compiles them.
   "./svelte": {
@@ -112,6 +115,9 @@ const exports = {
     svelte: "./adapters/svelte/index.js",
     default: "./adapters/svelte/index.js",
   },
+  // Solid 2 components, plain JavaScript (written with `Dynamic`, no JSX) (D127).
+  "./solid": { types: "./adapters/solid/index.d.ts", default: "./adapters/solid/index.js" },
+  // Partially compiled by ngc (D127): the site's Angular build links it.
   "./angular": { types: "./adapters/angular/index.d.ts", default: "./adapters/angular/index.js" },
   // JSX and template types of the bare elements, for a site that uses no wrapper.
   "./types/solid": { types: "./element/generated/solid.d.ts" },
@@ -125,7 +131,10 @@ const frameworks = {
   preact: ">=11",
   vue: ">=3.5",
   svelte: ">=5",
-  "@angular/core": ">=20",
+  "@angular/core": ">=22",
+  // Types only, for `FormValueControl` (the Angular components, D127).
+  "@angular/forms": ">=22",
+  "@preact/signals-core": ">=1.9",
 };
 
 const manifest = {
@@ -173,10 +182,6 @@ await rewriteTree(dir, (path) => path === join(dir, "cdn"));
 for await (const file of walk(join(dir, "element"))) if (/\.jsx?$/.test(file)) await rm(file);
 
 await writeFile(join(dir, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-await copyFile(
-  join(root, "packages", "view", "playground.css"),
-  join(dir, "solid", "playground.css"),
-);
 await copyFile(join(root, "packages", "element", "static.css"), join(dir, "element", "static.css"));
 // The theme presets (packages/themes/generate.ts): `themes/<name>.css` and `themes/all.css`.
 await mkdir(join(dir, "themes"), { recursive: true });
@@ -242,15 +247,14 @@ await writeFile(
 
 The framework of in-browser code playgrounds, for a site's own build. Exports:
 \`paidia\` and \`/core\` (the framework-free model), \`/i18n\` and
-\`/locales/<language>\` (message catalogues), \`/solid\` (components) and
-\`/solid/playground.css\`, \`/themes/<name>.css\` (theme presets), \`/element\` and
+\`/locales/<language>\` (message catalogues), \`/themes/<name>.css\` (theme presets), \`/element\` and
 \`/element/define\`, \`/loader\` (\`defineFrom()\`: the elements from a CDN, every file checked by hash), \`/embed\` (the one script for a page with no build), \`/static.css\` (the static view's sheet), \`/highlight\`, \`/items\`, \`/controls\` (what the toolbar's buttons show and do, as data), \`/astro\` (the Astro integration) and \`/astro/Playground.astro\`, \`/static\` (a playground as HTML, no DOM), \`/remark\`, \`/rehype\`, \`/markdown-it\` and \`/vite\` (the Markdown plugins and the Vite plugin), \`/headers\` (headers as data), \`/serve\` (a built
 directory's server), \`/build\` (the build and the site verifier), \`/precompute\` (outputs
 computed at build time), \`/exercises\`, \`/conformance\` (what a language's own checks use to
 drive its workers under Node.js, with the \`Launcher\` type), \`/testing\` (under Node also an engine with
-an injected launcher and a reader token for tests), \`/react\`, \`/react/server\`, \`/preact\`, \`/vue\`, \`/svelte\` (components as
-source) and \`/angular\` (signals over the model: the elements need no wrapper there) (wrappers; the
-framework is an optional peer), \`/types/solid\`, \`/types/vue\` and \`/types/svelte\` (types of the bare
+an injected launcher and a reader token for tests), \`/react\`, \`/react/server\`, \`/preact\`, \`/preact/signals\`, \`/vue\`, \`/svelte\` (components as
+source), \`/solid\` and \`/angular\` (components, partially compiled) (the wrappers, each with
+hooks, composables, runes or signals over the model; the framework is an optional peer), \`/types/solid\`, \`/types/vue\` and \`/types/svelte\` (types of the bare
 elements), and \`/custom-elements.json\`, \`/html-custom-data.json\` and \`/web-types.json\` (editor data).
 The protocol layer and the worker library are the packages \`@paidia/protocol\` and
 \`@paidia/worker\`. The elements' built files are one copy, in \`cdn/element/\`

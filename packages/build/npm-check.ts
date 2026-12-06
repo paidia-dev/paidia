@@ -41,15 +41,15 @@ import { licenses, names, type PackageId } from "./npm-common.ts";
 const ids = Object.keys(names) as PackageId[];
 const here = import.meta.dirname;
 
-/** Exports that need a browser or a JSX plugin: resolved, not imported, under Node. */
+/** Exports that need a browser or a framework's own build (Svelte's compiler, Angular's linker): resolved, not imported, under Node. */
 export const browserOnly: Partial<Record<PackageId, string[]>> = {
   main: [
     "./element",
     "./element/define",
     "./loader",
     "./embed",
-    "./solid",
     "./svelte",
+    "./angular",
     "./astro/Playground.astro",
   ],
 };
