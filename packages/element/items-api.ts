@@ -25,6 +25,12 @@ export {
   validateItems,
   validateSnapshot,
 };
+/**
+ * The schema builders (`schema.object({ text: schema.string() })`) for `defineItemView`'s
+ * `schema` (D124); `Schema<T>` and `Infer` are their types.
+ */
+export * as schema from "../protocol/schema.ts";
+export type { Infer, Schema } from "../protocol/schema.ts";
 export type {
   Item,
   ItemsDetail,
