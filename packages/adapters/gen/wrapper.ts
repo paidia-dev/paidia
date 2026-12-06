@@ -33,8 +33,6 @@ import {
 
 export type Framework = "react" | "preact";
 
-const lit = (value: string) => JSON.stringify(value);
-
 const node = (fw: Framework) => (fw === "react" ? "ReactNode" : "ComponentChildren");
 
 function propsInterface(e: ElementModel, fw: Framework): string {

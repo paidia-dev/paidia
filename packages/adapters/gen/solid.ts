@@ -29,8 +29,6 @@ import {
   oneLine,
 } from "./model.ts";
 
-const lit = (value: string) => JSON.stringify(value);
-
 const specName = (e: ElementModel) => `${e.component[0]?.toLowerCase()}${e.component.slice(1)}Spec`;
 
 function propsInterface(e: ElementModel): string {
