@@ -6629,6 +6629,43 @@ A reader sees no change; a site gets `control(pg, name)` and `defineControl`.
   `{ by: "reader" }` until then); `<paidia-control>`, `commandfor`, the `toolbar` attribute's
   `edit` (W9).
 
+### D129. The fewest tests that prove every feature (2026-12-06)
+
+The author's instruction: keep as few tests as possible that guarantee every feature works as
+planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
+
+- **Three browsers only where the browser decides.** A Playwright test that needs Firefox and
+  WebKit carries `{ tag: "@cross-browser" }`. In `playwright.config.ts` Chromium runs every
+  test and the Firefox and WebKit projects set `grep: /@cross-browser\b/`. Tagged: the sandbox,
+  renderer, network, provenance, hostile-index, reader-action, wall, remote, access, framework and
+  consumer (hydration) specs; the policy, frame, event, focus, layout and visibility tests of
+  the others (`element`, `editor`, `editor-rung`, `load`, `indicator`, `static`, `host`, `chat`,
+  `panes`, `narrow`, `items-html`, `lambda-template`). `configurations` and `embed` keep their
+  own configs and all three browsers. Checked 2026-12-06 (Playwright 1.64.1): a project's
+  `grep` filters the tests of that project; the tag is part of the string it matches, so the
+  pattern names the tag exactly.
+- **Merged or removed:** three `i18n` tests that each booted the page are one with steps;
+  `host`'s graph-item test (held by `protocol` outputs and `links`); the `themes` loop over
+  three presets is `nord` alone (every preset's tokens are held by `packages/themes`), and its
+  switching test (the loop switches); in `manifest.test.ts` five "accepts" cases are one and a
+  duplicate size case went; `json-schemas.test.ts` is one loop; `messages.test.ts` lost "holds
+  no markup" (held by the catalogue check). Specs that exercise the Solid components are left
+  for their replacement (D108's amendment).
+- **The conformance kit's tests run concurrently** (`describe.concurrent`; each builds its own
+  package in a temporary directory): 89 s to 34 s with the same patience.
+- **Kept in full:** the escape tables and their specs, `checks.sandbox-default` and its goldens,
+  the refusal tests, `configurations`, the conformance checks and `remote-vm`.
+- **Mutation testing.** StrykerJS 10.1.1 with `@stryker-mutator/vitest-runner` (Apache-2.0;
+  peer `vitest >=2`, so Vitest 5.1.0 works; checked 2026-12-06) and `@vitest/coverage-v8`
+  5.1.0 (MIT; its peer is the exact Vitest version). `mutate [files]` runs it
+  (`stryker.config.json`: per-test coverage, no bail); it is too slow for `check`. On
+  `packages/protocol`: 3737 mutants, 78.05 % before and 78.50 % after the trim, and no mutant
+  that the old tests killed survives the new. Dev dependencies only; `caniuse-lite`
+  (CC-BY-4.0 data, through a Babel dependency of Stryker) is the one licence outside D73's list,
+  never shipped.
+- **Measured** (2026-12-06, base `e0fb7d84`): unit 107 files, 1204 cases, 90 s; now 1189 cases,
+  34 s. Browser: 750 runs (32 specs, 3 browsers), 12.4 min; see the commit for the new count.
+
 ## 4. Repository layout
 
 ```

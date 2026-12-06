@@ -31,7 +31,7 @@ Done (decisions in `docs/plan.md`, by number):
 
 - The protocol, the sandbox (D5, D6), the core, the frame, the build tools, headers, the Solid
   front end, the elements, the Astro integration, the npm package (`tests/consumer`, D35),
-  `lib.*` and `flakeModules.default`; browser tests in Chromium, Firefox and WebKit.
+  `lib.*` and `flakeModules.default`; browser tests in Chromium, and in Firefox and WebKit where the browser decides (`@cross-browser`, `.claude/rules/tests.md`).
 - The two templates (D32), the conformance kit and echo fixture, `packages.test-harness`.
 - Host features (D33 to D66; the list is in `docs/plan.md`): editor keys, touch, outputs linked
   to the document, panes, build-time outputs, scopes, change outputs, chat items, a harness.
@@ -175,12 +175,13 @@ them.
 | `paidia remote status\|drain\|resume [--socket <path>]` | talks to a running remote's control socket (D93): drain refuses new sessions with 4503 while running ones finish |
 | `paidia serve [<dir>] --engines <dir> --sandbox bubblewrap\|unsafe-process` | the built directory with its headers and a remote's engines on one port, or the remote alone with no `<dir>` (`--origin`, `--listen`, `--seccomp`, `--limits-file`; it prints its ticket secret once; only `unsafe-process` is loopback-only). The engine server is AGPL and not in the npm package |
 | `node packages/remote/cli.ts <engines-dir> --unsafe-process` | the same remote on its own, for harnesses |
-| `e2e [file]` | Playwright in three browsers; builds the templates' packages, the consumer site and the wrappers' site first (`PLAYGROUND_PACKAGES`, `E2E_CONSUMER`, `E2E_FRAMEWORKS` skip that); serves on seven free ports unless `E2E_PORT` is set |
+| `e2e [file]` | Playwright: Chromium runs every test, Firefox and WebKit the ones tagged `@cross-browser`; builds the templates' packages, the consumer site and the wrappers' site first (`PLAYGROUND_PACKAGES`, `E2E_CONSUMER`, `E2E_FRAMEWORKS` skip that); serves on seven free ports unless `E2E_PORT` is set |
 | `embed [file]` | Playwright on the one-script embed from two local origins (`tests/embed.spec.ts`), in three browsers |
 | `configurations [file]` | the tested configurations in three browsers (`tests/configurations.spec.ts`): files per phase, budgets; `UPDATE_GOLDEN=1 configurations --project chromium` rewrites the lists |
 | `node packages/build/npm-check.ts <tarballs> <node_modules> --update` | rewrite the npm packages' golden lists and size budgets after `nix build .#npm-tarballs` (D82) |
 | `nix run .#logos` | rewrite `docs/logo/*.svg` from `docs/logo/make.py` |
 | `node tests/sandbox-default.ts <dir> [--update]` | compare a built directory's frame documents and header files with the default's goldens (the `sandbox-default` check does it); `--update` rewrites them: only with the author's approval |
+| `mutate [files]` | StrykerJS mutation testing of the unit tests over the files (default: all of `packages/`); slow, never in `check`: run it on the package whose tests you changed |
 | `python3 .claude/hooks/test_hooks.py` | test this repo's agent hooks |
 
 ## Conventions

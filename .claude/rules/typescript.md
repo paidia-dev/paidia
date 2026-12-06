@@ -49,7 +49,8 @@ paths:
   `new Function`, which the CSP reports).
 - **No language name in the core, frame or UI** (`docs/plan.md` D1). Languages are packages.
 - **Tests sit beside the code** as `*.test.ts` (Vitest, fast-check for properties). A
-  protocol change gets a test of what it accepts and what it refuses.
+  protocol change gets a test of what it accepts and what it refuses. How many, and in
+  which browsers: `.claude/rules/tests.md`.
 - **Few dependencies.** Each new npm package is a decision: say why in the commit, and keep
   `.npmrc`'s 14-day age gate. Nix installs `node_modules`; `npm install`
   only updates the lock. Until 2027-01-15 a version released before 2027 is exempt
