@@ -2755,14 +2755,14 @@ reasonable ones.
   a Web Storage under a site's own keys and format, and moves an entry from a renamed key the
   first time it is read; `storage="local"` on the element. IndexedDB (`browserStorage`) stays
   the default.
-- **A Run pressed before an island hydrates** is answered. The Astro integration adds a
-  bundled page script (not inline) that marks the `astro-island` whose server-rendered Run
-  is pressed before it hydrates (`data-pg-pressed`); `<Playground>` runs once it has settled
-  and the mark is there. The mark is on the island element, which `@astrojs/solid-js` 8 keeps
-  when it renders a later island over its HTML (D55), so later islands keep the press too (a
-  learning site's way, which it suggested). Solid also replays the click on a hydrated
-  island; Run clears the mark, so the two do not both run. Run waits for the manifest instead
-  of taking a package not yet loaded for one that only checks.
+- **A Run pressed before the code is there** is answered (rewritten 2026-12-06; the Astro
+  early-press script and the Solid component it served are gone). The element draws no Run
+  before its code is there: the toolbar's place is reserved, so a reader cannot press it early.
+  A site's own button inside `<paidia-control>` does exist early; the shell keeps the last click
+  on the control and hands it to the implementation's `press(event)` once the control is bound,
+  and D115's rule decides (trusted, at most 5 s old, unused): an older press does nothing and
+  the reader presses again. Run waits for the manifest instead of taking a package not yet
+  loaded for one that only checks.
 - **Exercises** need no new element API: `<template data-setup>`, `data-prelude` and
   `data-tests` exist (D49, D22); README shows an exercise. The protocol's `context` files of
   role prelude or setup reach runs only; the setup and prelude options put them in the
