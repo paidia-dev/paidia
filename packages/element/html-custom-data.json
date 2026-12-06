@@ -9,6 +9,13 @@
       },
       "attributes": [
         {
+          "name": "name",
+          "description": {
+            "kind": "markdown",
+            "value": "The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`)."
+          }
+        },
+        {
           "name": "language",
           "description": {
             "kind": "markdown",
@@ -85,7 +92,7 @@
           "name": "toolbar",
           "description": {
             "kind": "markdown",
-            "value": "The toolbar's items, from `run stop reset examples keymap`, separated by spaces."
+            "value": "The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named)."
           }
         },
         {
@@ -211,6 +218,50 @@
           "description": {
             "kind": "markdown",
             "value": "Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md)."
+          }
+        },
+        {
+          "name": "load",
+          "description": {
+            "kind": "markdown",
+            "value": "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once."
+          }
+        }
+      ]
+    },
+    {
+      "name": "paidia-control",
+      "description": {
+        "kind": "markdown",
+        "value": "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap or Refresh, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives."
+      },
+      "attributes": [
+        {
+          "name": "for",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the `paidia-playground` to control."
+          }
+        },
+        {
+          "name": "name",
+          "description": {
+            "kind": "markdown",
+            "value": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`."
+          }
+        },
+        {
+          "name": "output",
+          "description": {
+            "kind": "markdown",
+            "value": "The output a control such as Run or Refresh is for; every output by default."
+          }
+        },
+        {
+          "name": "unstyled",
+          "description": {
+            "kind": "markdown",
+            "value": "Leaves out the default look; what function needs stays."
           }
         },
         {

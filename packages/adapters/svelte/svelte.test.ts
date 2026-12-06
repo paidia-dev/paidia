@@ -12,6 +12,7 @@ describe("the Svelte components (docs/plan.md D89)", () => {
   test("there is one per element", () => {
     expect(components).toEqual([
       "Playground.svelte",
+      "PlaygroundControl.svelte",
       "PlaygroundItems.svelte",
       "PlaygroundOutput.svelte",
     ]);
@@ -27,7 +28,7 @@ describe("the Svelte components (docs/plan.md D89)", () => {
         });
         expect(result.warnings.map((w) => `${w.code}: ${w.message}`)).toEqual([]);
         // The rendered tag is the element's own, never a component's.
-        expect(result.js.code).toMatch(/paidia-(playground|output|items)/);
+        expect(result.js.code).toMatch(/paidia-(playground|output|items|control)/);
       });
 
   test("the server's markup has the attributes, the static view and the templates", () => {

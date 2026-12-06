@@ -25,6 +25,7 @@ const named =
 export const paidiaPlayground: ShellSpec = {
   tag: "paidia-playground",
   attributes: [
+    "name",
     "language",
     "base",
     "scope",
@@ -50,6 +51,7 @@ export const paidiaPlayground: ShellSpec = {
     "load",
   ],
   reflected: [
+    { name: "name", attribute: "name" },
     { name: "language", attribute: "language" },
     { name: "base", attribute: "base" },
     { name: "scope", attribute: "scope" },
@@ -73,7 +75,8 @@ export const paidiaPlayground: ShellSpec = {
     { name: "load", attribute: "load" },
   ],
   early: {
-    code: codeOf,
+    value: codeOf,
+    defaultValue: codeOf,
     setup: (host) => templateText(host, "setup"),
     prelude: (host) => templateText(host, "prelude"),
     tests: (host) => templateText(host, "tests"),
@@ -89,7 +92,7 @@ export const paidiaPlayground: ShellSpec = {
     marked: empty,
     linked: empty,
   },
-  writable: ["code", "setup", "prelude", "tests", "examples", "live", "storage", "messages"],
+  writable: ["value", "setup", "prelude", "tests", "examples", "live", "storage", "messages"],
   lazy: ["ready"],
   waits: [
     "run",
@@ -113,7 +116,8 @@ export const paidiaPlayground: ShellSpec = {
     tokens: empty,
     progressOf: () => ({}),
   },
-  load: () => import("./playground.tsx").then((m) => m.create),
+  form: { value: codeOf },
+  load: () => import("./playground.ts").then((m) => m.create),
   // A cell's document holds the cells it builds on (D92).
   needs: named("depends-on"),
   // With `attach`, the element is hidden and the `<pre>` before it shows (D80).
@@ -168,5 +172,27 @@ export const paidiaItems: ShellSpec = {
   queued: [],
   answers: {},
   load: () => import("./items.tsx").then((m) => m.create),
+  needs: named("for"),
+};
+
+export const paidiaControl: ShellSpec = {
+  tag: "paidia-control",
+  attributes: ["for", "name", "output", "unstyled", "load"],
+  reflected: [
+    { name: "htmlFor", attribute: "for" },
+    { name: "name", attribute: "name" },
+    { name: "output", attribute: "output" },
+    { name: "unstyled", attribute: "unstyled", boolean: true },
+    { name: "load", attribute: "load" },
+  ],
+  early: {
+    playground: none,
+    messages: none,
+  },
+  writable: ["playground", "messages"],
+  waits: [],
+  queued: [],
+  answers: {},
+  load: () => import("./control.ts").then((m) => m.create),
   needs: named("for"),
 };

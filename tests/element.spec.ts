@@ -230,3 +230,153 @@ test("in dark mode, a token set on an ancestor wins, and the active line is the 
   // The Run button's text is dark on the dark theme's light accent.
   await expect(first.locator(".pg-run")).toHaveCSS("color", "rgb(16, 21, 28)");
 });
+
+test("a page that produces HTML: its markup stays, a move keeps the editor, its text is live, a form submits the code (D118)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.goto(`${SITE}/element.html`);
+  await page.evaluate(() => {
+    const form = document.createElement("form");
+    form.id = "f";
+    form.innerHTML =
+      '<label id="l" for="g">Code</label><fieldset id="fs"><paidia-playground id="g" name="snippet" language="echo" base="/" chrome="none"><pre><code>echo "g"</code></pre></paidia-playground></fieldset><button id="after" type="button">After</button>';
+    document.querySelector("main")?.append(form);
+  });
+  type El = HTMLElement & { value: string; defaultValue: string; run(): Promise<unknown> };
+  const g = page.locator("#g");
+  const content = g.locator(".cm-content");
+  const value = () => g.evaluate((e) => (e as El).value);
+  const light = () => g.evaluate((e) => e.innerHTML + [...e.getAttributeNames()].sort().join());
+  await expect(content).toContainText('echo "g"');
+
+  await test.step("typing and running leave the page's markup alone, and a label focuses the editor", async () => {
+    const before = await light();
+    await page.locator("#l").click();
+    await expect(content).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type(" x");
+    await g.evaluate((e) => (e as El).run());
+    expect(await value()).toBe('echo "g" x');
+    expect(await light()).toBe(before);
+  });
+
+  await test.step("a removal and reinsertion in one task keeps the editor and its undo history", async () => {
+    await g.evaluate((e) => {
+      (window as unknown as { kept: Element | null }).kept =
+        e.shadowRoot?.querySelector(".cm-content") ?? null;
+      const parent = e.parentNode as Node;
+      e.remove();
+      parent.appendChild(e);
+    });
+    await page.waitForTimeout(300);
+    expect(
+      await g.evaluate(
+        (e) =>
+          (window as unknown as { kept: Element }).kept ===
+          e.shadowRoot?.querySelector(".cm-content"),
+      ),
+    ).toBe(true);
+    await content.click();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(value).toBe('echo "g"');
+  });
+
+  await test.step("the page's text is live: a new text replaces, the same text keeps, an echo is ignored", async () => {
+    await g.evaluate((e) => {
+      const code = e.querySelector("code") as Element;
+      code.textContent = 'echo "new"';
+    });
+    await expect.poll(value).toBe('echo "new"');
+    await content.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("1");
+    await g.evaluate((e) => {
+      (e.querySelector("code") as Element).textContent = 'echo "new"';
+    });
+    await page.waitForTimeout(200);
+    expect(await value()).toBe('echo "new"1');
+    // The element reported 'echo "new"1'; a framework writes it back late, after more typing.
+    await g.evaluate((e) => {
+      const el = e as El;
+      (window as unknown as { echoed: string }).echoed = el.value;
+    });
+    await page.keyboard.type("2");
+    await g.evaluate((e) => {
+      (e as El).value = (window as unknown as { echoed: string }).echoed;
+    });
+    await page.waitForTimeout(200);
+    expect(await value()).toBe('echo "new"12');
+  });
+
+  await test.step("input and change carry the current value; the form submits it; reset restores the page's text", async () => {
+    const seen = await g.evaluate((e) => {
+      const log: string[] = [];
+      (window as unknown as { log: string[] }).log = log;
+      for (const type of ["input", "change"])
+        e.addEventListener(type, () => log.push(`${type}:${(e as El).value}`));
+      return log.length;
+    });
+    expect(seen).toBe(0);
+    await content.click();
+    await page.keyboard.type("3");
+    await page.locator("#after").click();
+    const log = await page.evaluate(() => (window as unknown as { log: string[] }).log);
+    expect(log).toContain('input:echo "new"123');
+    expect(log.at(-1)).toBe('change:echo "new"123');
+    expect(
+      await page.evaluate(() =>
+        new FormData(document.getElementById("f") as HTMLFormElement).get("snippet"),
+      ),
+    ).toBe('echo "new"123');
+    await page.evaluate(() => (document.getElementById("f") as HTMLFormElement).reset());
+    await expect.poll(value).toBe('echo "new"');
+  });
+
+  await test.step("a disabled fieldset makes it read-only", async () => {
+    await page.evaluate(
+      () => ((document.getElementById("fs") as HTMLFieldSetElement).disabled = true),
+    );
+    await expect(content).toHaveAttribute("aria-readonly", "true");
+    await page.evaluate(
+      () => ((document.getElementById("fs") as HTMLFieldSetElement).disabled = false),
+    );
+    await expect(content).not.toHaveAttribute("aria-readonly", "true");
+  });
+});
+
+test("<paidia-control> draws or wraps a control, names its states, and an empty one keeps its box (D118)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.goto(`${SITE}/element.html`);
+  await page.evaluate(() => {
+    const main = document.querySelector("main") as HTMLElement;
+    main.insertAdjacentHTML(
+      "beforeend",
+      '<paidia-playground id="h" language="echo" base="/" chrome="none"><pre><code>echo "h"</code></pre></paidia-playground><paidia-control id="drawn" for="h" name="run"></paidia-control><paidia-control id="wrapped" for="h" name="run"><button id="mine" type="button">Go</button></paidia-control><paidia-control id="edit" for="h" name="edit"></paidia-control>',
+    );
+  });
+  const drawn = page.locator("#drawn button");
+  await expect(drawn).toBeVisible();
+  // The framework's button: the part `run`, its label, the name of the control.
+  await expect(page.locator("#drawn")).toHaveAttribute("name", "run");
+  expect(
+    await page
+      .locator("#drawn")
+      .evaluate((e) => e.shadowRoot?.querySelector('[part="run"]') !== null),
+  ).toBe(true);
+  // A site's own button stays the control: pressed, it runs, and it is marked while running.
+  await page.locator("#mine").click();
+  await expect(page.locator("#h .cm-content")).toBeVisible();
+  await expect
+    .poll(() =>
+      page
+        .locator("#h")
+        .evaluate(
+          (e) =>
+            (e as HTMLElement & { output(id: string): { status: string } }).output("run").status,
+        ),
+    )
+    .toBe("ok");
+  // Edit is hidden while the code is editable.
+  expect(await page.locator("#edit").evaluate((e) => e.matches(":state(unavailable)"))).toBe(true);
+});

@@ -74,7 +74,7 @@ for (const framework of ["react", "preact", "vue", "svelte", "angular"] as const
       // The page writes: the editor shows it.
       await page.locator("#set").click();
       await expect(element.locator(".cm-content")).toContainText('echo "set by the page"');
-      expect(await element.evaluate((el) => (el as unknown as { code: string }).code)).toBe(
+      expect(await element.evaluate((el) => (el as unknown as { value: string }).value)).toBe(
         'echo "set by the page"',
       );
       // The reader writes: the page's state follows.

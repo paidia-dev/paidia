@@ -182,7 +182,7 @@ test("the language server answers through an element never shown", async ({ page
       ),
   );
   await page.evaluate(() => {
-    (document.getElementById("hidden") as HTMLElement & { code: string }).code = "fine";
+    (document.getElementById("hidden") as HTMLElement & { value: string }).value = "fine";
   });
   expect(await event).toEqual({ diagnostics: [] });
 });
@@ -211,7 +211,7 @@ test("the host types into an editor just begun, and focuses it", { tag: "@cross-
   const result = await page.evaluate(async () => {
     type El = HTMLElement & {
       state: { editor: string };
-      code: string;
+      value: string;
       insertText(text: string, options?: { at?: "end" | "cursor" }): Promise<boolean>;
       focus(options?: { at?: "start" | "end" }): void;
     };
@@ -228,7 +228,7 @@ test("the host types into an editor just begun, and focuses it", { tag: "@cross-
       }),
     );
     el.addEventListener("playground-change", (e) =>
-      events.push((e as CustomEvent<{ code: string }>).detail.code),
+      events.push((e as CustomEvent<{ value: string }>).detail.value),
     );
     document.querySelector("main")?.append(el);
     // Typed before the editor is there: held until it is.
@@ -242,7 +242,7 @@ test("the host types into an editor just begun, and focuses it", { tag: "@cross-
     let active: Element | null | undefined = document.activeElement;
     while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
     const focused = active?.classList.contains("cm-content") ?? false;
-    return { before, after: el.state.editor, code: el.code, events, focused };
+    return { before, after: el.state.editor, code: el.value, events, focused };
   });
   expect(result).toEqual({
     before: "none",

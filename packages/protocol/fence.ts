@@ -388,7 +388,15 @@ export function resolveMarkers(text: string, markers: readonly Marker[]): Resolv
 }
 
 /** What a fence may give the element as an attribute, from Markdown or from a page: name → check. */
-export const FENCE_ATTRIBUTES = ["id", "depends-on", "argv", "title", "label", "tabs"] as const;
+export const FENCE_ATTRIBUTES = [
+  "id",
+  "depends-on",
+  "argv",
+  "title",
+  "label",
+  "tabs",
+  "editor",
+] as const;
 export type FenceAttribute = (typeof FENCE_ATTRIBUTES)[number];
 
 const NAME = /^[A-Za-z][\w-]{0,63}$/;
@@ -396,8 +404,8 @@ const NAME = /^[A-Za-z][\w-]{0,63}$/;
 /**
  * The value an allowlisted attribute may take from Markdown, or undefined
  * when it is refused: `id` and `depends-on` are names (`depends-on` a list
- * of them), `tabs` a list of names, the rest text without control
- * characters. Never `src`, `integrity`, `remote`, `base`, `scope`,
+ * of them), `tabs` a list of names, `editor` one of `none`, `basic` and `full`,
+ * the rest text without control characters. Never `src`, `integrity`, `remote`, `base`, `scope`,
  * `storage`, `storage-key`, `share`, `load`, or anything not in the list.
  */
 export function cleanFenceAttribute(name: string, raw: string): string | undefined {
@@ -413,6 +421,8 @@ export function cleanFenceAttribute(name: string, raw: string): string | undefin
       const ids = value.trim().split(/\s+/);
       return ids.every((id) => /^[\w-]{1,64}$/.test(id)) ? ids.join(" ") : undefined;
     }
+    case "editor":
+      return value === "none" || value === "basic" || value === "full" ? value : undefined;
     case "argv":
     case "title":
     case "label":

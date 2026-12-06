@@ -28,7 +28,7 @@ import {
         id="lesson"
         language="echo"
         base="/paidia/"
-        [code]="code()"
+        [value]="code()"
         [messages]="messages"
         [setup]="setup"
         [examples]="examples"
@@ -75,7 +75,7 @@ export class App {
     const { detail } = event as PaidiaPlaygroundEventMap["playground-change"];
     // The page's own write is not an edit to report.
     if (detail.by === "host") return;
-    this.code.set(detail.code);
+    this.code.set(detail.value);
     this.heard("code");
   }
 

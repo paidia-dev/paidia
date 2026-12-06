@@ -70,7 +70,7 @@ async function probe(page: Page, site: string, options: { only?: string; item?: 
     await page.goto(`${site}/escape-renderer.html`);
     await page.evaluate(
       ([udp, tcp, address, one, kind]) => {
-        (document.getElementById("p") as HTMLElement & { code: string }).code =
+        (document.getElementById("p") as HTMLElement & { value: string }).value =
           `host=${address} udp=${udp} tcp=${tcp} only=${one} item=${kind}`;
       },
       [heard.udpPort, heard.tcpPort, host, only, item] as const,

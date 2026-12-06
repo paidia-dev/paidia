@@ -1,5 +1,5 @@
 /**
- * `packages/element/generated/elements.ts`: the three elements' TypeScript
+ * `packages/element/generated/elements.ts`: the four elements' TypeScript
  * interfaces, their event maps, and the tag-name map (docs/plan.md D87). The
  * wrappers and the JSX, Vue and Svelte types all import these.
  */

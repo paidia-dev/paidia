@@ -3,7 +3,7 @@
 // Do not edit: `node packages/adapters/gen/write.ts --write`.
 
 import type { DetailedHTMLProps, HTMLAttributes } from "react";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundAttributes, PaidiaOutputElement, PaidiaOutputAttributes, PaidiaItemsElement, PaidiaItemsAttributes } from "../../../element/generated/elements.ts";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundAttributes, PaidiaControlElement, PaidiaControlAttributes, PaidiaOutputElement, PaidiaOutputAttributes, PaidiaItemsElement, PaidiaItemsAttributes } from "../../../element/generated/elements.ts";
 
 type Tag<E extends HTMLElement, A> = DetailedHTMLProps<HTMLAttributes<E>, E> & A;
 
@@ -11,6 +11,7 @@ declare module "react" {
   namespace JSX {
     interface IntrinsicElements {
       "paidia-playground": Tag<PaidiaPlaygroundElement, PaidiaPlaygroundAttributes>;
+      "paidia-control": Tag<PaidiaControlElement, PaidiaControlAttributes>;
       "paidia-output": Tag<PaidiaOutputElement, PaidiaOutputAttributes>;
       "paidia-items": Tag<PaidiaItemsElement, PaidiaItemsAttributes>;
     }

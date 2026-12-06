@@ -263,7 +263,7 @@ function useHost(
         const detail = (event as CustomEvent).detail;
         if (code) {
           // The page's own write is not an edit to report.
-          if (detail?.by !== "host") handler(detail.code, detail);
+          if (detail?.by !== "host") handler(detail.value, detail);
         } else handler(detail, event);
       };
       el.addEventListener(type, listener);
@@ -292,7 +292,7 @@ function useHost(
       applied.current[name] = value;
       el[name] = value;
     }
-    if (spec.code && props["code"] !== undefined && el.code !== props["code"]) el.code = props["code"];
+    if (spec.code && props["code"] !== undefined && el.value !== props["code"]) el.value = props["code"];
   });
   const attributes: Record<string, unknown> = { ref: setHost };
   for (const [prop, attribute] of Object.entries(spec.attributes)) {

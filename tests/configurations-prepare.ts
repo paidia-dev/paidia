@@ -102,17 +102,6 @@ const playground = (language: string, attributes = "") =>
 // The spacer puts a playground three viewports below the top; a page's CSP allows no `style` attribute.
 await writeFile(join(site, "configurations.css"), ".spacer { height: 300vh; }\n");
 await writeFile(
-  join(site, "readonly-none.js"),
-  [
-    'document.getElementById("edit")?.addEventListener("click", () => {',
-    '  const el = document.getElementById("p");',
-    '  el?.removeAttribute("readonly");',
-    '  el?.setAttribute("editor", "full");',
-    "});",
-    "",
-  ].join("\n"),
-);
-await writeFile(
   join(site, "static.html"),
   page("static", [], [playground("echo"), '<p id="after">after the playground</p>']),
 );
@@ -163,12 +152,12 @@ for (const language of languages) {
       ],
     ),
   );
-  // `run` and a site's own Edit button (D114): the script is a file, as the page's policy needs.
+  // `run` and an Edit control (D114, D118): the control clears `readonly` and raises the rung.
   await writeFile(
     join(site, `readonly-none-${language}.html`),
     page(
       `readonly-none ${language}`,
-      [define, '<script type="module" src="/readonly-none.js"></script>'],
+      [define],
       [
         renderStatic(
           { language, code: CODE[language]?.code ?? "" },
@@ -178,7 +167,26 @@ for (const language of languages) {
             attributes: { id: "p", editor: "none", readonly: "" },
           },
         ),
-        '<button id="edit" type="button">Edit</button>',
+        '<paidia-control id="edit" for="p" name="edit"></paidia-control>',
+      ],
+    ),
+  );
+  // `run` and a Run control beside the playground (D118): one more chunk, the control's.
+  await writeFile(
+    join(site, `parts-${language}.html`),
+    page(
+      `parts ${language}`,
+      [define],
+      [
+        renderStatic(
+          { language, code: CODE[language]?.code ?? "" },
+          {
+            base: "/",
+            highlight: (_, code) => tokens(code),
+            attributes: { id: "p", editor: "none" },
+          },
+        ),
+        '<paidia-control id="go" for="p" name="run"></paidia-control>',
       ],
     ),
   );

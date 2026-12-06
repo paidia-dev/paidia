@@ -1,0 +1,127 @@
+{
+  "echo": {
+    "parse": [
+      "/configurations.css",
+      "/element/catalog-*.js",
+      "/element/common-*.js",
+      "/element/config-*.js",
+      "/element/control-*.js",
+      "/element/controls-*.js",
+      "/element/define.js",
+      "/element/diagnose-*.js",
+      "/element/i18n-*.js",
+      "/element/linker-*.js",
+      "/element/messages-*.js",
+      "/element/outputs-*.js",
+      "/element/playground-*.js",
+      "/element/shells-*.js",
+      "/element/snapshot-*.js",
+      "/element/static.css",
+      "/index.json",
+      "/packages/echo.*/echo.tmLanguage.json",
+      "/packages/echo.*/manifest.json",
+      "/parts-echo.html"
+    ],
+    "active": [
+      "/blobs/*.js",
+      "/blobs/*.txt",
+      "/frame/wasm/*.html"
+    ]
+  },
+  "roles": {
+    "parse": [
+      "/configurations.css",
+      "/element/catalog-*.js",
+      "/element/common-*.js",
+      "/element/config-*.js",
+      "/element/control-*.js",
+      "/element/controls-*.js",
+      "/element/define.js",
+      "/element/diagnose-*.js",
+      "/element/i18n-*.js",
+      "/element/linker-*.js",
+      "/element/messages-*.js",
+      "/element/outputs-*.js",
+      "/element/playground-*.js",
+      "/element/shells-*.js",
+      "/element/snapshot-*.js",
+      "/element/static.css",
+      "/index.json",
+      "/packages/roles.*/manifest.json",
+      "/packages/roles.*/roles.tmLanguage.json",
+      "/parts-roles.html"
+    ],
+    "active": [
+      "/blobs/*.js",
+      "/blobs/*.txt",
+      "/frame/wasm/*.html"
+    ]
+  },
+  "lambda-template": {
+    "parse": [
+      "/configurations.css",
+      "/element/catalog-*.js",
+      "/element/common-*.js",
+      "/element/config-*.js",
+      "/element/control-*.js",
+      "/element/controls-*.js",
+      "/element/define.js",
+      "/element/diagnose-*.js",
+      "/element/i18n-*.js",
+      "/element/linker-*.js",
+      "/element/messages-*.js",
+      "/element/outputs-*.js",
+      "/element/playground-*.js",
+      "/element/shells-*.js",
+      "/element/snapshot-*.js",
+      "/element/static.css",
+      "/index.json",
+      "/packages/lambda-template.*/lambda-template.tmLanguage.json",
+      "/packages/lambda-template.*/manifest.json",
+      "/parts-lambda-template.html"
+    ],
+    "active": [
+      "/blobs/*.js",
+      "/element/PlaygroundOutput-*.js",
+      "/element/graph-*.js",
+      "/element/highlight-*.js",
+      "/element/linker-*.js",
+      "/element/rich-pane-*.js",
+      "/frame/wasm/*.html"
+    ]
+  },
+  "lambda-template-rust": {
+    "parse": [
+      "/configurations.css",
+      "/element/catalog-*.js",
+      "/element/common-*.js",
+      "/element/config-*.js",
+      "/element/control-*.js",
+      "/element/controls-*.js",
+      "/element/define.js",
+      "/element/diagnose-*.js",
+      "/element/i18n-*.js",
+      "/element/linker-*.js",
+      "/element/messages-*.js",
+      "/element/outputs-*.js",
+      "/element/playground-*.js",
+      "/element/shells-*.js",
+      "/element/snapshot-*.js",
+      "/element/static.css",
+      "/index.json",
+      "/packages/lambda-template-rust.*/lambda-template.tmLanguage.json",
+      "/packages/lambda-template-rust.*/manifest.json",
+      "/parts-lambda-template-rust.html"
+    ],
+    "active": [
+      "/blobs/*.js",
+      "/blobs/*.wasm",
+      "/element/PlaygroundOutput-*.js",
+      "/element/graph-*.js",
+      "/element/highlight-*.js",
+      "/element/linker-*.js",
+      "/element/rich-pane-*.js",
+      "/frame/wasm/*.html"
+    ]
+  }
+}

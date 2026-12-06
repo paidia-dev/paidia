@@ -4,7 +4,7 @@
 
 import { createStaticVNode, defineComponent, h, onBeforeUnmount, onMounted, shallowRef, watchPostEffect } from "vue";
 import type { PropType, SlotsType, VNode } from "vue";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, CodeRange, Diagnostic, ExampleItem, Hover, InlayHint, Item, Live, MessageOverrides, OutputDecl, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RangeInput, RunInfo, RunOptions, StorageOption, TextChange, Token } from "../../../element/generated/elements.ts";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, CodeRange, Diagnostic, ExampleItem, Hover, InlayHint, Item, Live, MessageOverrides, OutputDecl, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RangeInput, RunInfo, RunOptions, StorageOption, TextChange, Token } from "../../../element/generated/elements.ts";
 
 interface Spec {
   tag: string;
@@ -111,8 +111,8 @@ function useHost(
         if (name === "code-change") {
           // The page's own write is not an edit to report.
           if (detail?.by === "host") return;
-          emit("code-change", detail.code, detail);
-          emit("update:code", detail.code);
+          emit("code-change", detail.value, detail);
+          emit("update:code", detail.value);
         } else emit(name, detail, event);
       };
       el.addEventListener(type, listener);
@@ -141,7 +141,7 @@ function useHost(
       applied[name] = value;
       el[name] = value;
     });
-    if (code !== undefined && el.code !== code) el.code = code;
+    if (code !== undefined && el.value !== code) el.value = code;
   });
   return () => {
     const attributes: Record<string, unknown> = { ref: element };
@@ -161,6 +161,7 @@ function useHost(
 const playgroundSpec: Spec = {
   tag: "paidia-playground",
   attributes: {
+    name: "name",
     language: "language",
     base: "base",
     scope: "scope",
@@ -206,6 +207,8 @@ export const Playground = defineComponent({
   name: "Playground",
   inheritAttrs: false,
   props: {
+    /** The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`). */
+    name: { type: String, default: undefined },
     /** The language package: a name from the package index, or an alias. */
     language: { type: String, default: undefined },
     /** Where the packages are served from; the default is beside the built element. */
@@ -220,7 +223,7 @@ export const Playground = defineComponent({
     tabs: { type: String, default: undefined },
     /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
     live: { type: String, default: undefined },
-    /** The toolbar's items, from `run stop reset examples keymap`, separated by spaces. */
+    /** The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). */
     toolbar: { type: String, default: undefined },
     /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
     readonly: { type: Boolean, default: undefined },
@@ -278,7 +281,7 @@ export const Playground = defineComponent({
     hidden: { type: Boolean, default: undefined },
   },
   emits: {
-    "code-change": (_code: string, _detail: PlaygroundEventMap["playground-change"]["detail"]) => true,
+    "code-change": (_code: string, _detail: { changes: unknown[]; value: string; by: "reader" | "host" }) => true,
     "update:code": (_code: string) => true,
     "state": (_detail: PlaygroundEventMap["playground-state"]["detail"], _event: CustomEvent<PlaygroundEventMap["playground-state"]["detail"]>) => true,
     "items": (_detail: PlaygroundEventMap["playground-items"]["detail"], _event: CustomEvent<PlaygroundEventMap["playground-items"]["detail"]>) => true,
@@ -292,6 +295,68 @@ export const Playground = defineComponent({
   setup(props, { attrs, emit, expose, slots }) {
     const first = props.defaultCode;
     return useHost(playgroundSpec, props, attrs, emit, expose, () => [...(slots.default ? slots.default() : staticView(props.language, props.code ?? first)), ...templates([...templatePart("setup", props.setup), ...templatePart("prelude", props.prelude), ...templatePart("tests", props.tests), ...examplePart(props.examples)])]);
+  },
+});
+
+const playgroundControlSpec: Spec = {
+  tag: "paidia-control",
+  attributes: {
+    for: "for",
+    name: "name",
+    output: "output",
+    unstyled: "unstyled",
+    load: "load",
+  },
+  booleans: ["unstyled"],
+  properties: ["playground", "messages"],
+  events: {
+    "bind": "playground-bind",
+  },
+  replay: {
+
+  },
+  code: false,
+};
+
+/** <paidia-control>. One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap or Refresh, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives. */
+export const PlaygroundControl = defineComponent({
+  name: "PlaygroundControl",
+  inheritAttrs: false,
+  props: {
+    /** The id of the `paidia-playground` to control. */
+    for: { type: String, default: undefined },
+    /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`. */
+    name: { type: String, default: undefined },
+    /** The output a control such as Run or Refresh is for; every output by default. */
+    output: { type: String, default: undefined },
+    /** Leaves out the default look; what function needs stays. */
+    unstyled: { type: Boolean, default: undefined },
+    /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+    load: { type: String, default: undefined },
+    /** The model or its element. */
+    playground: { type: null as unknown as PropType<PlaygroundModel | Element>, default: undefined },
+    /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
+    messages: { type: null as unknown as PropType<MessageOverrides | undefined>, default: undefined },
+    /** The element's `id`. */
+    id: { type: String, default: undefined },
+    /** The element's `title`. */
+    title: { type: String, default: undefined },
+    /** The element's `lang`. */
+    lang: { type: String, default: undefined },
+    /** The element's `dir`. */
+    dir: { type: String as PropType<"ltr" | "rtl" | "auto">, default: undefined },
+    /** The element's `hidden`. */
+    hidden: { type: Boolean, default: undefined },
+  },
+  emits: {
+    "bind": (_detail: { playground: PlaygroundModel | Element | null }, _event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => true,
+  },
+  slots: Object as SlotsType<{
+    /** The static view, for a server's markup with colours: a `<pre><code>`. Replaces the one `code` renders. */
+    default?: () => VNode[];
+  }>,
+  setup(props, { attrs, emit, expose, slots }) {
+    return useHost(playgroundControlSpec, props, attrs, emit, expose, () => [...(slots.default ? slots.default() : [])]);
   },
 });
 
@@ -439,4 +504,4 @@ export const PlaygroundItems = defineComponent({
   },
 });
 
-export type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap };
+export type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap };

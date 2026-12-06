@@ -7,15 +7,15 @@
 import type { MessageOverrides } from "../core/i18n.ts";
 import { isMetaKey } from "../protocol/messages.ts";
 import { adoptStyles, sheetOf } from "../core/styles.ts";
-import css from "../solid/playground.css?raw";
+import css from "../view/playground.css?raw";
 
 /** What function needs, from `playground.css`: it stays when a page drops the default look. */
-const required = `:host { display: block; }\n:host([hidden]) { display: none; }\n${css.slice(
-  css.indexOf("/* required:begin */"),
-  css.indexOf("/* required:end */"),
-)}`;
+const body = css.slice(css.indexOf("/* required:begin */"), css.indexOf("/* required:end */"));
+const required = `:host { display: block; }\n:host([hidden]) { display: none; }\n${body}`;
+/** `<paidia-control>` sits in a line of text, and goes when its control does not apply. */
+const inlineRequired = `:host { display: inline-block; }\n:host([hidden]), :host(:state(unavailable)) { display: none; }\n${body}`;
 
-let sheets: { required: CSSStyleSheet; defaults: CSSStyleSheet } | undefined;
+let sheets: { required: CSSStyleSheet; defaults: CSSStyleSheet; inline: CSSStyleSheet } | undefined;
 
 /**
  * Gives a shadow root its stylesheets (docs/plan.md D76): what function needs,
@@ -23,9 +23,21 @@ let sheets: { required: CSSStyleSheet; defaults: CSSStyleSheet } | undefined;
  * and the sheets the page added. Constructed stylesheets: no `<style>` element,
  * so no page policy is involved.
  */
-export function adoptElementStyles(root: ShadowRoot, host: HTMLElement): void {
-  sheets ??= { required: sheetOf(required), defaults: sheetOf(css) };
-  adoptStyles(root, { ...sheets, unstyled: () => host.hasAttribute("unstyled") });
+export function adoptElementStyles(
+  root: ShadowRoot,
+  host: HTMLElement,
+  options: { inline?: boolean } = {},
+): void {
+  sheets ??= {
+    required: sheetOf(required),
+    defaults: sheetOf(css),
+    inline: sheetOf(inlineRequired),
+  };
+  adoptStyles(root, {
+    required: options.inline ? sheets.inline : sheets.required,
+    defaults: sheets.defaults,
+    unstyled: () => host.hasAttribute("unstyled"),
+  });
 }
 
 /** A bubbling, composed event on the host. */

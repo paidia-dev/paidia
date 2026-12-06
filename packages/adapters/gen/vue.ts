@@ -269,8 +269,8 @@ function useHost(
         if (name === "code-change") {
           // The page's own write is not an edit to report.
           if (detail?.by === "host") return;
-          emit("code-change", detail.code, detail);
-          emit("update:code", detail.code);
+          emit("code-change", detail.value, detail);
+          emit("update:code", detail.value);
         } else emit(name, detail, event);
       };
       el.addEventListener(type, listener);
@@ -299,7 +299,7 @@ function useHost(
       applied[name] = value;
       el[name] = value;
     });
-    if (code !== undefined && el.code !== code) el.code = code;
+    if (code !== undefined && el.value !== code) el.value = code;
   });
   return () => {
     const attributes: Record<string, unknown> = { ref: element };

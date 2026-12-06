@@ -19,6 +19,8 @@ export type TextChange = Parameters<PlaygroundModel["applyChanges"]>[0][number];
 
 /** The attributes of `<paidia-playground>`, as markup spells them. */
 export interface PaidiaPlaygroundAttributes {
+  /** The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`). */
+  "name"?: string;
   /** The language package: a name from the package index, or an alias. */
   "language"?: string;
   /** Where the packages are served from; the default is beside the built element. */
@@ -33,7 +35,7 @@ export interface PaidiaPlaygroundAttributes {
   "tabs"?: string;
   /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
   "live"?: string;
-  /** The toolbar's items, from `run stop reset examples keymap`, separated by spaces. */
+  /** The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). */
   "toolbar"?: string;
   /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   "readonly"?: boolean;
@@ -69,7 +71,7 @@ export interface PaidiaPlaygroundAttributes {
 
 export interface PaidiaPlaygroundEventMap {
   /** The code changed; `by` is who changed it. */
-  "playground-change": CustomEvent<PlaygroundEventMap["playground-change"]["detail"]>;
+  "playground-change": CustomEvent<{ changes: unknown[]; value: string; by: "reader" | "host" }>;
   /** The engine, server or editor changed state. */
   "playground-state": CustomEvent<PlaygroundEventMap["playground-state"]["detail"]>;
   /** An output's items changed. */
@@ -81,12 +83,20 @@ export interface PaidiaPlaygroundEventMap {
 }
 
 /** The properties of `<paidia-playground>` a page may set. */
-export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "code" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "unstyled" | "attach" | "load">>;
+export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "unstyled" | "attach" | "load">>;
 
 /** An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text; a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests` and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
 export interface PaidiaPlaygroundElement extends HTMLElement {
-  /** The program. */
-  code: string;
+  /** The program: what a form submits, as a `<textarea>`'s `value`. Setting it from the page replaces the code (the site's text, `by: host`); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored. */
+  value: string;
+  /** The page's own text: the `<pre><code>`, the `<template data-code>` or the text. A form reset and `reset()` return to it. */
+  readonly defaultValue: string;
+  /** As the `name` attribute. */
+  name: string;
+  /** The form the element belongs to (read-only). */
+  readonly form: unknown | null;
+  /** The `<label>`s of the element (read-only); a click on one focuses the editor. */
+  readonly labels: unknown;
   /** Code run before the program, not shown. */
   setup: string;
   /** Code shown before the program. */
@@ -220,6 +230,66 @@ export interface PaidiaPlaygroundElement extends HTMLElement {
   removeEventListener<K extends keyof PaidiaPlaygroundEventMap>(
     type: K,
     listener: (this: PaidiaPlaygroundElement, event: PaidiaPlaygroundEventMap[K]) => unknown,
+    options?: boolean | EventListenerOptions,
+  ): void;
+  removeEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | EventListenerOptions,
+  ): void;
+}
+
+/** The attributes of `<paidia-control>`, as markup spells them. */
+export interface PaidiaControlAttributes {
+  /** The id of the `paidia-playground` to control. */
+  "for"?: string;
+  /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`. */
+  "name"?: string;
+  /** The output a control such as Run or Refresh is for; every output by default. */
+  "output"?: string;
+  /** Leaves out the default look; what function needs stays. */
+  "unstyled"?: boolean;
+  /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+  "load"?: string;
+}
+
+export interface PaidiaControlEventMap {
+  /** It found, or lost, its model. */
+  "playground-bind": CustomEvent<{ playground: PlaygroundModel | Element | null }>;
+}
+
+/** The properties of `<paidia-control>` a page may set. */
+export type PaidiaControlProperties = Partial<Pick<PaidiaControlElement, "playground" | "messages" | "htmlFor" | "name" | "output" | "unstyled" | "load">>;
+
+/** One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap or Refresh, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives. */
+export interface PaidiaControlElement extends HTMLElement {
+  /** The model or its element. */
+  playground: PlaygroundModel | Element;
+  /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
+  messages: MessageOverrides | undefined;
+  /** As the `for` attribute. */
+  htmlFor: string;
+  /** As the `name` attribute. */
+  name: string;
+  /** As the `output` attribute. */
+  output: string;
+  /** As the `unstyled` attribute. */
+  unstyled: boolean;
+  /** As the `load` attribute. */
+  load: string;
+  addEventListener<K extends keyof PaidiaControlEventMap>(
+    type: K,
+    listener: (this: PaidiaControlElement, event: PaidiaControlEventMap[K]) => unknown,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  addEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  removeEventListener<K extends keyof PaidiaControlEventMap>(
+    type: K,
+    listener: (this: PaidiaControlElement, event: PaidiaControlEventMap[K]) => unknown,
     options?: boolean | EventListenerOptions,
   ): void;
   removeEventListener(
@@ -378,6 +448,7 @@ export interface PaidiaItemsElement extends HTMLElement {
 declare global {
   interface HTMLElementTagNameMap {
     "paidia-playground": PaidiaPlaygroundElement;
+    "paidia-control": PaidiaControlElement;
     "paidia-output": PaidiaOutputElement;
     "paidia-items": PaidiaItemsElement;
   }

@@ -1,5 +1,5 @@
 /**
- * Registers the three elements as small shells (docs/plan.md D69). Each loads
+ * Registers the four elements as small shells (docs/plan.md D69). Each loads
  * its implementation when its `load` attribute says, by default when it comes
  * near the viewport (D110); the editor loads when one is first needed.
  *
@@ -16,11 +16,12 @@
 export { configure } from "../kernel/index.ts";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
 import { defineOnce } from "./shell.ts";
-import { PaidiaPlayground, PaidiaItems, PaidiaOutput } from "./shells.ts";
+import { PaidiaControl, PaidiaItems, PaidiaOutput, PaidiaPlayground } from "./shells.ts";
 
 defineOnce("paidia-playground", PaidiaPlayground);
 defineOnce("paidia-output", PaidiaOutput);
 defineOnce("paidia-items", PaidiaItems);
+defineOnce("paidia-control", PaidiaControl);
 
 // `data-upgrade` on the script that loads this file: wrap the page's plain code blocks (D80).
 for (const script of document.querySelectorAll<HTMLScriptElement>("script[data-upgrade]"))

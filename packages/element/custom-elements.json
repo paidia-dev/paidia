@@ -17,6 +17,13 @@
           },
           "attributes": [
             {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`)."
+            },
+            {
               "name": "language",
               "type": {
                 "text": "string"
@@ -70,7 +77,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The toolbar's items, from `run stop reset examples keymap`, separated by spaces."
+              "description": "The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named)."
             },
             {
               "name": "readonly",
@@ -181,11 +188,43 @@
           "members": [
             {
               "kind": "field",
-              "name": "code",
+              "name": "value",
               "type": {
                 "text": "string"
               },
-              "description": "The program."
+              "description": "The program: what a form submits, as a `<textarea>`'s `value`. Setting it from the page replaces the code (the site's text, `by: host`); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "The page's own text: the `<pre><code>`, the `<template data-code>` or the text. A form reset and `reset()` return to it."
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "As the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to (read-only)."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>`s of the element (read-only); a click on one focuses the editor."
             },
             {
               "kind": "field",
@@ -720,9 +759,23 @@
             {
               "name": "playground-change",
               "type": {
-                "text": "{ changes, code, by }"
+                "text": "{ changes, value, by }"
               },
               "description": "The code changed; `by` is who changed it."
+            },
+            {
+              "name": "input",
+              "type": {
+                "text": ""
+              },
+              "description": "The reader changed the code; `value` holds the text. Not fired for a change from the page."
+            },
+            {
+              "name": "change",
+              "type": {
+                "text": ""
+              },
+              "description": "The reader left the editor with the code changed since they entered it."
             },
             {
               "name": "playground-state",
@@ -875,6 +928,22 @@
             {
               "name": "reset-label",
               "description": "Reset's label."
+            },
+            {
+              "name": "edit",
+              "description": "The Edit button: in the toolbar only where the page names `edit` in `toolbar`; hidden while the code is editable."
+            },
+            {
+              "name": "edit-label",
+              "description": "Edit's label."
+            },
+            {
+              "name": "activate",
+              "description": "The Activate button, where the page names `activate` in `toolbar`."
+            },
+            {
+              "name": "activate-label",
+              "description": "Activate's label."
             },
             {
               "name": "examples",
@@ -1033,6 +1102,704 @@
             {
               "name": "reset-label",
               "description": "Replaces Reset's label."
+            },
+            {
+              "name": "edit-icon",
+              "description": "An icon before Edit's label."
+            },
+            {
+              "name": "edit-label",
+              "description": "Replaces Edit's label."
+            },
+            {
+              "name": "activate-icon",
+              "description": "An icon before Activate's label."
+            },
+            {
+              "name": "activate-label",
+              "description": "Replaces Activate's label."
+            }
+          ],
+          "cssProperties": [
+            {
+              "name": "--pg-red",
+              "description": "Red: errors, deletions.",
+              "default": "light-dark(#97423e, #eea099)"
+            },
+            {
+              "name": "--pg-orange",
+              "description": "Orange: constants, changes.",
+              "default": "light-dark(#914b0e, #e7a77c)"
+            },
+            {
+              "name": "--pg-yellow",
+              "description": "Yellow: warnings, parameters.",
+              "default": "light-dark(#7a5b00, #d3b36e)"
+            },
+            {
+              "name": "--pg-green",
+              "description": "Green: success, strings, insertions.",
+              "default": "light-dark(#23723b, #8bc997)"
+            },
+            {
+              "name": "--pg-cyan",
+              "description": "Cyan: types.",
+              "default": "light-dark(#036e77, #65c9d4)"
+            },
+            {
+              "name": "--pg-blue",
+              "description": "Blue: accent, links, functions.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-purple",
+              "description": "Purple: keywords.",
+              "default": "light-dark(#704d94, #c5a8e9)"
+            },
+            {
+              "name": "--pg-bg",
+              "description": "Background of the frame.",
+              "default": "transparent"
+            },
+            {
+              "name": "--pg-fg",
+              "description": "Text: the page's.",
+              "default": "currentColor"
+            },
+            {
+              "name": "--pg-muted",
+              "description": "Secondary text: status, placeholders, the language.",
+              "default": "color-mix(in oklab, currentColor 70%, transparent)"
+            },
+            {
+              "name": "--pg-border",
+              "description": "Hairlines.",
+              "default": "color-mix(in oklab, currentColor 16%, transparent)"
+            },
+            {
+              "name": "--pg-code-bg",
+              "description": "Code background.",
+              "default": "color-mix(in oklab, currentColor 4%, transparent)"
+            },
+            {
+              "name": "--pg-surface",
+              "description": "Opaque background of what floats: tooltips.",
+              "default": "light-dark(#ffffff, #1e2127)"
+            },
+            {
+              "name": "--pg-hover",
+              "description": "A hovered control.",
+              "default": "color-mix(in oklab, currentColor 8%, transparent)"
+            },
+            {
+              "name": "--pg-active-line",
+              "description": "The editor's current line.",
+              "default": "color-mix(in oklab, currentColor 5%, transparent)"
+            },
+            {
+              "name": "--pg-gutter",
+              "description": "Line numbers.",
+              "default": "color-mix(in oklab, currentColor 66%, transparent)"
+            },
+            {
+              "name": "--pg-accent",
+              "description": "The Run button, the selection.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-accent-fg",
+              "description": "Text on the accent.",
+              "default": "light-dark(#ffffff, #10151c)"
+            },
+            {
+              "name": "--pg-focus",
+              "description": "The keyboard focus ring.",
+              "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 60%, currentColor)"
+            },
+            {
+              "name": "--pg-selection",
+              "description": "Selected text.",
+              "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 28%, transparent)"
+            },
+            {
+              "name": "--pg-error",
+              "description": "Errors.",
+              "default": "light-dark(#97423e, #eea099)"
+            },
+            {
+              "name": "--pg-warning",
+              "description": "Warnings.",
+              "default": "light-dark(#7a5b00, #d3b36e)"
+            },
+            {
+              "name": "--pg-ok",
+              "description": "Success.",
+              "default": "light-dark(#23723b, #8bc997)"
+            },
+            {
+              "name": "--pg-info",
+              "description": "Information.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-linked",
+              "description": "Code linked to a hovered item.",
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 32%, transparent)"
+            },
+            {
+              "name": "--pg-marked",
+              "description": "Code marked by `mark()`.",
+              "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 22%, transparent)"
+            },
+            {
+              "name": "--pg-space-1",
+              "description": "Spacing scale: 4px.",
+              "default": "4px"
+            },
+            {
+              "name": "--pg-space-2",
+              "description": "Spacing scale: 8px.",
+              "default": "8px"
+            },
+            {
+              "name": "--pg-space-3",
+              "description": "Spacing scale: 12px.",
+              "default": "12px"
+            },
+            {
+              "name": "--pg-space-4",
+              "description": "Spacing scale: 16px.",
+              "default": "16px"
+            },
+            {
+              "name": "--pg-space-5",
+              "description": "Spacing scale: 24px.",
+              "default": "24px"
+            },
+            {
+              "name": "--pg-space-6",
+              "description": "Spacing scale: 32px.",
+              "default": "32px"
+            },
+            {
+              "name": "--pg-pad",
+              "description": "The shared left edge: the toolbar, the line numbers and the output text start here, and the right edge mirrors it.",
+              "default": "16px"
+            },
+            {
+              "name": "--pg-gap",
+              "description": "Space between neighbours.",
+              "default": "8px"
+            },
+            {
+              "name": "--pg-border-width",
+              "description": "Width of a hairline.",
+              "default": "1px"
+            },
+            {
+              "name": "--pg-radius",
+              "description": "Corner radius of the frame.",
+              "default": "8px"
+            },
+            {
+              "name": "--pg-radius-inner",
+              "description": "Corner radius of what sits against the frame's inside.",
+              "default": "calc(var(--pg-radius, var(--pgd-radius, 8px)) - var(--pg-border-width, var(--pgd-border-width, 1px)))"
+            },
+            {
+              "name": "--pg-radius-small",
+              "description": "Corner radius of a highlighted span.",
+              "default": "calc(var(--pg-radius, var(--pgd-radius, 8px)) / 4)"
+            },
+            {
+              "name": "--pg-radius-control",
+              "description": "Corner radius of buttons, menus and tooltips.",
+              "default": "calc(var(--pg-radius, var(--pgd-radius, 8px)) * 0.75)"
+            },
+            {
+              "name": "--pg-control-height",
+              "description": "Height of a button (44px with a coarse pointer).",
+              "default": "28px"
+            },
+            {
+              "name": "--pg-indicator-size",
+              "description": "Size of the status indicator beside Run.",
+              "default": "16px"
+            },
+            {
+              "name": "--pg-indicator-width",
+              "description": "Stroke width of the indicator's ring, in sixteenths of its size.",
+              "default": "2"
+            },
+            {
+              "name": "--pg-indicator-color",
+              "description": "The indicator's arc.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-indicator-track",
+              "description": "The indicator's ring behind the arc.",
+              "default": "color-mix(in oklab, currentColor 20%, transparent)"
+            },
+            {
+              "name": "--pg-indicator-error",
+              "description": "The indicator's mark for a failure.",
+              "default": "light-dark(#97423e, #eea099)"
+            },
+            {
+              "name": "--pg-indicator-duration",
+              "description": "One turn of the indicator while the size is unknown (6s with reduced motion, which slows it instead of stopping it).",
+              "default": "1.5s"
+            },
+            {
+              "name": "--pg-font",
+              "description": "Interface font: the page's.",
+              "default": "inherit"
+            },
+            {
+              "name": "--pg-font-mono",
+              "description": "Code font.",
+              "default": "ui-monospace, \"SF Mono\", SFMono-Regular, \"Cascadia Code\", Menlo, Consolas, monospace"
+            },
+            {
+              "name": "--pg-font-size-ui",
+              "description": "Size of the toolbar, tabs and status.",
+              "default": "0.875em"
+            },
+            {
+              "name": "--pg-font-size-code",
+              "description": "Size of code and output text.",
+              "default": "0.875em"
+            },
+            {
+              "name": "--pg-line-height",
+              "description": "Line height of code and output text.",
+              "default": "1.5"
+            },
+            {
+              "name": "--pg-editor-bg",
+              "description": "The editor's background.",
+              "default": "color-mix(in oklab, currentColor 4%, transparent)"
+            },
+            {
+              "name": "--pg-editor-border",
+              "description": "The editor's border (a `border` shorthand).",
+              "default": "none"
+            },
+            {
+              "name": "--pg-editor-radius",
+              "description": "The editor's corner radius.",
+              "default": "0"
+            },
+            {
+              "name": "--pg-editor-padding-block",
+              "description": "Space above the first line and below the last.",
+              "default": "12px"
+            },
+            {
+              "name": "--pg-editor-padding-inline",
+              "description": "Space before and after each line of code.",
+              "default": "16px 16px"
+            },
+            {
+              "name": "--pg-editor-gutters",
+              "description": "`flex` shows the line numbers, `none` hides them.",
+              "default": "flex"
+            },
+            {
+              "name": "--pg-tooltip-fg",
+              "description": "Tooltip text.",
+              "default": "currentColor"
+            },
+            {
+              "name": "--pg-tooltip-bg",
+              "description": "Tooltip background.",
+              "default": "light-dark(#ffffff, #1e2127)"
+            },
+            {
+              "name": "--pg-tooltip-border",
+              "description": "Tooltip border (a `border` shorthand).",
+              "default": "1px solid var(--pg-border, var(--pgd-border, color-mix(in oklab, currentColor 16%, transparent)))"
+            },
+            {
+              "name": "--pg-tooltip-radius",
+              "description": "Tooltip corner radius.",
+              "default": "calc(var(--pg-radius, var(--pgd-radius, 8px)) * 0.75)"
+            },
+            {
+              "name": "--pg-tooltip-font",
+              "description": "Tooltip font family.",
+              "default": "inherit"
+            },
+            {
+              "name": "--pg-token-keyword",
+              "description": "Keywords.",
+              "default": "light-dark(#704d94, #c5a8e9)"
+            },
+            {
+              "name": "--pg-token-string",
+              "description": "Strings.",
+              "default": "light-dark(#23723b, #8bc997)"
+            },
+            {
+              "name": "--pg-token-string-expression",
+              "description": "Expressions inside strings.",
+              "default": "light-dark(#23723b, #8bc997)"
+            },
+            {
+              "name": "--pg-token-comment",
+              "description": "Comments.",
+              "default": "color-mix(in oklab, currentColor 66%, transparent)"
+            },
+            {
+              "name": "--pg-token-constant",
+              "description": "Constants and numbers.",
+              "default": "light-dark(#914b0e, #e7a77c)"
+            },
+            {
+              "name": "--pg-token-parameter",
+              "description": "Parameters.",
+              "default": "light-dark(#7a5b00, #d3b36e)"
+            },
+            {
+              "name": "--pg-token-function",
+              "description": "Functions.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-token-type",
+              "description": "Types.",
+              "default": "light-dark(#036e77, #65c9d4)"
+            },
+            {
+              "name": "--pg-token-variable",
+              "description": "Variables: the text colour.",
+              "default": "inherit"
+            },
+            {
+              "name": "--pg-token-punctuation",
+              "description": "Punctuation: the text colour.",
+              "default": "inherit"
+            },
+            {
+              "name": "--pg-token-link",
+              "description": "Links.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-token-inserted",
+              "description": "Insertions.",
+              "default": "light-dark(#23723b, #8bc997)"
+            },
+            {
+              "name": "--pg-token-deleted",
+              "description": "Deletions.",
+              "default": "light-dark(#97423e, #eea099)"
+            },
+            {
+              "name": "--pg-token-changed",
+              "description": "Changes.",
+              "default": "light-dark(#914b0e, #e7a77c)"
+            },
+            {
+              "name": "--pg-ansi-0",
+              "description": "ANSI colour 0.",
+              "default": "light-dark(#2e2e2e, #989898)"
+            },
+            {
+              "name": "--pg-ansi-1",
+              "description": "ANSI colour 1.",
+              "default": "light-dark(#903c39, #e79993)"
+            },
+            {
+              "name": "--pg-ansi-2",
+              "description": "ANSI colour 2.",
+              "default": "light-dark(#1b6c36, #85c291)"
+            },
+            {
+              "name": "--pg-ansi-3",
+              "description": "ANSI colour 3.",
+              "default": "light-dark(#745500, #cdad68)"
+            },
+            {
+              "name": "--pg-ansi-4",
+              "description": "ANSI colour 4.",
+              "default": "light-dark(#285b9a, #88b4ed)"
+            },
+            {
+              "name": "--pg-ansi-5",
+              "description": "ANSI colour 5.",
+              "default": "light-dark(#6a488e, #bfa2e2)"
+            },
+            {
+              "name": "--pg-ansi-6",
+              "description": "ANSI colour 6.",
+              "default": "light-dark(#006770, #5ec3ce)"
+            },
+            {
+              "name": "--pg-ansi-7",
+              "description": "ANSI colour 7.",
+              "default": "light-dark(#636363, #cacaca)"
+            },
+            {
+              "name": "--pg-ansi-8",
+              "description": "ANSI colour 8.",
+              "default": "light-dark(#555555, #ababab)"
+            },
+            {
+              "name": "--pg-ansi-9",
+              "description": "ANSI colour 9.",
+              "default": "light-dark(#a03f3c, #ffb5ae)"
+            },
+            {
+              "name": "--pg-ansi-10",
+              "description": "ANSI colour 10.",
+              "default": "light-dark(#137738, #95dfa4)"
+            },
+            {
+              "name": "--pg-ansi-11",
+              "description": "ANSI colour 11.",
+              "default": "light-dark(#7e5e01, #ebc573)"
+            },
+            {
+              "name": "--pg-ansi-12",
+              "description": "ANSI colour 12.",
+              "default": "light-dark(#2863ab, #a8ceff)"
+            },
+            {
+              "name": "--pg-ansi-13",
+              "description": "ANSI colour 13.",
+              "default": "light-dark(#754d9e, #d9bbfe)"
+            },
+            {
+              "name": "--pg-ansi-14",
+              "description": "ANSI colour 14.",
+              "default": "light-dark(#00717a, #65dfed)"
+            },
+            {
+              "name": "--pg-ansi-15",
+              "description": "ANSI colour 15.",
+              "default": "light-dark(#424242, #eeeeee)"
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "name": "PaidiaControl",
+          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap or Refresh, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+          "customElement": true,
+          "tagName": "paidia-control",
+          "superclass": {
+            "name": "HTMLElement"
+          },
+          "attributes": [
+            {
+              "name": "for",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the `paidia-playground` to control."
+            },
+            {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`."
+            },
+            {
+              "name": "output",
+              "type": {
+                "text": "string"
+              },
+              "description": "The output a control such as Run or Refresh is for; every output by default."
+            },
+            {
+              "name": "unstyled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Leaves out the default look; what function needs stays."
+            },
+            {
+              "name": "load",
+              "type": {
+                "text": "string"
+              },
+              "description": "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "playground",
+              "type": {
+                "text": "Playground | Element"
+              },
+              "description": "The model or its element."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "MessageOverrides | undefined"
+              },
+              "description": "Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: \"Go\" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings)."
+            },
+            {
+              "kind": "field",
+              "name": "htmlFor",
+              "type": {
+                "text": "string"
+              },
+              "description": "As the `for` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "As the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "output",
+              "type": {
+                "text": "string"
+              },
+              "description": "As the `output` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "unstyled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "As the `unstyled` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "load",
+              "type": {
+                "text": "string"
+              },
+              "description": "As the `load` attribute."
+            }
+          ],
+          "events": [
+            {
+              "name": "playground-bind",
+              "type": {
+                "text": "{ playground }"
+              },
+              "description": "It found, or lost, its model."
+            }
+          ],
+          "cssStates": [
+            {
+              "name": "mounted",
+              "description": "The control is bound and drawn or wrapped."
+            },
+            {
+              "name": "disabled",
+              "description": "The control cannot be pressed now."
+            },
+            {
+              "name": "busy",
+              "description": "The control's action is in progress."
+            },
+            {
+              "name": "running",
+              "description": "A run is in progress."
+            },
+            {
+              "name": "problem",
+              "description": "The package, the engine or a run failed."
+            },
+            {
+              "name": "unavailable",
+              "description": "The control does not apply now (an Edit while the code is editable, Examples with none)."
+            },
+            {
+              "name": "pressed",
+              "description": "A toggle control is on (Keymap)."
+            }
+          ],
+          "cssParts": [
+            {
+              "name": "root",
+              "description": "The outer container."
+            },
+            {
+              "name": "run",
+              "description": "The button, for `name=\"run\"`; the part is the control's name."
+            },
+            {
+              "name": "run-label",
+              "description": "The button's label; the part is the control's name and `-label`."
+            },
+            {
+              "name": "run-size",
+              "description": "What follows Run's label before the first press: the download's size."
+            },
+            {
+              "name": "stop",
+              "description": "The Stop button."
+            },
+            {
+              "name": "stop-label",
+              "description": "Stop's label."
+            },
+            {
+              "name": "reset",
+              "description": "The Reset button."
+            },
+            {
+              "name": "reset-label",
+              "description": "Reset's label."
+            },
+            {
+              "name": "edit",
+              "description": "The Edit button."
+            },
+            {
+              "name": "edit-label",
+              "description": "Edit's label."
+            },
+            {
+              "name": "activate",
+              "description": "The Activate button."
+            },
+            {
+              "name": "activate-label",
+              "description": "Activate's label."
+            },
+            {
+              "name": "refresh",
+              "description": "The Refresh button."
+            },
+            {
+              "name": "refresh-label",
+              "description": "Refresh's label."
+            },
+            {
+              "name": "examples",
+              "description": "The examples menu."
+            },
+            {
+              "name": "keymap",
+              "description": "The Vim keys checkbox and its label."
+            }
+          ],
+          "slots": [
+            {
+              "name": "run-icon",
+              "description": "An icon or any content before the label of `name=\"run\"`; the slot is the control's name and `-icon`."
+            },
+            {
+              "name": "run-label",
+              "description": "Replaces the label; the name stays the words."
             }
           ],
           "cssProperties": [
@@ -3007,6 +3774,14 @@
         },
         {
           "kind": "js",
+          "name": "PaidiaControl",
+          "declaration": {
+            "name": "PaidiaControl",
+            "module": "element/index.js"
+          }
+        },
+        {
+          "kind": "js",
           "name": "PaidiaOutput",
           "declaration": {
             "name": "PaidiaOutput",
@@ -3026,6 +3801,14 @@
           "name": "paidia-playground",
           "declaration": {
             "name": "PaidiaPlayground",
+            "module": "element/index.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "paidia-control",
+          "declaration": {
+            "name": "PaidiaControl",
             "module": "element/index.js"
           }
         },

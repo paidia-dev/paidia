@@ -237,6 +237,7 @@ await writeFile(
     "const test = window.__remoteTest;",
     "configure({",
     '  remotes: { run: { url: test.url, ticket: () => window.__remoteTicket(), prefer: "remote" } },',
+    '  sandbox: { consent: test.consent ?? "ask" },',
     "});",
     "",
   ].join("\n"),
@@ -259,6 +260,9 @@ await writeFile(
     '<paidia-playground id="c" language="echo" base="/">',
     '  echo "c"',
     "</paidia-playground>",
+    // Two controls for `a`: the framework's own Run, and a site's button inside the element (D118).
+    '<paidia-control id="drawn" for="a" name="run"></paidia-control>',
+    '<paidia-control id="wrapped" for="a" name="run"><button type="button">Send it</button></paidia-control>',
     "</main></body>",
     "</html>",
     "",
