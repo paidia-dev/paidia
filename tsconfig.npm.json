@@ -45,6 +45,7 @@
     "packages/protocol/fixtures.ts",
     "packages/core/testing-locales.ts",
     "packages/core/lsp-fake.ts",
-    "packages/core/kernel-fake.ts"
+    "packages/core/kernel-fake.ts",
+    "packages/core/features/node-rig.ts"
   ]
 }

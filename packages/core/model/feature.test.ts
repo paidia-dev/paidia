@@ -10,6 +10,7 @@ import type { Manifest } from "../../protocol/index.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import type { Feature, FeatureHost, Link } from "./feature.ts";
 import { lsp } from "../features/lsp.ts";
+import { remote } from "../features/remote.ts";
 import { createModel, type Model } from "./model.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -165,5 +166,22 @@ describe("the lsp feature on the model core", () => {
     expect(await server.hover(0)).toBeNull();
     expect(await server.complete(0)).toEqual([]);
     expect(await server.format()).toBe(false);
+  });
+});
+
+describe("the remote feature on the model core", () => {
+  it("makes a remote the site does not have an error state, and a plain model has none", async () => {
+    const plain = modelOf();
+    plain.use(remote);
+    expect(plain.snapshot.state.remote).toBeUndefined();
+    const model = createModel({
+      language: "toy",
+      code: "a",
+      scope: "feature-remote",
+      remote: "wss://x.example/",
+    });
+    models.push(model);
+    model.use(remote);
+    expect(model.snapshot.state.error).toMatchObject({ code: "remote-unknown" });
   });
 });
