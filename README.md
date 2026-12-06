@@ -102,7 +102,11 @@ On a page:
 The code can be a `<pre><code>`, the static view: the text is in the page for a reader, a crawler
 and a browser with scripts off, and `element/static.css` (link it before the script) draws it in
 the box the playground will have, with the toolbar's place reserved, so mounting the toolbar and
-the editor moves nothing. The element reads it and never changes it.
+the editor moves nothing. The element reads it and never changes it; it drops the one line feed
+after the code that a generator writes (the wrappers, `paidia/static` and the Markdown plugins
+write it). Plain-text code and a `<template data-code>` have no static view: plain text shows
+collapsed until the element mounts, and a template shows nothing (the element dedents plain text,
+which CSS cannot do).
 
 ```html
 <link rel="stylesheet" href="/paidia/element/static.css">

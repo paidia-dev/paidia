@@ -63,7 +63,7 @@ plugin passes that option. `upgrade()` and `data-upgrade` drop them too.
 </paidia-playground>
 ```
 
-The code is coloured by the language's grammar (`pg-t-*` classes, no `style` attributes) and
+The code ends with one line feed. It is coloured by the language's grammar (`pg-t-*` classes, no `style` attributes) and
 marked: a marked line is `<mark class="pg-line-mark">` (`<ins class="pg-line-ins">`,
 `<del class="pg-line-del">`) holding its line feed, a label is `data-pg-label`, a word is
 `<mark class="pg-word-mark">`. The text of the `<pre>` is exactly the code, so the element reads

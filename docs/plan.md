@@ -4284,7 +4284,19 @@ root having no slot.
   `define.js`. `<template data-code>` and plain text still work. A `language-x` class of the
   `<code>` (or `<pre>`) names the language when `language` is absent (`languageOf`, `early.ts`).
   A `<pre>` is exact text, minus the one newline a generator ends it with; plain text is still
-  dedented.
+  dedented. Plain text and `<template data-code>` have no static view: `static.css` draws a
+  `<pre>` child and an `attach`ed `<pre>` only, and CSS cannot draw plain text as the editor will
+  (the element dedents it) (2026-12-06).
+- **The `<pre>` ends with one line feed (2026-12-06).** Every static `<pre><code>` the framework
+  writes (the wrappers, `StaticCode`, `renderStatic`, so the Markdown fences; the view's own box
+  while the editor loads) is the code and one line feed, the convention `codeOf` reads: `"x"`
+  is written `"x\n"`, `"x\n"` is written `"x\n\n"`. Written as it was, code ending in a line
+  feed lost its last line until the editor mounted, and the element read a value that React and
+  Preact had not recorded. `renderStatic` puts the feed through `codeHtml`, so a marked last line
+  keeps it inside its mark (a feed after a block mark draws an extra line).
+- **Cascade order.** A reset in a later layer (Tailwind v4's preflight, layer `base`) beats
+  `paidia.static` when it is declared first; a site declares
+  `@layer theme, base, paidia, components, utilities;` before both (`docs/styling.md`).
 - **Light DOM rule.** An element never changes the page's nodes. The one exception is
   `upgrade()`, which builds the element whole (the `<pre>` inside it) and inserts it where the
   `<pre>` was, so the element reads its code when it connects. Test: the wrap's `innerHTML` is

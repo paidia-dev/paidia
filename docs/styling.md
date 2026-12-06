@@ -402,7 +402,17 @@ it. To override those, write CodeMirror's own selector (`.cm-editor .cm-gutters`
 `element/static.css` is the layer `paidia.static`: it draws the page's own
 `<pre><code>` in a `<paidia-playground>` (or an `attach`ed `<pre>`) in the final box of the playground,
 the toolbar's place included, until the element is `:state(mounted)`. It reads the same
-tokens (`--pg-*`) with the defaults as fallbacks, and your unlayered rules win over it.
+tokens (`--pg-*`) with the defaults as fallbacks, and your unlayered rules win over it. It draws a
+`<pre>` child, an `attach`ed `<pre>` and nothing else: plain-text code shows collapsed until the
+element mounts, and a `<template data-code>` shows nothing.
+
+A reset in a later layer undoes it: Tailwind v4's preflight (`* { padding: 0; border: 0 solid }`,
+layer `base`) beats the frame and the `<pre>`'s padding when `paidia.static` is declared first.
+Declare the order before both, with `paidia` between `base` and `components`:
+
+```css
+@layer theme, base, paidia, components, utilities;
+```
 
 One thing is outside the layer on purpose: containment. Static code and items that sit in your
 page's own DOM (`.pg`, `.pg-static`, `.pg-item`) keep `min-width: 0`, `max-width: 100%` and
