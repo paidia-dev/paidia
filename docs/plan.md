@@ -7942,3 +7942,37 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   embed builds fail a chunk with a module of it (`packages/element/no-framework.ts`), and
   `npm-check.ts` fails a file of the npm package that imports it. AGENTS.md rule 7 names the
   licence. No file of theirs is in `REUSE.toml`.
+
+### D128. Any site that produces HTML: generators' blocks, `observe`, `--for json` (W28, 2026-12-06)
+
+Carries guarantees 7 to 9 of D108's third amendment; `docs/sites.md` is the guide.
+
+- **The language of a generated block** is read by `blockLanguage` (`packages/element/upgrade.ts`),
+  a pure function of a chain of nodes: the `<code>`, the `<pre>` and up to two `<div>` or
+  `<figure>` above it. On each node, nearest first, the first of a class `language-x`, `lang-x` or
+  `highlight-x`, `data-lang` or `data-language`, the class beside `sourceCode`. The value must
+  match `[A-Za-z0-9_+#.-]+`; the catalogue's aliases resolve it, and only a language of the index
+  is upgraded. The default selector and D80's allowlist are unchanged: a generator whose block
+  the default does not match (Sphinx, Zola, Pandoc, Material) gets a selector in the guide.
+  Output checked by running each generator on 2026-12-06: Hugo 0.170.0, MkDocs 1.6.1 (Material
+  9.7.7, pymdownx 11.0.2), Sphinx 9.1.0 with MyST 5.1.0, Jekyll 4.4.1, Zola 0.23.6, mdBook 0.5.4,
+  Pandoc 3.11. The unit test holds one fixture per generator (their opening tags).
+- **Why wrappers are limited to `div` and `figure`:** a `lang-` class on `<body>` or `<main>`
+  (a page's own language) must not name the language of a block.
+- **`upgrade({ observe: true, signal })`:** a `MutationObserver` on the root (child list,
+  subtree) runs one pass per animation frame until `signal` aborts. A pass skips what is in a
+  playground, so the wrap's own mutation ends in one empty pass. `data-upgrade` observes, on the
+  embed and on `define.js`. Rejected: a document-wide observer in the element (custom elements
+  already upgrade where they appear).
+- **The early `closest()` skip** of `upgrade.ts` is gone: the check after the index lookup now
+  holds the whole list (`paidia-playground`, `paidia-output`, `paidia-items`); `template` content
+  is not reached by `querySelectorAll`.
+- **`paidia headers --for json`:** `[{ path, name, value }]`, one entry per header of each rule
+  (`toJson`, `FORMATS`); a rule's detaches are not listed, since a framework that assigns headers
+  replaces the value. A row in the headers' golden test.
+- **The morph test** (`tests/static.spec.ts`, Chromium): idiomorph 0.8.0 (dev dependency, 0BSD,
+  within D73's list; the lock only), the algorithm of htmx 4 and Turbo 8. The same HTML keeps the
+  reader's edit and the editor's focus; new text replaces the text; a new element and a clone
+  start from the page's text; a plain block that the morph brings is upgraded by the observer.
+- **Size:** the `upgrade` module grows from 10.8 kB to 11.14 kB (budget 11.1 to 11.2 kB); its
+  parse phase stays within 19.4 kB (19.39 kB measured).

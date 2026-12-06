@@ -10,7 +10,7 @@ paidia headers dist/paidia --base /paidia/ --for cloudflare
 paidia verify dist --base /paidia/ --host cloudflare
 ```
 
-`headers --for` is `cloudflare`, `netlify`, `nginx` or `caddy`; `verify --host` also takes
+`headers --for` is `cloudflare`, `netlify`, `nginx`, `caddy` or `json` (path, name and value of each header, for a server framework's own settings: [sites.md](sites.md)); `verify --host` also takes
 `none`, a host that sends no headers (below). `verify` reads the site as the host would serve
 it and fails on a frame with no policy or two, a frame document that is not the framework's (not
 named by its content, another script or element, another kind's policy), a page policy that lacks
