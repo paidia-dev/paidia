@@ -70,8 +70,7 @@ export function measure(dir: string, modules: Record<string, ModuleSpec> = ALL):
     for (const next of importsOf(source[start] ?? "").static) closure(next.slice(2), seen);
     return seen;
   };
-  const named = (names: readonly string[]) =>
-    names.flatMap((n) => filesOf(n, built));
+  const named = (names: readonly string[]) => names.flatMap((n) => filesOf(n, built));
   const needed = (name: string, seen = new Set<string>()): Set<string> => {
     for (const need of modules[name]?.needs ?? [])
       if (!seen.has(need)) {
