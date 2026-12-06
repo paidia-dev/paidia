@@ -59,3 +59,24 @@ describe("renderStatic", () => {
     );
   });
 });
+
+describe("a diff fence", () => {
+  const code = " let a = 1\n-let b = 2\n+let b = 3\n+let c = 4";
+  test("shows its lines with their signs, the inserted and deleted ones marked", () => {
+    const html = renderStatic(
+      { language: "echo", code, attributes: { diff: true }, markers: '{1} "a"' },
+      {
+        highlight: (_, text) =>
+          [{ from: 0, to: 3, classes: "pg-t-keyword" }].filter(() => text.length > 0),
+      },
+    );
+    expect(html).toContain(" diff");
+    expect(html).toContain('<ins class="pg-line-ins">');
+    expect(html).toContain('<del class="pg-line-del">-let b = 2\n</del>');
+    // The page's marks count the "after" code: line 1 is the first kept line, and "a" is after its sign.
+    expect(html).toContain('<mark class="pg-line-mark">');
+    expect(html).toContain('<mark class="pg-word-mark">a</mark>');
+    // The text of the code is the diff's, signs included: the element reads it back.
+    expect(html.replace(/<[^>]*>/g, "")).toContain(code.replaceAll("&", "&amp;"));
+  });
+});

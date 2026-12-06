@@ -55,7 +55,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["define.js"],
-    budget: 8400,
+    budget: 8500,
     reach: "kernel",
   },
   "static-sheet": {
@@ -64,7 +64,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["static.css"],
-    budget: 1500,
+    budget: 1700,
     reach: "data",
   },
   upgrade: {
@@ -73,7 +73,7 @@ export const MODULES = {
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 11100,
+    budget: 11200,
     reach: "page",
   },
   controls: {
@@ -86,7 +86,7 @@ export const MODULES = {
     loads: "near",
     needs: [],
     files: ["controls.js"],
-    budget: 10600,
+    budget: 10800,
     reach: "page",
   },
   pane: {
@@ -96,7 +96,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["pane"],
-    budget: 15600,
+    budget: 16400,
     reach: "page",
   },
   playground: {
@@ -106,7 +106,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls", "pane"],
     files: ["playground"],
-    budget: 38500,
+    budget: 39100,
     reach: "kernel",
   },
   control: {
@@ -124,7 +124,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls", "pane"],
     files: ["output"],
-    budget: 1200,
+    budget: 1400,
     reach: "page",
   },
   "item-host": {
@@ -161,7 +161,7 @@ export const MODULES = {
     loads: "item",
     needs: ["playground"],
     files: ["view-tree"],
-    budget: 700,
+    budget: 800,
     reach: "page",
   },
   "view-diagnostics": {
@@ -249,7 +249,7 @@ export const MODULES = {
     loads: "mount",
     needs: ["playground"],
     files: ["highlight"],
-    budget: 17700,
+    budget: 17600,
     reach: "page",
   },
   "highlight-translate": {
@@ -281,7 +281,7 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground", "highlighter"],
     files: ["editor"],
-    budget: 104300,
+    budget: 105200,
     reach: "page",
   },
   "editor-lsp": {
@@ -307,11 +307,41 @@ export const MODULES = {
     holds: "the `marks` feature (D117): ranges a site marks or links, and the pointer's",
     by: [
       "`mark()` or `link()`, or the first read of what is marked, linked or hovered (an item with ranges)",
+      "a playground with `markers` or `bands` (D90)",
     ],
     loads: "active",
     needs: ["playground"],
     files: ["marks"],
-    budget: 400,
+    budget: 2700,
+    reach: "page",
+  },
+  "editor-markers": {
+    holds:
+      "the editor's marks (D90): line and word marks, labels, deleted lines, band colours and the gutter column, mapped through edits",
+    by: ["a playground with `markers`, `bands` or a `diff` fence, in an editor above `plain`"],
+    loads: "edit",
+    needs: ["editor-basic", "marks"],
+    files: ["markers"],
+    budget: 1700,
+    reach: "page",
+  },
+  diff: {
+    holds:
+      "the `diff` feature (D90): the line diff of two outputs and the pinned result a compare reads",
+    by: ["`diff()` or `pin()`, a `<paidia-output compare>`, the Pin control"],
+    loads: "use",
+    needs: ["playground"],
+    files: ["diff"],
+    budget: 1000,
+    reach: "page",
+  },
+  compare: {
+    holds: "the view of a compare (D90): two outputs' text, the changes drawn, unified or split",
+    by: ["`<paidia-output compare>`"],
+    loads: "use",
+    needs: ["playground", "diff"],
+    files: ["compare"],
+    budget: 1000,
     reach: "page",
   },
   cells: {
@@ -455,7 +485,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["index.js"],
-    budget: 8900,
+    budget: 9000,
     reach: "kernel",
   },
   highlight: {
@@ -465,7 +495,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 32000,
+    budget: 32100,
     reach: "page",
   },
   "highlight-build": {
@@ -475,7 +505,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight-build.js"],
-    budget: 50400,
+    budget: 50500,
     reach: "page",
   },
   "items-api": {
@@ -493,7 +523,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["playground.css"],
-    budget: 5800,
+    budget: 6400,
     reach: "data",
   },
   loader: {

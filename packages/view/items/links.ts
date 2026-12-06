@@ -6,7 +6,7 @@
  * `pg-marked` while the page marks it.
  */
 import type { Range } from "../../protocol/index.ts";
-import { linkState } from "../linker.ts";
+import { linkState, showBand } from "../linker.ts";
 import type { ItemCtx } from "./types.ts";
 
 export interface Links {
@@ -41,6 +41,7 @@ export function createLinks(ctx: ItemCtx): Links {
         const state = linkState(ctx.linker, range);
         element.classList.toggle("pg-linked", state.linked);
         element.classList.toggle("pg-marked", state.marked);
+        showBand(element, ctx.linker?.band?.(range));
       }
     },
     clear() {

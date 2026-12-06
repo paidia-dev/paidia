@@ -11,7 +11,7 @@ import type { Translator } from "../core/i18n.ts";
 import type { CatalogView } from "../kernel/index.ts";
 import type { Item, Range } from "../protocol/index.ts";
 import { type Entry, h, outputSink, set } from "./dom.ts";
-import { type Linker, linkState } from "./linker.ts";
+import { type Linker, linkState, showBand } from "./linker.ts";
 import type { ItemView } from "./items/types.ts";
 
 /** What an item frame needs of where it is shown. Each is read at every update. */
@@ -162,6 +162,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
       const state = range ? linkState(outer(), range) : { linked: false, marked: false };
       frame.classList.toggle("pg-linked", state.linked);
       frame.classList.toggle("pg-marked", state.marked);
+      showBand(frame, range ? outer()?.band?.(range) : undefined);
       // The actions: buttons that act on this item while it is live.
       const list = item.actions ?? [];
       if (list.length === 0) {

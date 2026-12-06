@@ -75,7 +75,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `chrome` : `string` | `none` is the editor alone, with no toolbar, tabs or outputs. |
 | `tabs` : `string` | The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. |
 | `live` : `string` | Which outputs follow the code: `shown` (default), `all`, `none`, or ids. |
-| `toolbar` : `string` | The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). |
+| `toolbar` : `string` | The toolbar's items, from `run stop reset activate edit examples keymap diff`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). |
 | `readonly` : `boolean` | The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. |
 | `editor` : `string` | How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). |
 | `keymap` : `string` | `vim` for Vim's key bindings; otherwise the default. |
@@ -89,6 +89,9 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `run-timeout` : `number` | Milliseconds before a run is stopped. |
 | `precompute` : `boolean` | Outputs computed at build time are in a `<template data-outputs>`. |
 | `autorun` : `boolean` | Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). |
+| `markers` : `string` | Lines and words of the code to mark, in the notation of a fence (docs/fences.md): `{3,5-7} ins={3} del={2} {"A":6-10} "word" /re/`. `ins` and `del` mark inserted and deleted code, a label names a range, `"word"` and `/re/` mark every match. Lines count the code from 1. The editor and the static view draw the same classes (`--pg-mark`, `--pg-ins`, `--pg-del`; `<mark>`, `<ins>`, `<del>` in the static view) and a label, a sign and a hidden word say what colour does; marks follow the reader's edits and leave with their text (the `plain` editor draws none). A `/re/` here is the page's own: `upgrade()` and Markdown never pass one. As a property, an array of `{ lines: [from, to], type?, label? }` and `{ text, type? }` markers. |
+| `bands` : `boolean` | Colours each distinct source range that a part of an output maps to (an item's `source`, a code item's `mappings`, a tree or graph node's `range`) with `--pg-band-1` to `-8`, in the editor and in the output parts alike, with its number in the editor's gutter and by the part. Kept while the reader edits elsewhere. |
+| `diff` : `boolean` | The code has `+` and `-` lines (a space starts a kept one): the text that runs is the "after", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. Read when the element makes its model. |
 | `attach` : `boolean` | The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. |
 | `unstyled` : `boolean` | Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). |
 | `load` : `string` | When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
@@ -137,6 +140,9 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `runTimeout` : `number` | As the `run-timeout` attribute. |
 | `unstyled` : `boolean` | As the `unstyled` attribute. |
 | `autorun` : `boolean` | As the `autorun` attribute. |
+| `markers` : `string \| Marker[]` | As the `markers` attribute, or markers as data; setting it replaces the attribute's. |
+| `bands` : `boolean` | As the `bands` attribute. |
+| `diff` : `boolean` | As the `diff` attribute. |
 | `attach` : `boolean` | As the `attach` attribute. |
 | `load` : `string` | As the `load` attribute. |
 
@@ -256,6 +262,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `item-verdicts` | A list of verdicts. |
 | `item-graph` | A graph, drawn as SVG. |
 | `item-svg` | An SVG image. |
+| `item-compare` | The line diff of a pane that compares two outputs (`compare`). |
 | `item-custom` | An item the language's renderer draws. |
 | `actions` | The row of an item's action buttons. |
 | `action` | An item's action button. |
@@ -276,6 +283,8 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `edit-label` | Replaces Edit's label. |
 | `activate-icon` | An icon before Activate's label. |
 | `activate-label` | Replaces Activate's label. |
+| `diff-icon` | An icon before Pin's label. |
+| `diff-label` | Replaces Pin's label. |
 
 ### Commands (`commandfor`)
 
@@ -296,7 +305,7 @@ One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Ac
 | Attribute | Meaning |
 |---|---|
 | `for` : `string` | The id of the `paidia-playground` to control. |
-| `name` : `string` | The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`. |
+| `name` : `string` | The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`) or one the site defined with `defineControl`. |
 | `output` : `string` | The output a control such as Run or Refresh is for; every output by default. |
 | `unstyled` : `boolean` | Leaves out the default look; what function needs stays. |
 | `load` : `string` | When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
@@ -349,6 +358,8 @@ One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Ac
 | `activate-label` | Activate's label. |
 | `refresh` | The Refresh button. |
 | `refresh-label` | Refresh's label. |
+| `diff` | The Pin button: holds an output's result to compare later ones with. |
+| `diff-label` | Pin's label. |
 | `examples` | The examples menu. |
 | `keymap` | The Vim keys checkbox and its label. |
 
@@ -369,6 +380,8 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 |---|---|
 | `for` : `string` | The id of the `paidia-playground` to show. |
 | `output` : `string` | The output to show; the first by default. |
+| `compare` : `string` | Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). |
+| `layout` : `string` | How `compare` draws the diff: `unified` (default) or `split`, side by side. |
 | `controls` : `boolean` | A run button and the status. |
 | `chrome` : `string` | `full` or `none`. |
 | `unstyled` : `boolean` | Leaves out the default look; what function needs stays. |
@@ -383,6 +396,8 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 | `snapshot` : `RunInfo` | What is shown. |
 | `htmlFor` : `string` | As `for`. |
 | `output` : `string` | As the attribute. |
+| `compare` : `string` | As the attribute. |
+| `layout` : `string` | As the attribute. |
 | `controls` : `boolean` | As the attribute. |
 | `chrome` : `string` | As the attribute. |
 | `unstyled` : `boolean` | As the attribute. |
@@ -437,6 +452,7 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 | `item-verdicts` | A list of verdicts. |
 | `item-graph` | A graph, drawn as SVG. |
 | `item-svg` | An SVG image. |
+| `item-compare` | The line diff of a pane that compares two outputs (`compare`). |
 | `item-custom` | An item the language's renderer draws. |
 | `actions` | The row of an item's action buttons. |
 | `action` | An item's action button. |
@@ -519,6 +535,7 @@ Draws output items: of a `paidia-playground` (by `for`), or the ones it is given
 | `item-verdicts` | A list of verdicts. |
 | `item-graph` | A graph, drawn as SVG. |
 | `item-svg` | An SVG image. |
+| `item-compare` | The line diff of a pane that compares two outputs (`compare`). |
 | `item-custom` | An item the language's renderer draws. |
 | `actions` | The row of an item's action buttons. |
 | `action` | An item's action button. |

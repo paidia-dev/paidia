@@ -192,7 +192,7 @@ const playgroundProps = {
     tabs: String,
     /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
     live: String,
-    /** The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). */
+    /** The toolbar's items, from `run stop reset activate edit examples keymap diff`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). */
     toolbar: String,
     /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
     readonly: { type: Boolean, default: undefined },
@@ -220,6 +220,12 @@ const playgroundProps = {
     precompute: { type: Boolean, default: undefined },
     /** Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). */
     autorun: { type: Boolean, default: undefined },
+    /** Lines and words of the code to mark, in the notation of a fence (docs/fences.md): `{3,5-7} ins={3} del={2} {"A":6-10} "word" /re/`. `ins` and `del` mark inserted and deleted code, a label names a range, `"word"` and `/re/` mark every match. Lines count the code from 1. The editor and the static view draw the same classes (`--pg-mark`, `--pg-ins`, `--pg-del`; `<mark>`, `<ins>`, `<del>` in the static view) and a label, a sign and a hidden word say what colour does; marks follow the reader's edits and leave with their text (the `plain` editor draws none). A `/re/` here is the page's own: `upgrade()` and Markdown never pass one. As a property, an array of `{ lines: [from, to], type?, label? }` and `{ text, type? }` markers. */
+    markers: String,
+    /** Colours each distinct source range that a part of an output maps to (an item's `source`, a code item's `mappings`, a tree or graph node's `range`) with `--pg-band-1` to `-8`, in the editor and in the output parts alike, with its number in the editor's gutter and by the part. Kept while the reader edits elsewhere. */
+    bands: { type: Boolean, default: undefined },
+    /** The code has `+` and `-` lines (a space starts a kept one): the text that runs is the "after", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. Read when the element makes its model. */
+    diff: { type: Boolean, default: undefined },
     /** The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. */
     attach: { type: Boolean, default: undefined },
     /** Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). */
@@ -255,7 +261,7 @@ const playgroundProps = {
 const playgroundSpec = /* @__PURE__ */ expand({
   tag: "paidia-playground",
   properties: "setup prelude tests examples messages",
-  slots: "toolbar run-icon run-label stop-icon stop-label reset-icon reset-label edit-icon edit-label activate-icon activate-label",
+  slots: "toolbar run-icon run-label stop-icon stop-label reset-icon reset-label edit-icon edit-label activate-icon activate-label diff-icon diff-label",
   events: "change state items diagnostics link",
   value: true,
 }, playgroundProps);
@@ -298,6 +304,10 @@ export const Playground = defineComponent({
     "activate-icon"?: () => VNode[];
     /** Replaces Activate's label. */
     "activate-label"?: () => VNode[];
+    /** An icon before Pin's label. */
+    "diff-icon"?: () => VNode[];
+    /** Replaces Pin's label. */
+    "diff-label"?: () => VNode[];
   }>,
   setup(props, { attrs, emit, expose, slots }) {
     return useHost(playgroundSpec, props, attrs, emit, expose, slots);
@@ -307,7 +317,7 @@ export const Playground = defineComponent({
 const playgroundControlProps = {
     /** The id of the `paidia-playground` to control. */
     for: String,
-    /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`. */
+    /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`) or one the site defined with `defineControl`. */
     name: String,
     /** The output a control such as Run or Refresh is for; every output by default. */
     output: String,
@@ -365,6 +375,10 @@ const playgroundOutputProps = {
     for: String,
     /** The output to show; the first by default. */
     output: String,
+    /** Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). */
+    compare: String,
+    /** How `compare` draws the diff: `unified` (default) or `split`, side by side. */
+    layout: String,
     /** A run button and the status. */
     controls: { type: Boolean, default: undefined },
     /** `full` or `none`. */

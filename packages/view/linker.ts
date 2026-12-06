@@ -21,6 +21,8 @@ export interface Linker {
   linked?(): readonly Range[];
   /** The ranges the page marks: a part overlapping one is marked until they change (D52). */
   marked?(): readonly Range[];
+  /** The band (1 to 8) of the source range a part maps to, with `bands` on; none otherwise (D90). */
+  band?(range: Range): number | undefined;
 }
 
 /** A `Linker` for items of `pg`, drawn from a snapshot whose code started at `firstLine()` of the document. */
@@ -43,7 +45,34 @@ export function linkerFor(pg: Playground, firstLine: () => number | undefined): 
     lineOffset: base,
     linked: () => pg.linked.filter((r) => r.part === undefined).map(toDoc),
     marked: () => pg.marked.filter((r) => r.part === undefined).map(toDoc),
+    band: (range) => {
+      const bands = pg.snapshot.bands;
+      if (bands.length === 0) return undefined;
+      // The bands are in the code's lines, as the run saw them: no text is read, so what the
+      // reader typed since moves none of them.
+      const first = base();
+      const line = (n: number) => n - first;
+      return bands.find(
+        (b) =>
+          b.range.start.line === line(range.start.line) &&
+          b.range.start.character === range.start.character &&
+          b.range.end.line === line(range.end.line) &&
+          b.range.end.character === range.end.character,
+      )?.n;
+    },
   };
+}
+
+/** Gives a part of an output the colour and number of its band, or takes them off (D90). */
+export function showBand(element: Element, band: number | undefined): void {
+  const had = element.getAttribute("data-pg-band");
+  if (had === (band === undefined ? null : String(band))) return;
+  if (had !== null) element.classList.remove("pg-band", `pg-band-${had}`);
+  if (band === undefined) element.removeAttribute("data-pg-band");
+  else {
+    element.setAttribute("data-pg-band", String(band));
+    element.classList.add("pg-band", `pg-band-${band}`);
+  }
 }
 
 /** Whether a part with `range` is linked now (hover, here or in another output) or marked by the page. */

@@ -18,7 +18,7 @@ import {
 import type { Storage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { settings } from "../kernel/index.ts";
-import { documentHash } from "../protocol/index.ts";
+import { documentHash, type Marker, splitDiff } from "../protocol/index.ts";
 import { DRAWN } from "../view/controls.ts";
 import {
   mountPlayground,
@@ -72,6 +72,10 @@ function liveOf(value: string | null): Live {
   return list;
 }
 
+/** The page's code: with `diff`, the "after" text of its `+` and `-` lines (D90). */
+const pageCode = (host: Element, text: string = codeOf(host)): string =>
+  host.hasAttribute("diff") ? splitDiff(text).code : text;
+
 /** How many texts the element reported a site may still send back: an echo of one is ignored (D118). */
 const ECHO_WINDOW = 32;
 
@@ -113,6 +117,8 @@ class PaidiaPlaygroundImpl implements Implementation {
   #disabled = false;
   /** The first model took the `autorun` mark (D123). */
   #autoran = false;
+  /** `markers` as a property: it replaces the attribute (D90). */
+  #markers: string | readonly Marker[] | undefined;
 
   constructor(
     host: HTMLElement,
@@ -188,7 +194,7 @@ class PaidiaPlaygroundImpl implements Implementation {
     return {
       language: languageOf(host) ?? "",
       locale: resolveLanguage(host),
-      code: this.#code ?? codeOf(host),
+      code: this.#code ?? pageCode(host),
       ...(setup ? { setup } : {}),
       ...(prelude ? { prelude } : {}),
       ...(tests ? { tests } : {}),
@@ -212,7 +218,36 @@ class PaidiaPlaygroundImpl implements Implementation {
       ...(this.#attr("label") ? { label: this.#attr("label") as string } : {}),
       ...(disable.length > 0 ? { disable } : {}),
       ...(Number.isFinite(timeout) && timeout > 0 ? { runTimeout: timeout } : {}),
+      ...this.#marks(),
     };
+  }
+
+  /**
+   * What the page marks (D90): `markers` (the property, else the attribute), and a `diff`
+   * fence's inserted lines and deleted lines. A property's markers are kept as the site gave them.
+   */
+  #marks(): Pick<PlaygroundOptions, "markers" | "bands" | "removed"> {
+    const host = this.#host;
+    const given = this.#markers ?? this.#attr("markers");
+    const diff = host.hasAttribute("diff") ? splitDiff(codeOf(host)) : undefined;
+    const inserted = diff?.markers ?? [];
+    const markers: string | readonly Marker[] | undefined =
+      typeof given === "string" || given === undefined
+        ? [given, ...inserted.map((m) => ("lines" in m ? `ins={${m.lines[0]}-${m.lines[1]}}` : ""))]
+            .filter(Boolean)
+            .join(" ") || undefined
+        : [...given, ...inserted];
+    return {
+      ...(markers === undefined ? {} : { markers }),
+      ...(host.hasAttribute("bands") ? { bands: true } : {}),
+      ...(diff && diff.removed.length > 0 ? { removed: diff.removed } : {}),
+    };
+  }
+
+  /** What `update()` takes when the page's marks changed: each part, empty when the page has none. */
+  #markChanges(): Pick<PlaygroundOptions, "markers" | "removed"> {
+    const { markers, removed } = this.#marks();
+    return { markers: markers ?? "", removed: removed ?? [] };
   }
 
   #identity(): string {
@@ -238,7 +273,7 @@ class PaidiaPlaygroundImpl implements Implementation {
       autorun: {
         near: host.hasAttribute("attach") ? (preOf(host) ?? host) : host,
         // The text when the element was first seen, not what the children are now (D123).
-        hash: documentHash(parsedOf(host) ?? codeOf(host)),
+        hash: documentHash(pageCode(host, parsedOf(host) ?? codeOf(host))),
       },
     };
   }
@@ -248,7 +283,7 @@ class PaidiaPlaygroundImpl implements Implementation {
     const model = createPlayground(options);
     this.#model = model;
     this.#made = this.#identity();
-    this.#pageText = codeOf(this.#host);
+    this.#pageText = pageCode(this.#host);
     this.#reported = [];
     const forward = (type: string) => {
       const listener = (event: Event) => {
@@ -315,10 +350,12 @@ class PaidiaPlaygroundImpl implements Implementation {
   #watchLight(): void {
     this.#watcher?.disconnect();
     const watcher = new MutationObserver(() => {
-      const text = codeOf(this.#host);
+      const text = pageCode(this.#host);
       if (text === this.#pageText) return;
       this.#pageText = text;
       this.#siteWrote(text);
+      // A `diff` fence's inserted and deleted lines come from the same text.
+      if (this.#host.hasAttribute("diff")) this.#model?.update(this.#markChanges());
     });
     const init = { childList: true, subtree: true, characterData: true } as const;
     watcher.observe(this.#host, init);
@@ -383,7 +420,7 @@ class PaidiaPlaygroundImpl implements Implementation {
     if (state.variant?.fallback) wanted.push("fallback");
     if (this.#indicator === "busy") wanted.push("busy");
     if (this.#indicator === "failed") wanted.push("problem");
-    if (model.code !== (this.#code ?? codeOf(this.#host))) wanted.push("edited");
+    if (model.code !== (this.#code ?? pageCode(this.#host))) wanted.push("edited");
     setStates(this.#states, wanted);
   }
 
@@ -536,7 +573,7 @@ class PaidiaPlaygroundImpl implements Implementation {
   formReset(): void {
     this.#reported = [];
     this.#dirty = false;
-    const text = codeOf(this.#host);
+    const text = pageCode(this.#host);
     this.#code = text;
     this.#setForm(text);
     const model = this.#model;
@@ -611,6 +648,10 @@ class PaidiaPlaygroundImpl implements Implementation {
     else if (name === "label") model.update(value ? { label: value } : { label: "" });
     else if (name === "readonly") model.update({ readOnly: value !== null || this.#disabled });
     else if (name === "editor") model.update({ editor: rungOf(value) });
+    else if (name === "markers") {
+      this.#markers = undefined;
+      model.update(this.#markChanges());
+    } else if (name === "bands") model.update({ bands: value !== null });
     else if (name === "share") model.update(value ? { share: value } : {});
     else if (name === "run-timeout") {
       const ms = Number(value);
@@ -635,9 +676,9 @@ class PaidiaPlaygroundImpl implements Implementation {
     const host = this.#host;
     switch (name) {
       case "value":
-        return model?.code ?? this.#code ?? codeOf(host);
+        return model?.code ?? this.#code ?? pageCode(host);
       case "defaultValue":
-        return codeOf(host);
+        return pageCode(host);
       case "setup":
       case "prelude":
       case "tests":
@@ -665,6 +706,8 @@ class PaidiaPlaygroundImpl implements Implementation {
         return model?.marked ?? [];
       case "linked":
         return model?.linked ?? [];
+      case "markers":
+        return this.#markers ?? this.#attr("markers") ?? "";
       case "ready":
         return this.#whenModel().then((m) => m.ready);
       default:
@@ -686,6 +729,15 @@ class PaidiaPlaygroundImpl implements Implementation {
         if (model) model[name] = text;
         return;
       }
+      case "markers":
+        this.#markers =
+          value === undefined || value === null
+            ? undefined
+            : typeof value === "string"
+              ? value
+              : (value as readonly Marker[]);
+        this.#model?.update(this.#markChanges());
+        return;
       case "messages":
         this.#messages = messagesOf(value);
         this.#redraw();
