@@ -179,7 +179,7 @@ describe("the built-in definitions", () => {
 
   test("the toolbar's default items never include Edit", async () => {
     const source = await import("node:fs").then((fs) =>
-      fs.readFileSync(new URL("../../solid/Playground.tsx", import.meta.url), "utf8"),
+      fs.readFileSync(new URL("../../view/playground.ts", import.meta.url), "utf8"),
     );
     expect(source).toContain('["run", "stop", "reset"]');
   });

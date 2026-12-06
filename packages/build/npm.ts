@@ -10,8 +10,8 @@
  * The package is JavaScript with types; the Svelte components are source, which the site's
  * Svelte build compiles, and the Angular components are partially compiled (Angular's library
  * format; the site's build links them). Packages a
- * page must hold once (Solid and its web renderer, CodeMirror, Lezer) are
- * peer dependencies; the rest are dependencies, with `@paidia/protocol`
+ * page must hold once (CodeMirror, Lezer) are
+ * peer dependencies, and a framework's own packages optional ones; the rest are dependencies, with `@paidia/protocol`
  * and `/worker`, which the package imports by name.
  * Versions are this repository's, as ranges.
  */
@@ -41,8 +41,6 @@ const repo = await readRepo();
 const license = licenses.main.expression;
 
 const shared = (name: string) =>
-  name === "solid-js" ||
-  name === "@solidjs/web" ||
   name.startsWith("@codemirror/") ||
   name.startsWith("@lezer/");
 const range = (version: string) => `^${version}`;
@@ -137,6 +135,9 @@ const frameworks = {
   // Only for `[formField]` of a signal form (21.1: `FormValueControl` is a type-only import).
   "@angular/forms": ">=21.1",
   "@preact/signals-core": ">=1.9",
+  // The Solid wrapper (`paidia/solid`) is Solid 2: the core and its web renderer.
+  "solid-js": ">=2",
+  "@solidjs/web": ">=2",
 };
 
 const manifest = {

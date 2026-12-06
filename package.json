@@ -7,7 +7,7 @@
   },
   "private": true,
   "type": "module",
-  "description": "In-browser code playgrounds: a framework for language packages (LSP plus run and output methods, sandboxed workers), with a sandboxed frame, a framework-free core, a Solid UI and custom elements",
+  "description": "In-browser code playgrounds: a framework for language packages (LSP plus run and output methods, sandboxed workers), with a sandboxed frame, a framework-free core, custom elements and wrappers for the frameworks",
   "keywords": [
     "playground",
     "paidia",
@@ -48,7 +48,7 @@
     "@playwright/test": "1.64.1",
     "@preact/signals-core": "1.14.5",
     "@shikijs/langs": "4.6.0",
-    "@solidjs/vite-plugin": "3.0.1",
+    "@solidjs/web": "2.0.4",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/hast": "3.0.4",
@@ -70,6 +70,7 @@
     "remark-parse": "11.0.0",
     "remark-rehype": "11.1.2",
     "rxjs": "7.8.2",
+    "solid-js": "2.0.4",
     "svelte": "5.60.2",
     "typescript": "6.0.3",
     "unified": "11.0.5",
@@ -92,8 +93,6 @@
     "@shikijs/core": "4.6.0",
     "@shikijs/engine-javascript": "4.6.0",
     "@shikijs/primitive": "4.6.0",
-    "@solidjs/web": "2.0.4",
-    "marked": "15.0.12",
-    "solid-js": "2.0.4"
+    "marked": "15.0.12"
   }
 }

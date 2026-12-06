@@ -8,7 +8,6 @@
         "**",
         "!packages/kernel/html.ts",
         "!packages/frame/**",
-        "!packages/solid/Playground.tsx",
         "!packages/adapters/react/server.ts",
         "!packages/adapters/gen/svelte.ts",
         "!packages/adapters/gen/vue.ts",
@@ -85,7 +84,7 @@
                   "svelte/**",
                   "@angular/**"
                 ],
-                "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, in packages/solid and packages/element."
+                "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, only in packages/adapters/solid."
               }
             ]
           }
@@ -210,13 +209,10 @@
                       "svelte/**",
                       "@angular/**"
                     ],
-                    "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, in packages/solid and packages/element."
+                    "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, only in packages/adapters/solid."
                   },
                   {
                     "group": [
-                      "../solid/**",
-                      "../../solid/**",
-                      "../../../solid/**",
                       "../element/**",
                       "../../element/**",
                       "../../../element/**",
@@ -228,60 +224,6 @@
                       "@solidjs/**"
                     ],
                     "message": "Layers (docs/plan.md D108): the kernel, the model, its features and the editor import no view, element or wrapper."
-                  },
-                  {
-                    "group": [
-                      "../kernel/**",
-                      "!../kernel/index.ts",
-                      "../../kernel/**",
-                      "!../../kernel/index.ts",
-                      "../../../kernel/**",
-                      "!../../../kernel/index.ts"
-                    ],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel (and the switches of packages/sandbox, its own, D119), code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/solid/**", "!**/*.test.ts", "!**/*.test.tsx"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "react",
-                      "react/**",
-                      "react-dom",
-                      "react-dom/**",
-                      "preact",
-                      "preact/**",
-                      "vue",
-                      "vue/**",
-                      "svelte",
-                      "svelte/**",
-                      "@angular/**"
-                    ],
-                    "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, in packages/solid and packages/element."
-                  },
-                  {
-                    "group": [
-                      "../element/**",
-                      "../../element/**",
-                      "../../../element/**",
-                      "../adapters/**",
-                      "../../adapters/**",
-                      "../../../adapters/**"
-                    ],
-                    "message": "Layers (docs/plan.md D108): the view imports no element or wrapper."
                   },
                   {
                     "group": [
@@ -330,7 +272,7 @@
                     "message": "No framework inside the framework (docs/plan.md D118): packages/view is plain DOM on dom.ts."
                   },
                   {
-                    "group": ["../solid/**", "../element/**", "../adapters/**"],
+                    "group": ["../element/**", "../adapters/**"],
                     "message": "Layers (docs/plan.md D108): the view imports no Solid code, element or wrapper."
                   },
                   {
@@ -367,7 +309,7 @@
                       "svelte/**",
                       "@angular/**"
                     ],
-                    "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, in packages/solid and packages/element."
+                    "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, only in packages/adapters/solid."
                   },
                   {
                     "group": ["../adapters/**", "../../adapters/**", "../../../adapters/**"],
@@ -414,7 +356,7 @@
                       "svelte/**",
                       "@angular/**"
                     ],
-                    "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, in packages/solid and packages/element."
+                    "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, only in packages/adapters/solid."
                   },
                   {
                     "group": [
@@ -726,7 +668,7 @@
                 "patterns": [
                   {
                     "group": ["react", "react/**", "react-dom", "react-dom/**"],
-                    "message": "Never React here: Solid only, in packages/solid and packages/element."
+                    "message": "Never React here."
                   },
                   {
                     "group": ["../**", "paidia", "paidia/**"],
@@ -750,7 +692,7 @@
                 "patterns": [
                   {
                     "group": ["react", "react/**", "react-dom", "react-dom/**"],
-                    "message": "Never React here: Solid only, in packages/solid and packages/element."
+                    "message": "Never React here."
                   },
                   {
                     "group": ["../**", "!../protocol", "!../protocol/**", "paidia", "paidia/**"],
