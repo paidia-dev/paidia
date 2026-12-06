@@ -10,6 +10,7 @@ import {
   rulesFor,
   toCaddy,
   toHeadersFile,
+  toJson,
   toNginx,
   validateHeadersData,
 } from "./index.ts";
@@ -89,10 +90,11 @@ describe("headers", () => {
     }
   });
 
-  it("render the same rules for Cloudflare and Netlify, nginx and Caddy", () => {
+  it("render the same rules for Cloudflare and Netlify, nginx, Caddy and a server framework", () => {
     golden("_headers", toHeadersFile(fixture));
     golden("nginx.conf", toNginx(fixture));
     golden("Caddyfile", toCaddy(fixture));
+    golden("headers.json", toJson(fixture));
   });
 
   it("serve brotli siblings from nginx and Caddy when precompressed, under a nested base", () => {

@@ -159,6 +159,13 @@ describe("the paidia command", () => {
     );
     expect(b.out.join("")).toContain("location ^~ /p/frame/wasm/");
     expect(b.out.join("")).toContain("frame-ancestors 'self' https://example.org");
+    const json = capture();
+    expect(await run(["headers", dir, "--base", "/p/", "--for", "json"], json.io)).toBe(0);
+    expect(JSON.parse(json.out.join(""))).toContainEqual({
+      path: "/p/frame/wasm/*",
+      name: "Content-Security-Policy",
+      value: expect.stringContaining("frame-ancestors 'self'"),
+    });
     const c = capture();
     expect(await run(["headers", dir, "--base", "/p/", "--for", "iis"], c.io)).toBe(2);
     expect(await run(["headers", dir, "--base", "/p/"], capture().io)).toBe(2);

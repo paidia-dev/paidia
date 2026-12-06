@@ -11,6 +11,7 @@
  *   toHeadersFile(rules)     Cloudflare (Pages and Workers static assets) and Netlify `_headers`
  *   toNginx(rules)           `location` blocks
  *   toCaddy(rules)           a `header` block per path
+ *   toJson(rules)            `[{ path, name, value }]`, for a server framework's own settings
  *   mergeCsp(policy, adds)   a page's CSP with the additions merged in
  *
  * A host that sends no headers (`none`) gets no file: its pages and frames
@@ -360,6 +361,22 @@ export function toCaddy(list: Rule[]): string {
 }
 
 /**
+ * One entry per header of each rule: `path` (a pattern, exact or ending in `*`), `name`,
+ * `value`. For a server framework that sets headers in code (Rails, Django, Phoenix, Laravel,
+ * ASP.NET Core): a loop over the list, not a file in a host's syntax. A rule's detaches are
+ * left out: the site's own policy must not apply under a frame's paths (docs/sites.md).
+ */
+export function toJson(list: Rule[]): string {
+  return JSON.stringify(
+    list.flatMap((rule) =>
+      Object.entries(rule.set).map(([name, value]) => ({ path: rule.pattern, name, value })),
+    ),
+    null,
+    2,
+  );
+}
+
+/**
  * The hosts a site can be built for. `none` is a host that sends no headers
  * (GitHub Pages, a bucket, a file server): nothing is rendered for it, and
  * `verify` checks the policies the pages and frames carry in `<meta>`
@@ -367,6 +384,9 @@ export function toCaddy(list: Rule[]): string {
  */
 export const HOSTS = ["cloudflare", "netlify", "nginx", "caddy", "none"] as const;
 export type Host = (typeof HOSTS)[number];
+
+/** `--for` of `paidia headers`: a host's file, or `json`. */
+export const FORMATS = [...HOSTS.filter((host) => host !== "none"), "json"] as const;
 
 /**
  * The rules as one host's file: `_headers` for Cloudflare and Netlify,
