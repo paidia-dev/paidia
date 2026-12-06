@@ -301,6 +301,18 @@ export const manifestSchema = refine(
       hash: optional(string({ pattern: /^[0-9a-f]{64}$/ })),
       /** Scope names of grammars it embeds, which the host loads too. */
       embedded: optional(array(string({ pattern: /^[A-Za-z0-9._-]+$/ }))),
+      /**
+       * The grammar's patterns compiled to JavaScript regular expressions at build time
+       * (`CompiledGrammar`, D121), so a page needs no translator. `assemble` writes it
+       * where it gives the same tokens; the host checks `hash` as for the grammar and
+       * falls back to translating the grammar if the file is invalid.
+       */
+      compiled: optional(
+        object({
+          path: packagePath,
+          hash: optional(string({ pattern: /^[0-9a-f]{64}$/ })),
+        }),
+      ),
     }),
     editor: optional(
       object({

@@ -99,7 +99,7 @@ added without a new version.
 | `languageId?` | what `textDocument/didOpen` says as `languageId`, and what the package's own `code` items may name; default `id`. A package published under another id stays the same language to its server. |
 | `aliases` | more code-fence labels (`ml` for OCaml) |
 | `extensions` | file extensions, with the dot |
-| `grammar` | `{ scopeName, path, embedded?, hash? }`: a TextMate grammar (§6). `hash` is its sha256 (hex), which `assemble` writes and the host checks before use. |
+| `grammar` | `{ scopeName, path, embedded?, hash?, compiled? }`: a TextMate grammar (§6). `hash` is its sha256 (hex), which `assemble` writes and the host checks before use. `compiled` is `{ path, hash? }`, the grammar's patterns translated to JavaScript at build time (§6). |
 | `editor?` | `{ comments?, brackets?, indentUnit?, wordChars?, module? }`. `wordChars` lists the characters a word has besides letters, digits and `_` (Koka's `-'?`, OCaml's `'`): completion filters by the word at the cursor. `module` is a CodeMirror `LanguageSupport` module that replaces the grammar inside the editor. |
 | `document?` | `{ terminator? }`: how the host builds the document (§4.2). `terminator` is text the host puts on a line of its own after a non-empty hidden setup and after a non-empty prelude (OCaml: `;;`). |
 | `workers` | one or more workers (§3) |
@@ -589,6 +589,23 @@ them to get a colour makes code look wrong. The conformance kit warns of every `
 Oniguruma syntax to JavaScript's. The kit runs your grammar through it on your examples and
 fails on any rule it cannot translate.
 
+**The compiled form.** `assemble` translates every pattern once, at build time, and writes the
+result beside the grammar as `<name>.compiled.json` (manifest `grammar.compiled`), so a page
+needs no translator (`schemas/compiled-grammar.v1.json`). It is data:
+
+```json
+{ "compiled": 1, "grammar": "<sha256 of the grammar file>",
+  "patterns": { "<pattern as the tokenizer asks for it>": { "source": "…", "flags": "dgv" } } }
+```
+
+A page builds each with `new RegExp(source, flags)`. The flags are from `dgimsuvy`, each once,
+with `d` and `g` or `y`. A form that fails the schema, names another grammar file, fails its
+`hash` or has a pattern that does not build is ignored (one console note) and the grammar is
+translated as before. `assemble` keeps the form only if the tokens of your examples and sample
+files equal the translated grammar's, and says why when not: an `end` or `while` pattern that
+refers to the begin match (`\1`) cannot be compiled, and nor can a `\G` inside an alternative.
+That is not an error: the package ships its grammar alone. The kit checks the same.
+
 After activation, LSP semantic tokens (`textDocument/semanticTokens/full`) refine the
 colours, if your server offers them.
 
@@ -610,6 +627,8 @@ colours, if your server offers them.
   ignores `remote` and refuses a worker with no variants, rightly: it cannot run one. The wire
   has a version of its own in the subprotocol's name: `paidia-remote.1`, and `.2` (§8.4), which
   a page offers beside `.1` and a remote that knows only `.1` answers with `.1`.
+- **`grammar.compiled` (§2, §6) is an addition, optional.** A host that does not know it
+  ignores it and translates the grammar, as every host did before it.
 - **`parts` (§1) is such an addition.** A host that does not know it fetches the file's own
   path, which a package with parts does not have, and fails with `HTTP 404` for it. It never
   loads part of a file.
