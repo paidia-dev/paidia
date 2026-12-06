@@ -396,13 +396,11 @@ for (const name of ["run", "parts", "plain", "basic", "full"] as const)
       if (noEditor || plain)
         expect(fetched.filter((p) => /\/element\/editor-/.test(p))).toEqual([]);
       expect(fetched.some((p) => /\/element\/plain-/.test(p))).toBe(plain);
-      // Text and ANSI are the base pane's: a language that prints only those loads no rich pane, so
-      // no Solid, in a run (D118). A built language whose run prints a code item loads it, until
-      // the rich views are plain DOM; its pages still hold the golden list, but not the budget.
+      // Text and ANSI are the base pane's: a language that prints only those loads no item view (D118, D126).
       if ((noEditor || plain) && textOnly)
-        expect(fetched.filter((p) => /\/element\/(PlaygroundOutput|rich-pane)-/.test(p))).toEqual(
-          [],
-        );
+        expect(
+          fetched.filter((p) => /\/element\/(view-|pane-toolbar-|remote-notice-)/.test(p)),
+        ).toEqual([]);
       if (name === "basic")
         expect(fetched.filter((p) => /\/element\/(editor-lsp|lsp|marked\.esm)-/.test(p))).toEqual(
           [],
@@ -410,8 +408,9 @@ for (const name of ["run", "parts", "plain", "basic", "full"] as const)
       // `run`, `plain` and `basic` never start the `lsp` role: no file only its worker lists (D113, D114).
       if (name !== "full")
         for (const file of lspOnlyFiles(language)) expect(requested).not.toContain(file);
+      console.log(`configuration ${name}, ${language}: ${script} B`);
       found[language] = phases;
-      if (textOnly || !(noEditor || plain)) scripts.push(script);
+      scripts.push(script);
     }
     golden(name, browserName, found);
     budget(name, scripts);

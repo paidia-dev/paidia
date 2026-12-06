@@ -22,17 +22,13 @@ export type {
   RunOptions,
   StorageOption,
 } from "../core/facade.ts";
-export * from "./items.tsx";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
-export { linkerFor } from "./linker.ts";
-export { PlaygroundItems, type PlaygroundItemsProps } from "./PlaygroundItems.tsx";
 export {
   type ExampleEntry,
   Playground,
   type PlaygroundProps,
   type ToolbarItem,
 } from "./Playground.tsx";
-export { PlaygroundOutput, type PlaygroundOutputProps } from "./PlaygroundOutput.tsx";
 export { createMessages, MessagesContext, useMessages } from "./messages.ts";
 export {
   createTranslator,

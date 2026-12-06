@@ -1033,6 +1033,22 @@
               "description": "The text in an output that has not run."
             },
             {
+              "name": "remote",
+              "description": "The question whether the code may go to the site's remote, in an output."
+            },
+            {
+              "name": "remote-text",
+              "description": "Its words, with the host's name."
+            },
+            {
+              "name": "remote-send",
+              "description": "Its button that agrees and runs."
+            },
+            {
+              "name": "remote-cancel",
+              "description": "Its button that closes it."
+            },
+            {
               "name": "item",
               "description": "One item's container."
             },
@@ -2501,6 +2517,22 @@
             {
               "name": "placeholder",
               "description": "The text in an output that has not run."
+            },
+            {
+              "name": "remote",
+              "description": "The question whether the code may go to the site's remote, in an output."
+            },
+            {
+              "name": "remote-text",
+              "description": "Its words, with the host's name."
+            },
+            {
+              "name": "remote-send",
+              "description": "Its button that agrees and runs."
+            },
+            {
+              "name": "remote-cancel",
+              "description": "Its button that closes it."
             },
             {
               "name": "item",

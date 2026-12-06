@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+/**
+ * The contract of an item view (docs/plan.md D126): `view(host, item, ctx)` draws `item` into
+ * `host`, an element whose inside the view owns, and returns what keeps it current. Every view
+ * the framework draws is one; a site's own views take the same shape.
+ */
+import type { Translator } from "../../core/i18n.ts";
+import type { CatalogView } from "../../kernel/index.ts";
+import type { Item } from "../../protocol/index.ts";
+import type { Linker } from "../linker.ts";
+
+/** What a view reads of where it is shown. Read at each `update`, never kept: they change. */
+export interface ItemCtx {
+  readonly catalog: CatalogView;
+  /** The id of the package that produced the item: its renderers draw its own kinds. */
+  readonly language: string | undefined;
+  /** The words of the view's language now. */
+  readonly translator: Translator;
+  /** What the item's parts link to in the document; none where the items belong to no playground. */
+  readonly linker: Linker | undefined;
+  /** Runs one of the item's actions; none while the item's buttons are off. */
+  readonly act: ((action: string, args?: unknown, event?: Event) => void) | undefined;
+}
+
+export interface ItemView {
+  /** The item changed, or something in `ctx` did: set only what differs. */
+  update(item: Item): void;
+  destroy(): void;
+}
+
+export type ItemViewFactory = (host: HTMLElement, item: Item, ctx: ItemCtx) => ItemView;

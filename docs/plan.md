@@ -7628,6 +7628,88 @@ fetches. The protocol gains one optional manifest field; the manifest stays `1`.
   a stale form fails; the configurations' goldens hold that the translator and the grammar file
   are not fetched.
 
+### D123. Autorun (W17, 2026-12-06)
+
+D109 row 4, built as the `autorun` switch (`packages/sandbox/autorun/`) and a feature of the model.
+
+- **The mark.** `autorun` on `<paidia-playground>` (boolean, reflected), the fence flag, `data-pg-autorun`
+  (allowed by `upgrade()`, so a site with untrusted Markdown sets `sandbox.autorun: "off"`), and
+  `configure({ defaults: { autorun: true } })` (first model of an element only). The element takes
+  the hash of its own text as the shell first saw it (`noteParsed`, kept as a string in a `WeakMap`
+  for every playground element, no hashing in `define.js`; at the end of parsing while the parser still reads), not when its chunk loads, so that a
+  framework re-rendering the children in between cannot change what runs; the feature runs only the model whose
+  document still hashes to it.
+- **The switch.** `sandbox.autorun` is `"marked"` (default) or `"off"`; `false` is a `TypeError`.
+  `"off"` has the build flag `--autorun off`, the `mkPlaygrounds { sandbox.autorun }` option, the
+  Astro and Vite options, and the `index.json` record; a mismatch is `sandbox-mismatch`. After
+  the first engine `"marked"` may become `"off"`, never back. The default frames, headers and
+  goldens are unchanged: the code is a `page.ts` chunk loaded only when a playground carries the
+  mark (`modules.ts` rows `autorun` and `sandbox-autorun`, loaded "near").
+- **Admission.** The kernel mints an `AutorunToken` for the page's own code; `admit` accepts it
+  only while the switch is `"marked"` and the provenance is `page`. There is no public `by`.
+  Refusals reuse the `foreign-code` error code. The gate (`held`) refuses a run whose document
+  is not the marked one, whose parts are not all `page`, that goes to a remote, or with Save-Data
+  set; the playground then shows the ordinary Run.
+- **Timing.** An IntersectionObserver with one viewport of margin (D110's "near"), one run at a
+  time in document order, only while the document is visible.
+- **Table.** `autorun/expected.json` (nine rows) is held by `tests/autorun.spec.ts` in three
+  browsers, against a page of marked, unmarked, late-written, shared, stored and far blocks, and
+  a build with `"off"`; a mutation of the gate and of admission fails it.
+- **Deviations.** A tenth e2e port; `Connection.autorun()` instead of a kernel export, which
+  keeps the feature off the kernel's index chunk (the playground chunk stays within budget).
+
+### D126. The rich views in plain DOM (W9b, 2026-12-06)
+
+Every view the framework draws is plain DOM (D108's amendment); the last Solid in the elements is
+gone. `rich-pane`, the bridge D118 left, is removed: the output and items panes, the consent
+question and each kind of item are views of `packages/view`.
+
+- **One pane, no hand-over.** `createPane` draws every kind of item; text and ANSI are the base's
+  (`item.ts`), any other kind is a view in a chunk of its own, loaded with the first item of
+  its kind. The pane never swaps itself for another, so a renderer frame is never moved by
+  `insertBefore()` (a move would reload it); `keyedList()` uses `moveBefore()` where the
+  browser has it and moves only nodes out of order.
+- **The item view contract** (internal until D124): `view(host, item, ctx) -> { update(item),
+  destroy() }`. `host` is an element whose inside the view owns (`div.pg-item-body`,
+  `display: contents`, inside the frame `div.pg-item-frame`). `ctx` has the catalogue, the
+  package's id, the translator, a linker and `act`, read at each `update`, never kept. The frame
+  keeps what every kind shares: hover and focus mark the item's `source`, `pg-linked` and
+  `pg-marked`, the buttons (kept, with their focus, while what they offer stays). A part that
+  links (a tree node, a diagnostic, a graph node, a mapped piece of code) speaks to the item's
+  linker, which tells the editor the part's ranges, else the source (`item.ts`).
+- **Chunks:** `item-host` (the context and the loader), `view-code` (spans from the highlighter's
+  tokens, never markup; its mappings wrapped, `highlighter` loads with it), `view-table`,
+  `view-tree`, `view-diagnostics`, `view-verdicts`, `view-graph` (the layout of `core/graph.ts`,
+  which loads `dagre` on the first graph; the protocol has no positions), `view-svg`,
+  `view-frame` (the renderer's host; `text/html` built in; a kind with no renderer says so; the
+  renderer comes from the catalogue, which hands one out only through the registry's gate,
+  D115), `remote-notice` (loaded when a held-back press asks), `pane-toolbar` (the title,
+  indicator, Run, Refresh and Stop of `<paidia-output controls>`). Rows and budgets in `modules.ts`.
+- **`<paidia-output>` and `<paidia-items>`** are plain classes on `createPane` and `mountItems`
+  (`items-view.ts`: the snapshot or items checked, the followed output compared by value,
+  `readonly`, liveness). Parts, slots, tokens, `lang` and `dir`, `playground-render` and the
+  states are as before; the consent question's four parts are documented.
+- **Solid:** removed are `PlaygroundOutput`, `PlaygroundItems`, the item components, `linkerFor`,
+  `RemoteNotice` and `rich-pane`; the elements' build has no Solid plugin. Still there until
+  the Solid wrapper (D127): `<Playground>`, which draws its pane through `createPane`, and its
+  toolbar, `Uses` and `createPlayground`.
+- **Chunking** (`CHUNK_GROUPS` in `build.ts`, rolldown `codeSplitting.groups`): a module that
+  several entries share becomes a file of its own, and each file costs a request at parse. So
+  five groups fix the files: `playground` (the model, the kernel, the playground view, the frame
+  protocol and the HTML sink the kernel imports), `pane` (the base pane: text and ANSI items,
+  the item frame, the linker, the indicator), `outputs` (the item schemas), `snapshot` (with the
+  item validators `paidia/items` shares) and `catalog`. `pane` stands where `linker` stood on
+  main, so every page keeps main's parse files, and `<paidia-output>` and `<paidia-items>` load
+  `pane` without the kernel. Groups use `includeDependenciesRecursively: false` and
+  `preserveEntrySignatures: "allow-extension"`. What a view needs but the base does not (item
+  hosts, views, notice, toolbar) stays out of every static graph.
+- **Measured** (brotli kB; main `7fff5bdf` in brackets): `playground` 37.3 (52.5 with the pane),
+  `pane` 15.3, `upgrade` 10.8 (10.8), `output` 1.1 on `pane` (73.3), `items` 6.0 on `pane`
+  (75.0), the views 0.3 to 2.9 each, `item-host` 0.5, `remote-notice` 0.4, `pane-toolbar` 0.5.
+  Configurations: `basic` 187.5 (215.9), `full` 201.7 (230.1), `readonly-none` 203.3
+  (231.7), `wrappers` 283.8 (315.1), `headless` 38.35 (38.35); `run` 85.4 and `parts` 87.1 now
+  count all four languages (the carve-out is gone); `run` with text only is 66.4 (66.4 on main).
+
 ### D129. The fewest tests that prove every feature (2026-12-06)
 
 The author's instruction: keep as few tests as possible that guarantee every feature works as
@@ -7678,32 +7760,3 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   code inside an element) is repeated by the check below it. The second layers stay, as defence
   in depth.
 
-### D123. Autorun (W17, 2026-12-06)
-
-D109 row 4, built as the `autorun` switch (`packages/sandbox/autorun/`) and a feature of the model.
-
-- **The mark.** `autorun` on `<paidia-playground>` (boolean, reflected), the fence flag, `data-pg-autorun`
-  (allowed by `upgrade()`, so a site with untrusted Markdown sets `sandbox.autorun: "off"`), and
-  `configure({ defaults: { autorun: true } })` (first model of an element only). The element takes
-  the hash of its own text as the shell first saw it (`noteParsed`, kept as a string in a `WeakMap`
-  for every playground element, no hashing in `define.js`; at the end of parsing while the parser still reads), not when its chunk loads, so that a
-  framework re-rendering the children in between cannot change what runs; the feature runs only the model whose
-  document still hashes to it.
-- **The switch.** `sandbox.autorun` is `"marked"` (default) or `"off"`; `false` is a `TypeError`.
-  `"off"` has the build flag `--autorun off`, the `mkPlaygrounds { sandbox.autorun }` option, the
-  Astro and Vite options, and the `index.json` record; a mismatch is `sandbox-mismatch`. After
-  the first engine `"marked"` may become `"off"`, never back. The default frames, headers and
-  goldens are unchanged: the code is a `page.ts` chunk loaded only when a playground carries the
-  mark (`modules.ts` rows `autorun` and `sandbox-autorun`, loaded "near").
-- **Admission.** The kernel mints an `AutorunToken` for the page's own code; `admit` accepts it
-  only while the switch is `"marked"` and the provenance is `page`. There is no public `by`.
-  Refusals reuse the `foreign-code` error code. The gate (`held`) refuses a run whose document
-  is not the marked one, whose parts are not all `page`, that goes to a remote, or with Save-Data
-  set; the playground then shows the ordinary Run.
-- **Timing.** An IntersectionObserver with one viewport of margin (D110's "near"), one run at a
-  time in document order, only while the document is visible.
-- **Table.** `autorun/expected.json` (nine rows) is held by `tests/autorun.spec.ts` in three
-  browsers, against a page of marked, unmarked, late-written, shared, stored and far blocks, and
-  a build with `"off"`; a mutation of the gate and of admission fails it.
-- **Deviations.** A tenth e2e port; `Connection.autorun()` instead of a kernel export, which
-  keeps the feature off the kernel's index chunk (the playground chunk stays within budget).

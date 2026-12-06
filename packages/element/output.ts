@@ -4,14 +4,14 @@
  * `playground` property (an element or a model), else the `<paidia-playground>`
  * that `for` names in the pane's own root. Loaded by the shell.
  */
-import { render } from "@solidjs/web";
-import { createSignal } from "solid-js";
 import type { MessageOverrides } from "../core/i18n.ts";
 import { refreshStyles } from "../core/styles.ts";
 import type { Playground as Model } from "../core/facade.ts";
 import type { OutputSnapshot } from "../protocol/index.ts";
-import { trackPlayground } from "../solid/create-playground.ts";
-import { PlaygroundOutput } from "../solid/PlaygroundOutput.tsx";
+import { h, set } from "../view/dom.ts";
+import { createViewMessages } from "../view/messages.ts";
+import { createPane, type Pane } from "../view/pane.ts";
+import type { PaneToolbar } from "../view/pane-toolbar.ts";
 import { resolveTarget, watchModels } from "./bind.ts";
 import { adoptElementStyles, fire, messagesOf, setStates, watchSize } from "./common.ts";
 import { idleSnapshot } from "./early.ts";
@@ -23,12 +23,17 @@ class OutputImpl implements Implementation {
   #explicit: unknown;
   #bound: Model | undefined;
   #boundOutput = "";
-  #unmount: (() => void) | undefined;
+  #pane: Pane | undefined;
+  #toolbar: PaneToolbar | undefined;
+  #stopMessages: (() => void) | undefined;
+  #toolbarLoading = false;
   #stopWatching: (() => void) | undefined;
   #stopSize: (() => void) | undefined;
   #off: (() => void) | undefined;
   #attrs = new Map<string, string | null>();
-  readonly #messages = createSignal<MessageOverrides | undefined>(undefined);
+  #messages = createViewMessages();
+  #overrides: MessageOverrides | undefined;
+  #root: HTMLElement | undefined;
 
   constructor(host: HTMLElement, states: Set<string> | undefined) {
     this.#host = host;
@@ -62,24 +67,63 @@ class OutputImpl implements Implementation {
     root.replaceChildren(mount);
     const chrome = this.#attr("chrome") === "none" ? "none" : "full";
     const controls = this.#host.hasAttribute("controls");
-    this.#unmount = render(() => {
-      const pg = trackPlayground(wanted);
-      return (
-        <div class="pg pg-pane" part="root">
-          <PlaygroundOutput
-            playground={pg}
-            output={output}
-            controls={controls}
-            chrome={chrome}
-            messages={this.#messages[0]()}
-          />
-        </div>
-      );
-    }, mount);
+    const pane = createPane({
+      pg: wanted,
+      output,
+      translator: () => this.#messages.translator(),
+      chrome,
+      // The consent question shows in the pane of the run that asked, here too with the controls (D93).
+      notice: controls,
+    });
+    const frame = h("div", { class: "pg pg-pane", part: "root" }, ...pane.nodes);
+    mount.append(frame);
+    this.#root = frame;
+    this.#pane = pane;
+    this.#messages.configure({ overrides: this.#overrides, source: wanted.catalog });
+    this.#messages.watch(frame);
+    this.#stopMessages = this.#messages.subscribe(() => this.#redraw());
     this.#stopSize = watchSize(this.#host, mount);
-    this.#off = wanted.subscribe(() => this.#sync());
+    this.#off = wanted.subscribe(() => {
+      this.#redraw();
+      this.#sync();
+    });
+    this.#redraw();
     this.#sync();
     fire(this.#host, "playground-bind", { playground: wanted });
+  }
+
+  /** Draws the pane (and its toolbar, with `controls`) again from the model. */
+  #redraw(): void {
+    const pg = this.#bound;
+    const pane = this.#pane;
+    if (!pg || !pane || !this.#root) return;
+    const spoken = this.#messages.attrs();
+    set(pane.root, "lang", spoken.lang);
+    set(pane.root, "dir", spoken.dir);
+    pane.update();
+    // The toolbar is a module of its own, loaded when the output has one.
+    if (
+      this.#host.hasAttribute("controls") &&
+      !this.#toolbar &&
+      !this.#toolbarLoading &&
+      pg.outputs.some((o) => o.id === this.#boundOutput)
+    ) {
+      this.#toolbarLoading = true;
+      void import("../view/pane-toolbar.ts").then(
+        (m) => {
+          this.#toolbarLoading = false;
+          if (this.#pane !== pane) return;
+          this.#toolbar = m.createPaneToolbar(pg, this.#boundOutput, () =>
+            this.#messages.translator(),
+          );
+          pane.root.prepend(this.#toolbar.node);
+        },
+        () => {
+          this.#toolbarLoading = false;
+        },
+      );
+    }
+    this.#toolbar?.update();
   }
 
   #sync(): void {
@@ -97,8 +141,16 @@ class OutputImpl implements Implementation {
   }
 
   #clear(): void {
-    this.#unmount?.();
-    this.#unmount = undefined;
+    this.#stopMessages?.();
+    this.#stopMessages = undefined;
+    this.#messages.destroy();
+    this.#messages = createViewMessages();
+    this.#toolbar?.destroy();
+    this.#toolbar = undefined;
+    this.#toolbarLoading = false;
+    this.#pane?.destroy();
+    this.#pane = undefined;
+    this.#root = undefined;
     this.#stopSize?.();
     this.#stopSize = undefined;
     this.#off?.();
@@ -135,7 +187,7 @@ class OutputImpl implements Implementation {
 
   read(name: string): unknown {
     if (name === "playground") return this.#bound;
-    if (name === "messages") return this.#messages[0]();
+    if (name === "messages") return this.#overrides;
     if (name === "snapshot")
       return this.#bound?.output(this.#boundOutput) ?? idleSnapshot(this.#attr("output") ?? "");
     return undefined;
@@ -143,7 +195,8 @@ class OutputImpl implements Implementation {
 
   write(name: string, value: unknown): void {
     if (name === "messages") {
-      this.#messages[1](messagesOf(value));
+      this.#overrides = messagesOf(value);
+      this.#messages.configure({ overrides: this.#overrides, source: this.#bound?.catalog });
       return;
     }
     if (name !== "playground") return;

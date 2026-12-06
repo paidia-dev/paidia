@@ -8,8 +8,8 @@ language js;
 // Files exempt (biome.json, the plugin's `includes`), each with its reason:
 // - packages/kernel/html.ts: the sink itself.
 // - packages/frame/**: the frame's own files run inside the sandboxed frame, on its origin.
-// - packages/solid/Playground.tsx, packages/solid/items.tsx: the static code and the code
-//   item set highlighted HTML the highlighter made from escaped text (spans from D118).
+// - packages/solid/Playground.tsx: the static code sets highlighted HTML the highlighter made
+//   from escaped text (spans from D118); it goes with the Solid component (D127).
 // - packages/adapters/react/server.ts: `StaticCode` takes HTML the site's build made,
 //   documented as trusted, never a reader's.
 // - packages/adapters/gen/svelte.ts, packages/adapters/gen/vue.ts: a `<template>` child made

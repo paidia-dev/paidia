@@ -9,7 +9,6 @@
         "!packages/kernel/html.ts",
         "!packages/frame/**",
         "!packages/solid/Playground.tsx",
-        "!packages/solid/items.tsx",
         "!packages/adapters/react/server.ts",
         "!packages/adapters/gen/svelte.ts",
         "!packages/adapters/gen/vue.ts",

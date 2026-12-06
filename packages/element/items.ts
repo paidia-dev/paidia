@@ -4,14 +4,11 @@
  * or a stored one) or plain items; its buttons act only while the snapshot is
  * live in the bound playground. Loaded by the shell.
  */
-import { render } from "@solidjs/web";
-import { createSignal } from "solid-js";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { Playground as Model } from "../core/facade.ts";
 import { refreshStyles } from "../core/styles.ts";
 import type { ItemsDetail, OutputSnapshot } from "../protocol/index.ts";
-import { trackPlayground } from "../solid/create-playground.ts";
-import { PlaygroundItems } from "../solid/PlaygroundItems.tsx";
+import { type ItemsView, type ItemsViewProps, mountItems } from "../view/items-view.ts";
 import { resolveTarget, watchModels } from "./bind.ts";
 import { adoptElementStyles, fire, messagesOf, setStates, watchSize } from "./common.ts";
 import type { Factory, Implementation } from "./shell.ts";
@@ -23,91 +20,79 @@ class ItemsImpl implements Implementation {
   readonly #states: Set<string> | undefined;
   #explicit: unknown;
   #bound: Model | undefined;
-  #unmount: (() => void) | undefined;
+  #view: ItemsView | undefined;
   #stopWatching: (() => void) | undefined;
   #stopSize: (() => void) | undefined;
   #off: (() => void) | undefined;
-  #live = false;
-  readonly #snapshot = createSignal<Shown | undefined>(undefined);
-  readonly #items = createSignal<readonly unknown[] | undefined>(undefined);
-  readonly #messages = createSignal<MessageOverrides | undefined>(undefined);
-  readonly #props = createSignal({ output: "", chrome: "full", readonly: false, language: "", base: "" });
+  #snapshot: Shown | undefined;
+  #items: readonly unknown[] | undefined;
+  #messages: MessageOverrides | undefined;
 
   constructor(host: HTMLElement, states: Set<string> | undefined) {
     this.#host = host;
     this.#states = states;
   }
 
-  #readProps(): void {
+  /** What the view draws: the element's attributes and properties. */
+  #props(): ItemsViewProps {
     const h = this.#host;
-    this.#props[1]({
-      output: h.getAttribute("output") ?? "",
-      chrome: h.getAttribute("chrome") ?? "full",
+    return {
+      snapshot: this.#snapshot,
+      items: this.#items,
+      playground: this.#bound,
+      output: h.getAttribute("output") || undefined,
       readonly: h.hasAttribute("readonly"),
-      language: h.getAttribute("language") ?? "",
-      base: h.getAttribute("base") ?? "",
-    });
+      language: h.getAttribute("language") || undefined,
+      base: h.getAttribute("base") || undefined,
+      messages: this.#messages,
+      chrome: h.getAttribute("chrome") === "none" ? "none" : "full",
+    };
+  }
+
+  #draw(): void {
+    this.#view?.update(this.#props());
   }
 
   #rebind(): void {
     const target = resolveTarget(this.#host, this.#explicit, this.#host.getAttribute("for"));
-    if (target === this.#bound && this.#unmount) return;
+    if (target === this.#bound && this.#view) return;
     const had = this.#bound;
     this.#bound = target;
     this.#off?.();
-    this.#off = target?.subscribe(() => this.#sync());
+    this.#off = target?.subscribe(() => {
+      this.#draw();
+      this.#sync();
+    });
     this.#remount();
     this.#sync();
     if (target !== had) fire(this.#host, "playground-bind", { playground: target ?? null });
   }
 
   #remount(): void {
-    this.#unmount?.();
+    this.#view?.destroy();
     this.#stopSize?.();
     const root = this.#host.shadowRoot ?? this.#host.attachShadow({ mode: "open" });
     adoptElementStyles(root, this.#host);
     const mount = document.createElement("div");
     root.replaceChildren(mount);
-    const target = this.#bound;
-    this.#unmount = render(() => {
-      const pg = target ? trackPlayground(target) : undefined;
-      const p = this.#props[0];
-      return (
-        <PlaygroundItems
-          snapshot={this.#snapshot[0]()}
-          items={this.#items[0]()}
-          playground={pg}
-          output={p().output || undefined}
-          readonly={p().readonly}
-          language={p().language || undefined}
-          messages={this.#messages[0]()}
-          base={p().base || undefined}
-          chrome={p().chrome === "none" ? "none" : "full"}
-          onBound={(live) => {
-            this.#live = live;
-            this.#sync();
-          }}
-        />
-      );
-    }, mount);
+    this.#view = mountItems(mount, this.#props(), () => this.#sync());
     this.#stopSize = watchSize(this.#host, mount);
   }
 
   #sync(): void {
-    const snapshot = this.#snapshot[0]();
-    const items = this.#items[0]();
+    const snapshot = this.#snapshot;
+    const items = this.#items;
     const wanted: string[] = [];
     if (!snapshot && !(items && items.length > 0)) wanted.push("empty");
     if (this.#bound) wanted.push("bound");
-    if (this.#live) wanted.push("live");
+    if (this.#view?.live) wanted.push("live");
     if (this.#bound && snapshot && this.#bound.isStale(snapshot)) wanted.push("stale");
     setStates(this.#states, wanted);
   }
 
   connected(): void {
-    this.#readProps();
     this.#stopWatching ??= watchModels(() => this.#rebind());
-    if (!this.#unmount) this.#remount();
+    if (!this.#view) this.#remount();
     this.#rebind();
     this.#sync();
   }
@@ -115,8 +100,8 @@ class ItemsImpl implements Implementation {
   disconnected(): void {
     this.#stopWatching?.();
     this.#stopWatching = undefined;
-    this.#unmount?.();
-    this.#unmount = undefined;
+    this.#view?.destroy();
+    this.#view = undefined;
     this.#stopSize?.();
     this.#stopSize = undefined;
     this.#off?.();
@@ -134,18 +119,17 @@ class ItemsImpl implements Implementation {
       refreshStyles();
       return;
     }
-    this.#readProps();
     if (this.#host.isConnected) this.#rebind();
+    this.#draw();
     this.#sync();
   }
 
   read(name: string): unknown {
     if (name === "playground") return this.#bound;
-    if (name === "snapshot") return this.#snapshot[0]();
-    if (name === "messages") return this.#messages[0]();
+    if (name === "snapshot") return this.#snapshot;
+    if (name === "messages") return this.#messages;
     if (name === "items") {
-      const snapshot = this.#snapshot[0]();
-      return [...(snapshot?.items ?? this.#items[0]() ?? [])];
+      return [...(this.#snapshot?.items ?? this.#items ?? [])];
     }
     return undefined;
   }
@@ -155,14 +139,15 @@ class ItemsImpl implements Implementation {
       this.#explicit = value;
       if (this.#host.isConnected) this.#rebind();
     } else if (name === "messages") {
-      this.#messages[1](messagesOf(value));
+      this.#messages = messagesOf(value);
     } else if (name === "snapshot") {
-      this.#items[1](undefined);
-      this.#snapshot[1](value === null || value === undefined ? undefined : (value as Shown));
+      this.#items = undefined;
+      this.#snapshot = value === null || value === undefined ? undefined : (value as Shown);
     } else if (name === "items") {
-      this.#snapshot[1](undefined);
-      this.#items[1](Array.isArray(value) ? value : undefined);
+      this.#snapshot = undefined;
+      this.#items = Array.isArray(value) ? value : undefined;
     }
+    this.#draw();
     this.#sync();
   }
 

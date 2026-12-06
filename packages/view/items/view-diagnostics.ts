@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+/** Diagnostics, each linked to its range of the document (docs/plan.md D39, D126). */
+import type { Translator } from "../../core/i18n.ts";
+import type { Diagnostic } from "../../protocol/index.ts";
+import type { Linker } from "../linker.ts";
+import { h } from "../dom.ts";
+import { createLinks } from "./links.ts";
+import type { ItemViewFactory } from "./types.ts";
+
+const SEVERITY = ["", "error", "warning", "info", "hint"] as const;
+
+/** A place as the reader counts lines: from the code, or "prelude" before it (D49). */
+function place(at: { line: number; character: number }, linker: Linker | undefined, t: Translator) {
+  const line = at.line + 1 - (linker?.lineOffset?.() ?? 0);
+  return line > 0 ? `${line}:${at.character + 1}` : t("prelude");
+}
+
+const view: ItemViewFactory = (host, _first, ctx) => {
+  const links = createLinks(ctx);
+  let shown: unknown;
+  let key = "";
+  const list = h("ul", { class: "pg-item pg-item-diagnostics", part: "item-diagnostics" });
+  host.replaceChildren(list);
+  return {
+    update(item) {
+      const t = ctx.translator;
+      const lines = (item.data as Diagnostic[]).map((d) => place(d.range.start, ctx.linker, t));
+      const now = `${!!ctx.linker}\0${t.lang}\0${lines.join()}`;
+      if (item.data !== shown || now !== key) {
+        shown = item.data;
+        key = now;
+        links.clear();
+        list.replaceChildren(
+          ...(item.data as Diagnostic[]).map((d, i) => {
+            const li = h(
+              "li",
+              { class: `pg-severity-${SEVERITY[d.severity ?? 1]}` },
+              h("span", { class: "pg-place" }, lines[i]),
+              " ",
+              h("span", { class: "pg-message" }, d.message),
+            );
+            links.add(li, d.range);
+            return li;
+          }),
+        );
+      }
+      links.refresh();
+    },
+    destroy: () => list.remove(),
+  };
+};
+
+export default view;

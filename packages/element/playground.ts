@@ -452,7 +452,6 @@ class PaidiaPlaygroundImpl implements Implementation {
         this.#sync(model);
       },
       onUse: (id) => this.#goTo(id),
-      rich: (options) => import("../solid/rich-pane.tsx").then((m) => m.richPane(options)),
     };
   }
 

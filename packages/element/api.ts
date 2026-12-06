@@ -402,6 +402,10 @@ export const API: ElementApi[] = [
       m("tab", "", "One tab."),
       m("output", "", "The selected output."),
       m("placeholder", "", "The text in an output that has not run."),
+      m("remote", "", "The question whether the code may go to the site's remote, in an output."),
+      m("remote-text", "", "Its words, with the host's name."),
+      m("remote-send", "", "Its button that agrees and runs."),
+      m("remote-cancel", "", "Its button that closes it."),
       ...itemParts(),
     ],
     slots: [
@@ -552,6 +556,10 @@ export const API: ElementApi[] = [
       m("stop-label", "", "Stop's label."),
       m("status", "", "A line of status: why a run failed or timed out."),
       m("placeholder", "", "The text in an output that has not run."),
+      m("remote", "", "The question whether the code may go to the site's remote, in an output."),
+      m("remote-text", "", "Its words, with the host's name."),
+      m("remote-send", "", "Its button that agrees and runs."),
+      m("remote-cancel", "", "Its button that closes it."),
       ...itemParts(),
     ],
     slots: [
