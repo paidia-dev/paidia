@@ -382,7 +382,7 @@ function connect(
     build: l.build,
     base: l.base,
     grammar: l.grammar,
-    grammarData: l.grammarData,
+    grammarSource: l.grammarSource,
     index: l.index,
     root: l.root,
     provenance: l.provenance,

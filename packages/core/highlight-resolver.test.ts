@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PatternHolder } from "../kernel/index.ts";
-import { highlighterOf, resolvePatterns } from "./highlight.ts";
+import { highlighterFrom } from "./highlight.ts";
 
 const form = (patterns: object, templates: unknown[] = []) => ({
   compiled: 1,
@@ -9,18 +8,17 @@ const form = (patterns: object, templates: unknown[] = []) => ({
   templates,
 });
 
-/** The words coloured in "ccc aaa" by the highlighter made for an entry read from `compiledForm`. */
+/** The words coloured in "ccc aaa" by the highlighter made from a grammar read from `compiledForm`. */
 async function resolve(compiledForm: unknown) {
-  const grammarData = {
+  const grammar = {
     name: "toy",
     scopeName: "source.toy",
     patterns: [{ match: "a+", name: "keyword.control" }],
   };
-  const entry: PatternHolder = { manifest: { id: "toy" }, grammarData, compiledForm };
-  await resolvePatterns(entry);
+  const highlighter = await highlighterFrom({ grammar, compiledForm }, "toy");
   // The form says `a+` is `c+`: coloured text is "ccc" if the form was used, "aaa" if the grammar was translated.
   const code = "ccc aaa";
-  return highlighterOf(entry)
+  return highlighter
     .tokenize("toy", code)
     .filter((t) => t.classes)
     .map((t) => code.slice(t.from, t.to));

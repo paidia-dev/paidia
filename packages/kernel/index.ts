@@ -42,7 +42,7 @@ export {
 } from "./connection.ts";
 export { diagnoseSandbox } from "./diagnose.ts";
 export type { EngineState, RunLimits } from "./engine.ts";
-export { type PatternHolder, type Translate, useResolver } from "./grammar.ts";
+export type { GrammarSource } from "./grammar.ts";
 export { htmlOf, toNodes } from "./html.ts";
 export { HOST_FEATURES_NAMED } from "./negotiation.ts";
 export { type Drawing, drawInFrame } from "./render-host.ts";

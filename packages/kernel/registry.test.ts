@@ -75,13 +75,15 @@ describe("the registry", () => {
     }
   });
 
-  it("loads a grammar whose sha256 the manifest gives, and refuses one that differs (D51)", async () => {
+  it("loads a grammar when something first asks for it, whose sha256 the manifest gives, and refuses one that differs (D51, D121)", async () => {
     serve(grammar);
-    expect((await new Registry("https://example.test/pg/").language("toy")).grammar).toBe("toy");
+    const entry = await new Registry("https://example.test/pg/").language("toy");
+    expect(fetched.some((p) => p.endsWith("g.json"))).toBe(false);
+    expect((await entry.grammarSource()).grammar.name).toBe("toy");
+    expect(await entry.grammarSource()).toBe(await entry.grammarSource());
     serve(grammar.replace("toy", "evil"));
-    await expect(new Registry("https://example.test/pg/").language("toy")).rejects.toThrow(
-      /g\.json: its sha256 differs/,
-    );
+    const other = await new Registry("https://example.test/pg/").language("toy");
+    await expect(other.grammarSource()).rejects.toThrow(/g\.json: its sha256 differs/);
   });
 
   it("stops and drops an engine nobody holds, after the grace period (D63)", async () => {
@@ -124,7 +126,7 @@ describe("the registry", () => {
   it("highlights through the catalog without making an engine", async () => {
     serve(grammar);
     const entry = await new Catalog("https://example.test/pg/").language("toy");
-    expect(entry.grammar).toBe("toy");
+    expect(entry.grammar).toBe("source.toy");
     expect("engine" in entry).toBe(false);
   });
 });

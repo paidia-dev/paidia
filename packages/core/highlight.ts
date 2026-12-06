@@ -18,7 +18,7 @@ import {
   getLastGrammarState,
   type ShikiPrimitive,
 } from "@shikijs/primitive";
-import { type Grammar, type PatternHolder, useResolver } from "../kernel/index.ts";
+import type { Grammar, GrammarSource } from "../kernel/index.ts";
 import { escapeHtml } from "./escape.ts";
 import { createGrammarEngine, readCompiled, type Translate } from "./grammar-engine.ts";
 
@@ -131,7 +131,7 @@ export class Highlighter {
     state: GrammarState | undefined,
   ): { tokens: Token[]; state: GrammarState | undefined } {
     const lines = codeToTokensBase(this.#shiki, line, {
-      lang: language,
+      lang: this.#names.get(language) ?? language,
       theme: THEME,
       ...(state ? { grammarState: state } : {}),
     });
@@ -195,26 +195,6 @@ export class Highlighter {
   }
 }
 
-const made = new WeakMap<Grammar, Highlighter>();
-/** How each catalogue grammar's patterns become expressions, filed by `resolvePatterns`. */
-const patternsOf = new WeakMap<
-  Grammar,
-  { compiled: (pattern: string) => RegExp | undefined } | { translate: Translate }
->();
-
-/**
- * The highlighter of a package the catalogue loaded (`kernel/grammar.ts` checks and parses
- * its grammar), made on first use and kept with the grammar.
- */
-export function highlighterOf(entry: { grammarData: Grammar }): Highlighter {
-  let highlighter = made.get(entry.grammarData);
-  if (!highlighter) {
-    highlighter = new Highlighter([entry.grammarData], patternsOf.get(entry.grammarData));
-    made.set(entry.grammarData, highlighter);
-  }
-  return highlighter;
-}
-
 /** The translator, its own chunk (`highlight-translate`), loaded once and only for a grammar that needs it. */
 let translator: Promise<Translate> | undefined;
 function loadTranslator(): Promise<Translate> {
@@ -223,33 +203,47 @@ function loadTranslator(): Promise<Translate> {
 }
 
 /**
- * Registers with the catalogue how a grammar's patterns become expressions: the compiled
- * form the catalogue read the grammar from, if it builds, else the translator. A grammar is
- * resolved before anything asks `highlighterOf` for its highlighter (`patternsReady`), and a
- * page whose grammars are all compiled never fetches the translator (D121). A form that does
- * not build leaves its grammar to the translator, with one console note.
+ * How a grammar's patterns become expressions: the compiled form the grammar was read from,
+ * if it builds, else the translator (one console note when a form does not build). A grammar
+ * with no rules, a foreign package's, needs neither. A page whose grammars are all compiled
+ * never fetches the translator (D121).
  */
-export async function resolvePatterns(entry: PatternHolder): Promise<void> {
-  if (entry.compiledForm !== undefined) {
+export async function highlighterFrom(source: GrammarSource, id: string): Promise<Highlighter> {
+  const { grammar, compiledForm } = source;
+  if (!hasPatterns(grammar)) return new Highlighter([grammar]);
+  if (compiledForm !== undefined) {
     try {
-      patternsOf.set(entry.grammarData, { compiled: readCompiled(entry.compiledForm) });
-      return;
+      return new Highlighter([grammar], { compiled: readCompiled(compiledForm) });
     } catch (error) {
       console.info(
-        `paidia: ${entry.manifest.id}: the compiled grammar is not used, its patterns are translated (${
+        `paidia: ${id}: the compiled grammar is not used, its patterns are translated (${
           error instanceof Error ? error.message : String(error)
         })`,
       );
     }
   }
-  patternsOf.set(entry.grammarData, { translate: await loadTranslator() });
+  return new Highlighter([grammar], { translate: await loadTranslator() });
 }
 
+const made = new WeakMap<object, Promise<Highlighter>>();
+
 /**
- * Resolves when the entries that were waiting for this module have their patterns: a caller
- * that loads this module awaits it before `highlighterOf` (a top-level await here would
- * split the chunks of every importer).
+ * The highlighter of a package the catalogue loaded, made on first use and kept with the
+ * entry: the grammar is fetched now (`grammarSource`, checked against the manifest's hash),
+ * and its patterns made into expressions.
  */
-export const patternsReady: Promise<void> = useResolver(resolvePatterns);
+export function highlighterOf(entry: {
+  manifest: { id: string };
+  grammarSource: () => Promise<GrammarSource>;
+}): Promise<Highlighter> {
+  let highlighter = made.get(entry.grammarSource);
+  if (!highlighter) {
+    highlighter = entry
+      .grammarSource()
+      .then((source) => highlighterFrom(source, entry.manifest.id));
+    made.set(entry.grammarSource, highlighter);
+  }
+  return highlighter;
+}
 
 export { escapeHtml };
