@@ -428,6 +428,12 @@ describe.concurrent("the kit's checks of D67", () => {
     const manifest = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8"));
     manifest.grammar.hash = undefined;
     await writeFile(join(dir, "manifest.json"), JSON.stringify(manifest));
+    // The compiled form belongs to the grammar it was made from (D121): this one is stale.
+    expect(report(await checkPackage(dir, options))).toContain(
+      "FAIL compiled grammar: it was made for another grammar file",
+    );
+    manifest.grammar.compiled = undefined;
+    await writeFile(join(dir, "manifest.json"), JSON.stringify(manifest));
     const text = report(await checkPackage(dir, options));
     expect(text).toMatch(/ok {3}grammar scopes: warning: markup scopes markup\.italic\.echo/);
     expect(text).not.toContain("FAIL");

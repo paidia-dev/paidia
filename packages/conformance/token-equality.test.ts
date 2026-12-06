@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { compileGrammar } from "../build/grammar-compile.ts";
 import type { Grammar } from "../core/highlight.ts";
 import { compare, sampleText } from "./token-equality.ts";
 
@@ -17,14 +18,18 @@ const GRAMMARS = [
   "tests/packages/links/links.tmLanguage.json",
 ];
 
-describe("the primitives' tokens equal the full highlighter's (D112)", () => {
+describe("the highlighter's tokens equal the full one's (D112), also from the compiled form (D121)", () => {
   for (const file of GRAMMARS)
     it(file, () => {
       const path = join(root, file);
-      const grammar = JSON.parse(readFileSync(path, "utf8")) as Grammar;
+      const text = readFileSync(path, "utf8");
+      const grammar = JSON.parse(text) as Grammar;
       // The directory's sources and the grammar itself (JSON, with strings and escapes).
-      const sample = `${sampleText(join(path, ".."))}\n${readFileSync(path, "utf8")}`;
+      const sample = `${sampleText(join(path, ".."))}\n${text}`;
       expect(sample.length).toBeGreaterThan(100);
       expect(compare(grammar, sample)).toBe(-1);
+      // The compiled form gives the translated grammar's tokens on the same text.
+      const compiled = compileGrammar(text, [sample]);
+      expect(compiled.ok ? "" : compiled.reason).toBe("");
     });
 });

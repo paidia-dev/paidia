@@ -50,6 +50,7 @@ in
         id = "echo";
         src = echoDir;
         source = lib.importJSON (echoDir + "/source.json");
+        nodeModules = config.packages.node-modules;
       };
 
       # Engines for the consumer checks: the registry a language repository
