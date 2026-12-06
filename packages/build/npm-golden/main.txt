@@ -39,6 +39,7 @@ build/site.js
 build/verify.js
 cdn/element/PlaygroundOutput-HASH.js
 cdn/element/catalog-HASH.js
+cdn/element/cells-HASH.js
 cdn/element/chunks.json
 cdn/element/common-HASH.js
 cdn/element/config-HASH.js
@@ -50,6 +51,7 @@ cdn/element/diagnose-HASH.js
 cdn/element/dist-HASH.js
 cdn/element/editor-HASH.js
 cdn/element/editor-lsp-HASH.js
+cdn/element/examples-HASH.js
 cdn/element/graph-HASH.js
 cdn/element/highlight-HASH.js
 cdn/element/highlight.js
@@ -61,11 +63,15 @@ cdn/element/launch-remote-HASH.js
 cdn/element/loader.js
 cdn/element/lsp-HASH.js
 cdn/element/marked.esm-HASH.js
+cdn/element/marks-HASH.js
 cdn/element/messages-HASH.js
 cdn/element/output-HASH.js
 cdn/element/outputs-HASH.js
 cdn/element/playground-HASH.js
 cdn/element/playground.css
+cdn/element/prefix-HASH.js
+cdn/element/remote-HASH.js
+cdn/element/rolldown-runtime-HASH.js
 cdn/element/share-HASH.js
 cdn/element/shells-HASH.js
 cdn/element/static.css
@@ -110,7 +116,11 @@ core/editor/tokens.js
 core/encoding.js
 core/escape.js
 core/facade.js
+core/features/cells.js
+core/features/examples.js
 core/features/lsp.js
+core/features/marks.js
+core/features/remote.js
 core/features/share.js
 core/features/stored.js
 core/graph.js
@@ -125,6 +135,7 @@ core/markdown.js
 core/model/feature.js
 core/model/internals.js
 core/model/model.js
+core/model/since.js
 core/model/types.js
 core/prefix.js
 core/queries/capabilities.js
