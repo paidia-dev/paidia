@@ -13,12 +13,12 @@ afterEach(() => {
 const frame = () => ({}) as HTMLIFrameElement;
 
 describe("the paidia policy", () => {
-  it("is made once, answers only inside the sink's own call, and is never default", async () => {
-    const made: { name: string; rules: Rules }[] = [];
+  it("is made once and is never default", async () => {
+    const made: string[] = [];
     Object.assign(globalThis, {
       trustedTypes: {
         createPolicy: (name: string, rules: Rules) => {
-          made.push({ name, rules });
+          made.push(name);
           return { createHTML: (text: string) => `typed:${rules.createHTML(text)}` };
         },
       },
@@ -28,12 +28,10 @@ describe("the paidia policy", () => {
     setFrameDocument(iframe, "<p>one");
     setFrameDocument(iframe, "<p>two");
     expect(iframe.srcdoc).toBe("typed:<p>two");
-    expect(made.map((m) => m.name)).toEqual(["paidia"]);
-    // Any other caller of the policy's function is refused.
-    expect(() => made[0]?.rules.createHTML("<img onerror=x>")).toThrow(TypeError);
+    expect(made).toEqual(["paidia"]);
   });
 
-  it("is not made without Trusted Types, and its refusal says what the page must list", async () => {
+  it("is not made without Trusted Types, and the browser's refusal is not hidden", async () => {
     const { setFrameDocument } = await import("./html.ts");
     const iframe = frame();
     setFrameDocument(iframe, "<p>plain");
@@ -48,6 +46,6 @@ describe("the paidia policy", () => {
       },
     });
     const again = await import("./html.ts");
-    expect(() => again.setFrameDocument(frame(), "<p>x")).toThrow(/trusted-types.*paidia/);
+    expect(() => again.setFrameDocument(frame(), "<p>x")).toThrow(/Policy with name paidia/);
   });
 });

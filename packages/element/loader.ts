@@ -127,18 +127,12 @@ function checks(): Map<string, () => Promise<void>> {
 function scriptUrl(url: string): string {
   const slot = globalThis as Slot;
   if (slot.trustedTypes === undefined) return url;
-  try {
-    slot[SCRIPT_URLS] ??= slot.trustedTypes.createPolicy("paidia-loader", {
-      createScriptURL: (input) => {
-        if (checks().has(input)) return input;
-        throw new TypeError(`${input} is in no chunk table`);
-      },
-    });
-  } catch (cause) {
-    throw new ChunkError("Trusted Types refused paidia-loader: list it in trusted-types", {
-      cause,
-    });
-  }
+  slot[SCRIPT_URLS] ??= slot.trustedTypes.createPolicy("paidia-loader", {
+    createScriptURL: (input) => {
+      if (checks().has(input)) return input;
+      throw new TypeError("not in a chunk table");
+    },
+  });
   return slot[SCRIPT_URLS].createScriptURL(url);
 }
 

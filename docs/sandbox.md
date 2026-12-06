@@ -251,9 +251,9 @@ a string where a DOM or script-URL sink wants a typed value, so another script's
 cannot make a string into markup or a script. The framework works under it with two policies and
 no default policy:
 
-- `paidia` makes the `TrustedHTML` of the one HTML sink. Its `createHTML` answers only inside the
-  kernel's own `toNodes` and the inline frame's document; a page script cannot make the policy
-  again (a duplicate name is refused) and has no way to reach it.
+- `paidia` makes the `TrustedHTML` of the one HTML sink. Only the kernel's own `toNodes` and the
+  inline frame's document use it; a page script cannot make the policy again (a duplicate name
+  is refused) and has no way to reach it.
 - `paidia-loader` makes the `TrustedScriptURL` of each script element the loader adds. It passes
   only a URL some loaded chunk table lists.
 
@@ -265,8 +265,8 @@ carry them. Scripts of your own that use a sink list their policies beside these
 Markdown under them in Chromium, Firefox and WebKit.
 
 An inline frame (`frames: "inline"`, or `"auto"` on another origin) inherits the page's policy,
-and a worker cannot start under it, so the run says to serve the frame documents
-(`paidia frames`, `configure({ frames })`). A page that enforces Trusted Types serves its frames.
+and a worker cannot start under it, so the run fails with the browser's refusal: serve the frame
+documents (`paidia frames`, `configure({ frames })`). A page that enforces Trusted Types serves its frames.
 
 Browser support, checked 2026-12-06: Chromium 83 and later, Firefox 148 (released 2026-02-24) and
 later, Safari 26 (2025-09-15) and later. A browser without them runs the page as one that does

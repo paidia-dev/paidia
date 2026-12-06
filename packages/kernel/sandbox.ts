@@ -96,16 +96,6 @@ export async function openFrame(
   }
 }
 
-/**
- * An inline frame inherits the page's policy. Where the page enforces Trusted Types, the frame's
- * worker cannot start under it (`new Worker` takes a `TrustedScriptURL`); the words say what to do (D122).
- */
-function inlineHint(message: string, source: { url: string } | { srcdoc: string }): string {
-  return "srcdoc" in source && /Trusted(Script|HTML)|Sink type mismatch/.test(message)
-    ? `${message}: a page that enforces Trusted Types serves its frame documents (paidia frames, then configure({ frames }))`
-    : message;
-}
-
 async function openFrameOnce(
   source: { url: string } | { srcdoc: string },
   options: {
@@ -232,7 +222,7 @@ async function openFrameOnce(
         listeners,
         refused,
         started: () => settle.resolve(),
-        unavailable: (m) => settle.reject(new FrameError(inlineHint(m, source))),
+        unavailable: (m) => settle.reject(new FrameError(m)),
         failed: (m) => {
           for (const h of failedHandlers) h(m);
         },

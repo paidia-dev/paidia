@@ -5953,8 +5953,8 @@ but `frame/` and the validators.
 A lint rule refuses every other sink outside it and the frame's own files: `innerHTML`,
 `outerHTML`, `insertAdjacentHTML`, `srcdoc`, `dangerouslySetInnerHTML`, `v-html`, `{@html}`,
 `[innerHTML]`, `DOMParser`, `createContextualFragment`, `setHTMLUnsafe`, `document.write`.
-Trusted Types (W16): a policy `paidia` whose `createHTML` works only during the kernel's own
-call and is never handed out; a policy `paidia-loader` whose `createScriptURL` passes only the
+Trusted Types (W16): a policy `paidia` that only the kernel's own sinks use and that is never
+handed out; a policy `paidia-loader` whose `createScriptURL` passes only the
 URLs in its table; `paidia headers --trusted-types` names both. No framework runs inside the
 framework's chunks, so no other policy is needed.
 
@@ -7658,15 +7658,13 @@ goldens and escape table are unchanged (`checks.sandbox-default` without `--upda
   CodeMirror, Vim, `marked` or dagre: a run, outputs, diagnostics, a graph, Vim's keymap and a
   Markdown hover pass with no violation in the three browsers.
 - **Two policies, no default policy.** `paidia` (`kernel/html.ts`), made when `trustedTypes`
-  exists, with a `createHTML` that answers only while `toNodes` or `setFrameDocument` is on the
-  stack (a flag set and cleared around the call; any other caller gets a `TypeError`); it is
-  module-private, and a page script cannot make the name again under `trusted-types` without
+  exists, whose handle is module-private (only `toNodes` and `setFrameDocument` call it), and a page script cannot make the name again under `trusted-types` without
   `'allow-duplicates'`. `paidia-loader` (`element/loader.ts`): the loader sets a script
   element's `src` for each module it checks, and that is a script-URL sink; its `createScriptURL`
   passes only a URL some loaded chunk table lists, on one policy shared by every copy of the loader
   (a global slot, as the checks have). No `eval` or `Function` sink exists in the page's code; the
   frame's own files run in the frame. A page that does not enforce Trusted Types makes the policies
-  and notices nothing; a refused policy name is an error that says to list it.
+  and notices nothing; a policy name the page does not list is the browser's own error.
 - **`paidia headers --trusted-types`**, alone or with `--cdn`, prints the two directives;
   `trustedTypesAdditions()` in `packages/headers` (extra names for a site's own scripts) and
   `mergeCsp` no longer starts these directives from `default-src`. The directory's header files,

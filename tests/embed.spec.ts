@@ -310,14 +310,14 @@ test("a page that enforces Trusted Types loads the files through the loader's po
   expect(await page.evaluate(() => (window as unknown as { __tt: string[] }).__tt)).toEqual([]);
   expect(violations, violations.join("\n")).toEqual([]);
 
-  // An inline frame inherits the policy, and its worker cannot start under it: the error says what to do.
+  // An inline frame inherits the policy, and its worker cannot start under it: the run fails with the browser's message.
   const inline = register("trusted-inline", {
     language: "echo",
     csp: "require-trusted-types-for 'script'; trusted-types paidia paidia-loader",
   });
   await page.goto(inline);
   await page.locator("#p .pg-run").click();
-  await expect(page.locator("#p .pg-output")).toContainText("serves its frame documents");
+  await expect(page.locator("#p .pg-output")).toContainText(/Trusted|Sink type|Worker|frame/i);
 });
 
 test("`data-upgrade` turns a plain code block into a playground", async ({ page }) => {

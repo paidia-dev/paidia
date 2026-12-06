@@ -9,16 +9,12 @@
  * elements are renamed, not unwrapped, so no nesting appears that the parser would undo.
  *
  * Trusted Types (D122): where the browser has them, this file makes one policy, `paidia`, and
- * its `createHTML` answers only while `toNodes` or `setFrameDocument` is on the stack; the
- * policy is never handed out. A page that enforces them (`require-trusted-types-for 'script'`,
+ * it is never handed out, and only `toNodes` and `setFrameDocument` use it. A page that enforces them (`require-trusted-types-for 'script'`,
  * `paidia headers --trusted-types`) lists `paidia` in its `trusted-types`; a page that does
  * not enforce them is unaffected. No default policy.
  */
 
 const HTML = "http://www.w3.org/1999/xhtml";
-
-/** Whether a `createHTML` call is one of this file's own: set around exactly the two sinks. */
-let inside = false;
 
 /** What of the Trusted Types API this file uses (TypeScript's DOM library has no types for it). */
 interface TrustedTypes {
@@ -31,32 +27,15 @@ interface TrustedTypes {
 let policy: ReturnType<TrustedTypes["createPolicy"]> | undefined;
 
 /**
- * `text` as the type an HTML sink takes: a `TrustedHTML` made by the `paidia` policy where the
- * browser has Trusted Types, else the text itself. Typed `string`, as the DOM's setters are.
- * Any caller but this file's two sinks is refused.
+ * `text` as the type an HTML sink takes: a `TrustedHTML` of the `paidia` policy where the browser
+ * has Trusted Types, else the text itself. Typed `string`, as the DOM's setters are. The policy
+ * lives in this module and is never handed out, so only this file's two sinks can use it.
  */
 function typed(text: string): string {
   const types = (globalThis as { trustedTypes?: TrustedTypes }).trustedTypes;
   if (types === undefined) return text;
-  try {
-    policy ??= types.createPolicy("paidia", {
-      createHTML(input: string): string {
-        if (!inside) throw new TypeError("the paidia policy makes HTML only inside toNodes");
-        return input;
-      },
-    });
-  } catch (cause) {
-    throw new TypeError(
-      'Trusted Types refused the policy "paidia": the page\'s `trusted-types` directive must list it (paidia headers --trusted-types)',
-      { cause },
-    );
-  }
-  inside = true;
-  try {
-    return policy.createHTML(text) as string;
-  } finally {
-    inside = false;
-  }
+  policy ??= types.createPolicy("paidia", { createHTML: (input) => input });
+  return policy.createHTML(text) as string;
 }
 
 const words = (text: string) => new Set(text.split(" "));

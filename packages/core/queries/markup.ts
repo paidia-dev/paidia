@@ -6,7 +6,7 @@
  * With `sandbox.markup: "text"` the switch's page chunk shows the Markdown as the text it is and
  * `marked` is never loaded (D122).
  */
-import { htmlOf, markupText, settings, toNodes } from "../../kernel/index.ts";
+import { htmlOf, markupText, toNodes } from "../../kernel/index.ts";
 import type { Markup } from "./shape.ts";
 
 const escapeHtml = (text: string) =>
@@ -30,10 +30,8 @@ export interface Rendered {
  * foreign package or answers about a foreign document, so its words are text (D115).
  */
 export async function render(parts: readonly Markup[], foreign = false): Promise<Rendered> {
-  if (typeof document !== "undefined" && settings().sandbox.markup === "text") {
-    const text = await markupText();
-    if (text) return text(parts);
-  }
+  const text = typeof document !== "undefined" && (await markupText());
+  if (text) return text(parts);
   if (typeof document === "undefined") {
     return {
       text: parts
