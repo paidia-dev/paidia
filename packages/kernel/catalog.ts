@@ -33,7 +33,6 @@ import { configure, defaultBase, frameSettings } from "./config.ts";
 import { type FrameSource, frameSource, type Release } from "./frames.ts";
 import { type Grammar, type GrammarSource, loadGrammar } from "./grammar.ts";
 import { checkHash, httpError, sha256 } from "./hash.ts";
-import { rendererAllowed } from "./switches.ts";
 
 export { configure, defaultBase, httpError };
 export type { Grammar };
@@ -104,6 +103,18 @@ export type CatalogView = Pick<
   Catalog,
   "language" | "renderer" | "rendererFrame" | "rendererFrameSource" | "messages"
 >;
+
+/**
+ * Whether the page lets a site package's own renderers run: answered by the renderers switch
+ * (`switches.ts`), which the registry hands in. A page that only draws static code has no
+ * registry, hands out no renderer, and does not download the switch (D119).
+ */
+let rendererGate: (id: string) => Promise<boolean> = async () => false;
+
+/** The registry's answer to "may this package's renderer run?" (`switches.ts`'s `rendererAllowed`). */
+export function useRendererGate(gate: (id: string) => Promise<boolean>): void {
+  rendererGate = gate;
+}
 
 export class Catalog {
   readonly #baseInput: string | URL;
@@ -234,7 +245,7 @@ export class Catalog {
     if (!entry) return undefined;
     // A package's own code runs in a document only if the site said so for it (D109 row 12), and
     // never for a foreign package (D115).
-    if (language.provenance === "foreign" || !(await rendererAllowed(language.manifest.id)))
+    if (language.provenance === "foreign" || !(await rendererGate(language.manifest.id)))
       return undefined;
     const url = new URL(entry.module, language.base).href;
     let module = this.#renderers.get(url);

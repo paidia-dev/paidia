@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Catalog, type CatalogEntry } from "./catalog.ts";
 import { configure } from "./config.ts";
+// The registry hands the catalog the renderers switch; a page that hands out renderers has one.
+import "./registry.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();

@@ -15,15 +15,24 @@
  * Internal to the kernel (D111): a page reaches an engine only through a `Connection`
  * (`connection.ts`).
  */
-import { Catalog, type CatalogEntry, catalog, defaultBase, releaseFrames } from "./catalog.ts";
+import {
+  Catalog,
+  type CatalogEntry,
+  catalog,
+  defaultBase,
+  releaseFrames,
+  useRendererGate,
+} from "./catalog.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import type { FrameOpener } from "../sandbox/switch.ts";
 import { type RemoteSettings, sandboxSettings } from "./config.ts";
 import { Engine } from "./engine.ts";
 import { frameSource } from "./frames.ts";
 import { openFrame, openInlineFrame } from "./sandbox.ts";
-import { networkHooks, rendererHooks } from "./switches.ts";
+import { networkHooks, rendererAllowed, rendererHooks } from "./switches.ts";
 import type { PageHost } from "../sandbox/switch.ts";
+
+useRendererGate(rendererAllowed);
 
 /** What a switch's page side may use of the kernel: the frames, nothing else (D119). */
 const host: PageHost = {
