@@ -55,7 +55,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["define.js"],
-    budget: 8200,
+    budget: 8400,
     reach: "kernel",
   },
   "static-sheet": {

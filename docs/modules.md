@@ -13,7 +13,7 @@ a module only when something declares it, and only when its phase comes. Why and
 
 | Module | Holds | Declared by | Loads | Needs | Size | Reach |
 |---|---|---|---|---|---|---|
-| `define` | the four elements as shells, `configure`, the style registry | the page's script | parse | – | 8.2 kB | kernel |
+| `define` | the four elements as shells, `configure`, the style registry | the page's script | parse | – | 8.4 kB | kernel |
 | `static-sheet` | the static view: the page's `<pre>` in the code's box, the toolbar's reserved row | the page's `<link>` | parse | – | 1.5 kB | data |
 | `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 11.1 kB | page |
 | `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 10.6 kB | page |
