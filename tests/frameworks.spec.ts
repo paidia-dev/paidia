@@ -16,15 +16,19 @@ test.skip(!process.env["E2E_FRAMEWORKS"], "no wrapper site (E2E_FRAMEWORKS)");
 /** Console messages that are errors, warnings or policy reports: hydration reports through them. */
 const problems = (page: Page) => {
   const found: string[] = [];
+  // WebKit reports "ResizeObserver loop completed with undelivered notifications" when a layout
+  // settles under load (a page's handler changed the page while an observer was delivering).
+  // The browser's own notice about timing, no script error and no hydration problem: Angular's
+  // error handler prints it to the console, the other frameworks leave it to `pageerror`.
+  const benign = /ResizeObserver loop/;
   page.on("console", (m) => {
     const text = m.text();
+    if (benign.test(text)) return;
     if (m.type() === "error" || m.type() === "warning" || /Content.Security.Policy/i.test(text))
       if (!/Ignoring .x-frame-options./i.test(text)) found.push(`${m.type()}: ${text}`);
   });
-  // WebKit reports "ResizeObserver loop completed with undelivered notifications" when a layout
-  // settles under load: a notice about timing, not a script error, and no hydration problem.
   page.on("pageerror", (e) => {
-    if (!/^ResizeObserver loop/.test(e.message)) found.push(`pageerror: ${e.message}`);
+    if (!benign.test(e.message)) found.push(`pageerror: ${e.message}`);
   });
   return found;
 };
