@@ -77,6 +77,7 @@ cdn/element/messages-HASH.js
 cdn/element/messages-HASH.js
 cdn/element/output-HASH.js
 cdn/element/outputs-HASH.js
+cdn/element/plain-HASH.js
 cdn/element/playground-HASH.js
 cdn/element/playground.css
 cdn/element/remote-HASH.js
@@ -124,6 +125,7 @@ core/editor/hover.js
 core/editor/index.js
 core/editor/link.js
 core/editor/phrases.js
+core/editor/plain.js
 core/editor/signature.js
 core/editor/tokens.js
 core/encoding.js

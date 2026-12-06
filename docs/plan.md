@@ -6761,7 +6761,7 @@ editor is built in two rungs.
   `editor`, `pg.update({ editor })`): `none` keeps the page's `<pre>` and downloads no editor
   (the model shows `.pg-static`, as before the editor loads), `basic` is CodeMirror alone (chunk
   `editor`, module `editor-basic`), `full` (the default) adds the language server's session and
-  what the editor draws of it (chunk `editor-lsp`). `plain` comes in W14. A value that is none
+  what the editor draws of it (chunk `editor-lsp`). `plain` came with D120. A value that is none
   of the three is `full`. It is live: raising it loads the chunk then (`#rungChanged`), lowering
   it keeps the text (`setServer(null)` empties the compartment, so the underlines, tokens and
   hints go with it; `none` destroys the editor and keeps `editor.text()`). Below `full` the model
@@ -7397,6 +7397,71 @@ or table of the default changes, and `checks.sandbox-default` passes without `--
   files (a unit test lists the allowed importers). Biome's wall (D111) exempts `packages/sandbox`,
   the kernel's own.
 
+
+### D120. The `plain` editor (W14, 2026-12-06)
+
+The ladder gains a rung between `none` and `basic` (D114): `editor="plain"` is a labelled
+`<textarea>` in the code's box, for a page that wants the browser's own field (touch, spelling
+off, screen readers, input methods, undo) and no colours while typing. It is one chunk,
+`editor-plain` (`core/editor/plain.ts`, 2.1 kB brotli), and brings no CodeMirror, no highlighter
+and no language server: the page's `<pre>`, coloured by the build, shows until the field is made,
+and a model at this rung keeps no session, as at `basic`.
+
+- **Behind `EditorAdapter`.** `createPlainEditor(options)` implements the adapter the model
+  already uses; the model picks it for the rung (a site's own editor given to `attach()` wins at
+  every rung and still gets the highlighter). What a textarea cannot show is left out and answers
+  nothing: the hidden parts of a cell (`prefixLines` is 0, `setPrefix()` does nothing), marks and
+  links, diagnostics, Vim's keys. The code the model holds, the document it runs and the
+  positions of its queries are unchanged, since the model composes them, not the editor.
+- **Keys.** Ctrl/⌘+Enter runs, and the press is the reader's action (D115: the model gets the
+  key's own event). Tab indents by the language's indent unit, or each selected line, and
+  Shift+Tab takes one unit away, through `document.execCommand("insertText")` so that the
+  browser's undo keeps the step (the only way to edit a textarea and keep it; where a browser
+  refuses it, `setRangeText` and a synthetic `input`). Escape, then Tab, leaves the field: the
+  rule of CodeMirror's tab focus mode, held until another key or the blur, and said in the
+  field's description (`keysIndent`, `keysRun`: no new message). Tab does not indent in a
+  read-only field.
+- **Typed input.** An `input` event is typed unless its `inputType` is `historyUndo` or
+  `historyRedo`, the split CodeMirror makes with its `input.type`, paste, drop and delete events:
+  provenance (D115) treats the reader's typing, pasting and corrections alike. The site's calls
+  (`insert`, `applyLocal`, `setText`) set the value directly, so a browser may drop its undo
+  steps; `applyRemote` maps the selection through the changes and tells only `onChange`.
+- **Read-only** is the field's own `readonly`, changed in place: the selection and the scroll stay,
+  and the field is `aria-readonly` as a screen reader knows it. `editor="none"` implies it (D118).
+- **Nothing shifts the code (D106).** The field reads the tokens `.pg-static` reads (font, size,
+  line height, `editor-padding-block`, `pad`, background, border, radius) and wraps as the
+  `<pre>` does (`pre-wrap`, no break inside a word), and grows with its lines: the height is the
+  content's, set through the CSSOM (no `style` attribute) when the text or the width changes. The
+  test compares the box of the `none` rung with that of `plain`, and the box grows by a line when
+  a line is typed. A coarse pointer gets 16 px at least, as CodeMirror does, against iOS's zoom
+  on focus. The field has the parts `editor-view`, `editor-scroller` and `editor-content`.
+- **A change of rung.** Between `plain` and `basic` or `full` the editor is made again with the
+  text it held (the browser's undo does not carry over); `none` and the others as before; a
+  lowered CodeMirror editor now also removes its description and live region from the shadow
+  root, which a rebuild left behind.
+- **Where it is accepted:** the `editor` attribute, `pg.update({ editor })`, `edit({ editor })`,
+  `configure({ defaults: { editor } })`, a fence's and `upgrade()`'s `editor`.
+- **No axe.** The repository has no axe; `axe-core` is MPL-2.0, outside D73's list of
+  dependencies for the permissive code (checked 2026-12-06). The field is proved by its
+  accessibility tree in three browsers: the role `textbox`, the playground's label as its name and
+  the keys as its description, and a click on a `<label>` of the element focuses it.
+- **Sizes** (brotli, 2026-12-06): `editor-plain` 2.1 kB (budget 2.2 kB). The tested configuration
+  `plain` (`editor="plain"`, code coloured by the build, a text-only language) is 68.6 kB against
+  `run`'s 66.5 kB: the 51 kB the decision gave was set before the base was measured, and `plain`
+  adds only its chunk to the base the `none` rung already needs. No CodeMirror and no highlighter
+  chunk is fetched (the configuration asserts it).
+- **The label (left open by an earlier integration).** A real click on the `<label>` of the
+  form control timed out in the gate's WebKit only, and the test had used the DOM's `click()`,
+  blaming missing fonts. The element was never at fault. The sandbox has fonts (DejaVu) but
+  `makeFontsConf` includes `/etc/fonts/conf.d`, which the sandbox lacks, so fontconfig has no
+  rule that maps `serif`, `sans-serif`, `monospace` or `system-ui` to a family. WebKitGTK then
+  gives text in a generic family the right width and **no ascent or descent**: the probe in the
+  gate gave `Code` a box of 41.6 by 0 px in `serif`, `sans-serif`, `system-ui`, `monospace` and
+  the default, and 41.0 by 19 px in `DejaVu Sans`. An inline label with no height is not
+  visible to Playwright and has nothing to hit. The gate's fonts file now includes the
+  fontconfig package's own `conf.d` (`modules/dev/e2e.nix`), as every desktop has it, and the test
+  clicks for real in all three browsers; it passes in the gate's WebKit (`checks.e2e` filtered to
+  it, before and after). A reader's click on a label does focus the code.
 
 ### D121. Precompiled grammars (W15, 2026-12-06)
 

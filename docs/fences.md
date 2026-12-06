@@ -41,7 +41,7 @@ a text over 1 MiB gets no regex; at most 2000 word marks are resolved.
 A fence may be written by a stranger, so the plugins pass on very little:
 
 - `id`, `depends-on`, `argv`, `title`, `label`, `tabs`, `editor`, cleaned (`id` is a plain name;
-  `depends-on` and `tabs` are lists of names; `editor` is `none`, `basic` or `full`; text loses
+  `depends-on` and `tabs` are lists of names; `editor` is `none`, `plain`, `basic` or `full`; text loses
   control characters). `depends-on`
   makes a cell build on earlier ones: ` ```python playground id=defs ` and
   ` ```python playground depends-on=defs ` run the second after the first's document (D92);

@@ -33,22 +33,6 @@
       ...
     }:
     let
-      playwrightEnv = {
-        CI = "1";
-        PLAYWRIGHT_BROWSERS_PATH = config.playwrightBrowsers;
-        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
-        PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
-        # Without a fontconfig, headless browsers in the sandbox render no
-        # text and may close mid-test.
-        FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
-        # WebKit (WebKitGTK) needs an EGL display even headless, and the
-        # sandbox has no GPU driver: Mesa's software renderer, surfaceless.
-        __EGL_VENDOR_LIBRARY_FILENAMES = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
-        LD_LIBRARY_PATH = "${pkgs.mesa}/lib";
-        EGL_PLATFORM = "surfaceless";
-        LIBGL_ALWAYS_SOFTWARE = "1";
-      };
-
       # The built packages the specs of the templates need.
       e2ePackages = pkgs.linkFarm "e2e-packages" (
         map
@@ -84,7 +68,7 @@
             exit 1
           }
         '';
-        env = playwrightEnv // {
+        env = config.playwrightEnv // {
           PLAYGROUND_PACKAGES = config.packages.e2e-packages;
           E2E_CONSUMER = config.packages.consumer-site;
           E2E_FRAMEWORKS = config.packages.frameworks-site;
@@ -105,7 +89,7 @@
           node tests/embed-prepare.ts $TMPDIR/embed
           E2E_EMBED=$TMPDIR/embed npx playwright test -c playwright.embed.config.ts --reporter=line
         '';
-        env = playwrightEnv;
+        env = config.playwrightEnv;
       };
 
       devshells.default.commands = [

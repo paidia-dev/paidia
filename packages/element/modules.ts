@@ -163,6 +163,16 @@ export const MODULES = {
     budget: 18300,
     reach: "page",
   },
+  "editor-plain": {
+    holds:
+      "the browser's own text field as the editor (D120): the run key, Tab, read-only in place, the size of the static code",
+    by: ['`editor="plain"` on `<paidia-playground>`'],
+    loads: "edit",
+    needs: ["playground"],
+    files: ["plain"],
+    budget: 2200,
+    reach: "page",
+  },
   "editor-basic": {
     holds:
       "CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours; read-only in place",
@@ -460,6 +470,12 @@ export const CONFIGURATIONS = {
     page: '`editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung',
     budget: 236400,
     asserts: "no editor chunk before Edit; Edit loads it once; the code's box does not move (D106)",
+  },
+  plain: {
+    page: '`editor="plain"`, code coloured by the build',
+    budget: 70000,
+    asserts:
+      "the field's chunk, no CodeMirror chunk and no highlighter chunk; the code's box does not move (D120)",
   },
   basic: {
     page: '`editor="basic"`, a language with a server',

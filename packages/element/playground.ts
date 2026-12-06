@@ -61,7 +61,7 @@ function tabsOf(value: string | null): "all" | "none" | string[] {
 /** The `editor` attribute: the rungs of D114; anything else is the default, `full`. */
 function rungOf(value: string | null): EditorRung {
   if (value === null) return settings().defaults.editor ?? "full";
-  return value === "none" || value === "basic" ? value : "full";
+  return value === "none" || value === "plain" || value === "basic" ? value : "full";
 }
 
 function liveOf(value: string | null): Live {

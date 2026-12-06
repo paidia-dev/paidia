@@ -1,6 +1,7 @@
 /**
- * The editor ladder and read-only code (docs/plan.md D114): `editor="none"` keeps the page's
- * `<pre>` and downloads no editor, `basic` is CodeMirror alone, `full` adds the language
+ * The editor ladder and read-only code (docs/plan.md D114, D120): `editor="none"` keeps the
+ * page's `<pre>` and downloads no editor, `plain` is the browser's own text field, `basic` is
+ * CodeMirror alone, `full` adds the language
  * server's session and what it draws; the attribute is live (a higher rung loads its chunk
  * then, a lower one keeps the text), and `readonly` changes the editor in place.
  */
@@ -169,4 +170,80 @@ test("readonly changes the editor in place and refuses edits, format and rename"
   await page.locator("#p").evaluate((el) => el.setAttribute("readonly", ""));
   await page.keyboard.type("more");
   await expect(content).not.toContainText("more");
+});
+
+test("editor=plain: the browser's own field, named, run by its key, Tab and Escape, read-only, a label, the same box", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const scripts = await open(page, 'editor="none"');
+  const box = () => page.locator("#p .pg-editor").boundingBox();
+  const field = page.locator("#p textarea");
+  await page.evaluate(() => {
+    const label = document.createElement("label");
+    label.id = "l";
+    label.htmlFor = "p";
+    label.textContent = "Code";
+    document.querySelector("main")?.prepend(label);
+  });
+  const before = await box();
+
+  await test.step("raising the rung loads the field's chunk and no CodeMirror, and the box does not move", async () => {
+    await page.locator("#p").evaluate((el) => el.setAttribute("editor", "plain"));
+    await expect(field).toBeVisible();
+    await expect(page.locator("#p .pg-static")).toHaveCount(0);
+    await expect(page.locator("#p .cm-editor")).toHaveCount(0);
+    expect(fetched(scripts, "plain")).toBe(true);
+    expect(fetched(scripts, "editor")).toBe(false);
+    expect(await box()).toEqual(before);
+    await expect(field).toHaveValue(BODY);
+    // The accessibility tree names the field, and its description says how to leave it.
+    await expect(field).toHaveAccessibleName(/code/i);
+    await expect(field).toHaveAccessibleDescription(/Escape/);
+  });
+
+  await test.step("a click on the label focuses the field; typing is the reader's, and the field grows", async () => {
+    await page.locator("#l").click();
+    await expect(field).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type(" typed\nmore");
+    expect(await text(page)).toBe(`${BODY} typed\nmore`);
+    expect((await box())?.height).toBeGreaterThan(before?.height ?? Infinity);
+  });
+
+  await test.step("the run key runs", async () => {
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(page.locator("#p .pg-output")).toContainText('echo "one"');
+  });
+
+  await test.step("Tab indents; Escape, then Tab, leaves the field", async () => {
+    await page.keyboard.press("Tab");
+    await expect(field).toBeFocused();
+    expect(await text(page)).toBe(`${BODY} typed\nmore  `);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Tab");
+    await expect(field).not.toBeFocused();
+    expect(await text(page)).toBe(`${BODY} typed\nmore  `);
+  });
+
+  await test.step("read-only refuses input, in place", async () => {
+    await page.locator("#p").evaluate((el) => el.setAttribute("readonly", ""));
+    await expect(field).toHaveJSProperty("readOnly", true);
+    await field.click();
+    await page.keyboard.type("nope");
+    expect(await text(page)).toBe(`${BODY} typed\nmore  `);
+    await page.locator("#p").evaluate((el) => el.removeAttribute("readonly"));
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("!");
+    expect(await text(page)).toBe(`${BODY} typed\nmore  !`);
+  });
+
+  await test.step("a change of rung keeps the text, and no field is left behind", async () => {
+    await page.locator("#p").evaluate((el) => el.setAttribute("editor", "basic"));
+    await expect(page.locator("#p .cm-content")).toContainText("typed");
+    await expect(field).toHaveCount(0);
+    expect(await text(page)).toBe(`${BODY} typed\nmore  !`);
+    await page.locator("#p").evaluate((el) => el.setAttribute("editor", "plain"));
+    await expect(field).toHaveValue(`${BODY} typed\nmore  !`);
+    await expect(page.locator("#p .cm-editor")).toHaveCount(0);
+  });
 });

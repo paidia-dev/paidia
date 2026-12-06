@@ -36,11 +36,11 @@ describe("configure({ defaults }) (D118)", () => {
     configure({ defaults: { editor: "basic", autorun: true } });
     expect(settings().defaults).toEqual({ editor: "basic", autorun: true });
     expect(Object.isFrozen(settings().defaults)).toBe(true);
-    expect(() => configure({ defaults: { editor: "plain" } as never })).toThrow(/editor "plain"/);
+    expect(() => configure({ defaults: { editor: "rich" } as never })).toThrow(/editor "rich"/);
     expect(() => configure({ defaults: { sandbox: "x" } as never })).toThrow(/unknown key/);
     expect(settings().defaults).toEqual({ editor: "basic", autorun: true });
-    configure({ defaults: { editor: "none" } });
-    expect(settings().defaults).toEqual({ editor: "none", autorun: true });
+    configure({ defaults: { editor: "plain" } });
+    expect(settings().defaults).toEqual({ editor: "plain", autorun: true });
   });
 });
 

@@ -127,6 +127,7 @@ describe("fenceAttributes", () => {
       tabs: "x y",
     });
     expect(fenceAttributes(parseFence("editor=none"))).toEqual({ editor: "none" });
+    expect(fenceAttributes(parseFence("editor=plain"))).toEqual({ editor: "plain" });
     expect(fenceAttributes(parseFence("editor=vim"))).toEqual({});
   });
 

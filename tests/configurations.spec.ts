@@ -362,7 +362,7 @@ test(`readonly-none: ${CONFIGURATIONS["readonly-none"].page}`, async ({ browser,
   budget("readonly-none", scripts);
 });
 
-for (const name of ["run", "parts", "basic", "full"] as const)
+for (const name of ["run", "parts", "plain", "basic", "full"] as const)
   test(`${name}: ${CONFIGURATIONS[name].page}`, async ({ browser, browserName }) => {
     const found: Record<string, Record<string, string[]>> = {};
     const scripts: number[] = [];
@@ -384,14 +384,22 @@ for (const name of ["run", "parts", "basic", "full"] as const)
       const highlighter = scriptOf("highlighter");
       const highlighted = fetched.filter((p) => highlighter.has(p));
       const noEditor = name === "run" || name === "parts";
+      const textOnly = language === "echo" || language === "roles";
+      // `plain` is the browser's own field (D120): no CodeMirror, and no highlighter while the
+      // output is text; the page's colours stay on its code. Its chunk is the one file more than
+      // `run` fetches.
+      const plain = name === "plain";
       if (noEditor) expect((phases["parse"] ?? []).filter((p) => highlighter.has(p))).toEqual([]);
-      else expect(highlighted).not.toEqual([]);
-      if (noEditor) expect(fetched.filter((p) => /\/element\/editor-/.test(p))).toEqual([]);
+      else if (plain) {
+        if (textOnly) expect(highlighted).toEqual([]);
+      } else expect(highlighted).not.toEqual([]);
+      if (noEditor || plain)
+        expect(fetched.filter((p) => /\/element\/editor-/.test(p))).toEqual([]);
+      expect(fetched.some((p) => /\/element\/plain-/.test(p))).toBe(plain);
       // Text and ANSI are the base pane's: a language that prints only those loads no rich pane, so
       // no Solid, in a run (D118). A built language whose run prints a code item loads it, until
       // the rich views are plain DOM; its pages still hold the golden list, but not the budget.
-      const textOnly = language === "echo" || language === "roles";
-      if (noEditor && textOnly)
+      if ((noEditor || plain) && textOnly)
         expect(fetched.filter((p) => /\/element\/(PlaygroundOutput|rich-pane)-/.test(p))).toEqual(
           [],
         );
@@ -399,11 +407,11 @@ for (const name of ["run", "parts", "basic", "full"] as const)
         expect(fetched.filter((p) => /\/element\/(editor-lsp|lsp|marked\.esm)-/.test(p))).toEqual(
           [],
         );
-      // `run` and `basic` never start the `lsp` role: no file only its worker lists (D113, D114).
+      // `run`, `plain` and `basic` never start the `lsp` role: no file only its worker lists (D113, D114).
       if (name !== "full")
         for (const file of lspOnlyFiles(language)) expect(requested).not.toContain(file);
       found[language] = phases;
-      if (textOnly || !noEditor) scripts.push(script);
+      if (textOnly || !(noEditor || plain)) scripts.push(script);
     }
     golden(name, browserName, found);
     budget(name, scripts);

@@ -119,7 +119,7 @@ export const API: ElementApi[] = [
       m(
         "editor",
         "string",
-        "How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114).",
+        "How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114).",
       ),
       m("keymap", "string", "`vim` for Vim's key bindings; otherwise the default."),
       m(
@@ -738,7 +738,7 @@ README's "Frameworks" section has the rest.
 script that loads \`define.js\`) wraps plain \`<pre><code class="language-x">\` blocks, the default
 selector, in a \`<paidia-playground>\`. A block gives the element its text, its \`language-x\` class
 and these \`data-pg-*\` attributes only: \`id\`, \`depends-on\`, \`markers\` (lines and plain text; a
-\`/regex/\` is dropped), \`argv\`, \`title\`, \`label\`, \`tabs\`, \`editor\` (\`none\`, \`basic\`, \`full\`), \`readonly\` (a flag). It never gives \`src\`, \`integrity\`,
+\`/regex/\` is dropped), \`argv\`, \`title\`, \`label\`, \`tabs\`, \`editor\` (\`none\`, \`plain\`, \`basic\`, \`full\`), \`readonly\` (a flag). It never gives \`src\`, \`integrity\`,
 \`remote\`, \`base\`, \`scope\`, \`storage\`, \`storage-key\`, \`share\` or \`load\`, and only a language the
 base's index lists is upgraded. This wrap is the only change an element makes to the page's nodes.
 

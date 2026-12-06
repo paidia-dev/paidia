@@ -234,6 +234,8 @@ export class Model extends EventTarget {
   #editor: EditorAdapter | undefined;
   /** The site's own editor (`attach(host, { editor })`), else the built-in CodeMirror one. */
   #adapter: EditorFactory | undefined;
+  /** The editor made is the `plain` rung's field (D120), not CodeMirror: a change of rung between them makes it again. */
+  #editorPlain = false;
   #editorMaking: Promise<void> | undefined;
   /** The highlighter of the package being used, once its chunk, grammar and patterns are there (D112, D121). */
   #highlighter: Highlighter | undefined;
@@ -1871,6 +1873,10 @@ export class Model extends EventTarget {
       this.#stopWaiting?.();
       this.#stopWaiting = undefined;
       this.#dropEditor();
+    } else if (this.#editor && !this.#adapter && this.#editorPlain !== (rung === "plain")) {
+      // Between the browser's field and CodeMirror: the text goes over, the editor is made again.
+      this.#dropEditor();
+      if (this.#host) void this.#needEditor().catch(() => {});
     } else if (!this.#editor && this.#host) void this.#needEditor().catch(() => {});
     for (const client of this.#clients) client.rung?.(rung, this.#conn);
     const conn = this.#conn;
@@ -1942,10 +1948,18 @@ export class Model extends EventTarget {
 
   async #makeEditor(host: HTMLElement): Promise<void> {
     const gone = () => this.#disposed || this.#host !== host || this.#rung() === "none";
+    // The `plain` rung's field has no colours: its chunk alone, no highlighter (D120). A site's own
+    // editor gets the highlighter at every rung.
+    const plain = this.#rung() === "plain" && !this.#adapter;
     // The highlighter's chunk comes with the editor's; the grammar is fetched once the package is known.
     const [createEditor] = await Promise.all([
-      this.#adapter ?? import("../editor.ts").then((m) => m.createEditor),
-      import("../highlight.ts"),
+      this.#adapter ??
+        (plain
+          ? import("../editor/plain.ts").then(
+              (m) => m.createPlainEditor as unknown as EditorFactory,
+            )
+          : import("../editor.ts").then((m) => m.createEditor)),
+      plain ? undefined : import("../highlight.ts"),
       this.#ready,
       this.#loaded,
       this.#installed(),
@@ -1957,10 +1971,12 @@ export class Model extends EventTarget {
       this.#editorMaking = undefined;
       return;
     }
-    const highlighter = await this.#loadHighlight((this.#conn as Connection).package).catch((e) => {
-      this.#editorMaking = undefined;
-      throw asError(e);
-    });
+    const highlighter = plain
+      ? (undefined as never)
+      : await this.#loadHighlight((this.#conn as Connection).package).catch((e) => {
+          this.#editorMaking = undefined;
+          throw asError(e);
+        });
     if (gone()) {
       this.#editorMaking = undefined;
       return;
@@ -2012,6 +2028,7 @@ export class Model extends EventTarget {
       return;
     }
     this.#editor = editor;
+    this.#editorPlain = plain;
     if (options.keymap) void editor.setKeymap(options.keymap);
     if (this.#focusQueued) {
       editor.focus(this.#focusQueued.at);

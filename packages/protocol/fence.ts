@@ -409,7 +409,7 @@ const NAME = /^[A-Za-z][\w-]{0,63}$/;
 /**
  * The value an allowlisted attribute may take from Markdown, or undefined
  * when it is refused: `id` and `depends-on` are names (`depends-on` a list
- * of them), `tabs` a list of names, `editor` one of `none`, `basic` and `full`,
+ * of them), `tabs` a list of names, `editor` one of `none`, `plain`, `basic` and `full`,
  * the rest text without control characters. Never `src`, `integrity`, `remote`, `base`, `scope`,
  * `storage`, `storage-key`, `share`, `load`, or anything not in the list.
  */
@@ -427,7 +427,9 @@ export function cleanFenceAttribute(name: string, raw: string): string | undefin
       return ids.every((id) => /^[\w-]{1,64}$/.test(id)) ? ids.join(" ") : undefined;
     }
     case "editor":
-      return value === "none" || value === "basic" || value === "full" ? value : undefined;
+      return value === "none" || value === "plain" || value === "basic" || value === "full"
+        ? value
+        : undefined;
     case "argv":
     case "title":
     case "label":

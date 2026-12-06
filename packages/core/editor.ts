@@ -1057,6 +1057,8 @@ export function createEditor(options: EditorOptions): Editor {
       stopParts();
       view.destroy();
       parent.remove();
+      description.remove();
+      said.remove();
     },
   };
 }
