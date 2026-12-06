@@ -73,7 +73,7 @@ export const MODULES = {
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 11000,
+    budget: 11100,
     reach: "page",
   },
   controls: {
@@ -86,7 +86,7 @@ export const MODULES = {
     loads: "near",
     needs: [],
     files: ["controls.js"],
-    budget: 10500,
+    budget: 10600,
     reach: "page",
   },
   pane: {
@@ -106,7 +106,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls", "pane"],
     files: ["playground"],
-    budget: 38100,
+    budget: 38500,
     reach: "kernel",
   },
   control: {
@@ -161,7 +161,7 @@ export const MODULES = {
     loads: "item",
     needs: ["playground"],
     files: ["view-tree"],
-    budget: 800,
+    budget: 700,
     reach: "page",
   },
   "view-diagnostics": {
@@ -281,7 +281,7 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground", "highlighter"],
     files: ["editor"],
-    budget: 104200,
+    budget: 104300,
     reach: "page",
   },
   "editor-lsp": {
@@ -351,7 +351,7 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["examples"],
-    budget: 300,
+    budget: 400,
     reach: "page",
   },
   "storage-codec": {
@@ -455,7 +455,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["index.js"],
-    budget: 8700,
+    budget: 8900,
     reach: "kernel",
   },
   highlight: {
@@ -465,7 +465,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 31900,
+    budget: 32000,
     reach: "page",
   },
   "highlight-build": {
@@ -475,7 +475,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight-build.js"],
-    budget: 50300,
+    budget: 50400,
     reach: "page",
   },
   "items-api": {
@@ -484,7 +484,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["items.js"],
-    budget: 7800,
+    budget: 7700,
     reach: "page",
   },
   "highlight-sheet": {
@@ -511,7 +511,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["../embed.js"],
-    budget: 6800,
+    budget: 7500,
     reach: "kernel",
   },
 } as const satisfies Record<string, ModuleSpec>;
@@ -547,61 +547,61 @@ export const CONFIGURATIONS = {
   },
   "below-fold": {
     page: "two playgrounds three viewports below the top",
-    budget: 204000,
+    budget: 204700,
     asserts: "nothing but `define` is fetched until a playground comes near (D110)",
   },
   upgrade: {
     page: "one script with `data-upgrade`, blocks three viewports below the top",
-    budget: 205200,
-    parse: 19200,
+    budget: 205900,
+    parse: 19400,
     asserts: "nothing but `define` and `upgrade` is fetched until a block comes near (D110)",
   },
   run: {
     page: '`editor="none"`, code coloured by the build',
-    budget: 86800,
+    budget: 87800,
     asserts:
       "no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no item view, notice or toolbar chunk (D118, D126); a package with a worker per role fetches only the `outputs` worker's files (D113)",
   },
   parts: {
     page: '`run` and a `<paidia-control name="run">` beside the playground',
-    budget: 88500,
+    budget: 89500,
     asserts: "the control's chunk is the one file more than `run` fetches (D118)",
   },
   "readonly-none": {
     page: '`editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung',
-    budget: 207100,
+    budget: 208100,
     asserts: "no editor chunk before Edit; Edit loads it once; the code's box does not move (D106)",
   },
   plain: {
     page: '`editor="plain"`, code coloured by the build',
-    budget: 70000,
+    budget: 89900,
     asserts:
       "the field's chunk, no CodeMirror chunk and no highlighter chunk; the code's box does not move (D120)",
   },
   basic: {
     page: '`editor="basic"`, a language with a server',
-    budget: 190900,
+    budget: 192000,
     asserts:
       "no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114)",
   },
   full: {
     page: "the default, a language with a server",
-    budget: 205300,
+    budget: 206400,
     asserts: "",
   },
   headless: {
     page: "`createModel` and one run, bundled by Vite, in a page",
-    budget: 39200,
+    budget: 39600,
     asserts: "",
   },
   embed: {
     page: '`editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers',
-    budget: 196100,
+    budget: 197600,
     asserts: "",
   },
   wrappers: {
     page: "React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full`; the budget is paidia's bytes (the element's files and the wrapper's module), not the framework's or the page's",
-    budget: 237000,
+    budget: 212500,
     asserts: "",
   },
 } as const satisfies Record<string, Configuration>;

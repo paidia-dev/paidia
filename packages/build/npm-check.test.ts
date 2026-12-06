@@ -32,6 +32,7 @@ describe("forbiddenImports", () => {
     expect(forbiddenImports("core/a.js", 'export * from "@solidjs/web/x";')).toEqual([
       "@solidjs/web/x",
     ]);
+    expect(forbiddenImports("astro/index.js", 'await import("@solidjs/web");')).toEqual([]);
     expect(forbiddenImports("adapters/solid/a.js", 'import "axe-core";')).toEqual(["axe-core"]);
     expect(forbiddenImports("core/a.js", 'import x from "../core/index.js";')).toEqual([]);
   });

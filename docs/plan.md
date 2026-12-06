@@ -7868,7 +7868,7 @@ the npm package's optional peers (`>=2`, for `paidia/solid` only), no longer req
 Astro integration keeps `solidHydrationHash`. Two checks keep it so: the element and embed
 builds fail a chunk that holds Solid or `axe-core` (`packages/element/no-framework.ts`, tested
 with a planted module), and `npm-check.ts` fails an import of either in a compiled file of the
-package, except Solid under `adapters/solid/`. The default sheet stays `packages/view/
+package, except Solid under `adapters/solid/` and in the Astro integration's hydration hash. The default sheet stays `packages/view/
 playground.css`; the former export `paidia/solid/playground.css` is gone, because the element
 adopts its sheet and a site that wants a look takes a preset.
 
