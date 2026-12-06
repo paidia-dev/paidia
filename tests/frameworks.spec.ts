@@ -21,7 +21,11 @@ const problems = (page: Page) => {
     if (m.type() === "error" || m.type() === "warning" || /Content.Security.Policy/i.test(text))
       if (!/Ignoring .x-frame-options./i.test(text)) found.push(`${m.type()}: ${text}`);
   });
-  page.on("pageerror", (e) => found.push(`pageerror: ${e.message}`));
+  // WebKit reports "ResizeObserver loop completed with undelivered notifications" when a layout
+  // settles under load: a notice about timing, not a script error, and no hydration problem.
+  page.on("pageerror", (e) => {
+    if (!/^ResizeObserver loop/.test(e.message)) found.push(`pageerror: ${e.message}`);
+  });
   return found;
 };
 
