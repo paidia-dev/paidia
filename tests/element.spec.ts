@@ -251,8 +251,7 @@ test("a page that produces HTML: its markup stays, a move keeps the editor, its 
 
   await test.step("typing and running leave the page's markup alone, and a label focuses the editor", async () => {
     const before = await light();
-    // A click on the label itself: in the gate WebKit the label had no box to aim at.
-    await page.locator("#l").evaluate((l) => (l as HTMLElement).click());
+    await page.locator("#l").click();
     await expect(content).toBeFocused({ timeout: 10_000 });
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type(" x");
