@@ -376,10 +376,12 @@ for (const name of ["run", "basic", "full"] as const)
       );
       // The ladder (D114): `run` has no editor; `basic` no session, completion, lint or `marked`.
       const fetched = Object.values(phases).flat();
-      // The highlighter loads with an editor (`basic`, `full`), never on `run`, whose code the build coloured (D112).
+      // The highlighter loads with an editor (`basic`, `full`). `run` keeps the colours the build
+      // gave the code: it loads none until a code item of an output needs it (D112).
       const highlighter = scriptOf("highlighter");
       const highlighted = fetched.filter((p) => highlighter.has(p));
-      if (name === "run") expect(highlighted).toEqual([]);
+      if (name === "run")
+        expect((phases["parse"] ?? []).filter((p) => highlighter.has(p))).toEqual([]);
       else expect(highlighted).not.toEqual([]);
       if (name === "run") expect(fetched.filter((p) => /\/element\/editor-/.test(p))).toEqual([]);
       if (name === "basic")

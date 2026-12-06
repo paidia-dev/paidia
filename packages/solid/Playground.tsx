@@ -16,6 +16,7 @@
  * owner; `live`, `keymap`, `chrome`, `tabs`, `toolbar` and `class` follow
  * their props.
  */
+import type { Token } from "../core/highlight.ts";
 import {
   createEffect,
   createMemo,
@@ -61,6 +62,8 @@ import {
 export type { ExampleEntry, ToolbarItem };
 
 export interface PlaygroundProps {
+  /** The colouring the page's `<pre>` came with, for the code it held: a view with no editor keeps it (D112). */
+  coloured?: { code: string; tokens: readonly Token[] };
   /** A model to show (made by `createPlayground`, or the element's). Without it, one is made from the options. */
   playground?: PlaygroundModel;
   language?: string;
@@ -299,7 +302,10 @@ export function Playground(props: PlaygroundProps) {
   );
   const examples = () => props.examples ?? packageExamples();
 
-  const staticCode = createMemo(() => staticHtml(pg.code, pg.tokens()));
+  const staticCode = createMemo(() => {
+    const kept = props.coloured;
+    return staticHtml(pg.code, kept && kept.code === pg.code ? kept.tokens : pg.tokens());
+  });
 
   /** What the toolbar's items share of this view. */
   const ctx: ToolbarContext = {

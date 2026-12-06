@@ -3,6 +3,7 @@
  * the templates from the element's children, and the empty answers.
  */
 import { dedent } from "../core/dedent.ts";
+import type { Token } from "../core/highlight.ts";
 import type { OutputSnapshot } from "../protocol/index.ts";
 
 /** An example a page offers in the toolbar's menu. */
@@ -66,6 +67,26 @@ export function codeOf(host: Element): string {
   // A `<pre>` is exact text; the one newline a generator ends it with is not a line.
   if (pre) return (pre.querySelector(":scope > code") ?? pre).textContent?.replace(/\n$/, "") ?? "";
   return templateText(host, "code") ?? dedent(plainText(host));
+}
+
+/**
+ * The colouring the page's own `<pre>` carries (the build's, D80): the spans' offsets in the code
+ * and their classes, so a view with no editor keeps it without loading the highlighter (D112).
+ */
+export function colouredOf(host: Element): { code: string; tokens: Token[] } | undefined {
+  const pre = preOf(host);
+  const code = pre?.querySelector(":scope > code") ?? pre;
+  if (!code) return undefined;
+  const tokens: Token[] = [];
+  let at = 0;
+  for (const node of code.childNodes) {
+    const text = node.textContent ?? "";
+    if (node instanceof Element && node.localName === "span" && node.className !== "")
+      tokens.push({ from: at, to: at + text.length, classes: node.className });
+    at += text.length;
+  }
+  const whole = code.textContent ?? "";
+  return tokens.length > 0 ? { code: whole.replace(/\n$/, ""), tokens } : undefined;
 }
 
 /** The language a `language-x` class of the `<code>` (or `<pre>`) names. */

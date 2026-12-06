@@ -24,6 +24,7 @@ import { announce, modelOf } from "./bind.ts";
 import { adoptElementStyles, fire, messagesOf, setStates, words } from "./common.ts";
 import {
   codeOf,
+  colouredOf,
   exampleTemplates,
   idleSnapshot,
   initialState,
@@ -299,10 +300,12 @@ class PaidiaPlaygroundImpl implements Implementation {
     const [chrome] = this.#chrome;
     const [toolbar] = this.#toolbar;
     const list = () => this.#exampleList[0]() ?? exampleTemplates(this.#host);
+    const coloured = colouredOf(this.#host);
     this.#unmount = render(
       () => (
         <Playground
           playground={model}
+          {...(coloured ? { coloured } : {})}
           chrome={chrome()}
           tabs={tabs()}
           messages={this.#messages[0]()}
