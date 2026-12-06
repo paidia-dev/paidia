@@ -2238,6 +2238,8 @@ export class Model extends EventTarget {
       },
       engine: (client) => {
         this.#clients.add(client);
+        // A feature loaded after the editor was made (`lsp` loads when the engine connects) follows it from now.
+        if (this.#editor) client.editor?.(this.#editor, this.#conn);
         return () => void this.#clients.delete(client);
       },
     };

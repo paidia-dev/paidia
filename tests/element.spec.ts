@@ -41,6 +41,12 @@ test("two playgrounds share one engine, and break no policy", { tag: "@cross-bro
   // The second shares the engine: no download, and its editor gets diagnostics.
   await expect(second.locator(".pg-run")).toHaveText("Run");
   await expect(second.locator(".cm-lintRange-error")).toHaveCount(1);
+  // The element says what its editor shows: the `lsp` feature loads after the editor is made.
+  await expect
+    .poll(() =>
+      second.evaluate((el) => (el as unknown as { diagnostics: unknown[] }).diagnostics.length),
+    )
+    .toBe(1);
   await second.locator(".pg-run").click();
   await expect(second.locator(".pg-output")).toContainText('echo "two"\n!wrong');
   expect(await page.locator("iframe").count()).toBe(1);

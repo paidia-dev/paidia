@@ -41,7 +41,7 @@ export interface EngineClient {
   connect?(conn: Connection): Promise<void>;
   /** The connection is gone: a new activation makes a new one. */
   dropped?(): void;
-  /** The editor was made or dropped. */
+  /** The editor was made or dropped; also at once when the client registers while an editor exists. */
   editor?(editor: EditorAdapter | undefined, conn: Connection | undefined): void;
   /**
    * Connection options of the playground's own, which replace the ones its options give (the
