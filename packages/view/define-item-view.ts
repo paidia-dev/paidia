@@ -28,8 +28,7 @@
  * - `ctx` has the language id, the translator, the links to the document and the item's actions;
  *   not the catalogue, a renderer, a port or a setting, and no way to lower a sandbox switch.
  */
-import { defineItemKind, siteItemView } from "../kernel/index.ts";
-import { siteGate } from "./site-gate.ts";
+import { defineItemKind } from "../kernel/index.ts";
 import type { Item, Schema } from "../protocol/index.ts";
 import type { ItemView, SiteItemCtx } from "./items/types.ts";
 
@@ -57,7 +56,6 @@ export function defineItemView<T>(spec: ItemViewSpec<T>): void {
     throw new TypeError("defineItemView: expected { kind, schema, view }");
   const { kind, schema, view } = spec;
   defineItemKind(kind, schema as Schema<unknown>, view);
-  siteGate.check = siteItemView;
 }
 
 export type { ItemView, SiteItemCtx };

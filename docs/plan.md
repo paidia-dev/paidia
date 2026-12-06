@@ -7953,8 +7953,10 @@ lower a switch, reach a port or a frame, or be named by content (`docs/elements.
 - **`defineItemView({ kind, schema, view })`** (`paidia/element`, not `define.js`, which a page loads for every playground; the schema builders
   are `schema` of `paidia/items`). The registry and the gate are the kernel's (`kernel/item-kinds.ts`:
   `defineItemKind`, `siteItemView`; a module of its own, so `configure` does not carry it); the
-  call is in `packages/view/define-item-view.ts`, which hands the gate to the pane
-  (`view/site-gate.ts`) when a site registers a view, so a page that registers none loads neither.
+  call is in `packages/view/define-item-view.ts`; registering a kind hands the gate to the pane
+  (`siteItemGate`, held in `kernel/config.ts`) when a site registers a view, so a page that registers none
+  loads neither. The gate cannot live in a module of its own: the build copies a chunk under 1.1 kB into
+  each importer, and the pane and the registry must share one.
   Refused with a `TypeError`: `text/html`, `application/vnd.playground.*`, a name that is not
   `application/vnd.<package>.<name>+json`, no `schema`, a second view of a kind. `siteItemView`
   gives a `structuredClone`, deep-frozen, only when the kind has a view, the playground's code and
@@ -8017,3 +8019,24 @@ lower a switch, reach a port or a frame, or be named by content (`docs/elements.
   output's items are cleared when a run starts, so no echo-package test can observe an update in
   place: the e2e shows the host, the context and the clean unmount; the in-place path is in the
   wrappers' code only.
+- **Sizes** (brotli, 2026-12-06; main `c0a025d2` and this change, the same tool,
+  `configurations`): the item-kind registry and the pane's gate are loaded only when a site
+  registers a view, so the pane (15.4 kB), `playground` (38.3 kB) and `highlight` (31.7 kB) are as
+  on main. `define` 8.4 to 8.6 kB (budget 8800: `configure`'s checks of `features` and
+  `editorExtensions`, and the `editorExtensions` property in the shells); `controls` 10.6 to
+  10.7 kB (11000); `index` 8.9 to 9.7 kB (9800: `defineItemView` and the registry live in
+  `paidia/element`); `items-api` 7.5 to 7.6 kB (the schema builders, a subset); new row `site-view`
+  0.4 kB, loaded with the first site view. Configurations, main to this change: upgrade before
+  any playground is near 19053 to 19414 B (ceiling 19900); below-fold 200711 to 201664;
+  upgrade 201946 to 202895; readonly-none 204138 to 205148; run 86083 to 87145; parts 87796 to
+  88859; plain 88212 to 89270; basic 188320 to 189290; full 202425 to 203434; headless 38763 to
+  39247; embed 193807 to 194860. Each is about 1 kB more (the shells and `configure`), within its
+  budget, which is unchanged. Wrappers' paidia bytes (budget 212500): react 202498 to 207796,
+  preact 203477 to 208957, vue 203378 to 207856, svelte 203217 to 207669, solid 202806 to
+  207322, angular 208344 to 211698: the consumer pages now draw an item view, so each carries its
+  `itemView`, the portal and `paidia/items`. A page that imports only `Playground` is held to
+  the old ceilings (components alone: react 1903, preact 1786, vue 2052, svelte 1823, solid 1788
+  B; main's module as a whole was 1943, 1991, 2232, 2513, 1954); with the views the modules are
+  2400, 2416, 2632, 2878 and 2400 B (ceilings 2600, 2600, 2800, 3000, 2600). The wrappers'
+  golden lists changed because the pages changed (`tests/golden/configurations/wrappers.json`,
+  rewritten with `UPDATE_GOLDEN=1` in Chromium).

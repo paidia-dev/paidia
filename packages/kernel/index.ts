@@ -43,8 +43,9 @@ export {
   type QueryNotification,
 } from "./connection.ts";
 export type { Autorun, AutorunEntry, AutorunFacts } from "../sandbox/switch.ts";
+export { siteItemGate } from "./config.ts";
 export { diagnoseSandbox } from "./diagnose.ts";
-export { defineItemKind, siteItemView } from "./item-kinds.ts";
+export { defineItemKind } from "./item-kinds.ts";
 export {
   type EditorExtensionsSource,
   type FeatureDeclarations,

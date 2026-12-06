@@ -13,6 +13,7 @@
 import { renderersKey } from "../protocol/renderers.ts";
 import type { Catalogue } from "../protocol/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
+import type { Item } from "../protocol/index.ts";
 import type { FrameKind } from "../sandbox/frame/policy.ts";
 import { validateAutorun } from "../sandbox/autorun/validate.ts";
 import { validateNetwork } from "../sandbox/network/validate.ts";
@@ -25,6 +26,19 @@ import {
   checkEditorExtensions,
   checkFeatures,
 } from "./seams.ts";
+
+/**
+ * The gate for a site's item views (`item-kinds.ts` sets it with the first view a site registers):
+ * the pane asks it, so a page that registers none loads none of it. Held here, in a chunk too
+ * large to be copied into another, so that the pane and the registry share one.
+ */
+let itemGate:
+  | ((item: Item, owned: boolean) => { view: unknown; item: Item } | undefined)
+  | undefined;
+export const siteItemGate = () => itemGate;
+export const setSiteItemGate = (gate: NonNullable<typeof itemGate>): void => {
+  itemGate = gate;
+};
 
 /**
  * Catalogues `configure` was given, each frozen, in order (`settings().messages`). The

@@ -22,7 +22,7 @@ const KERNEL_EXPORTS = [
   "settings",
   "siteEditorExtensions",
   "siteFeatures",
-  "siteItemView",
+  "siteItemGate",
   "toNodes",
 ];
 

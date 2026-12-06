@@ -9,6 +9,7 @@
  * reaches the view (D109 row 8, D115). A refused item is drawn the built-in way.
  */
 import type { Item, Schema } from "../protocol/index.ts";
+import { setSiteItemGate } from "./config.ts";
 
 /** A registered view, opaque to the kernel: the view package calls it. */
 export interface SiteItemView {
@@ -50,6 +51,7 @@ export function defineItemKind(kind: string, schema: Schema<unknown>, view: unkn
   if (typeof view !== "function") bad("view is a function: view(host, item, ctx)");
   if (views.has(kind)) bad(`${JSON.stringify(kind)} has a view already`);
   views.set(kind, Object.freeze({ kind, schema, view }));
+  setSiteItemGate(siteItemView);
 }
 
 const deepFreeze = <T>(value: T): T => {
