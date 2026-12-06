@@ -291,6 +291,14 @@
             },
             {
               "kind": "field",
+              "name": "editorExtensions",
+              "type": {
+                "text": "readonly unknown[] | (() => Promise<unknown>) | undefined"
+              },
+              "description": "CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`: an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` (docs/elements.md, \"Extending\")."
+            },
+            {
+              "kind": "field",
               "name": "playground",
               "type": {
                 "text": "Playground | undefined"

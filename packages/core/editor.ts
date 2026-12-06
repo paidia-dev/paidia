@@ -540,6 +540,11 @@ export interface EditorOptions {
   wordChars?: string;
   /** Editor features to leave out (`disable`): the server's ones, and the editor's own marks of them. */
   disable?: readonly EditorFeature[];
+  /**
+   * CodeMirror extensions of the site (D124), added after the editor's own so that its keys and
+   * marks keep their precedence.
+   */
+  extensions?: readonly unknown[];
   /** What Ctrl/Cmd+I says while no language server answers (default: the translated sentence). */
   unavailable?: () => string;
   /**
@@ -886,6 +891,7 @@ export function createEditor(options: EditorOptions): Editor {
               },
             })
           : [],
+        (options.extensions ?? []) as Extension[],
       ],
     }),
   });

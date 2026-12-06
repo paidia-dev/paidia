@@ -4,7 +4,7 @@
  * share them; the features (`../features/`) import them from here.
  */
 
-import type { By } from "../../kernel/index.ts";
+import type { By, EditorExtensionsSource } from "../../kernel/index.ts";
 import {
   type CodeRange,
   type Fallback,
@@ -367,6 +367,17 @@ export interface PlaygroundOptions {
   keymap?: Keymap;
   label?: string;
   disable?: readonly EditorFeature[];
+  /**
+   * CodeMirror extensions for this playground's editor, after the site's `configure({
+   * editorExtensions })` (D124): an array, or a lazy import of a module whose default export or
+   * `extensions` are them. The `basic` and `full` rungs only.
+   */
+  editorExtensions?: EditorExtensionsSource;
+  /**
+   * What the page declared for this playground, for a site feature's `when` (D124): the element's
+   * attributes by name. The element passes it; a playground made in script has none.
+   */
+  attributes?: ReadonlyMap<string, string>;
   /** A ceiling for a whole `run()`, in ms (default none). */
   runTimeout?: number;
   /**

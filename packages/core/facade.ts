@@ -5,12 +5,13 @@
  * and the features it names. The core's own members come from `Model`.
  */
 
-import type { By, CatalogView } from "../kernel/index.ts";
+import { type By, type CatalogView, siteFeatures } from "../kernel/index.ts";
 import type { OutputDecl, Position, Range, RangeInput } from "../protocol/index.ts";
 import type { Use } from "./cells.ts";
 import type { TextChange } from "./changes.ts";
 import type { EditorFactory, Keymap } from "./editor.ts";
 import type { Token } from "./highlight.ts";
+import type { Feature } from "./model/feature.ts";
 import { type FeatureLoaders, Model } from "./model/model.ts";
 import type {} from "./features/lsp.ts";
 import type {} from "./features/share.ts";
@@ -81,6 +82,11 @@ export interface Playground extends EventTarget {
    * site's `run()` of it fails with `foreign-code` until the reader has pressed Run on it.
    */
   readonly provenance: Provenance;
+  /**
+   * Whether what the outputs show comes from foreign code (the composed document, its cells
+   * included) or a foreign package: a view the site wrote never draws such items (D109, D124).
+   */
+  readonly foreign: boolean;
   setup: string | undefined;
   prelude: string | undefined;
   tests: string | undefined;
@@ -254,6 +260,39 @@ const LOADERS: FeatureLoaders = {
   autorun: () => import("./features/autorun.ts").then((m) => m.autorun),
 };
 
+/**
+ * The site's features this playground uses (D124): those whose `when(declarations)` says yes,
+ * each as a loader of the feature its `load()` imports. A `when` that throws is no.
+ */
+function siteLoaders(options: PlaygroundOptions): Record<string, () => Promise<Feature>> {
+  const found: Record<string, () => Promise<Feature>> = {};
+  const declarations = Object.freeze({
+    language: options.language,
+    attributes: options.attributes ?? new Map<string, string>(),
+  });
+  for (const site of siteFeatures()) {
+    let uses = false;
+    try {
+      uses = site.when(declarations) === true;
+    } catch (error) {
+      console.error(`the feature ${site.id}: when() threw:`, error);
+    }
+    if (!uses) continue;
+    found[site.id] = async () => {
+      const loaded = (await site.load()) as Record<string, unknown> | undefined;
+      const feature = (loaded?.["default"] ?? loaded?.["feature"] ?? loaded) as
+        | Partial<Feature>
+        | undefined;
+      if (feature?.name !== site.id || typeof feature.install !== "function")
+        throw new TypeError(
+          `the feature ${site.id}: load() must give a Feature named "${site.id}" (as its default export or as \`feature\`)`,
+        );
+      return feature as Feature;
+    };
+  }
+  return found;
+}
+
 /** The snapshot keys of the features, empty until one is installed. */
 const EMPTY = {
   marked: [],
@@ -274,8 +313,13 @@ class PlaygroundFacade extends Model implements Playground {
   readonly #ready: Promise<void>;
 
   constructor(options: PlaygroundOptions) {
-    super(options, { loaders: LOADERS, empty: EMPTY });
+    const site = siteLoaders(options);
+    super(options, { loaders: { ...LOADERS, ...site } as unknown as FeatureLoaders, empty: EMPTY });
     this.#options = options;
+    for (const id of Object.keys(site))
+      void this.loadFeature(id as never).catch((error) =>
+        console.error(`the feature ${id} did not load:`, error),
+      );
     // What the page's options declare loads with the playground, and the first run waits for it.
     if (this.#stores()) void this.loadFeature("storage").catch(() => {});
     if (options.share) void this.loadFeature("share").catch(() => {});

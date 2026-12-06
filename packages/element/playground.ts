@@ -100,6 +100,7 @@ class PaidiaPlaygroundImpl implements Implementation {
   #chrome: "full" | "none" = "full";
   #toolbar: readonly string[] | undefined;
   #messages: MessageOverrides | undefined;
+  #editorExtensions: PlaygroundOptions["editorExtensions"];
   #exampleList: readonly { id: string; label: string; code: string }[] | undefined;
   /** A disconnection waits for the end of the task: a removal and reinsertion in one keeps everything. */
   #leaving = false;
@@ -211,6 +212,8 @@ class PaidiaPlaygroundImpl implements Implementation {
       ...(this.#attr("keymap") === "vim" ? { keymap: "vim" as Keymap } : {}),
       ...(this.#attr("label") ? { label: this.#attr("label") as string } : {}),
       ...(disable.length > 0 ? { disable } : {}),
+      ...(this.#editorExtensions ? { editorExtensions: this.#editorExtensions } : {}),
+      attributes: new Map(host.getAttributeNames().map((n) => [n, host.getAttribute(n) ?? ""])),
       ...(Number.isFinite(timeout) && timeout > 0 ? { runTimeout: timeout } : {}),
     };
   }
@@ -653,6 +656,8 @@ class PaidiaPlaygroundImpl implements Implementation {
         return model;
       case "messages":
         return this.#messages;
+      case "editorExtensions":
+        return this.#editorExtensions;
       case "state":
         return model?.state ?? initialState();
       case "outputs":
@@ -689,6 +694,9 @@ class PaidiaPlaygroundImpl implements Implementation {
       case "messages":
         this.#messages = messagesOf(value);
         this.#redraw();
+        return;
+      case "editorExtensions":
+        this.#editorExtensions = value as PlaygroundOptions["editorExtensions"];
         return;
       case "examples":
         this.#exampleList = Array.isArray(value)

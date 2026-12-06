@@ -80,6 +80,7 @@ import {
   toDocumentRange,
 } from "../code-range.ts";
 import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
+import { resolveEditorExtensions } from "../editor-extensions.ts";
 
 import type { Playground } from "../facade.ts";
 import type { Highlighter, Token } from "../highlight.ts";
@@ -654,6 +655,10 @@ export class Model extends EventTarget {
 
   get provenance(): Provenance {
     return this.#provenance;
+  }
+
+  get foreign(): boolean {
+    return this.#trust() === "foreign" || this.#conn?.package.provenance === "foreign";
   }
 
   /**
@@ -1971,6 +1976,9 @@ export class Model extends EventTarget {
       this.#editorMaking = undefined;
       return;
     }
+    // The site's CodeMirror extensions, for the editor that is CodeMirror (D124).
+    const extensions =
+      plain || this.#adapter ? [] : await resolveEditorExtensions(this.#options.editorExtensions);
     const highlighter = plain
       ? (undefined as never)
       : await this.#loadHighlight((this.#conn as Connection).package).catch((e) => {
@@ -2000,6 +2008,7 @@ export class Model extends EventTarget {
       ...(l.manifest.editor?.indentUnit ? { indent: l.manifest.editor.indentUnit } : {}),
       ...(l.manifest.editor?.wordChars ? { wordChars: l.manifest.editor.wordChars } : {}),
       ...(options.disable ? { disable: options.disable } : {}),
+      ...(extensions.length > 0 ? { extensions } : {}),
       unavailable: () =>
         this.#state.server === "none"
           ? "This language has no language server."

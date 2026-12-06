@@ -202,6 +202,11 @@ export const API: ElementApi[] = [
       m("storage", "StorageOption", "As the attribute."),
       m("messages", "MessageOverrides | undefined", MESSAGES_DOC),
       m(
+        "editorExtensions",
+        "readonly unknown[] | (() => Promise<unknown>) | undefined",
+        "CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`: an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` (docs/elements.md, \"Extending\").",
+      ),
+      m(
         "playground",
         "Playground | undefined",
         "The model; undefined until the element has made it.",
