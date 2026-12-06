@@ -254,12 +254,21 @@ export interface MarksKeys {
   readonly hovered: CodeRange | undefined;
 }
 
+/** The keys of the `degradations` feature (D94): empty until the feature is installed. */
+export interface DegradationsKeys {
+  /**
+   * The features the package's first variant declares that the variant this browser runs
+   * lacks; empty when it runs the first, or the variants declare the same.
+   */
+  readonly degraded: readonly string[];
+}
+
 /**
  * Everything a view draws, immutable: the same object until something changes
  * (`Object.is`), and every part that did not change keeps its identity. The facade has every
  * key from the start, a feature's empty until it is installed (D117).
  */
-export type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys;
+export type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DegradationsKeys;
 
 /**
  * A run: awaitable (it settles with the `RunResult`, as `run()` always did),

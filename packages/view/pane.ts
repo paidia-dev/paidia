@@ -56,6 +56,7 @@ export function createPane(options: PaneOptions): Pane {
   const srRunning = h("span", { class: "pg-sr" });
   const status = h("p", { part: "status" });
   const slot = h("slot", { name: `output-${output}` });
+  const degraded = h("p", { class: "pg-note-line", part: "degraded" });
   const placeholder = h("p", { class: "pg-placeholder", part: "placeholder" });
   let slotted = false;
   slot.addEventListener("slotchange", () => {
@@ -150,6 +151,13 @@ export function createPane(options: PaneOptions): Pane {
       setText(status, message);
       if (!status.parentNode) root.insertBefore(status, slot);
     } else status.remove();
+    // This browser runs a variant that lacks features the package declares: said here, with the
+    // output the run fills, and below the code (D94).
+    const lacks = pg.snapshot.degraded;
+    if (lacks.length > 0 && triggers.includes("run")) {
+      setText(degraded, t("degraded", { name: pg.language?.name ?? "", features: t.list(lacks) }));
+      if (!degraded.parentNode) root.insertBefore(degraded, slot);
+    } else degraded.remove();
     slot.hidden = !empty;
     const showPlaceholder =
       empty &&

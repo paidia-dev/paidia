@@ -77,6 +77,22 @@ export function variantsAt(
 }
 
 /**
+ * The host features (`variants[].features`, D84) the package's first variants declare that the
+ * variants at `index` lack: what a reader whose browser runs a fallback does without (D94).
+ * Empty at the first variant, and for a package whose variants declare the same features.
+ */
+export function lackedFeatures(manifest: Pick<Manifest, "workers">, index: number): string[] {
+  if (index === 0) return [];
+  const lacking = new Set<string>();
+  const chosen = variantsAt(manifest, index);
+  for (const [i, w] of manifest.workers.entries()) {
+    const have = new Set(chosen[i]?.features ?? []);
+    for (const f of w.variants[0]?.features ?? []) if (!have.has(f)) lacking.add(f);
+  }
+  return [...lacking];
+}
+
+/**
  * What the reader downloads for `roles` at variant `index`: the workers those roles need, each
  * file once. `skip` names workers that run elsewhere (on a remote) and download nothing.
  */

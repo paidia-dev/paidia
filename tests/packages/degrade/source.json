@@ -1,0 +1,29 @@
+{
+  "id": "degrade",
+  "name": "Degrade",
+  "version": "1.0.0",
+  "description": "One worker in two variants: the first needs JSPI and takes the reader's input, the fallback does not.",
+  "aliases": [],
+  "extensions": [".degrade"],
+  "grammar": { "scopeName": "source.degrade", "path": "degrade.tmLanguage.json" },
+  "workers": [
+    {
+      "id": "main",
+      "serves": ["outputs"],
+      "variants": [
+        {
+          "runtime": "wasm",
+          "entry": "worker.js",
+          "files": ["worker.js"],
+          "policy": "wasm",
+          "probes": ["jspi"],
+          "features": ["input"]
+        },
+        { "runtime": "js", "entry": "worker.js", "files": ["worker.js"], "policy": "wasm", "features": [] }
+      ]
+    }
+  ],
+  "outputs": [{ "id": "run", "title": "Output", "triggers": ["run"], "kinds": ["text/x-ansi"] }],
+  "examples": [],
+  "license": "MIT OR Apache-2.0"
+}
