@@ -40,6 +40,7 @@ build/sandbox-record.js
 build/site.js
 build/verify.js
 cdn/element/PlaygroundOutput-HASH.js
+cdn/element/autorun-HASH.js
 cdn/element/catalog-HASH.js
 cdn/element/cells-HASH.js
 cdn/element/chunks.json
@@ -80,6 +81,7 @@ cdn/element/playground-HASH.js
 cdn/element/playground.css
 cdn/element/remote-HASH.js
 cdn/element/rich-pane-HASH.js
+cdn/element/sandbox-autorun-HASH.js
 cdn/element/sandbox-network-HASH.js
 cdn/element/sandbox-renderers-HASH.js
 cdn/element/share-HASH.js
@@ -127,6 +129,7 @@ core/editor/tokens.js
 core/encoding.js
 core/escape.js
 core/facade.js
+core/features/autorun.js
 core/features/cells.js
 core/features/examples.js
 core/features/lsp.js
@@ -201,6 +204,10 @@ markdown/rehype.js
 markdown/remark.js
 markdown/vite.js
 package.json
+sandbox/autorun/build.js
+sandbox/autorun/page.js
+sandbox/autorun/validate.js
+sandbox/autorun/verify.js
 sandbox/frame/policy.js
 sandbox/index.js
 sandbox/network/build.js
