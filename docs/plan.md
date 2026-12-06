@@ -6662,9 +6662,17 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   `packages/protocol`: 3737 mutants, 78.05 % before and 78.50 % after the trim, and no mutant
   that the old tests killed survives the new. Dev dependencies only; `caniuse-lite`
   (CC-BY-4.0 data, through a Babel dependency of Stryker) is the one licence outside D73's list,
-  never shipped.
+  never shipped; the Angular consumer's build already locks it.
 - **Measured** (2026-12-06, base `e0fb7d84`): unit 107 files, 1204 cases, 90 s; now 1189 cases,
-  34 s. Browser: 750 runs (32 specs, 3 browsers), 12.4 min; see the commit for the new count.
+  34 s. Browser: 36 specs and 750 runs (633 passed, 115 skipped for want of the consumer and
+  wrappers' sites in that run), 12.4 min; now 482 runs, 5.3 min, with both sites built.
+  `e2e` stops when a site build fails; before, the specs that needed it skipped silently.
+- **Faults the suite must catch** (25 one-line mutations over the areas, all applied at once to a
+  scratch tree and run in Chromium with the unit tests): 22 are caught by a browser or unit test.
+  Three survive. Two (the age of a press, the trusted flag) are also refused by another layer, the
+  reader's registry of presses, so no test can reach them alone. One (`upgrade()`'s early skip of
+  code inside an element) is repeated by the check below it. The second layers stay, as defence
+  in depth.
 
 ## 4. Repository layout
 
