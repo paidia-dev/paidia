@@ -25,6 +25,7 @@
 import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
+import { mergeCsp, trustedTypesAdditions } from "../headers/index.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 
 export type Mode = "full" | "none" | "site";
@@ -38,6 +39,11 @@ export interface TestServerOptions {
   mode?: Mode;
   /** Where the playgrounds directory is mounted, when it is not the root. */
   base?: string;
+  /**
+   * Enforce Trusted Types on `full`'s pages (`paidia headers --trusted-types`, D122): the
+   * names are the page's own scripts' policies, listed beside the framework's.
+   */
+  trustedTypes?: readonly string[] | true;
 }
 
 export interface TestServer {
@@ -61,13 +67,17 @@ const common = {
 };
 
 export function startTestServer(options: TestServerOptions): Promise<TestServer> {
-  const { dir, port = 0, mode = "full", base = "/" } = options;
+  const { dir, port = 0, mode = "full", base = "/", trustedTypes } = options;
+  const pageCsp =
+    trustedTypes === undefined
+      ? PAGE_CSP
+      : `${PAGE_CSP}; ${mergeCsp("", trustedTypesAdditions(trustedTypes === true ? [] : trustedTypes))}`;
   const siteHeaders = (): Record<string, string> =>
     mode === "none"
       ? {}
       : mode === "site"
         ? common
-        : { ...common, "Content-Security-Policy": PAGE_CSP };
+        : { ...common, "Content-Security-Policy": pageCsp };
   const served = mode === "none" ? { headers: false as const } : { siteHeaders };
   const handlers = [
     ...(existsSync(join(dir, NESTED, "index.json"))

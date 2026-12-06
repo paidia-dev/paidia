@@ -274,6 +274,52 @@ test("the page loads the elements, a language and an inline frame from the CDN, 
   expect(await frame.getAttribute("src")).toBeNull();
 });
 
+test("a page that enforces Trusted Types loads the files through the loader's policy and runs in a served frame", async ({
+  page,
+}) => {
+  // The loader's script elements are a typed sink (D122). An inline frame inherits the page's
+  // policy, which a worker cannot start under, so the page serves the frame documents.
+  const violations: string[] = [];
+  await page.addInitScript(() =>
+    document.addEventListener("securitypolicyviolation", (event) =>
+      (window as unknown as { __tt: string[] }).__tt.push(
+        `${event.violatedDirective}: ${event.sample}`,
+      ),
+    ),
+  );
+  await page.addInitScript(() => {
+    (window as unknown as { __tt: string[] }).__tt = [];
+  });
+  page.on("console", (m) => {
+    if (/Trusted ?Types?|TrustedHTML|TrustedScript/i.test(m.text())) violations.push(m.text());
+  });
+  const url = siteScript(
+    "trusted",
+    "echo",
+    "require-trusted-types-for 'script'; trusted-types paidia paidia-loader",
+  );
+  await page.goto(url);
+  test.skip(
+    !(await page.evaluate(() => "trustedTypes" in window)),
+    "this browser has no Trusted Types",
+  );
+  const element = page.locator("#p");
+  await element.locator(".pg-run").click();
+  await expect(element.locator(".pg-output")).toContainText('hello, echo "hi"');
+  expect(await page.locator("iframe").getAttribute("src")).toContain("/frames/");
+  expect(await page.evaluate(() => (window as unknown as { __tt: string[] }).__tt)).toEqual([]);
+  expect(violations, violations.join("\n")).toEqual([]);
+
+  // An inline frame inherits the policy, and its worker cannot start under it: the error says what to do.
+  const inline = register("trusted-inline", {
+    language: "echo",
+    csp: "require-trusted-types-for 'script'; trusted-types paidia paidia-loader",
+  });
+  await page.goto(inline);
+  await page.locator("#p .pg-run").click();
+  await expect(page.locator("#p .pg-output")).toContainText("serves its frame documents");
+});
+
 test("`data-upgrade` turns a plain code block into a playground", async ({ page }) => {
   const hash = embedIntegrity();
   pages.set("/upgrade", {
