@@ -11,7 +11,7 @@
  */
 import { isDeepStrictEqual } from "node:util";
 import { type Channel, initializeOver } from "../kernel/node.ts";
-import { LspConnection } from "../core/lsp-session.ts";
+import { type LspSession, LspConnection, type SessionDiagnostics } from "../core/lsp-session.ts";
 import { type Manifest, workerFeatures } from "../protocol/index.ts";
 import type { KitOptions } from "./kit.ts";
 
@@ -21,6 +21,33 @@ type Note = (check: string, ok: boolean, message?: string) => void;
 export interface SessionWorkers {
   channel: Channel;
   close(): Promise<void>;
+}
+
+/**
+ * The first non-empty diagnostics a server gives for the document as it is, for as long as
+ * `patience` allows. A server whose real diagnostics come late under load (a language server in
+ * WebAssembly) publishes nothing, or an empty list, before them; `diagnosticsSettled()` would
+ * judge that as none. A document that must have none keeps the settled form.
+ */
+async function firstDiagnostics(session: LspSession, patience: number): Promise<unknown[]> {
+  session.flush();
+  const version = session.version;
+  const found = (d: SessionDiagnostics) =>
+    d.items.length > 0 && (d.version === undefined || d.version >= version);
+  if (found(session.diagnostics)) return session.diagnostics.items;
+  return new Promise((resolve) => {
+    let off = () => {};
+    const timer = setTimeout(() => {
+      off();
+      resolve(session.diagnostics.items);
+    }, patience);
+    off = session.onDiagnostics((d) => {
+      if (!found(d)) return;
+      clearTimeout(timer);
+      off();
+      resolve(d.items);
+    });
+  });
 }
 
 /**
@@ -93,8 +120,8 @@ export async function checkSession(
       const { text } = options.diagnostic;
       await run("diagnostics", async () => {
         const session = open("diagnostic", text);
-        const settled = await session.diagnosticsSettled();
-        return settled.items.length > 0 ? undefined : "none for an erroneous document";
+        const items = await firstDiagnostics(session, patience);
+        return items.length > 0 ? undefined : "none for an erroneous document";
       });
     }
     if (options.hover) {
