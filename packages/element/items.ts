@@ -46,6 +46,7 @@ class ItemsImpl implements Implementation {
       base: h.getAttribute("base") || undefined,
       messages: this.#messages,
       chrome: h.getAttribute("chrome") === "none" ? "none" : "full",
+      owner: h,
     };
   }
 

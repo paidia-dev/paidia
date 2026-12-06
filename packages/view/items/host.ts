@@ -48,6 +48,8 @@ export async function mountItemView(
   host: HTMLElement,
   item: Item,
   frame: Frame,
+  /** The site's view for this kind, when the kernel let the item through to it (D124). */
+  site?: unknown,
 ): Promise<ItemView> {
   const { env, outer } = frame;
   const linker: Linker = {
@@ -77,6 +79,10 @@ export async function mountItemView(
         : undefined;
     },
   };
+  if (site !== undefined) {
+    const owner = env.owner();
+    if (owner) return (await import("./site.ts")).mountSiteView(owner, host, item, ctx, site);
+  }
   const view = (await load(item.kind)).default;
   return view(host, item, ctx);
 }

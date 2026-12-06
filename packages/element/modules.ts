@@ -55,7 +55,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["define.js"],
-    budget: 8400,
+    budget: 9400,
     reach: "kernel",
   },
   "static-sheet": {
@@ -86,7 +86,7 @@ export const MODULES = {
     loads: "near",
     needs: [],
     files: ["controls.js"],
-    budget: 10600,
+    budget: 11400,
     reach: "page",
   },
   pane: {
@@ -209,6 +209,16 @@ export const MODULES = {
     files: ["view-frame"],
     budget: 2200,
     reach: "kernel",
+  },
+  "site-view": {
+    holds:
+      "a view the site wrote (D124): its host in the element's light DOM, the narrow context, the guard around the view's calls",
+    by: ["`defineItemView`'s kind"],
+    loads: "item",
+    needs: ["playground"],
+    files: ["site"],
+    budget: 500,
+    reach: "page",
   },
   "remote-notice": {
     holds: "the consent question for the site's remote, in the pane of the run that asked (D93)",
@@ -455,7 +465,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["index.js"],
-    budget: 8900,
+    budget: 9800,
     reach: "kernel",
   },
   highlight: {
@@ -465,7 +475,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 32000,
+    budget: 32800,
     reach: "page",
   },
   "highlight-build": {

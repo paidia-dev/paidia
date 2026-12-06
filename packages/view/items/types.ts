@@ -29,3 +29,9 @@ export interface ItemView {
 }
 
 export type ItemViewFactory = (host: HTMLElement, item: Item, ctx: ItemCtx) => ItemView;
+
+/**
+ * What a view the site wrote reads (D124): the words, the links and the item's actions, nothing of
+ * the catalogue or the kernel. Read at each `update`, never kept.
+ */
+export type SiteItemCtx = Pick<ItemCtx, "language" | "translator" | "linker" | "act">;

@@ -74,6 +74,7 @@ class OutputImpl implements Implementation {
       chrome,
       // The consent question shows in the pane of the run that asked, here too with the controls (D93).
       notice: controls,
+      owner: this.#host,
     });
     const frame = h("div", { class: "pg pg-pane", part: "root" }, ...pane.nodes);
     mount.append(frame);

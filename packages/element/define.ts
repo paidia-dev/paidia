@@ -14,6 +14,7 @@
  * library on the same page shares it.
  */
 export { configure } from "../kernel/index.ts";
+export { defineItemView } from "../view/define-item-view.ts";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
 import { defineOnce } from "./shell.ts";
 import { PaidiaControl, PaidiaItems, PaidiaOutput, PaidiaPlayground } from "./shells.ts";

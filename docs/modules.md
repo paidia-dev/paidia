@@ -13,10 +13,10 @@ a module only when something declares it, and only when its phase comes. Why and
 
 | Module | Holds | Declared by | Loads | Needs | Size | Reach |
 |---|---|---|---|---|---|---|
-| `define` | the four elements as shells, `configure`, the style registry | the page's script | parse | – | 8.4 kB | kernel |
+| `define` | the four elements as shells, `configure`, the style registry | the page's script | parse | – | 9.4 kB | kernel |
 | `static-sheet` | the static view: the page's `<pre>` in the code's box, the toolbar's reserved row | the page's `<link>` | parse | – | 1.5 kB | data |
 | `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 11.1 kB | page |
-| `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 10.6 kB | page |
+| `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 11.4 kB | page |
 | `pane` | the pane's base: text and ANSI items, the item frame and its links, the status indicator; what `<paidia-output>` and `<paidia-items>` draw with and `playground` shares, so neither carries the kernel (D126) | `<paidia-playground>`, `<paidia-output>`, `<paidia-items>` | near | `define`, `controls` | 15.6 kB | page |
 | `playground` | the model, the engine, frames, the catalogue, the plain-DOM view of `<paidia-playground>` (toolbar, tabs, a pane with its text and ANSI items and its item frames, the live region) | `<paidia-playground>` | near | `define`, `controls`, `pane` | 38.5 kB | kernel |
 | `control` | `<paidia-control>`: one control drawn or wrapped, on `paidia/controls` | `<paidia-control>` | near | `define`, `controls`, `playground` | 1.8 kB | page |
@@ -30,6 +30,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `view-graph` | the view of a graph item: the layout, the drawing, the download button | a graph item | item | `playground` | 2.9 kB | page |
 | `view-svg` | the view of an SVG item: an `<img>` from a `blob:` URL, themed | an SVG item | item | `playground` | 0.9 kB | page |
 | `view-frame` | the view of an item drawn by its renderer: the frame's host, `text/html`'s built-in renderer | `text/html`, a kind with a granted renderer, a kind with no view | item | `playground` | 2.2 kB | kernel |
+| `site-view` | a view the site wrote (D124): its host in the element's light DOM, the narrow context, the guard around the view's calls | `defineItemView`'s kind | item | `playground` | 0.5 kB | page |
 | `remote-notice` | the consent question for the site's remote, in the pane of the run that asked (D93) | a held-back press of Run (D93) | use | `playground` | 0.4 kB | page |
 | `pane-toolbar` | the toolbar of `<paidia-output controls>`: title, indicator, Run, Refresh, Stop | `controls` on `<paidia-output>` | use | `playground` | 0.5 kB | page |
 | `items` | `<paidia-items>`'s view: checked items, drawn as a pane draws them | `<paidia-items>` | near | `define`, `pane` | 6.2 kB | page |
@@ -54,8 +55,8 @@ a module only when something declares it, and only when its phase comes. Why and
 | `sandbox-renderers` | the `renderers` switch's page side (D119): which site packages' own renderers the catalogue hands out | `configure({ sandbox: { renderers } })`, built by `paidia site --renderers` | active | `playground` | 0.1 kB | kernel |
 | `sandbox-autorun` | the `autorun` switch's page side (D123): when a marked playground runs by itself, one at a time, and the kernel's admission for it | a playground the page marked `autorun`, unless `configure({ sandbox: { autorun: "off" } })` | near | `playground` | 0.5 kB | kernel |
 | `dagre` | dagre: the layout of a graph item | a graph item without positions | item | – | 14.6 kB | page |
-| `index` | `paidia/element`: the classes without defining them, `configure`, `upgrade()` | a bundler's `import` of `paidia/element` | parse | – | 8.9 kB | kernel |
-| `highlight` | `highlight()` and `highlightRanges()` for a page (`highlight.js`): no engine, no translator | a page's import of the element's `highlight.js` | parse | – | 32.0 kB | page |
+| `index` | `paidia/element`: the classes without defining them, `configure`, `upgrade()` | a bundler's `import` of `paidia/element` | parse | – | 9.8 kB | kernel |
+| `highlight` | `highlight()` and `highlightRanges()` for a page (`highlight.js`): no engine, no translator | a page's import of the element's `highlight.js` | parse | – | 32.8 kB | page |
 | `highlight-build` | `paidia/highlight`, for a build or a bundler: the same, and the `Highlighter` that colours code at build time, translating a grammar's patterns itself (D121) | a bundler's `import` of `paidia/highlight` | parse | – | 50.4 kB | page |
 | `items-api` | `paidia/items`: items checked and printed, no DOM | a bundler's `import` of `paidia/items` | parse | – | 7.7 kB | page |
 | `highlight-sheet` | the colours of `highlight()`'s HTML | the page's `<link>` | parse | – | 5.8 kB | data |
