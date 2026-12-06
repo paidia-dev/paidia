@@ -20,10 +20,6 @@
  *   step is unaffected, whichever runs first.
  * - CSP: with `security.csp` on, the hash of Solid's hydration script (which
  *   `@astrojs/solid-js` injects and Astro does not hash) joins `scriptDirective.hashes`.
- * - Islands: a bundled page script (not inline) marks an `astro-island` whose
- *   server-rendered Run is pressed before it hydrates (`data-pg-pressed`);
- *   `<Playground>` runs once it has settled. The mark is on the island, which
- *   a later island's render keeps (D61).
  * - Outputs computed at build time (D41): after the build, each
  *   `<paidia-playground precompute>` (a fence with `precompute` in its meta,
  *   every fence with `precompute: "all"`, or an element written so) gets its
@@ -93,7 +89,6 @@ export interface Options {
 }
 
 interface SetupContext {
-  injectScript?(stage: "page", content: string): void;
   config: {
     base?: string;
     security?: { csp?: unknown };
@@ -114,19 +109,6 @@ interface BuildDoneContext {
   logger?: { info(message: string): void; warn(message: string): void };
 }
 type Handler = (request: IncomingMessage, response: ServerResponse, next: () => void) => void;
-
-/**
- * Keeps a Run pressed before an island hydrates on the island itself (D61):
- * `<Playground>` reads it once it has settled.
- */
-export const PRESSED = `document.addEventListener("click", (event) => {
-  const run = event.target instanceof Element ? event.target.closest(".pg-run") : null;
-  const island = run ? run.closest("astro-island") : null;
-  if (island && island.hasAttribute("ssr")) {
-    island.setAttribute("data-pg-pressed", "");
-    island.paidiaPress = event;
-  }
-}, true);`;
 
 /**
  * The CSP hash of Solid's hydration script, the inline script
@@ -162,11 +144,10 @@ export default function paidia(options: Options) {
   return {
     name: "paidia",
     hooks: {
-      "astro:config:setup": async ({ config, updateConfig, injectScript }: SetupContext) => {
+      "astro:config:setup": async ({ config, updateConfig }: SetupContext) => {
         url = joinBase(config.base ?? "/", base);
         // The directory and the site must hold the same sandbox, or the page would refuse its frames.
         checkSandboxRecord(options.dir, options.sandbox);
-        injectScript?.("page", PRESSED);
         // `<Playground>` (./Playground.astro) learns where the directory is from this module.
         updateConfig({
           vite: { plugins: [configModule({ dir: options.dir, base: url })] },
