@@ -41,6 +41,20 @@ export interface RefusalTable {
 export const refusalTable = (): RefusalTable =>
   JSON.parse(readFileSync(join(root, "autorun", "expected.json"), "utf8")) as RefusalTable;
 
+/**
+ * The markup switch's table (`packages/sandbox/markup/expected.json`, D122) is not an escape
+ * table either: for each Markdown a language server answers a hover with (`tests/markup-rows.ts`),
+ * what a page built with `markup: "text"` makes of it. `text`: no element but paragraphs and line
+ * breaks, and the words are the Markdown itself. `tests/markup.spec.ts` runs it in three browsers.
+ */
+export interface MarkupTable {
+  build: "markup";
+  attempts: Record<string, "text">;
+}
+
+export const markupTable = (): MarkupTable =>
+  JSON.parse(readFileSync(join(root, "markup", "expected.json"), "utf8")) as MarkupTable;
+
 export interface EscapeTable {
   /** Which build of the test directory the table describes (default `default`). */
   build?: Build;

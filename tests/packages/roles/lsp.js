@@ -1,5 +1,7 @@
 // The language server of a package with one worker per role (D113): hover says how long the
 // document is, and a line that starts with "!" is an error. It lists `shared/greeting.txt` too.
+// A document that starts with "md:" is answered with the rest as Markdown, whatever it says
+// (tests/markup.spec.ts).
 var documents = {};
 var greeting = fetch("shared/greeting.txt").then(function (r) {
   return r.text();
@@ -39,6 +41,12 @@ addEventListener("message", function (event) {
       result: { capabilities: { textDocumentSync: 1, hoverProvider: true }, serverInfo: { name: "roles-lsp" } },
     });
   if (m.method === "shutdown") return send({ jsonrpc: "2.0", id: m.id, result: null });
+  if (m.method === "textDocument/hover" && documents[m.params.textDocument.uri].indexOf("md:") === 0)
+    return send({
+      jsonrpc: "2.0",
+      id: m.id,
+      result: { contents: { kind: "markdown", value: documents[m.params.textDocument.uri].slice(3) } },
+    });
   if (m.method === "textDocument/hover")
     return greeting.then(function (g) {
       send({ jsonrpc: "2.0", id: m.id, result: { contents: g + documents[m.params.textDocument.uri].length + " characters" } });

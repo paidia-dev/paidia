@@ -28,7 +28,9 @@
  *   (tests/sites.ts, tests/cors-server.ts), with built-in renderers; `network.html`;
  * - `<out>-renderers`: the packages' own renderers run (D109 row 12), no network;
  *   `renderers.html`, `escape-renderer.html`, `links.html`;
- * - `<out>-autorun`: every `autorun` mark refused (D123); `autorun.html`.
+ * - `<out>-autorun`: every `autorun` mark refused (D123); `autorun.html`;
+ * - `<out>-markup`: a server's Markdown shown as text (D122); `markup.html`, which the default
+ *   directory has too, for the contrast. `tests/markup.spec.ts` serves it on a port of its own.
  */
 import { execFileSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -42,6 +44,7 @@ import { german, pseudoLatin, pseudoRtl } from "../packages/core/testing-locales
 import { buildElement } from "../packages/element/build.ts";
 import { buildFrames } from "../packages/frame/build.ts";
 import { buildThemeBuilder } from "../packages/themes/builder/build.ts";
+import { ROWS } from "./markup-rows.ts";
 import { buildHarness } from "./pages/build.ts";
 import { LISTED, NETWORK, NETWORK_FULL, UNLISTED } from "./sites.ts";
 
@@ -731,6 +734,27 @@ const autorunPage = (script: string) =>
   ].join("\n");
 await writeFile(join(out, "autorun.html"), autorunPage("/element/define.js"));
 
+// A server's Markdown (D122): one playground of the `roles` package per row of the markup
+// switch's table, whose language server answers a hover with the row's text as Markdown.
+const markupPage = (script: string) =>
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds markup test</title>',
+    `<script type="module" src="${script}"></script></head>`,
+    "<body><main>",
+    ...Object.values(ROWS).map(
+      (markdown, i) =>
+        `<paidia-playground id="row${i}" language="roles" base="/">md:${markdown
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")}</paidia-playground>`,
+    ),
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n");
+await writeFile(join(out, "markup.html"), markupPage("/element/define.js"));
+
 await buildHarness(out);
 
 // The same packages, built for a network list (D105): one switch lowered, the renderers the
@@ -875,4 +899,13 @@ await mkdir(autorunOut, { recursive: true });
 await assembleSite({ out: autorunOut, frames, element, packages: dirs, autorun: "off" });
 await writeFile(join(autorunOut, "autorun.css"), ".spacer { height: 300vh; }\n");
 await writeFile(join(autorunOut, "autorun.html"), autorunPage("/element/sandbox.js"));
-console.log(`prepared ${out}, ${networkOut}, ${renderersOut} and ${autorunOut}`);
+
+// The same packages, built to show a server's Markdown as text (D122): one switch lowered.
+const markupOut = `${out}-markup`;
+await rm(markupOut, { recursive: true, force: true });
+await mkdir(markupOut, { recursive: true });
+await assembleSite({ out: markupOut, frames, element, packages: dirs, markup: "text" });
+await writeFile(join(markupOut, "markup.html"), markupPage("/element/sandbox.js"));
+console.log(
+  `prepared ${out}, ${networkOut}, ${renderersOut}, ${autorunOut} and ${markupOut}`,
+);
