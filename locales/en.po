@@ -36,6 +36,11 @@ msgstr "Run"
 msgid "activate"
 msgstr "Activate"
 
+#. Button that runs the code on the site's server, named in the label so that pressing it is the reader's agreement to send the code there: {host} is the server's address.
+#, max-length:20, placeholders:"{host}", python-brace-format
+msgid "runOn"
+msgstr "Run on {host}"
+
 #. Follows Run or Activate before the download, in a part of its own that a site may hide: {size} is the download ("2.8 MB").
 #, max-length:14, placeholders:"{size}", python-brace-format
 msgid "downloadSize"

@@ -10,7 +10,7 @@ const read = (file: string) => readFileSync(join(root, file), "utf8");
 
 describe("tokens", () => {
   test("playground.css holds the generated defaults", () => {
-    const css = read("packages/solid/playground.css");
+    const css = read("packages/view/playground.css");
     expect(sameCss(withDefaults(css), css)).toBe(true);
   });
 
@@ -20,7 +20,7 @@ describe("tokens", () => {
   });
 
   test("every token the stylesheet reads has a default", () => {
-    const css = read("packages/solid/playground.css");
+    const css = read("packages/view/playground.css");
     const known = new Set(TOKENS.map((t) => t.name));
     for (const [, name] of css.matchAll(/var\(--pg-([a-z0-9-]+),/g))
       if (!/^(x|red|orange|yellow|green|cyan|blue|purple)$/.test(name as string))

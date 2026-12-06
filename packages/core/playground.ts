@@ -458,6 +458,14 @@ export interface Playground extends EventTarget {
   dependsOn: readonly (Playground | string)[];
   /** The cells it builds on that exist now, as `snapshot.uses`. */
   readonly uses: readonly Use[];
+  /** Whether the reader cannot edit: `readOnly`, or the `none` rung, which implies it (D114). */
+  readonly readOnly: boolean;
+  /**
+   * Makes the code editable (D118): clears `readOnly` and, from the `none` rung, raises it to
+   * `options.editor`, else `configure({ defaults: { editor } })`, else `full`, loading the editor
+   * only then. The Edit control's press; a site may call it too.
+   */
+  edit(options?: { editor?: EditorRung }): void;
   /** Which `change` and `demand` outputs stay current; setting it produces what became live. */
   live: Live;
   /** The catalogue this playground's package comes from: its renderers, frames and messages. */
@@ -2777,6 +2785,16 @@ export class PlaygroundModel extends EventTarget implements Playground {
       return false;
     }
     return true;
+  }
+
+  get readOnly(): boolean {
+    return this.#readOnly();
+  }
+
+  edit(options: { editor?: EditorRung } = {}): void {
+    const fallback = settings().defaults.editor;
+    const raised = options.editor ?? (fallback === undefined || fallback === "none" ? "full" : fallback);
+    this.update(this.#rung() === "none" ? { readOnly: false, editor: raised } : { readOnly: false });
   }
 
   /** Read-only, or with no editor to type in (the `none` rung implies it, D114). */

@@ -51,7 +51,7 @@ const hiddenState: ControlState = { label: "", hidden: true };
 
 export const run: Control = {
   name: "run",
-  messages: ["run", "activate", "downloadSize", "downloadWords"],
+  messages: ["run", "activate", "runOn", "downloadSize", "downloadWords"],
   state(s, t) {
     const own = s.output !== undefined;
     if (own) {
@@ -63,7 +63,18 @@ export const run: Control = {
     const runs = own || runsAnything(s);
     // A check-only package's button goes once its server runs.
     if (!own && !runs && s.state.server === "ready") return hiddenState;
-    const label = t(runs ? "run" : "activate");
+    // The framework-drawn Run names the site's remote until the reader has agreed to send code
+    // there (D118): a press of it is that agreement (the view registers it, D115).
+    const remote = s.state.remote;
+    const named = !own && runs && s.notice === true && remote?.status === "consent";
+    // A catalogue that drops {host} would make the button say less than what it agrees to: English.
+    const asked = named && remote ? t("runOn", { host: remote.host }) : undefined;
+    const label =
+      asked === undefined
+        ? t(runs ? "run" : "activate")
+        : asked.includes(remote?.host ?? "")
+          ? asked
+          : `Run on ${remote?.host}`;
     const busy = running(s) || loading(s);
     const state: ControlState = { label, disabled: busy, busy, act: runs ? "run" : "activate" };
     // The download's size follows the label until the engine has loaded, so the button keeps its
@@ -148,7 +159,7 @@ export const edit: Control = {
   messages: ["edit"],
   state: (s, t) => (s.readOnly ? { label: t("edit") } : hiddenState),
   press(pg) {
-    pg.update({ readOnly: false });
+    pg.edit();
   },
 };
 

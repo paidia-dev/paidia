@@ -77,6 +77,16 @@ describe("the built-in definitions", () => {
     expect(ready).toEqual({ label: "Run", disabled: false, busy: false, act: "run" });
   });
 
+  test("Run names the site's remote until the reader agrees, when the view draws it that way", () => {
+    const remote = { name: "run", host: "run.example.org" };
+    const asking = snap({ notice: true, state: { remote: { ...remote, status: "consent" } } });
+    expect(stateOf("run", asking).label).toBe("Run on run.example.org");
+    expect(stateOf("run", { ...asking, notice: false }).label).toBe("Run");
+    const agreed = snap({ notice: true, state: { remote: { ...remote, status: "connected" } } });
+    expect(stateOf("run", agreed).label).toBe("Run");
+    expect(stateOf("run", { ...asking, output: "run" }).label).toBe("Run");
+  });
+
   test("Run is disabled and busy while the engine loads, starts and runs", () => {
     for (const engine of ["loading", "starting"] as const)
       expect(stateOf("run", snap({ state: { engine } }))).toMatchObject({
@@ -185,6 +195,7 @@ function fakePlayground(over: Record<string, unknown> = {}) {
     reset: record("reset", Promise.resolve()),
     activate: record("activate", Promise.resolve()),
     update: record("update"),
+    edit: record("edit"),
     setKeymap: record("setKeymap"),
     subscribe: (l: () => void) => {
       listeners.add(l);
@@ -250,7 +261,7 @@ describe("control(pg, name)", () => {
       ["run", "b", { by: event }],
       ["setKeymap", "vim"],
       ["setKeymap", "default"],
-      ["update", { readOnly: false }],
+      ["edit"],
     ]);
   });
 

@@ -1,5 +1,5 @@
 /**
- * Writes what `tokens.ts` generates: the defaults in `packages/solid/playground.css`
+ * Writes what `tokens.ts` generates: the defaults in `packages/view/playground.css`
  * and the table in `docs/styling.md`.
  *
  *   node packages/core/tokens-gen.ts          check them
@@ -61,7 +61,7 @@ if (import.meta.main) {
   const { join } = await import("node:path");
   const root = join(import.meta.dirname, "..", "..");
   const files: [string, (s: string) => string][] = [
-    ["packages/solid/playground.css", withDefaults],
+    ["packages/view/playground.css", withDefaults],
     ["docs/styling.md", withReference],
   ];
   for (const [file, make] of files) {

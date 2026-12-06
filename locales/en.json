@@ -4,6 +4,7 @@
   "@dir": "ltr",
   "run": "Run",
   "activate": "Activate",
+  "runOn": "Run on {host}",
   "downloadSize": "({size})",
   "downloadWords": "{action}: downloads {name}, {size}",
   "loadingLanguage": "Loading {name}…",

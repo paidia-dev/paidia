@@ -54,6 +54,11 @@ export interface ControlFacts {
   readonly keymap?: Keymap | undefined;
   /** How many examples the page or the package offers. */
   readonly examples?: number | undefined;
+  /**
+   * The view draws Run itself and names the site's remote in it (`configure({ sandbox: {
+   * consent: "notice" } })`, the default): its label reads "Run on {host}" until the reader agrees.
+   */
+  readonly notice?: boolean | undefined;
 }
 
 /** What a control's `state` and `press` read: the model's snapshot parts it draws from, and the facts. */
@@ -77,8 +82,26 @@ export interface Control {
    * output's status, not the press's.
    */
   press?(pg: Playground, event: Event | undefined, snapshot: ControlSnapshot): void | Promise<void>;
-  /** A view of its own instead of a button (the examples menu): a function the view package gives a type to. */
-  readonly view?: () => Promise<unknown>;
+  /**
+   * A view of its own instead of a button (D108's host-mount contract): the view gets an element
+   * whose inside it owns, in the light DOM when the control is not built in so that the site's
+   * stylesheet reaches it. `update` is called when the playground changed, `destroy` when the
+   * control goes.
+   */
+  readonly view?: (host: HTMLElement, control: BoundControl, context: ControlViewContext) => ControlViewHandle;
+}
+
+/** What a control's view reads besides its control. */
+export interface ControlViewContext {
+  readonly pg: Playground;
+  /** The translator now (the language can change): read it at each draw. */
+  translator(): Translator;
+}
+
+/** What a control's view gives back. */
+export interface ControlViewHandle {
+  update(): void;
+  destroy(): void;
 }
 
 /** A control bound to a playground. */
