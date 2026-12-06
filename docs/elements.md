@@ -21,11 +21,15 @@ components (Angular 19 or later) take signal inputs and outputs (`[(value)]`, `[
 
 `upgrade(selector?, options?)` (from `paidia/element`; or `data-upgrade="<selector>"` on the
 script that loads `define.js`) wraps plain `<pre><code class="language-x">` blocks, the default
-selector, in a `<paidia-playground>`. A block gives the element its text, its `language-x` class
-and these `data-pg-*` attributes only: `id`, `depends-on`, `markers` (lines and plain text; a
+selector, in a `<paidia-playground>`. A block gives the element its text, its language (a class
+`language-x`, `lang-x` or `highlight-x`, `data-lang` or `data-language`, or Pandoc's `sourceCode x`, on the
+`<code>`, the `<pre>` or the one or two `<div>`s around it: the output of Hugo, MkDocs, Sphinx, Jekyll,
+Zola, mdBook and Pandoc, docs/sites.md) and these `data-pg-*` attributes only: `id`, `depends-on`, `markers` (lines and plain text; a
 `/regex/` is dropped), `argv`, `title`, `label`, `tabs`, `editor` (`none`, `plain`, `basic`, `full`), `readonly` (a flag). It never gives `src`, `integrity`,
 `remote`, `base`, `scope`, `storage`, `storage-key`, `share` or `load`, and only a language the
 base's index lists is upgraded. This wrap is the only change an element makes to the page's nodes.
+With `{ observe: true, signal }` it also upgrades blocks that arrive later, one pass per frame, until
+the signal aborts; `data-upgrade` observes.
 
 An element loads its code when it comes within one viewport of the visible area, or when its
 `load` attribute says (`idle`, `click`, `eager`); a page below the fold downloads only

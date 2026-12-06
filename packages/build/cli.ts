@@ -26,7 +26,7 @@
  *       stdin and stdout: what a remote starts for a hosted worker.
  *   paidia precompute <site-dir> <playgrounds-dir>
  *       Fills each `<paidia-playground precompute>` of a built site.
- *   paidia headers <dir> --base <base> --for cloudflare|netlify|nginx|caddy
+ *   paidia headers <dir> --base <base> --for cloudflare|netlify|nginx|caddy|json
  *                       [--frame-ancestors <sources>] [--x-frame-options keep|detach]
  *       The header file for a playgrounds directory served under `<base>`
  *       (D68), from its `headers.json`, on the standard output.
@@ -115,12 +115,14 @@ import {
 } from "../protocol/index.ts";
 import {
   cdnAdditions,
+  FORMATS,
   HOSTS,
   type Host,
   rulesFor,
   type RenderOptions,
   renderFor,
   trustedTypesAdditions,
+  toJson,
   validateHeadersData,
 } from "../headers/index.ts";
 import { networkFrames } from "../sandbox/network/build.ts";
@@ -154,7 +156,7 @@ const USAGE = `usage: paidia <command> …
   worker world <package-dir> <worker>
   exercises <package-dir> <dir> [--output <id>] [--mode tests|gaps]
   precompute <site-dir> <playgrounds-dir>
-  headers <dir> --base <base> --for cloudflare|netlify|nginx|caddy [--frame-ancestors <sources>] [--x-frame-options keep|detach]
+  headers <dir> --base <base> --for cloudflare|netlify|nginx|caddy|json [--frame-ancestors <sources>] [--x-frame-options keep|detach]
   headers --cdn <url>… [--connect <source>…] [--served-frames] [--styles] [--network <origin>…] [--trusted-types]
   headers --trusted-types
   frames <out-dir> [--from <dir>] [--network <origin>…]
@@ -454,15 +456,17 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           return usage("headers needs a directory, --base and --for");
         if (values["trusted-types"])
           return usage("--trusted-types is the page's policy: use it alone or with --cdn");
-        const host = values.for as Host;
-        if (!HOSTS.includes(host)) return usage(`unknown host ${values.for}`);
+        const host = values.for as Host | "json";
         if (host === "none") return usage("none sends no headers: there is nothing to render");
+        if (!(FORMATS as readonly string[]).includes(host))
+          return usage(`unknown host ${values.for}`);
         const render = renderOptions(values);
         if (typeof render === "string") return usage(render);
         const data = validateHeadersData(
           JSON.parse(await readFile(join(dir, "headers.json"), "utf8")),
         );
-        io.out(renderFor(host, rulesFor(data, { base: values.base, ...render })).trimEnd());
+        const rules = rulesFor(data, { base: values.base, ...render });
+        io.out((host === "json" ? toJson(rules) : renderFor(host, rules)).trimEnd());
         return 0;
       }
       case "frames": {

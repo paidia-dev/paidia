@@ -1,0 +1,152 @@
+[
+  {
+    "path": "/paidia/frame/wasm/*",
+    "name": "Content-Security-Policy",
+    "value": null
+  },
+  {
+    "path": "/paidia/frame/wasm/*",
+    "name": "Cross-Origin-Resource-Policy",
+    "value": null
+  },
+  {
+    "path": "/paidia/frame/wasm/*",
+    "name": "X-Content-Type-Options",
+    "value": "nosniff"
+  },
+  {
+    "path": "/paidia/frame/wasm/*",
+    "name": "Cross-Origin-Resource-Policy",
+    "value": "same-origin"
+  },
+  {
+    "path": "/paidia/frame/wasm/*",
+    "name": "Content-Security-Policy",
+    "value": "default-src 'none'; script-src 'sha256-AAAA' blob: 'wasm-unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'; sandbox allow-scripts; frame-ancestors 'self'"
+  },
+  {
+    "path": "/paidia/frame/wasm/*",
+    "name": "Permissions-Policy",
+    "value": "accelerometer=(), autoplay=(), browsing-topics=(), camera=(), clipboard-read=(), clipboard-write=(), compute-pressure=(), cross-origin-isolated=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), interest-cohort=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), otp-credentials=(), payment=(), picture-in-picture=(), private-state-token-issuance=(), private-state-token-redemption=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), speaker-selection=(), storage-access=(), sync-xhr=(), usb=(), window-management=(), xr-spatial-tracking=()"
+  },
+  {
+    "path": "/paidia/frame/wasm/*",
+    "name": "Cache-Control",
+    "value": "public, max-age=31536000, immutable"
+  },
+  {
+    "path": "/paidia/frame/eval/*",
+    "name": "Content-Security-Policy",
+    "value": null
+  },
+  {
+    "path": "/paidia/frame/eval/*",
+    "name": "Cross-Origin-Resource-Policy",
+    "value": null
+  },
+  {
+    "path": "/paidia/frame/eval/*",
+    "name": "X-Content-Type-Options",
+    "value": "nosniff"
+  },
+  {
+    "path": "/paidia/frame/eval/*",
+    "name": "Cross-Origin-Resource-Policy",
+    "value": "same-origin"
+  },
+  {
+    "path": "/paidia/frame/eval/*",
+    "name": "Content-Security-Policy",
+    "value": "default-src 'none'; script-src 'sha256-AAAA' blob: 'wasm-unsafe-eval' 'unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'; sandbox allow-scripts; frame-ancestors 'self'"
+  },
+  {
+    "path": "/paidia/frame/eval/*",
+    "name": "Permissions-Policy",
+    "value": "accelerometer=(), autoplay=(), browsing-topics=(), camera=(), clipboard-read=(), clipboard-write=(), compute-pressure=(), cross-origin-isolated=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), interest-cohort=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), otp-credentials=(), payment=(), picture-in-picture=(), private-state-token-issuance=(), private-state-token-redemption=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), speaker-selection=(), storage-access=(), sync-xhr=(), usb=(), window-management=(), xr-spatial-tracking=()"
+  },
+  {
+    "path": "/paidia/frame/eval/*",
+    "name": "Cache-Control",
+    "value": "public, max-age=31536000, immutable"
+  },
+  {
+    "path": "/paidia/blobs/*",
+    "name": "Cross-Origin-Resource-Policy",
+    "value": null
+  },
+  {
+    "path": "/paidia/blobs/*",
+    "name": "X-Content-Type-Options",
+    "value": "nosniff"
+  },
+  {
+    "path": "/paidia/blobs/*",
+    "name": "Cross-Origin-Resource-Policy",
+    "value": "same-origin"
+  },
+  {
+    "path": "/paidia/blobs/*",
+    "name": "Cache-Control",
+    "value": "public, max-age=31536000, immutable"
+  },
+  {
+    "path": "/paidia/packages/*",
+    "name": "Cross-Origin-Resource-Policy",
+    "value": null
+  },
+  {
+    "path": "/paidia/packages/*",
+    "name": "X-Content-Type-Options",
+    "value": "nosniff"
+  },
+  {
+    "path": "/paidia/packages/*",
+    "name": "Cross-Origin-Resource-Policy",
+    "value": "same-origin"
+  },
+  {
+    "path": "/paidia/packages/*",
+    "name": "Cache-Control",
+    "value": "public, max-age=31536000, immutable"
+  },
+  {
+    "path": "/paidia/index.json",
+    "name": "Cross-Origin-Resource-Policy",
+    "value": null
+  },
+  {
+    "path": "/paidia/index.json",
+    "name": "X-Content-Type-Options",
+    "value": "nosniff"
+  },
+  {
+    "path": "/paidia/index.json",
+    "name": "Cross-Origin-Resource-Policy",
+    "value": "same-origin"
+  },
+  {
+    "path": "/paidia/index.json",
+    "name": "Cache-Control",
+    "value": "public, max-age=0, must-revalidate"
+  },
+  {
+    "path": "/paidia/element/*",
+    "name": "Cross-Origin-Resource-Policy",
+    "value": null
+  },
+  {
+    "path": "/paidia/element/*",
+    "name": "X-Content-Type-Options",
+    "value": "nosniff"
+  },
+  {
+    "path": "/paidia/element/*",
+    "name": "Cross-Origin-Resource-Policy",
+    "value": "same-origin"
+  },
+  {
+    "path": "/paidia/element/*",
+    "name": "Cache-Control",
+    "value": "public, max-age=0, must-revalidate"
+  }
+]

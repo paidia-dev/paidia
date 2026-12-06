@@ -153,7 +153,7 @@ depends on (D72 lists it) needs that repository's lock moved.
 | `schemas/` | JSON Schemas generated from `packages/protocol`. MIT OR Apache-2.0 (D73) |
 | `changes/`, `.github/workflows/release.yml` | change fragments for the release notes; the release workflow (written, never run, D82) |
 | `biome-plugins/` | Biome GritQL rules: no literal text in the view (D81) |
-| `docs/` | `plan.md`, `protocol.md`, `fences.md` (the fence notation), `guide.md` (adding a language), `elements.md`, `styling.md` and `modules.md` (generated), `migrating.md`, `hosts.md` (serving a built directory), `remote.md` (engines on a server), `logo/` (the marks, and `make.py`, which writes them) |
+| `docs/` | `plan.md`, `protocol.md`, `fences.md` (the fence notation), `guide.md` (adding a language), `elements.md`, `styling.md` and `modules.md` (generated), `migrating.md`, `hosts.md` (serving a built directory), `sites.md` (any site that produces HTML), `remote.md` (engines on a server), `logo/` (the marks, and `make.py`, which writes them) |
 | `templates/typescript/`, `templates/rust/` | the λ-calculus: complete packages (`lambda-template`, `lambda-template-rust`), the templates for new languages. 0BSD (D73) |
 | `changes/` | one fragment per visible change, `changes/<slug>.md` (`changes/README.md`); the release folds them into the notes |
 | `LICENSES/`, `REUSE.toml`, `CONTRIBUTING.md` | the licence texts, the licence of each path, how to contribute (D73) |

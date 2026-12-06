@@ -62,6 +62,7 @@
     "@vitest/coverage-v8": "5.1.0",
     "axe-core": "4.14.1",
     "fast-check": "4.10.2",
+    "idiomorph": "0.8.0",
     "markdown-it": "14.3.3",
     "preact": "11.3.0",
     "publint": "0.3.25",

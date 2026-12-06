@@ -195,6 +195,7 @@ test("upgrade() reads a selector and options, skips what it did before, and is a
           '<pre id="a" data-pg-tabs="none"><code>echo "by option"</code></pre>',
           '<pre id="b"><code class="language-echo">echo "by class"</code></pre>',
           '<pre id="c"><code class="language-echo" data-pg-share="s" data-pg-load="eager">echo "unlisted"</code></pre>',
+          '<div class="highlight-echo notranslate"><div class="highlight"><pre id="d"><span class="n">echo</span> "by wrapper"\n</pre></div></div>',
         ].join(""),
       );
     const { upgrade } = (await import(String("/element/index.js"))) as {
@@ -202,14 +203,18 @@ test("upgrade() reads a selector and options, skips what it did before, and is a
     };
     const first = await upgrade("pre > code", { language: "echo", base: "/" });
     const again = await upgrade("pre > code", { language: "echo", base: "/" });
+    // A generator's block: no `<code>`, the language on a wrapper two levels up (Sphinx).
+    const wrapped = await upgrade("div[class*='highlight-'] > .highlight > pre", { base: "/" });
     return {
       made: first.length,
       again: again.length,
+      wrapped: wrapped.map((e) => [e.getAttribute("language"), e.querySelector("pre")?.id]),
       attributes: first.map((e) => e.getAttributeNames().sort()),
     };
   });
   expect(result.made).toBe(3);
   expect(result.again).toBe(0);
+  expect(result.wrapped).toEqual([["echo", "d"]]);
   expect(result.attributes[0]).toEqual(["language", "tabs"]);
   expect(result.attributes[2]).toEqual(["language"]);
   await expect(page.locator("paidia-playground").first().locator(".cm-editor")).toBeVisible();
@@ -244,4 +249,62 @@ test("an output a build wrote stays visible when the element mounts, and nothing
   // A run replaces it.
   await element.locator(".pg-run").click();
   await expect(element.locator(".pg-output")).toContainText('echo "ahead"');
+});
+
+test("a page under idiomorph keeps the reader's edits, takes the site's new text, and is observed (D128)", async ({
+  page,
+}) => {
+  await page.goto(`${FULL}/morph.html`);
+  const first = page.locator("#m1");
+  await expect(first.locator(".cm-editor")).toBeVisible();
+  const morph = (html: string) =>
+    page.evaluate((html) => (window as unknown as { morph(html: string): void }).morph(html), html);
+  const block = (id: string, code: string) =>
+    `<paidia-playground id="${id}" language="echo" base="/" tabs="none"><pre><code>${code}</code></pre></paidia-playground>`;
+  const value = (selector: string) =>
+    page.evaluate(
+      (selector) => (document.querySelector(selector) as unknown as { value: string }).value,
+      selector,
+    );
+  await page.evaluate(() => {
+    (document.getElementById("m1") as unknown as { same: boolean }).same = true;
+  });
+
+  // The reader edits; the server sends the same HTML again: the element, its text and its focus stay.
+  await first.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" typed");
+  await morph(block("m1", 'echo "one"'));
+  await expect(first.locator(".cm-content")).toBeFocused();
+  expect(await value("#m1")).toBe('echo "one" typed');
+  expect(
+    await page.evaluate(() => (document.getElementById("m1") as never as { same: boolean }).same),
+  ).toBe(true);
+
+  // Another program replaces the text: the page's new text is the element's.
+  await morph(block("m1", 'echo "two"'));
+  await expect.poll(() => value("#m1")).toBe('echo "two"');
+  await expect(first.locator(".cm-content")).toContainText('echo "two"');
+
+  // A new element, and a clone of the edited one, start from the page's text.
+  await first.locator(".cm-content").click();
+  await page.keyboard.type(" again");
+  await morph(`${block("m1", 'echo "two"')}${block("m2", 'echo "new"')}`);
+  await page.evaluate(() => {
+    const clone = (document.getElementById("m1") as HTMLElement).cloneNode(true) as HTMLElement;
+    clone.id = "m3";
+    document.getElementById("app")?.append(clone);
+  });
+  await expect(page.locator("#m2 .cm-content")).toContainText('echo "new"');
+  await expect(page.locator("#m3 .cm-content")).toContainText('echo "two"');
+  await expect(page.locator("#m3 .cm-content")).not.toContainText("again");
+  expect(await value("#m1")).toContain("again");
+
+  // A plain block the morph brings is upgraded by the observer; the clone, not in the HTML, is gone.
+  await morph(
+    `${block("m1", 'echo "two"')}${block("m2", 'echo "new"')}<pre id="late"><code class="language-echo">echo "late"</code></pre>`,
+  );
+  const late = page.locator("paidia-playground", { has: page.locator("#late") });
+  await expect(late.locator(".cm-content")).toContainText('echo "late"');
+  expect(await page.locator("paidia-playground").count()).toBe(3);
 });

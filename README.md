@@ -118,7 +118,10 @@ which CSS cannot do).
 
 A page of plain Markdown output needs no markup: `upgrade("pre > code[class*='language-']")`
 (from `paidia/element`), or `data-upgrade` on the script tag of `define.js`, wraps each
-block whose `language-x` class names a language of the index. A block gives the element only its
+block whose markup names a language of the index (`language-x`, `lang-x`, `highlight-x`, `data-lang`,
+Pandoc's `sourceCode x`, on the `<code>`, the `<pre>` or its wrappers: the output of Hugo, MkDocs,
+Sphinx, Jekyll, Zola, mdBook and Pandoc). With `observe: true` (the script tag does) it also
+wraps blocks a later swap brings. A block gives the element only its
 text, its class and the `data-pg-*` attributes `id`, `depends-on`, `markers` (line and plain-text
 marks), `argv`, `title`, `label`, `tabs`, `editor`, `readonly` and `autorun`; never a `src`, `remote`, `base`, `scope`, `storage`,
 `share` or `load` (text that Markdown authors write must not choose what the page fetches or runs).
@@ -234,6 +237,7 @@ peer dependency of `paidia`.
 | Vue 3.5; Nuxt | `npm i paidia vue` | `import { Playground } from "paidia/vue"` |
 | Svelte 5; SvelteKit | `npm i paidia svelte` | `import { Playground } from "paidia/svelte"` (components as source: your build compiles them) |
 | Angular 19 and later | `npm i paidia @angular/core` (`@angular/forms` 21.1 or later for `[formField]`) | `import { Playground } from "paidia/angular"` (standalone, signals, no zone.js) |
+| any HTML (Hugo, MkDocs, Sphinx, Jekyll, Zola, mdBook, Pandoc; Rails, Django, Phoenix, Laravel, ASP.NET Core; htmx, Turbo; Leptos, Blazor, Elm) | the script tag, no package | [docs/sites.md](docs/sites.md) |
 
 ```tsx
 import { Playground, PlaygroundOutput } from "paidia/react";

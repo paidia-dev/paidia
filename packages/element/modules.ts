@@ -68,12 +68,13 @@ export const MODULES = {
     reach: "data",
   },
   upgrade: {
-    holds: "`upgrade()`: plain code blocks wrapped as playgrounds",
+    holds:
+      "`upgrade()`: plain code blocks, and generators' blocks, wrapped as playgrounds; the observer",
     by: ["`data-upgrade` on the script", "`upgrade()`"],
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 11100,
+    budget: 11200,
     reach: "page",
   },
   controls: {
