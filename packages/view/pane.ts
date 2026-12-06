@@ -46,6 +46,8 @@ export interface PaneOptions {
 
 /** What the rich view needs to take the pane over. */
 export interface RichOptions {
+  /** An element already in the page, after the base pane: the rich view renders into it (it sees the page's ancestors). */
+  mount: HTMLElement;
   pg: Playground;
   output: string;
   role: string | undefined;
@@ -241,8 +243,26 @@ export function createPane(options: PaneOptions): Pane {
   function handOver(): void {
     if (wantsRich || !options.rich) return;
     wantsRich = true;
+    // The rich view renders where it will stay, so what it reads of its ancestors is the page's:
+    // wait until the base pane is in the page.
+    const start = (tries: number): void => {
+      if (destroyed) return;
+      if (!root.isConnected && tries > 0) {
+        requestAnimationFrame(() => start(tries - 1));
+        return;
+      }
+      const mount = h("div", { class: "pg-rich" });
+      root.after(mount);
+      load(mount);
+    };
+    queueMicrotask(() => start(60));
+  }
+
+  function load(mount: HTMLElement): void {
+    if (!options.rich) return;
     void options
       .rich({
+        mount,
         pg,
         output,
         role: options.role,
@@ -254,15 +274,20 @@ export function createPane(options: PaneOptions): Pane {
       })
       .then(
         (view) => {
-          if (destroyed) return view.destroy();
+          if (destroyed) {
+            view.destroy();
+            mount.remove();
+            return;
+          }
           rich = view;
           items.destroy();
-          root.replaceWith(view.node);
+          root.remove();
           node = view.node;
           view.attached?.();
         },
         () => {
           wantsRich = false;
+          mount.remove();
         },
       );
   }

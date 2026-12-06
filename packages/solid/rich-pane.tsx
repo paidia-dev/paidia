@@ -13,10 +13,9 @@ import { delegate, MessagesContext } from "./messages.ts";
 import { PlaygroundOutput } from "./PlaygroundOutput.tsx";
 
 export function richPane(options: RichOptions): Promise<RichPane> {
-  // Solid delegates events at the container it renders into, so the container stays in the page
-  // around the pane (`display: contents`) and is the node that takes the base pane's place.
-  const container = document.createElement("div");
-  container.className = "pg-rich";
+  // Solid delegates events at the container it renders into, so the container (`display: contents`,
+  // already in the page) stays around the pane and is the node that takes the base pane's place.
+  const container = options.mount;
   const [translator, setTranslator] = createSignal({ t: options.translator });
   const dispose = render(
     () => (

@@ -35,7 +35,7 @@ async function open(page: Page, attributes: string): Promise<string[]> {
 
 const fetched = (scripts: string[], name: string) => scripts.some((s) => s.includes(`/${name}-`));
 const text = (page: Page) =>
-  page.evaluate(() => (document.getElementById("p") as { code?: string }).code);
+  page.evaluate(() => (document.getElementById("p") as { value?: string }).value);
 
 test("editor=none keeps the page's code and downloads no editor, and the rung is live", {
   tag: "@cross-browser",

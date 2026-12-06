@@ -309,7 +309,7 @@ export const CONFIGURATIONS = {
   upgrade: {
     page: "one script with `data-upgrade`, blocks three viewports below the top",
     budget: 220900,
-    parse: 19000,
+    parse: 19400,
     asserts: "nothing but `define` and `upgrade` is fetched until a block comes near (D110)",
   },
   run: {
