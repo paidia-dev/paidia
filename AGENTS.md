@@ -107,8 +107,9 @@ Done (decisions in `docs/plan.md`, by number):
      elements by package name only (D87). Biome's `noRestrictedImports` enforces them.
    - Dependencies of the permissive code: permissive only (MIT, BSD, Apache-2.0, ISC, Zlib,
      0BSD, BSL-1.0, Unicode-3.0, CC0-1.0, Unlicense); fonts also OFL-1.1, data also the W3C
-     Document licence. A vendored file keeps its licence, noted in `REUSE.toml`. The remote
-     may also take GPL-compatible dependencies. Anything else: ask first.
+     Document licence; a dev tool's data also CC-BY-4.0 if it is never shipped (`caniuse-lite`,
+     the author 2026-12-06). A vendored file keeps its licence, noted in `REUSE.toml`. The
+     remote may also take GPL-compatible dependencies. Anything else: ask first.
    - `LICENSES/` holds exactly the texts used; a contribution is under its directory's
      licence, with `Signed-off-by` (`CONTRIBUTING.md`).
 

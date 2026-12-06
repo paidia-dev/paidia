@@ -6962,7 +6962,12 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   `packages/protocol`: 3737 mutants, 78.05 % before and 78.50 % after the trim, and no mutant
   that the old tests killed survives the new. Dev dependencies only; `caniuse-lite`
   (CC-BY-4.0 data, through a Babel dependency of Stryker) is the one licence outside D73's list,
-  never shipped; the Angular consumer's build already locks it.
+  never shipped; the Angular consumer's build already locks it. The author approved it
+  (2026-12-06). Others treat it alike (checked 2026-12-06): licence tools class CC-BY-4.0 as a
+  notice licence (Google's `licenseclassifier`, `js-green-licenses`' default list, Angular CLI's
+  check); the ASF takes it in binary form only (Category B), Fedora for content but not code;
+  products that ship it credit it in their third-party notices. A shipped file holding it
+  would need that credit (caniuse.com as the source).
 - **Measured** (2026-12-06, base `e0fb7d84`): unit 107 files, 1204 cases, 90 s; now 1189 cases,
   34 s. Browser: 36 specs and 750 runs (633 passed, 115 skipped for want of the consumer and
   wrappers' sites in that run), 12.4 min; now 482 runs, 5.3 min, with both sites built.
