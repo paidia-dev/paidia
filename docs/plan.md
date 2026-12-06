@@ -4090,8 +4090,8 @@ an ancestor's across shadow roots, else the watched `<html lang>`, else `en`; ne
 `initialize.locale` carry it; catalogues load from `messages/<locale>.js` in the built
 directory (listed in `index.json`) or `paidia/locales/*` for bundlers. A
 right-to-left test catalogue is in the tests, unpublished. `Intl.DurationFormat` only behind a
-feature test, with a seconds fallback. A catalogue ships only after a native reader reviewed
-it; English alone at 1.0.0.
+feature test, with a seconds fallback. A catalogue ships only after a review (D103 as
+amended: an independent agent's check).
 
 **Exports.** Every current subpath stays. Added: `.` (the model; `./core` stays an alias
 for good), `./loader`, `./static` (`renderStatic`, `itemsToHtml`: pure, no DOM), `./i18n`,
@@ -4341,7 +4341,7 @@ what a screen reader hears. A site in another language could change none of it.
   and parses the JSON, never runs it, so a policy that allows only the page's own scripts
   needs no change and a tampered file is refused (`Catalog.messages`). `verify` checks each
   listed file. For bundlers: `paidia/i18n` and `paidia/locales/<tag>`
-  (English now; a catalogue ships once a native reader has reviewed it, by adding
+  (English now; a catalogue ships once it has been reviewed (D103 as amended), by adding
   `packages/locales/<tag>.json`, which every check then holds complete).
 - **Tests.** Vitest for the format, plurals, resolution, fallback, durations and the catalogue
   checks. `core/testing-locales.ts` (not published) has a few German texts and a pseudo
@@ -5313,6 +5313,12 @@ CodeMirror's `EditorState.phrases` is an object from the English phrase to its t
 a missing entry means the original; Shoelace requires `lang` on the component and shows the
 fallback `es-PE`, `es`, `en`; Video.js 10 derives `dir` from `lang` unless set and falls back the
 same way.
+
+**Amended 2026-12-06 (the author: "you can ship the translations if you have an independent
+subagent verify correctness").** A catalogue ships once an agent other than its translator has
+checked every message: meaning, tone, the `@max` limit and the placeholders, from the English
+text and its note alone, never the translator's reasoning. This replaces a native reader's
+review. `checkCatalogue` still holds every shipped catalogue complete.
 
 ### D104. The name Paidia (2026-12-05) *(the author's)*
 

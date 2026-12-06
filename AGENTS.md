@@ -36,7 +36,7 @@ Done (decisions in `docs/plan.md`, by number):
 - Host features (D33 to D66; the list is in `docs/plan.md`): editor keys, touch, outputs linked
   to the document, panes, build-time outputs, scopes, change outputs, chat items, a harness.
 - The pure-data layer (D67), the built directory and serving (D68), the front end on one model
-  and its three elements (D69; not done: workers by role, lazy files, queries without a view),
+  and its three elements (D69; not done: lazy files, queries without a view),
   the flake's partition and one engine vocabulary (D70).
 - Engines on a remote the site operates (D71): the wire, `stdioEndpoint()`, `packages/remote`
   (AGPL-3.0-or-later), the jail, `nixosModules.default`, `checks.remote-vm`. The page's side
@@ -46,30 +46,17 @@ Done (decisions in `docs/plan.md`, by number):
   part restylable (D76); licences by part (D73). The languages and the demo site live in
   `paidia-dev/languages` (D72); what couples the two is listed there.
 - The next API's waves 1 and 2 (D79 to D88): the model's snapshot, `select()`, the `Run`
-  handle; the static view, `attach`, `upgrade()`; the npm packages and CDN layout (built, not
-  published); theme presets; negotiated features; the language-server session; fences and the
-  Markdown plugins; generated wrappers, React and Preact; the CDN embed and loader.
-- The name Paidia (D104): npm `paidia` and `@paidia/*`, the elements `<paidia-playground>`,
-  `<paidia-output>`, `<paidia-items>`, the CLI `paidia`, GitHub `paidia-dev`, Cachix `paidia`.
-- The translation rework (D103): translator files generated from `messages.ts` (`locales/`,
-  MIT OR Apache-2.0), CLDR locale lookup, `lang` and `dir` where the texts' language differs,
-  pseudo-locales in a layout test, the editor's phrases.
-- Sandbox levels (D105), wave 1: provenance, a host `run()` of foreign code refused,
-  `configure({ sandbox })` validated and frozen, the frame's policy checked, the escape suite
-  as tables, a deny-all Permissions-Policy, WebRTC removed in renderer frames,
-  `checks.sandbox-default`.
-- Sandbox levels (D105), wave 2: `network` (exact origins, frames per list, `sandbox-mismatch`),
-  `renderers: "built-in"`, the integrations take `sandbox`. Not built: `autorun` (D109),
-  `frameSite` (when a site asks); `page-origin` and the `level` key left the plan.
-- Wave 3, first part: Vue, Svelte and Angular wrappers (D89); cells that build on earlier
-  cells (D92); the toolbar's status indicator, nothing shifting the code, parts and slots for
-  every control (D106); the compatibility shims removed (D78); the framework under MIT OR
-  Apache-2.0 (D73).
-- Containment fixes (D51, D68, D88, D105 amended): frames only from the elements' release, one
-  `embed.js` tag, settings frozen, the hash chain closed. D108 and D109 (approved); W0
-  (`modules.ts`, `checks.configurations`) and W1 (D110: load near the viewport, lean builds).
-- W2 (D111): the kernel behind its wall (`packages/kernel`, one entry), admission inside its
-  connections, one HTML sink (`toNodes`).
+  handle; the static view, `attach`, `upgrade()`; npm packages and CDN layout (not published);
+  theme presets; negotiated features; the language-server session; fences and Markdown plugins;
+  generated wrappers; the CDN embed and loader. Vue, Svelte, Angular wrappers (D89); cells on
+  earlier cells (D92); the status indicator, nothing shifting the code, parts and slots (D106).
+- The name Paidia (D104); translator files and CLDR lookup (D103); MIT OR Apache-2.0 (D73).
+- Sandbox (D105, amended by D108 and D109, approved): provenance, foreign `run()` refused,
+  `configure({ sandbox })` frozen, the frame's policy checked, escape tables, `network`,
+  `renderers`; containment fixes in built code (D51, D68, D88). Not built: `autorun` (W17),
+  `frameSite`. D108's W0 and W1 (`modules.ts`, `checks.configurations`, D110: load near the
+  viewport, lean builds); W2 (D111): the kernel behind its wall, admission inside its
+  connections, one HTML sink.
 - Wave 1 of D108: the highlighter on tokenizer primitives, `paidia/highlight` (D112); workers
   by role, shared files once (D113); the editor ladder (`editor`: `none`, `basic`, `full`), the
   session the only client, read-only in place (D114); D109's kernel rows: the reader's event,
@@ -150,7 +137,7 @@ depends on (D72 lists it) needs that repository's lock moved.
 | `packages/markdown/` | the Markdown plugins (`remark`, `rehype`, `markdown-it`) and the Vite plugin over one fence transform (`fences.ts`); optional peers, typed structurally (D86) |
 | `packages/static/` | `paidia/static`: `renderStatic`, `itemsToHtml`; pure strings, no DOM (D86) |
 | `packages/adapters/` | `gen/` (the generators: `node packages/adapters/gen/write.ts --write` prints `docs/elements.md`, `docs/modules.md` (from `modules.ts`), `custom-elements.json`, `html-custom-data.json`, `web-types.json`, the interfaces, the JSX and framework types and the wrappers' components), `react/` (`index.ts`, `server.ts` with `StaticCode`, `hooks.ts`), `preact/`, `vue/` (`index.ts`, `hooks.ts`), `svelte/` (`index.ts`, `state.ts`; `generated/` holds `.svelte` sources, their `.svelte.d.ts` and `props.ts`), `angular/` (`index.ts`: signals, no component); each `generated/` is printed and compared in tests. A wrapper imports only its framework, the generated types, `paidia/element/define` and the loader (D87, D89) |
-| `locales/` | the translators' files and the shipped catalogues, `<tag>.json` (MIT OR Apache-2.0, D103); `en.json`, `en.notes.json` and `en.po` are generated from `messages.ts` (D103); a locale ships once a native reader approved it. The pseudo-locales `en-XA` and `ar-XB` are generated for tests, never files |
+| `locales/` | the translators' files and the shipped catalogues, `<tag>.json` (MIT OR Apache-2.0, D103); `en.json`, `en.notes.json` and `en.po` are generated from `messages.ts` (D103); a locale ships once an agent other than its translator checked it (D103). The pseudo-locales `en-XA` and `ar-XB` are generated for tests, never files |
 | `packages/worker/` | `serve()` and `stdioEndpoint()`, for workers written in TypeScript. MIT OR Apache-2.0 (D73) |
 | `packages/themes/` | the twelve theme presets (`presets.ts`, `theme.ts`, `values.ts`), the generated `css/` and the builder page (`builder/`) |
 | `packages/remote/` | the remote's supervisor: the wire on Node with `ws`, admission, limits, the jail (`bubblewrap.ts`, `cgroup.ts`, `jail/seccomp-gen.c`), `unsafeProcess`; `vm/` is the VM check's own tools. AGPL-3.0-or-later (D71) |
