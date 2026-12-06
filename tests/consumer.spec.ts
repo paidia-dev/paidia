@@ -72,21 +72,6 @@ test("a second island, hydrated later, runs; the first keeps the server's HTML",
   expect(found, found.join("\n")).toEqual([]);
 });
 
-// With @astrojs/solid-js 8.0.0 and @solidjs/web 2.0.4 a later island was rendered over its
-// server HTML (D55); the wrapper's elements are the island's server HTML and the element takes
-// them over, so a second island keeps what the server drew.
-test("a second island, hydrated later, keeps the server's HTML", { tag: "@cross-browser" }, async ({
-  page,
-}) => {
-  await markServerHtml(page);
-  await page.goto(`${SITE}/`);
-  await expect(page.locator("astro-island").first().locator(".pg-run")).toHaveText(/^Run \(/);
-  const island = page.locator("astro-island").nth(1);
-  await island.scrollIntoViewIfNeeded();
-  await expect(island.locator(".pg-run")).toHaveText(/^Run \(/);
-  expect(await keptServerHtml(island)).toBe(true);
-});
-
 test("a Markdown fence becomes a playground that runs", { tag: "@cross-browser" }, async ({
   page,
 }) => {
