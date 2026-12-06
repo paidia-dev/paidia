@@ -23,10 +23,18 @@
  */
 export type Provenance = "page" | "reader" | "foreign";
 
+/**
+ * The reader's input kept beside the code (D91), by output id: its `stdin` and the options
+ * chosen. Never `argv`: a stored or shared program cannot pass arguments the page did not write.
+ */
+export type ProgramInput = Record<string, { stdin?: string; options?: Record<string, string> }>;
+
 export interface Program {
   /** A package id. */
   language: string;
   files: { name: string; text: string }[];
+  /** The reader's input (D91). */
+  input?: ProgramInput;
   /** The backend's own: title, author, visibility…; passed through untouched. */
   meta?: Record<string, unknown>;
   /**
@@ -395,6 +403,34 @@ async function readUpTo(
   return out;
 }
 
+const INPUT_ID = /^[a-z][a-z0-9-]{0,31}$/;
+
+/**
+ * The input of a program from outside (a link), cut to what a run may carry: at most 16 outputs
+ * and options of 8, ids as the protocol names them, `stdin` under 1 MiB. Anything else is dropped.
+ */
+export function cleanInput(raw: unknown): ProgramInput | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const out: ProgramInput = {};
+  for (const [id, value] of Object.entries(raw).slice(0, 16)) {
+    if (!INPUT_ID.test(id) || typeof value !== "object" || value === null) continue;
+    const { stdin, options } = value as { stdin?: unknown; options?: unknown };
+    const entry: ProgramInput[string] = {};
+    if (typeof stdin === "string" && stdin.length <= 262_144) entry.stdin = stdin;
+    if (typeof options === "object" && options !== null) {
+      const kept = Object.entries(options)
+        .slice(0, 8)
+        .filter(
+          (o): o is [string, string] =>
+            INPUT_ID.test(o[0]) && typeof o[1] === "string" && INPUT_ID.test(o[1]),
+        );
+      if (kept.length > 0) entry.options = Object.fromEntries(kept);
+    }
+    if (entry.stdin !== undefined || entry.options) out[id] = entry;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 /** A program as a URL fragment value (deflate-raw, base64url); the fragment never reaches a server. */
 export async function encodeProgram(program: Program): Promise<string> {
   const bytes = new TextEncoder().encode(JSON.stringify(program));
@@ -415,9 +451,13 @@ export async function decodeProgram(value: string): Promise<Program | undefined>
       typeof data.language === "string" &&
       Array.isArray(data.files) &&
       data.files.every((f) => typeof f?.name === "string" && typeof f?.text === "string");
-    return valid
-      ? { language: data.language, files: data.files.map(({ name, text }) => ({ name, text })) }
-      : undefined;
+    if (!valid) return undefined;
+    const input = cleanInput(data.input);
+    return {
+      language: data.language,
+      files: data.files.map(({ name, text }) => ({ name, text })),
+      ...(input ? { input } : {}),
+    };
   } catch {
     return undefined;
   }

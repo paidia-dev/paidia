@@ -64,6 +64,7 @@ export {
   type ExamplesApi,
   examples as examplesFeature,
 } from "./features/examples.ts";
+export { type InputApi, input as inputFeature, splitArgv } from "./features/input.ts";
 export { type LspApi, lsp as lspFeature } from "./features/lsp.ts";
 export { type MarksApi, marks as marksFeature } from "./features/marks.ts";
 export { type RemoteApi, remote as remoteFeature } from "./features/remote.ts";

@@ -19,9 +19,15 @@ import type { PlaygroundError, Position } from "../../protocol/index.ts";
 import type { DocumentLayout } from "../code-range.ts";
 import type { EditorAdapter } from "../editor.ts";
 import type { Prefix } from "../prefix.ts";
-import type { Provenance } from "../storage.ts";
+import type { ProgramInput, Provenance } from "../storage.ts";
 import type { Feature, FeatureHost } from "./feature.ts";
-import type { EditorRung, PlaygroundOptions, PlaygroundState, RemoteState } from "./types.ts";
+import type {
+  EditorRung,
+  PlaygroundOptions,
+  PlaygroundState,
+  RemoteState,
+  RunOptions,
+} from "./types.ts";
 
 /** The document as the package sees it: the cells it builds on, setup, prelude and code. */
 export interface ComposedDocument {
@@ -91,6 +97,11 @@ export interface EngineClient {
    * that the editor holds is put in place first); expected second: W12's stdin and argv up front.
    */
   beforeRun?(): void;
+  /**
+   * The run inputs of an output (D91) with what the client supplies up front under them: `given`
+   * (what the call of `run()` named) wins. Users: `input`.
+   */
+  inputs?(output: string, given: RunOptions): RunOptions;
   /** Whether this client holds the document open at the worker. */
   open?(): boolean;
   /** `activate()` waits for it after `connect`. */
@@ -105,7 +116,9 @@ export interface StoredSource {
   lookup(
     names: ReadonlySet<string>,
     force: boolean,
-  ): Promise<{ text: string; provenance: Provenance } | undefined>;
+  ): Promise<
+    { text: string; provenance: Provenance; input?: ProgramInput | undefined } | undefined
+  >;
 }
 
 export interface Internals {

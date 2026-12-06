@@ -10,7 +10,13 @@
  */
 import { builtin } from "../model/internals.ts";
 import type { PlaygroundOptions, StorageOption } from "../model/types.ts";
-import { browserStorage, type Provenance, type Storage, webStorage } from "../storage.ts";
+import {
+  browserStorage,
+  cleanInput,
+  type Provenance,
+  type Storage,
+  webStorage,
+} from "../storage.ts";
 
 const SAVE_MS = 1000;
 
@@ -83,8 +89,13 @@ export const storage = /* @__PURE__ */ builtin<StorageApi>("storage", (host) => 
     if (!store || !key || !pending) return;
     pending = false;
     const language = core.connection()?.manifest.id ?? options.language;
+    const input = model.installed("input")?.carried();
     await store
-      .save(key, { language, files: [{ name: "main", text: model.code }] })
+      .save(key, {
+        language,
+        files: [{ name: "main", text: model.code }],
+        ...(input ? { input } : {}),
+      })
       .catch(() => {});
   }
 
@@ -114,9 +125,11 @@ export const storage = /* @__PURE__ */ builtin<StorageApi>("storage", (host) => 
       if (text === undefined) return undefined;
       const own = typeof options.storage === "string" || found?.provenance === "reader";
       const provenance: Provenance = found?.provenance !== "foreign" && own ? "reader" : "foreign";
-      return { text, provenance };
+      return { text, provenance, input: cleanInput(found?.input) };
     },
   });
+  // The reader typed in a field: it is kept like an edit of the code.
+  model.addEventListener("playground-input", scheduleSave);
   host.onCode((change) => {
     if (change.from === "editor" && change.by !== "remote") scheduleSave();
   });

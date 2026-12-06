@@ -138,6 +138,8 @@ export interface LanguageInfo {
   /** What the first Run downloads, in bytes. */
   download: number;
   license: string;
+  /** The package comes from outside the site's own sources (D109 row 9): it has no download. */
+  foreign: boolean;
 }
 
 export interface PlaygroundState {
@@ -254,12 +256,26 @@ export interface MarksKeys {
   readonly hovered: CodeRange | undefined;
 }
 
+/** What the reader gave one output up front (D91): the text of each field. */
+export interface InputValues {
+  readonly stdin: string;
+  /** The command line, as typed; the run gets it split into arguments. */
+  readonly argv: string;
+  /** The options the reader chose: an option's id and one of its values' ids. */
+  readonly options: Readonly<Record<string, string>>;
+}
+
+/** The keys of the `input` feature (D91): by output id, for each output that asks for input. */
+export interface InputKeys {
+  readonly input: Readonly<Record<string, InputValues>>;
+}
+
 /**
  * Everything a view draws, immutable: the same object until something changes
  * (`Object.is`), and every part that did not change keeps its identity. The facade has every
  * key from the start, a feature's empty until it is installed (D117).
  */
-export type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys;
+export type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & InputKeys;
 
 /**
  * A run: awaitable (it settles with the `RunResult`, as `run()` always did),
@@ -354,6 +370,12 @@ export interface PlaygroundOptions {
   storageKey?: string;
   /** What starts the engine besides Run (D61). */
   start?: "run" | "edit" | "focus";
+  /**
+   * The command line the `argv` field starts with, for the outputs that take `argv` (D91): the
+   * site's own text (the element's `argv` attribute, a fence's or `data-pg-argv`), never a share
+   * link's or the store's.
+   */
+  argv?: string;
   /** The reader cannot edit. Live: the editor keeps its selection, scroll and history. */
   readOnly?: boolean;
   /**

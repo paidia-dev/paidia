@@ -44,6 +44,16 @@ export interface Messages {
   examples: string;
   /** Checkbox: use Vim's key bindings in the editor. @max 18 */
   vimKeys: string;
+  /** Button that copies the code to the clipboard, for a site that offers it. @max 14 */
+  copy: string;
+  /** Button that copies one output's text to the clipboard. @max 18 */
+  copyOutput: string;
+  /** Button that saves the program as a ZIP file with the files of its project. @max 16 */
+  download: string;
+  /** Label of the text field that holds what the program reads from its standard input. @max 18 */
+  inputStdin: string;
+  /** Label of the field for the program's command-line arguments. @max 18 */
+  inputArgv: string;
   /** Note: the engine runs as plain JavaScript because this browser lacks something. @max 36 */
   jsFallback: string;
   /** Tooltip of that note: {features} is a list of browser features. */
@@ -222,6 +232,11 @@ export const english: Messages = {
   edit: "Edit",
   examples: "Examples",
   vimKeys: "Vim keys",
+  copy: "Copy",
+  copyOutput: "Copy output",
+  download: "Download",
+  inputStdin: "Input",
+  inputArgv: "Arguments",
   jsFallback: "JavaScript fallback",
   missingFeatures: "This browser lacks {features}",
   outputsLabel: "Outputs",
