@@ -40,9 +40,13 @@
     "e2e": "playwright test"
   },
   "devDependencies": {
+    "@angular/compiler": "22.3.2",
+    "@angular/compiler-cli": "22.3.2",
     "@angular/core": "22.3.2",
+    "@angular/forms": "22.3.2",
     "@arethetypeswrong/cli": "0.18.5",
     "@playwright/test": "1.64.1",
+    "@preact/signals-core": "1.14.5",
     "@shikijs/langs": "4.6.0",
     "@solidjs/vite-plugin": "3.0.1",
     "@stryker-mutator/core": "10.1.1",
