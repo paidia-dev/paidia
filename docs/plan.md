@@ -6959,8 +6959,9 @@ The ninth work package of D108. `core/playground.ts` is split: `core/model/` (th
   (`features/stored.ts`, so the chunk has its own name) and `share`. The core loads `lsp` when
   the server's worker is wanted. Slot rows in `modules.ts`: `lsp` (the old `lsp-session` and
   the feature), `stored`, `share`, and `storage-codec` (the format they share).
-- **Read-only.** A share link or a stored entry never replaces the code of a read-only
-  playground: both are ignored there, with one console note. `load(text, { provenance })` and
+- **Read-only.** A share link or a stored entry never replaces the code of a playground with
+  `readOnly` (the `none` rung is read-only for the reader, yet a document from a link still
+  reaches it, D105): both are ignored there, with one console note. `load(text, { provenance })` and
   the custom storage adapter's default (N2, D115) are as before.
 - **`ControlFacts` is gone.** The snapshot carries the declared outputs, the language
   (`language: { id, name, … }`, empty until the package loads), `readOnly`, `keymap` and the
