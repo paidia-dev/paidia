@@ -141,6 +141,16 @@ export const TOKENS: Token[] = [
     light: `color-mix(in oklab, ${ACCENT} 22%, transparent)`,
     doc: "Code marked by `mark()`.",
   },
+  {
+    name: "highlight-read",
+    light: `color-mix(in oklab, ${ACCENT} 16%, transparent)`,
+    doc: "Other places that read the name at the cursor (the server's document highlights).",
+  },
+  {
+    name: "highlight-write",
+    light: `color-mix(in oklab, ${ACCENT} 34%, transparent)`,
+    doc: "Places that write the name at the cursor (the server's document highlights).",
+  },
   // Space: a scale on a 4px base, and the names the parts use.
   { name: "space-1", light: "4px", doc: "Spacing scale: 4px." },
   { name: "space-2", light: "8px", doc: "Spacing scale: 8px." },
