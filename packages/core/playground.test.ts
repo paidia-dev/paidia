@@ -486,6 +486,19 @@ describe("the model: the editor ladder (D114)", () => {
     ).toBe(false);
   });
 
+  it("makes the code editable with edit(): clears read-only and raises the none rung to the one asked", async () => {
+    const { pg } = rig({ editor: "none" });
+    await pg.ready;
+    expect(pg.readOnly).toBe(true);
+    pg.edit({ editor: "basic" });
+    expect(pg.readOnly).toBe(false);
+    expect(await pg.format()).toBe(false);
+    const full = rig({ readOnly: true });
+    expect(full.pg.readOnly).toBe(true);
+    full.pg.edit();
+    expect(full.pg.readOnly).toBe(false);
+  });
+
   it("lowers the rung live: the session closes, the document goes on as the page's own", async () => {
     const { pg, engine } = rig();
     await pg.activate();

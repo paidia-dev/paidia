@@ -5,7 +5,7 @@
  * properties that need a script, the ones that are children, the events.
  */
 import { API, type ElementApi, type Member } from "../../element/api.ts";
-import { paidiaPlayground, paidiaItems, paidiaOutput } from "../../element/specs.ts";
+import { paidiaControl, paidiaItems, paidiaOutput, paidiaPlayground } from "../../element/specs.ts";
 
 /** A name of the API's documented types, the type it is, and where it comes from (a package specifier, or a path from `packages/element/generated/`; none: printed in `elements.ts` itself). */
 const TYPES: Record<string, { name: string; from?: string }> = {
@@ -141,12 +141,14 @@ const SPECS = {
   "paidia-playground": paidiaPlayground,
   "paidia-output": paidiaOutput,
   "paidia-items": paidiaItems,
+  "paidia-control": paidiaControl,
 } as const;
 
 const COMPONENT: Record<string, string> = {
   "paidia-playground": "Playground",
   "paidia-output": "PlaygroundOutput",
   "paidia-items": "PlaygroundItems",
+  "paidia-control": "PlaygroundControl",
 };
 
 /** Properties that are text a `<template>` child holds, and `examples`. */
@@ -157,9 +159,9 @@ const TEMPLATES: Record<string, { kind: "text" | "examples"; role: string }> = {
   examples: { kind: "examples", role: "example" },
 };
 
-/** `detail` of each event, over the model's `PlaygroundEventMap`. */
+/** `detail` of each event, over the model's `PlaygroundEventMap` (the element's change carries `value`, D118). */
 const DETAIL: Record<string, string> = {
-  "playground-change": 'PlaygroundEventMap["playground-change"]["detail"]',
+  "playground-change": '{ changes: TextChange[]; value: string; by: "reader" | "host" }',
   "playground-state": 'PlaygroundEventMap["playground-state"]["detail"]',
   "playground-items": 'PlaygroundEventMap["playground-items"]["detail"]',
   "playground-diagnostics": 'PlaygroundEventMap["playground-diagnostics"]["detail"]',
@@ -196,15 +198,17 @@ function build(api: ElementApi): ElementModel {
       templates.push({ prop: p.name, ...template, description: p.description });
       continue;
     }
-    if (p.name === "code") continue;
+    if (p.name === "value") continue;
     properties.push({ prop: p.name, type: tsType(p.type, imports), description: p.description });
   }
-  const events: EventProp[] = api.events.map((e) => ({
-    event: e.name,
-    prop: HANDLER[e.name] ?? `on${pascal(e.name.replace(/^playground-/, ""))}`,
-    detail: tsType(DETAIL[e.name] ?? "unknown", imports),
-    description: e.description,
-  }));
+  const events: EventProp[] = api.events
+    .filter((e) => e.name.startsWith("playground-"))
+    .map((e) => ({
+      event: e.name,
+      prop: HANDLER[e.name] ?? `on${pascal(e.name.replace(/^playground-/, ""))}`,
+      detail: tsType(DETAIL[e.name] ?? "unknown", imports),
+      description: e.description,
+    }));
   const members = [
     ...api.properties.map((p) => ({
       name: p.name,
@@ -241,11 +245,11 @@ function build(api: ElementApi): ElementModel {
   };
 }
 
-/** The three elements, arranged for the generators. */
+/** The elements, arranged for the generators. */
 export const elements = (): ElementModel[] => API.map(build);
 
-/** Whether the element has the program as `code`. */
-export const hasCode = (e: ElementModel): boolean => e.members.some((m) => m.name === "code");
+/** Whether the element has the program as `value`. */
+export const hasCode = (e: ElementModel): boolean => e.members.some((m) => m.name === "value");
 
 /** A doc text on one line, safe inside a block comment. */
 export const oneLine = (text: string): string =>

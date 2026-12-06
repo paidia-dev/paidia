@@ -173,8 +173,8 @@ ${replay}
       const detail = event.detail;
       // The page's own write is not an edit to report.
       if (detail?.by === "host") return;
-      code = detail.code;
-      ${handler}?.(detail.code, detail);
+      code = detail.value;
+      ${handler}?.(detail.value, detail);
     });`
         : `    on(${lit(v.event)}, (event) => ${handler}?.(event.detail, event));`;
     })
@@ -196,7 +196,7 @@ ${replay}
   const effectCode = withCode
     ? `  // The controlled code: written only when it differs.
   $effect(() => {
-    if (element && code !== undefined && element.code !== code) element.code = code;
+    if (element && code !== undefined && element.value !== code) element.value = code;
   });
 `
     : "";

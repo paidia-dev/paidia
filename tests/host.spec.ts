@@ -28,7 +28,7 @@ async function make(
     w.events ??= [];
     for (const { id, code, seeds } of elements) {
       const el = document.createElement("paidia-playground") as HTMLElement & {
-        code: string;
+        value: string;
         seed(snapshot: unknown): void;
       };
       el.id = id;
@@ -36,7 +36,7 @@ async function make(
       el.setAttribute("language", "echo");
       el.setAttribute("base", "/");
       el.textContent = "\n    from the text\n";
-      if (code !== undefined) el.code = code;
+      if (code !== undefined) el.value = code;
       for (const [output, items] of seeds ?? [])
         el.seed({ snapshot: 1, output, language: "echo", items, status: "ok" });
       for (const type of ["playground-change", "playground-items", "playground-state"])
@@ -106,7 +106,7 @@ test("two elements stay in step through change events, without echo or a moved c
   const changes = await events(page, "a", "playground-change");
   expect(changes.at(-1)?.detail).toEqual({
     changes: [{ from: 0, to: 0, insert: "X" }],
-    code: 'X  echo "a"\nline two',
+    value: 'X  echo "a"\nline two',
     by: "reader",
   });
   // A remote change fires nothing.
@@ -129,13 +129,13 @@ test("two elements stay in step through change events, without echo or a moved c
   // The code property after connecting: a remote change, no event.
   const before = (await events(page, "a", "playground-change")).length;
   await page.evaluate(() => {
-    (document.getElementById("a") as HTMLElement & { code: string }).code = "echo set";
+    (document.getElementById("a") as HTMLElement & { value: string }).value = "echo set";
   });
   await expect(a).toHaveText("echo set");
   expect(await events(page, "a", "playground-change")).toHaveLength(before);
   expect(
     await page.evaluate(
-      () => (document.getElementById("a") as HTMLElement & { code: string }).code,
+      () => (document.getElementById("a") as HTMLElement & { value: string }).value,
     ),
   ).toBe("echo set");
   // An invalid change set is refused, and changes nothing.
@@ -331,12 +331,12 @@ test("activate() starts the engine and the editor's language server, and runs no
   const done = page.evaluate(async () => {
     const el = document.createElement("paidia-playground") as HTMLElement & {
       activate(): Promise<void>;
-      code: string;
+      value: string;
     };
     el.id = "act";
     el.setAttribute("language", "echo");
     el.setAttribute("base", "/");
-    el.code = 'echo "a"\n!wrong';
+    el.value = 'echo "a"\n!wrong';
     const states: string[] = [];
     const items: unknown[] = [];
     el.addEventListener("playground-state", (e) => states.push((e as CustomEvent).detail.engine));

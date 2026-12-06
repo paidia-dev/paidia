@@ -174,7 +174,7 @@ for await (const file of walk(join(dir, "element"))) if (/\.jsx?$/.test(file)) a
 
 await writeFile(join(dir, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 await copyFile(
-  join(root, "packages", "solid", "playground.css"),
+  join(root, "packages", "view", "playground.css"),
   join(dir, "solid", "playground.css"),
 );
 await copyFile(join(root, "packages", "element", "static.css"), join(dir, "element", "static.css"));

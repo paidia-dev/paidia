@@ -55,6 +55,11 @@ export type ControlSnapshot = Pick<
 > & {
   readonly language: ControlLanguage | undefined;
   readonly output?: string | undefined;
+  /**
+   * The view draws Run itself and names the site's remote in it (`configure({ sandbox: {
+   * consent: "notice" } })`, the default): its label reads "Run on {host}" until the reader agrees.
+   */
+  readonly notice?: boolean | undefined;
 };
 
 export interface Control {
@@ -71,8 +76,30 @@ export interface Control {
    * output's status, not the press's.
    */
   press?(pg: Playground, event: Event | undefined, snapshot: ControlSnapshot): void | Promise<void>;
-  /** A view of its own instead of a button (the examples menu): a function the view package gives a type to. */
-  readonly view?: () => Promise<unknown>;
+  /**
+   * A view of its own instead of a button (D108's host-mount contract): the view gets an element
+   * whose inside it owns, in the light DOM when the control is not built in so that the site's
+   * stylesheet reaches it. `update` is called when the playground changed, `destroy` when the
+   * control goes.
+   */
+  readonly view?: (
+    host: HTMLElement,
+    control: BoundControl,
+    context: ControlViewContext,
+  ) => ControlViewHandle;
+}
+
+/** What a control's view reads besides its control. */
+export interface ControlViewContext {
+  readonly pg: Playground;
+  /** The translator now (the language can change): read it at each draw. */
+  translator(): Translator;
+}
+
+/** What a control's view gives back. */
+export interface ControlViewHandle {
+  update(): void;
+  destroy(): void;
 }
 
 /** A control bound to a playground. */
@@ -96,6 +123,8 @@ export interface ViewFacts {
   readonly readOnly?: boolean | undefined;
   readonly keymap?: Keymap | undefined;
   readonly examples?: number | undefined;
+  /** The view names the site's remote in Run until the reader agrees (`ControlSnapshot.notice`). */
+  readonly notice?: boolean | undefined;
 }
 
 /** Built-in names are taken; the built-in definitions are data (`builtin.ts`). */
@@ -144,6 +173,7 @@ export function controlSnapshot(pg: Playground, view: ViewFacts = {}): ControlSn
     keymap: view.keymap ?? keymap,
     examples: view.examples ?? examples,
     ...(view.output === undefined ? {} : { output: view.output }),
+    ...(view.notice === undefined ? {} : { notice: view.notice }),
   };
 }
 

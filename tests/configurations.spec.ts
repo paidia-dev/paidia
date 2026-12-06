@@ -271,9 +271,9 @@ test.afterAll(async () => {
   await site?.close();
 });
 
-const run = (id: string, prints: string): Step => ({
+const run = (id: string, prints: string, button = `#${id} .pg-run`): Step => ({
   phase: "active",
-  act: (page) => page.locator(`#${id} .pg-run`).click(),
+  act: (page) => page.locator(button).click(),
   done: (page) => expect(page.locator(`#${id} .pg-output`)).toContainText(prints),
 });
 const mounted = (id: string) => (page: Page) =>
@@ -340,7 +340,7 @@ test(`readonly-none: ${CONFIGURATIONS["readonly-none"].page}`, async ({ browser,
         run("p", prints),
         {
           phase: "edit",
-          act: (page) => page.locator("#edit").click(),
+          act: (page) => page.locator("#edit button").click(),
           done: (page) => expect(page.locator("#p .cm-content")).toBeVisible(),
         },
       ],
@@ -362,7 +362,7 @@ test(`readonly-none: ${CONFIGURATIONS["readonly-none"].page}`, async ({ browser,
   budget("readonly-none", scripts);
 });
 
-for (const name of ["run", "basic", "full"] as const)
+for (const name of ["run", "parts", "basic", "full"] as const)
   test(`${name}: ${CONFIGURATIONS[name].page}`, async ({ browser, browserName }) => {
     const found: Record<string, Record<string, string[]>> = {};
     const scripts: number[] = [];
@@ -371,7 +371,10 @@ for (const name of ["run", "basic", "full"] as const)
         browser,
         `${site.url}/${name}-${language}.html`,
         [siteSource],
-        [{ phase: "parse", done: mounted("p") }, run("p", prints)],
+        [
+          { phase: "parse", done: mounted("p") },
+          name === "parts" ? run("p", prints, "#go button") : run("p", prints),
+        ],
         "p",
       );
       // The ladder (D114): `run` has no editor; `basic` no session, completion, lint or `marked`.
@@ -380,10 +383,18 @@ for (const name of ["run", "basic", "full"] as const)
       // gave the code: it loads none until a code item of an output needs it (D112).
       const highlighter = scriptOf("highlighter");
       const highlighted = fetched.filter((p) => highlighter.has(p));
-      if (name === "run")
-        expect((phases["parse"] ?? []).filter((p) => highlighter.has(p))).toEqual([]);
+      const noEditor = name === "run" || name === "parts";
+      if (noEditor) expect((phases["parse"] ?? []).filter((p) => highlighter.has(p))).toEqual([]);
       else expect(highlighted).not.toEqual([]);
-      if (name === "run") expect(fetched.filter((p) => /\/element\/editor-/.test(p))).toEqual([]);
+      if (noEditor) expect(fetched.filter((p) => /\/element\/editor-/.test(p))).toEqual([]);
+      // Text and ANSI are the base pane's: a language that prints only those loads no rich pane, so
+      // no Solid, in a run (D118). A built language whose run prints a code item loads it, until
+      // the rich views are plain DOM; its pages still hold the golden list, but not the budget.
+      const textOnly = language === "echo" || language === "roles";
+      if (noEditor && textOnly)
+        expect(fetched.filter((p) => /\/element\/(PlaygroundOutput|rich-pane)-/.test(p))).toEqual(
+          [],
+        );
       if (name === "basic")
         expect(fetched.filter((p) => /\/element\/(editor-lsp|lsp|marked\.esm)-/.test(p))).toEqual(
           [],
@@ -392,7 +403,7 @@ for (const name of ["run", "basic", "full"] as const)
       if (name !== "full")
         for (const file of lspOnlyFiles(language)) expect(requested).not.toContain(file);
       found[language] = phases;
-      scripts.push(script);
+      if (textOnly || !noEditor) scripts.push(script);
     }
     golden(name, browserName, found);
     budget(name, scripts);

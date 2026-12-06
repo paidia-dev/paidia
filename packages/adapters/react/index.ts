@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 "use client";
 /**
- * `paidia/react` (docs/plan.md D87): the three elements as React
- * components (`Playground`, `PlaygroundOutput`, `PlaygroundItems`), typed props
+ * `paidia/react` (docs/plan.md D87): the four elements as React
+ * components (`Playground`, `PlaygroundOutput`, `PlaygroundItems`, `PlaygroundControl`), typed props
  * and events, the hooks, and the JSX types of the bare elements. The components
  * are printed from the elements' API (`packages/adapters/gen`).
  *

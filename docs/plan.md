@@ -7240,6 +7240,81 @@ fetches. The protocol gains one optional manifest field; the manifest stays `1`.
   a stale form fails; the configurations' goldens hold that the translator and the grammar file
   are not fetched.
 
+### D118. The view package, the shell and `<paidia-control>` (W9a, 2026-12-06)
+
+The playground's own view is plain DOM, with no framework; the first of the views that D108's
+amendments move off Solid. Solid draws only the rich panes, until their views follow (W9b).
+
+- **`packages/view`** holds the views and `dom.ts`, three helpers (1.1 kB brotli together): `h()`
+  and `s()` make an element with `createElement`, attributes, `textContent` and listeners (never
+  `style`, never markup: `toNodes` stays the one HTML sink); `keyedList()` keeps each item's node
+  and moves only the nodes outside the longest increasing run of old positions (`stayingIndices`),
+  with `moveBefore()` where the browser has it and `insertBefore()` elsewhere (feature-detected;
+  a node that cannot move that way is inserted); `outputSink()` appends text to the last text
+  node and writes once per animation frame. A view subscribes to the model's `select()` slices
+  and sets only what changed (`set` and `setText` write a value only when it differs).
+  The shell is `mountPlayground()`: toolbar built on `paidia/controls` (`drawControl`), the
+  indicator, tabs and one pane for text and ANSI, the live region, and the translator
+  (`createViewMessages`). The default sheet moved from `packages/solid/playground.css` to
+  `packages/view/playground.css`; `paidia/solid/playground.css` is still exported, from the new
+  path.
+- **`<paidia-playground>` renders it.** The element is a plain-DOM class (`element/playground.ts`);
+  Solid loads (a chunk of its own, `rich-pane`) only when an output has an item that is not text
+  or ANSI, or the remote's consent question is asked. Solid delegates events at the container it
+  renders into, so that container stays in the page (`display: contents`, class `pg-rich`) and
+  takes the base pane's place. A page with `editor="none"` and a language that prints text
+  fetches no Solid and no rich chunk (`run`, below).
+- **`<paidia-control for name output>`** draws a control of `paidia/controls` or wraps the
+  site's own element. Empty, it draws the framework's button in its shadow root and keeps the
+  box of that button until then (`static.css`). With a child, it is the site's: the element
+  keeps `disabled`, `aria-busy` and `aria-pressed` on it (only those it set; the site's own
+  stay) and the press goes through `commandfor` or a click. A control a site defined
+  (`Control.view`, typed as `view(host, control, ctx) -> { update, destroy }`) gets a host
+  element in the light DOM, slotted into the control's place. States: `disabled`, `busy`,
+  `running`, `problem`, `unavailable`, `pressed`. The part, slots and tokens of the toolbar's
+  buttons are the same.
+- **The `edit` control**, never in the stock toolbar: a site names it (`toolbar`, `<paidia-control
+  name="edit">`, `commandfor` with `--edit`) or calls `edit({ editor? })`. It clears `readonly`
+  and, from `editor="none"`, raises the rung to the call's, else `configure({ defaults: {
+  editor } })`, else `full`. Hidden while the code is editable. Fences and `upgrade()` take
+  `editor`; `upgrade()` also `readonly` (`data-pg-readonly`).
+- **`configure({ defaults })`** (`editor`, `autorun`; `autorun` is recorded and inert until
+  W17).
+- **Consent `notice`** (D109 row 22): the default. The Run the framework draws reads "Run on
+  {host}" (the ASCII host) until the reader has sent code to that host; the drawn button is
+  registered with `nameRemoteHost()` and its trusted press agrees. A site's own button,
+  `run()` from a script and foreign code ask, as in `ask`. `ask` and `site` stay; `hostShown`
+  is gone.
+- **Any site that produces HTML**, for `<paidia-playground>`: its light DOM, attributes and
+  siblings are never changed; a removal and reinsertion in one task keeps the editor (the
+  teardown waits for a microtask and checks `isConnected`; `connectedMoveCallback` keeps
+  everything); the page's text is live (a `MutationObserver` on the element's subtree and on
+  the attached `<pre>`, nothing document-wide); the echo rule holds the last 32 reported texts
+  and ignores a write of one of them, also a late one; the element is form-associated
+  (`ElementInternals`, `setFormValue` on every change and, from the shell, from the page's text
+  before the chunk loads); `name`, `form`, `labels`, `value` (was `code`), `defaultValue`;
+  `formResetCallback` is `reset()`, `formDisabledCallback` read-only, `formStateRestoreCallback`
+  only in mode `restore`, never when read-only or `storage` is `none`, never a run; `input` per
+  reader change, `change` when the reader leaves the editor changed, both after `value` holds
+  the text (the editor's own `input` stops at the shadow root); event names lowercase with
+  dashes, bubbling, composed, JSON details; `playground-change`'s detail is `{ changes, value,
+  by }`. The wrappers keep their `code` prop and write `value` until their rewrite (W9c).
+- **Deviations from the brief, with reasons.** The Solid `<Playground>` of `paidia/solid`
+  stays (it is not used by the elements): the consumer site that tests the npm package imports
+  it, and its replacement is W9c's. The generators' wrapper events leave out `input` and
+  `change`: they are DOM events a framework already types. The `--format` and `--copy`
+  commands are not added.
+- **Measured** (2026-12-06, brotli, Chromium): the `run` configuration (`editor="none"`, a
+  language that prints text) 68.0 kB, from 128.3 kB (budget 69.4 kB; the 48 kB target needs the
+  model's own 28 kB to shrink, not the view: `playground` is 53.8 kB, of which the view is
+  about 8 kB); `parts` (`run` and a `<paidia-control>`) 69.7 kB, the control's chunk 1.7 kB.
+  `full` 245.5 kB, `basic` 233.5 kB, `readonly-none` 247.1 kB (with the control's chunk), the
+  wrappers' page 331.1 kB: budgets moved up 2 % over the measure.
+- **Tests:** one `element` spec with steps for the guarantees (three browsers), one for
+  `<paidia-control>`, the consent specs of `remote` (`notice` names the host and sends on the
+  drawn Run, a site's button asks, `site` says nothing; `ask` holds, as before), `readonly-none`
+  with the Edit control, `parts`, and `stayingIndices` by unit test.
+
 ## 4. Repository layout
 
 ```

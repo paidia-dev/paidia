@@ -16,6 +16,7 @@ import {
   freezeSandbox,
   type SandboxOptions,
   sandboxSettings,
+  settings,
 } from "./config.ts";
 import { webStorage } from "../core/storage.ts";
 
@@ -24,10 +25,24 @@ const DEFAULT = {
   network: [],
   renderers: "built-in",
   autorun: false,
-  consent: "ask",
+  consent: "notice",
 };
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("configure({ defaults }) (D118)", () => {
+  it("records the editor rung and autorun, refuses the rest, and may change after the first engine", () => {
+    expect(settings().defaults).toEqual({});
+    configure({ defaults: { editor: "basic", autorun: true } });
+    expect(settings().defaults).toEqual({ editor: "basic", autorun: true });
+    expect(Object.isFrozen(settings().defaults)).toBe(true);
+    expect(() => configure({ defaults: { editor: "plain" } as never })).toThrow(/editor "plain"/);
+    expect(() => configure({ defaults: { sandbox: "x" } as never })).toThrow(/unknown key/);
+    expect(settings().defaults).toEqual({ editor: "basic", autorun: true });
+    configure({ defaults: { editor: "none" } });
+    expect(settings().defaults).toEqual({ editor: "none", autorun: true });
+  });
+});
 
 describe("configure({ sandbox }) (D105)", () => {
   it("starts at the default", () => {
@@ -339,7 +354,7 @@ describe("configure({ remotes }) (D93)", () => {
     expect(() =>
       configure({ sandbox: { consent: "site" }, remotes: { run: { url: "http://x/" } } as never }),
     ).toThrow(TypeError);
-    expect(sandboxSettings().consent).toBe("ask");
+    expect(sandboxSettings().consent).toBe("notice");
   });
 
   it("takes wss, and ws to a loopback host only", () => {
@@ -448,8 +463,12 @@ describe("frozen when the first engine starts (D105)", () => {
     expect(sandboxSettings()).toMatchObject({ network: ["https://a.example"], renderers: ["toy"] });
     expect(() => configure({ sandbox: { renderers: "package" } })).toThrowError(frozen);
     expect(() => configure({ sandbox: { renderers: ["toy", "other"] } })).toThrowError(frozen);
+    // Consent tightens along site, notice, ask.
+    configure({ sandbox: { consent: "notice" } });
+    expect(sandboxSettings().consent).toBe("notice");
     configure({ sandbox: { renderers: "built-in", consent: "ask" } });
     expect(sandboxSettings()).toMatchObject({ renderers: "built-in", consent: "ask" });
+    expect(() => configure({ sandbox: { consent: "notice" } })).toThrowError(frozen);
     expect(() => configure({ sandbox: { consent: "site" } })).toThrowError(frozen);
     expect(sandboxSettings().consent).toBe("ask");
   });

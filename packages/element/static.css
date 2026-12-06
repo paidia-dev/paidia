@@ -168,4 +168,11 @@
   .pg-static-output > .pg-item:last-child {
     margin-bottom: 0;
   }
+  /* An empty control keeps the box of the button it will draw (D118): a site's own `<button>` inside needs none. */
+  paidia-control:not(:state(mounted)):empty {
+    display: inline-block;
+    box-sizing: border-box;
+    min-width: calc(2.5 * var(--pg-control-height, var(--pgd-control-height, 28px)));
+    min-height: var(--pg-control-height, var(--pgd-control-height, 28px));
+  }
 }

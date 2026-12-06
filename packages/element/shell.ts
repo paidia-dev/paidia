@@ -1,6 +1,6 @@
 /**
  * An element that answers before its chunk is there (docs/plan.md D69). The
- * three elements are defined by `define.js` as these small shells; each loads
+ * four elements are defined by `define.js` as these small shells; each loads
  * its implementation (the model, the Solid UI) when its `load` attribute says
  * (D110): `visible` (the default) when it comes within one viewport of the
  * visible area, `idle` when the browser is idle, `click` on the first pointer,
@@ -25,6 +25,12 @@
 export interface Implementation {
   /** The element is connected (again): draw. */
   connected(): void;
+  /** The form the element is in was reset: the page's text comes back. */
+  formReset?(): void;
+  /** A `<fieldset disabled>` or `disabled` made the element disabled, or no longer: read-only, controls unavailable. */
+  formDisabled?(disabled: boolean): void;
+  /** The browser restores what it kept (`mode` `restore`), or fills it in (`autocomplete`). */
+  formRestore?(state: string, mode: "restore" | "autocomplete"): void;
   /** It was disconnected: detach the editor, and let go of the engine after the grace period. */
   disconnected(): void;
   /** It moved by `moveBefore()`: keep everything. */
@@ -36,7 +42,11 @@ export interface Implementation {
   call(name: string, args: readonly unknown[]): unknown;
 }
 
-export type Factory = (host: HTMLElement, states: Set<string> | undefined) => Implementation;
+export type Factory = (
+  host: HTMLElement,
+  states: Set<string> | undefined,
+  internals: ElementInternals | undefined,
+) => Implementation;
 
 export interface ShellSpec {
   tag: string;
@@ -56,6 +66,11 @@ export interface ShellSpec {
   queued: readonly string[];
   /** Methods that answer at once: from `early` before the implementation, else its own. */
   answers: Readonly<Record<string, (host: HTMLElement, args: readonly unknown[]) => unknown>>;
+  /**
+   * A form-associated element (D118): `value` is what the form submits under its `name` before the
+   * implementation is there; `form` and `labels` are the element's own.
+   */
+  form?: { value: (host: HTMLElement) => string };
   /** Loads the chunk. */
   load: () => Promise<Factory>;
   /** Elements whose implementation this one's needs, loaded with it whatever their `load`. */
@@ -137,6 +152,9 @@ function onceWanted(
 export function makeShell(spec: ShellSpec): CustomElementConstructor {
   const shell = class extends HTMLElement {
     static readonly observedAttributes = spec.attributes;
+    static readonly formAssociated = spec.form !== undefined;
+    #internals: ElementInternals | undefined;
+    #disabled = false;
     #impl: Implementation | undefined;
     #loading: Promise<Implementation> | undefined;
     readonly #queue: ((impl: Implementation) => void)[] = [];
@@ -149,6 +167,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       loaders.set(this, () => void this.#load());
       const internals =
         typeof this.attachInternals === "function" ? this.attachInternals() : undefined;
+      this.#internals = internals;
       this.#states = (internals as { states?: Set<string> } | undefined)?.states;
       // A property set before the element was upgraded sits on the instance and would shadow its accessor.
       const own = (name: string) => Object.hasOwn(this, name);
@@ -190,8 +209,9 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       this.#stopWaiting = undefined;
       if (this.#loading) return this.#loading;
       this.#loading = spec.load().then((factory) => {
-        const impl = factory(this, this.#states);
+        const impl = factory(this, this.#states, this.#internals);
         this.#impl = impl;
+        if (this.#disabled) impl.formDisabled?.(true);
         for (const attribute of spec.attributes) {
           const value = this.getAttribute(attribute);
           if (value !== null) impl.attribute(attribute, value);
@@ -213,8 +233,35 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     }
 
     connectedCallback(): void {
+      this.#formValue();
       if (this.#impl) this.#impl.connected();
       else if (!this.#loading) this.#wait();
+    }
+
+    /** Before the implementation is there, the form has the page's text under the element's `name`. */
+    #formValue(): void {
+      if (spec.form && !this.#impl && this.hasAttribute("name"))
+        this.#internals?.setFormValue(spec.form.value(this));
+    }
+
+    formDisabledCallback(disabled: boolean): void {
+      this.#disabled = disabled;
+      this.#impl?.formDisabled?.(disabled);
+    }
+
+    formResetCallback(): void {
+      if (this.#impl) this.#impl.formReset?.();
+      else this.#formValue();
+    }
+
+    formStateRestoreCallback(state: unknown, mode: "restore" | "autocomplete"): void {
+      if (typeof state !== "string") return;
+      const restore = (impl: Implementation) => impl.formRestore?.(state, mode);
+      if (this.#impl) restore(this.#impl);
+      else {
+        this.#queue.push(restore);
+        void this.#load();
+      }
     }
 
     disconnectedCallback(): void {
@@ -229,6 +276,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     }
 
     attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
+      if (name === "name") this.#formValue();
       if (name === "load" && this.#stopWaiting) this.#wait();
       else if (this.#loading) for (const element of spec.needs?.(this) ?? []) wake(element);
       this.#impl?.attribute(name, value);
@@ -251,6 +299,14 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
           },
         });
       }
+      if (spec.form)
+        for (const name of ["form", "labels"] as const)
+          Object.defineProperty(proto, name, {
+            configurable: true,
+            get(this: InstanceType<typeof shell>) {
+              return this.#internals?.[name] ?? (name === "labels" ? [] : null);
+            },
+          });
       for (const name of Object.keys(spec.early)) {
         const writable = spec.writable.includes(name);
         Object.defineProperty(proto, name, {

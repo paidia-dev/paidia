@@ -1,6 +1,6 @@
 /**
  * Builds the elements: `node packages/element/build.ts <out>` writes
- * `<out>/define.js` (registers the three elements as small shells) and
+ * `<out>/define.js` (registers the four elements as small shells) and
  * `<out>/index.js` (the classes), `<out>/highlight.js` (`highlight()`, no
  * engine and no Solid), `<out>/highlight-build.js` (`paidia/highlight`: the same with the
  * build-time `Highlighter`, which holds the translator), `<out>/items.js` (items without a DOM) and `<out>/loader.js`
@@ -72,7 +72,7 @@ export async function buildElement(out: string): Promise<void> {
     },
   });
   await copyFile(
-    join(import.meta.dirname, "..", "solid", "playground.css"),
+    join(import.meta.dirname, "..", "view", "playground.css"),
     join(out, "playground.css"),
   );
   await copyFile(join(import.meta.dirname, "static.css"), join(out, "static.css"));

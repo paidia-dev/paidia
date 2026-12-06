@@ -4,7 +4,6 @@
       "/echo/cdn/index.json",
       "/echo/cdn/packages/echo.*/echo.tmLanguage.compiled.json",
       "/echo/cdn/packages/echo.*/manifest.json",
-      "/paidia/cdn/element/PlaygroundOutput-*.js",
       "/paidia/cdn/element/catalog-*.js",
       "/paidia/cdn/element/common-*.js",
       "/paidia/cdn/element/config-*.js",
@@ -12,13 +11,14 @@
       "/paidia/cdn/element/define.js",
       "/paidia/cdn/element/diagnose-*.js",
       "/paidia/cdn/element/editor-*.js",
-      "/paidia/cdn/element/graph-*.js",
       "/paidia/cdn/element/highlight-*.js",
       "/paidia/cdn/element/i18n-*.js",
+      "/paidia/cdn/element/linker-*.js",
       "/paidia/cdn/element/messages-*.js",
       "/paidia/cdn/element/outputs-*.js",
       "/paidia/cdn/element/playground-*.js",
       "/paidia/cdn/element/shells-*.js",
+      "/paidia/cdn/element/snapshot-*.js",
       "/paidia/cdn/embed.js"
     ],
     "active": [

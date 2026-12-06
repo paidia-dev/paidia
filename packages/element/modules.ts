@@ -50,12 +50,12 @@ export interface ModuleSpec {
 
 export const MODULES = {
   define: {
-    holds: "the three elements as shells, `configure`, the style registry",
+    holds: "the four elements as shells, `configure`, the style registry",
     by: ["the page's script"],
     loads: "parse",
     needs: [],
     files: ["define.js"],
-    budget: 8200,
+    budget: 8600,
     reach: "kernel",
   },
   "static-sheet": {
@@ -86,17 +86,27 @@ export const MODULES = {
     loads: "near",
     needs: [],
     files: ["controls.js"],
-    budget: 10600,
+    budget: 10900,
     reach: "page",
   },
   playground: {
-    holds: "the model, the engine, frames, the catalogue, the Solid view of `<paidia-playground>`",
+    holds:
+      "the model, the engine, frames, the catalogue, the plain-DOM view of `<paidia-playground>` (toolbar, tabs, a text and ANSI pane, the live region)",
     by: ["`<paidia-playground>`"],
     loads: "near",
     needs: ["define", "controls"],
     files: ["playground"],
-    budget: 77900,
+    budget: 54900,
     reach: "kernel",
+  },
+  control: {
+    holds: "`<paidia-control>`: one control drawn or wrapped, on `paidia/controls`",
+    by: ["`<paidia-control>`"],
+    loads: "near",
+    needs: ["define", "controls", "playground"],
+    files: ["control"],
+    budget: 1800,
+    reach: "page",
   },
   output: {
     holds: "`<paidia-output>`'s view",
@@ -104,7 +114,17 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["output"],
-    budget: 74500,
+    budget: 76200,
+    reach: "page",
+  },
+  "rich-pane": {
+    holds:
+      "the Solid bridge of a playground's rich panes (an item that is not text or ANSI), until their plain views land",
+    by: ["an item of a kind the base pane does not draw"],
+    loads: "item",
+    needs: ["playground", "output"],
+    files: ["rich-pane"],
+    budget: 400,
     reach: "page",
   },
   items: {
@@ -113,7 +133,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define"],
     files: ["items"],
-    budget: 76200,
+    budget: 77900,
     reach: "page",
   },
   highlighter: {
@@ -150,7 +170,7 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground", "highlighter"],
     files: ["editor"],
-    budget: 103700,
+    budget: 103800,
     reach: "page",
   },
   "editor-lsp": {
@@ -300,7 +320,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["index.js"],
-    budget: 8700,
+    budget: 9100,
     reach: "kernel",
   },
   highlight: {
@@ -329,7 +349,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["items.js"],
-    budget: 7500,
+    budget: 7700,
     reach: "page",
   },
   "highlight-sheet": {
@@ -338,7 +358,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["playground.css"],
-    budget: 5600,
+    budget: 5700,
     reach: "data",
   },
   loader: {
@@ -356,7 +376,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["../embed.js"],
-    budget: 5200,
+    budget: 5000,
     reach: "kernel",
   },
 } as const satisfies Record<string, ModuleSpec>;
@@ -392,35 +412,40 @@ export const CONFIGURATIONS = {
   },
   "below-fold": {
     page: "two playgrounds three viewports below the top",
-    budget: 235200,
+    budget: 219700,
     asserts: "nothing but `define` is fetched until a playground comes near (D110)",
   },
   upgrade: {
     page: "one script with `data-upgrade`, blocks three viewports below the top",
-    budget: 236400,
-    parse: 20700,
+    budget: 220900,
+    parse: 19400,
     asserts: "nothing but `define` and `upgrade` is fetched until a block comes near (D110)",
   },
   run: {
     page: '`editor="none"`, code coloured by the build',
-    budget: 116100,
+    budget: 69400,
     asserts:
-      "no editor chunk, and no highlighter chunk before a code item; a package with a worker per role fetches only the `outputs` worker's files (D113)",
+      "no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no Solid or rich-pane chunk (D118); a package with a worker per role fetches only the `outputs` worker's files (D113)",
+  },
+  parts: {
+    page: '`run` and a `<paidia-control name="run">` beside the playground',
+    budget: 71200,
+    asserts: "the control's chunk is the one file more than `run` fetches (D118)",
   },
   "readonly-none": {
-    page: '`editor="none"` and a site\'s own Edit button, which clears `readonly` and raises the rung',
-    budget: 235200,
+    page: '`editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung',
+    budget: 252100,
     asserts: "no editor chunk before Edit; Edit loads it once; the code's box does not move (D106)",
   },
   basic: {
     page: '`editor="basic"`, a language with a server',
-    budget: 222700,
+    budget: 238200,
     asserts:
       "no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114)",
   },
   full: {
     page: "the default, a language with a server",
-    budget: 235200,
+    budget: 250400,
     asserts: "",
   },
   headless: {
@@ -430,12 +455,12 @@ export const CONFIGURATIONS = {
   },
   embed: {
     page: '`editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers',
-    budget: 228800,
+    budget: 213300,
     asserts: "",
   },
   wrappers: {
     page: "React, Preact, Vue, Svelte and Angular, rendered on a server and hydrated, on `full`",
-    budget: 324100,
+    budget: 337800,
     asserts: "",
   },
 } as const satisfies Record<string, Configuration>;

@@ -6,6 +6,7 @@
   import type { PlaygroundProps } from "./props.js";
 
   let {
+    name,
     language,
     base,
     scope,
@@ -84,8 +85,8 @@
       const detail = event.detail;
       // The page's own write is not an edit to report.
       if (detail?.by === "host") return;
-      code = detail.code;
-      oncodechange?.(detail.code, detail);
+      code = detail.value;
+      oncodechange?.(detail.value, detail);
     });
     on("playground-state", (event) => onstate?.(event.detail, event));
     on("playground-items", (event) => onitems?.(event.detail, event));
@@ -114,13 +115,14 @@
   });
   // The controlled code: written only when it differs.
   $effect(() => {
-    if (element && code !== undefined && element.code !== code) element.code = code;
+    if (element && code !== undefined && element.value !== code) element.value = code;
   });
 </script>
 
 <!-- svelte-ignore a11y_misplaced_scope: `scope` is the playground's, not a table cell's -->
 <paidia-playground
   bind:this={element}
+  name={name}
   language={language}
   base={base}
   scope={scope}

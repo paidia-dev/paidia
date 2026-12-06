@@ -116,11 +116,11 @@ export function playground(page: BrowserPage, selector = "paidia-playground"): P
   };
   return {
     ready,
-    code: async () => (await get("code")) as string,
+    code: async () => (await get("value")) as string,
     setCode: async (code) => {
       await page.evaluate(
         ([sel, text]: [string, string]) => {
-          (document.querySelector(sel) as Host)["code"] = text;
+          (document.querySelector(sel) as Host)["value"] = text;
         },
         [selector, code] as [string, string],
       );

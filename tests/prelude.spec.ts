@@ -23,7 +23,7 @@ test("a setup and a prelude run before the code, folded and read-only, out of th
   await expect(
     el.locator(".cm-lineNumbers .cm-gutterElement").filter({ hasText: /^1$/ }),
   ).toHaveCount(1);
-  expect(await el.evaluate((e) => (e as HTMLElement & { code: string }).code)).toBe(
+  expect(await el.evaluate((e) => (e as HTMLElement & { value: string }).value)).toBe(
     'echo "code"\n!wrong',
   );
 
@@ -52,12 +52,12 @@ test("a setup and a prelude run before the code, folded and read-only, out of th
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("echo new");
   await expect(content).toContainText('echo "from the prelude"');
-  expect(await el.evaluate((e) => (e as HTMLElement & { code: string }).code)).toBe("echo new");
+  expect(await el.evaluate((e) => (e as HTMLElement & { value: string }).value)).toBe("echo new");
 
   // Reset brings the code back, and leaves the prefix alone.
   await el.locator(".pg-reset").click();
   await expect
-    .poll(() => el.evaluate((e) => (e as HTMLElement & { code: string }).code))
+    .poll(() => el.evaluate((e) => (e as HTMLElement & { value: string }).value))
     .toBe('echo "code"\n!wrong');
   await expect(content).toContainText('echo "from the prelude"');
 });

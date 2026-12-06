@@ -61,7 +61,7 @@ export async function buildThemeBuilder(out: string): Promise<void> {
     },
   });
   await copyFile(join(here, "builder.css"), join(out, "builder.css"));
-  await copyFile(join(here, "..", "..", "solid", "playground.css"), join(out, "playground.css"));
+  await copyFile(join(here, "..", "..", "view", "playground.css"), join(out, "playground.css"));
   await writeFile(join(out, "index.html"), PAGE);
 }
 

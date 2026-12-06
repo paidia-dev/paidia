@@ -20,6 +20,7 @@ export {
 export {
   configure,
   defaultBase,
+  type Defaults,
   type FramesOption,
   type RemoteConfig,
   type Sandbox,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * `paidia/vue` (docs/plan.md D89): the three elements as Vue components
- * (`Playground`, `PlaygroundOutput`, `PlaygroundItems`), typed props and
+ * `paidia/vue` (docs/plan.md D89): the four elements as Vue components
+ * (`Playground`, `PlaygroundOutput`, `PlaygroundItems`, `PlaygroundControl`), typed props and
  * events, and the composables. The components are printed from the elements'
  * API (`packages/adapters/gen`); they are plain `defineComponent`s, so no
  * `isCustomElement` setting is needed. Vue 3.5.

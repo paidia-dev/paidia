@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
 
 const codeOf = (el: import("@playwright/test").Locator) =>
-  el.evaluate((e) => (e as HTMLElement & { code: string }).code);
+  el.evaluate((e) => (e as HTMLElement & { value: string }).value);
 
 test("a cell runs after its dependencies' documents, each once, and shows them folded", async ({
   page,
@@ -61,7 +61,7 @@ test("a change in a dependency marks the outputs stale, and runs nothing by itse
 
   const first = page.locator("#first");
   await first.evaluate((e) => {
-    (e as HTMLElement & { code: string }).code = 'echo "changed"';
+    (e as HTMLElement & { value: string }).value = 'echo "changed"';
   });
   await expect.poll(() => second.evaluate((e) => e.matches(":state(stale)"))).toBe(true);
   // The old output is still there until the reader runs it again, and then holds the new text.
@@ -199,7 +199,7 @@ test("a dependency's change updates a dependent's editor in place: undo, fold an
   await page.keyboard.type(" # mine");
   expect(await codeOf(third)).toBe('echo "third" # mine');
   await page.locator("#second").evaluate((e) => {
-    (e as HTMLElement & { code: string }).code = 'echo "second"\necho "more"';
+    (e as HTMLElement & { value: string }).value = 'echo "second"\necho "more"';
   });
   await expect(third.locator(".pg-prelude-toggle")).toHaveText("▸ Prelude (5 lines)");
   // The code box is where it was, the code is the reader's, and the selection is kept.
@@ -218,7 +218,7 @@ test("a dependency's change updates a dependent's editor in place: undo, fold an
   await third.locator(".pg-prelude-toggle").click();
   await expect(third.locator(".pg-prelude-toggle")).toHaveText("▾ Prelude (5 lines)");
   await page.locator("#second").evaluate((e) => {
-    (e as HTMLElement & { code: string }).code = 'echo "second"';
+    (e as HTMLElement & { value: string }).value = 'echo "second"';
   });
   await expect(third.locator(".pg-prelude-toggle")).toHaveText("▾ Prelude (4 lines)");
   await expect(content.locator(".pg-prelude-line")).toHaveCount(4);

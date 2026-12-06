@@ -91,7 +91,7 @@ only.
 ```ts
 import { configure } from "paidia/element/define";
 
-configure({ sandbox: { consent: "ask" } });
+configure({ sandbox: { consent: "notice" } });
 ```
 
 `configure({ sandbox })` is the only place the setting is read, and it is read from your own
@@ -112,7 +112,7 @@ The setting holds these keys:
 
 | Key | Values | Does |
 |---|---|---|
-| `consent` | `"ask"` (default), `"site"` | `"ask"`: the reader agrees, in a notice that names the host, before a playground's code goes to a remote; `"site"`: your page, not the reader, consents (use it only where you have told your readers). Was `configure({ consent })`. |
+| `consent` | `"notice"` (default), `"ask"`, `"site"` | `"notice"`: the Run the framework draws reads "Run on *host*" until the reader has sent code there, and a press of it sends; any other press (your own button, `run()` from a click handler) asks first, in a notice that names the host. `"ask"`: every press asks. `"site"`: your page, not the reader, consents (use it only where you have told your readers). Foreign code always asks. Was `configure({ consent })`. |
 | `network` | `[]` (default), a list of origins | The origins your own programs may reach. See "Network". |
 | `renderers` | `"built-in"` (default), `"package"`, a list of package ids | `"built-in"`: a package's renderers do not run; `"package"` or ids let those packages' own renderers run. `"default"` is gone. See "Renderers". |
 
@@ -202,7 +202,7 @@ a URL, or a name you did not list, is the error `remote-unknown` and connects to
 nothing but your script can name a remote (not a fence, `data-pg-*`, a manifest, a message or the
 URL). The sandbox frame and the workers never open a connection to it; the page does.
 
-What a reader sees: a press of Run that would send code to the remote is held back, and a notice
+What a reader sees when the press is not the drawn Run's (or under `ask`): a press of Run that would send code to the remote is held back, and a notice
 in the output pane (below the code, which does not move) says "Running this sends your code to *host*, which runs it for this site.
 Send it?". Only its button agrees; Escape or Cancel sends nothing, and pressing Run again asks
 again. After the reader agrees, that playground runs on the remote without asking until the page

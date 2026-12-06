@@ -5,7 +5,7 @@
 import { createElement } from "preact";
 import type { ComponentChildren, Ref, VNode } from "preact";
 import { useCallback, useLayoutEffect, useRef } from "preact/hooks";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, CodeRange, Diagnostic, ExampleItem, Hover, InlayHint, Item, Live, MessageOverrides, OutputDecl, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RangeInput, RunInfo, RunOptions, StorageOption, TextChange, Token } from "../../../element/generated/elements.ts";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, CodeRange, Diagnostic, ExampleItem, Hover, InlayHint, Item, Live, MessageOverrides, OutputDecl, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RangeInput, RunInfo, RunOptions, StorageOption, TextChange, Token } from "../../../element/generated/elements.ts";
 
 /** The props every element takes. `style` is left out: the page's policy refuses a `style` attribute. */
 export interface HostProps {
@@ -132,7 +132,7 @@ function useHost(
         const detail = (event as CustomEvent).detail;
         if (code) {
           // The page's own write is not an edit to report.
-          if (detail?.by !== "host") handler(detail.code, detail);
+          if (detail?.by !== "host") handler(detail.value, detail);
         } else handler(detail, event);
       };
       el.addEventListener(type, listener);
@@ -161,7 +161,7 @@ function useHost(
       applied.current[name] = value;
       el[name] = value;
     }
-    if (spec.code && props["code"] !== undefined && el.code !== props["code"]) el.code = props["code"];
+    if (spec.code && props["code"] !== undefined && el.value !== props["code"]) el.value = props["code"];
   });
   const attributes: Record<string, unknown> = { ref: setHost };
   for (const [prop, attribute] of Object.entries(spec.attributes)) {
@@ -178,6 +178,8 @@ function useHost(
 }
 
 export interface PlaygroundProps extends HostProps {
+  /** The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`). */
+  name?: string;
   /** The language package: a name from the package index, or an alias. */
   language?: string;
   /** Where the packages are served from; the default is beside the built element. */
@@ -192,7 +194,7 @@ export interface PlaygroundProps extends HostProps {
   tabs?: string;
   /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
   live?: string;
-  /** The toolbar's items, from `run stop reset examples keymap`, separated by spaces. */
+  /** The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). */
   toolbar?: string;
   /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   readOnly?: boolean;
@@ -239,7 +241,7 @@ export interface PlaygroundProps extends HostProps {
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
   /** The reader changed the code: the new code, then the event's detail. A write by the page (`code`) does not call it. */
-  onCodeChange?: (code: string, detail: PlaygroundEventMap["playground-change"]["detail"]) => void;
+  onCodeChange?: (code: string, detail: { changes: unknown[]; value: string; by: "reader" | "host" }) => void;
   /** The engine, server or editor changed state. */
   onState?: (detail: PlaygroundEventMap["playground-state"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-state"]["detail"]>) => void;
   /** An output's items changed. */
@@ -255,6 +257,7 @@ export interface PlaygroundProps extends HostProps {
 const playgroundSpec: Spec = {
   tag: "paidia-playground",
   attributes: {
+    name: "name",
     language: "language",
     base: "base",
     scope: "scope",
@@ -301,6 +304,53 @@ export function Playground(
   const first = useRef(props.defaultCode);
   const code = props.code ?? first.current;
   return useHost(playgroundSpec, props, props.ref, [props.children, ...(props.children === undefined ? staticView(props.language, code) : []), ...template("setup", props.setup), ...template("prelude", props.prelude), ...template("tests", props.tests), ...examples(props.examples)]);
+}
+
+export interface PlaygroundControlProps extends HostProps {
+  /** The id of the `paidia-playground` to control. */
+  htmlFor?: string;
+  /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`. */
+  name?: string;
+  /** The output a control such as Run or Refresh is for; every output by default. */
+  output?: string;
+  /** Leaves out the default look; what function needs stays. */
+  unstyled?: boolean;
+  /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+  load?: string;
+  /** The model or its element. */
+  playground?: PlaygroundModel | Element;
+  /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
+  messages?: MessageOverrides | undefined;
+  /** It found, or lost, its model. */
+  onBind?: (detail: { playground: PlaygroundModel | Element | null }, event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => void;
+  /** The static view, for a server component: a `<pre><code>`, `<StaticCode>`. Replaces the one `code` renders. */
+  children?: ComponentChildren;
+}
+
+const playgroundControlSpec: Spec = {
+  tag: "paidia-control",
+  attributes: {
+    htmlFor: "for",
+    name: "name",
+    output: "output",
+    unstyled: "unstyled",
+    load: "load",
+  },
+  booleans: ["unstyled"],
+  properties: ["playground", "messages"],
+  events: {
+    onBind: { type: "playground-bind" },
+  },
+  replay: {
+
+  },
+  code: false,
+};
+
+export function PlaygroundControl(
+  props: PlaygroundControlProps & { ref?: Ref<PaidiaControlElement> },
+): VNode {
+  return useHost(playgroundControlSpec, props, props.ref, [props.children]);
 }
 
 export interface PlaygroundOutputProps extends HostProps {
@@ -419,4 +469,4 @@ export function PlaygroundItems(
   return useHost(playgroundItemsSpec, props, props.ref, [props.children]);
 }
 
-export type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap };
+export type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap };

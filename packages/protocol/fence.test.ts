@@ -125,6 +125,8 @@ describe("fenceAttributes", () => {
       title: "T x",
       tabs: "x y",
     });
+    expect(fenceAttributes(parseFence("editor=none"))).toEqual({ editor: "none" });
+    expect(fenceAttributes(parseFence("editor=vim"))).toEqual({});
   });
 
   test("refuses a name that would clobber or break", () => {

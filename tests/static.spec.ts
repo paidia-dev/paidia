@@ -103,7 +103,9 @@ test("the live editor shows each form's code, and a class names the language", a
   await expect(page.locator("#wrap .cm-content")).toContainText('echo "static one"');
   // The newline a generator ends a block with is not a line of the program.
   expect(
-    await page.evaluate(() => (document.getElementById("wrap") as never as { code: string }).code),
+    await page.evaluate(
+      () => (document.getElementById("wrap") as never as { value: string }).value,
+    ),
   ).toBe('echo "static one"\nShout');
   await expect(page.locator("#attached .cm-content")).toContainText('echo "static two"');
   await expect(page.locator("#classed .cm-content")).toContainText('echo "static three"');

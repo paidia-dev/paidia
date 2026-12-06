@@ -4,8 +4,6 @@
  * shadow root, and the model's events and state on the element. Loaded by the
  * shell when its `load` attribute says (shell.ts).
  */
-import { render } from "@solidjs/web";
-import { createSignal } from "solid-js";
 import type { EditorFeature, Keymap } from "../core/editor.ts";
 import { cellsOf } from "../core/cells.ts";
 import { createTranslator, type MessageOverrides, resolveLanguage } from "../core/i18n.ts";
@@ -19,7 +17,13 @@ import {
 } from "../core/facade.ts";
 import type { Storage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
-import { Playground, type ToolbarItem } from "../solid/Playground.tsx";
+import { settings } from "../kernel/index.ts";
+import { DRAWN } from "../view/controls.ts";
+import {
+  mountPlayground,
+  type PlaygroundView,
+  type PlaygroundViewOptions,
+} from "../view/playground.ts";
 import { announce, modelOf } from "./bind.ts";
 import { adoptElementStyles, fire, messagesOf, setStates, words } from "./common.ts";
 import {
@@ -29,13 +33,13 @@ import {
   idleSnapshot,
   initialState,
   languageOf,
+  preOf,
   templateText,
 } from "./early.ts";
 import type { Factory, Implementation } from "./shell.ts";
 
 /** How long a disconnected element keeps its model, for a move in the DOM done by removing and inserting. */
 const GRACE_MS = 30_000;
-const TOOLBAR: readonly ToolbarItem[] = ["run", "stop", "reset", "examples", "keymap"];
 const FEATURES: readonly EditorFeature[] = [
   "semantic-tokens",
   "signature-help",
@@ -54,6 +58,7 @@ function tabsOf(value: string | null): "all" | "none" | string[] {
 
 /** The `editor` attribute: the rungs of D114; anything else is the default, `full`. */
 function rungOf(value: string | null): EditorRung {
+  if (value === null) return settings().defaults.editor ?? "full";
   return value === "none" || value === "basic" ? value : "full";
 }
 
@@ -65,14 +70,21 @@ function liveOf(value: string | null): Live {
   return list;
 }
 
+/** How many texts the element reported a site may still send back: an echo of one is ignored (D118). */
+const ECHO_WINDOW = 32;
+
+/** What the toolbar draws when the page names no item. */
+const TOOLBAR_NAMES: readonly string[] = DRAWN;
+
 class PaidiaPlaygroundImpl implements Implementation {
   readonly #host: HTMLElement;
   readonly #states: Set<string> | undefined;
+  readonly #internals: ElementInternals | undefined;
   /** What the toolbar's indicator draws now (D106): the states `busy` and `problem`. */
   #indicator: "none" | "busy" | "failed" = "none";
   #model: Model | undefined;
   #made = "";
-  #unmount: (() => void) | undefined;
+  #view: PlaygroundView | undefined;
   #offModel: (() => void) | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
   /** The code a page set or the element kept when its model went. */
@@ -80,20 +92,32 @@ class PaidiaPlaygroundImpl implements Implementation {
   #parts: { setup?: string | undefined; prelude?: string | undefined; tests?: string | undefined } =
     {};
   #storage: PgStorage | undefined;
-  #examples: readonly { id: string; label: string; code: string }[] | undefined;
   #waiting: ((model: Model) => void)[] = [];
   #queued: ((model: Model) => void)[] = [];
-  readonly #tabs = createSignal<"all" | "none" | string[]>("all");
-  readonly #chrome = createSignal<"full" | "none">("full");
-  readonly #toolbar = createSignal<readonly ToolbarItem[] | undefined>(undefined);
-  readonly #messages = createSignal<MessageOverrides | undefined>(undefined);
-  readonly #exampleList = createSignal<
-    readonly { id: string; label: string; code: string }[] | undefined
-  >(undefined);
+  #tabs: "all" | "none" | string[] = "all";
+  #chrome: "full" | "none" = "full";
+  #toolbar: readonly string[] | undefined;
+  #messages: MessageOverrides | undefined;
+  #exampleList: readonly { id: string; label: string; code: string }[] | undefined;
+  /** A disconnection waits for the end of the task: a removal and reinsertion in one keeps everything. */
+  #leaving = false;
+  /** The page's text as the light DOM last said it: a change of it is the site's new text. */
+  #pageText = "";
+  #watcher: MutationObserver | undefined;
+  /** The texts reported since the site last wrote: an echo of one is ignored. */
+  #reported: string[] = [];
+  /** The reader changed the code since the element last fired `change`. */
+  #dirty = false;
+  #disabled = false;
 
-  constructor(host: HTMLElement, states: Set<string> | undefined) {
+  constructor(
+    host: HTMLElement,
+    states: Set<string> | undefined,
+    internals: ElementInternals | undefined,
+  ) {
     this.#host = host;
     this.#states = states;
+    this.#internals = internals;
     host.addEventListener("command", (event) => {
       const model = this.#model;
       const command = (event as Event & { command?: string }).command;
@@ -104,6 +128,18 @@ class PaidiaPlaygroundImpl implements Implementation {
       else if (command === "--activate") void model.activate({ by: event }).catch(() => {});
       else if (command === "--stop") model.stop();
       else if (command === "--reset") void model.reset().catch(() => {});
+      else if (command === "--edit") model.edit();
+    });
+    // A label of the element focuses its editor, as a label focuses a `<textarea>`: the click a
+    // label sends to the element has the element itself as its first target.
+    host.addEventListener("click", (event) => {
+      if (event.composedPath()[0] === host && this.#host.isConnected) this.#model?.focus();
+    });
+    // The reader's `change`: they left the editor with a change made.
+    host.addEventListener("focusout", (event) => {
+      const next = (event as FocusEvent).relatedTarget;
+      if (next instanceof Node && (host.contains(next) || host.shadowRoot?.contains(next))) return;
+      this.#fireChange();
     });
   }
 
@@ -130,7 +166,8 @@ class PaidiaPlaygroundImpl implements Implementation {
     const host = this.#host;
     const share = this.#attr("share");
     const kind = this.#storageKinds();
-    const storage: StorageOption | undefined = this.#storage ?? (kind === "none" ? undefined : kind);
+    const storage: StorageOption | undefined =
+      this.#storage ?? (kind === "none" ? undefined : kind);
     const key = this.#key();
     const disable = words(this.#attr("disable")).filter((w): w is EditorFeature =>
       (FEATURES as readonly string[]).includes(w),
@@ -141,6 +178,9 @@ class PaidiaPlaygroundImpl implements Implementation {
     const setup = "setup" in parts ? parts.setup : templateText(host, "setup");
     const prelude = "prelude" in parts ? parts.prelude : templateText(host, "prelude");
     const tests = "tests" in parts ? parts.tests : templateText(host, "tests");
+    const rung = this.#attr("editor")
+      ? rungOf(this.#attr("editor") ?? null)
+      : settings().defaults.editor;
     return {
       language: languageOf(host) ?? "",
       locale: resolveLanguage(host),
@@ -162,8 +202,8 @@ class PaidiaPlaygroundImpl implements Implementation {
       ...(storage ? { storage } : {}),
       ...(key && storage ? { storageKey: key } : {}),
       ...(start === "edit" || start === "focus" || start === "run" ? { start } : {}),
-      ...(host.hasAttribute("readonly") ? { readOnly: true } : {}),
-      ...(this.#attr("editor") ? { editor: rungOf(this.#attr("editor") ?? null) } : {}),
+      ...(host.hasAttribute("readonly") || this.#disabled ? { readOnly: true } : {}),
+      ...(rung ? { editor: rung } : {}),
       ...(this.#attr("keymap") === "vim" ? { keymap: "vim" as Keymap } : {}),
       ...(this.#attr("label") ? { label: this.#attr("label") as string } : {}),
       ...(disable.length > 0 ? { disable } : {}),
@@ -172,7 +212,9 @@ class PaidiaPlaygroundImpl implements Implementation {
   }
 
   #identity(): string {
-    return JSON.stringify([languageOf(this.#host), this.#attr("base"),
+    return JSON.stringify([
+      languageOf(this.#host),
+      this.#attr("base"),
       this.#attr("scope"),
       this.#attr("remote"),
     ]);
@@ -183,6 +225,8 @@ class PaidiaPlaygroundImpl implements Implementation {
     const model = createPlayground(options);
     this.#model = model;
     this.#made = this.#identity();
+    this.#pageText = codeOf(this.#host);
+    this.#reported = [];
     const forward = (type: string) => {
       const listener = (event: Event) => {
         fire(this.#host, type, (event as CustomEvent<unknown>).detail);
@@ -191,12 +235,27 @@ class PaidiaPlaygroundImpl implements Implementation {
       return () => model.removeEventListener(type, listener);
     };
     const offs = [
-      "playground-change",
       "playground-items",
       "playground-state",
       "playground-diagnostics",
       "playground-link",
     ].map(forward);
+    // `playground-change` is `{ changes, value, by }` (D118); the form has the text, `input` follows the reader.
+    const onChange = (event: Event) => {
+      const { changes, code, by } = (
+        event as CustomEvent<{ changes: unknown; code: string; by: string }>
+      ).detail;
+      this.#reported.push(code);
+      if (this.#reported.length > ECHO_WINDOW) this.#reported.shift();
+      this.#setForm(code);
+      fire(this.#host, "playground-change", { changes, value: code, by });
+      if (by === "reader") {
+        this.#dirty = true;
+        this.#host.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      }
+    };
+    model.addEventListener("playground-change", onChange);
+    offs.push(() => model.removeEventListener("playground-change", onChange));
     const offState = model.subscribe(() => this.#sync(model));
     this.#offModel = () => {
       for (const off of offs) off();
@@ -204,10 +263,62 @@ class PaidiaPlaygroundImpl implements Implementation {
     };
     const stored = this.#host.querySelector(":scope > template[data-outputs]");
     if (stored instanceof HTMLTemplateElement) this.#seedStored(model, stored);
+    this.#setForm(model.code);
+    this.#watchLight();
     for (const resolve of this.#waiting.splice(0)) resolve(model);
     for (const run of this.#queued.splice(0)) run(model);
     this.#sync(model);
     return model;
+  }
+
+  /** The code is what the form submits under the element's `name`; the reader's edit restores with it. */
+  #setForm(value: string): void {
+    this.#internals?.setFormValue(value, value);
+  }
+
+  /** `change`: the reader left the editor with a change made, after `value` holds the text. */
+  #fireChange(): void {
+    if (!this.#dirty) return;
+    this.#dirty = false;
+    this.#host.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  /**
+   * The page's text is live (D118): after start, a change of the code in the light DOM (the
+   * `<pre><code>`, the `<template>` parts, the attached `<pre>`) is the site's new text, as a write
+   * of `value`. An observer on the element's own subtree, and on the attached `<pre>`; never the
+   * document.
+   */
+  #watchLight(): void {
+    this.#watcher?.disconnect();
+    const watcher = new MutationObserver(() => {
+      const text = codeOf(this.#host);
+      if (text === this.#pageText) return;
+      this.#pageText = text;
+      this.#siteWrote(text);
+    });
+    const init = { childList: true, subtree: true, characterData: true } as const;
+    watcher.observe(this.#host, init);
+    const pre = preOf(this.#host);
+    if (pre && !this.#host.contains(pre)) watcher.observe(pre, init);
+    this.#watcher = watcher;
+  }
+
+  /**
+   * The site wrote the code (`value`, or its light DOM changed). A text the element reported since
+   * the site's last write is an echo, also a late one, and is ignored; any other text replaces the
+   * code as the site's own and starts the window again. The window holds the last
+   * `ECHO_WINDOW` reports: a site that echoes a text older than that replaces what the reader has
+   * typed since, and an echo that arrives while the reader typed the same text again is kept.
+   */
+  #siteWrote(text: string): void {
+    if (this.#reported.includes(text)) return;
+    this.#reported = [];
+    const model = this.#model;
+    if (model) {
+      if (model.code !== text) model.code = text;
+      this.#setForm(model.code);
+    } else this.#code = text;
   }
 
   /** Outputs computed at build time: snapshots, or the old `{ output: items }` record. */
@@ -235,7 +346,7 @@ class PaidiaPlaygroundImpl implements Implementation {
   #sync(model: Model): void {
     const state = model.state;
     // `mounted`: the shadow root draws; until then the page's own `<pre>` is the view (static.css).
-    const wanted: string[] = [this.#unmount ? "mounted" : "static"];
+    const wanted: string[] = [this.#view ? "mounted" : "static"];
     if (state.package === "loading") wanted.push("loading");
     if (state.package === "failed" || state.engine === "failed") wanted.push("failed");
     if (state.engine === "idle" && state.package === "loaded") wanted.push("idle");
@@ -269,7 +380,7 @@ class PaidiaPlaygroundImpl implements Implementation {
     const old = this.#model;
     if (!old) return;
     this.#code = old.code;
-    const mounted = this.#unmount !== undefined;
+    const mounted = this.#view !== undefined;
     this.#drop();
     this.#make();
     if (mounted && this.#host.isConnected) this.#mount();
@@ -278,11 +389,12 @@ class PaidiaPlaygroundImpl implements Implementation {
   #drop(): void {
     const model = this.#model;
     if (!model) return;
-    this.#unmount?.();
-    this.#unmount = undefined;
+    this.#unmount();
     announce(this.#host, undefined);
     this.#offModel?.();
     this.#offModel = undefined;
+    this.#watcher?.disconnect();
+    this.#watcher = undefined;
     this.#code = model.code;
     model.dispose();
     this.#model = undefined;
@@ -290,37 +402,52 @@ class PaidiaPlaygroundImpl implements Implementation {
     setStates(this.#states, []);
   }
 
+  #unmount(): void {
+    this.#view?.destroy();
+    this.#view = undefined;
+  }
+
+  /** What the view draws from the element's attributes and properties. */
+  #viewOptions(): PlaygroundViewOptions {
+    const host = this.#host;
+    const coloured = colouredOf(host);
+    const list = this.#exampleList ?? exampleTemplates(host);
+    const model = this.#model as Model;
+    return {
+      chrome: this.#chrome,
+      tabs: this.#tabs,
+      toolbar: this.#toolbar,
+      keymap: this.#attr("keymap") === "vim" ? "vim" : undefined,
+      messages: this.#messages,
+      host,
+      disabled: this.#disabled,
+      ...(coloured ? { coloured } : {}),
+      examples: list.length > 0 ? list : undefined,
+      onExample: (example) => this.#chosen(model, example),
+      onIndicator: (activity) => {
+        this.#indicator = activity.kind;
+        this.#sync(model);
+      },
+      onUse: (id) => this.#goTo(id),
+      rich: (options) => import("../solid/rich-pane.tsx").then((m) => m.richPane(options)),
+    };
+  }
+
+  #redraw(): void {
+    if (this.#view && this.#model) this.#view.update(this.#viewOptions());
+  }
+
   #mount(): void {
     const model = this.#model as Model;
     const root = this.#host.shadowRoot ?? this.#host.attachShadow({ mode: "open" });
     adoptElementStyles(root, this.#host);
+    // The editor's own `input` and `beforeinput` stop at the shadow root: the element's are the
+    // ones the page hears, after `value` holds the text (D118).
+    root.addEventListener("input", (event) => event.stopPropagation());
+    root.addEventListener("beforeinput", (event) => event.stopPropagation());
     const mount = document.createElement("div");
     root.replaceChildren(mount);
-    const [tabs] = this.#tabs;
-    const [chrome] = this.#chrome;
-    const [toolbar] = this.#toolbar;
-    const list = () => this.#exampleList[0]() ?? exampleTemplates(this.#host);
-    const coloured = colouredOf(this.#host);
-    this.#unmount = render(
-      () => (
-        <Playground
-          playground={model}
-          {...(coloured ? { coloured } : {})}
-          chrome={chrome()}
-          tabs={tabs()}
-          messages={this.#messages[0]()}
-          {...(toolbar() ? { toolbar: toolbar() as readonly ToolbarItem[] } : {})}
-          {...(list().length > 0 ? { examples: list() } : {})}
-          onExample={(example) => this.#chosen(model, example)}
-          onIndicator={(activity) => {
-            this.#indicator = activity.kind;
-            this.#sync(model);
-          }}
-          onUse={(id) => this.#goTo(id)}
-        />
-      ),
-      mount,
-    );
+    this.#view = mountPlayground(mount, model, this.#viewOptions());
     announce(this.#host, model);
     this.#sync(model);
   }
@@ -352,15 +479,27 @@ class PaidiaPlaygroundImpl implements Implementation {
   connected(): void {
     clearTimeout(this.#timer);
     this.#timer = undefined;
+    this.#leaving = false;
     if (!this.#model) this.#make();
-    if (!this.#unmount) this.#mount();
+    if (!this.#view) this.#mount();
   }
 
   disconnected(): void {
     const model = this.#model;
     if (!model) return;
-    this.#unmount?.();
-    this.#unmount = undefined;
+    // A removal and reinsertion in one task keeps the editor, its selection and its undo: the
+    // view goes at the end of the task, if the element is still out of the page.
+    this.#leaving = true;
+    queueMicrotask(() => {
+      if (!this.#leaving) return;
+      this.#leaving = false;
+      if (this.#host.isConnected) return;
+      this.#leave(model);
+    });
+  }
+
+  #leave(model: Model): void {
+    this.#unmount();
     model.detach();
     announce(this.#host, undefined);
     this.#host.shadowRoot?.replaceChildren();
@@ -372,6 +511,41 @@ class PaidiaPlaygroundImpl implements Implementation {
 
   moved(): void {}
 
+  formReset(): void {
+    this.#reported = [];
+    this.#dirty = false;
+    const text = codeOf(this.#host);
+    this.#code = text;
+    this.#setForm(text);
+    const model = this.#model;
+    if (model)
+      void model
+        .reset()
+        .catch(() => {})
+        .then(() => {
+          // The page's text as it is now, which a write of `value` may have changed since the start.
+          if (model.code !== text) model.code = text;
+          this.#setForm(model.code);
+        });
+  }
+
+  formDisabled(disabled: boolean): void {
+    this.#disabled = disabled;
+    this.#model?.update({ readOnly: disabled || this.#host.hasAttribute("readonly") });
+    this.#redraw();
+  }
+
+  formRestore(state: string, mode: "restore" | "autocomplete"): void {
+    // Only what the browser kept for this element, and only where the page keeps the reader's
+    // edits and lets them edit; never run (D118).
+    if (mode !== "restore" || this.#host.hasAttribute("readonly") || this.#disabled) return;
+    if (this.#storageKinds() === "none" && !this.#storage) return;
+    this.#later((model) => {
+      if (model.readOnly || state === model.code) return;
+      model.applyChanges([{ from: 0, to: model.code.length, insert: state }], { as: "reader" });
+    });
+  }
+
   attribute(name: string, value: string | null): void {
     const model = this.#model;
     switch (name) {
@@ -379,16 +553,17 @@ class PaidiaPlaygroundImpl implements Implementation {
         refreshStyles();
         return;
       case "chrome":
-        this.#chrome[1](value === "none" ? "none" : "full");
+        this.#chrome = value === "none" ? "none" : "full";
+        this.#redraw();
         return;
       case "tabs":
-        this.#tabs[1](tabsOf(value));
+        this.#tabs = tabsOf(value);
+        this.#redraw();
         return;
       case "toolbar": {
-        const list = words(value).filter((w): w is ToolbarItem =>
-          (TOOLBAR as readonly string[]).includes(w),
-        );
-        this.#toolbar[1](value === null || list.length === 0 ? undefined : list);
+        const list = words(value).filter((w) => TOOLBAR_NAMES.includes(w));
+        this.#toolbar = value === null || list.length === 0 ? undefined : list;
+        this.#redraw();
         return;
       }
       case "language":
@@ -400,6 +575,9 @@ class PaidiaPlaygroundImpl implements Implementation {
       case "depends-on":
         if (model) model.dependsOn = words(value);
         return;
+      case "keymap":
+        this.#redraw();
+        break;
       default:
     }
     if (!model) return;
@@ -409,7 +587,7 @@ class PaidiaPlaygroundImpl implements Implementation {
       model.update({ start: value });
     else if (name === "start") model.update({ start: "run" });
     else if (name === "label") model.update(value ? { label: value } : { label: "" });
-    else if (name === "readonly") model.update({ readOnly: value !== null });
+    else if (name === "readonly") model.update({ readOnly: value !== null || this.#disabled });
     else if (name === "editor") model.update({ editor: rungOf(value) });
     else if (name === "share") model.update(value ? { share: value } : {});
     else if (name === "run-timeout") {
@@ -434,17 +612,17 @@ class PaidiaPlaygroundImpl implements Implementation {
     const model = this.#model;
     const host = this.#host;
     switch (name) {
-      case "code":
+      case "value":
         return model?.code ?? this.#code ?? codeOf(host);
+      case "defaultValue":
+        return codeOf(host);
       case "setup":
       case "prelude":
       case "tests":
         if (model) return model[name];
-        return name in this.#parts
-          ? this.#parts[name]
-          : templateText(host, name);
+        return name in this.#parts ? this.#parts[name] : templateText(host, name);
       case "examples":
-        return this.#exampleList[0]() ?? exampleTemplates(host);
+        return this.#exampleList ?? exampleTemplates(host);
       case "live":
         return model?.live ?? liveOf(this.#attr("live") ?? null);
       case "storage":
@@ -452,7 +630,7 @@ class PaidiaPlaygroundImpl implements Implementation {
       case "playground":
         return model;
       case "messages":
-        return this.#messages[0]();
+        return this.#messages;
       case "state":
         return model?.state ?? initialState();
       case "outputs":
@@ -475,9 +653,8 @@ class PaidiaPlaygroundImpl implements Implementation {
   write(name: string, value: unknown): void {
     const model = this.#model;
     switch (name) {
-      case "code":
-        if (model) model.code = String(value);
-        else this.#code = String(value);
+      case "value":
+        this.#siteWrote(String(value));
         return;
       case "setup":
       case "prelude":
@@ -488,24 +665,28 @@ class PaidiaPlaygroundImpl implements Implementation {
         return;
       }
       case "messages":
-        this.#messages[1](messagesOf(value));
+        this.#messages = messagesOf(value);
+        this.#redraw();
         return;
       case "examples":
-        this.#exampleList[1](
-          Array.isArray(value)
-            ? value.map((e, i) => ({
-                id: String(e.id ?? i),
-                label: String(
-                  e.label ?? e.name ?? createTranslator(resolveLanguage(this.#host))("exampleN", { n: i + 1 }),
-                ),
-                code: String(e.code ?? ""),
-              }))
-            : undefined,
-        );
+        this.#exampleList = Array.isArray(value)
+          ? value.map((e, i) => ({
+              id: String(e.id ?? i),
+              label: String(
+                e.label ??
+                  e.name ??
+                  createTranslator(resolveLanguage(this.#host))("exampleN", { n: i + 1 }),
+              ),
+              code: String(e.code ?? ""),
+            }))
+          : undefined;
+        this.#redraw();
         return;
       case "live":
-        if (model) model.update({ live: typeof value === "string" ? liveOf(value) : (value as Live) });
-        else this.#host.setAttribute("live", Array.isArray(value) ? value.join(" ") : String(value));
+        if (model)
+          model.update({ live: typeof value === "string" ? liveOf(value) : (value as Live) });
+        else
+          this.#host.setAttribute("live", Array.isArray(value) ? value.join(" ") : String(value));
         return;
       case "storage":
         if (typeof value === "object" && value !== null) {
@@ -575,4 +756,5 @@ class PaidiaPlaygroundImpl implements Implementation {
   }
 }
 
-export const create: Factory = (host, states) => new PaidiaPlaygroundImpl(host, states);
+export const create: Factory = (host, states, internals) =>
+  new PaidiaPlaygroundImpl(host, states, internals);

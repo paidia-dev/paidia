@@ -43,13 +43,19 @@ test.afterAll(async () => {
 test.afterEach(() => server.setMaintenance(false));
 
 /** Opens the page with the remote's URL and a ticket function, and lists the sockets it opens. */
-async function open(page: Page): Promise<string[]> {
+async function open(page: Page, consent = "ask"): Promise<string[]> {
   const sockets: string[] = [];
   page.on("websocket", (ws) => sockets.push(ws.url()));
   await page.exposeFunction("__remoteTicket", () => server.ticket());
-  await page.addInitScript((url) => {
-    (window as unknown as { __remoteTest: { url: string } }).__remoteTest = { url };
-  }, server.url);
+  await page.addInitScript(
+    ([url, consent]) => {
+      (window as unknown as { __remoteTest: { url: string; consent: string } }).__remoteTest = {
+        url: url as string,
+        consent: consent as string,
+      };
+    },
+    [server.url, consent],
+  );
   await page.goto(`${NONE}/remote.html`);
   return sockets;
 }
@@ -97,6 +103,39 @@ test("the reader agrees once: the code runs on the remote, over one socket, then
   await a.locator(".pg-run").click();
   await expect(a.locator(".pg-remote")).toHaveCount(0);
   await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+});
+
+test("notice: the drawn Run names the host and its press sends; a site's button asks", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const sockets = await open(page, "notice");
+  const a = page.locator("#a");
+  const host = new URL(server.url).host;
+  await expect(a.locator(".pg-run")).toContainText(`Run on ${host}`);
+  await expect(page.locator("#drawn button")).toContainText(`Run on ${host}`);
+  // A site's own button is not the framework's: it asks.
+  await page.locator("#wrapped button").click();
+  await expect(a.locator(".pg-remote")).toBeVisible();
+  expect(sockets).toEqual([]);
+  await a.locator(".pg-remote-cancel").click();
+  // The drawn Run's press is the agreement: no question, one socket.
+  await page.locator("#drawn button").click();
+  await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+  await expect(a.locator(".pg-remote")).toHaveCount(0);
+  expect(sockets).toHaveLength(1);
+  await expect(a.locator(".pg-run")).toHaveText("Run");
+});
+
+test("site: the site asked the reader itself, so the element says and asks nothing", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const sockets = await open(page, "site");
+  const a = page.locator("#a");
+  await expect(a.locator(".pg-run")).toHaveText("Run");
+  await a.locator(".pg-run").click();
+  await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+  await expect(a.locator(".pg-remote")).toHaveCount(0);
+  expect(sockets).toHaveLength(1);
 });
 
 test("a URL as the remote attribute is the error remote-unknown, and nothing connects", {

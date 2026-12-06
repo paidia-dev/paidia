@@ -10,7 +10,7 @@
  *   node packages/adapters/gen/write.ts --write
  */
 import { ALL, plainOf } from "../core/tokens.ts";
-import { paidiaPlayground, paidiaItems, paidiaOutput } from "./specs.ts";
+import { paidiaControl, paidiaItems, paidiaOutput, paidiaPlayground } from "./specs.ts";
 
 export interface Member {
   name: string;
@@ -74,6 +74,11 @@ export const API: ElementApi[] = [
     summary:
       'An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor\'s box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text; a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests` and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.',
     attributes: [
+      m(
+        "name",
+        "string",
+        "The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`).",
+      ),
       m("language", "string", "The language package: a name from the package index, or an alias."),
       m(
         "base",
@@ -104,7 +109,7 @@ export const API: ElementApi[] = [
       m(
         "toolbar",
         "string",
-        "The toolbar's items, from `run stop reset examples keymap`, separated by spaces.",
+        "The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named).",
       ),
       m(
         "readonly",
@@ -167,7 +172,23 @@ export const API: ElementApi[] = [
       m("load", "string", LOAD_DOC),
     ],
     properties: [
-      m("code", "string", "The program."),
+      m(
+        "value",
+        "string",
+        "The program: what a form submits, as a `<textarea>`'s `value`. Setting it from the page replaces the code (the site's text, `by: host`); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored.",
+      ),
+      m(
+        "defaultValue",
+        "string",
+        "The page's own text: the `<pre><code>`, the `<template data-code>` or the text. A form reset and `reset()` return to it.",
+      ),
+      m("name", "string", "As the `name` attribute."),
+      m("form", "HTMLFormElement | null", "The form the element belongs to (read-only)."),
+      m(
+        "labels",
+        "NodeList",
+        "The `<label>`s of the element (read-only); a click on one focuses the editor.",
+      ),
       m("setup", "string", "Code run before the program, not shown."),
       m("prelude", "string", "Code shown before the program."),
       m("tests", "string", "Checks run with the program."),
@@ -268,7 +289,13 @@ export const API: ElementApi[] = [
       m("progressOf", "(id: string) => Progress", "An output's progress."),
     ],
     events: [
-      m("playground-change", "{ changes, code, by }", "The code changed; `by` is who changed it."),
+      m("playground-change", "{ changes, value, by }", "The code changed; `by` is who changed it."),
+      m(
+        "input",
+        "",
+        "The reader changed the code; `value` holds the text. Not fired for a change from the page.",
+      ),
+      m("change", "", "The reader left the editor with the code changed since they entered it."),
       m("playground-state", "PlaygroundState", "The engine, server or editor changed state."),
       m("playground-items", "ItemsDetail", "An output's items changed."),
       m("playground-diagnostics", "Diagnostic[]", "The diagnostics changed."),
@@ -327,6 +354,14 @@ export const API: ElementApi[] = [
       m("stop-label", "", "Stop's label."),
       m("reset", "", "The Reset button."),
       m("reset-label", "", "Reset's label."),
+      m(
+        "edit",
+        "",
+        "The Edit button: in the toolbar only where the page names `edit` in `toolbar`; hidden while the code is editable.",
+      ),
+      m("edit-label", "", "Edit's label."),
+      m("activate", "", "The Activate button, where the page names `activate` in `toolbar`."),
+      m("activate-label", "", "Activate's label."),
       m("examples", "", "The examples menu."),
       m("keymap", "", "The Vim keys checkbox and its label."),
       m("note", "", "A note in the toolbar (`JavaScript fallback`)."),
@@ -375,13 +410,90 @@ export const API: ElementApi[] = [
       m("stop-label", "", "Replaces Stop's label."),
       m("reset-icon", "", "An icon before Reset's label."),
       m("reset-label", "", "Replaces Reset's label."),
+      m("edit-icon", "", "An icon before Edit's label."),
+      m("edit-label", "", "Replaces Edit's label."),
+      m("activate-icon", "", "An icon before Activate's label."),
+      m("activate-label", "", "Replaces Activate's label."),
     ],
     commands: [
       m("--run", "", "Runs."),
       m("--activate", "", "Activates."),
       m("--stop", "", "Stops."),
       m("--reset", "", "Resets."),
+      m("--edit", "", 'Makes the code editable; with `editor="none"`, loads the editor then.'),
     ],
+  },
+  {
+    tag: "paidia-control",
+    className: "PaidiaControl",
+    summary:
+      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap or Refresh, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+    attributes: [
+      m("for", "string", "The id of the `paidia-playground` to control."),
+      m(
+        "name",
+        "string",
+        "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`.",
+      ),
+      m(
+        "output",
+        "string",
+        "The output a control such as Run or Refresh is for; every output by default.",
+      ),
+      m("unstyled", "boolean", "Leaves out the default look; what function needs stays."),
+      m("load", "string", LOAD_DOC),
+    ],
+    properties: [
+      m("playground", "Playground | Element", "The model or its element."),
+      m("messages", "MessageOverrides | undefined", MESSAGES_DOC),
+      m("htmlFor", "string", "As the `for` attribute."),
+      m("name", "string", "As the `name` attribute."),
+      m("output", "string", "As the `output` attribute."),
+      m("unstyled", "boolean", "As the `unstyled` attribute."),
+      m("load", "string", "As the `load` attribute."),
+    ],
+    methods: [],
+    events: [m("playground-bind", "{ playground }", "It found, or lost, its model.")],
+    states: [
+      m("mounted", "", "The control is bound and drawn or wrapped."),
+      m("disabled", "", "The control cannot be pressed now."),
+      m("busy", "", "The control's action is in progress."),
+      m("running", "", "A run is in progress."),
+      m("problem", "", "The package, the engine or a run failed."),
+      m(
+        "unavailable",
+        "",
+        "The control does not apply now (an Edit while the code is editable, Examples with none).",
+      ),
+      m("pressed", "", "A toggle control is on (Keymap)."),
+    ],
+    parts: [
+      m("root", "", "The outer container."),
+      m("run", "", 'The button, for `name="run"`; the part is the control\'s name.'),
+      m("run-label", "", "The button's label; the part is the control's name and `-label`."),
+      m("run-size", "", "What follows Run's label before the first press: the download's size."),
+      m("stop", "", "The Stop button."),
+      m("stop-label", "", "Stop's label."),
+      m("reset", "", "The Reset button."),
+      m("reset-label", "", "Reset's label."),
+      m("edit", "", "The Edit button."),
+      m("edit-label", "", "Edit's label."),
+      m("activate", "", "The Activate button."),
+      m("activate-label", "", "Activate's label."),
+      m("refresh", "", "The Refresh button."),
+      m("refresh-label", "", "Refresh's label."),
+      m("examples", "", "The examples menu."),
+      m("keymap", "", "The Vim keys checkbox and its label."),
+    ],
+    slots: [
+      m(
+        "run-icon",
+        "",
+        'An icon or any content before the label of `name="run"`; the slot is the control\'s name and `-icon`.',
+      ),
+      m("run-label", "", "Replaces the label; the name stays the words."),
+    ],
+    commands: [],
   },
   {
     tag: "paidia-output",
@@ -498,7 +610,9 @@ export const API: ElementApi[] = [
 
 /** The names `specs.ts` implements for a tag, by kind. */
 export function implemented(tag: string) {
-  const spec = [paidiaPlayground, paidiaOutput, paidiaItems].find((s) => s.tag === tag);
+  const spec = [paidiaPlayground, paidiaOutput, paidiaItems, paidiaControl].find(
+    (s) => s.tag === tag,
+  );
   if (!spec) throw new Error(`no element ${tag}`);
   return {
     attributes: [...spec.attributes],
@@ -507,6 +621,7 @@ export function implemented(tag: string) {
         ...spec.reflected.map((r) => r.name),
         ...Object.keys(spec.early),
         ...(spec.lazy ?? []),
+        ...(spec.form ? ["form", "labels"] : []),
       ]),
     ],
     methods: [...spec.waits, ...spec.queued, ...Object.keys(spec.answers)],
@@ -594,7 +709,7 @@ export function markdown(): string {
   const parts = [
     `# Elements
 
-The reference of the three custom elements, generated from \`packages/element/api.ts\` (do not
+The reference of the four custom elements, generated from \`packages/element/api.ts\` (do not
 edit it by hand: \`node packages/adapters/gen/write.ts --write\`). \`paidia/element/define\` defines
 them under these names; \`paidia/element\` exports the classes alone. How to use them is in
 the README; the look, with every custom property and how to add a stylesheet, is in
@@ -617,7 +732,7 @@ README's "Frameworks" section has the rest.
 script that loads \`define.js\`) wraps plain \`<pre><code class="language-x">\` blocks, the default
 selector, in a \`<paidia-playground>\`. A block gives the element its text, its \`language-x\` class
 and these \`data-pg-*\` attributes only: \`id\`, \`depends-on\`, \`markers\` (lines and plain text; a
-\`/regex/\` is dropped), \`argv\`, \`title\`, \`label\`, \`tabs\`. It never gives \`src\`, \`integrity\`,
+\`/regex/\` is dropped), \`argv\`, \`title\`, \`label\`, \`tabs\`, \`editor\` (\`none\`, \`basic\`, \`full\`), \`readonly\` (a flag). It never gives \`src\`, \`integrity\`,
 \`remote\`, \`base\`, \`scope\`, \`storage\`, \`storage-key\`, \`share\` or \`load\`, and only a language the
 base's index lists is upgraded. This wrap is the only change an element makes to the page's nodes.
 
@@ -627,6 +742,31 @@ An element loads its code when it comes within one viewport of the visible area,
 attributes and their properties work at once, \`queued\` methods (\`mark\`, \`seed\`, \`stop\`, …)
 run when the implementation arrives, and the others return a promise that waits for it; either
 loads the code at once.
+
+## For a page that produces HTML
+
+These hold for any page, however it is made (a static generator, a framework that re-renders, a
+script) (docs/plan.md D118):
+
+1. An element never changes its light DOM, its attributes or its siblings. The one wrap is
+   \`upgrade()\`'s.
+2. Removing an element and putting it back in the same task (a framework moving a node) keeps its
+   editor, its selection and its undo history; a removal that lasts past the task tears it down.
+3. The page's text is live: a change to the code in the light DOM (the \`<pre><code>\`, a
+   \`<template>\` part, the attached \`<pre>\`) after the start is the site's new text, as a write of
+   \`value\`. The same text keeps the reader's edits. Nothing runs by itself.
+4. Echo rule: a write of a text the element reported (a \`playground-change\`, \`input\` or \`change\`)
+   since the site's last write is ignored, so a framework that writes the value back to the
+   element does not reset the reader. The element remembers the last 32 texts it reported.
+5. \`<paidia-playground>\` is form-associated: \`name\`, \`value\`, \`defaultValue\`, \`form\` and
+   \`labels\` as a \`<textarea>\` has them. The form submits the code under \`name\` (before the element's
+   code has loaded, the page's text); a form reset is \`reset()\`; a disabled \`<fieldset>\` makes it
+   read-only with its controls unavailable; the browser's restored form state fills it in as the reader's
+   edit, but only where the code is not read-only and \`storage\` keeps the reader's edits. A \`<label>\`
+   focuses the editor. \`input\` fires per change by the reader, \`change\` when the reader leaves the
+   editor with the code changed, both after \`value\` holds the text.
+6. Event names are lowercase ASCII with dashes; each event bubbles and is composed; every detail
+   is JSON.
 `,
   ];
   for (const e of API) {

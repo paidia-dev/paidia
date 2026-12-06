@@ -395,13 +395,24 @@ export function SvgItem(props: { svg: string }) {
     // A site switches its theme with an attribute on an ancestor: the
     // element, the page's root, or one between.
     const observer = new MutationObserver(again);
-    for (let node: Node | null = img; node; ) {
-      if (node instanceof Element)
-        observer.observe(node, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
-      node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
-    }
-    again();
+    const observe = () => {
+      observer.disconnect();
+      for (let node: Node | null = img; node; ) {
+        if (node instanceof Element)
+          observer.observe(node, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+        node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
+      }
+    };
+    // An item drawn with its pane is not in the page yet when this runs: look again once it is.
+    let frame = 0;
+    const settle = (tries: number) => {
+      observe();
+      again();
+      if (!img.isConnected && tries > 0) frame = requestAnimationFrame(() => settle(tries - 1));
+    };
+    settle(60);
     return () => {
+      cancelAnimationFrame(frame);
       scheme.removeEventListener("change", again);
       observer.disconnect();
     };

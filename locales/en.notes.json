@@ -29,6 +29,12 @@
     "placeholders": [],
     "flags": "max-length:16"
   },
+  "runOn": {
+    "note": "Button that runs the code on the site's server, named in the label so that pressing it is the reader's agreement to send the code there: {host} is the server's address.",
+    "max": 20,
+    "placeholders": ["host"],
+    "flags": "max-length:20, placeholders:\"{host}\""
+  },
   "downloadSize": {
     "note": "Follows Run or Activate before the download, in a part of its own that a site may hide: {size} is the download (\"2.8 MB\").",
     "max": 14,

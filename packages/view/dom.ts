@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+/**
+ * The three helpers every view is built from (docs/plan.md D118): an element builder, a keyed
+ * list and an output sink. Internal: the npm package does not export them.
+ *
+ * - `h()` and `s()` make an element with `createElement` and `setAttribute`, `textContent` and
+ *   listeners. Never `style`, never markup: the one HTML sink is the kernel's `toNodes`.
+ * - `keyedList()` keeps each item's node and moves only the nodes outside the longest run
+ *   already in order, with `moveBefore()` where the browser has it (it keeps focus and a frame's
+ *   document) and `insertBefore()` elsewhere.
+ * - `outputSink()` appends text to the last text node and writes once per animation frame.
+ */
+
+export type Child = Node | string | null | undefined | false;
+/** An attribute's value: `true` is the empty string, `false`, `null` and `undefined` leave it out. */
+export type AttrValue = string | number | boolean | null | undefined;
+/** Attributes by name; a function under `on<event>` is a listener. */
+export type Attrs = Record<string, AttrValue | ((event: never) => void)>;
+
+const SVG = "http://www.w3.org/2000/svg";
+
+function fill(element: Element, attrs: Attrs | undefined, children: readonly Child[]): void {
+  if (attrs)
+    for (const [name, value] of Object.entries(attrs)) {
+      if (typeof value === "function")
+        element.addEventListener(name.slice(2), value as EventListener);
+      else set(element, name, value);
+    }
+  append(element, children);
+}
+
+/** Sets or removes an attribute: `true` is "", `false`, `null` and `undefined` remove it. */
+export function set(element: Element, name: string, value: AttrValue): void {
+  if (value === undefined || value === null || value === false) {
+    if (element.hasAttribute(name)) element.removeAttribute(name);
+  } else {
+    const text = value === true ? "" : String(value);
+    if (element.getAttribute(name) !== text) element.setAttribute(name, text);
+  }
+}
+
+/** Replaces the text of a node only when it differs. */
+export function setText(node: Node, text: string): void {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+function append(parent: Node, children: readonly Child[]): void {
+  for (const child of children)
+    if (child !== null && child !== undefined && child !== false)
+      parent.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+}
+
+/** An HTML element. */
+export function h<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs?: Attrs,
+  ...children: Child[]
+): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  fill(element, attrs, children);
+  return element;
+}
+
+/** An SVG element. */
+export function s<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs?: Attrs,
+  ...children: Child[]
+): SVGElementTagNameMap[K] {
+  const element = document.createElementNS(SVG, tag);
+  fill(element, attrs, children);
+  return element;
+}
+
+// ---- the keyed list
+
+/** What a list keeps for each key: the node, how to bring it to an item, and how to let go of it. */
+export interface Entry<T> {
+  readonly node: Node;
+  update(item: T): void;
+  destroy?(): void;
+}
+
+/**
+ * The indices (into `old`, in the new order) that stay where they are: a longest increasing run
+ * of old positions, `-1` for a node that is new. Everything else moves.
+ */
+export function stayingIndices(old: readonly number[]): Set<number> {
+  const tails: number[] = [];
+  const previous: number[] = [];
+  for (let i = 0; i < old.length; i++) {
+    const value = old[i] as number;
+    if (value < 0) {
+      previous.push(-1);
+      continue;
+    }
+    let lo = 0;
+    let hi = tails.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((old[tails[mid] as number] as number) < value) lo = mid + 1;
+      else hi = mid;
+    }
+    previous.push(lo > 0 ? (tails[lo - 1] as number) : -1);
+    tails[lo] = i;
+  }
+  const keep = new Set<number>();
+  for (
+    let at = tails.length > 0 ? (tails[tails.length - 1] as number) : -1;
+    at >= 0;
+    at = previous[at] as number
+  )
+    keep.add(at);
+  return keep;
+}
+
+type Movable = ParentNode & { moveBefore?(node: Node, child: Node | null): void };
+
+/** Puts `node` before `ref` in `parent`: `moveBefore()` for a node already there, where it works. */
+function place(parent: Movable, node: Node, ref: Node | null): void {
+  if (node.parentNode === parent && typeof parent.moveBefore === "function") {
+    try {
+      parent.moveBefore(node, ref);
+      return;
+    } catch {
+      // Not movable here (another document, a different connection state): insert.
+    }
+  }
+  parent.insertBefore(node, ref);
+}
+
+export interface KeyedList<T> {
+  /** Shows `items` in order: new keys are created, known ones updated and moved, gone ones destroyed. */
+  set(items: readonly T[]): void;
+  /** The node of a key now, if it is there. */
+  nodeOf(key: string): Node | undefined;
+  destroy(): void;
+}
+
+/**
+ * A list of nodes under `parent`, before `end` (null: at the end). `create` makes the entry for
+ * an item the first time its key is seen; `update` is called on every `set`.
+ */
+export function keyedList<T>(
+  parent: Node,
+  end: Node | null,
+  key: (item: T, index: number) => string,
+  create: (item: T) => Entry<T>,
+): KeyedList<T> {
+  let entries = new Map<string, Entry<T>>();
+  return {
+    set(items) {
+      const next = new Map<string, Entry<T>>();
+      const order: Entry<T>[] = [];
+      const was: number[] = [];
+      const positions = new Map<string, number>([...entries.keys()].map((k, i) => [k, i]));
+      items.forEach((item, index) => {
+        const k = key(item, index);
+        const known = next.has(k) ? undefined : entries.get(k);
+        const entry = known ?? create(item);
+        if (!next.has(k)) next.set(k, entry);
+        else return;
+        entry.update(item);
+        order.push(entry);
+        was.push(known ? (positions.get(k) as number) : -1);
+      });
+      for (const [k, entry] of entries)
+        if (!next.has(k)) {
+          entry.destroy?.();
+          entry.node.parentNode?.removeChild(entry.node);
+        }
+      const stay = stayingIndices(was);
+      let ref: Node | null = end;
+      for (let i = order.length - 1; i >= 0; i--) {
+        const { node } = order[i] as Entry<T>;
+        if (!stay.has(i) || node.parentNode !== parent) place(parent as Movable, node, ref);
+        ref = node;
+      }
+      entries = next;
+    },
+    nodeOf: (k) => entries.get(k)?.node,
+    destroy() {
+      for (const entry of entries.values()) {
+        entry.destroy?.();
+        entry.node.parentNode?.removeChild(entry.node);
+      }
+      entries = new Map();
+    },
+  };
+}
+
+// ---- the output sink
+
+export interface Sink {
+  /** Adds text after what is there; written at the next animation frame. */
+  append(text: string): void;
+  /** Replaces everything. */
+  set(text: string): void;
+  /** Writes what is waiting now. */
+  flush(): void;
+  /** The text now, waiting included. */
+  readonly text: string;
+  destroy(): void;
+}
+
+const frame = (f: () => void): (() => void) => {
+  if (typeof requestAnimationFrame === "function") {
+    const id = requestAnimationFrame(f);
+    return () => cancelAnimationFrame(id);
+  }
+  const id = setTimeout(f, 16);
+  return () => clearTimeout(id);
+};
+
+/** Text streamed into `target`: appended to its last text node, written once per animation frame. */
+export function outputSink(target: Node): Sink {
+  let written = target.textContent ?? "";
+  let waiting = "";
+  let cancel: (() => void) | undefined;
+  const flush = () => {
+    cancel?.();
+    cancel = undefined;
+    if (waiting === "") return;
+    const last = target.lastChild;
+    if (last && last.nodeType === 3) (last as Text).appendData(waiting);
+    else target.appendChild(document.createTextNode(waiting));
+    written += waiting;
+    waiting = "";
+  };
+  return {
+    append(text) {
+      if (text === "") return;
+      waiting += text;
+      cancel ??= frame(flush);
+    },
+    set(text) {
+      cancel?.();
+      cancel = undefined;
+      waiting = "";
+      written = text;
+      target.textContent = text;
+    },
+    flush,
+    get text() {
+      return written + waiting;
+    },
+    destroy() {
+      cancel?.();
+      cancel = undefined;
+    },
+  };
+}

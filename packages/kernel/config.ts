@@ -5,7 +5,7 @@
  * When the first engine starts (`freezeSandbox`), what decides where code runs and what it
  * may reach stops changing: `sandbox`, `remotes`, `sources`, `base`, `frames`,
  * `frameDocument` and `integrity` (D105). A later call may repeat a value, and a switch's
- * value may be made stricter (D119: `consent` to `"ask"`, a shorter `network` list, fewer
+ * value may be made stricter (D119: `consent` along `site`, `notice`, `ask`, a shorter `network` list, fewer
  * `renderers`; the build must have been given the stricter value too, else the next engine
  * is a `sandbox-mismatch`); any other change is `sandbox-frozen`. `configure` copies its
  * argument, and the settings it hands out are frozen snapshots, never the live values.
@@ -86,6 +86,13 @@ export function configure(given: {
    * and a package id or alias two of them have is the first one's.
    */
   sources?: (string | Source)[];
+  /**
+   * What an element does when the page does not say (D118): `editor`, the rung of a playground
+   * with no `editor` attribute, and the rung the Edit control raises `none` to; `autorun`,
+   * recorded and inert until autorun is built. Changeable after the first engine: these only
+   * choose how much a page draws.
+   */
+  defaults?: Defaults;
 }): void {
   startReader();
   // A copy, each getter read once: what is checked is what is set.
@@ -109,6 +116,7 @@ export function configure(given: {
         ? nextSources[0].base
         : configured;
   const integrity = options.integrity ?? indexIntegrity;
+  const nextDefaults = options.defaults === undefined ? undefined : checkDefaults(options.defaults);
   if (frozen) {
     const changed = Object.entries({
       sources: nextSources !== undefined && JSON.stringify(nextSources) !== JSON.stringify(sources),
@@ -128,6 +136,7 @@ export function configure(given: {
   if (next !== undefined)
     sandbox = Object.freeze({ ...next, network: Object.freeze(next.network) });
   if (nextSources !== undefined) sources = nextSources;
+  if (nextDefaults !== undefined) defaults = nextDefaults;
   configured = nextBase;
   if (options.frames !== undefined) framesMode = options.frames;
   if (options.frameDocument !== undefined) frameDocument = options.frameDocument;
@@ -160,8 +169,13 @@ export interface SandboxOptions {
   renderers?: "built-in" | "package" | readonly string[];
   /** Only `false` so far: nothing runs before the reader acts. Planned: `"marked"` (default) or `"off"` (D109). */
   autorun?: false;
-  /** Whether code goes to a remote on the reader's action (`"ask"`, default) or on the site's say (`"site"`, D93). */
-  consent?: "ask" | "site";
+  /**
+   * How the reader agrees to send code to a remote (D93, D109 row 22, D118). `"notice"` (the
+   * default): the Run the framework draws reads "Run on {host}", and a press of it sends; any
+   * other press asks in a notice. `"ask"`: every press asks first. `"site"`: the page consents
+   * for the reader. Foreign code always asks.
+   */
+  consent?: "notice" | "ask" | "site";
 }
 
 /** What `sandboxSettings()` returns: every key set. */
@@ -170,7 +184,7 @@ export interface Sandbox {
   network: readonly string[];
   renderers: "built-in" | "package" | readonly string[];
   autorun: false;
-  consent: "ask" | "site";
+  consent: "notice" | "ask" | "site";
 }
 
 /** The settings, replaced (never changed in place) by `configure`: what callers hold stays as it was. */
@@ -178,14 +192,17 @@ let sandbox: Readonly<Sandbox> = Object.freeze({
   network: Object.freeze([]),
   renderers: "built-in",
   autorun: false,
-  consent: "ask",
+  consent: "notice",
 });
 let frozen = false;
+
+/** The consent order from the loosest to the strictest: the site consents, a notice, every press asks (D118, D119). */
+const consentRank = (c: Sandbox["consent"]): number => (c === "site" ? 0 : c === "notice" ? 1 : 2);
 
 /**
  * Whether `next` is at least as strict as `current` for every switch (D119): what a call may
  * still do after the freeze. `network` may only lose origins, `renderers` narrow
- * (`"package"`, then a list, then `"built-in"`), `consent` go to `"ask"`.
+ * (`"package"`, then a list, then `"built-in"`), `consent` move along `site`, `notice`, `ask`.
  */
 function stricter(next: Sandbox, current: Sandbox): boolean {
   const rank = (r: Sandbox["renderers"]): number =>
@@ -193,7 +210,7 @@ function stricter(next: Sandbox, current: Sandbox): boolean {
   const subset = (a: readonly string[], b: readonly string[]) => a.every((x) => b.includes(x));
   return (
     subset(next.network, current.network) &&
-    (next.consent === current.consent || next.consent === "ask") &&
+    consentRank(next.consent) >= consentRank(current.consent) &&
     (renderersKey(next.renderers) === renderersKey(current.renderers) ||
       rank(next.renderers) < rank(current.renderers) ||
       (typeof next.renderers !== "string" &&
@@ -219,9 +236,9 @@ function checkSandbox(given: unknown): Sandbox {
         if (value !== false)
           bad(`autorun ${JSON.stringify(value)} is not available: only false so far`);
       } else if (key === "consent") {
-        if (value !== "ask" && value !== "site")
-          bad(`consent ${JSON.stringify(value)} must be "ask" or "site"`);
-        next.consent = value as "ask" | "site";
+        if (value !== "notice" && value !== "ask" && value !== "site")
+          bad(`consent ${JSON.stringify(value)} must be "notice", "ask" or "site"`);
+        next.consent = value as Sandbox["consent"];
       } else bad(`unknown key ${JSON.stringify(key)}`);
     } catch (error) {
       if (error instanceof TypeError && error.message.startsWith("configure({ sandbox })"))
@@ -235,6 +252,38 @@ function checkSandbox(given: unknown): Sandbox {
       "configure({ sandbox }) widened or changed a setting after the first engine started: set it once, before any playground runs (a later call may only make a switch stricter)",
     );
   return next;
+}
+
+/** What an element does when the page does not say (`configure({ defaults })`, D118). */
+export interface Defaults {
+  /** The editor rung of a playground with no `editor` attribute (D114); `"full"` where unset. */
+  editor?: "none" | "basic" | "full";
+  /** Mark every playground to run when it comes near (recorded; inert until D108's W17). */
+  autorun?: boolean;
+}
+
+let defaults: Readonly<Defaults> = Object.freeze({});
+
+/** The defaults `configure` was given, as a new frozen object; a `TypeError` for anything else. */
+function checkDefaults(given: unknown): Readonly<Defaults> {
+  const bad = (what: string): never => {
+    throw new TypeError(`configure({ defaults }): ${what}`);
+  };
+  if (typeof given !== "object" || given === null || Array.isArray(given))
+    bad(`expected an object, got ${JSON.stringify(given)}`);
+  const next: Defaults = { ...defaults };
+  for (const [key, value] of Object.entries(given as Record<string, unknown>)) {
+    if (value === undefined) continue;
+    if (key === "editor") {
+      if (value !== "none" && value !== "basic" && value !== "full")
+        bad(`editor ${JSON.stringify(value)} must be "none", "basic" or "full"`);
+      next.editor = value as NonNullable<Defaults["editor"]>;
+    } else if (key === "autorun") {
+      if (typeof value !== "boolean") bad(`autorun ${JSON.stringify(value)} must be true or false`);
+      next.autorun = value as boolean;
+    } else bad(`unknown key ${JSON.stringify(key)}`);
+  }
+  return Object.freeze(next);
 }
 
 /**
@@ -445,6 +494,8 @@ export interface Settings {
   readonly remotes: readonly string[];
   /** The message catalogues `configure({ messages })` gave, in order (D81). */
   readonly messages: readonly Readonly<Catalogue>[];
+  /** What an element does when the page does not say (D118). */
+  readonly defaults: Readonly<Defaults>;
 }
 
 /** What the page set, as a frozen snapshot: a later `configure` changes the next one, not this. */
@@ -454,6 +505,7 @@ export function settings(): Settings {
     sandbox,
     remotes: Object.freeze([...remotes.keys()]),
     messages: Object.freeze([...catalogues]),
+    defaults,
   });
 }
 

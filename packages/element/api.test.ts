@@ -17,27 +17,33 @@ describe("the elements' documented API", () => {
     });
   }
 
+  /** The buttons the view draws from a control (D118): each has a part, `<name>-label` and two slots. */
+  const BUTTONS = ["run", "stop", "reset", "activate", "refresh", "edit"];
+  const viewFiles = () => [
+    ...readdirSync(join(root, "packages/view"))
+      .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+      .map((f) => `packages/view/${f}`),
+    "packages/element/playground.ts",
+    "packages/element/control.ts",
+  ];
+
   test("the documented parts are the ones the markup names, and nothing else", () => {
+    // The rich panes are still Solid's until their own views land (D118).
     const files = [
-      "packages/solid/Playground.tsx",
-      "packages/solid/Uses.tsx",
-      // One file per toolbar item (D81).
-      ...readdirSync(join(root, "packages/solid/toolbar"))
-        .filter((f) => f.endsWith(".tsx"))
-        .map((f) => `packages/solid/toolbar/${f}`),
+      ...viewFiles(),
       "packages/solid/PlaygroundOutput.tsx",
       "packages/solid/PlaygroundItems.tsx",
       "packages/solid/items.tsx",
+      "packages/solid/toolbar/Control.tsx",
+      "packages/solid/toolbar/Indicator.tsx",
       "packages/element/output.tsx",
     ];
     const used = new Set<string>(EDITOR_PART_NAMES);
-    // The editor's own host is the `editor` part of the Solid markup.
     for (const file of files) {
       const text = readFileSync(join(root, file), "utf8");
-      for (const [, names] of text.matchAll(/part="([^"]+)"/g))
+      for (const [, names] of text.matchAll(/part(?:=|: )"([^"]+)"/g))
         for (const name of (names as string).split(/\s+/)) used.add(name);
-      // A `<Control part="x">` (D106) is the part `x` and its `x-label`; with `size`, `x-size`.
-      // A `<BoundControl>` (D116) is the same; only the `run` control has a size (its download).
+      // A `<Control part="x">` is the part `x` and its `x-label`; with `size`, `x-size`.
       for (const [tag] of text.matchAll(/<(?:Bound)?Control\b[\s\S]*?\/>/g)) {
         const name = /\bpart="([^"]+)"/.exec(tag)?.[1];
         if (!name) continue;
@@ -46,6 +52,12 @@ describe("the elements' documented API", () => {
           used.add(`${name}-size`);
       }
     }
+    // The view's buttons: only Run has a size (its download).
+    for (const name of BUTTONS) {
+      used.add(name);
+      used.add(`${name}-label`);
+    }
+    used.add("run-size");
     const documented = new Set(API.flatMap((e) => e.parts.map((p) => p.name)));
     expect(sorted([...documented])).toEqual(sorted([...used]));
     for (const e of API) expect(e.parts.map((p) => p.name)).toContain("root");
@@ -53,19 +65,14 @@ describe("the elements' documented API", () => {
 
   test("the documented slots are the ones the markup has, and nothing else", () => {
     const used = new Set<string>();
-    const dir = join(root, "packages/solid");
-    for (const file of [
-      "Playground.tsx",
-      "PlaygroundOutput.tsx",
-      ...readdirSync(join(dir, "toolbar"))
-        .filter((f) => f.endsWith(".tsx"))
-        .map((f) => `toolbar/${f}`),
-    ]) {
-      const text = readFileSync(join(dir, file), "utf8");
+    for (const file of [...viewFiles(), "packages/solid/PlaygroundOutput.tsx"]) {
+      const text = readFileSync(join(root, file), "utf8");
+      for (const [, name] of text.matchAll(/h\("slot", \{ name: "([^"$]+)"/g))
+        used.add(name as string);
       for (const [, name] of text.matchAll(/<slot name="([^"$]+)"/g)) used.add(name as string);
     }
-    // `Control` has a slot for an icon and one for the label, named after its part.
-    for (const part of ["run", "refresh", "stop", "reset"]) {
+    // A drawn button has a slot for an icon and one for the label, named after its part.
+    for (const part of BUTTONS) {
       used.add(`${part}-icon`);
       used.add(`${part}-label`);
     }

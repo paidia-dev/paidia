@@ -12,6 +12,8 @@ export {
   type BoundControl,
   type Control,
   type ControlLanguage,
+  type ControlViewContext,
+  type ControlViewHandle,
   type ControlSnapshot,
   type ControlState,
   control,

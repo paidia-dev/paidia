@@ -1776,6 +1776,20 @@ export class Model extends EventTarget {
   }
 
   /**
+   * Makes the code editable (D118): clears `readOnly` and, from the `none` rung, raises it to
+   * `options.editor`, else `configure({ defaults: { editor } })`, else `full`, loading the editor
+   * only then. The Edit control's press; a site may call it too.
+   */
+  edit(options: { editor?: EditorRung } = {}): void {
+    const fallback = settings().defaults.editor;
+    const raised =
+      options.editor ?? (fallback === undefined || fallback === "none" ? "full" : fallback);
+    this.update(
+      this.#rung() === "none" ? { readOnly: false, editor: raised } : { readOnly: false },
+    );
+  }
+
+  /**
    * The grammar's tokens of the code: empty until the highlighter's chunk has loaded (the first
    * call starts it, and the listeners hear when it is there; D112).
    */
