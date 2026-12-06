@@ -35,6 +35,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assemble, type ManifestSource } from "../packages/build/assemble.ts";
+import { asEchoInput, withoutInput } from "./echo-variants.ts";
 import { precomputeSite } from "../packages/build/precompute.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { renderStatic } from "../packages/static/index.ts";
@@ -59,6 +60,7 @@ await buildElement(element);
 
 const packages: Record<string, string> = {
   echo: join(root, "packages", "conformance", "fixtures", "echo"),
+  "echo-input": join(root, "packages", "conformance", "fixtures", "echo"),
   escape: join(root, "tests", "packages", "escape"),
   "escape-renderer": join(root, "tests", "packages", "escape-renderer"),
   checker: join(root, "tests", "packages", "checker"),
@@ -69,7 +71,10 @@ const dirs: string[] = [];
 for (const [id, dir] of Object.entries(packages)) {
   const target = join(parts, "packages", id);
   await cp(dir, target, { recursive: true });
-  const source = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
+  const read = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
+  // The fixture declares input; the sites serve `echo` without it and `echo-input` whole (D91).
+  const source =
+    id === "echo" ? withoutInput(read) : id === "echo-input" ? asEchoInput(read) : read;
   await assemble(target, source);
   dirs.push(target);
 }
@@ -702,11 +707,7 @@ await writeFile(
 // Marked playgrounds (D123): what runs by itself, and what does not. A read-only playground takes
 // no share link or stored program (D117), so those two have an editor. The spacer is a stylesheet's,
 // since a page's policy allows no `style` attribute.
-// The echo output's input fields would push the marked blocks off the first screen: hidden.
-await writeFile(
-  join(out, "autorun.css"),
-  ".spacer { height: 300vh; }\npaidia-playground::part(input) { display: none; }\n",
-);
+await writeFile(join(out, "autorun.css"), ".spacer { height: 300vh; }\n");
 const marked = (id: string, attributes: string, code: string) =>
   `<paidia-playground id="${id}" language="echo" base="/"${attributes}>${code}</paidia-playground>`;
 const autorunPage = (script: string) =>

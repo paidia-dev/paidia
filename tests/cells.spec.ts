@@ -95,7 +95,6 @@ test("a cycle and an id with no cell fail a run with their error", async ({ page
     cell.id = "nowhere";
     cell.setAttribute("language", "echo");
     cell.setAttribute("base", "/");
-    cell.setAttribute("load", "eager");
     cell.textContent = 'echo "now here"';
     document.querySelector("main")?.append(cell);
   });
@@ -147,7 +146,6 @@ test("the line of what a cell builds on and its error never move the code", asyn
     cell.id = "nowhere";
     cell.setAttribute("language", "echo");
     cell.setAttribute("base", "/");
-    cell.setAttribute("load", "eager");
     cell.textContent = 'echo "now here"';
     document.querySelector("main")?.append(cell);
   });

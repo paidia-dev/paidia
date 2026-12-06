@@ -9,8 +9,6 @@
       "/element/define.js",
       "/element/diagnose-*.js",
       "/element/i18n-*.js",
-      "/element/input-*.js",
-      "/element/input-fields-*.js",
       "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/pane-*.js",

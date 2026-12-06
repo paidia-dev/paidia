@@ -20,8 +20,6 @@
       "/element/editor-*.js",
       "/element/highlight-*.js",
       "/element/i18n-*.js",
-      "/element/input-*.js",
-      "/element/input-fields-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
       "/element/snapshot-*.js",

@@ -352,7 +352,7 @@ export const MODULES = {
     loads: "near",
     needs: ["playground"],
     files: ["input"],
-    budget: 900,
+    budget: 1000,
     reach: "page",
   },
   "input-fields": {
@@ -366,12 +366,12 @@ export const MODULES = {
     reach: "page",
   },
   "control-copy": {
-    holds: "the Copy control (D91): the code, or an output's text, on the clipboard",
+    holds: "the Copy control (D91): the code on the clipboard",
     by: ['`copy` in a toolbar, `<paidia-control name="copy">`, `command="--copy"`'],
     loads: "use",
     needs: ["playground"],
     files: ["copy"],
-    budget: 400,
+    budget: 300,
     reach: "page",
   },
   "control-download": {
@@ -398,7 +398,7 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["storage"],
-    budget: 1800,
+    budget: 1600,
     reach: "page",
   },
   stored: {

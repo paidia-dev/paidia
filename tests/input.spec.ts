@@ -1,6 +1,6 @@
 /**
  * Input up front, copy and download (docs/plan.md D91): the fields an output asks for sit
- * below the code and their values reach the echo fixture's run; Copy and Download act on the
+ * below the code and their values reach the run of `echo-input`, the echo fixture with its input declared; Copy and Download act on the
  * reader's press (the browser's own input) and Download is not there for a package from
  * outside the site's sources. One page, one scenario, with a step for each behaviour.
  */
@@ -14,7 +14,7 @@ const PAGE = [
   '<link rel="stylesheet" href="/element/static.css">',
   '<script type="module" src="/element/define.js"></script></head>',
   "<body><main>",
-  '<paidia-playground id="p" language="echo" base="/" title="My demo" argv="--page" toolbar="run copy download"><pre><code>hello</code></pre></paidia-playground>',
+  '<paidia-playground id="p" language="echo-input" base="/" title="My demo" argv="--page" toolbar="run copy download"><pre><code>hello</code></pre></paidia-playground>',
   '<button id="cmd" type="button" commandfor="p" command="--copy">Copy by command</button>',
   '<paidia-playground id="alien" language="echo" base="/chat/paidia/" toolbar="run copy download"><pre><code>alien</code></pre></paidia-playground>',
   "</main></body></html>",
@@ -28,6 +28,22 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
   );
   if (browserName === "chromium")
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // The code's box, every frame from when it is there to when the fields are: it never moves (D106).
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { codeBoxes: string[] }).codeBoxes = seen;
+    const frame = () => {
+      const root = document.querySelector("#p")?.shadowRoot;
+      const code = root?.querySelector(".pg-editor, .pg-static");
+      if (code && !root?.querySelector(".pg-input")) {
+        const { top, left, width, height } = code.getBoundingClientRect();
+        const box = [top, left, width, height].join();
+        if (seen[seen.length - 1] !== box) seen.push(box);
+      }
+      if (!root?.querySelector(".pg-input")) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
   await page.goto(`${FULL}/input-test.html`);
   const own = page.locator("#p");
   await expect(own.locator(".pg-toolbar")).toBeVisible();
@@ -36,6 +52,11 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     const fields = own.locator(".pg-input");
     await expect(fields).toBeVisible();
     await expect(fields.getByLabel("Arguments")).toHaveValue("--page");
+    const boxes = await page.evaluate(
+      () => (window as unknown as { codeBoxes: string[] }).codeBoxes,
+    );
+    expect(boxes.length).toBeGreaterThan(0);
+    expect(new Set(boxes.map((b) => b.split(",").slice(0, 2).join())).size).toBe(1);
     const code = await own.locator(".pg-editor").boundingBox();
     const below = await fields.boundingBox();
     expect((below?.y ?? 0) >= (code?.y ?? 0) + (code?.height ?? 0) - 1).toBe(true);
