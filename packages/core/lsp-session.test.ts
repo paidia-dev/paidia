@@ -251,8 +251,12 @@ describe("the session's queries, with a server written for the test", () => {
     end: { line: 0, character: b },
   });
 
-  async function open(handlers: Record<string, Handler>, text = "let x = 1"): Promise<LspSession> {
-    const server = fake(caps, handlers);
+  async function open(
+    handlers: Record<string, Handler>,
+    text = "let x = 1",
+    over: Record<string, unknown> = {},
+  ): Promise<LspSession> {
+    const server = fake({ ...caps, ...over }, handlers);
     return (await LspConnection.start(initializeOver(server.channel))).open(URI, "toy", text);
   }
 
@@ -303,6 +307,42 @@ describe("the session's queries, with a server written for the test", () => {
     expect(renamed && session.editsFor(renamed.edit)).toEqual([
       { range: range(4, 5), newText: "y" },
     ]);
+  });
+
+  it("asks the prepare step before a rename: its range and name, none when the server leaves them to the host, a refusal when there is no symbol", async () => {
+    const renames: string[] = [];
+    const handlers = {
+      "textDocument/prepareRename": (p: Record<string, unknown>) => {
+        const at = (p["position"] as { character: number }).character;
+        return at === 4 ? { range: range(4, 5), placeholder: "x" } : at === 0 ? range(0, 3) : null;
+      },
+      "textDocument/rename": (p: Record<string, unknown>) => {
+        renames.push(String(p["newName"]));
+        return { changes: { [URI]: [{ range: range(4, 5), newText: String(p["newName"]) }] } };
+      },
+    };
+    const prepared = await open(handlers, "let x = 1", {
+      renameProvider: { prepareProvider: true },
+    });
+    expect(await prepared.prepareRename({ line: 0, character: 4 })).toEqual({
+      range: range(4, 5),
+      placeholder: "x",
+    });
+    expect(await prepared.prepareRename({ line: 0, character: 0 })).toEqual({ range: range(0, 3) });
+    expect(await prepared.prepareRename({ line: 0, character: 8 })).toBeNull();
+    // No symbol there: the rename itself is never asked.
+    expect(await prepared.rename({ line: 0, character: 8 }, "z")).toBeNull();
+    expect(renames).toEqual([]);
+    expect(await prepared.rename({ line: 0, character: 4 }, "y")).not.toBeNull();
+    expect(renames).toEqual(["y"]);
+    // A server with no prepare step leaves the range and the name to the host; one with no rename says no.
+    expect(await (await open(handlers)).prepareRename({ line: 0, character: 8 })).toEqual({});
+    expect(
+      await (await open(handlers, "let x = 1", { renameProvider: false })).prepareRename({
+        line: 0,
+        character: 4,
+      }),
+    ).toBeNull();
   });
 
   it("refuses a workspace edit for another document or one that creates files", async () => {
