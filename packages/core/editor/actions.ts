@@ -1,18 +1,24 @@
 /**
- * The session's keyed actions in the editor (docs/plan.md D85): jump to
- * definition (F12) and format the document (Shift+Alt+F), as the library
- * client's keymaps did. Edits apply as the reader's own typing, and only to
- * the reader's code: one that reaches into hidden code (setup, prelude)
- * refuses the whole.
+ * The session's keyed actions in the editor (docs/plan.md D85, D94): jump to definition (F12),
+ * format the document or the selection (Shift+Alt+F), rename (F2), the references (Shift+F12)
+ * and the code actions (Ctrl+.). Format and definition act at once; the others ask the reader
+ * something first, in a panel the lazy `refactor.ts` draws. Edits apply as the reader's own
+ * typing but not as typed (they never lift provenance, D115), and only to the reader's code:
+ * one that reaches into hidden code (setup, prelude) refuses the whole.
  */
 import { EditorSelection } from "@codemirror/state";
 import { type EditorView, keymap } from "@codemirror/view";
 import { codeChanges } from "../queries/edits.ts";
 import type { TextEdit } from "../queries/shape.ts";
 import { linkOf, positionOf, sessionSetup } from "./link.ts";
+import type { Command } from "./panel.ts";
 
 /** Applies `edits` (against the document the server heard) as the reader's change; whether it did. */
-export function applyEdits(view: EditorView, edits: readonly TextEdit[]): boolean {
+export function applyEdits(
+  view: EditorView,
+  edits: readonly TextEdit[],
+  event = "input.format",
+): boolean {
   const setup = view.state.facet(sessionSetup);
   if (!setup || view.state.readOnly) return false;
   const changes = codeChanges(view.state.doc.toString(), setup.codeStart, edits);
@@ -24,7 +30,7 @@ export function applyEdits(view: EditorView, edits: readonly TextEdit[]): boolea
       to: c.to + setup.codeStart,
       insert: c.insert,
     })),
-    userEvent: "input.format",
+    userEvent: event,
   });
   return true;
 }
@@ -47,28 +53,47 @@ async function format(view: EditorView): Promise<void> {
   const link = linkOf(view);
   if (!link) return;
   link.sync();
-  const answer = await link.session.format().catch(() => null);
+  // A selection formats alone when the server can format a range.
+  const { from, to, empty } = view.state.selection.main;
+  const range =
+    !empty && link.session.capabilities.rangeFormat
+      ? { start: positionOf(view.state.doc, from), end: positionOf(view.state.doc, to) }
+      : undefined;
+  const answer = await link.session.format(range).catch(() => null);
   // Typing since the request makes its edits stale.
   if (!answer || !link.session.isCurrent(answer.version)) return;
   if (link.session.text !== view.state.doc.toString()) return;
   applyEdits(view, answer.edits);
 }
 
-export const actionsExtension = keymap.of([
-  {
-    key: "F12",
-    run: (view) => {
-      void definition(view);
-      return true;
-    },
-    preventDefault: true,
-  },
-  {
-    key: "Shift-Alt-f",
-    run: (view) => {
-      void format(view);
-      return true;
-    },
-    preventDefault: true,
-  },
-]);
+/** Opens a panel of the lazy `refactor.ts`. */
+async function ask(view: EditorView, command: Command): Promise<boolean> {
+  const { run } = await import("./refactor.ts");
+  return run(view, command);
+}
+
+export { ask as runCommand };
+
+/** The keys, but those `disable` names: `format`, `rename`, `references`, `code-actions` (D94). */
+export function actionsExtension(disable: ReadonlySet<string>) {
+  const key = (name: string, spec: string, run: (view: EditorView) => Promise<unknown>) =>
+    disable.has(name)
+      ? []
+      : [
+          {
+            key: spec,
+            run: (view: EditorView) => {
+              void run(view).catch(() => {});
+              return true;
+            },
+            preventDefault: true,
+          },
+        ];
+  return keymap.of([
+    ...key("definition", "F12", definition),
+    ...key("format", "Shift-Alt-f", format),
+    ...key("rename", "F2", (view) => ask(view, "rename")),
+    ...key("references", "Shift-F12", (view) => ask(view, "references")),
+    ...key("code-actions", "Mod-.", (view) => ask(view, "code-actions")),
+  ]);
+}
