@@ -113,7 +113,6 @@ import type {
   PlaygroundEventMap,
   PlaygroundOptions,
   PlaygroundState,
-  RemoteState,
   Run,
   RunOptions,
 } from "./types.ts";
@@ -224,10 +223,6 @@ export class Model extends EventTarget {
   /** The connection is moving to the engine the code's provenance calls for (D105). */
   #placing: Promise<void> | undefined;
   #packageError: PlaygroundError | undefined;
-  /** `remote` named a remote the site does not have (`remote-unknown`). */
-  #remoteError: PlaygroundError | undefined;
-  /** The presses held back until the reader agrees to send the code to the remote (D93). */
-  #remoteAsks = 0;
   #state: PlaygroundState;
   #engineError: PlaygroundError | undefined;
   #offEngine: (() => void) | undefined;
@@ -285,14 +280,7 @@ export class Model extends EventTarget {
     this.#loaders = facade?.loaders;
     Object.assign(this.#slices, facade?.empty);
     this.#options = options;
-    const set = settings();
-    // The remote is the site's: a name of its `configure({ remotes })`, never a URL (D93).
-    const remote = options.remote;
-    if (remote !== undefined && remote !== "off" && !set.remotes.includes(remote))
-      this.#remoteError = new PlaygroundError(
-        "remote-unknown",
-        `remote ${JSON.stringify(remote)} is not one of this site's remotes: name one that configure({ remotes }) holds, or "off"`,
-      );
+    const _set = settings();
     this.#catalog = catalog(options.base);
     this.#original = options.code ?? "";
     this.#code = this.#original;
@@ -384,12 +372,7 @@ export class Model extends EventTarget {
     return open(o.language, {
       ...(o.base === undefined ? {} : { base: o.base }),
       ...(o.scope === undefined ? {} : { scope: o.scope }),
-      // An unknown remote is this playground's error state; its package still loads (D93).
-      ...(this.#remoteError
-        ? { remote: "off" }
-        : o.remote === undefined
-          ? {}
-          : { remote: o.remote }),
+      ...(this.#connectionOptions() ?? (o.remote === undefined ? {} : { remote: o.remote })),
       trust: this.#trust(),
       uri: (manifest) => `playground:///${id}/main${manifest.extensions[0] ?? ""}`,
       ...(follows ? { follows } : {}),
@@ -402,6 +385,9 @@ export class Model extends EventTarget {
    * never meets the page's engine. `from` is the connection being left: its consents carry over.
    */
   async #connectEngine(from?: Connection): Promise<void> {
+    // The features the page's options name are in before the first connection opens (the remote).
+    // (One turn first: a facade names them right after the constructor.)
+    if (!from) await Promise.resolve().then(() => this.#installed());
     let conn = from ?? (await this.#openConnection());
     while (!this.#disposed && (conn === from || !conn.suits(this.#trust()))) {
       const next = await this.#openConnection(conn);
@@ -415,12 +401,21 @@ export class Model extends EventTarget {
     this.#bind(conn);
   }
 
+  /** What a feature insists on in the connection's options (an unknown remote is "off"). */
+  #connectionOptions(): { remote?: string } | undefined {
+    for (const client of this.#clients) {
+      const options = client.options?.();
+      if (options) return options;
+    }
+    return undefined;
+  }
+
   #bind(conn: Connection): void {
     this.#conn = conn;
-    for (const entry of this.#named) {
-      entry.off?.();
-      entry.off = conn.names(entry.element, { question: entry.question });
-    }
+    // A package with a worker on the site's remote needs the feature that asks the reader first.
+    if (conn.remote !== undefined && this.#loaders && !this.#features.has("remote"))
+      void this.loadFeature("remote").catch(() => undefined);
+    for (const client of this.#clients) client.bind?.(conn);
     this.#offEngine = conn.onState((s) => this.#engineChanged(conn, s));
     this.#engineChanged(conn, conn.state);
   }
@@ -524,8 +519,9 @@ export class Model extends EventTarget {
               ? "starting"
               : "off";
     const staleIds = [...this.#outs.keys()].filter((id) => this.#isStaleOut(id));
-    const error = this.#packageError ?? this.#remoteError ?? this.#engineError;
-    const remote = this.#remoteState();
+    const owned = [...this.#clients].map((c) => c.state?.(l));
+    const error = this.#packageError ?? owned.find((o) => o?.error)?.error ?? this.#engineError;
+    const remote = owned.find((o) => o?.remote)?.remote;
     const variant =
       engine?.kind === "ready" && l
         ? ({
@@ -547,76 +543,6 @@ export class Model extends EventTarget {
       ...(error ? { error } : {}),
       ...(remote ? { remote } : {}),
     };
-  }
-
-  /** Whether the code may go to the remote: the site said so for its readers, or this one did (D93, D115). */
-  #remoteConsented(): boolean {
-    return this.#conn?.consented ?? false;
-  }
-
-  /** The engine would start a worker on the remote, and the reader has not agreed (for this text, if it is foreign). */
-  #remoteBlocked(conn: Connection | undefined = this.#conn): boolean {
-    return conn !== undefined && conn.remoteWorkers.length > 0 && !conn.consented;
-  }
-
-  /** Elements named for the remote's host, kept to be registered again when the connection moves. */
-  readonly #named = new Set<{
-    element: Element;
-    question: boolean;
-    off: (() => void) | undefined;
-  }>();
-
-  nameRemoteHost(element: Element, options: { question?: boolean } = {}): () => void {
-    const entry = {
-      element,
-      question: options.question === true,
-      off: this.#conn?.names(element, { question: options.question === true }),
-    };
-    this.#named.add(entry);
-    return () => {
-      entry.off?.();
-      this.#named.delete(entry);
-    };
-  }
-
-  #remoteState(): RemoteState | undefined {
-    const l = this.#conn;
-    const remote = l?.remote;
-    if (!l || !remote) return undefined;
-    const base = { name: remote.name, host: remote.host };
-    if (l.remoteWorkers.length === 0) return { ...base, status: "unused" };
-    if (!this.#remoteConsented())
-      return {
-        ...base,
-        status: "consent",
-        ...(this.#remoteAsks > 0 ? { asks: this.#remoteAsks } : {}),
-      };
-    const engine = l.state;
-    switch (engine.kind) {
-      case "ready":
-        return { ...base, status: "connected" };
-      case "loading":
-      case "restarting":
-        return { ...base, status: "connecting" };
-      case "starting":
-        return engine.queued !== undefined && engine.queued > 0
-          ? { ...base, status: "queued", queued: engine.queued }
-          : { ...base, status: "connecting" };
-      case "failed": {
-        const failure: unknown = l.failure;
-        return failure instanceof PlaygroundError && failure.code.startsWith("remote-")
-          ? {
-              ...base,
-              status: "refused",
-              ...("retrySeconds" in failure && typeof failure.retrySeconds === "number"
-                ? { retrySeconds: failure.retrySeconds }
-                : {}),
-            }
-          : { ...base, status: "idle" };
-      }
-      default:
-        return { ...base, status: "idle" };
-    }
   }
 
   /** Recomputes the state; tells the listeners and, if the state changed, the `playground-state` listeners. */
@@ -1310,6 +1236,16 @@ export class Model extends EventTarget {
 
   // ---- running
 
+  /** A feature holds this run, or output that follows the code, back (the remote, until the reader agrees). */
+  #holds(conn: Connection, kind: "reader" | "host" | "auto", by: By | "auto"): boolean {
+    let held = false;
+    for (const client of this.#clients) if (client.held?.(conn, kind, by)) held = true;
+    // No feature to ask the reader: an output that follows the code never starts a remote.
+    return (
+      held || (kind === "auto" && conn.remoteWorkers.length > 0 && !this.#features.has("remote"))
+    );
+  }
+
   /**
    * The engine, ready: started through the connection for `role` (a run is admitted there,
    * D105), each step timed by `limit`.
@@ -1323,11 +1259,16 @@ export class Model extends EventTarget {
     await this.#ready;
     const l = await this.#placed();
     // Nothing is sent to a remote before the reader agrees, and an unknown remote is an error (D93).
-    if (this.#remoteError) throw this.#remoteError;
-    if (this.#remoteBlocked(l))
+    await this.#installed();
+    for (const client of this.#clients) {
+      const refused = client.refuse?.(l);
+      if (refused) throw refused;
+    }
+    // Without the feature that asks the reader, nothing is sent to a remote.
+    if (l.remoteWorkers.length > 0 && !this.#features.has("remote"))
       throw new PlaygroundError(
         "remote-consent",
-        `running ${l.manifest.name} sends the code to ${l.remote?.host ?? "the site's remote"}: the reader has to agree first, with a press on a control that names the host`,
+        `${l.manifest.name} runs on the site's remote, and this model has no \`remote\` feature to ask the reader`,
       );
     const engine = l;
     const stepName = (s: EngineState): string =>
@@ -1607,14 +1548,7 @@ export class Model extends EventTarget {
     run.by = conn.reader(by) ? "reader" : "host";
     // The reader's agreement to send the code to the site's remote (D93, D115): only a press through
     // an element that names its host carries it. A press without it is held back, and the view asks.
-    if (this.#remoteBlocked(conn)) {
-      if (run.by === "reader" && conn.allowRemote(by)) this.#refresh();
-      else if (run.by === "reader") {
-        this.#remoteAsks++;
-        this.#refresh();
-        return { run, outputs: {} };
-      }
-    }
+    if (this.#holds(conn, run.by, by)) return { run, outputs: {} };
     const manifest = (this.#conn as Connection).manifest;
     const ids =
       wanted === undefined
@@ -1687,7 +1621,7 @@ export class Model extends EventTarget {
     const l = this.#conn as Connection;
     const decl = l.manifest.outputs.find((o) => o.id === id) as OutputDecl;
     // An output that follows the code never starts a remote by itself (D93): it waits for the reader's Run.
-    if (by === "auto" && this.#remoteBlocked(l)) return this.#snapshotOf(id);
+    if (by === "auto" && this.#holds(l, "auto", "auto")) return this.#snapshotOf(id);
     const kind = trigger ?? this.#ownTrigger(decl);
     // The cells it builds on must join into one document (D92).
     const joined = this.#chain().error;

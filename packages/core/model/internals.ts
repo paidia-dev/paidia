@@ -8,12 +8,12 @@
  */
 
 import type { By, Connection, DocumentSync, EngineState, Why } from "../../kernel/index.ts";
-import type { Position } from "../../protocol/index.ts";
+import type { PlaygroundError, Position } from "../../protocol/index.ts";
 import type { DocumentLayout } from "../code-range.ts";
 import type { EditorAdapter } from "../editor.ts";
 import type { Provenance } from "../storage.ts";
 import type { Feature, FeatureHost } from "./feature.ts";
-import type { EditorRung, PlaygroundOptions, PlaygroundState } from "./types.ts";
+import type { EditorRung, PlaygroundOptions, PlaygroundState, RemoteState } from "./types.ts";
 
 /** The document as the package sees it: the cells it builds on, setup, prelude and code. */
 export interface ComposedDocument {
@@ -35,6 +35,34 @@ export interface EngineClient {
   dropped?(): void;
   /** The editor was made or dropped. */
   editor?(editor: EditorAdapter | undefined, conn: Connection | undefined): void;
+  /**
+   * Connection options of the playground's own, which replace the ones its options give (the
+   * remote: an unknown one is "off"). Users: `remote`; expected second: `lsp` (a server of the
+   * page's own).
+   */
+  options?(): { remote?: string } | undefined;
+  /**
+   * A connection became the model's, the first or after a move to another engine (D105).
+   * Users: `remote` (the elements that name its host); expected second: `lsp` (a session follows
+   * the move).
+   */
+  bind?(conn: Connection): void;
+  /**
+   * Parts of the state this client owns: `remote`, and an `error` that outranks the engine's.
+   * Users: `remote`; expected second: `cells` (`usesError`).
+   */
+  state?(conn: Connection | undefined): { remote?: RemoteState; error?: PlaygroundError };
+  /**
+   * Before any worker starts for the playground: an error refuses it. Users: `remote` (consent);
+   * expected second: `cells` (a dependency cycle).
+   */
+  refuse?(conn: Connection): PlaygroundError | undefined;
+  /**
+   * Whether a run or an output that follows the code waits (`true`): a press of the reader's
+   * (`reader`), the site's call (`host`), or an output that follows the code (`auto`). `by` is
+   * the event that caused a press. Users: `remote`; expected second: W17's `autorun`.
+   */
+  held?(conn: Connection, kind: "reader" | "host" | "auto", by: By | "auto"): boolean;
   /** The pointer is over this position of the document, or left the editor. Users: `marks`; expected second: the `lsp` feature's hover card (D85). */
   hover?(position: Position | null): void;
   /** The editor's rung changed (D114). */
