@@ -390,9 +390,9 @@ for (const name of ["run", "parts", "basic", "full"] as const)
       // Text and ANSI are the base pane's: a language that prints only those loads no item view (D118, D126).
       const textOnly = language === "echo" || language === "roles";
       if (noEditor && textOnly)
-        expect(fetched.filter((p) => /\/element\/(view-|pane-toolbar-|remote-notice-)/.test(p))).toEqual(
-          [],
-        );
+        expect(
+          fetched.filter((p) => /\/element\/(view-|pane-toolbar-|remote-notice-)/.test(p)),
+        ).toEqual([]);
       if (name === "basic")
         expect(fetched.filter((p) => /\/element\/(editor-lsp|lsp|marked\.esm)-/.test(p))).toEqual(
           [],

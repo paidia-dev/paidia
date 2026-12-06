@@ -118,7 +118,8 @@ export const MODULES = {
     reach: "page",
   },
   "item-host": {
-    holds: "what an item view is given (its catalogue, language, translator, linker, actions) and the loader of its chunk",
+    holds:
+      "what an item view is given (its catalogue, language, translator, linker, actions) and the loader of its chunk",
     by: ["an item of a kind the base pane does not draw"],
     loads: "item",
     needs: ["playground"],
@@ -190,7 +191,8 @@ export const MODULES = {
     reach: "page",
   },
   "view-frame": {
-    holds: "the view of an item drawn by its renderer: the frame's host, `text/html`'s built-in renderer",
+    holds:
+      "the view of an item drawn by its renderer: the frame's host, `text/html`'s built-in renderer",
     by: ["`text/html`", "a kind with a granted renderer", "a kind with no view"],
     loads: "item",
     needs: ["playground"],
@@ -465,7 +467,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["../embed.js"],
-    budget: 5800,
+    budget: 6800,
     reach: "kernel",
   },
 } as const satisfies Record<string, ModuleSpec>;

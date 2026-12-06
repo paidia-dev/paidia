@@ -30,7 +30,11 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
     note = undefined;
   }
 
-  async function open(item: { kind: string; data: unknown }, c: ItemCtx, mine: object): Promise<void> {
+  async function open(
+    item: { kind: string; data: unknown },
+    c: ItemCtx,
+    mine: object,
+  ): Promise<void> {
     // The renderer's module, if the page has one for this kind (`text/html`'s is built in).
     const module =
       item.kind === "text/html"
@@ -64,7 +68,12 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
   return {
     update(item) {
       const t = ctx.translator;
-      const next = { data: item.data, kind: item.kind, language: ctx.language, words: `${t.lang}\0${t.dir}` };
+      const next = {
+        data: item.data,
+        kind: item.kind,
+        language: ctx.language,
+        words: `${t.lang}\0${t.dir}`,
+      };
       if (
         !key ||
         key.data !== next.data ||

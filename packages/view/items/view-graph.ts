@@ -68,7 +68,11 @@ const view: ItemViewFactory = (host, _first, ctx) => {
           height: n.height,
           rx: 4,
         }),
-        s("text", { x: n.x, y: n.y, "text-anchor": "middle", "dominant-baseline": "central" }, n.label),
+        s(
+          "text",
+          { x: n.x, y: n.y, "text-anchor": "middle", "dominant-baseline": "central" },
+          n.label,
+        ),
       );
       links.add(g, n.range);
       return g;
