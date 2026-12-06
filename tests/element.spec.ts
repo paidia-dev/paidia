@@ -320,6 +320,7 @@ test("a page that produces HTML: its markup stays, a move keeps the editor, its 
     });
     expect(seen).toBe(0);
     await content.click();
+    await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("3");
     await page.locator("#after").click();
     const log = await page.evaluate(() => (window as unknown as { log: string[] }).log);
