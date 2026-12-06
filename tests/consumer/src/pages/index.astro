@@ -1,6 +1,6 @@
 ---
 import { Playground } from "paidia/solid";
-import "paidia/solid/playground.css";
+import "paidia/static.css";
 ---
 <!doctype html>
 <html lang="en">
@@ -11,10 +11,14 @@ import "paidia/solid/playground.css";
   </head>
   <body>
     <main>
-      <Playground client:visible language="echo" code={'echo "island"'} keymap="vim" />
+      <Playground client:visible language="echo" value={'echo "island"'} keymap="vim" />
       <div class="below"></div>
-      <Playground client:visible language="echo" code={'echo "second"'} />
+      <Playground client:visible language="echo" value={'echo "second"'} />
     </main>
+    <script>
+      // The directory the frames come from, set before any Run (docs/plan.md D68).
+      void import("paidia/element/define").then(({ configure }) => configure({ base: "/paidia/" }));
+    </script>
     <style>
       /* The second island hydrates only once scrolled into view, after the first. */
       .below {

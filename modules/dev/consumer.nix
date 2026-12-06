@@ -18,8 +18,8 @@
 #
 #   packages.frameworks-site, checks.frameworks (D87, D89)
 #                           the wrappers on server-rendered, hydrated pages, each under its
-#                           own strict policy: tests/consumers/vite (React, Preact, Vue and
-#                           Svelte; packages.frameworks-vite-site) and tests/consumers/angular
+#                           own strict policy: tests/consumers/vite (React, Preact, Vue,
+#                           Svelte and Solid; packages.frameworks-vite-site) and tests/consumers/angular
 #                           (packages.angular-site: Angular's build, which prerenders), joined
 #                           in one directory; the locks are made like the Astro site's;
 #                           tests/frameworks.spec.ts runs them (E2E_FRAMEWORKS)
@@ -175,7 +175,7 @@
       '';
 
       # Every wrapper's page in one directory, served by tests/frameworks.spec.ts (E2E_FRAMEWORKS):
-      # /react/, /preact/, /vue/, /svelte/ and /angular/, with the playgrounds at /paidia/.
+      # /react/, /preact/, /vue/, /svelte/, /solid/ and /angular/, with the playgrounds at /paidia/.
       packages.frameworks-site = pkgs.runCommand "frameworks-site" { } ''
         cp -r ${config.packages.frameworks-vite-site} $out
         chmod -R u+w $out

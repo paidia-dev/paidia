@@ -1,47 +1,62 @@
 // A React page that uses `paidia/react` as a site would: the server renders it,
 // the client hydrates it. Plain `createElement`, so Node renders it without a compiler.
 import {
+  type PaidiaPlaygroundElement,
   Playground,
   PlaygroundOutput,
-  usePlaygroundState,
+  type PlaygroundModel,
   useElementPlayground,
-  type PaidiaPlaygroundElement,
+  usePlaygroundState,
 } from "paidia/react";
-import { createElement as h, useRef, useState } from "react";
+import { createElement as h, memo, useRef, useState } from "react";
 
 const MESSAGES = { downloadSize: "[{size}]" };
+
+/** How many times each reader of one slice rendered: a page's own bookkeeping, read by the test. */
+const renders = (globalThis as { __renders?: Record<string, number> }).__renders ?? {};
+(globalThis as { __renders?: Record<string, number> }).__renders = renders;
+
+/** Reads one slice of the model, and nothing else: it renders when the phase changes. */
+const Phase = memo(function Phase(props: { model: PlaygroundModel | undefined }) {
+  const phase = usePlaygroundState(props.model, (s) => s.phase);
+  renders["phase"] = (renders["phase"] ?? 0) + 1;
+  return h("p", { id: "phase" }, phase ?? "none");
+});
 
 export function App() {
   const [code, setCode] = useState('echo "react"');
   const [events, setEvents] = useState<string[]>([]);
   const ref = useRef<PaidiaPlaygroundElement>(null);
   const model = useElementPlayground(ref);
-  const phase = usePlaygroundState(model, (s) => s.phase);
-  const heard = (name: string) => () => setEvents((list) => [...list, name]);
+  const heard = (name: string) => setEvents((list) => [...list, name]);
   return h(
     "main",
     null,
     h("p", { id: "mirror" }, code),
-    h("p", { id: "phase" }, phase ?? "none"),
+    h(Phase, { model }),
     h(Playground, {
       ref,
       id: "lesson",
       language: "echo",
       base: "/paidia/",
-      code,
-      onCodeChange: (next: string) => {
-        setCode(next);
-        heard("code")();
+      value: code,
+      // The page takes its time: the editor is ahead of this state while the reader types, and
+      // what comes back is an echo of a text the reader has since typed over.
+      onChange: (value, detail) => {
+        setTimeout(() => setCode(value), 30);
+        heard(`code:${detail.by}`);
       },
-      onState: heard("state"),
-      onItems: heard("items"),
-      onDiagnostics: heard("diagnostics"),
-      onLink: heard("link"),
+      onState: () => heard("state"),
+      onItems: () => heard("items"),
+      onDiagnostics: () => heard("diagnostics"),
+      onLink: () => heard("link"),
       messages: MESSAGES,
       setup: "# setup <b>",
       examples: [{ id: "one", label: "One", code: 'echo "one"' }],
+      runIcon: h("b", null, "R"),
     }),
     h(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
+    // W18 puts an item view, written as a React component, here.
     h(
       "button",
       { type: "button", id: "set", onClick: () => setCode('echo "set by the page"') },

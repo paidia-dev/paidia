@@ -459,8 +459,8 @@ export const CONFIGURATIONS = {
     asserts: "",
   },
   wrappers: {
-    page: "React, Preact, Vue, Svelte and Angular, rendered on a server and hydrated, on `full`",
-    budget: 321400,
+    page: "React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full`",
+    budget: 324600,
     asserts: "",
   },
 } as const satisfies Record<string, Configuration>;

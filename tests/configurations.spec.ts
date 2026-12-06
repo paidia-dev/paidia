@@ -520,16 +520,19 @@ test.describe("wrappers: rendered on a server and hydrated", () => {
     await server?.close();
   });
 
-  test("React, Preact, Vue, Svelte and Angular on `full`", async ({ browser, browserName }) => {
+  test("React, Preact, Vue, Svelte, Solid and Angular on `full`", async ({
+    browser,
+    browserName,
+  }) => {
     const source: Source = {
       requests: () => server.requests(),
       dir: frameworks ?? "",
       // A framework bundles the elements with its own code: all of it counts.
-      script: /^\/(assets|react|preact|vue|svelte|angular)\//,
+      script: /^\/(assets|react|preact|vue|svelte|solid|angular)\//,
     };
     const found: Record<string, Record<string, string[]>> = {};
     const scripts: number[] = [];
-    for (const framework of ["react", "preact", "vue", "svelte", "angular"]) {
+    for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]) {
       const playground = (page: Page) => page.locator("paidia-playground").first();
       const { phases, script } = await record(
         browser,
@@ -549,6 +552,7 @@ test.describe("wrappers: rendered on a server and hydrated", () => {
         undefined,
       );
       found[framework] = phases;
+      console.log(`wrappers ${framework}: ${script} B`);
       scripts.push(script);
     }
     golden("wrappers", browserName, found);
