@@ -83,12 +83,11 @@ export const storage = /* @__PURE__ */ builtin<StorageApi>("storage", (host) => 
     if (!store || !key || !pending) return;
     pending = false;
     const language = core.connection()?.manifest.id ?? options.language;
-    const input = model.installed("input")?.carried();
     await store
       .save(key, {
         language,
         files: [{ name: "main", text: model.code }],
-        ...(input ? { input } : {}),
+        input: model.installed("input")?.carried(),
       })
       .catch(() => {});
   }

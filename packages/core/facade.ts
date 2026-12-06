@@ -20,6 +20,7 @@ import type {} from "./features/cells.ts";
 import type {} from "./features/remote.ts";
 import type {} from "./features/autorun.ts";
 import type {} from "./features/input.ts";
+import type {} from "./features/argv.ts";
 import type {} from "./features/stored.ts";
 import type {
   CodeAction,
@@ -32,7 +33,6 @@ import type {
   FoldingRange,
   Hover,
   InlayHint,
-  InputValues,
   ItemsDetail,
   LanguageInfo,
   Live,
@@ -186,12 +186,6 @@ export interface Playground extends EventTarget {
   toCodeRange(range: Range, options?: { firstLine?: number }): CodeRange;
   /** The package's examples. */
   examples(): Promise<{ name: string; code: string }[]>;
-  /**
-   * Sets what the reader gave `output` up front (D91): the text of its `stdin` field, its `argv`
-   * command line, the `options` chosen. Every run of the output sends them (a value `run()` names
-   * wins), only as far as the output declares them. The snapshot's `input` holds the values.
-   */
-  setInput(output: string, values: Partial<InputValues>): void;
   /** The editor goes into `host` (its shadow root); `defer` only says where, and it loads when first needed. */
   attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory }): Promise<void>;
   detach(): void;
@@ -261,6 +255,7 @@ const LOADERS: FeatureLoaders = {
   cells: () => import("./features/cells.ts").then((m) => m.cells),
   autorun: () => import("./features/autorun.ts").then((m) => m.autorun),
   input: () => import("./features/input.ts").then((m) => m.input),
+  argv: () => import("./features/argv.ts").then((m) => m.argv),
 };
 
 /** The snapshot keys of the features, empty until one is installed. */
@@ -296,6 +291,8 @@ class PlaygroundFacade extends Model implements Playground {
       void this.loadFeature("remote").catch(() => {});
     // The page marked it `autorun` (D123): the only playgrounds that load the feature.
     if (options.autorun) void this.loadFeature("autorun").catch(() => {});
+    // The page's own `argv` reaches a run; with `inputs` the `input` feature holds it (D91).
+    if (options.argv && !options.inputs) void this.loadFeature("argv").catch(() => {});
     // After the package: a package with a worker on the site's remote loads that feature.
     this.#ready = super.ready.then(() => this.whenInstalled());
     // A rejection nobody reads is not an unhandled one: `ready` is what reports it.
@@ -343,13 +340,6 @@ class PlaygroundFacade extends Model implements Playground {
   }
   async shareLink(): Promise<string> {
     return (await this.loadFeature("share")).shareLink();
-  }
-
-  setInput(output: string, values: Partial<InputValues>): void {
-    void this.loadFeature("input").then(
-      (f) => f.set(output, values),
-      () => {},
-    );
   }
 
   async examples() {

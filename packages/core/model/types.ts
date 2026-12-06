@@ -256,8 +256,13 @@ export interface MarksKeys {
   readonly hovered: CodeRange | undefined;
 }
 
+/** What an output can ask the reader for up front (D91). */
+export type InputKind = "stdin" | "argv" | "options";
+
 /** What the reader gave one output up front (D91): the text of each field. */
 export interface InputValues {
+  /** The fields the page asked for (its `inputs`): the view draws these, as far as the output declares them. */
+  readonly kinds: readonly InputKind[];
   readonly stdin: string;
   /** The command line, as typed; the run gets it split into arguments. */
   readonly argv: string;
@@ -376,6 +381,12 @@ export interface PlaygroundOptions {
    * link's or the store's.
    */
   argv?: string;
+  /**
+   * The playground shows the fields an output asks the reader for up front (D91): `true` for
+   * every one the selected output declares, or a list of the kinds to show. Without it no field
+   * is drawn, nothing stored or shared is applied, and a run sends only the page's `argv`.
+   */
+  inputs?: boolean | readonly InputKind[];
   /** The reader cannot edit. Live: the editor keeps its selection, scroll and history. */
   readOnly?: boolean;
   /**

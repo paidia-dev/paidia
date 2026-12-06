@@ -12,13 +12,16 @@
  * - `stdin` and the chosen options start empty and are kept with the code where `storage` and
  *   `share` are on, as the reader's input.
  *
- * The facade loads it once the package is in and an output declares input; a page with no such
- * output downloads nothing of it.
+ * The fields are the site's choice: the facade loads it only for a playground with the `inputs`
+ * option (the element's `inputs` attribute, a fence's `inputs`) once the package is in and an
+ * output declares input. Without it nothing is drawn, nothing stored or shared is applied, and a
+ * run sends only the page's own `argv`.
  */
 import type { OutputDecl } from "../../protocol/index.ts";
 import { builtin } from "../model/internals.ts";
-import type { InputKeys, InputValues } from "../model/types.ts";
+import type { InputKeys, InputKind, InputValues } from "../model/types.ts";
 import type { ProgramInput } from "../storage.ts";
+import { splitArgv } from "../argv.ts";
 
 /** What `loadFeature("input")` gives. */
 export interface InputApi {
@@ -39,48 +42,6 @@ declare module "../model/feature.ts" {
 /** Whether an output has something to ask the reader. */
 export const asksInput = (decl: OutputDecl): boolean =>
   (decl.takes?.length ?? 0) > 0 || (decl.options?.length ?? 0) > 0;
-
-/**
- * The arguments of a command line, as a shell without expansion reads them: words split at
- * spaces, `'…'` literal, `"…"` with `\"` and `\\`, a backslash outside quotes takes the next
- * character. The worker gets the list; it never parses a line (docs/protocol.md §5.2).
- */
-export function splitArgv(line: string): string[] {
-  const out: string[] = [];
-  let word = "";
-  // A word is begun by any character or a pair of quotes, so `""` is an empty argument.
-  let begun = false;
-  let quote: string | undefined;
-  const end = () => {
-    if (begun) out.push(word);
-    word = "";
-    begun = false;
-  };
-  for (let i = 0; i < line.length; i++) {
-    const c = line.charAt(i);
-    if (quote === "'") {
-      if (c === "'") quote = undefined;
-      else word += c;
-    } else if (quote === '"') {
-      const next = line.charAt(i + 1);
-      if (c === '"') quote = undefined;
-      else if (c === "\\" && (next === '"' || next === "\\")) word += line.charAt(++i);
-      else word += c;
-    } else if (c === "'" || c === '"') {
-      quote = c;
-      begun = true;
-    } else if (c === "\\" && i + 1 < line.length) {
-      word += line.charAt(++i);
-      begun = true;
-    } else if (/\s/.test(c)) end();
-    else {
-      word += c;
-      begun = true;
-    }
-  }
-  end();
-  return out;
-}
 
 const INPUT_ID = /^[a-z][a-z0-9-]{0,31}$/;
 
@@ -114,11 +75,15 @@ export const input = /* @__PURE__ */ builtin<InputApi>("input", (host) => {
   const core = host.core;
   const model = host.model;
   const outputs = (): readonly OutputDecl[] => model.outputs.filter(asksInput);
+  /** The kinds of field the page asked for: `inputs` is `true` for all, or a list. */
+  const kinds = (): readonly InputKind[] =>
+    core.options.inputs === true ? ["stdin", "argv", "options"] : core.options.inputs || [];
   const initial = (): Record<string, InputValues> =>
     Object.fromEntries(
       outputs().map((o) => [
         o.id,
         {
+          kinds: kinds(),
           stdin: "",
           argv: core.options.argv ?? "",
           options: {},

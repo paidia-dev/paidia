@@ -415,6 +415,7 @@ export class Model extends EventTarget {
       void this.loadFeature("remote").catch(() => undefined);
     // An output that asks the reader for input up front gets its fields' feature (D91).
     if (
+      this.#options.inputs &&
       this.#loaders &&
       !this.#features.has("input") &&
       conn.manifest.outputs.some((o) => o.takes?.length || o.options?.length)
