@@ -80,6 +80,7 @@ const hasPatterns = (g: Grammar): boolean =>
 export class Highlighter {
   readonly #shiki: ShikiPrimitive;
   readonly #names = new Map<string, string>();
+  readonly #timeLimit: number | undefined;
 
   /**
    * A pattern becomes an expression from `compiled` (the grammars' compiled forms, built
@@ -96,10 +97,13 @@ export class Highlighter {
       translate?: Translate | undefined;
       /** The patterns asked for, one by one (the kit). */
       onPattern?: ((pattern: string) => void) | undefined;
+      /** Stop a line's tokenizing after this many ms (Shiki's default 500); 0 never: the kit compares tokens, which a time limit would make depend on load. */
+      tokenizeTimeLimit?: number | undefined;
     } = {},
   ) {
     if (!options.compiled && !options.translate && grammars.some(hasPatterns))
       throw new Error("a highlighter needs `compiled` patterns or a `translate` function (D121)");
+    this.#timeLimit = options.tokenizeTimeLimit;
     this.#shiki = createShikiPrimitive({
       engine: createGrammarEngine({
         compiled: options.compiled,
@@ -133,6 +137,7 @@ export class Highlighter {
     const lines = codeToTokensBase(this.#shiki, line, {
       lang: this.#names.get(language) ?? language,
       theme: THEME,
+      ...(this.#timeLimit === undefined ? {} : { tokenizeTimeLimit: this.#timeLimit }),
       ...(state ? { grammarState: state } : {}),
     });
     const tokens: Token[] = [];

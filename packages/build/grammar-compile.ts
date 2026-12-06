@@ -115,6 +115,9 @@ function tokens(prim: ShikiPrimitive, name: string, code: string): string[] {
     const lines = codeToTokensBase(prim, line, {
       lang: name,
       theme: "pg",
+      // No time limit: a slow line would be cut early on one side and not the other, and the
+      // comparison would depend on the machine's load.
+      tokenizeTimeLimit: 0,
       ...(state ? { grammarState: state } : {}),
     });
     for (const t of lines[0] ?? [])
@@ -262,9 +265,10 @@ export function serialiseCompiled(form: CompiledGrammar): string {
 /** Source-looking text under `dir`: two levels, no `node_modules`, at most `limit` characters. */
 export function sampleText(dir: string, limit = 200_000): string {
   let sample = "";
+  let full = false;
   const walk = (d: string, depth: number) => {
     for (const entry of readdirSync(d, { withFileTypes: true })) {
-      if (sample.length >= limit) return;
+      if (full || sample.length >= limit) return;
       const path = join(d, entry.name);
       if (entry.isDirectory()) {
         if (depth < 2 && entry.name !== "node_modules") walk(path, depth + 1);
@@ -274,6 +278,12 @@ export function sampleText(dir: string, limit = 200_000): string {
       ) {
         try {
           sample += `${readFileSync(path, "utf8")}\n`;
+          // The limit holds: cut at the last line end within it.
+          if (sample.length > limit) {
+            const end = sample.lastIndexOf("\n", limit);
+            sample = sample.slice(0, end > 0 ? end + 1 : limit);
+            full = true;
+          }
         } catch {
           // unreadable: not source
         }

@@ -1,5 +1,13 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { compileGrammar, serialiseCompiled, verifyCompiled } from "./grammar-compile.ts";
+import {
+  compileGrammar,
+  sampleText,
+  serialiseCompiled,
+  verifyCompiled,
+} from "./grammar-compile.ts";
 
 /** A bracket string closed by the same number of `=` it opened with, and a here-document: ends that refer to their begin. */
 const grammar = JSON.stringify({
@@ -27,5 +35,19 @@ describe("a compiled grammar's end patterns that refer to the begin (D121)", () 
     expect(verifyCompiled(`${grammar} `, text, samples)).toBe(
       "it was made for another grammar file",
     );
+  });
+});
+
+describe("sampleText", () => {
+  it("holds its limit, cutting at a line end, though one file is far larger", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sample-"));
+    mkdirSync(join(dir, "sub"));
+    writeFileSync(join(dir, "a.txt"), "small\n");
+    writeFileSync(join(dir, "sub", "big.txt"), "0123456789\n".repeat(5000));
+    writeFileSync(join(dir, "z.txt"), "after\n");
+    const text = sampleText(dir, 1000);
+    expect(text.length).toBeLessThanOrEqual(1000);
+    expect(text.endsWith("\n")).toBe(true);
+    expect(text).not.toContain("after");
   });
 });

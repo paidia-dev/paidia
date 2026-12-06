@@ -45,6 +45,7 @@ export function referenceTokens(grammar: Grammar, code: string): Token[] {
     const lines = shiki.codeToTokensBase(line, {
       lang: grammar.name,
       theme: "pg",
+      tokenizeTimeLimit: 0,
       ...(state ? { grammarState: state } : {}),
     });
     for (const t of lines[0] ?? []) {
@@ -83,7 +84,7 @@ export function firstDifference(a: readonly Token[], b: readonly Token[]): numbe
 export function compare(grammar: Grammar, code: string): number {
   return firstDifference(
     referenceTokens(grammar, code),
-    new Highlighter([grammar], { translate }).tokenize(grammar.name, code),
+    new Highlighter([grammar], { translate, tokenizeTimeLimit: 0 }).tokenize(grammar.name, code),
   );
 }
 
