@@ -3,15 +3,17 @@
  * language-server queries answer. The core (`./model.ts`) and the facade (`../facade.ts`)
  * share them; the features (`../features/`) import them from here.
  */
+
+import type { By } from "../../kernel/index.ts";
 import {
   type CodeRange,
-  type Diagnostic as ProtocolDiagnostic,
   type Fallback,
   type ItemsDetail,
   type OutputDecl,
   type OutputSnapshot,
   PlaygroundError,
   type Position,
+  type Diagnostic as ProtocolDiagnostic,
   type Range,
   type RangeInput,
   type RunInfo,
@@ -20,19 +22,18 @@ import {
 import type { Cells, Use } from "../cells.ts";
 import type { TextChange } from "../changes.ts";
 import type { EditorFeature, Keymap } from "../editor.ts";
-import type { Capabilities } from "../queries/capabilities.ts";
-import type { Selection } from "../store.ts";
 import type { Playground } from "../facade.ts";
-import type { By } from "../../kernel/index.ts";
+import type { Capabilities } from "../queries/capabilities.ts";
 import type { Provenance, Storage } from "../storage.ts";
+import type { Selection } from "../store.ts";
 
 export type {
   CodeRange,
-  RangeInput,
+  ItemsDetail,
   OutputSnapshot,
+  RangeInput,
   RunInfo,
   RunResult,
-  ItemsDetail,
   Selection,
   Use,
 };

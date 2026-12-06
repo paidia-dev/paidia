@@ -26,14 +26,33 @@
  * that never shows one never loads it). The kernel's connection (../../kernel) is the one
  * place workers start.
  */
+
+import {
+  type By,
+  type CatalogView,
+  type Connection,
+  catalog,
+  type DocumentSync,
+  type EngineState,
+  HOST_FEATURES_NAMED,
+  open,
+  QUERIES,
+  QUERY_NOTIFICATIONS,
+  type QueryMethod,
+  type QueryNotification,
+  type RunLimits,
+  settings,
+  type Why,
+  type WhyDocument,
+} from "../../kernel/index.ts";
 import {
   applyItems,
   type CodeRange,
   composeChain,
   documentHash,
-  isLocaleTag,
   type Item,
   type ItemsDetail,
+  isLocaleTag,
   KINDS,
   type OutputDecl,
   type OutputSnapshot,
@@ -44,15 +63,14 @@ import {
   type ProduceParams,
   type Range,
   type RangeInput,
-  releasedRefs,
+  type Role,
   type RunInfo,
   type RunResult,
+  releasedRefs,
   usedDocuments,
   validateSnapshot,
-  type Role,
 } from "../../protocol/index.ts";
-import { type Cell, CELL, type Cells, cellsOf, chainOf, type Use, usesOf } from "../cells.ts";
-import type { Prefix } from "../prefix.ts";
+import { CELL, type Cell, type Cells, cellsOf, chainOf, type Use, usesOf } from "../cells.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import {
   codeRangeOf,
@@ -63,26 +81,13 @@ import {
   toDocumentRange,
 } from "../code-range.ts";
 import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
+import type { Playground } from "../facade.ts";
+import type { Token } from "../highlight.ts";
 import type { LspConnection, LspSession } from "../lsp-session.ts";
+import type { Prefix } from "../prefix.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
 import { codeChanges } from "../queries/edits.ts";
 import { render } from "../queries/markup.ts";
-import type { Token } from "../highlight.ts";
-import {
-  type By,
-  type CatalogView,
-  catalog,
-  type Connection,
-  type DocumentSync,
-  type EngineState,
-  HOST_FEATURES_NAMED,
-  open,
-  type RunLimits,
-  settings,
-  type Why,
-  type WhyDocument,
-} from "../../kernel/index.ts";
-import { createStore, type Selection, type Store } from "../store.ts";
 import {
   browserStorage,
   decodeProgram,
@@ -92,7 +97,17 @@ import {
   type Storage,
   webStorage,
 } from "../storage.ts";
-import type { Playground } from "../facade.ts";
+import { createStore, type Selection, type Store } from "../store.ts";
+import type {
+  CodeChange,
+  DocumentContribution,
+  Feature,
+  FeatureApis,
+  FeatureHost,
+  Link,
+  Slice,
+} from "./feature.ts";
+import { BUILTIN, type BuiltinFeature, type BuiltinHost } from "./internals.ts";
 import type {
   CodeAction,
   CodeLocation,
@@ -117,6 +132,11 @@ import type {
   SignatureHelp,
   StorageOption,
 } from "./types.ts";
+
+/** The built-in features a model may load by name: the facade passes them, `createModel()` has none (D117). */
+export type FeatureLoaders = {
+  [N in keyof FeatureApis]?: () => Promise<BuiltinFeature<FeatureApis[N]>>;
+};
 
 /** What a model keeps per output. */
 interface OutState {
@@ -283,9 +303,22 @@ export class Model extends EventTarget {
   #serial = 0;
   #examples: Promise<{ name: string; code: string }[]> | undefined;
   #lastSeen = "";
+  // Features (D117).
+  readonly #loaders: FeatureLoaders | undefined;
+  readonly #features = new Map<string, unknown>();
+  readonly #loading = new Map<string, Promise<unknown>>();
+  /** The keys the built-in features own, and each one's derived part. */
+  readonly #slices: Record<string, unknown> = {};
+  readonly #derived = new Set<() => object>();
+  readonly #ext: Record<string, object> = {};
+  readonly #codeListeners = new Set<(change: CodeChange) => void>();
+  readonly #contributions = new Set<() => DocumentContribution>();
+  readonly #disposers: (() => void)[] = [];
+  readonly #extDerive = new Map<string, () => object>();
 
-  constructor(options: PlaygroundOptions) {
+  constructor(options: PlaygroundOptions, loaders?: FeatureLoaders) {
     super();
+    this.#loaders = loaders;
     this.#options = options;
     const set = settings();
     // The remote is the site's: a name of its `configure({ remotes })`, never a URL (D93).
@@ -736,7 +769,20 @@ export class Model extends EventTarget {
       readOnly: this.#readOnly(),
       keymap: this.#options.keymap,
       examples: this.#conn?.manifest.examples.length ?? 0,
+      ...this.#sliced(),
     };
+  }
+
+  /** What the features own: their stored keys, then what each derives now. */
+  #sliced(): Record<string, unknown> {
+    const keys: Record<string, unknown> = { ...this.#slices };
+    for (const derive of this.#derived) Object.assign(keys, derive());
+    const ext = Object.entries(this.#ext);
+    if (ext.length > 0)
+      keys["ext"] = Object.fromEntries(
+        ext.map(([name, stored]) => [name, { ...stored, ...this.#extDerive.get(name)?.() }]),
+      );
+    return keys;
   }
 
   /** Commits the model's parts as a snapshot, and notifies once per microtask. */
@@ -827,7 +873,7 @@ export class Model extends EventTarget {
     if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), next));
     else {
       this.#code = next;
-      this.#documentChanged(true);
+      this.#documentChanged("host");
     }
   }
 
@@ -1030,8 +1076,9 @@ export class Model extends EventTarget {
     return usedDocuments(parts, this.#conn?.manifest);
   }
 
-  #documentChanged(silent: boolean): void {
-    if (!silent) return;
+  /** The code changed with no editor to report it: a call of the site's, or a remote source's. */
+  #documentChanged(by: "host" | "remote"): void {
+    this.#codeIs(this.#code, by, "model");
     this.#touched();
     void this.#syncHeadless().catch(() => {});
   }
@@ -1060,7 +1107,7 @@ export class Model extends EventTarget {
     if (this.#editor) this.#editor.applyRemote(changes);
     else {
       this.#code = applyTextChanges(this.#code, changes);
-      this.#documentChanged(true);
+      this.#documentChanged("remote");
     }
   }
 
@@ -1099,6 +1146,7 @@ export class Model extends EventTarget {
       if (this.#nextBy !== "host") this.#readerWrote();
       if (typed) this.#conn?.carry(before, after);
       else this.#conn?.dropCarry();
+      this.#codeIs(code, this.#nextBy === "host" ? "host" : "reader", "editor");
       this.#scheduleSave();
       if (this.#options.start === "edit" && this.#conn?.state.kind === "idle")
         void this.activate().catch(() => {});
@@ -1130,7 +1178,9 @@ export class Model extends EventTarget {
     } catch {
       return false;
     }
-    const l = this.#conn as Connection;
+    const l = this.#conn;
+    // Disposed before the package was in: nothing to look up.
+    if (!l) return false;
     const names = new Set([options.language, l.manifest.id, ...l.manifest.aliases]);
     const fromLink = force ? undefined : await this.#sharedProgram(names);
     let text = fromLink;
@@ -1721,6 +1771,7 @@ export class Model extends EventTarget {
 
   async activate(options: { by?: By } = {}): Promise<void> {
     this.#activated = true;
+    await this.#installed();
     const controller = new AbortController();
     const l = await this.#engineReady(
       START_STEP_MS,
@@ -1770,6 +1821,7 @@ export class Model extends EventTarget {
     });
     // The code to run is what a link or the store put in the editor, if either did (D105).
     await this.#loaded;
+    await this.#installed();
     const conn = this.#placing ? await this.#placed() : (this.#conn as Connection);
     // Foreign code waits for the reader's own Run (D105): the kernel refuses, before anything starts.
     const by = options.by ?? "host";
@@ -2077,7 +2129,7 @@ export class Model extends EventTarget {
     if (this.#editor) this.#editor.setText(this.#original);
     else {
       this.#code = this.#original;
-      this.#documentChanged(true);
+      this.#documentChanged("host");
     }
     // After the editor's own change event, which counts as the reader's.
     this.#provenanceIs("page");
@@ -2554,6 +2606,7 @@ export class Model extends EventTarget {
       this.#loadHighlight(),
       this.#ready,
       this.#loaded,
+      this.#installed(),
     ]).catch((e) => {
       this.#editorMaking = undefined;
       throw asError(e);
@@ -2650,6 +2703,144 @@ export class Model extends EventTarget {
     return this.#editor;
   }
 
+  // ---- features (D117)
+
+  /**
+   * Installs `feature` once (its `needs` first) and gives its API; the same API after. A
+   * built-in feature gets the model's internals too; a third party's gets `FeatureHost` and
+   * nothing more, and its name has a dot (`acme.grader`).
+   */
+  use<Api>(feature: Feature<Api>): Api {
+    if (this.#features.has(feature.name)) return this.#features.get(feature.name) as Api;
+    if (this.#disposed) throw new Error(`use(${feature.name}): the playground was disposed`);
+    const own = (feature as Partial<BuiltinFeature>)[BUILTIN] === true;
+    if (!own && !feature.name.includes("."))
+      throw new TypeError(
+        `A feature of a third party has a dot in its name, like "acme.grader": "${feature.name}"`,
+      );
+    for (const need of feature.needs ?? []) this.use(need);
+    const api = feature.install(this.#hostFor(feature, own));
+    this.#features.set(feature.name, api);
+    return api;
+  }
+
+  /**
+   * Installs the built-in feature `name` (a row of `modules.ts`), importing its chunk now. A
+   * model that came from `createModel()` has no loader: it takes `use(feature)` instead.
+   */
+  loadFeature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]> {
+    if (this.#features.has(name))
+      return Promise.resolve(this.#features.get(name) as FeatureApis[N]);
+    let loading = this.#loading.get(name);
+    if (!loading) {
+      const load = this.#loaders?.[name];
+      if (!load)
+        return Promise.reject(
+          new TypeError(
+            `no loader for the feature "${name}": a model made by createModel() takes the feature you import, use(feature)`,
+          ),
+        );
+      loading = load().then((feature) => this.use(feature));
+      this.#loading.set(name, loading);
+      const done = () => this.#loading.delete(name);
+      loading.then(done, done);
+    }
+    return loading as Promise<FeatureApis[N]>;
+  }
+
+  /** Whether the feature `name` is installed. */
+  hasFeature(name: string): boolean {
+    return this.#features.has(name);
+  }
+
+  /** The features this model started loading are in: a run and an editor wait for them. */
+  async #installed(): Promise<void> {
+    while (this.#loading.size > 0)
+      await Promise.all([...this.#loading.values()]).catch(() => undefined);
+  }
+
+  #hostFor(feature: Feature, own: boolean): FeatureHost | BuiltinHost {
+    const off =
+      <T>(set: Set<T>, value: T) =>
+      () =>
+        void set.delete(value);
+    const host: FeatureHost = {
+      model: this,
+      slice: <T extends object>(initial: T, derive?: () => Partial<T>): Slice<T> => {
+        if (own) {
+          Object.assign(this.#slices, initial);
+          if (derive) this.#derived.add(derive);
+          const keys = Object.keys(initial) as (keyof T)[];
+          this.#publish();
+          return {
+            get: () => Object.fromEntries(keys.map((k) => [k, this.#slices[k as string]])) as T,
+            set: (next) => {
+              Object.assign(this.#slices, next);
+              this.#publish();
+            },
+          };
+        }
+        this.#ext[feature.name] = { ...initial };
+        if (derive) this.#extDerive.set(feature.name, derive);
+        this.#publish();
+        return {
+          get: () => this.#ext[feature.name] as T,
+          set: (next) => {
+            this.#ext[feature.name] = { ...this.#ext[feature.name], ...next };
+            this.#publish();
+          },
+        };
+      },
+      document: (contribute) => {
+        this.#contributions.add(contribute);
+        return off(this.#contributions, contribute);
+      },
+      onCode: (listener) => {
+        this.#codeListeners.add(listener);
+        return off(this.#codeListeners, listener);
+      },
+      link: (methods, notifications = []) => this.#link(methods, notifications),
+      onDispose: (run) => void this.#disposers.push(run),
+    };
+    return host;
+  }
+
+  /** The language server's queries from the methods a feature named, over the connection's closed list (D111). */
+  #link(methods: readonly QueryMethod[], notifications: readonly QueryNotification[]): Link {
+    for (const m of methods)
+      if (!(QUERIES as readonly string[]).includes(m))
+        throw new TypeError(
+          `${m} is not a query: a feature's link sends only ${QUERIES.join(", ")}`,
+        );
+    for (const n of notifications)
+      if (!(QUERY_NOTIFICATIONS as readonly string[]).includes(n))
+        throw new TypeError(
+          `${n} is not a query notification: a feature's link sends only ${QUERY_NOTIFICATIONS.join(", ")}`,
+        );
+    return {
+      request: async <T>(
+        method: QueryMethod,
+        params?: unknown,
+        options?: { timeoutMs?: number },
+      ) => {
+        if (!methods.includes(method))
+          throw new TypeError(`this feature's link did not name ${method}`);
+        await this.#ready;
+        return (await this.#placed()).request<T>(method, params, options).result;
+      },
+      notify: (method, params) => {
+        if (!notifications.includes(method))
+          throw new TypeError(`this feature's link did not name ${method}`);
+        this.#conn?.notify(method, params);
+      },
+    };
+  }
+
+  /** Tells the features' code listeners. */
+  #codeIs(code: string, by: CodeChange["by"], from: CodeChange["from"]): void {
+    for (const listener of [...this.#codeListeners]) listener({ code, by, from });
+  }
+
   dispose(): void {
     if (this.#disposed) return;
     // A pending save is not lost: it is written before the model goes.
@@ -2671,6 +2862,7 @@ export class Model extends EventTarget {
     this.#editor = undefined;
     this.#session?.close();
     this.#closeSession();
+    for (const run of this.#disposers.splice(0).reverse()) run();
     // After the editor and the session closed their document through it.
     this.#conn?.close();
     this.#publish();

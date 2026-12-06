@@ -4,28 +4,29 @@
  * belongs to a feature loads it; a bundler that imports `createModel` instead holds the core
  * and the features it names. The core's own members come from `Model`.
  */
+
+import type { By, CatalogView } from "../kernel/index.ts";
 import type { OutputDecl, Position, Range, RangeInput } from "../protocol/index.ts";
-import type { By } from "../kernel/index.ts";
-import type { CatalogView } from "../kernel/index.ts";
+import type { Use } from "./cells.ts";
 import type { TextChange } from "./changes.ts";
 import type { EditorFactory, Keymap } from "./editor.ts";
 import type { Token } from "./highlight.ts";
-import { Model } from "./model/model.ts";
-import type { Capabilities } from "./queries/capabilities.ts";
-import type { Selection } from "./store.ts";
-import type { Provenance } from "./storage.ts";
+import { type FeatureLoaders, Model } from "./model/model.ts";
 import type {
   CodeAction,
   CodeLocation,
+  CodeRange,
   CompletionItem,
   Diagnostic,
   DocumentHighlight,
   FoldingRange,
   Hover,
   InlayHint,
+  ItemsDetail,
   LanguageInfo,
   Live,
   LoadMode,
+  OutputSnapshot,
   Phase,
   PlaygroundEventMap,
   PlaygroundOptions,
@@ -33,15 +34,17 @@ import type {
   PlaygroundState,
   Run,
   RunOptions,
+  RunResult,
   SignatureHelp,
 } from "./model/types.ts";
-import type { CodeRange, ItemsDetail, OutputSnapshot, RunResult } from "./model/types.ts";
-import type { Use } from "./cells.ts";
+import type { Capabilities } from "./queries/capabilities.ts";
+import type { Provenance } from "./storage.ts";
+import type { Selection } from "./store.ts";
 
-export * from "./model/types.ts";
-export { codeRangesOverlap } from "./code-range.ts";
-export { checkItem } from "../protocol/index.ts";
 export type { Manifest, Probe } from "../protocol/index.ts";
+export { checkItem } from "../protocol/index.ts";
+export { codeRangesOverlap } from "./code-range.ts";
+export * from "./model/types.ts";
 
 export interface Playground extends EventTarget {
   readonly language: LanguageInfo | undefined;
@@ -218,8 +221,18 @@ export interface Playground extends EventTarget {
   ): void;
 }
 
+/**
+ * The built-in features by their names in `modules.ts`, each its own chunk: a bundler sees
+ * one `import()` per feature, and a reader downloads one when a method or an option needs it.
+ */
+const LOADERS: FeatureLoaders = {};
+
 /** The playground: the model core, and the features its methods load. */
-class PlaygroundFacade extends Model implements Playground {}
+class PlaygroundFacade extends Model implements Playground {
+  constructor(options: PlaygroundOptions) {
+    super(options, LOADERS);
+  }
+}
 
 /** Makes a playground. Nothing is fetched until it is asked for, apart from the package's manifest and grammar. */
 export function createPlayground(options: PlaygroundOptions): Playground {
