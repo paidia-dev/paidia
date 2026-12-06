@@ -82,7 +82,7 @@ import {
 import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
 
 import type { Playground } from "../facade.ts";
-import type { Token } from "../highlight.ts";
+import type { Highlighter, Token } from "../highlight.ts";
 import type { Prefix } from "../prefix.ts";
 import type { Provenance } from "../storage.ts";
 import { createStore, type Selection, type Store } from "../store.ts";
@@ -235,9 +235,11 @@ export class Model extends EventTarget {
   /** The site's own editor (`attach(host, { editor })`), else the built-in CodeMirror one. */
   #adapter: EditorFactory | undefined;
   #editorMaking: Promise<void> | undefined;
-  /** The highlighter's module: a chunk of its own, loaded by the first `tokens()` or editor (D112). */
-  #highlighting: Promise<typeof import("../highlight.ts")> | undefined;
-  #highlight: typeof import("../highlight.ts") | undefined;
+  /** The highlighter of the package being used, once its chunk, grammar and patterns are there (D112, D121). */
+  #highlighter: Highlighter | undefined;
+  #highlighting: Promise<Highlighter> | undefined;
+  /** The package `#highlighting` is for: a package's grammar source is one function for its entry. */
+  #highlightingFor: unknown;
   #focusQueued: (FocusOptions & { at?: "start" | "end" }) | undefined;
   #nextBy: "host" | undefined;
   // The language server.
@@ -1780,16 +1782,14 @@ export class Model extends EventTarget {
   tokens(): Token[] {
     const l = this.#conn?.package;
     if (!l) return [];
-    const module = this.#highlight;
-    if (!module) {
-      void this.#loadHighlight().then(
+    if (!this.#highlighter || this.#highlightingFor !== l.grammarSource) {
+      void this.#loadHighlight(l).then(
         () => this.#touched(),
         () => {},
       );
       return [];
     }
-    return module
-      .highlighterOf(l)
+    return this.#highlighter
       .tokenize(l.grammar, this.code)
       .filter((t) => t.classes !== "" && t.to > t.from);
   }
@@ -1906,18 +1906,32 @@ export class Model extends EventTarget {
     return this.#editor;
   }
 
-  #loadHighlight(): Promise<typeof import("../highlight.ts")> {
-    this.#highlighting ??= import("../highlight.ts").then((m) => {
-      this.#highlight = m;
-      return m;
-    });
+  /** The package's highlighter: the chunk, then the grammar, which nothing fetched before this. */
+  #loadHighlight(l: Connection["package"]): Promise<Highlighter> {
+    if (!this.#highlighting || this.#highlightingFor !== l.grammarSource) {
+      this.#highlightingFor = l.grammarSource;
+      this.#highlighter = undefined;
+      const making = import("../highlight.ts")
+        .then((m) => m.highlighterOf(l))
+        .then((highlighter) => {
+          if (this.#highlightingFor === l.grammarSource) this.#highlighter = highlighter;
+          return highlighter;
+        });
+      this.#highlighting = making;
+      // A failure is tried again at the next call, not remembered.
+      making.catch(() => {
+        if (this.#highlighting === making) this.#highlighting = undefined;
+      });
+    }
     return this.#highlighting;
   }
 
   async #makeEditor(host: HTMLElement): Promise<void> {
-    const [createEditor, highlight] = await Promise.all([
+    const gone = () => this.#disposed || this.#host !== host || this.#rung() === "none";
+    // The highlighter's chunk comes with the editor's; the grammar is fetched once the package is known.
+    const [createEditor] = await Promise.all([
       this.#adapter ?? import("../editor.ts").then((m) => m.createEditor),
-      this.#loadHighlight(),
+      import("../highlight.ts"),
       this.#ready,
       this.#loaded,
       this.#installed(),
@@ -1925,7 +1939,15 @@ export class Model extends EventTarget {
       this.#editorMaking = undefined;
       throw asError(e);
     });
-    if (this.#disposed || this.#host !== host || this.#rung() === "none") {
+    if (gone()) {
+      this.#editorMaking = undefined;
+      return;
+    }
+    const highlighter = await this.#loadHighlight((this.#conn as Connection).package).catch((e) => {
+      this.#editorMaking = undefined;
+      throw asError(e);
+    });
+    if (gone()) {
       this.#editorMaking = undefined;
       return;
     }
@@ -1940,7 +1962,7 @@ export class Model extends EventTarget {
       ...(prefix ? { prefix } : {}),
       // A cell that builds on others gets a toggle line later: keep its place (D106).
       reserve: this.#declared.length > 0,
-      highlighter: highlight.highlighterOf(l),
+      highlighter,
       language: l.grammar,
       readOnly: this.#readOnly(),
       ...(options.keymap ? { keymap: options.keymap } : {}),
