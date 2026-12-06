@@ -292,6 +292,17 @@ function chunkShares(root: string): Record<string, { paidia: number; wrapper: nu
  */
 const WRAPPER_MODULE: Record<string, number> = { vue: 2300, svelte: 2600 };
 const WRAPPER_DEFAULT = 2000;
+/**
+ * The same module with `itemView`, `controlView` and their portals (D124), each ceiling above by
+ * what they weigh. A page that imports only `Playground` is held to the ceilings above.
+ */
+const WRAPPER_WITH_VIEWS: Record<string, number> = {
+  react: 2600,
+  preact: 2600,
+  vue: 2800,
+  svelte: 3000,
+  solid: 2600,
+};
 
 /** Holds the script within the configuration's budget, and says what it measured. */
 function budget(name: ConfigurationName, scripts: readonly number[], first?: number): void {
@@ -630,8 +641,18 @@ test.describe("wrappers: rendered on a server and hydrated", () => {
       console.log(
         `wrappers ${framework}: paidia ${Math.round(own)} B (wrapper ${Math.round(wrapper)} B), the framework and the page ${Math.round(script - own)} B, ${script} B in all`,
       );
-      if (Math.round(wrapper) > (WRAPPER_MODULE[framework] ?? WRAPPER_DEFAULT))
-        tooBig.push(`${framework} ${Math.round(wrapper)} B`);
+      // Angular's chunks hold the components the page imports, nothing else.
+      const ceiling = WRAPPER_MODULE[framework] ?? WRAPPER_DEFAULT;
+      if (alone[framework] === undefined) {
+        if (Math.round(wrapper) > ceiling) tooBig.push(`${framework} ${Math.round(wrapper)} B`);
+      } else {
+        const components = alone[`${framework}-components`] ?? Number.POSITIVE_INFINITY;
+        if (Math.round(wrapper) > (WRAPPER_WITH_VIEWS[framework] ?? ceiling))
+          tooBig.push(`${framework} ${Math.round(wrapper)} B with the views`);
+        if (Math.round(components) > ceiling)
+          tooBig.push(`${framework} ${Math.round(components)} B for components alone`);
+        console.log(`wrappers ${framework}: components alone ${Math.round(components)} B`);
+      }
       found[framework] = phases;
       paidia.push(own);
     }

@@ -175,37 +175,43 @@ await cp(playgrounds, join(out, "paidia"), { recursive: true });
 
 // Each wrapper's own module, as a site's production build keeps it: the wrapper bundled alone,
 // minified, with its framework and the rest of paidia left out (brotli bytes, the size
-// configuration holds each to 2 kB: tests/configurations.spec.ts).
+// configuration holds each to its ceiling: tests/configurations.spec.ts).
 process.env["NODE_ENV"] = "production";
 const alone = join(import.meta.dirname, "dist-alone");
 await mkdir(alone, { recursive: true });
 const modules: Record<string, number> = {};
-for (const name of ["react", "preact", "vue", "svelte", "solid"]) {
-  const entry = join(alone, `${name}.ts`);
-  await writeFile(entry, `export * from "paidia/${name}";\n`);
-  const result = await build({
-    configFile: false,
-    logLevel: "silent",
-    plugins: [vue(), svelte()],
-    build: {
-      write: false,
-      minify: true,
-      target: "es2022",
-      lib: { entry, formats: ["es"], fileName: name },
-      rollupOptions: {
-        external: (id: string) =>
-          id !== `paidia/${name}` &&
-          /^(react|preact|vue|svelte|solid-js|@solidjs|paidia)(\/|$)/.test(id),
+// `all`: every export of the wrapper. `components`: only `Playground`, as a page that draws no
+// item view or control view of its own imports it; the views' code is gone from it (D124).
+for (const [suffix, exported] of [
+  ["", "*"],
+  ["-components", "{ Playground }"],
+] as const)
+  for (const name of ["react", "preact", "vue", "svelte", "solid"]) {
+    const entry = join(alone, `${name}${suffix}.ts`);
+    await writeFile(entry, `export ${exported} from "paidia/${name}";\n`);
+    const result = await build({
+      configFile: false,
+      logLevel: "silent",
+      plugins: [vue(), svelte()],
+      build: {
+        write: false,
+        minify: true,
+        target: "es2022",
+        lib: { entry, formats: ["es"], fileName: name },
+        rollupOptions: {
+          external: (id: string) =>
+            id !== `paidia/${name}` &&
+            /^(react|react-dom|preact|vue|svelte|solid-js|@solidjs|paidia)(\/|$)/.test(id),
+        },
       },
-    },
-  });
-  const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) =>
-    "output" in r ? r.output : [],
-  );
-  modules[name] = outputs.reduce(
-    (sum, o) => sum + (o.type === "chunk" ? brotliCompressSync(o.code).length : 0),
-    0,
-  );
-}
+    });
+    const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) =>
+      "output" in r ? r.output : [],
+    );
+    modules[`${name}${suffix}`] = outputs.reduce(
+      (sum, o) => sum + (o.type === "chunk" ? brotliCompressSync(o.code).length : 0),
+      0,
+    );
+  }
 await rm(alone, { recursive: true, force: true });
 await writeFile(join(out, "wrapper-modules.json"), JSON.stringify(modules));

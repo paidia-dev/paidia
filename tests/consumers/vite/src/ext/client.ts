@@ -3,7 +3,8 @@
 // (docs/plan.md D124). No framework, no markup written as a string: the DOM is made with the
 // DOM's own calls.
 import { defineControl } from "paidia/controls";
-import { configure, defineItemView } from "paidia/element/define";
+import { defineItemView } from "paidia/element";
+import { configure } from "paidia/element/define";
 import { schema } from "paidia/items";
 
 configure({

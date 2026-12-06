@@ -1,3 +1,4 @@
+import { defineItemView } from "paidia/element";
 import { hydrate } from "@solidjs/web";
 import { schema } from "paidia/items";
 import { App, shout } from "./App.ts";
@@ -10,11 +11,9 @@ hydrate(() => App(), root);
 document.documentElement.setAttribute("data-hydrated", "");
 // The playgrounds directory, where the frame documents come from: an element's `base` names
 // packages only, never the frame they run in (docs/plan.md D68). Set before any Run.
-void import("paidia/element/define").then(({ configure, defineItemView }) => {
-  configure({ base: "/paidia/" });
-  defineItemView({
-    kind: "application/vnd.echo.shout+json",
-    schema: schema.object({ text: schema.string() }),
-    view: shout,
-  });
+void import("paidia/element/define").then(({ configure }) => configure({ base: "/paidia/" }));
+defineItemView({
+  kind: "application/vnd.echo.shout+json",
+  schema: schema.object({ text: schema.string() }),
+  view: shout,
 });
