@@ -37,6 +37,11 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   frame.
 - **Strings are text.** Output never becomes markup on the page. `text/html` and custom kinds
   render only in a renderer frame of their own.
+- **Trusted Types (D122).** The framework makes two policies and never a default one: `paidia`
+  (`kernel/html.ts`, whose `createHTML` answers only inside `toNodes` and `setFrameDocument`) and
+  `paidia-loader` (`element/loader.ts`, whose `createScriptURL` passes only a URL a loaded chunk
+  table lists). A new sink or policy needs the author's approval. `paidia headers
+  --trusted-types` names both; `checks.trusted-types` holds a page that enforces them.
 - **Nothing runs by itself.** Not on load, not from a URL, not from a shared or loaded
   program. Running needs the reader's action.
 - **No cross-origin isolation.** No package may need SharedArrayBuffer (D7).
@@ -108,7 +113,7 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
 The design is `docs/plan.md` D105, amended by D108 and D109 (levels became switches, each a directory
 of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key are gone); the page for a site's author is
 `docs/sandbox.md`. Waves 1 and 2 built the groundwork, the default and the `network` and
-`renderers` and `autorun` switches; `markup` and `frameSite` are not built. `autorun` (D123) is
+`renderers`, `autorun` and `markup` switches; `frameSite` is not built. `markup` (D122) has no page chunk: its rule is where the page renders a server's Markdown. `autorun` (D123) is
   the page's own code starting itself: its admission is the kernel's internal `AutorunToken`, never a public `by`.
 - `network` is exact origins validated by `sandbox/network/validate.ts` (never `*`); the
   frames for a list are separate documents (`frame/network/`) and the default's stay, for

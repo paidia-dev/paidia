@@ -101,7 +101,7 @@ script only. A fence, a `data-pg-*` attribute, an element attribute, `upgrade()`
 change it: a page that shows other people's Markdown or merges third parties' indexes could
 otherwise lower its own sandbox. The call is validated (a bad value is a `TypeError` naming it)
 and frozen when the first engine starts: a later call may only make a switch stricter (a
-shorter `network` list, fewer `renderers`, `consent: "ask"`, `autorun: "off"`; the build must have been given
+shorter `network` list, fewer `renderers`, `consent: "ask"`, `autorun: "off"`, `markup: "text"`; the build must have been given
 the stricter value too, else the next engine is a `sandbox-mismatch`), and any other change
 throws `sandbox-frozen`. Where packages and frames come from freezes with it: `sources`, `base`, `frames`,
 `frameDocument` and `integrity` (repeating a value passes). `configure` copies its argument,
@@ -117,6 +117,7 @@ The setting holds these keys:
 | `network` | `[]` (default), a list of origins | The origins your own programs may reach. See "Network". |
 | `renderers` | `"built-in"` (default), `"package"`, a list of package ids | `"built-in"`: a package's renderers do not run; `"package"` or ids let those packages' own renderers run. `"default"` is gone. See "Renderers". |
 | `autorun` | `"marked"` (default), `"off"` | `"marked"`: a playground the page marks `autorun` runs by itself, under the rules in "Autorun". `"off"`: every mark is refused, for a site that takes markup from strangers. `false` is gone. |
+| `markup` | `"html"` (default), `"text"` | `"html"`: a language server's Markdown (hover, completion, signature help) becomes nodes in the one sanitiser. `"text"`: it is shown as the Markdown text it is, for every package, and the Markdown renderer is never downloaded. See "Markup". |
 
 No setting is read from the page's URL: `?pg-lsp=session` once chose a language-server client, and
 there is one client now (D114).
@@ -222,6 +223,54 @@ a call may still change `"marked"` to `"off"`, and never back. A page that marks
 downloads no autorun code, and the default page's frames, headers and escape table are the same
 with the switch at `"marked"`: it adds a rule about when the site's own code starts, not a
 capability.
+
+## Markup
+
+A language server answers a hover with Markdown. By default the page renders it and makes nodes
+from the result in one function, `toNodes` (`packages/kernel/html.ts`): only the elements and
+attributes of a short list stay, a link is `http(s)` or `#`, opens in a new context with no
+referrer and shows its host, and a link with a long query or fragment is text. A foreign
+package's words are always text.
+
+```ts
+configure({ sandbox: { markup: "text" } });
+```
+
+shows every package's Markdown as text instead: a paragraph of text nodes, the asterisks and
+brackets as the server wrote them, and the Markdown renderer is not downloaded. Use it where
+formatted hovers matter less than having no HTML made from a server's words at all. Build the
+directory with `paidia site --markup text` (or `mkPlaygrounds { sandbox = { markup = "text"; }; }`)
+so that `index.json` records it; a page and a build that disagree fail with `sandbox-mismatch`.
+After the first engine a call may still change `"html"` to `"text"`, and never back. The default
+page's frames, headers and escape table are the same with either value.
+
+## Trusted Types
+
+A page may enforce Trusted Types (`require-trusted-types-for 'script'`): the browser then refuses
+a string where a DOM or script-URL sink wants a typed value, so another script's injection bug
+cannot make a string into markup or a script. The framework works under it with two policies and
+no default policy:
+
+- `paidia` makes the `TrustedHTML` of the one HTML sink. Its `createHTML` answers only inside the
+  kernel's own `toNodes` and the inline frame's document; a page script cannot make the policy
+  again (a duplicate name is refused) and has no way to reach it.
+- `paidia-loader` makes the `TrustedScriptURL` of each script element the loader adds. It passes
+  only a URL some loaded chunk table lists.
+
+`paidia headers --trusted-types` prints the two directives
+(`require-trusted-types-for 'script'; trusted-types paidia paidia-loader`), alone or with
+`--cdn …`. A page that does not enforce them is unaffected, and the default header files do not
+carry them. Scripts of your own that use a sink list their policies beside these two.
+`checks.trusted-types` runs the elements, the editor, Vim's keymap, a graph and a server's
+Markdown under them in Chromium, Firefox and WebKit.
+
+An inline frame (`frames: "inline"`, or `"auto"` on another origin) inherits the page's policy,
+and a worker cannot start under it, so the run says to serve the frame documents
+(`paidia frames`, `configure({ frames })`). A page that enforces Trusted Types serves its frames.
+
+Browser support, checked 2026-12-06: Chromium 83 and later, Firefox 148 (released 2026-02-24) and
+later, Safari 26 (2025-09-15) and later. A browser without them runs the page as one that does
+not enforce them: the policies are not made.
 
 ## Running on a remote
 

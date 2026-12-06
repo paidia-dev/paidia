@@ -49,6 +49,21 @@ remote the site operates, `--styles` for a theme preset linked from the CDN, `--
 `frame-src 'self'`). Never `'unsafe-eval'`, `'wasm-unsafe-eval'` or `blob:`, and no `worker-src`.
 Under host mode `none` put the same in a `<meta>` first in `<head>`.
 
+### Enforcing Trusted Types
+
+```sh
+paidia headers --trusted-types
+paidia headers --cdn https://cdn.jsdelivr.net/npm/paidia@1.0.0/ --trusted-types
+```
+
+adds `require-trusted-types-for 'script'` and `trusted-types paidia paidia-loader` to the page's
+policy (the second form with the CDN's lines). Every other script on the page must then pass
+typed values to the DOM's sinks, or list its own policy after `paidia-loader`. An inline frame
+inherits the page's policy and its worker cannot start under it: serve the frames
+(`--served-frames`, `paidia frames`, `configure({ frames })`). The frame documents keep their own
+policy, which the directory's headers set; nothing there changes. See docs/sandbox.md, "Trusted
+Types".
+
 A page that lists origins for its programs (`sandbox.network`, docs/sandbox.md) adds them to the
 frames' `connect-src`. If the site serves the frames, `paidia site --network <origin>` writes
 frames for the list under `frame/network/<kind>/` (the default's stay, for code from links),

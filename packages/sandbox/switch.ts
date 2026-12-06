@@ -14,6 +14,9 @@
  * - `policy.ts` (the frame's policy rules, where the switch changes them) and `expected.json`
  *   (the escape table of a page with this switch lowered).
  *
+ * A switch whose rule is a few lines of the page's own code has no `page.ts` (`markup`, D122): it
+ * loads nothing for either value.
+ *
  * The set is closed: a switch from outside this directory is not a seam, and adding or
  * widening one needs the author's approval and a table (`.claude/rules/sandbox.md`).
  */
