@@ -131,7 +131,12 @@ export const API: ElementApi[] = [
       m(
         "argv",
         "string",
-        "The command line the arguments field starts with, for an output that takes `argv`: words split at spaces, `'…'` and `\"…\"` for words with spaces. Read when the playground is made. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91).",
+        "The command line a run sends an output that takes `argv`, and the arguments field starts with when `inputs` shows it: words split at spaces, `'…'` and `\"…\"` for words with spaces. Read when the playground is made. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91).",
+      ),
+      m(
+        "inputs",
+        "string",
+        "Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv`, and nothing stored or shared is applied. Read when the playground is made. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, like the tabs row; `<paidia-output>` has none.",
       ),
       m(
         "depends-on",
@@ -384,7 +389,7 @@ export const API: ElementApi[] = [
       m(
         "input",
         "",
-        "The fields below the code for the selected output, when it takes input or has options: standard input, arguments, one group of choices for each option. They appear when the manifest arrives, below the code, like the tabs row.",
+        "The fields below the code, for a playground with `inputs`: standard input, arguments, one group of choices for each option, as far as the selected output declares them.",
       ),
       m("stdin", "", "The standard input's text area."),
       m("argv", "", "The command-line arguments' field."),

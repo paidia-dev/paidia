@@ -16,6 +16,7 @@ import {
   type PlaygroundOptions,
   type StorageOption,
 } from "../core/facade.ts";
+import type { InputKind } from "../core/model/types.ts";
 import type { Storage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { settings } from "../kernel/index.ts";
@@ -215,6 +216,7 @@ class PaidiaPlaygroundImpl implements Implementation {
       ...(this.#attr("keymap") === "vim" ? { keymap: "vim" as Keymap } : {}),
       ...(this.#attr("label") ? { label: this.#attr("label") as string } : {}),
       ...(this.#attr("argv") ? { argv: this.#attr("argv") as string } : {}),
+      ...(this.#inputs() ? { inputs: this.#inputs() as true | InputKind[] } : {}),
       ...(disable.length > 0 ? { disable } : {}),
       ...(Number.isFinite(timeout) && timeout > 0 ? { runTimeout: timeout } : {}),
     };
@@ -433,6 +435,16 @@ class PaidiaPlaygroundImpl implements Implementation {
   #unmount(): void {
     this.#view?.destroy();
     this.#view = undefined;
+  }
+
+  /**
+   * The fields the page asked for (D91): `inputs` empty is every one the output declares, a list
+   * names the kinds (`stdin`, `argv`, `options`); the feature takes the ones it knows.
+   */
+  #inputs(): true | InputKind[] | undefined {
+    const raw = this.#attr("inputs");
+    if (raw === null || raw === undefined) return undefined;
+    return raw.trim() ? (raw.trim().split(/[\s,]+/) as InputKind[]) : true;
   }
 
   /** What Download names its file after: the element's `title`, else its `label`. */

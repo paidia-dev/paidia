@@ -147,7 +147,14 @@
           "name": "argv",
           "description": {
             "kind": "markdown",
-            "value": "The command line the arguments field starts with, for an output that takes `argv`: words split at spaces, `'…'` and `\"…\"` for words with spaces. Read when the playground is made. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91)."
+            "value": "The command line a run sends an output that takes `argv`, and the arguments field starts with when `inputs` shows it: words split at spaces, `'…'` and `\"…\"` for words with spaces. Read when the playground is made. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91)."
+          }
+        },
+        {
+          "name": "inputs",
+          "description": {
+            "kind": "markdown",
+            "value": "Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv`, and nothing stored or shared is applied. Read when the playground is made. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, like the tabs row; `<paidia-output>` has none."
           }
         },
         {

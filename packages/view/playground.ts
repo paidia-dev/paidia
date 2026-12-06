@@ -414,7 +414,7 @@ export function mountPlayground(
     const asks = !bare && id !== undefined && pg.snapshot.input[id] !== undefined;
     if (asks && !fields)
       void import("./input-fields.ts").then((m) => {
-        fields = m.mount(pg, t);
+        fields = m.mount(pg, t, root);
         update();
       });
     const status = id === undefined ? undefined : pg.output(id).status;
