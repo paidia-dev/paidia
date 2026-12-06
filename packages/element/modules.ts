@@ -55,7 +55,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["define.js"],
-    budget: 8200,
+    budget: 8500,
     reach: "kernel",
   },
   "static-sheet": {
@@ -73,7 +73,7 @@ export const MODULES = {
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 10800,
+    budget: 12000,
     reach: "page",
   },
   controls: {
@@ -86,7 +86,7 @@ export const MODULES = {
     loads: "near",
     needs: [],
     files: ["controls.js"],
-    budget: 10600,
+    budget: 10700,
     reach: "page",
   },
   playground: {
@@ -95,7 +95,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["playground"],
-    budget: 80000,
+    budget: 84000,
     reach: "kernel",
   },
   output: {
@@ -104,7 +104,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["output"],
-    budget: 74200,
+    budget: 78300,
     reach: "page",
   },
   items: {
@@ -113,12 +113,12 @@ export const MODULES = {
     loads: "near",
     needs: ["define"],
     files: ["items"],
-    budget: 76000,
+    budget: 80000,
     reach: "page",
   },
   highlighter: {
     holds:
-      "the highlighter (D112): Shiki's tokenizer primitives and JavaScript regex engine, over a package's grammar",
+      "the highlighter (D112): Shiki's tokenizer primitives and JavaScript regex scanner, over a package's grammar, with its compiled patterns when it has them (D121)",
     by: [
       "the editor",
       "uncoloured static code in a mounted view (`tokens()`)",
@@ -128,7 +128,16 @@ export const MODULES = {
     loads: "mount",
     needs: ["playground"],
     files: ["highlight"],
-    budget: 34300,
+    budget: 17500,
+    reach: "page",
+  },
+  "highlight-translate": {
+    holds: "the translator (D121): Oniguruma patterns to JavaScript expressions, `oniguruma-to-es`",
+    by: ["a package whose manifest lists no usable compiled grammar"],
+    loads: "mount",
+    needs: ["highlighter"],
+    files: ["highlight-translate"],
+    budget: 18200,
     reach: "page",
   },
   "editor-basic": {
@@ -138,7 +147,7 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground", "highlighter"],
     files: ["editor"],
-    budget: 103900,
+    budget: 106700,
     reach: "page",
   },
   "editor-lsp": {
@@ -157,7 +166,7 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["lsp-session"],
-    budget: 4700,
+    budget: 5100,
     reach: "page",
   },
   markdown: {
@@ -184,7 +193,7 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["launch-remote"],
-    budget: 2400,
+    budget: 2600,
     reach: "kernel",
   },
   dagre: {
@@ -202,7 +211,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["index.js"],
-    budget: 8700,
+    budget: 9200,
     reach: "kernel",
   },
   highlight: {
@@ -211,7 +220,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 48700,
+    budget: 33000,
     reach: "page",
   },
   "items-api": {
@@ -283,35 +292,35 @@ export const CONFIGURATIONS = {
   },
   "below-fold": {
     page: "two playgrounds three viewports below the top",
-    budget: 244300,
+    budget: 235200,
     asserts: "nothing but `define` is fetched until a playground comes near (D110)",
   },
   upgrade: {
     page: "one script with `data-upgrade`, blocks three viewports below the top",
-    budget: 245500,
-    parse: 19000,
+    budget: 236400,
+    parse: 20700,
     asserts: "nothing but `define` and `upgrade` is fetched until a block comes near (D110)",
   },
   run: {
     page: '`editor="none"`, code coloured by the build',
-    budget: 128300,
+    budget: 116100,
     asserts:
       "no editor chunk, and no highlighter chunk before a code item; a package with a worker per role fetches only the `outputs` worker's files (D113)",
   },
   "readonly-none": {
     page: '`editor="none"` and a site\'s own Edit button, which clears `readonly` and raises the rung',
-    budget: 244300,
+    budget: 235200,
     asserts: "no editor chunk before Edit; Edit loads it once; the code's box does not move (D106)",
   },
   basic: {
     page: '`editor="basic"`, a language with a server',
-    budget: 232100,
+    budget: 222700,
     asserts:
-      "no session, completion, lint or `marked` chunk; the highlighter chunk loads; a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114)",
+      "no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114)",
   },
   full: {
     page: "the default, a language with a server",
-    budget: 244300,
+    budget: 235200,
     asserts: "",
   },
   headless: {
@@ -321,12 +330,12 @@ export const CONFIGURATIONS = {
   },
   embed: {
     page: '`editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers',
-    budget: 237400,
+    budget: 228800,
     asserts: "",
   },
   wrappers: {
     page: "React, Preact, Vue, Svelte and Angular, rendered on a server and hydrated, on `full`",
-    budget: 329300,
+    budget: 324100,
     asserts: "",
   },
 } as const satisfies Record<string, Configuration>;

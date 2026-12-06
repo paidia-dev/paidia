@@ -4021,6 +4021,7 @@ package does.
 | project, translations | manifest `project`, `l10n` |
 | snapshots | worker feature `snapshots`; the world's `saveSnapshot(buffer)` and `snapshot` |
 | the page's language | LSP's own `initialize.locale` |
+| compiled grammar | manifest `grammar.compiled` (D121); an older host ignores it and translates the grammar |
 
 A hidden suffix (text after the code, before hidden tests) is a part of `composeDocument`, with
 no message. `tags` are UTF-16 offsets of an item's `text`: nested or apart, at most 5000, an
@@ -6973,6 +6974,105 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   reader's registry of presses, so no test can reach them alone. One (`upgrade()`'s early skip of
   code inside an element) is repeated by the check below it. The second layers stay, as defence
   in depth.
+
+### D121. Precompiled grammars (W15, 2026-12-06)
+
+The grammar's patterns are translated from Oniguruma to JavaScript once, at build time, and a
+page reads the result as data. The translator (`oniguruma-to-es`) is a chunk of its own that a
+page whose grammars are all compiled never fetches. The protocol gains one optional manifest
+field; the manifest stays `1`.
+
+- **The compiled form** (`packages/protocol/compiled-grammar.ts`, `schemas/compiled-grammar.v1.json`):
+  JSON `{ compiled: 1, grammar, patterns }`. `grammar` is the sha256 of the grammar file the form
+  belongs to; `patterns` maps a pattern string to `{ source, flags }`, the flags from `dgimsuvy`,
+  each once, with `d` (the tokenizer reads indices) and `g` or `y` (it sets `lastIndex`). The key
+  is the exact string the tokenizer gives the regex engine, not the grammar's field: the tokenizer
+  rewrites `\z` and blanks `\A` and `\G` by where a rule may match, so each pattern with an anchor
+  has up to four keys (`patternVariants` in `build/grammar-compile.ts`). A page builds each with
+  `new RegExp(source, flags)` (`readCompiled`, `core/grammar-engine.ts`): never imported, never
+  evaluated (N5). Shiki's precompiled language modules, JavaScript with regex literals, are not
+  used: importing one runs a package's code.
+- **The manifest** gains `grammar.compiled?: { path, hash? }`. `assemble` writes the file beside
+  the grammar (`<name>.compiled.json`) and its hash; the host checks the hash as it checks the
+  grammar's, and the form's `grammar` against the grammar file's sha256, so a form can never
+  describe another grammar. A form that is missing, fails a check or has a pattern that does not
+  build is dropped with one console note (`paidia: <id>: the compiled grammar is not used…`) and
+  the grammar's patterns are translated as before. A foreign package has no grammar at the
+  default (D115): unchanged.
+- **When it compiles** (`build/grammar-compile.ts`). Each pattern of the grammar translates with
+  the engine's own options at target `ES2024` (flag `v`: Chrome 112, Firefox 116, Safari 17), and
+  the grammar compiles only if the tokens of the package's examples, its sample files (two
+  levels, 200 kB) and the grammar file itself equal the translated grammar's, and every pattern
+  the tokenizer asked for is in the form. Otherwise `assemble` prints `<grammar>: not compiled,
+  shipped as source only: <reason>` and ships the grammar alone. Never compiled: an `end` or
+  `while` pattern that refers to the begin match (`\1`, which the tokenizer fills in at run time),
+  and a pattern with a `\G` inside an alternative (the translator wraps it in its own search,
+  which is not data).
+- **Who runs it.** `assemble` imports `grammar-compile.ts` only if Shiki is beside it: the
+  builder of D77 has no `node_modules`, so `mkLanguage` compiles only when given `nodeModules`
+  (this flake's `packages.node-modules`); without it the derivation is what it was and prints
+  `not compiled (the builder has no node_modules for Shiki)`. The closure adds
+  `build/grammar-compile.ts` and `core/grammar-engine.ts` to what a language's derivation may
+  depend on (`languageInputs`). `--no-compile` and `assemble(dir, source, { compile: false })`
+  skip it. This repository's templates and the echo fixture pass `nodeModules`.
+- **The kit** (`paidia check`): the file and its hash like any file; then the form against the
+  grammar on the examples and the package's files, with the same comparison as the build (a form
+  made elsewhere, or for another grammar file, fails: `FAIL compiled grammar: …`).
+  `packages/conformance/token-equality.ts <grammar.json>…` also says whether each compiles and
+  why not.
+- **Two chunks.** The highlighter (`core/highlight.ts`) uses Shiki's scanner
+  (`JavaScriptScanner` of `@shikijs/engine-javascript`) with a constructor that looks a pattern up
+  in the compiled form and calls the translator only for one it lacks, so the compiled path holds
+  no `oniguruma-to-es`. The translator is `core/highlight-translate.ts`, the chunk
+  `highlight-translate`. The kernel may not import it (D111: no highlighter in the kernel), so the
+  highlighter's module registers a resolver with the catalogue when it loads (`useResolver`,
+  `kernel/grammar.ts`); the catalogue hands it every entry made before and after, and the resolver
+  fetches the compiled form (or loads the translator) and files the result under the grammar's
+  data, which every view of the entry shares. The module awaits it at its top level, so
+  `highlighterOf` is synchronous for every caller. A page that never highlights fetches neither
+  the form nor the translator.
+- **`Highlighter`'s constructor** takes `{ compiled?, translate? }` and refuses a grammar with
+  rules when it has neither. `highlighterOf(entry)` is unchanged. Build-time code that makes one
+  (`markdown/fences.ts`) passes the translator.
+- **Measured** (brotli, 2026-12-06): `highlighter` 33.6 kB before; now 17.1 kB on the compiled
+  path (target 18.3) and `highlight-translate` 17.8 kB (the brief said 14.8; the chunk is the
+  whole of `oniguruma-to-es` and its two helpers), 34.9 kB together. Configurations on the echo
+  fixture and the test packages: `basic` 218.3 kB (ceiling 232.1 before), `full`, `below-fold`
+  and `readonly-none` 230.6 (244.3), `run` 113.8 (128.3), `embed` 224.3 (237.4), `wrappers`
+  317.7 (329.3), `headless` 43.5 unchanged. `upgrade` 231.7 (245.5); its script before any block
+  is near is 20.2 kB (ceiling 19.0 before). The top-level await costs: with it Rollup splits
+  chunks that were one (`early`, `shell`, `grammar`, `manifest`); `define` moves from 8.0 to
+  8.3 kB, `upgrade` from 10.6 to 11.7, `playground` from 78.4 to 82.4 (rows in `modules.ts`).
+  Without the await the layout is the old one (measured), but a grammar with no compiled form
+  could not be ready before its first use. The target of D108 (`basic` at 157 kB) is for the
+  whole programme.
+- **Facts relied on** (2026-12-06). Shiki 4.6.0: `@shikijs/engine-javascript` exports
+  `createJavaScriptRawEngine` (`/raw`, for precompiled grammars: its constructor throws for a
+  string pattern), `createJavaScriptRegexEngine` and `defaultJavaScriptRegexConstructor`; the
+  raw engine takes `RegExp` objects in the grammar and so cannot hold `\A` or `\G`, which the
+  tokenizer resolves per call. `@shikijs/langs-precompiled` ships grammars as JavaScript
+  modules; marked experimental by Shiki. `oniguruma-to-es` 4.3.6 `toRegExp` options as the
+  engine's (`global`, `hasIndices`, `lazyCompileLength` 3000, `rules`), result `RegExp` or
+  `EmulatedRegExp` (`rawOptions.strategy` `clip_search` for a `\G` inside an alternative).
+- **Of the languages repository's 13 grammars** (read only, 2026-12-06): Effekt, Scheme,
+  Standard ML, SQL and the five logic grammars compile; Haskell, Lua, OCaml and OxCaml do not
+  (an `end` pattern with a back reference to the begin match). Every grammar's tokens equal the
+  full highlighter's (D112).
+- **Rejected.** `createJavaScriptRawEngine` with `RegExp` objects in the grammar (no anchors, no
+  back references, and the grammar itself changes); Shiki's `langs-precompiled` modules (code);
+  the translator in the kernel (D111's layers); a handwritten dependency on `oniguruma-to-es`
+  (it is a dependency of `@shikijs/engine-javascript` already); the page validating the form with
+  `schema.ts` (it pulls the schema code into the highlighter's chunk; `readCompiled` checks the
+  same shape, and the build checks the schema too); fetching the form in the catalogue
+  with the grammar (a page that only resolves names would download it); a translator loaded
+  after the first `highlighterOf` (the editor would keep an uncoloured highlighter).
+- **Tests.** `token-equality.test.ts` holds, for each grammar of this repository, the tokens
+  against the full highlighter and the compiled form against the translated grammar;
+  `highlight-resolver.test.ts` holds that a form with a flag outside the list, a repeated flag,
+  no indices, a pattern that does not build, another grammar's hash, bytes the manifest does
+  not list or another shape is refused with one note and the grammar is translated; the kit's
+  test holds that a stale form fails; the `basic` and `full` goldens hold that the translator is
+  not fetched.
 
 ## 4. Repository layout
 

@@ -11,6 +11,7 @@
       "/headless/changes-*.js",
       "/headless/channel-*.js",
       "/headless/headless.js",
+      "/headless/kernel-*.js",
       "/headless/markup-*.js",
       "/index.json",
       "/packages/echo.*/echo.tmLanguage.json",
