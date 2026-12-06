@@ -22,7 +22,7 @@ closes skips to the next white space. Nothing throws.
 | Word | Meaning |
 |---|---|
 | `playground` | The block becomes a playground. |
-| `readonly`, `precompute`, `twoslash` | Flags. `precompute`: outputs are computed when the site builds. |
+| `readonly`, `precompute`, `twoslash`, `autorun` | Flags. `precompute`: outputs are computed when the site builds. `autorun`: the playground runs its own text when it comes near the viewport (docs/sandbox.md, "Autorun"). |
 | `prelude`, `setup`, `tests`, `stdin` | Without `playground`: the block's code goes to the next playground of its language, as a child template, and the block is removed. |
 | `name=value` | An attribute. The value is bare (`id=area`) or quoted (`title="A & B"`; `\"` and `\\` escape). |
 | `{3}`, `{5-7}`, `{1,3-5}` | Marked lines, counted from 1 in the reader's code. A reversed range is turned round; line 0 is dropped. |
@@ -46,7 +46,7 @@ A fence may be written by a stranger, so the plugins pass on very little:
   makes a cell build on earlier ones: ` ```python playground id=defs ` and
   ` ```python playground depends-on=defs ` run the second after the first's document (D92);
   its `label` is what the "Uses:" link shows;
-- the flags `readonly` and `precompute`, and `markers` (the plain marks, printed back);
+- the flags `readonly`, `precompute` and `autorun`, and `markers` (the plain marks, printed back);
 - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`, `storage-key`, `share`, `load`,
   or any other name. `base` is the site's own, written by the plugin.
 

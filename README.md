@@ -27,7 +27,8 @@ framework, with the flake module that puts them on a site (`docs/plan.md` D72,
 - **Sandboxed.** Code runs in a Web Worker inside an `<iframe sandbox="allow-scripts">`: an
   opaque origin, no network, no storage. It runs only when the reader presses Run, and code
   from a link is never run by the site's script before that. A site may list origins its own
-  programs reach, or turn package renderers off (docs/sandbox.md).
+  programs reach, or turn package renderers off (docs/sandbox.md). A playground the page marks
+  `autorun` runs its own text when it comes near; a site turns every mark off with `sandbox.autorun`.
 - **Nothing large loads early.** Highlighting works at once. The engine downloads when the
   reader activates a playground, on a button that says how much.
 - **One engine per language per page,** shared by every playground on it.
@@ -115,7 +116,7 @@ A page of plain Markdown output needs no markup: `upgrade("pre > code[class*='la
 (from `paidia/element`), or `data-upgrade` on the script tag of `define.js`, wraps each
 block whose `language-x` class names a language of the index. A block gives the element only its
 text, its class and the `data-pg-*` attributes `id`, `depends-on`, `markers` (line and plain-text
-marks), `argv`, `title`, `label`, `tabs`, `editor` and `readonly`; never a `src`, `remote`, `base`, `scope`, `storage`,
+marks), `argv`, `title`, `label`, `tabs`, `editor`, `readonly` and `autorun`; never a `src`, `remote`, `base`, `scope`, `storage`,
 `share` or `load` (text that Markdown authors write must not choose what the page fetches or runs).
 The wrap itself adds the toolbar's height once, when it runs.
 

@@ -6453,7 +6453,7 @@ value stricter than the default has a build flag and a record in `index.json`, s
 `configure()` is a `sandbox-mismatch` before an engine starts. A switch's chunk that fails to
 load fails the engine start.
 
-**`autorun`, when built (W17).** A mark is content placement, like `autoplay`: the boolean
+**`autorun` (built, D123).** A mark is content placement, like `autoplay`: the boolean
 attribute `autorun` on `<paidia-playground>`, the fence option `autorun`, `data-pg-autorun` for
 `upgrade()`, or `configure({ defaults: { autorun: true } })` for every playground of the page.
 `configure({ sandbox: { autorun: "off" } })` and the build flag `--autorun off` refuse every
@@ -7051,8 +7051,7 @@ amendments move off Solid. Solid draws only the rich panes, until their views fo
   and, from `editor="none"`, raises the rung to the call's, else `configure({ defaults: {
   editor } })`, else `full`. Hidden while the code is editable. Fences and `upgrade()` take
   `editor`; `upgrade()` also `readonly` (`data-pg-readonly`).
-- **`configure({ defaults })`** (`editor`, `autorun`; `autorun` is recorded and inert until
-  W17).
+- **`configure({ defaults })`** (`editor`, `autorun`; `autorun` marks every playground, D123).
 - **Consent `notice`** (D109 row 22): the default. The Run the framework draws reads "Run on
   {host}" (the ASCII host) until the reader has sent code to that host; the drawn button is
   registered with `nameRemoteHost()` and its trusted press agrees. A site's own button,
@@ -7613,3 +7612,31 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   reader's registry of presses, so no test can reach them alone. One (`upgrade()`'s early skip of
   code inside an element) is repeated by the check below it. The second layers stay, as defence
   in depth.
+
+### D123. Autorun (W17, 2026-12-06)
+
+D109 row 4, built as the `autorun` switch (`packages/sandbox/autorun/`) and a feature of the model.
+
+- **The mark.** `autorun` on `<paidia-playground>` (boolean, reflected), the fence flag, `data-pg-autorun`
+  (allowed by `upgrade()`, so a site with untrusted Markdown sets `sandbox.autorun: "off"`), and
+  `configure({ defaults: { autorun: true } })` (first model of an element only). The element takes
+  the hash of its own text when its chunk loads; the feature runs only the model whose
+  document still hashes to it.
+- **The switch.** `sandbox.autorun` is `"marked"` (default) or `"off"`; `false` is a `TypeError`.
+  `"off"` has the build flag `--autorun off`, the `mkPlaygrounds { sandbox.autorun }` option, the
+  Astro and Vite options, and the `index.json` record; a mismatch is `sandbox-mismatch`. After
+  the first engine `"marked"` may become `"off"`, never back. The default frames, headers and
+  goldens are unchanged: the code is a `page.ts` chunk loaded only when a playground carries the
+  mark (`modules.ts` rows `autorun` and `sandbox-autorun`, loaded "near").
+- **Admission.** The kernel mints an `AutorunToken` for the page's own code; `admit` accepts it
+  only while the switch is `"marked"` and the provenance is `page`. There is no public `by`.
+  Refusals reuse the `foreign-code` error code. The gate (`held`) refuses a run whose document
+  is not the marked one, whose parts are not all `page`, that goes to a remote, or with Save-Data
+  set; the playground then shows the ordinary Run.
+- **Timing.** An IntersectionObserver with one viewport of margin (D110's "near"), one run at a
+  time in document order, only while the document is visible.
+- **Table.** `autorun/expected.json` (nine rows) is held by `tests/autorun.spec.ts` in three
+  browsers, against a page of marked, unmarked, late-written, shared, stored and far blocks, and
+  a build with `"off"`; a mutation of the gate and of admission fails it.
+- **Deviations.** A tenth e2e port; `Connection.autorun()` instead of a kernel export, which
+  keeps the feature off the kernel's index chunk (the playground chunk stays within budget).

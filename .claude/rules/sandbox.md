@@ -108,7 +108,8 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
 The design is `docs/plan.md` D105, amended by D108 and D109 (levels became switches, each a directory
 of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key are gone); the page for a site's author is
 `docs/sandbox.md`. Waves 1 and 2 built the groundwork, the default and the `network` and
-`renderers` switches; `autorun`, `markup` and `frameSite` are not built.
+`renderers` and `autorun` switches; `markup` and `frameSite` are not built. `autorun` (D123) is
+  the page's own code starting itself: its admission is the kernel's internal `AutorunToken`, never a public `by`.
 - `network` is exact origins validated by `sandbox/network/validate.ts` (never `*`); the
   frames for a list are separate documents (`frame/network/`) and the default's stay, for
   foreign code. A change to them keeps `network/expected.json` and `frame/expected.json` passing;

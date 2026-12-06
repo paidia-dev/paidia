@@ -17,8 +17,9 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   as a header and written in the document. The world a program sees answers `fetch` only
   with the package's own files. A remote engine (docs/remote.md) is the one way code leaves
   the machine, and only on a control that names the host.
-- **Only when the reader acts.** Nothing runs on load, from a link or from storage: the reader
-  presses Run.
+- **Only when the reader acts, or the page says so.** Nothing runs on load, from a link or from
+  storage: the reader presses Run. The one exception is a playground the site's own page marked
+  `autorun` (see "Autorun"): its own, unchanged text runs when it comes near.
 - **With every message checked.** Both sides validate what the other sends, and output is
   text, never markup. Renderers and `text/html` output run in a sandboxed frame of their own.
 - **With no browser feature.** Frame documents are served with a `Permissions-Policy` that
@@ -100,7 +101,7 @@ script only. A fence, a `data-pg-*` attribute, an element attribute, `upgrade()`
 change it: a page that shows other people's Markdown or merges third parties' indexes could
 otherwise lower its own sandbox. The call is validated (a bad value is a `TypeError` naming it)
 and frozen when the first engine starts: a later call may only make a switch stricter (a
-shorter `network` list, fewer `renderers`, `consent: "ask"`; the build must have been given
+shorter `network` list, fewer `renderers`, `consent: "ask"`, `autorun: "off"`; the build must have been given
 the stricter value too, else the next engine is a `sandbox-mismatch`), and any other change
 throws `sandbox-frozen`. Where packages and frames come from freezes with it: `sources`, `base`, `frames`,
 `frameDocument` and `integrity` (repeating a value passes). `configure` copies its argument,
@@ -115,6 +116,7 @@ The setting holds these keys:
 | `consent` | `"notice"` (default), `"ask"`, `"site"` | `"notice"`: the Run the framework draws reads "Run on *host*" until the reader has sent code there, and a press of it sends; any other press (your own button, `run()` from a click handler) asks first, in a notice that names the host. `"ask"`: every press asks. `"site"`: your page, not the reader, consents (use it only where you have told your readers). Foreign code always asks. Was `configure({ consent })`. |
 | `network` | `[]` (default), a list of origins | The origins your own programs may reach. See "Network". |
 | `renderers` | `"built-in"` (default), `"package"`, a list of package ids | `"built-in"`: a package's renderers do not run; `"package"` or ids let those packages' own renderers run. `"default"` is gone. See "Renderers". |
+| `autorun` | `"marked"` (default), `"off"` | `"marked"`: a playground the page marks `autorun` runs by itself, under the rules in "Autorun". `"off"`: every mark is refused, for a site that takes markup from strangers. `false` is gone. |
 
 No setting is read from the page's URL: `?pg-lsp=session` once chose a language-server client, and
 there is one client now (D114).
@@ -183,6 +185,44 @@ build that disagree fail with `sandbox-mismatch`. The built-in default closes th
 under "Residual risks"; the cost is that package renderers do not draw until you say so. A
 foreign package's renderer never runs.
 
+## Autorun
+
+```html
+<paidia-playground language="python" autorun>print("hello")</paidia-playground>
+```
+
+A mark makes a playground run by itself, once, when it comes near the viewport. It is content
+placement, like `autoplay`: the boolean attribute `autorun` on `<paidia-playground>`, the fence
+option `autorun` (` ```python playground autorun `), `data-pg-autorun` for `upgrade()`, or
+`configure({ defaults: { autorun: true } })` for every playground of the page. Nothing marks a
+playground but the page's own markup and your script: never a link, a stored program, a
+manifest or a message.
+
+What runs, and when:
+
+- **Only the page's own text.** The text the markup had when the element started, compared by
+  hash, and only when every part of the document (the cells it builds on, setup, prelude, code)
+  is the page's. A script's later `value`, a changed page text, the reader's stored edit, a share
+  link and a collaborator's change never autorun: the playground shows the ordinary Run, and
+  nothing else says that it was refused. Foreign code and a foreign package never autorun.
+- **In the browser.** A playground whose package runs a worker on a remote shows Run: code never
+  goes to a remote before the reader agrees.
+- **When it is seen.** Within one viewport of the visible area and while the document is
+  visible, one playground at a time in document order. With Save-Data set it shows Run.
+- **As any run.** The same sandbox, no network unless you listed origins, the same limits.
+  Each program downloads its engine, often megabytes, and uses the reader's processor: mark
+  the playgrounds a reader should see run, not every one.
+
+`configure({ sandbox: { autorun: "off" } })` refuses every mark, whoever wrote it. Build the
+directory with `paidia site --autorun off` (or `mkPlaygrounds { sandbox = { autorun = "off"; };
+}`, or `sandbox: { autorun: "off" }` of the Astro integration and the Vite plugin) so that
+`index.json` records it; a page and a build that disagree fail with `sandbox-mismatch`. Use it
+where the markup comes from people you do not trust to choose what runs. After the first engine
+a call may still change `"marked"` to `"off"`, and never back. A page that marks nothing
+downloads no autorun code, and the default page's frames, headers and escape table are the same
+with the switch at `"marked"`: it adds a rule about when the site's own code starts, not a
+capability.
+
 ## Running on a remote
 
 A site that runs engines on a server of its own (docs/remote.md) names it in the same call, and
@@ -219,25 +259,7 @@ included, puts it in its problem state with the same words, and writes them once
 
 ## Planned, not built yet
 
-The design is in docs/plan.md D105, amended by D109. Each part ships with its own escape tests
-in three browsers.
-
-**`autorun`** (W17 of D108). Today nothing runs before the reader presses Run, and `configure`
-refuses any `sandbox.autorun` but `false`. When built:
-
-- A playground is marked to run by itself with the boolean attribute `autorun` on
-  `<paidia-playground>`, the fence option `autorun`, or `data-pg-autorun` for `upgrade()`.
-  `configure({ defaults: { autorun: true } })` marks every playground of the page.
-- `configure({ sandbox: { autorun: "off" } })` (build flag `--autorun off`) refuses every mark,
-  for a site that takes markup from strangers. The default is `"marked"`.
-- A marked playground runs only the page's original text: the markup when the element was
-  parsed, compared by hash. It never runs a script's later `code`, a stored edit, a share link
-  or a collaborator's change, and runs only when every part of the composed document is the
-  page's.
-- It starts when the playground is near the viewport and the page is visible, one at a time in
-  document order, only in the browser (a playground placed on a remote shows Run), never with
-  Save-Data set, under the limits of any run. A refused autorun shows the ordinary Run.
-- Each program downloads its engine, often megabytes, and uses the reader's processor.
+The design is in docs/plan.md D105, amended by D109.
 
 **Frames on another site** (`sandbox.frameSite: "separate"`, with `configure({ frames })` on
 another registrable domain): designed, built when a site asks. That frame host is trusted like
