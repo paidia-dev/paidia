@@ -36,22 +36,41 @@ test("English by default, German from an ancestor's lang, fetched from the direc
   await expect(page.locator("#de .pg-output")).toContainText('hello, echo "de"');
 });
 
-test("the element's own lang wins; a language with no catalogue is English", async ({ page }) => {
+test("the element's own lang wins, a switch of <html lang> re-renders, and messages override one element", async ({
+  page,
+}) => {
   await page.goto(`${FULL}/i18n.html`);
-  await expect(page.locator("#own .pg-run")).toHaveText(/^Run \(\d+ [kK]?B\)$/);
-  await page.locator("#own").evaluate((el) => el.setAttribute("lang", "de"));
-  await expect(page.locator("#own .pg-run")).toHaveText(/^Ausführen \(/);
-  await page.locator("#own").evaluate((el) => el.removeAttribute("lang"));
-  await expect(page.locator("#own .pg-run")).toHaveText(/^Run \(/);
-});
-
-test("a page that switches <html lang> re-renders its playgrounds", async ({ page }) => {
-  await page.goto(`${FULL}/i18n.html`);
-  await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
-  await page.evaluate(() => document.documentElement.setAttribute("lang", "de"));
-  await expect(page.locator("#page .pg-reset")).toHaveText("Zurücksetzen");
-  await page.evaluate(() => document.documentElement.setAttribute("lang", "en"));
-  await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
+  await test.step("the element's own lang wins; no catalogue is English", async () => {
+    await expect(page.locator("#own .pg-run")).toHaveText(/^Run \(\d+ [kK]?B\)$/);
+    await page.locator("#own").evaluate((el) => el.setAttribute("lang", "de"));
+    await expect(page.locator("#own .pg-run")).toHaveText(/^Ausführen \(/);
+    await page.locator("#own").evaluate((el) => el.removeAttribute("lang"));
+    await expect(page.locator("#own .pg-run")).toHaveText(/^Run \(/);
+  });
+  await test.step("a page that switches <html lang> re-renders its playgrounds", async () => {
+    await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
+    await page.evaluate(() => document.documentElement.setAttribute("lang", "de"));
+    await expect(page.locator("#page .pg-reset")).toHaveText("Zurücksetzen");
+    await page.evaluate(() => document.documentElement.setAttribute("lang", "en"));
+    await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
+  });
+  await test.step("an element's messages override texts for itself", async () => {
+    await page.locator("#page").evaluate((el) => {
+      (el as unknown as { messages: unknown }).messages = { reset: "Start over", stop: 7 };
+    });
+    await expect(page.locator("#page .pg-reset")).toHaveText("Start over");
+    // Another element is not touched, and a value that is no text is dropped.
+    await expect(page.locator("#own .pg-reset")).toHaveText("Reset");
+    expect(
+      await page
+        .locator("#page")
+        .evaluate((el) => (el as unknown as { messages: unknown }).messages),
+    ).toEqual({ reset: "Start over" });
+    await page.locator("#page").evaluate((el) => {
+      (el as unknown as { messages: unknown }).messages = null;
+    });
+    await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
+  });
 });
 
 test("never the browser's language", async ({ browser }) => {
@@ -60,24 +79,6 @@ test("never the browser's language", async ({ browser }) => {
   await page.goto(`${FULL}/i18n.html`);
   await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
   await context.close();
-});
-
-test("an element's messages override texts for itself", async ({ page }) => {
-  await page.goto(`${FULL}/i18n.html`);
-  await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
-  await page.locator("#page").evaluate((el) => {
-    (el as unknown as { messages: unknown }).messages = { reset: "Start over", stop: 7 };
-  });
-  await expect(page.locator("#page .pg-reset")).toHaveText("Start over");
-  // Another element is not touched, and a value that is no text is dropped.
-  await expect(page.locator("#own .pg-reset")).toHaveText("Reset");
-  expect(
-    await page.locator("#page").evaluate((el) => (el as unknown as { messages: unknown }).messages),
-  ).toEqual({ reset: "Start over" });
-  await page.locator("#page").evaluate((el) => {
-    (el as unknown as { messages: unknown }).messages = null;
-  });
-  await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
 });
 
 test("right to left: the chrome follows dir, the code stays left to right", async ({ page }) => {

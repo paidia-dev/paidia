@@ -1,0 +1,32 @@
+---
+paths:
+  - "**/*.test.ts"
+  - "tests/**"
+---
+
+# Tests
+
+The author's standing instruction (2026-12-06): as few tests as possible that still prove
+every feature works as `docs/plan.md` decides it.
+
+- **One test per behaviour**, at the cheapest level that proves it: a Vitest test (Node,
+  `kernel/node.ts` and the fakes) before a Playwright test. Go to the browser only for what
+  only a browser proves.
+- **Test what an observer sees:** a site, a reader, a language author or an operator. Not
+  private functions, and not markup the API does not promise.
+- **Three browsers only where the browser decides the outcome:** frames, sandbox, policies,
+  workers, events and input, focus, layout and scrolling, visibility, module loading and
+  integrity, hydration. Tag such a test `{ tag: "@cross-browser" }`; the Firefox and WebKit
+  projects of `playwright.config.ts` run only tagged tests, Chromium runs all. Containment's
+  escape and refusal tests always carry the tag. A rule's table (`test.each`, a loop) holds
+  its cases, not near-copies.
+- **Extend an existing test before adding one.** A scenario that needs a page boots it once;
+  use `test.step` so a failure still names its step.
+- **A new test names the behaviour no other test covers** (a comment or its title). Before
+  adding, search the unit and browser tests for the same assertion.
+- **Fakes over mocks:** the echo fixture, the Node launcher and the test packages. A test that
+  only checks that a mock was called gives way to one that checks the outcome.
+- **Web-first assertions** (`expect(locator)…`); no fixed waits.
+- **Containment's tables and goldens are never edited** to make a test pass
+  (`.claude/rules/sandbox.md`).
+- `mutate [files]` (StrykerJS) shows whether a test change lost a fault the suite caught.

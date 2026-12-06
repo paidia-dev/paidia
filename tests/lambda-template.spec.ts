@@ -12,7 +12,9 @@ import { FULL, hasPackage } from "./sites.ts";
 const CODE = "id = \\x. x;\ntwo = \\f. \\x. f (f x);\ntwo id";
 
 for (const id of ["lambda-template", "lambda-template-rust"]) {
-  test(`${id}: streams steps, reaches the normal form, and draws a graph`, async ({ page }) => {
+  test(`${id}: streams steps, reaches the normal form, and draws a graph`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
     test.skip(
       !hasPackage(id),
       `the ${id} package is not in the e2e directory (PLAYGROUND_PACKAGES)`,

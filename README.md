@@ -483,8 +483,14 @@ the commands.
 ```bash
 tests        # unit tests
 lint         # Biome and TypeScript
+e2e [file]   # Playwright: Chromium runs every test, Firefox and WebKit the @cross-browser ones
+mutate [f…]  # StrykerJS: which faults the unit tests of those files miss (slow)
 check        # every check, the gate before a commit
 ```
+
+A browser test runs in Chromium; it also runs in Firefox and WebKit only where the browser
+decides the outcome (frames, the sandbox, events, layout, hydration) and carries
+`{ tag: "@cross-browser" }` (`.claude/rules/tests.md`).
 
 To try a site with engines on a remote, build a package, write its engines directory and serve both
 from the repository (the engine server is AGPL-3.0-or-later and not in the `paidia` npm

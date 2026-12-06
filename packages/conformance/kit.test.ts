@@ -37,7 +37,7 @@ async function roles() {
   return dir;
 }
 
-describe("the conformance kit", () => {
+describe.concurrent("the conformance kit", () => {
   it("starts the outputs worker alone and checks Run (outputs alone, D113)", async () => {
     const findings = await checkPackage(await roles(), { patienceMs: 5000 });
     expect(report(findings)).not.toContain("FAIL");
@@ -283,7 +283,7 @@ describe("the conformance kit", () => {
   });
 });
 
-describe("the kit's checks of D67", () => {
+describe.concurrent("the kit's checks of D67", () => {
   const features = {
     inlayHints: { text: "the keys\nother", contains: ": 8" },
     signatureHelp: { text: "echo(", line: 0, character: 5, contains: "echo(text)" },

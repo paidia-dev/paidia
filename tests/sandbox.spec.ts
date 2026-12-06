@@ -40,7 +40,9 @@ async function open(page: Page, site: string) {
 for (const [build, sites] of Object.entries(BUILDS))
   for (const [mode, site] of Object.entries(sites)) {
     test.describe(`${build} build, ${mode}`, () => {
-      test("a package runs in the sandbox, and only its files are fetched", async ({ page }) => {
+      test("a package runs in the sandbox, and only its files are fetched", {
+        tag: "@cross-browser",
+      }, async ({ page }) => {
         const errors = await open(page, site);
         const download = await page.evaluate(() => window.harness.load("echo"));
         expect(download).toMatchObject({ runtime: "js" });
@@ -84,7 +86,9 @@ for (const [build, sites] of Object.entries(BUILDS))
 
       // One table per sandbox level and switch (tests/packages/escape/expected, D105).
       for (const level of tablesOf(build as keyof typeof BUILDS)) {
-        test(`a hostile package cannot get out: the ${level} table`, async ({ page }) => {
+        test(`a hostile package cannot get out: the ${level} table`, {
+          tag: "@cross-browser",
+        }, async ({ page }) => {
           const table = escapeTable(level);
           await open(page, site);
           await seenByCors();
@@ -142,7 +146,9 @@ for (const [build, sites] of Object.entries(BUILDS))
     });
   }
 
-test("a working frame stays open after it has loaded", async ({ page }) => {
+test("a working frame stays open after it has loaded", { tag: "@cross-browser" }, async ({
+  page,
+}) => {
   // Chromium fires the frame's load event after its message: the check for a
   // refused frame must not close one that answered.
   await page.goto(`${SITES["full headers"]}/`);
@@ -158,7 +164,9 @@ test("a working frame stays open after it has loaded", async ({ page }) => {
   expect(result.status).toBe("ok");
 });
 
-test("a frame refused by its headers fails at once, saying why", async ({ page }) => {
+test("a frame refused by its headers fails at once, saying why", { tag: "@cross-browser" }, async ({
+  page,
+}) => {
   // A page of the site, whose own policy says frame-ancestors 'none', stands in
   // for a frame document that a host served with the site's headers.
   await page.goto(`${SITES["full headers"]}/`);
@@ -168,9 +176,9 @@ test("a frame refused by its headers fails at once, saying why", async ({ page }
   expect(ms).toBeLessThan(10_000);
 });
 
-test("a frame whose policy is not its kind's is refused, and left unconnected (D105)", async ({
-  page,
-}) => {
+test("a frame whose policy is not its kind's is refused, and left unconnected (D105)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   await page.goto(`${SITES["no headers"]}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   const { frames } = (await (await fetch(`${SITES["no headers"]}/index.json`)).json()) as {
@@ -192,7 +200,9 @@ test("a frame whose policy is not its kind's is refused, and left unconnected (D
   }
 });
 
-test("the frame document runs nothing when opened by itself", async ({ page }) => {
+test("the frame document runs nothing when opened by itself", { tag: "@cross-browser" }, async ({
+  page,
+}) => {
   const { frames } = (await (await fetch(`${SITES["no headers"]}/index.json`)).json()) as {
     frames: Record<string, string>;
   };

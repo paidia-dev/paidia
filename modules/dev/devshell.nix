@@ -115,6 +115,17 @@
           }
           {
             category = "verify";
+            name = "mutate";
+            help = "StrykerJS: mutate source files (default: all of packages/) and list the mutants no unit test kills; slow, never in check";
+            command = ''
+              cd "$PRJ_ROOT"
+              args=()
+              for f in "$@"; do args+=(--mutate "$f"); done
+              exec stryker run "''${args[@]}"
+            '';
+          }
+          {
+            category = "verify";
             name = "lint";
             help = "biome lint, then tsc --noEmit (strict TypeScript over the repo)";
             command = ''cd "$PRJ_ROOT" && biome lint --error-on-warnings && tsc --noEmit'';

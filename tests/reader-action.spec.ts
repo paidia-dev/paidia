@@ -66,14 +66,16 @@ const forgeries: Record<string, string> = {
 
 test.describe("a document from a link", () => {
   for (const [name, make] of Object.entries(forgeries)) {
-    test(`is not run for ${name}`, async ({ page }) => {
+    test(`is not run for ${name}`, { tag: "@cross-browser" }, async ({ page }) => {
       await open(page);
       expect(await runWith(page, make)).not.toBe("ran");
       expect(await page.locator("iframe").count()).toBe(0);
     });
   }
 
-  test("is not run by a synthetic click() on Run, nor on a neutral button", async ({ page }) => {
+  test("is not run by a synthetic click() on Run, nor on a neutral button", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
     await open(page);
     await page.evaluate(() => {
       document.getElementById("a")?.shadowRoot?.querySelector<HTMLElement>(".pg-run")?.click();
@@ -84,7 +86,7 @@ test.describe("a document from a link", () => {
     expect(await page.locator("iframe").count()).toBe(0);
   });
 
-  test("is not run by a synthetic command event", async ({ page }) => {
+  test("is not run by a synthetic command event", { tag: "@cross-browser" }, async ({ page }) => {
     await open(page);
     await page.evaluate(() => {
       const button = document.getElementById("site-run") as HTMLElement;
@@ -100,7 +102,9 @@ test.describe("a document from a link", () => {
     expect(await page.locator("iframe").count()).toBe(0);
   });
 
-  test("is not run by a real press that names no act", async ({ page }) => {
+  test("is not run by a real press that names no act", { tag: "@cross-browser" }, async ({
+    page,
+  }) => {
     await open(page);
     await page.locator("#neutral").click();
     await page.evaluate(() => {
@@ -118,7 +122,7 @@ test.describe("a document from a link", () => {
     expect(await page.locator("iframe").count()).toBe(0);
   });
 
-  test("is not run for an event older than 5 s", async ({ page }) => {
+  test("is not run for an event older than 5 s", { tag: "@cross-browser" }, async ({ page }) => {
     await open(page);
     await page.evaluate(() => {
       document.getElementById("neutral")?.addEventListener("click", (event) => {
@@ -141,7 +145,9 @@ test.describe("a document from a link", () => {
     expect(await page.locator("iframe").count()).toBe(0);
   });
 
-  test("is not run for an event of a same-origin frame's realm", async ({ page }) => {
+  test("is not run for an event of a same-origin frame's realm", { tag: "@cross-browser" }, async ({
+    page,
+  }) => {
     await open(page);
     const outcome = await page.evaluate(async () => {
       const frame = document.createElement("iframe");
@@ -161,7 +167,9 @@ test.describe("a document from a link", () => {
     expect(await page.locator("iframe:not(#probe)").count()).toBe(0);
   });
 
-  test("is admitted by a real press of Run, and only that document", async ({ page }) => {
+  test("is admitted by a real press of Run, and only that document", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
     await open(page);
     await page.locator("#a .pg-run").click();
     await expect(page.locator("#a .pg-output")).toContainText("from a");
@@ -169,14 +177,16 @@ test.describe("a document from a link", () => {
     await expect(page.locator("#b .pg-output")).not.toContainText("from b");
   });
 
-  test("is admitted by Mod+Enter in the editor", async ({ page }) => {
+  test("is admitted by Mod+Enter in the editor", { tag: "@cross-browser" }, async ({ page }) => {
     await open(page);
     await page.locator("#a .cm-content").click();
     await page.keyboard.press("ControlOrMeta+Enter");
     await expect(page.locator("#a .pg-output")).toContainText("from a");
   });
 
-  test("a press is used once: its event admits no second playground", async ({ page }) => {
+  test("a press is used once: its event admits no second playground", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
     await open(page);
     // A page's listener on the document runs after the playground's own: the press is used by #a.
     await page.evaluate(() => {
@@ -194,7 +204,9 @@ test.describe("a document from a link", () => {
     await expect(page.locator("#b .pg-output")).not.toContainText("from b");
   });
 
-  test("a site's own button with command=--run admits through a real press", async ({ page }) => {
+  test("a site's own button with command=--run admits through a real press", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
     await open(page);
     const supports = await page.evaluate(() => "CommandEvent" in window);
     test.skip(!supports, "the browser has no Invoker Commands");
@@ -210,9 +222,9 @@ test.describe("a document from a link, at every rung of the editor (D105, D114)"
     ["d", "none"],
   ] as const;
   for (const [id, rung] of rungs)
-    test(`${rung}: no worker before the reader's press, none for a script, then the press runs it`, async ({
-      page,
-    }) => {
+    test(`${rung}: no worker before the reader's press, none for a script, then the press runs it`, {
+      tag: "@cross-browser",
+    }, async ({ page }) => {
       const fetched: string[] = [];
       page.on("request", (request) => {
         const path = new URL(request.url()).pathname;

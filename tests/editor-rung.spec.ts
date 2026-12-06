@@ -37,9 +37,9 @@ const fetched = (scripts: string[], name: string) => scripts.some((s) => s.inclu
 const text = (page: Page) =>
   page.evaluate(() => (document.getElementById("p") as { code?: string }).code);
 
-test("editor=none keeps the page's code and downloads no editor, and the rung is live", async ({
-  page,
-}) => {
+test("editor=none keeps the page's code and downloads no editor, and the rung is live", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   const scripts = await open(page, 'editor="none"');
   // The page's code is shown by the element, as text, with no editor.
   await expect(page.locator("#p .pg-static")).toContainText("!wrong");

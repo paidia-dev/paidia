@@ -44,7 +44,7 @@ const items = HOSTILE.flatMap((text) => [
   { kind: "image/svg+xml", data: text },
 ]);
 
-test("hostile item data stays inert in the page", async ({ page }) => {
+test("hostile item data stays inert in the page", { tag: "@cross-browser" }, async ({ page }) => {
   const html = renderStatic(
     {
       language: "echo",
@@ -99,7 +99,7 @@ test("hostile item data stays inert in the page", async ({ page }) => {
   expect(found.elements.filter((tag) => !allowed.has(tag))).toEqual([]);
 });
 
-test("itemsToHtml alone is inert in a div", async ({ page }) => {
+test("itemsToHtml alone is inert in a div", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setContent(`<!doctype html><div id="out">${itemsToHtml(items)}</div>`);
   expect(
     await page.evaluate(() => (window as unknown as { pwned?: number }).pwned),

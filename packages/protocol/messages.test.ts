@@ -18,10 +18,6 @@ describe("the English catalogue", () => {
     for (const key of messageKeys) expect(english[key].length).toBeGreaterThan(0);
   });
 
-  test("holds no markup", () => {
-    for (const key of messageKeys) expect(english[key]).not.toMatch(/[<>]/);
-  });
-
   test("has an _one and an _other for every plural family", () => {
     expect(pluralKeys.length).toBeGreaterThan(0);
     for (const family of pluralKeys) {

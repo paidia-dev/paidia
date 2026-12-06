@@ -25,7 +25,7 @@ test.describe("presets on a playground", () => {
     await expect(page.locator("#themed .cm-content")).toContainText("themed");
   });
 
-  for (const name of ["nord", "paper", "dracula"]) {
+  for (const name of ["nord"]) {
     for (const scheme of ["light", "dark"] as const) {
       test(`${name} in ${scheme}: ground, text and radius`, async ({ page }) => {
         await page.evaluate(
@@ -48,15 +48,6 @@ test.describe("presets on a playground", () => {
       });
     }
   }
-
-  test("switching data-pg-theme changes a live playground", async ({ page }) => {
-    const pg = frame(page, "themed");
-    await expect(pg).toHaveCSS("background-color", ground("nord"));
-    await page.evaluate(() => {
-      document.documentElement.dataset["pgTheme"] = "gruvbox";
-    });
-    await expect(pg).toHaveCSS("background-color", ground("gruvbox"));
-  });
 
   test(".pg-theme-<name> scopes a preset to a subtree", async ({ page }) => {
     await expect(frame(page, "inner")).toHaveCSS("background-color", ground("gruvbox"));

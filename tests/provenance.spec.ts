@@ -32,9 +32,9 @@ const frames = (page: Page) =>
 
 for (const [mode, site] of Object.entries(SITES)) {
   test.describe(mode, () => {
-    test("a package from a directory nobody listed runs in the default frame, its grammar never fetched", async ({
-      page,
-    }) => {
+    test("a package from a directory nobody listed runs in the default frame, its grammar never fetched", {
+      tag: "@cross-browser",
+    }, async ({ page }) => {
       const grammars: string[] = [];
       page.on("request", (request) => {
         const path = new URL(request.url()).pathname;
@@ -55,9 +55,9 @@ for (const [mode, site] of Object.entries(SITES)) {
       ).toBe(0);
     });
 
-    test("a cell that builds on a foreign cell is foreign: a press admits it, in an engine of its own", async ({
-      page,
-    }) => {
+    test("a cell that builds on a foreign cell is foreign: a press admits it, in an engine of its own", {
+      tag: "@cross-browser",
+    }, async ({ page }) => {
       await page.goto(`${site}/provenance.html`);
       const link = await payload(page, 'echo "from the link"');
       await page.goto("about:blank");

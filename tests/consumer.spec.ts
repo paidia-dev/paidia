@@ -26,7 +26,9 @@ const violations = (page: import("@playwright/test").Page) => {
   return found;
 };
 
-test("a Solid island hydrates, runs, and takes its props", async ({ page }) => {
+test("a Solid island hydrates, runs, and takes its props", { tag: "@cross-browser" }, async ({
+  page,
+}) => {
   const found = violations(page);
   await page.goto(`${SITE}/`);
   const island = page.locator("astro-island").first();
@@ -52,9 +54,9 @@ const keptServerHtml = (island: import("@playwright/test").Locator) =>
     [...el.children].every((c) => (c as Element & { mark?: number }).mark === 1),
   );
 
-test("a second island, hydrated later, runs; the first keeps the server's HTML", async ({
-  page,
-}) => {
+test("a second island, hydrated later, runs; the first keeps the server's HTML", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   const found = violations(page);
   await markServerHtml(page);
   await page.goto(`${SITE}/`);
@@ -74,7 +76,9 @@ test("a second island, hydrated later, runs; the first keeps the server's HTML",
 // hydrated, `hydrate` sees `_$HY.done` and renders a later island over its
 // server HTML instead (D55). Expected to fail until the integration is fixed;
 // when it passes, drop `test.fail`.
-test("a second island, hydrated later, keeps the server's HTML", async ({ page }) => {
+test("a second island, hydrated later, keeps the server's HTML", { tag: "@cross-browser" }, async ({
+  page,
+}) => {
   test.fail();
   await markServerHtml(page);
   await page.goto(`${SITE}/`);
@@ -85,7 +89,9 @@ test("a second island, hydrated later, keeps the server's HTML", async ({ page }
   expect(await keptServerHtml(island)).toBe(true);
 });
 
-test("a Run pressed before the island hydrates is answered once it has", async ({ page }) => {
+test("a Run pressed before the island hydrates is answered once it has", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   // Hold the islands' own modules, so the reader presses the server's button.
   const html = await (await page.request.get(`${SITE}/`)).text();
   const modules = new Set(
@@ -109,9 +115,9 @@ test("a Run pressed before the island hydrates is answered once it has", async (
   await expect(island.locator(".pg-output")).toContainText('echo "island"');
 });
 
-test("a Run pressed on a later island before it hydrates is kept on the island, and answered (D61)", async ({
-  page,
-}) => {
+test("a Run pressed on a later island before it hydrates is kept on the island, and answered (D61)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   // Hold the islands' own modules; the integration's page script still loads.
   const html = await (await page.request.get(`${SITE}/`)).text();
   const held = new Set(
@@ -138,7 +144,9 @@ test("a Run pressed on a later island before it hydrates is kept on the island, 
   await expect(island).not.toHaveAttribute("data-pg-pressed");
 });
 
-test("a Markdown fence becomes a playground that runs", async ({ page }) => {
+test("a Markdown fence becomes a playground that runs", { tag: "@cross-browser" }, async ({
+  page,
+}) => {
   const found = violations(page);
   await page.goto(`${SITE}/fence/`);
   const element = page.locator("paidia-playground").first();
@@ -148,7 +156,9 @@ test("a Markdown fence becomes a playground that runs", async ({ page }) => {
   expect(found, found.join("\n")).toEqual([]);
 });
 
-test("a precompute fence shows outputs computed when the site was built", async ({ page }) => {
+test("a precompute fence shows outputs computed when the site was built", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   const found = violations(page);
   await page.goto(`${SITE}/fence/`);
   const element = page.locator("paidia-playground").nth(1);
@@ -161,7 +171,9 @@ test.describe("the Astro component", () => {
   test.describe("with scripts off", () => {
     test.use({ javaScriptEnabled: false });
 
-    test("renders the static view at build time: code and marks", async ({ page }) => {
+    test("renders the static view at build time: code and marks", {
+      tag: "@cross-browser",
+    }, async ({ page }) => {
       await page.goto(`${SITE}/component/`);
       const element = page.locator("paidia-playground");
       await expect(element).toHaveAttribute("id", "comp");
@@ -171,7 +183,7 @@ test.describe("the Astro component", () => {
     });
   });
 
-  test("the element upgrades it and runs", async ({ page }) => {
+  test("the element upgrades it and runs", { tag: "@cross-browser" }, async ({ page }) => {
     const found = violations(page);
     await page.goto(`${SITE}/component/`);
     const element = page.locator("paidia-playground");

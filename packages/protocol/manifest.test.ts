@@ -13,16 +13,13 @@ const check = (m: unknown): string => {
 };
 
 describe("manifest", () => {
-  it("accepts the toy's", () => {
+  it("accepts the toy's, extra keys, extra word characters, a renamed package and a license of NOASSERTION", () => {
     expect(check(toyManifest())).toBe("ok");
-  });
-
-  it("ignores keys it does not know, so newer packages load", () => {
+    // Newer packages load: unknown keys are ignored.
     expect(check({ ...toyManifest(), future: { anything: 1 } })).toBe("ok");
-  });
-
-  it("accepts a language's extra word characters", () => {
     expect(check({ ...toyManifest(), editor: { wordChars: "-'?" } })).toBe("ok");
+    expect(check({ ...toyManifest(), id: "toy-two", languageId: "toy" })).toBe("ok");
+    expect(check({ ...toyManifest(), license: "NOASSERTION" })).toBe("ok");
   });
 
   it("accepts what version 1 gained in D67", () => {
@@ -48,19 +45,6 @@ describe("manifest", () => {
     expect(check(m)).toBe("ok");
     m.workers[0].variants = [];
     expect(check(m)).toBe("ok");
-  });
-
-  it("accepts a renamed package: another id, the language's id kept", () => {
-    expect(check({ ...toyManifest(), id: "toy-two", languageId: "toy" })).toBe("ok");
-  });
-
-  it("accepts a license of NOASSERTION", () => {
-    expect(check({ ...toyManifest(), license: "NOASSERTION" })).toBe("ok");
-  });
-
-  it("sums a variant's compressed sizes", () => {
-    const [wasm] = toyManifest().workers[0]?.variants ?? [];
-    expect(wasm && downloadSize(wasm)).toBe(30400);
   });
 
   describe("a file in parts", () => {

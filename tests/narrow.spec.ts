@@ -34,7 +34,9 @@ const lines = (control: Locator) =>
     return tops.filter((top, i) => i === 0 || top - (tops[i - 1] as number) > 4).length;
   });
 
-test("fits a 320 px screen before and after a run, with every output open", async ({ page }) => {
+test("fits a 320 px screen before and after a run, with every output open", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   test.skip(!hasPackage("lambda-template"), NO_LAMBDA);
   await page.goto(`${FULL}/narrow.html`);
   const echo = page.locator("#echo");
@@ -76,7 +78,10 @@ test("fits a 320 px screen before and after a run, with every output open", asyn
 
 test.describe("with a coarse pointer", () => {
   test.use({ hasTouch: true });
-  test("controls are 44 px tall and code is 16 px", async ({ page, browserName }) => {
+  test("controls are 44 px tall and code is 16 px", { tag: "@cross-browser" }, async ({
+    page,
+    browserName,
+  }) => {
     test.skip(browserName === "firefox", "Playwright's Firefox does not emulate touch");
     test.skip(!hasPackage("lambda-template"), NO_LAMBDA);
     await page.goto(`${FULL}/narrow.html`);
@@ -101,7 +106,9 @@ test.describe("on a page with a reset", () => {
     test.describe(scripts ? "with scripts" : "without scripts", () => {
       test.use({ javaScriptEnabled: scripts });
 
-      test("the element's static code does not push the page sideways", async ({ page }) => {
+      test("the element's static code does not push the page sideways", {
+        tag: "@cross-browser",
+      }, async ({ page }) => {
         await page.goto(`${FULL}/reset.html`);
         const code = page.locator("paidia-playground pre.pg-static");
         if (scripts) await expect(page.locator("#echo .pg-run")).toBeVisible();
@@ -116,7 +123,9 @@ test.describe("on a page with a reset", () => {
         expect(await overflow(page)).toBe(0);
       });
 
-      test("Solid's static code does not push the page sideways", async ({ page }) => {
+      test("Solid's static code does not push the page sideways", {
+        tag: "@cross-browser",
+      }, async ({ page }) => {
         test.skip(!process.env["E2E_CONSUMER"], "no consuming site (E2E_CONSUMER)");
         await page.goto(`${SITE}/reset/`);
         if (scripts) await expect(page.locator(".pg-run")).toBeVisible();

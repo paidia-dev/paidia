@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "vitest": { "configFile": "vitest.config.ts" },
+  "mutate": ["packages/**/*.ts", "!packages/**/*.test.ts", "!packages/**/generated/**"],
+  "coverageAnalysis": "perTest",
+  "disableBail": true,
+  "ignoreStatic": true,
+  "reporters": ["clear-text", "json"],
+  "jsonReporter": { "fileName": ".cache/mutation/report.json" },
+  "tempDirName": ".cache/stryker-tmp",
+  "cleanTempDir": true,
+  "timeoutMS": 30000
+}
