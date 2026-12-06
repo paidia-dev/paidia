@@ -18,7 +18,6 @@
       "/element/snapshot-*.js",
       "/element/static.css",
       "/index.json",
-      "/packages/echo.*/echo.tmLanguage.json",
       "/packages/echo.*/manifest.json",
       "/parts-echo.html"
     ],
@@ -48,7 +47,6 @@
       "/element/static.css",
       "/index.json",
       "/packages/roles.*/manifest.json",
-      "/packages/roles.*/roles.tmLanguage.json",
       "/parts-roles.html"
     ],
     "active": [
@@ -76,7 +74,6 @@
       "/element/snapshot-*.js",
       "/element/static.css",
       "/index.json",
-      "/packages/lambda-template.*/lambda-template.tmLanguage.json",
       "/packages/lambda-template.*/manifest.json",
       "/parts-lambda-template.html"
     ],
@@ -87,7 +84,8 @@
       "/element/highlight-*.js",
       "/element/linker-*.js",
       "/element/rich-pane-*.js",
-      "/frame/wasm/*.html"
+      "/frame/wasm/*.html",
+      "/packages/lambda-template.*/lambda-template.tmLanguage.compiled.json"
     ]
   },
   "lambda-template-rust": {
@@ -109,7 +107,6 @@
       "/element/snapshot-*.js",
       "/element/static.css",
       "/index.json",
-      "/packages/lambda-template-rust.*/lambda-template.tmLanguage.json",
       "/packages/lambda-template-rust.*/manifest.json",
       "/parts-lambda-template-rust.html"
     ],
@@ -121,7 +118,8 @@
       "/element/highlight-*.js",
       "/element/linker-*.js",
       "/element/rich-pane-*.js",
-      "/frame/wasm/*.html"
+      "/frame/wasm/*.html",
+      "/packages/lambda-template-rust.*/lambda-template.tmLanguage.compiled.json"
     ]
   }
 }

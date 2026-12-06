@@ -13,36 +13,36 @@ a module only when something declares it, and only when its phase comes. Why and
 
 | Module | Holds | Declared by | Loads | Needs | Size | Reach |
 |---|---|---|---|---|---|---|
-| `define` | the four elements as shells, `configure`, the style registry | the page's script | parse | – | 8.6 kB | kernel |
+| `define` | the four elements as shells, `configure`, the style registry | the page's script | parse | – | 8.2 kB | kernel |
 | `static-sheet` | the static view: the page's `<pre>` in the code's box, the toolbar's reserved row | the page's `<link>` | parse | – | 1.5 kB | data |
-| `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 11.1 kB | page |
-| `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 10.9 kB | page |
-| `playground` | the model, the engine, frames, the catalogue, the plain-DOM view of `<paidia-playground>` (toolbar, tabs, a text and ANSI pane, the live region) | `<paidia-playground>` | near | `define`, `controls` | 54.9 kB | kernel |
+| `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 11.0 kB | page |
+| `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 10.5 kB | page |
+| `playground` | the model, the engine, frames, the catalogue, the plain-DOM view of `<paidia-playground>` (toolbar, tabs, a text and ANSI pane, the live region) | `<paidia-playground>` | near | `define`, `controls` | 53.6 kB | kernel |
 | `control` | `<paidia-control>`: one control drawn or wrapped, on `paidia/controls` | `<paidia-control>` | near | `define`, `controls`, `playground` | 1.8 kB | page |
-| `output` | `<paidia-output>`'s view | `<paidia-output>` | near | `define`, `controls` | 76.2 kB | page |
-| `rich-pane` | the Solid bridge of a playground's rich panes (an item that is not text or ANSI), until their plain views land | an item of a kind the base pane does not draw | item | `playground`, `output` | 0.4 kB | page |
-| `items` | `<paidia-items>`'s view | `<paidia-items>` | near | `define` | 77.9 kB | page |
+| `output` | `<paidia-output>`'s view | `<paidia-output>` | near | `define`, `controls` | 74.8 kB | page |
+| `rich-pane` | the Solid bridge of a playground's rich panes (an item that is not text or ANSI), until their plain views land | an item of a kind the base pane does not draw | item | `playground`, `output` | 0.5 kB | page |
+| `items` | `<paidia-items>`'s view | `<paidia-items>` | near | `define` | 76.5 kB | page |
 | `highlighter` | the highlighter (D112): Shiki's tokenizer primitives and JavaScript regex scanner, over a package's grammar, with its compiled patterns when it has them (D121) | the editor, uncoloured static code in a mounted view (`tokens()`), a code item, `paidia/highlight` | mount | `playground` | 17.6 kB | page |
-| `highlight-translate` | the translator (D121): Oniguruma patterns to JavaScript expressions, `oniguruma-to-es` | a package whose manifest lists no usable compiled grammar, `new Highlighter(grammars)` from `paidia/highlight`, given no `compiled` or `translate` | mount | `highlighter` | 18.2 kB | page |
-| `editor-basic` | CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours; read-only in place | `editor="basic"` or `"full"` (the default) on `<paidia-playground>` | edit | `playground`, `highlighter` | 103.8 kB | page |
-| `editor-lsp` | the editor as a client of the session: diagnostics, completion, hover, signature help, inlay hints, semantic tokens, keys for format and definition | `editor="full"` and a worker serving `lsp`, minus what `disable` names | active | `editor-basic`, `lsp` | 7.6 kB | page |
+| `highlight-translate` | the translator (D121): Oniguruma patterns to JavaScript expressions, `oniguruma-to-es` | a package whose manifest lists no usable compiled grammar, `new Highlighter(grammars)` from `paidia/highlight`, given no `compiled` or `translate` | mount | `highlighter` | 18.3 kB | page |
+| `editor-basic` | CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours; read-only in place | `editor="basic"` or `"full"` (the default) on `<paidia-playground>` | edit | `playground`, `highlighter` | 104.3 kB | page |
+| `editor-lsp` | the editor as a client of the session: diagnostics, completion, hover, signature help, inlay hints, semantic tokens, keys for format and definition | `editor="full"` and a worker serving `lsp`, minus what `disable` names | active | `editor-basic`, `lsp` | 7.5 kB | page |
 | `lsp` | the `lsp` feature (D117): the model's language-server session and its queries (D85) | `editor="full"` and a worker serving `lsp`, a query method (`hover`, `inlayHints`) | active | `playground` | 7.0 kB | page |
 | `marks` | the `marks` feature (D117): ranges a site marks or links, and the pointer's | `mark()` or `link()`, or the first read of what is marked, linked or hovered (an item with ranges) | active | `playground` | 0.4 kB | page |
 | `cells` | the `cells` feature (D92, D117): the cells a playground builds on | a playground with a `depends-on` (one with only an `id` is found without it) | near | `playground` | 0.8 kB | page |
 | `remote` | the `remote` feature (D93, D117): the reader's agreement to send code to the site's remote | a playground that names a remote, or whose package has a worker on one | near | `playground` | 0.9 kB | page |
-| `examples` | the `examples` feature (D117): the package's example programs | the examples menu, `examples()` | active | `playground` | 0.3 kB | page |
+| `examples` | the `examples` feature (D117): the package's example programs | the examples menu, `examples()` | active | `playground` | 0.4 kB | page |
 | `storage-codec` | the stored program's format, the storage adapters and the share link's codec (D105) | the `storage` or `share` feature | active | `playground` | 1.6 kB | page |
 | `stored` | the `storage` feature (D117): the reader's edits kept in the page's storage | a playground that names a `storage` and a `storageKey` | active | `playground`, `storage-codec` | 0.9 kB | page |
 | `share` | the `share` feature (D117): a program in the page's URL | a playground with `share` | active | `playground`, `storage-codec` | 0.5 kB | page |
 | `markdown` | `marked`: a server's Markdown as HTML | a Markdown answer to a hover, completion or `inspect` | use | – | 10.8 kB | page |
 | `editor-vim` | Vim's key bindings | `keymap="vim"`, the keymap control | use | `editor-basic` | 36.7 kB | page |
 | `launch-remote` | the launcher of a worker on the site's remote (D93) | `configure({ remotes })` and a worker with `remote` | active | `playground` | 2.4 kB | kernel |
-| `sandbox-network` | the `network` switch's page side (D119): the frame documents made for the site's list, and the policy each must report | `configure({ sandbox: { network } })`, built by `paidia site --network` | active | `playground` | 0.8 kB | kernel |
+| `sandbox-network` | the `network` switch's page side (D119): the frame documents made for the site's list, and the policy each must report | `configure({ sandbox: { network } })`, built by `paidia site --network` | active | `playground` | 0.5 kB | kernel |
 | `sandbox-renderers` | the `renderers` switch's page side (D119): which site packages' own renderers the catalogue hands out | `configure({ sandbox: { renderers } })`, built by `paidia site --renderers` | active | `playground` | 0.1 kB | kernel |
 | `dagre` | dagre: the layout of a graph item | a graph item without positions | item | – | 14.6 kB | page |
-| `index` | `paidia/element`: the classes without defining them, `configure`, `upgrade()` | a bundler's `import` of `paidia/element` | parse | – | 9.1 kB | kernel |
-| `highlight` | `highlight()` and `highlightRanges()` for a page (`highlight.js`): no engine, no translator | a page's import of the element's `highlight.js` | parse | – | 32.2 kB | page |
-| `highlight-build` | `paidia/highlight`, for a build or a bundler: the same, and the `Highlighter` that colours code at build time, translating a grammar's patterns itself (D121) | a bundler's `import` of `paidia/highlight` | parse | – | 50.6 kB | page |
+| `index` | `paidia/element`: the classes without defining them, `configure`, `upgrade()` | a bundler's `import` of `paidia/element` | parse | – | 8.7 kB | kernel |
+| `highlight` | `highlight()` and `highlightRanges()` for a page (`highlight.js`): no engine, no translator | a page's import of the element's `highlight.js` | parse | – | 31.9 kB | page |
+| `highlight-build` | `paidia/highlight`, for a build or a bundler: the same, and the `Highlighter` that colours code at build time, translating a grammar's patterns itself (D121) | a bundler's `import` of `paidia/highlight` | parse | – | 50.3 kB | page |
 | `items-api` | `paidia/items`: items checked and printed, no DOM | a bundler's `import` of `paidia/items` | parse | – | 7.7 kB | page |
 | `highlight-sheet` | the colours of `highlight()`'s HTML | the page's `<link>` | parse | – | 5.7 kB | data |
 | `loader` | `defineFrom()`: the elements from a CDN, every file checked by hash (D88) | the page's script | parse | – | 1.5 kB | kernel |
@@ -66,13 +66,13 @@ script is within the ceiling below (brotli, every phase).
 | Configuration | Page | Script | Also asserts |
 |---|---|---|---|
 | `static` | a playground's `<pre>` and `static.css`, no script | 0.0 kB | no script is requested |
-| `below-fold` | two playgrounds three viewports below the top | 219.7 kB | nothing but `define` is fetched until a playground comes near (D110) |
-| `upgrade` | one script with `data-upgrade`, blocks three viewports below the top | 220.9 kB, 19.4 kB before a playground is near | nothing but `define` and `upgrade` is fetched until a block comes near (D110) |
-| `run` | `editor="none"`, code coloured by the build | 69.4 kB | no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no Solid or rich-pane chunk (D118); a package with a worker per role fetches only the `outputs` worker's files (D113) |
-| `parts` | `run` and a `<paidia-control name="run">` beside the playground | 71.2 kB | the control's chunk is the one file more than `run` fetches (D118) |
-| `readonly-none` | `editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung | 252.1 kB | no editor chunk before Edit; Edit loads it once; the code's box does not move (D106) |
-| `basic` | `editor="basic"`, a language with a server | 238.2 kB | no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114) |
-| `full` | the default, a language with a server | 250.4 kB | – |
-| `headless` | `createModel` and one run, bundled by Vite, in a page | 38.3 kB | – |
-| `embed` | `editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers | 213.3 kB | – |
-| `wrappers` | React, Preact, Vue, Svelte and Angular, rendered on a server and hydrated, on `full` | 337.8 kB | – |
+| `below-fold` | two playgrounds three viewports below the top | 204.0 kB | nothing but `define` is fetched until a playground comes near (D110) |
+| `upgrade` | one script with `data-upgrade`, blocks three viewports below the top | 205.2 kB, 19.2 kB before a playground is near | nothing but `define` and `upgrade` is fetched until a block comes near (D110) |
+| `run` | `editor="none"`, code coloured by the build | 67.8 kB | no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no Solid or rich-pane chunk (D118); a package with a worker per role fetches only the `outputs` worker's files (D113) |
+| `parts` | `run` and a `<paidia-control name="run">` beside the playground | 69.5 kB | the control's chunk is the one file more than `run` fetches (D118) |
+| `readonly-none` | `editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung | 236.4 kB | no editor chunk before Edit; Edit loads it once; the code's box does not move (D106) |
+| `basic` | `editor="basic"`, a language with a server | 220.3 kB | no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114) |
+| `full` | the default, a language with a server | 234.7 kB | – |
+| `headless` | `createModel` and one run, bundled by Vite, in a page | 39.2 kB | – |
+| `embed` | `editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers | 196.1 kB | – |
+| `wrappers` | React, Preact, Vue, Svelte and Angular, rendered on a server and hydrated, on `full` | 321.4 kB | – |

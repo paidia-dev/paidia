@@ -2,7 +2,6 @@
   "echo": {
     "parse": [
       "/configurations.css",
-      "/element/PlaygroundOutput-*.js",
       "/element/catalog-*.js",
       "/element/common-*.js",
       "/element/config-*.js",
@@ -10,13 +9,14 @@
       "/element/define.js",
       "/element/diagnose-*.js",
       "/element/editor-*.js",
-      "/element/graph-*.js",
       "/element/highlight-*.js",
       "/element/i18n-*.js",
+      "/element/linker-*.js",
       "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
       "/element/shells-*.js",
+      "/element/snapshot-*.js",
       "/element/static.css",
       "/full-echo.html",
       "/index.json",
@@ -34,7 +34,6 @@
   "roles": {
     "parse": [
       "/configurations.css",
-      "/element/PlaygroundOutput-*.js",
       "/element/catalog-*.js",
       "/element/common-*.js",
       "/element/config-*.js",
@@ -42,13 +41,14 @@
       "/element/define.js",
       "/element/diagnose-*.js",
       "/element/editor-*.js",
-      "/element/graph-*.js",
       "/element/highlight-*.js",
       "/element/i18n-*.js",
+      "/element/linker-*.js",
       "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
       "/element/shells-*.js",
+      "/element/snapshot-*.js",
       "/element/static.css",
       "/full-roles.html",
       "/index.json",
@@ -66,7 +66,6 @@
   "lambda-template": {
     "parse": [
       "/configurations.css",
-      "/element/PlaygroundOutput-*.js",
       "/element/catalog-*.js",
       "/element/common-*.js",
       "/element/config-*.js",
@@ -74,13 +73,14 @@
       "/element/define.js",
       "/element/diagnose-*.js",
       "/element/editor-*.js",
-      "/element/graph-*.js",
       "/element/highlight-*.js",
       "/element/i18n-*.js",
+      "/element/linker-*.js",
       "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
       "/element/shells-*.js",
+      "/element/snapshot-*.js",
       "/element/static.css",
       "/full-lambda-template.html",
       "/index.json",
@@ -89,15 +89,18 @@
     ],
     "active": [
       "/blobs/*.js",
+      "/element/PlaygroundOutput-*.js",
       "/element/editor-lsp-*.js",
+      "/element/graph-*.js",
+      "/element/linker-*.js",
       "/element/lsp-*.js",
+      "/element/rich-pane-*.js",
       "/frame/wasm/*.html"
     ]
   },
   "lambda-template-rust": {
     "parse": [
       "/configurations.css",
-      "/element/PlaygroundOutput-*.js",
       "/element/catalog-*.js",
       "/element/common-*.js",
       "/element/config-*.js",
@@ -105,13 +108,14 @@
       "/element/define.js",
       "/element/diagnose-*.js",
       "/element/editor-*.js",
-      "/element/graph-*.js",
       "/element/highlight-*.js",
       "/element/i18n-*.js",
+      "/element/linker-*.js",
       "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
       "/element/shells-*.js",
+      "/element/snapshot-*.js",
       "/element/static.css",
       "/full-lambda-template-rust.html",
       "/index.json",
@@ -121,8 +125,12 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.wasm",
+      "/element/PlaygroundOutput-*.js",
       "/element/editor-lsp-*.js",
+      "/element/graph-*.js",
+      "/element/linker-*.js",
       "/element/lsp-*.js",
+      "/element/rich-pane-*.js",
       "/frame/wasm/*.html"
     ]
   }

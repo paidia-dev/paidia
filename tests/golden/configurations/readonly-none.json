@@ -18,7 +18,6 @@
       "/element/snapshot-*.js",
       "/element/static.css",
       "/index.json",
-      "/packages/echo.*/echo.tmLanguage.json",
       "/packages/echo.*/manifest.json",
       "/readonly-none-echo.html"
     ],
@@ -31,7 +30,8 @@
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
       "/element/highlight-*.js",
-      "/element/lsp-*.js"
+      "/element/lsp-*.js",
+      "/packages/echo.*/echo.tmLanguage.compiled.json"
     ]
   },
   "roles": {
@@ -54,7 +54,6 @@
       "/element/static.css",
       "/index.json",
       "/packages/roles.*/manifest.json",
-      "/packages/roles.*/roles.tmLanguage.json",
       "/readonly-none-roles.html"
     ],
     "active": [
@@ -67,7 +66,8 @@
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
       "/element/highlight-*.js",
-      "/element/lsp-*.js"
+      "/element/lsp-*.js",
+      "/packages/roles.*/roles.tmLanguage.compiled.json"
     ]
   },
   "lambda-template": {
@@ -89,7 +89,6 @@
       "/element/snapshot-*.js",
       "/element/static.css",
       "/index.json",
-      "/packages/lambda-template.*/lambda-template.tmLanguage.json",
       "/packages/lambda-template.*/manifest.json",
       "/readonly-none-lambda-template.html"
     ],
@@ -100,7 +99,8 @@
       "/element/highlight-*.js",
       "/element/linker-*.js",
       "/element/rich-pane-*.js",
-      "/frame/wasm/*.html"
+      "/frame/wasm/*.html",
+      "/packages/lambda-template.*/lambda-template.tmLanguage.compiled.json"
     ],
     "edit": [
       "/element/editor-*.js",
@@ -127,7 +127,6 @@
       "/element/snapshot-*.js",
       "/element/static.css",
       "/index.json",
-      "/packages/lambda-template-rust.*/lambda-template.tmLanguage.json",
       "/packages/lambda-template-rust.*/manifest.json",
       "/readonly-none-lambda-template-rust.html"
     ],
@@ -139,7 +138,8 @@
       "/element/highlight-*.js",
       "/element/linker-*.js",
       "/element/rich-pane-*.js",
-      "/frame/wasm/*.html"
+      "/frame/wasm/*.html",
+      "/packages/lambda-template-rust.*/lambda-template.tmLanguage.compiled.json"
     ],
     "edit": [
       "/element/editor-*.js",

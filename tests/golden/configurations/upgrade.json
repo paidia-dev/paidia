@@ -14,15 +14,16 @@
       "/upgrade.html"
     ],
     "near": [
-      "/element/PlaygroundOutput-*.js",
       "/element/common-*.js",
       "/element/controls-*.js",
       "/element/diagnose-*.js",
       "/element/editor-*.js",
-      "/element/graph-*.js",
       "/element/highlight-*.js",
       "/element/i18n-*.js",
+      "/element/linker-*.js",
+      "/element/messages-*.js",
       "/element/playground-*.js",
+      "/element/snapshot-*.js",
       "/packages/echo.*/echo.tmLanguage.compiled.json",
       "/packages/echo.*/manifest.json"
     ],
