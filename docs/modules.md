@@ -18,7 +18,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 11.2 kB | page |
 | `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 10.8 kB | page |
 | `pane` | the pane's base: text and ANSI items, the item frame and its links, the status indicator; what `<paidia-output>` and `<paidia-items>` draw with and `playground` shares, so neither carries the kernel (D126) | `<paidia-playground>`, `<paidia-output>`, `<paidia-items>` | near | `define`, `controls` | 15.8 kB | page |
-| `playground` | the model, the engine, frames, the catalogue, the plain-DOM view of `<paidia-playground>` (toolbar, tabs, a pane with its text and ANSI items and its item frames, the live region) | `<paidia-playground>` | near | `define`, `controls`, `pane` | 39.0 kB | kernel |
+| `playground` | the model, the engine, frames, the catalogue, the plain-DOM view of `<paidia-playground>` (toolbar, tabs, a pane with its text and ANSI items and its item frames, the live region) | `<paidia-playground>` | near | `define`, `controls`, `pane` | 38.8 kB | kernel |
 | `control` | `<paidia-control>`: one control drawn or wrapped, on `paidia/controls` | `<paidia-control>` | near | `define`, `controls`, `playground` | 1.8 kB | page |
 | `output` | `<paidia-output>`'s view: the pane on its own, its toolbar with `controls` | `<paidia-output>` | near | `define`, `controls`, `pane` | 1.4 kB | page |
 | `item-host` | what an item view is given (its catalogue, language, translator, linker, actions) and the loader of its chunk | an item of a kind the base pane does not draw | item | `playground` | 0.6 kB | page |
@@ -40,8 +40,8 @@ a module only when something declares it, and only when its phase comes. Why and
 | `editor-lsp` | the editor as a client of the session: diagnostics, completion, hover, signature help, inlay hints, semantic tokens, keys for format and definition | `editor="full"` and a worker serving `lsp`, minus what `disable` names | active | `editor-basic`, `lsp` | 7.5 kB | page |
 | `lsp` | the `lsp` feature (D117): the model's language-server session and its queries (D85) | `editor="full"` and a worker serving `lsp`, a query method (`hover`, `inlayHints`) | active | `playground` | 7.0 kB | page |
 | `marks` | the `marks` feature (D117): ranges a site marks or links, and the pointer's | `mark()` or `link()`, or the first read of what is marked, linked or hovered (an item with ranges), a playground with `markers` or `bands` (D90) | active | `playground` | 2.7 kB | page |
-| `bands` | the bands on the parts of an output (D90): which band a part maps to | `bands` on `<paidia-playground>`, with an output part that maps to a source range | use | `playground` | 1.5 kB | page |
-| `marks-sheet` | the look of bands and of the compare pane (D90): `marks.css` | the first band drawn on an output part, `<paidia-output compare>` | use | `playground` | 1.2 kB | page |
+| `bands` | the bands on the parts of an output (D90): which band a part maps to | `bands` on `<paidia-playground>`, with an output part that maps to a source range | use | `playground` | 1.6 kB | page |
+| `marks-sheet` | the look of bands and of the compare pane (D90): `marks.css` | the first band drawn on an output part, `<paidia-output compare>` | use | `playground` | 1.3 kB | page |
 | `diff-host` | the `diff` attribute (D90): the after text and the marks that come from the signs | `diff` on `<paidia-playground>` | near | `playground` | 0.4 kB | page |
 | `editor-markers` | the editor's marks (D90): line and word marks, labels, deleted lines, band colours and the gutter column, mapped through edits | a playground with `markers`, `bands` or a `diff` fence, in an editor above `plain` | edit | `editor-basic`, `marks` | 2.9 kB | page |
 | `diff` | the `diff` feature (D90): the line diff of two outputs and the pinned result a compare reads | `diff()` or `pin()`, a `<paidia-output compare>`, the Pin control | use | `playground` | 1.0 kB | page |
@@ -86,14 +86,14 @@ script is within the ceiling below (brotli, every phase).
 | Configuration | Page | Script | Also asserts |
 |---|---|---|---|
 | `static` | a playground's `<pre>` and `static.css`, no script | 0.0 kB | no script is requested |
-| `below-fold` | two playgrounds three viewports below the top | 204.7 kB | nothing but `define` is fetched until a playground comes near (D110) |
-| `upgrade` | one script with `data-upgrade`, blocks three viewports below the top | 205.9 kB, 19.4 kB before a playground is near | nothing but `define` and `upgrade` is fetched until a block comes near (D110) |
-| `run` | `editor="none"`, code coloured by the build | 87.8 kB | no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no item view, notice or toolbar chunk (D118, D126); a package with a worker per role fetches only the `outputs` worker's files (D113) |
-| `parts` | `run` and a `<paidia-control name="run">` beside the playground | 89.5 kB | the control's chunk is the one file more than `run` fetches (D118) |
-| `readonly-none` | `editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung | 208.1 kB | no editor chunk before Edit; Edit loads it once; the code's box does not move (D106) |
-| `plain` | `editor="plain"`, code coloured by the build | 89.9 kB | the field's chunk, no CodeMirror chunk and no highlighter chunk; the code's box does not move (D120) |
-| `basic` | `editor="basic"`, a language with a server | 192.0 kB | no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114) |
-| `full` | the default, a language with a server | 206.4 kB | – |
-| `headless` | `createModel` and one run, bundled by Vite, in a page | 39.6 kB | – |
-| `embed` | `editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers | 197.6 kB | – |
-| `wrappers` | React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full`; the budget is paidia's bytes (the element's files and the wrapper's module), not the framework's or the page's | 212.5 kB | – |
+| `below-fold` | two playgrounds three viewports below the top | 205.7 kB | nothing but `define` is fetched until a playground comes near (D110) |
+| `upgrade` | one script with `data-upgrade`, blocks three viewports below the top | 207.0 kB, 19.7 kB before a playground is near | nothing but `define` and `upgrade` is fetched until a block comes near (D110) |
+| `run` | `editor="none"`, code coloured by the build | 88.6 kB | no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no item view, notice or toolbar chunk (D118, D126); a package with a worker per role fetches only the `outputs` worker's files (D113) |
+| `parts` | `run` and a `<paidia-control name="run">` beside the playground | 90.3 kB | the control's chunk is the one file more than `run` fetches (D118) |
+| `readonly-none` | `editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung | 209.2 kB | no editor chunk before Edit; Edit loads it once; the code's box does not move (D106) |
+| `plain` | `editor="plain"`, code coloured by the build | 90.8 kB | the field's chunk, no CodeMirror chunk and no highlighter chunk; the code's box does not move (D120) |
+| `basic` | `editor="basic"`, a language with a server | 193.1 kB | no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114) |
+| `full` | the default, a language with a server | 207.4 kB | – |
+| `headless` | `createModel` and one run, bundled by Vite, in a page | 39.7 kB | – |
+| `embed` | `editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers | 199.1 kB | – |
+| `wrappers` | React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full`; the budget is paidia's bytes (the element's files and the wrapper's module), not the framework's or the page's | 214.2 kB | – |

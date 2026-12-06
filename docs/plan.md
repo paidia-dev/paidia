@@ -7977,6 +7977,6 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   eager is the attribute and property names with their checks, the model's and facade's
   marks/pin/diff API (loaders, empty snapshot keys), the Pin control's definition, the pane's
   calls that paint a band, the static sheet's word rules (they must precede the scripts), and the
-  catalogue's seven texts: about 0.9 to 1.1 kB brotli per configuration, 75 B on the headless one.
+  catalogue's seven texts: about 0.8 to 1.0 kB brotli per configuration, 1.4 kB with the embed and 1.7 kB with the wrappers (their extra shells), 75 B on the headless one.
 - **Deviations from the brief**: regex markers are refused in Markdown and `upgrade()` as before;
   they pass only through the attribute. The removed lines have no syntax colour.

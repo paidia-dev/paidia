@@ -106,7 +106,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls", "pane"],
     files: ["playground"],
-    budget: 39000,
+    budget: 38800,
     reach: "kernel",
   },
   control: {
@@ -321,7 +321,7 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["bands"],
-    budget: 1500,
+    budget: 1600,
     reach: "page",
   },
   "marks-sheet": {
@@ -330,7 +330,7 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["marks-sheet"],
-    budget: 1200,
+    budget: 1300,
     reach: "page",
   },
   "diff-host": {
@@ -604,61 +604,61 @@ export const CONFIGURATIONS = {
   },
   "below-fold": {
     page: "two playgrounds three viewports below the top",
-    budget: 204700,
+    budget: 205700,
     asserts: "nothing but `define` is fetched until a playground comes near (D110)",
   },
   upgrade: {
     page: "one script with `data-upgrade`, blocks three viewports below the top",
-    budget: 205900,
-    parse: 19400,
+    budget: 207000,
+    parse: 19700,
     asserts: "nothing but `define` and `upgrade` is fetched until a block comes near (D110)",
   },
   run: {
     page: '`editor="none"`, code coloured by the build',
-    budget: 87800,
+    budget: 88600,
     asserts:
       "no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no item view, notice or toolbar chunk (D118, D126); a package with a worker per role fetches only the `outputs` worker's files (D113)",
   },
   parts: {
     page: '`run` and a `<paidia-control name="run">` beside the playground',
-    budget: 89500,
+    budget: 90300,
     asserts: "the control's chunk is the one file more than `run` fetches (D118)",
   },
   "readonly-none": {
     page: '`editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung',
-    budget: 208100,
+    budget: 209200,
     asserts: "no editor chunk before Edit; Edit loads it once; the code's box does not move (D106)",
   },
   plain: {
     page: '`editor="plain"`, code coloured by the build',
-    budget: 89900,
+    budget: 90800,
     asserts:
       "the field's chunk, no CodeMirror chunk and no highlighter chunk; the code's box does not move (D120)",
   },
   basic: {
     page: '`editor="basic"`, a language with a server',
-    budget: 192000,
+    budget: 193100,
     asserts:
       "no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114)",
   },
   full: {
     page: "the default, a language with a server",
-    budget: 206400,
+    budget: 207400,
     asserts: "",
   },
   headless: {
     page: "`createModel` and one run, bundled by Vite, in a page",
-    budget: 39600,
+    budget: 39700,
     asserts: "",
   },
   embed: {
     page: '`editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers',
-    budget: 197600,
+    budget: 199100,
     asserts: "",
   },
   wrappers: {
     page: "React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full`; the budget is paidia's bytes (the element's files and the wrapper's module), not the framework's or the page's",
-    budget: 212500,
+    budget: 214200,
     asserts: "",
   },
 } as const satisfies Record<string, Configuration>;
