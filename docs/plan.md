@@ -6547,8 +6547,9 @@ goldens and escape tables are unchanged.
   `registry`, `catalog` (the index, manifests, a package's provenance), `grammar` (a grammar
   fetched, checked against the manifest's `sha256`, parsed), `render-host`, `rpc`, `router`,
   `channel`, `hash`, `launch-remote`, `negotiation`, `probes`, `html`, `admit`, `connection`.
-  The catalogue makes no highlighter: an entry carries its grammar as data (`grammarData`) and
-  `highlighterOf(entry)` (D112: `paidia/highlight`) builds one, so `upgrade()` resolving names loads none.
+  The catalogue makes no highlighter: an entry carries a call that fetches its grammar as data
+  (`grammarSource()`, D121) and `highlighterOf(entry)` (D112: `paidia/highlight`) builds one, so
+  `upgrade()` resolving names loads none.
 - **The wall.** Only `kernel/index.ts` is importable from outside the package (Biome
   `noRestrictedImports`, an error). Biome replaces a rule's options when a later override
   matches the same file, so each area's override repeats the wall's paths after a general one.
@@ -7007,15 +7008,18 @@ fetches. The protocol gains one optional manifest field; the manifest stays `1`.
   flags)`. A template whose translation does not keep each reference once, in order, is not
   compiled. Lua, OCaml and OxCaml (`\]\1\]`, `(\|)(\2)(})`) use it.
 - **The manifest** gains `grammar.compiled?: { path, hash? }`. `assemble` writes the file beside
-  the grammar (`<name>.compiled.json`) and its hash. The catalogue fetches the compiled file
-  instead of the grammar file, and only on a failure of it the grammar file: the host checks the
+  the grammar (`<name>.compiled.json`) and its hash. **A grammar is fetched when something first
+  highlights** (the editor, a code item, `tokens()`, `highlight()`), not when the catalogue makes
+  the entry: the entry carries `grammarSource()`, one memoized promise (`kernel/grammar.ts`), so
+  a page with `editor="none"` and build-coloured code fetches none. That call fetches the compiled
+  file instead of the grammar file, and only on a failure of it the grammar file: the host checks the
   file's hash as it checks the grammar's, and the form's `grammar` against `grammar.hash`, so a
   form can never describe another grammar. A form that is missing, fails a check, or lacks its
   grammar is dropped with one console note (`paidia: <id>: the compiled grammar is not used…`),
   the grammar file is fetched and its patterns are translated as before; a form with a pattern
   that does not build leaves the form's own grammar (equal to the file's: the build checks it) to
   the translator, with one note, and no second fetch. A foreign package has no grammar at the
-  default (D115): unchanged. Build-time highlighting (`paidia/highlight`) reads the grammar file.
+  default (D115): `grammarSource()` gives an empty grammar and fetches nothing. Build-time highlighting (`paidia/highlight`) reads the grammar file.
 - **When it compiles** (`build/grammar-compile.ts`). Each pattern of the grammar translates with
   the engine's own options at target `ES2024` (flag `v`: Chrome 112, Firefox 116, Safari 17), and
   the grammar compiles only if the form's grammar equals the file, the tokens of the package's
@@ -7047,33 +7051,35 @@ fetches. The protocol gains one optional manifest field; the manifest stays `1`.
   in the compiled form and calls the translator only for one it lacks, so the compiled path holds
   no `oniguruma-to-es`. The translator is `core/highlight-translate.ts`, the chunk
   `highlight-translate` (in the loader's chunk table like every chunk). The kernel may not import
-  it (D111: no highlighter in the kernel), so the highlighter's module registers a resolver with
-  the catalogue when it loads (`useResolver`, `kernel/grammar.ts`; settable once, a second call
-  throws); the catalogue hands it every entry made before and after, and the resolver reads the
-  form the catalogue fetched (or loads the translator) and files the result under the grammar's
-  data, which every view of the entry shares. The module exports `patternsReady`, which resolves
-  when the entries waiting for it are done; a caller that loads the module awaits it before
-  `highlighterOf` (the model, `highlight()` and `highlightRanges()`, the code item), so
-  `highlighterOf` stays synchronous. A top-level await in the module was tried and removed: it
-  split the chunks of every importer, grew several rows, and duplicated `PlaygroundError`
-  across chunks, so the remote's refusal no longer matched `instanceof` and the browser fallback
-  failed.
+  it (D111: no highlighter in the kernel), so `highlighterOf(entry)` (`core/highlight.ts`, also
+  `paidia/highlight`) is asynchronous: it calls `entry.grammarSource()` and makes the highlighter
+  from the grammar and its compiled form, or loads the translator, and keeps the promise with the
+  entry (a grammar with no rules, a foreign package's, needs neither). The model starts it with
+  the editor's chunk (`#loadHighlight`) and `tokens()` is empty until it is there, as before. The
+  entry's `grammar` is the scope name, which the highlighter maps to the grammar's name. The
+  resolver the first version registered with the catalogue (`useResolver`) and the top-level await
+  it needed are gone: a top-level await split the chunks of every importer, grew several rows, and
+  duplicated `PlaygroundError` across chunks, so the remote's refusal no longer matched
+  `instanceof` and the browser fallback failed.
 - **`Highlighter`'s constructor** takes `{ compiled?, translate? }` and refuses a grammar with
-  rules when it has neither. `highlighterOf(entry)` is unchanged. Build-time code that makes one
+  rules when it has neither. Build-time code that makes one
   (`markdown/fences.ts`) passes the translator.
 - **Measured** (brotli, 2026-12-06). Highlighter chunk 33.6 kB before; now 17.3 kB on the compiled
   path and `highlight-translate` 17.8 kB (the whole of `oniguruma-to-es` and its two helpers),
-  35.1 kB together. Rows against main, same tool: `upgrade` 10.6 to 10.8 kB, `playground` 78.4 to
-  78.6, `output` 72.7 to 73.0, `items` 74.4 to 74.7: the kernel's catalogue chunk grew 0.25 kB
-  (reading the compiled file, the resolver hook), the one growth outside the highlighter;
+  35.1 kB together. Rows against main, same tool: `upgrade` 10.6 to 10.7 kB, `playground` 78.4 to
+  78.5, `output` 72.7 to 72.8, `items` 74.4 to 74.5: the kernel's catalogue chunk grew 0.15 kB
+  (4402 to 4551 B: the lazily called `grammarSource` and its reading of the compiled file), the
+  one growth outside the highlighter;
   `define`, `controls`, `lsp-session`, `launch-remote` and `index` are unchanged and `editor-basic`
   is 0.2 kB smaller. A page that highlights fetches the compiled file in place of the grammar
   file: of the 13 grammars below it is 1.2 to 1.3 times the source's brotli size, 0.1 to 1.6 kB
   more, against the translator's 17.8 kB once per page. Configurations (echo fixture and test
-  packages): `basic` 211.2 kB (ceiling 222.7; 232.1 before), `full`, `below-fold` and
-  `readonly-none` 223.1 (235.2; 244.3), `run` 109.6 (116.1; 128.3), `embed` 216.5 (228.8; 237.4),
-  `wrappers` 305.5 (324.1; 329.3), `headless` 43.5 (43.9) unchanged. `upgrade` 224.3 (236.4;
-  245.5); its script before any block is near 18.8 kB (20.7; 19.0 before). The target of D108
+  packages): `basic` 211.1 kB (ceiling 222.7; 232.1 before), `full`, `below-fold` and
+  `readonly-none` 223.1 (235.2; 244.3), `run` 109.4 (116.1; 128.3), `embed` 216.4 (228.8; 237.4),
+  `wrappers` 305.6 (324.1; 329.3), `headless` 43.3 (43.9). `upgrade` 224.2 (236.4;
+  245.5); its script before any block is near 18.7 kB (20.7; 19.0 before). A page with
+  `editor="none"` fetches no grammar until a code item or `tokens()` needs one (`run`,
+  `readonly-none`, `headless`); `basic` and `full` fetch it when the editor loads. The target of D108
   (`basic` at 157 kB) is for the whole programme.
 - **Facts relied on** (2026-12-06). Shiki 4.6.0: `@shikijs/engine-javascript` exports
   `createJavaScriptRawEngine` (`/raw`, for precompiled grammars: its constructor throws for a
@@ -7118,6 +7124,8 @@ fetches. The protocol gains one optional manifest field; the manifest stays `1`.
   against the full highlighter and the compiled form against the translated grammar;
   `grammar-compile.test.ts` holds that end patterns with references compile as templates, give
   the translated grammar's tokens and that a form for another grammar file is refused;
+  `registry.test.ts` holds that the catalogue fetches no grammar until `grammarSource()` is
+  called, and refuses one whose hash differs then;
   `kernel/grammar.test.ts` holds that a package with a form is read from the form alone and that
   a form with another grammar's hash, no grammar, another shape or bytes the manifest does not
   list gives one note and the grammar file; `highlight-resolver.test.ts` holds that a form with a

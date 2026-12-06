@@ -73,7 +73,7 @@ export const MODULES = {
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 11100,
+    budget: 11000,
     reach: "page",
   },
   controls: {
@@ -95,7 +95,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["playground"],
-    budget: 80200,
+    budget: 80100,
     reach: "kernel",
   },
   output: {
@@ -104,7 +104,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["output"],
-    budget: 74500,
+    budget: 74300,
     reach: "page",
   },
   items: {
@@ -113,7 +113,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define"],
     files: ["items"],
-    budget: 76200,
+    budget: 76100,
     reach: "page",
   },
   highlighter: {
@@ -128,7 +128,7 @@ export const MODULES = {
     loads: "mount",
     needs: ["playground"],
     files: ["highlight"],
-    budget: 17700,
+    budget: 17600,
     reach: "page",
   },
   "highlight-translate": {
@@ -147,7 +147,7 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground", "highlighter"],
     files: ["editor"],
-    budget: 103700,
+    budget: 103800,
     reach: "page",
   },
   "editor-lsp": {
@@ -220,7 +220,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 32300,
+    budget: 32200,
     reach: "page",
   },
   "items-api": {

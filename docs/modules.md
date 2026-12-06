@@ -15,14 +15,14 @@ a module only when something declares it, and only when its phase comes. Why and
 |---|---|---|---|---|---|---|
 | `define` | the three elements as shells, `configure`, the style registry | the page's script | parse | – | 8.2 kB | kernel |
 | `static-sheet` | the static view: the page's `<pre>` in the code's box, the toolbar's reserved row | the page's `<link>` | parse | – | 1.5 kB | data |
-| `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 11.1 kB | page |
+| `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 11.0 kB | page |
 | `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 10.6 kB | page |
-| `playground` | the model, the engine, frames, the catalogue, the Solid view of `<paidia-playground>` | `<paidia-playground>` | near | `define`, `controls` | 80.2 kB | kernel |
-| `output` | `<paidia-output>`'s view | `<paidia-output>` | near | `define`, `controls` | 74.5 kB | page |
-| `items` | `<paidia-items>`'s view | `<paidia-items>` | near | `define` | 76.2 kB | page |
-| `highlighter` | the highlighter (D112): Shiki's tokenizer primitives and JavaScript regex scanner, over a package's grammar, with its compiled patterns when it has them (D121) | the editor, uncoloured static code in a mounted view (`tokens()`), a code item, `paidia/highlight` | mount | `playground` | 17.7 kB | page |
+| `playground` | the model, the engine, frames, the catalogue, the Solid view of `<paidia-playground>` | `<paidia-playground>` | near | `define`, `controls` | 80.1 kB | kernel |
+| `output` | `<paidia-output>`'s view | `<paidia-output>` | near | `define`, `controls` | 74.3 kB | page |
+| `items` | `<paidia-items>`'s view | `<paidia-items>` | near | `define` | 76.1 kB | page |
+| `highlighter` | the highlighter (D112): Shiki's tokenizer primitives and JavaScript regex scanner, over a package's grammar, with its compiled patterns when it has them (D121) | the editor, uncoloured static code in a mounted view (`tokens()`), a code item, `paidia/highlight` | mount | `playground` | 17.6 kB | page |
 | `highlight-translate` | the translator (D121): Oniguruma patterns to JavaScript expressions, `oniguruma-to-es` | a package whose manifest lists no usable compiled grammar | mount | `highlighter` | 18.2 kB | page |
-| `editor-basic` | CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours; read-only in place | `editor="basic"` or `"full"` (the default) on `<paidia-playground>` | edit | `playground`, `highlighter` | 103.7 kB | page |
+| `editor-basic` | CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours; read-only in place | `editor="basic"` or `"full"` (the default) on `<paidia-playground>` | edit | `playground`, `highlighter` | 103.8 kB | page |
 | `editor-lsp` | the editor as a client of the session: diagnostics, completion, hover, signature help, inlay hints, semantic tokens, keys for format and definition | `editor="full"` and a worker serving `lsp`, minus what `disable` names | active | `editor-basic` | 7.6 kB | page |
 | `lsp-session` | the model's language-server session and its queries (D85) | `editor="full"` and a worker serving `lsp`, a query method (`hover`, `inlayHints`) | active | `playground` | 4.7 kB | page |
 | `markdown` | `marked`: a server's Markdown as HTML | a Markdown answer to a hover, completion or `inspect` | use | – | 10.8 kB | page |
@@ -30,7 +30,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `launch-remote` | the launcher of a worker on the site's remote (D93) | `configure({ remotes })` and a worker with `remote` | active | `playground` | 2.4 kB | kernel |
 | `dagre` | dagre: the layout of a graph item | a graph item without positions | item | – | 14.6 kB | page |
 | `index` | `paidia/element`: the classes without defining them, `configure`, `upgrade()` | a bundler's `import` of `paidia/element` | parse | – | 8.7 kB | kernel |
-| `highlight` | `paidia/highlight`: `highlight()` and the highlighter, no engine | a bundler's `import` of `paidia/highlight` | parse | – | 32.3 kB | page |
+| `highlight` | `paidia/highlight`: `highlight()` and the highlighter, no engine | a bundler's `import` of `paidia/highlight` | parse | – | 32.2 kB | page |
 | `items-api` | `paidia/items`: items checked and printed, no DOM | a bundler's `import` of `paidia/items` | parse | – | 7.5 kB | page |
 | `highlight-sheet` | the colours of `highlight()`'s HTML | the page's `<link>` | parse | – | 5.6 kB | data |
 | `loader` | `defineFrom()`: the elements from a CDN, every file checked by hash (D88) | the page's script | parse | – | 1.5 kB | kernel |

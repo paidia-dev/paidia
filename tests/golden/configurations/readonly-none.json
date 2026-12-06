@@ -17,7 +17,6 @@
       "/element/shells-*.js",
       "/element/static.css",
       "/index.json",
-      "/packages/echo.*/echo.tmLanguage.compiled.json",
       "/packages/echo.*/manifest.json",
       "/readonly-none-echo.html",
       "/readonly-none.js"
@@ -31,7 +30,8 @@
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
       "/element/highlight-*.js",
-      "/element/lsp-session-*.js"
+      "/element/lsp-session-*.js",
+      "/packages/echo.*/echo.tmLanguage.compiled.json"
     ]
   },
   "roles": {
@@ -53,7 +53,6 @@
       "/element/static.css",
       "/index.json",
       "/packages/roles.*/manifest.json",
-      "/packages/roles.*/roles.tmLanguage.compiled.json",
       "/readonly-none-roles.html",
       "/readonly-none.js"
     ],
@@ -67,7 +66,8 @@
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
       "/element/highlight-*.js",
-      "/element/lsp-session-*.js"
+      "/element/lsp-session-*.js",
+      "/packages/roles.*/roles.tmLanguage.compiled.json"
     ]
   },
   "lambda-template": {
@@ -88,7 +88,6 @@
       "/element/shells-*.js",
       "/element/static.css",
       "/index.json",
-      "/packages/lambda-template.*/lambda-template.tmLanguage.compiled.json",
       "/packages/lambda-template.*/manifest.json",
       "/readonly-none-lambda-template.html",
       "/readonly-none.js"
@@ -96,7 +95,8 @@
     "active": [
       "/blobs/*.js",
       "/element/highlight-*.js",
-      "/frame/wasm/*.html"
+      "/frame/wasm/*.html",
+      "/packages/lambda-template.*/lambda-template.tmLanguage.compiled.json"
     ],
     "edit": [
       "/element/editor-*.js",
@@ -122,7 +122,6 @@
       "/element/shells-*.js",
       "/element/static.css",
       "/index.json",
-      "/packages/lambda-template-rust.*/lambda-template.tmLanguage.compiled.json",
       "/packages/lambda-template-rust.*/manifest.json",
       "/readonly-none-lambda-template-rust.html",
       "/readonly-none.js"
@@ -131,7 +130,8 @@
       "/blobs/*.js",
       "/blobs/*.wasm",
       "/element/highlight-*.js",
-      "/frame/wasm/*.html"
+      "/frame/wasm/*.html",
+      "/packages/lambda-template-rust.*/lambda-template.tmLanguage.compiled.json"
     ],
     "edit": [
       "/element/editor-*.js",
