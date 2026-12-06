@@ -7942,3 +7942,69 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   embed builds fail a chunk with a module of it (`packages/element/no-framework.ts`), and
   `npm-check.ts` fails a file of the npm package that imports it. AGENTS.md rule 7 names the
   licence. No file of theirs is in `REUSE.toml`.
+
+### D91. Input up front, copy and download (W12, 2026-12-06)
+
+An output that asks the reader for input gets fields for it, and two controls act on the code.
+
+- **Fields.** An output that `takes` `stdin` or `argv`, or declares `options`, shows a text area, a
+  line and a radio group per option, below the code (D106: never above it), for the selected
+  output. `core/features/input.ts` holds the values (the snapshot's `input`, by output id; `setInput()`
+  on the facade); the facade loads it when a connection binds and an output asks, so a page with
+  no such output downloads nothing of it. The view's fields are a lazy chunk (`view/input-fields.ts`),
+  drawn once the feature holds values. Every run of the output (Run, a live output, Refresh) sends
+  the values through a new hook of the engine clients, `inputs(output)`; a value the call of `run()`
+  names wins; the model still sends only what the output declares (D84), so a step that does not
+  declare `argv` never gets the reader's. `stdin` is sent when not empty, `argv` when it has a word,
+  `options` only the choices made.
+- **argv.** The field is one command line, split by `splitArgv` as a shell without expansion would
+  (spaces, `'…'`, `"…"`, backslash); the worker gets the list. It starts as the page's own text:
+  `argv` on the element, a fence's `argv` or a block's `data-pg-argv` (both already reach the element
+  as that attribute; the model option is `argv`). It is never stored and never in a share link, and a
+  program loaded from either leaves it as the page wrote it: no link or store can pass arguments.
+- **Stored and shared.** `stdin` and the chosen options travel with the code as `Program.input`, by
+  output id (the storage backends keep it as they keep `files`), and are written like an edit of the
+  code. A program from a link or an adapter is cut to what a run may take (`cleanInput`: 16 outputs,
+  8 options, protocol ids, `stdin` under 1 MiB of characters). `reset()` puts the page's `argv` back
+  and clears the rest.
+- **Copy.** `copy` copies the code; with `output`, that output's text (`itemsToText`) and is disabled
+  while it has none. **Download.** `download` builds a store-only ZIP in the page (`core/zip.ts`:
+  CRC-32, UTF-8 names, no compression, no dependency, names checked to be relative paths): the
+  reader's code as the manifest's `project.main` (default `main` and the first extension) and each of
+  `project.files`, fetched from the package's directory on the press and checked against their
+  hashes. The file is named after the element's `title`, else its `label`, else the package id. It is
+  hidden for a package from outside the site's sources (`LanguageInfo.foreign`, D109 row 9), for an
+  output's own control, and does nothing without a press. Both act only on a trusted click, Enter,
+  Space or `command` younger than 5 s (`controls/press.ts`); a call with no event, a script's event,
+  or a test's synthetic one does nothing. They reach no worker and no remote.
+- **Loading.** Both are lazy built-in controls: `control.ts` holds their names and `loadControl()`;
+  the toolbar, `<paidia-control name="copy">` and `commandfor` buttons with `--copy` or `--download`
+  load the chunk first. `modules.ts` rows `input`, `input-fields`, `control-copy`,
+  `control-download`. The toolbar names them (`toolbar="run copy download"`); the default toolbar is
+  unchanged.
+- **Test.** `tests/input.spec.ts` (three browsers; the clipboard step only in Chromium, which grants
+  the permission): fields below the code, `argv` from the attribute, stdin, argv and an option
+  reaching the echo fixture, Copy by a press and by `command="--copy"`, Download's file, a foreign
+  package without Download, one axe scan over the fields and controls. Unit tests: the ZIP read back,
+  `splitArgv`, the sources of each value, the controls' state.
+- **Deviations from the brief.** Download fetches the package's project files on the press (the
+  files are the package's, not in the page); Copy's acknowledgement ("Copied") is not drawn; the
+  `<paidia-output>` pane has no fields yet (the playground's pane does); `--copy` did not exist
+  and is added with `--download`.
+- **What a language needs** (D84, no feature to negotiate): declare `takes` on the outputs that read
+  input and `options` for the choices. An interpreter or a REPL-like runtime (a script language, a
+  functional language with a toplevel) takes `stdin` and `argv`; a compiled language that builds and
+  runs a program takes both on its run step; a checker or a proof assistant takes neither.
+- **Size.** A page that declares no input and uses neither Copy nor Download pays about 480 B
+  (brotli, summed over the always-loaded files, measured against the same tool on the parent
+  commit: `playground` +339, `common` +68, `control` +40, `messages` +39, `controls` +21,
+  `shells` +11, `define` -8), over the 300 B aimed at. What is left is the toolbar's lazy-control
+  path, the fields' mount point in the view and the five message keys; moving it into the chunks
+  would only move the lazy-load glue, which needs its place in the always-loaded code. A language
+  with `takes` or `options` (the echo fixture does) also loads `input` and `input-fields`
+  (about 0.9 kB each). Budgets moved with the reasons here: `controls` 10600 to 10900, `input` and
+  `input-fields` 900, `share` 600 (it carries the input), the wrappers' ceiling 2000 to 2100.
+- **Effect on other tests.** The echo fixture declares input, so every echo playground now has
+  fields and is taller: tests that depended on a playground's height were set right (the cell added
+  later loads eagerly; the autorun page hides the `input` part; the static test expects the one
+  move of what follows, by the fields' height; the plain editor's field excludes the stdin field).

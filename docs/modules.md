@@ -16,7 +16,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `define` | the four elements as shells, `configure`, the style registry | the page's script | parse | – | 8.4 kB | kernel |
 | `static-sheet` | the static view: the page's `<pre>` in the code's box, the toolbar's reserved row | the page's `<link>` | parse | – | 1.5 kB | data |
 | `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 11.1 kB | page |
-| `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 10.6 kB | page |
+| `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 10.9 kB | page |
 | `pane` | the pane's base: text and ANSI items, the item frame and its links, the status indicator; what `<paidia-output>` and `<paidia-items>` draw with and `playground` shares, so neither carries the kernel (D126) | `<paidia-playground>`, `<paidia-output>`, `<paidia-items>` | near | `define`, `controls` | 15.6 kB | page |
 | `playground` | the model, the engine, frames, the catalogue, the plain-DOM view of `<paidia-playground>` (toolbar, tabs, a pane with its text and ANSI items and its item frames, the live region) | `<paidia-playground>` | near | `define`, `controls`, `pane` | 38.5 kB | kernel |
 | `control` | `<paidia-control>`: one control drawn or wrapped, on `paidia/controls` | `<paidia-control>` | near | `define`, `controls`, `playground` | 1.8 kB | page |
@@ -43,10 +43,14 @@ a module only when something declares it, and only when its phase comes. Why and
 | `cells` | the `cells` feature (D92, D117): the cells a playground builds on | a playground with a `depends-on` (one with only an `id` is found without it) | near | `playground` | 0.8 kB | page |
 | `remote` | the `remote` feature (D93, D117): the reader's agreement to send code to the site's remote | a playground that names a remote, or whose package has a worker on one | near | `playground` | 0.9 kB | page |
 | `autorun` | the `autorun` feature (D123): the playground's side of a run by itself, the facts the switch weighs | a playground the page marked `autorun`: the attribute, a fence option, `data-pg-autorun`, or `configure({ defaults: { autorun: true } })` | near | `playground` | 0.9 kB | page |
+| `input` | the `input` feature (D91): the values of an output's stdin, argv and option fields, handed to every run and kept with the code | an output that `takes` input or declares `options`, once its package is loaded | near | `playground` | 0.9 kB | page |
+| `input-fields` | the fields of an output that asks for input up front: a text area, a line, radio groups | a selected output that `takes` input or declares `options` | mount | `playground`, `input` | 0.9 kB | page |
+| `control-copy` | the Copy control (D91): the code, or an output's text, on the clipboard | `copy` in a toolbar, `<paidia-control name="copy">`, `command="--copy"` | use | `playground` | 0.4 kB | page |
+| `control-download` | the Download control (D91): the project as a store-only ZIP (`zip.ts`, CRC-32) | `download` in a toolbar, `<paidia-control name="download">`, `command="--download"` | use | `playground` | 1.5 kB | page |
 | `examples` | the `examples` feature (D117): the package's example programs | the examples menu, `examples()` | active | `playground` | 0.4 kB | page |
-| `storage-codec` | the stored program's format, the storage adapters and the share link's codec (D105) | the `storage` or `share` feature | active | `playground` | 1.6 kB | page |
+| `storage-codec` | the stored program's format, the storage adapters and the share link's codec (D105) | the `storage` or `share` feature | active | `playground` | 1.8 kB | page |
 | `stored` | the `storage` feature (D117): the reader's edits kept in the page's storage | a playground that names a `storage` and a `storageKey` | active | `playground`, `storage-codec` | 0.9 kB | page |
-| `share` | the `share` feature (D117): a program in the page's URL | a playground with `share` | active | `playground`, `storage-codec` | 0.5 kB | page |
+| `share` | the `share` feature (D117): a program in the page's URL | a playground with `share` | active | `playground`, `storage-codec` | 0.6 kB | page |
 | `markdown` | `marked`: a server's Markdown as HTML | a Markdown answer to a hover, completion or `inspect` | use | – | 10.8 kB | page |
 | `editor-vim` | Vim's key bindings | `keymap="vim"`, the keymap control | use | `editor-basic` | 36.7 kB | page |
 | `launch-remote` | the launcher of a worker on the site's remote (D93) | `configure({ remotes })` and a worker with `remote` | active | `playground` | 2.4 kB | kernel |

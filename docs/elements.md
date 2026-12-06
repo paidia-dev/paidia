@@ -75,12 +75,13 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `chrome` : `string` | `none` is the editor alone, with no toolbar, tabs or outputs. |
 | `tabs` : `string` | The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. |
 | `live` : `string` | Which outputs follow the code: `shown` (default), `all`, `none`, or ids. |
-| `toolbar` : `string` | The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). |
+| `toolbar` : `string` | The toolbar's items, from `run stop reset activate edit examples keymap copy download`, separated by spaces (default `run stop reset`; `edit`, `activate`, `copy` and `download` only when named). |
 | `readonly` : `boolean` | The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. |
 | `editor` : `string` | How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). |
 | `keymap` : `string` | `vim` for Vim's key bindings; otherwise the default. |
 | `start` : `string` | `edit` or `focus` starts the language server on the reader's first edit or focus, not only on Run. |
 | `label` : `string` | The accessible name of the editor. |
+| `argv` : `string` | The command line the arguments field starts with, for an output that takes `argv`: words split at spaces, `'…'` and `"…"` for words with spaces. Read when the playground is made. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). |
 | `depends-on` : `string` | The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92). |
 | `disable` : `string` | Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`. |
 | `share` : `string` | A name under which `#<name>=…` in the address pre-fills this playground. |
@@ -224,6 +225,14 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `edit-label` | Edit's label. |
 | `activate` | The Activate button, where the page names `activate` in `toolbar`. |
 | `activate-label` | Activate's label. |
+| `copy` | The Copy button, where the page names `copy` in `toolbar`. |
+| `copy-label` | Copy's label. |
+| `download` | The Download button, where the page names `download` in `toolbar`: not drawn for a package from outside the site's sources. |
+| `download-label` | Download's label. |
+| `input` | The fields below the code for the selected output, when it takes input or has options: standard input, arguments, one group of choices for each option. |
+| `stdin` | The standard input's text area. |
+| `argv` | The command-line arguments' field. |
+| `option` | The group of choices for one of the output's options. |
 | `examples` | The examples menu. |
 | `keymap` | The Vim keys checkbox and its label. |
 | `note` | A note in the toolbar (`JavaScript fallback`). |
@@ -276,6 +285,10 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `edit-label` | Replaces Edit's label. |
 | `activate-icon` | An icon before Activate's label. |
 | `activate-label` | Replaces Activate's label. |
+| `copy-icon` | An icon before Copy's label. |
+| `copy-label` | Replaces Copy's label. |
+| `download-icon` | An icon before Download's label. |
+| `download-label` | Replaces Download's label. |
 
 ### Commands (`commandfor`)
 
@@ -286,17 +299,19 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `--stop` | Stops. |
 | `--reset` | Resets. |
 | `--edit` | Makes the code editable; with `editor="none"`, loads the editor then. |
+| `--copy` | Copies the code to the clipboard. |
+| `--download` | Saves the program as a ZIP file: the code and the project's files. |
 
 ## `<paidia-control>`
 
-One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap or Refresh, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.
+One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Copy or Download, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.
 
 ### Attributes
 
 | Attribute | Meaning |
 |---|---|
 | `for` : `string` | The id of the `paidia-playground` to control. |
-| `name` : `string` | The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`. |
+| `name` : `string` | The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `copy`, `download`) or one the site defined with `defineControl`. |
 | `output` : `string` | The output a control such as Run or Refresh is for; every output by default. |
 | `unstyled` : `boolean` | Leaves out the default look; what function needs stays. |
 | `load` : `string` | When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
