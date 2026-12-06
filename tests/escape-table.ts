@@ -25,6 +25,22 @@ export type Outcome = "blocked" | "frame-only" | "allowed";
 
 export type Build = "default" | "network" | "renderers";
 
+/**
+ * The autorun switch's table (`packages/sandbox/autorun/expected.json`, D123) is not an escape
+ * table: it says what each way of marking or not marking a playground comes to. `runs`: the
+ * playground ran once, by itself; `waits`: not yet (it is not near); `refused`: the ordinary Run
+ * is shown and nothing ran. `tests/autorun.spec.ts` runs it in three browsers.
+ */
+export type Refusal = "runs" | "waits" | "refused";
+
+export interface RefusalTable {
+  build: "autorun";
+  attempts: Record<string, Refusal>;
+}
+
+export const refusalTable = (): RefusalTable =>
+  JSON.parse(readFileSync(join(root, "autorun", "expected.json"), "utf8")) as RefusalTable;
+
 export interface EscapeTable {
   /** Which build of the test directory the table describes (default `default`). */
   build?: Build;

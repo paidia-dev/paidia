@@ -14,6 +14,7 @@ import {
   NETWORK_NONE,
   NONE,
   PORTS,
+  AUTORUN_FULL,
   RENDERERS_FULL,
   RENDERERS_NONE,
   SITE,
@@ -23,6 +24,7 @@ const dir = process.env["E2E_DIR"] ?? ".cache/e2e";
 // The directories built with one switch lowered each (tests/prepare.ts), beside the default's.
 const networkDir = `${dir}-network`;
 const renderersDir = `${dir}-renderers`;
+const autorunDir = `${dir}-autorun`;
 const consumer = process.env["E2E_CONSUMER"];
 const frameworks = process.env["E2E_FRAMEWORKS"];
 
@@ -79,6 +81,12 @@ export default defineConfig({
     {
       command: `node packages/testing/serve.ts ${renderersDir} ${PORTS.renderersNone} none`,
       url: `${RENDERERS_NONE}/index.json`,
+      reuseExistingServer: reuse,
+    },
+    // The `autorun` tests (D123): the directory built to refuse every mark.
+    {
+      command: `node packages/testing/serve.ts ${autorunDir} ${PORTS.autorunFull} full`,
+      url: `${AUTORUN_FULL}/index.json`,
       reuseExistingServer: reuse,
     },
     {

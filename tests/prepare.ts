@@ -27,7 +27,8 @@
  * - `<out>-network`: a sandbox (D105) that lists the CORS test server's origin
  *   (tests/sites.ts, tests/cors-server.ts), with built-in renderers; `network.html`;
  * - `<out>-renderers`: the packages' own renderers run (D109 row 12), no network;
- *   `renderers.html`, `escape-renderer.html`, `links.html`.
+ *   `renderers.html`, `escape-renderer.html`, `links.html`;
+ * - `<out>-autorun`: every `autorun` mark refused (D123); `autorun.html`.
  */
 import { execFileSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -698,6 +699,36 @@ await writeFile(
   ].join("\n"),
 );
 
+// Marked playgrounds (D123): what runs by itself, and what does not. A read-only playground takes
+// no share link or stored program (D117), so those two have an editor. The spacer is a stylesheet's,
+// since a page's policy allows no `style` attribute.
+await writeFile(join(out, "autorun.css"), ".spacer { height: 300vh; }\n");
+const marked = (id: string, attributes: string, code: string) =>
+  `<paidia-playground id="${id}" language="echo" base="/"${attributes}>${code}</paidia-playground>`;
+const autorunPage = (script: string) =>
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds autorun test</title>',
+    '<link rel="stylesheet" href="/autorun.css">',
+    `<script type="module" src="${script}"></script></head>`,
+    "<body><main>",
+    marked("first", ' editor="none" autorun', 'echo "first"'),
+    marked("second", ' editor="none" autorun', 'echo "second"'),
+    marked("plain", ' editor="none"', 'echo "plain"'),
+    // A script's later write, a share link and a stored program: not the page's markup.
+    marked("late", ' editor="none" autorun', 'echo "markup"'),
+    marked("shared", ' autorun share="shared"', 'echo "page text"'),
+    marked("kept", ' autorun storage="local" storage-key="autorun-kept"', 'echo "page text"'),
+    marked("last", ' editor="none" autorun', 'echo "last"'),
+    '<div class="spacer"></div>',
+    marked("far", ' editor="none" autorun', 'echo "far"'),
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n");
+await writeFile(join(out, "autorun.html"), autorunPage("/element/define.js"));
+
 await buildHarness(out);
 
 // The same packages, built for a network list (D105): one switch lowered, the renderers the
@@ -834,4 +865,12 @@ await writeFile(
 );
 
 await buildHarness(renderersOut);
-console.log(`prepared ${out}, ${networkOut} and ${renderersOut}`);
+
+// The same packages, built to refuse every `autorun` mark (D123): one switch lowered.
+const autorunOut = `${out}-autorun`;
+await rm(autorunOut, { recursive: true, force: true });
+await mkdir(autorunOut, { recursive: true });
+await assembleSite({ out: autorunOut, frames, element, packages: dirs, autorun: "off" });
+await writeFile(join(autorunOut, "autorun.css"), ".spacer { height: 300vh; }\n");
+await writeFile(join(autorunOut, "autorun.html"), autorunPage("/element/sandbox.js"));
+console.log(`prepared ${out}, ${networkOut}, ${renderersOut} and ${autorunOut}`);
