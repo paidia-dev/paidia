@@ -5,6 +5,7 @@ import { PlaygroundError } from "../protocol/index.ts";
 import { Cells } from "./cells.ts";
 import type { EngineState } from "../kernel/engine.ts";
 import { createPlayground, type Playground, type PlaygroundOptions } from "./facade.ts";
+import { configure } from "../kernel/config.ts";
 import { Timeout } from "../kernel/rpc.ts";
 import type { Program, Storage } from "./storage.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
@@ -1489,5 +1490,43 @@ describe("the model: the remote's consent (D93)", () => {
     const off = rig({ remote: "off" });
     await off.pg.ready;
     expect(off.pg.state.error).toBeUndefined();
+  });
+});
+
+describe("a site's features (D124)", () => {
+  it("installs those whose when says yes, and says so when one is not what it promised", async () => {
+    const installed: string[] = [];
+    const feature = (name: string) => ({
+      name,
+      install() {
+        installed.push(name);
+        return {};
+      },
+    });
+    configure({
+      features: {
+        "acme.yes": {
+          when: (d) => d.language === "toy" && d.attributes.get("data-acme") === "on",
+          load: async () => ({ default: feature("acme.yes") }),
+        },
+        "acme.no": { when: () => false, load: async () => ({ default: feature("acme.no") }) },
+        "acme.named": { when: () => true, load: async () => ({ feature: feature("other.name") }) },
+      },
+    });
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { pg } = rig({ attributes: new Map([["data-acme", "on"]]) });
+    await pg.ready;
+    await settle();
+    expect(installed).toEqual(["acme.yes"]);
+    expect(errors).toHaveBeenCalledWith(
+      expect.stringContaining("acme.named"),
+      expect.objectContaining({ message: expect.stringMatching(/named "acme.named"/) }),
+    );
+    errors.mockRestore();
+    // Without the attribute the first is not used either.
+    const other = rig();
+    await other.pg.ready;
+    await settle();
+    expect(installed).toEqual(["acme.yes"]);
   });
 });
