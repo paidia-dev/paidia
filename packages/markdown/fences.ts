@@ -21,7 +21,7 @@
  * (D49).
  *
  * Text of a fence may be a stranger's: only `FENCE_ATTRIBUTES` (cleaned)
- * and the flags `readonly` and `precompute` reach the element, and a
+ * and the flags `readonly`, `autorun` and `precompute` reach the element, and a
  * `/regex/` marker is never read (docs/plan.md D80, D86).
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -138,6 +138,7 @@ export class Document {
         attributes: {
           ...fenceAttributes(fence),
           readonly: fence.readonly,
+          autorun: fence.autorun,
           precompute: fence.precompute || options.precomputeAll === true,
         },
         ...(parts ? { parts } : {}),

@@ -37,6 +37,8 @@ export interface Fence {
   /** The word `playground` is there. */
   playground: boolean;
   readonly: boolean;
+  /** The word `autorun`: the playground runs by itself when it comes near (D123). */
+  autorun: boolean;
   precompute: boolean;
   twoslash: boolean;
   /** `prelude`, `setup`, `tests` or `stdin`; the first one named. */
@@ -205,6 +207,7 @@ export function parseFence(meta: string, options: { regex?: boolean } = {}): Fen
   const fence: Fence = {
     playground: false,
     readonly: false,
+    autorun: false,
     precompute: false,
     twoslash: false,
     attributes: {},
@@ -262,6 +265,7 @@ export function parseFence(meta: string, options: { regex?: boolean } = {}): Fen
     if (typed || !WORD.test(word)) continue;
     if (word === "playground") fence.playground = true;
     else if (word === "readonly") fence.readonly = true;
+    else if (word === "autorun") fence.autorun = true;
     else if (word === "precompute") fence.precompute = true;
     else if (word === "twoslash") fence.twoslash = true;
     else if ((FENCE_ROLES as readonly string[]).includes(word)) {
@@ -296,6 +300,7 @@ export function printFence(fence: Fence): string {
   const words: string[] = [];
   if (fence.playground) words.push("playground");
   if (fence.readonly) words.push("readonly");
+  if (fence.autorun) words.push("autorun");
   if (fence.precompute) words.push("precompute");
   if (fence.twoslash) words.push("twoslash");
   if (fence.role) words.push(fence.role);

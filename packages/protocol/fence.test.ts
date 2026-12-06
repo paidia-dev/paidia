@@ -64,10 +64,11 @@ describe("parseFence", () => {
   });
 
   test("roles, flags and attributes", () => {
-    const f = parseFence("setup tests twoslash readonly diff extra extra lang=python");
+    const f = parseFence("setup tests twoslash readonly autorun diff extra extra lang=python");
     expect(f.role).toBe("setup");
     expect(f.twoslash).toBe(true);
     expect(f.readonly).toBe(true);
+    expect(f.autorun).toBe(true);
     expect(f.flags).toEqual(["diff", "extra"]);
     expect(f.attributes).toEqual({ lang: "python" });
   });

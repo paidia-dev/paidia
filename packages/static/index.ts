@@ -18,7 +18,7 @@
  * them, in a `<div>` a crawler reads.
  *
  * What may become an attribute of the element is a list: `FENCE_ATTRIBUTES`
- * (cleaned) and the flags `readonly` and `precompute` come from `input`,
+ * (cleaned) and the flags `readonly`, `autorun` and `precompute` come from `input`,
  * which may carry text of a stranger (a Markdown fence); `options.attributes`
  * is the site's own and is written as given, its names checked.
  */
@@ -52,7 +52,7 @@ export interface StaticInput {
   markers?: string | readonly Marker[];
   /** Outputs computed in advance, shown to a reader with no script and seeded into the element. */
   outputs?: readonly unknown[];
-  /** `id`, `depends-on`, `argv`, `title`, `label`, `tabs` (cleaned), `readonly` and `precompute`; nothing else. */
+  /** `id`, `depends-on`, `argv`, `title`, `label`, `tabs` (cleaned), `readonly`, `autorun` and `precompute`; nothing else. */
   attributes?: Readonly<Record<string, string | boolean>>;
   /** Code that goes before and around the reader's, as the element reads it (D49). */
   parts?: Partial<Record<FenceRole, string>>;
@@ -107,6 +107,7 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     attrs += attribute(name, typeof raw === "string" ? cleanFenceAttribute(name, raw) : undefined);
   }
   attrs += attribute("readonly", given["readonly"] === true);
+  attrs += attribute("autorun", given["autorun"] === true);
   attrs += attribute("precompute", given["precompute"] === true);
   if (markers.length > 0) attrs += attribute("markers", printMarkers(markers));
   for (const [name, value] of Object.entries(options.attributes ?? {}))
