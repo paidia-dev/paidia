@@ -345,18 +345,9 @@ describe("Copy and Download, which load on demand", () => {
       for (const key of c?.messages ?? []) expect(english).toHaveProperty(key as MessageKey);
   });
 
-  test("Copy names the output's text and waits for there to be some", async () => {
+  test("Copy is named for the code", async () => {
     const copy = await loadControl("copy");
-    const done = { snapshot: 1, output: "run", language: "echo", status: "ok", items: [] };
     expect(copy?.state(snap(), t)).toEqual({ label: "Copy" });
-    expect(copy?.state(snap({ output: "run", outputs: { run: done as never } }), t)).toEqual({
-      label: "Copy output",
-      disabled: true,
-    });
-    const text = { ...done, items: [{ id: "a", kind: "text/plain", data: "hi" }] };
-    expect(copy?.state(snap({ output: "run", outputs: { run: text as never } }), t)?.disabled).toBe(
-      false,
-    );
   });
 
   test("Download is not there for a package from outside the site, nor for one output", async () => {

@@ -10,13 +10,7 @@
  */
 import { builtin } from "../model/internals.ts";
 import type { PlaygroundOptions, StorageOption } from "../model/types.ts";
-import {
-  browserStorage,
-  cleanInput,
-  type Provenance,
-  type Storage,
-  webStorage,
-} from "../storage.ts";
+import { browserStorage, type Provenance, type Storage, webStorage } from "../storage.ts";
 
 const SAVE_MS = 1000;
 
@@ -125,7 +119,7 @@ export const storage = /* @__PURE__ */ builtin<StorageApi>("storage", (host) => 
       if (text === undefined) return undefined;
       const own = typeof options.storage === "string" || found?.provenance === "reader";
       const provenance: Provenance = found?.provenance !== "foreign" && own ? "reader" : "foreign";
-      return { text, provenance, input: cleanInput(found?.input) };
+      return { text, provenance, input: found?.input };
     },
   });
   // The reader typed in a field: it is kept like an edit of the code.

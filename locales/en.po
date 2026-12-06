@@ -86,11 +86,6 @@ msgstr "Vim keys"
 msgid "copy"
 msgstr "Copy"
 
-#. Button that copies one output's text to the clipboard.
-#, max-length:18
-msgid "copyOutput"
-msgstr "Copy output"
-
 #. Button that saves the program as a ZIP file with the files of its project.
 #, max-length:16
 msgid "download"

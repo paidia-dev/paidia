@@ -19,7 +19,7 @@ import type { PlaygroundError, Position } from "../../protocol/index.ts";
 import type { DocumentLayout } from "../code-range.ts";
 import type { EditorAdapter } from "../editor.ts";
 import type { Prefix } from "../prefix.ts";
-import type { ProgramInput, Provenance } from "../storage.ts";
+import type { Provenance } from "../storage.ts";
 import type { Feature, FeatureHost } from "./feature.ts";
 import type {
   EditorRung,
@@ -116,9 +116,7 @@ export interface StoredSource {
   lookup(
     names: ReadonlySet<string>,
     force: boolean,
-  ): Promise<
-    { text: string; provenance: Provenance; input?: ProgramInput | undefined } | undefined
-  >;
+  ): Promise<{ text: string; provenance: Provenance; input?: unknown } | undefined>;
 }
 
 export interface Internals {

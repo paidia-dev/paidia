@@ -89,12 +89,6 @@
     "placeholders": [],
     "flags": "max-length:14"
   },
-  "copyOutput": {
-    "note": "Button that copies one output's text to the clipboard.",
-    "max": 18,
-    "placeholders": [],
-    "flags": "max-length:18"
-  },
   "download": {
     "note": "Button that saves the program as a ZIP file with the files of its project.",
     "max": 16,

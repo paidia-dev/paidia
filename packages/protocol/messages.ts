@@ -46,8 +46,6 @@ export interface Messages {
   vimKeys: string;
   /** Button that copies the code to the clipboard, for a site that offers it. @max 14 */
   copy: string;
-  /** Button that copies one output's text to the clipboard. @max 18 */
-  copyOutput: string;
   /** Button that saves the program as a ZIP file with the files of its project. @max 16 */
   download: string;
   /** Label of the text field that holds what the program reads from its standard input. @max 18 */
@@ -233,7 +231,6 @@ export const english: Messages = {
   examples: "Examples",
   vimKeys: "Vim keys",
   copy: "Copy",
-  copyOutput: "Copy output",
   download: "Download",
   inputStdin: "Input",
   inputArgv: "Arguments",

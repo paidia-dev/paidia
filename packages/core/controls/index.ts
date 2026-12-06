@@ -21,7 +21,6 @@ export {
   controlNames,
   controlSnapshot,
   defineControl,
-  LAZY_CONTROLS,
   loadControl,
   pressControl,
   type ViewFacts,

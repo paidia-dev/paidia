@@ -146,17 +146,13 @@ const LAZY: Readonly<Record<string, () => Promise<Control>>> = {
   download: () => import("./download.ts").then((m) => m.download),
 };
 
-/** The names of the built-in controls that load on demand. */
-export const LAZY_CONTROLS: readonly string[] = Object.keys(LAZY);
-
 /** The definition by name, loading a lazy built-in one first; undefined for a name nothing defines. */
 export async function loadControl(name: string): Promise<Control | undefined> {
   const known = registry.get(name);
   const load = LAZY[name];
   if (known || !load) return known;
-  const made = await load();
-  registry.set(name, made);
-  return made;
+  registry.set(name, await load());
+  return registry.get(name);
 }
 
 /**

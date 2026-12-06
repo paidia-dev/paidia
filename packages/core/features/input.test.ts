@@ -7,16 +7,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "../model/model.ts";
 import type { InputKeys, PlaygroundOptions } from "../model/types.ts";
-import {
-  cleanInput,
-  decodeProgram,
-  encodeProgram,
-  type Program,
-  type Storage,
-} from "../storage.ts";
+import { decodeProgram, encodeProgram, type Program, type Storage } from "../storage.ts";
 import { storage } from "./stored.ts";
 import { echoLanguage } from "./node-rig.ts";
-import { input, splitArgv } from "./input.ts";
+import { cleanInput, input, splitArgv } from "./input.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../../kernel/registry.ts", () => ({
@@ -118,7 +112,7 @@ describe("the input feature", () => {
         },
       }),
     );
-    expect(link?.input).toEqual({ run: { stdin: "in", options: { mode: "upper" } } });
+    expect(cleanInput(link?.input)).toEqual({ run: { stdin: "in", options: { mode: "upper" } } });
     expect(cleanInput({ run: { argv: ["a"] } })).toBeUndefined();
   }, 30000);
 });

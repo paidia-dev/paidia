@@ -84,7 +84,7 @@ import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
 import type { Playground } from "../facade.ts";
 import type { Highlighter, Token } from "../highlight.ts";
 import type { Prefix } from "../prefix.ts";
-import type { ProgramInput, Provenance } from "../storage.ts";
+import type { Provenance } from "../storage.ts";
 import { createStore, type Selection, type Store } from "../store.ts";
 import type {
   CodeChange,
@@ -968,9 +968,7 @@ export class Model extends EventTarget {
     // Disposed before the package was in: nothing to look up.
     if (!l) return false;
     const names = new Set([options.language, l.manifest.id, ...l.manifest.aliases]);
-    let found:
-      | { text: string; provenance: Provenance; input?: ProgramInput | undefined }
-      | undefined;
+    let found: { text: string; provenance: Provenance; input?: unknown } | undefined;
     for (const source of [...this.#sources].sort((a, b) => a.rank - b.rank)) {
       found = await source.lookup(names, force);
       if (found) break;
