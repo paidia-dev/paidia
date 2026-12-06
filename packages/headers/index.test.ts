@@ -173,3 +173,17 @@ describe("cdnAdditions", () => {
     expect(JSON.stringify(more)).not.toMatch(/unsafe-eval|blob:/);
   });
 });
+
+describe("trustedTypesAdditions", () => {
+  it("names the framework's two policies and merges without a fetch fallback (D122)", async () => {
+    const { mergeCsp, trustedTypesAdditions } = await import("./index.ts");
+    expect(trustedTypesAdditions(["site-own"])).toEqual({
+      "require-trusted-types-for": ["'script'"],
+      "trusted-types": ["paidia", "paidia-loader", "site-own"],
+    });
+    // `default-src 'self'` is no start for these two directives.
+    expect(mergeCsp("default-src 'self'", trustedTypesAdditions())).toBe(
+      "default-src 'self'; require-trusted-types-for 'script'; trusted-types paidia paidia-loader",
+    );
+  });
+});
