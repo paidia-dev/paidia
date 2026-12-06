@@ -251,7 +251,9 @@ test("a page that produces HTML: its markup stays, a move keeps the editor, its 
 
   await test.step("typing and running leave the page's markup alone, and a label focuses the editor", async () => {
     const before = await light();
-    await page.locator("#l").click();
+    // The label's own activation, not a pointer's hit test: in the build sandbox's WebKit (no
+    // fonts) the label has no box to aim at; with fonts, a real click passes in all three browsers.
+    await page.locator("#l").evaluate((l) => (l as HTMLElement).click());
     await expect(content).toBeFocused({ timeout: 10_000 });
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type(" x");
