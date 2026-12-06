@@ -1,0 +1,49 @@
+# What degrades in which browser
+
+A reader's browser can lack something a package or the host wants. The host never fails for it: it
+picks another way, and says so where the output goes. This page lists each way, what the reader
+loses, and what was measured. Every measurement is dated; a claim is as old as its date.
+
+## How the host chooses
+
+- **Variants.** A worker lists its variants in order (`docs/protocol.md`); each names the
+  WebAssembly features it needs (`probes`). The host takes the first variant whose probes this
+  browser passes. A browser that skips the first one runs the next.
+- **What the fallback lacks.** A variant also lists the host features it uses (`features`:
+  `input`, `fileProgress`). When the variant that runs lacks one the first variant declares, the
+  output's pane says it once, below the code: "In this browser Lang runs without input." The code
+  does not move. The snapshot's `degraded` lists the same names.
+- **No WebAssembly at all** (a browser mode that turns it off): every probe fails, so every
+  variant that names one is skipped.
+- **The language server.** The editor and the toolbar's `format`, `rename` and `code-actions`
+  ask only what the server offers. A server without a request has no control for it, no key and
+  no panel; a package without a server has none of them.
+
+## Measured 2026-12-06
+
+Playwright's builds: Chromium 156.0.8078.4, Firefox 157.0, WebKit 27.2 (Safari's engine), each
+asked on a blank page by `packages/kernel/probes.ts` and the features the host uses.
+
+| Feature | Chromium | Firefox | WebKit | If missing |
+|---|---|---|---|---|
+| WebAssembly probes: `gc`, `exceptions`, `exnref`, `tail-calls`, `simd`, `memory64`, `multi-memory` | pass | pass | pass | the variant that names it is skipped |
+| JSPI (`WebAssembly.Suspending`), the `jspi` probe | present | present | present | the variant that names it is skipped |
+| `SharedArrayBuffer` without cross-origin isolation | absent | absent | absent | none: the host sends no isolation headers and needs none, so no package may require threads |
+| `:state()` in selectors (the static view, parts' states) | yes | yes | yes | the static view does not hand over to the element's own styling |
+| `command` events and `commandForElement` (`commandfor`, `command="--run"`) | yes | yes | yes | a site's own button needs a click handler that calls the model |
+| `ElementInternals` states and form association | yes | yes | yes | no `:state()` styling, `<paidia-playground>` is not form-associated |
+| `color-mix()`, `light-dark()` (the default look) | yes | yes | yes | the look falls back to the browser's own colours |
+
+So in these builds no package degrades. Older releases and other builds can; the rows below say
+what the repository knows of them.
+
+## Known differences
+
+| What | Browsers | Effect | Source |
+|---|---|---|---|
+| A module worker started from the frame's `blob:` URL | Chromium does not start it; Firefox and WebKit do | a package's worker is a classic script (`module?` in a variant is for a host that starts one) | `docs/protocol.md` §3 |
+
+## Adding a row
+
+Measure it in the three browsers (`e2e` runs them), date it, and name the test or the page that
+shows it. A claim from memory or from a changelog does not go here.
