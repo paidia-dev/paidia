@@ -79,9 +79,9 @@ test("outputs lists the tabs a playground shows", async ({ page }) => {
   await expect(q.locator(".pg-tab")).toHaveText(["Output", "Lines", "Graph", "Rich"]);
 });
 
-test("tabs follow the tabs pattern: one tab stop, arrow keys, panel named by its tab", async ({
-  page,
-}) => {
+test("tabs follow the tabs pattern: one tab stop, arrow keys, panel named by its tab", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   await page.goto(`${FULL}/panes.html`);
   const q = page.locator("#q");
   await q.evaluate((e) => e.setAttribute("tabs", "all"));

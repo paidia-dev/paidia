@@ -54,9 +54,9 @@ async function open(page: Page): Promise<string[]> {
   return sockets;
 }
 
-test("nothing is sent before the reader agrees; the notice names the host and Cancel sends nothing", async ({
-  page,
-}) => {
+test("nothing is sent before the reader agrees; the notice names the host and Cancel sends nothing", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   const sockets = await open(page);
   const a = page.locator("#a");
   // The code's box must not move when the notice shows or leaves (D106).
@@ -84,9 +84,9 @@ test("nothing is sent before the reader agrees; the notice names the host and Ca
   expect(sockets).toEqual([]);
 });
 
-test("the reader agrees once: the code runs on the remote, over one socket, then runs without asking", async ({
-  page,
-}) => {
+test("the reader agrees once: the code runs on the remote, over one socket, then runs without asking", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   const sockets = await open(page);
   const a = page.locator("#a");
   await a.locator(".pg-run").click();
@@ -99,9 +99,9 @@ test("the reader agrees once: the code runs on the remote, over one socket, then
   await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
 });
 
-test("a URL as the remote attribute is the error remote-unknown, and nothing connects", async ({
-  page,
-}) => {
+test("a URL as the remote attribute is the error remote-unknown, and nothing connects", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   const sockets = await open(page);
   const b = page.locator("#b");
   await b.locator(".pg-run").click();
@@ -110,9 +110,9 @@ test("a URL as the remote attribute is the error remote-unknown, and nothing con
   expect(sockets).toEqual([]);
 });
 
-test("a playground that names no remote runs in the browser and opens no socket", async ({
-  page,
-}) => {
+test("a playground that names no remote runs in the browser and opens no socket", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   const sockets = await open(page);
   const c = page.locator("#c");
   await c.locator(".pg-run").click();
@@ -121,9 +121,9 @@ test("a playground that names no remote runs in the browser and opens no socket"
   expect(sockets).toEqual([]);
 });
 
-test("a remote in maintenance is refused, and the playground runs in the browser", async ({
-  page,
-}) => {
+test("a remote in maintenance is refused, and the playground runs in the browser", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   server.setMaintenance(true);
   const sockets = await open(page);
   const a = page.locator("#a");

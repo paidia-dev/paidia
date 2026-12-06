@@ -11,9 +11,9 @@ import fc from "fast-check";
 const SITE = FULL;
 const URI = "playground:///ed/main.echo";
 
-test("highlights, shows the server's diagnostics, runs on Mod+Enter, and breaks no policy", async ({
-  page,
-}) => {
+test("highlights, shows the server's diagnostics, runs on Mod+Enter, and breaks no policy", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   const violations: string[] = [];
   page.on("console", (m) => {
     // Firefox notes that X-Frame-Options yields to frame-ancestors (D18): by design.

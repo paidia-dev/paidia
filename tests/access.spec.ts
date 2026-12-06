@@ -8,7 +8,9 @@
 import { expect, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
 
-test("Escape, then Tab, leaves the editor, and the editor says so", async ({ page }) => {
+test("Escape, then Tab, leaves the editor, and the editor says so", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   await page.goto(`${FULL}/access.html`);
   const keys = page.locator("#keys");
   const content = keys.locator(".cm-content");
@@ -33,9 +35,9 @@ test("Escape, then Tab, leaves the editor, and the editor says so", async ({ pag
   await expect(content).not.toBeFocused();
 });
 
-test("the first edit starts the server: hints, Ctrl/⌘+I, the status line, kept edits", async ({
-  page,
-}) => {
+test("the first edit starts the server: hints, Ctrl/⌘+I, the status line, kept edits", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   await page.goto(`${FULL}/access.html`);
   const keys = page.locator("#keys");
   const content = keys.locator(".cm-content");

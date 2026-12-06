@@ -9,7 +9,9 @@ import { expect, test } from "@playwright/test";
 
 const SITE = FULL;
 
-test("two playgrounds share one engine, and break no policy", async ({ page }) => {
+test("two playgrounds share one engine, and break no policy", { tag: "@cross-browser" }, async ({
+  page,
+}) => {
   const violations: string[] = [];
   page.on("console", (m) => {
     const text = m.text();
@@ -99,9 +101,9 @@ test("a share link pre-fills one playground and runs nothing", async ({ page }) 
   expect(await page.locator("iframe").count()).toBe(0);
 });
 
-test("the page's own run() of a link's program is refused until the reader has run it (D105)", async ({
-  page,
-}) => {
+test("the page's own run() of a link's program is refused until the reader has run it (D105)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   await page.goto(`${SITE}/element.html`);
   const payload = await page.evaluate(async () => {
     const bytes = new TextEncoder().encode(
@@ -144,9 +146,9 @@ test("a check-only language activates instead of running", async ({ page }) => {
   await expect(third.locator(".cm-lintRange-warning")).toHaveCount(1);
 });
 
-test("draws HTML in a renderer frame, where scripts stay put; a package's own kind needs the site's say (D109)", async ({
-  page,
-}) => {
+test("draws HTML in a renderer frame, where scripts stay put; a package's own kind needs the site's say (D109)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   await page.goto(`${FULL}/element.html`);
   const second = page.locator("#second");
   await second.locator(".pg-run").click();

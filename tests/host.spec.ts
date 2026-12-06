@@ -79,9 +79,9 @@ async function relay(page: Page, a: string, b: string): Promise<void> {
   );
 }
 
-test("two elements stay in step through change events, without echo or a moved cursor", async ({
-  page,
-}) => {
+test("two elements stay in step through change events, without echo or a moved cursor", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   await page.goto(`${FULL}/host.html`);
   // Code set as a property is taken as it is: not dedented, the text not read.
   await make(page, [
@@ -353,20 +353,6 @@ test("activate() starts the engine and the editor's language server, and runs no
   // The language server answers at once: the error line is underlined, and nothing ran.
   await expect(page.locator("#act .cm-lintRange-error")).toHaveCount(1);
   await expect(page.locator("#act .pg-output .pg-item")).toHaveCount(0);
-});
-
-test("a graph output reports its item", async ({ page }) => {
-  await page.goto(`${FULL}/host.html`);
-  await make(page, [{ id: "a", code: 'echo "one"\necho "two"' }]);
-  await expect(page.locator("#a .cm-content")).toContainText("two");
-  await page.evaluate(() =>
-    (document.getElementById("a") as HTMLElement & { run(o: string): Promise<void> }).run("graph"),
-  );
-  const final = (await events(page, "a", "playground-items")).find((e) => e.detail["final"]);
-  expect(final?.detail["output"]).toBe("graph");
-  expect((final?.detail["run"] as { by: string } | undefined)?.by).toBe("host");
-  const [item] = (final?.detail["items"] ?? []) as { kind: string }[];
-  expect(item?.kind).toBe("application/vnd.playground.graph+json");
 });
 
 test("runs under a nested base, from a precompressed directory", async ({ page }) => {

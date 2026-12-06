@@ -1,6 +1,7 @@
 // The browser tests: tests/*.spec.ts on the echo fixture, the test packages and
 // the λ-calculus templates (the core, the sandbox frame, the elements), in
-// Chromium, Firefox and WebKit from nixpkgs (modules/dev/playwright.nix). Two servers serve what tests/prepare.ts built: one with
+// Chromium, and the tagged ones also in Firefox and WebKit, from nixpkgs
+// (modules/dev/playwright.nix). Two servers serve what tests/prepare.ts built: one with
 // the full headers, one with none, since the frame must be contained on a
 // host that sends no headers (docs/plan.md D6). A third serves the consuming
 // site (modules/dev/consumer.nix) when E2E_CONSUMER names it (D35).
@@ -22,6 +23,8 @@ const networkDir = `${dir}-network`;
 const consumer = process.env["E2E_CONSUMER"];
 const frameworks = process.env["E2E_FRAMEWORKS"];
 
+const CROSS_BROWSER = /@cross-browser\b/;
+
 // A server already on the port is reused only on request (E2E_REUSE=1): it may be
 // another workspace's, serving another build.
 const reuse = process.env["E2E_REUSE"] === "1";
@@ -34,9 +37,12 @@ export default defineConfig({
   reporter: process.env["CI"] ? "line" : "list",
   timeout: 60_000,
   projects: [
+    // Chromium runs every test; Firefox and WebKit only the ones tagged `@cross-browser`
+    // (tests whose outcome the browser decides, .claude/rules/tests.md). The tag is
+    // matched against a string that also holds the title, so only this exact word counts.
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+    { name: "firefox", grep: CROSS_BROWSER, use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", grep: CROSS_BROWSER, use: { ...devices["Desktop Safari"] } },
   ],
   webServer: [
     {

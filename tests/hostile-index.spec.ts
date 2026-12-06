@@ -85,9 +85,9 @@ async function playground(page: Page, site: string, base: string): Promise<void>
 for (const [server, site] of Object.entries(SITES))
   for (const [what, named] of Object.entries(NAMED)) {
     const slug = what.replace(/\W+/g, "-");
-    test(`a foreign index that names ${what} as its frame: none is opened, the elements' frame runs it (${server})`, async ({
-      page,
-    }) => {
+    test(`a foreign index that names ${what} as its frame: none is opened, the elements' frame runs it (${server})`, {
+      tag: "@cross-browser",
+    }, async ({ page }) => {
       const hits = await hostile(page, site, slug, named(site));
       const own = await release(page, site);
       await playground(page, site, `/hostile/${slug}/`);

@@ -1,5 +1,5 @@
 # The browser tests (tests/*.spec.ts, on the echo fixture, the test packages
-# and the λ-calculus templates) in Chromium, Firefox and WebKit from nixpkgs
+# and the λ-calculus templates) in Chromium (every test) and Firefox and WebKit (the tests tagged `@cross-browser`) from nixpkgs
 # (playwright.nix):
 #
 #   checks.e2e         tests/prepare.ts builds the frames, the test packages,
@@ -120,7 +120,7 @@
         {
           category = "verify";
           name = "e2e";
-          help = "Playwright in Chromium, Firefox and WebKit (a file or --project narrows them)";
+          help = "Playwright: Chromium runs every test, Firefox and WebKit the @cross-browser ones (a file or --project narrows them)";
           command = ''
             cd "$PRJ_ROOT"
             : "''${PLAYGROUND_PACKAGES:=$(nix build --no-link --print-out-paths ".#e2e-packages")}"

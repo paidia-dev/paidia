@@ -34,9 +34,9 @@ for (const framework of ["react", "preact", "vue", "svelte", "angular"] as const
     const url = `${FRAMEWORKS}/${framework}/`;
     const code = `echo "${framework}"`;
 
-    test("the server's HTML holds the code, and the setup and the example where they are children", async ({
-      request,
-    }) => {
+    test("the server's HTML holds the code, and the setup and the example where they are children", {
+      tag: "@cross-browser",
+    }, async ({ request }) => {
       const html = await (await request.get(url)).text();
       expect(html).toContain("<paidia-playground ");
       expect(html).toMatch(/<pre><code class="language-echo">echo (&quot;|")/);
@@ -49,7 +49,9 @@ for (const framework of ["react", "preact", "vue", "svelte", "angular"] as const
       expect(html).toContain("<paidia-output ");
     });
 
-    test("hydration logs no warning, and the wrapper takes over", async ({ page }) => {
+    test("hydration logs no warning, and the wrapper takes over", {
+      tag: "@cross-browser",
+    }, async ({ page }) => {
       const found = problems(page);
       await page.goto(url);
       const element = page.locator("paidia-playground");
@@ -62,7 +64,9 @@ for (const framework of ["react", "preact", "vue", "svelte", "angular"] as const
       expect(found, found.join("\n")).toEqual([]);
     });
 
-    test("the controlled code round-trips, from the page and from the reader", async ({ page }) => {
+    test("the controlled code round-trips, from the page and from the reader", {
+      tag: "@cross-browser",
+    }, async ({ page }) => {
       const found = problems(page);
       await page.goto(url);
       const element = page.locator("paidia-playground");
@@ -84,7 +88,9 @@ for (const framework of ["react", "preact", "vue", "svelte", "angular"] as const
       expect(found, found.join("\n")).toEqual([]);
     });
 
-    test("each event reaches its handler, and the output element follows", async ({ page }) => {
+    test("each event reaches its handler, and the output element follows", {
+      tag: "@cross-browser",
+    }, async ({ page }) => {
       const found = problems(page);
       await page.goto(url);
       const element = page.locator("paidia-playground");

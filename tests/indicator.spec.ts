@@ -40,9 +40,9 @@ const boxes = (page: Page, id: string) =>
     };
   }, id);
 
-test("the code's box stays through download, run, output and Reset; the indicator tells", async ({
-  page,
-}) => {
+test("the code's box stays through download, run, output and Reset; the indicator tells", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   await slowBlobs(page);
   await page.goto(`${FULL}/indicator.html`);
   const a = page.locator("#a");
@@ -179,7 +179,9 @@ test("a pane with controls has its own indicator, empty while idle", async ({ pa
   await expect(pane.locator(".pg-pane-toolbar .pg-indicator")).toHaveAttribute("part", "indicator");
 });
 
-test("the static view and the mounted view lay the toolbar out the same", async ({ browser }) => {
+test("the static view and the mounted view lay the toolbar out the same", {
+  tag: "@cross-browser",
+}, async ({ browser }) => {
   const offset = async (scripts: boolean) => {
     const context = await browser.newContext({ javaScriptEnabled: scripts });
     const page = await context.newPage();

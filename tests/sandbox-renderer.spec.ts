@@ -101,10 +101,9 @@ async function probe(page: Page, site: string, options: { only?: string; item?: 
 // meta tag stops that for a package's own renderer, so it stays open there (the built-in
 // `text/html` renderer drops `<link>`). `rel=dns-prefetch` cannot be seen from a test server.
 for (const [mode, site] of Object.entries(SITES)) {
-  test(`${mode}: a hostile renderer reaches no address but WebKit's preconnect`, async ({
-    page,
-    browserName,
-  }) => {
+  test(`${mode}: a hostile renderer reaches no address but WebKit's preconnect`, {
+    tag: "@cross-browser",
+  }, async ({ page, browserName }) => {
     const seen = await probe(page, site);
     console.log(`RENDERER ${browserName} ${mode} ${JSON.stringify({ host, ...seen })}`);
     expect(seen.rows.length).toBeGreaterThan(8);
@@ -128,10 +127,9 @@ for (const [mode, site] of Object.entries(SITES)) {
       expect(outcomes[attempt], attempt).toMatch(/^blocked/);
   });
 
-  test(`${mode}: the built-in HTML renderer opens no connection for a <link>`, async ({
-    page,
-    browserName,
-  }) => {
+  test(`${mode}: the built-in HTML renderer opens no connection for a <link>`, {
+    tag: "@cross-browser",
+  }, async ({ page, browserName }) => {
     const seen = await probe(page, site, { item: "html" });
     console.log(`HTML ${browserName} ${mode} ${JSON.stringify({ host, ...seen })}`);
     expect(seen.udp).toEqual([]);
@@ -139,10 +137,9 @@ for (const [mode, site] of Object.entries(SITES)) {
   });
 }
 
-test("measure: each resource hint alone, in a package's own renderer", async ({
-  page,
-  browserName,
-}) => {
+test("measure: each resource hint alone, in a package's own renderer", {
+  tag: "@cross-browser",
+}, async ({ page, browserName }) => {
   const seen: Record<string, string[]> = {};
   for (const [only, name] of [
     ["2", "dns-prefetch"],

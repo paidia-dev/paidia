@@ -64,7 +64,9 @@ async function rows(page: Page, selector: string): Promise<[string, string][]> {
 
 for (const [mode, site] of Object.entries(SITES)) {
   test.describe(`a page with sandbox.network, ${mode}`, () => {
-    test("the page's own program reaches the listed origin and no other", async ({ page }) => {
+    test("the page's own program reaches the listed origin and no other", {
+      tag: "@cross-browser",
+    }, async ({ page }) => {
       await seenByCors();
       await page.goto(`${site}/network.html`);
       await requests(site);
@@ -84,9 +86,9 @@ for (const [mode, site] of Object.entries(SITES)) {
       }
     });
 
-    test("a share link's program runs at the default: nothing is reachable, in its own engine", async ({
-      page,
-    }) => {
+    test("a share link's program runs at the default: nothing is reachable, in its own engine", {
+      tag: "@cross-browser",
+    }, async ({ page }) => {
       await page.goto(`${site}/network.html`);
       const link = await payload(page, ORIGINS);
       await page.goto("about:blank");
@@ -107,9 +109,9 @@ for (const [mode, site] of Object.entries(SITES)) {
       expect(log.some((r) => /^GET \/frame\/network\//.test(r))).toBe(false);
     });
 
-    test("the page's own program keeps its list beside a foreign one, each in its own engine", async ({
-      page,
-    }) => {
+    test("the page's own program keeps its list beside a foreign one, each in its own engine", {
+      tag: "@cross-browser",
+    }, async ({ page }) => {
       await page.goto(`${site}/network.html`);
       const link = await payload(page, ORIGINS);
       await page.goto("about:blank");
@@ -129,9 +131,9 @@ for (const [mode, site] of Object.entries(SITES)) {
       expect(sources.filter((s) => s?.includes("/frame/network/"))).toHaveLength(1);
     });
 
-    test("a package's own renderer draws where the site says so, in a frame of its own", async ({
-      page,
-    }) => {
+    test("a package's own renderer draws where the site says so, in a frame of its own", {
+      tag: "@cross-browser",
+    }, async ({ page }) => {
       await page.goto(`${site}/network.html`);
       const rich = page.locator("#rich");
       await mounted(page, "#rich");
@@ -143,7 +145,9 @@ for (const [mode, site] of Object.entries(SITES)) {
       await expect(rich.locator(".pg-item-unknown")).toHaveCount(0);
     });
 
-    test("the build's documents carry the list, the default's carry none", async () => {
+    test("the build's documents carry the list, the default's carry none", {
+      tag: "@cross-browser",
+    }, async () => {
       const index = (await (await fetch(`${site}/index.json`)).json()) as {
         frames: Record<string, string>;
         sandbox: { network: string[]; renderers?: string; frames: Record<string, string> };
@@ -166,7 +170,9 @@ for (const [mode, site] of Object.entries(SITES)) {
       }
     });
 
-    test("a frame whose policy is not the engine's list is refused", async ({ page }) => {
+    test("a frame whose policy is not the engine's list is refused", {
+      tag: "@cross-browser",
+    }, async ({ page }) => {
       await page.goto(`${site}/`);
       await expect(page.locator("html[data-ready=true]")).toBeAttached();
       const index = (await (await fetch(`${site}/index.json`)).json()) as {

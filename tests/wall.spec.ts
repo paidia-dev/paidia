@@ -6,7 +6,9 @@
 import { expect, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
 
-test("a connection and a model reach no port, frame or window", async ({ page }) => {
+test("a connection and a model reach no port, frame or window", { tag: "@cross-browser" }, async ({
+  page,
+}) => {
   await page.goto(`${FULL}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   const walk = await page.evaluate(() => window.harness.wall("echo", 'echo "wall"'));

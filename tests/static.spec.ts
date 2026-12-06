@@ -12,9 +12,9 @@ const AFTER = ["after-wrap", "after-attached", "after-classed", "after-bare"];
 test.describe("with scripts off", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("the code of each form is on the page, in a frame with the toolbar's place", async ({
-    page,
-  }) => {
+  test("the code of each form is on the page, in a frame with the toolbar's place", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
     await page.goto(`${FULL}/static.html`);
     for (const [selector, text] of [
       ["#wrap pre", 'echo "static one"'],
@@ -74,7 +74,10 @@ async function watchPositions(page: Page, ids: string[] = AFTER): Promise<void> 
   }, ids);
 }
 
-test("nothing moves from the static view to the live editor", async ({ page, browserName }) => {
+test("nothing moves from the static view to the live editor", { tag: "@cross-browser" }, async ({
+  page,
+  browserName,
+}) => {
   await watchPositions(page);
   await page.goto(`${FULL}/static.html`);
   for (const id of ["wrap", "attached", "classed", "bare"])

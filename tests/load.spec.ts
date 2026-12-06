@@ -40,9 +40,9 @@ const loaded = (page: Page, id: string) =>
 const playground = (id: string, attributes = "") =>
   `<paidia-playground id="${id}" language="echo" base="/" ${attributes}>${code(`echo "${id}"`)}</paidia-playground>`;
 
-test("by default an element loads when it comes within one viewport, not before", async ({
-  page,
-}) => {
+test("by default an element loads when it comes within one viewport, not before", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   await open(
     page,
     [
@@ -62,7 +62,9 @@ test("by default an element loads when it comes within one viewport, not before"
   await expect(page.locator("#far .pg-toolbar")).toBeVisible();
 });
 
-test("`idle` and `eager` load far from view; `click` waits for the reader", async ({ page }) => {
+test("`idle` and `eager` load far from view; `click` waits for the reader", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   await open(
     page,
     [

@@ -205,7 +205,9 @@ test("highlightRanges() gives the editor's classes as ranges", async ({ page }) 
   expect(ranges.every((r) => r.classes !== "" && r.to > r.from)).toBe(true);
 });
 
-test("the host types into an editor just begun, and focuses it", async ({ page }) => {
+test("the host types into an editor just begun, and focuses it", { tag: "@cross-browser" }, async ({
+  page,
+}) => {
   const result = await page.evaluate(async () => {
     type El = HTMLElement & {
       state: { editor: string };
