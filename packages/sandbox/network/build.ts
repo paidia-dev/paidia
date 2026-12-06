@@ -24,7 +24,7 @@ export async function networkFrames(
   const { mode } = await stat(join(out, prefix));
   if (!(mode & 0o200)) await chmod(join(out, prefix), mode | 0o200);
   for (const kind of ["wasm", "eval", "plain"] as const) {
-    const html = withNetwork(await readFile(join(out, frames[kind].path), "utf8"), kind, network);
+    const html = withNetwork(await readFile(join(out, frames[kind].path), "utf8"), network);
     const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)?.[1];
     const hash = createHash("sha256").update(html).digest("hex").slice(0, 12);
     const path = `${prefix}network/${kind}/${hash}.html`;

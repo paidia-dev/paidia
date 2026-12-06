@@ -44,9 +44,9 @@ describe("the policy for a network list (D105)", () => {
   it("makes a document for a list from the default one: the script and hash stay", () => {
     const doc = (meta: string) =>
       `<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${meta}"></head><script>x</script>`;
-    const made = withNetwork(doc(policies("hh==").plain.meta), "plain", network);
+    const made = withNetwork(doc(policies("hh==").plain.meta), network);
     expect(made).toBe(doc(policies("hh==", { extra: connectSrc(network) }).plain.meta));
-    expect(() => withNetwork("<head></head>", "plain", network)).toThrow(/no Content-Security/);
+    expect(() => withNetwork("<head></head>", network)).toThrow(/no Content-Security/);
   });
 });
 

@@ -14,7 +14,7 @@ export const frameVariant = (network: readonly string[]): FrameVariant => ({
   directory: "network",
   listed: (index, kind) => index.sandbox?.frames?.[kind],
   missing: `network [${network.join(" ")}]: build it with \`paidia site --network\``,
-  text: (html, kind) => withNetwork(html, kind, network),
+  text: (html) => withNetwork(html, network),
 });
 
 export async function page(network: readonly string[], host: PageHost): Promise<PageHooks> {
