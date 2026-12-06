@@ -21,6 +21,8 @@ export interface Token {
   dark?: string;
   /** Another token this one is by default: its default is then that token's. */
   from?: string;
+  /** Defined in `marks.css` (`tokens-marks.ts`), which loads when a page first uses marks, bands or compare. */
+  lazy?: true;
   doc: string;
 }
 
@@ -83,34 +85,13 @@ const ANSI_HUE: Record<number, string> = {
 };
 
 /** `currentColor` at a share: a line, a tint or muted text on any page. */
-const ink = (percent: number) => `color-mix(in oklab, currentColor ${percent}%, transparent)`;
+export const ink = (percent: number) =>
+  `color-mix(in oklab, currentColor ${percent}%, transparent)`;
 /** A token with its default and plain value, so that a value built on it holds outside a `.pg`. */
-const use = (name: string, plain: string) => `var(--pg-${name}, var(--pgd-${name}, ${plain}))`;
+export const use = (name: string, plain: string) =>
+  `var(--pg-${name}, var(--pgd-${name}, ${plain}))`;
 const ACCENT = use("accent", "light-dark(#2e61a0, #8ebaf4)");
-const YELLOW = use("yellow", "light-dark(#7a5b00, #d3b36e)");
-const HUE_PLAIN = {
-  red: "light-dark(#97423e, #eea099)",
-  orange: "light-dark(#914b0e, #e7a77c)",
-  green: "light-dark(#23723b, #8bc997)",
-  cyan: "light-dark(#036e77, #65c9d4)",
-  blue: "light-dark(#2e61a0, #8ebaf4)",
-  purple: "light-dark(#704d94, #c5a8e9)",
-} as const;
-const hue = (name: keyof typeof HUE_PLAIN) => use(name, HUE_PLAIN[name]);
-/** A hue as a tint over the ground: a mark or a band that leaves the text readable. */
-const tint = (colour: string, percent: number) =>
-  `color-mix(in oklab, ${colour} ${percent}%, transparent)`;
-/** The band colours, in the order the bands take them: far apart in hue before near ones. */
-const BAND_COLOURS = [
-  hue("blue"),
-  hue("orange"),
-  hue("green"),
-  hue("purple"),
-  YELLOW,
-  hue("cyan"),
-  hue("red"),
-  `color-mix(in oklab, ${hue("red")} 50%, ${hue("purple")})`,
-];
+export const YELLOW = use("yellow", "light-dark(#7a5b00, #d3b36e)");
 const RADIUS = use("radius", "8px");
 const BORDER = use("border", ink(16));
 const SURFACE = ["#ffffff", "#1e2127"] as const;
@@ -164,25 +145,6 @@ export const TOKENS: Token[] = [
     light: `color-mix(in oklab, ${ACCENT} 22%, transparent)`,
     doc: "Code marked by `mark()`.",
   },
-  // Marks in the code (`markers`, D90) and bands (`bands`): tints of the hues, so a preset moves them.
-  { name: "mark", light: ink(14), doc: "Lines and words the page marks in the code (`markers`)." },
-  {
-    name: "ins",
-    light: tint(hue("green"), 24),
-    doc: "Inserted lines and words (`ins`, a `diff` fence).",
-  },
-  {
-    name: "del",
-    light: tint(hue("red"), 24),
-    doc: "Deleted lines and words (`del`, a `diff` fence).",
-  },
-  ...BAND_COLOURS.map(
-    (colour, i): Token => ({
-      name: `band-${i + 1}`,
-      light: tint(colour, 26),
-      doc: `Band ${i + 1}: a source range that parts of an output map to (\`bands\`).`,
-    }),
-  ),
   // Space: a scale on a 4px base, and the names the parts use.
   { name: "space-1", light: "4px", doc: "Spacing scale: 4px." },
   { name: "space-2", light: "8px", doc: "Spacing scale: 8px." },
@@ -342,8 +304,6 @@ export const TOKENS: Token[] = [
   ),
 ];
 
-export const ALL = [...HUES, ...TOKENS];
-
 export const plainOf = (t: Token): string =>
   t.dark === undefined ? t.light : `light-dark(${t.light}, ${t.dark})`;
 
@@ -354,6 +314,6 @@ export function defaultOf(t: Token): string {
 
 /** A fallback chain for an editor outside a `.pg`: the page's, the default, the theme's, the plain value. */
 export function fallback(name: string): string {
-  const t = ALL.find((x) => x.name === name);
+  const t = [...HUES, ...TOKENS].find((x) => x.name === name);
   return `var(--pg-${name}, var(--pgd-${name}, var(--pgt-${name}, ${t ? plainOf(t) : "inherit"})))`;
 }

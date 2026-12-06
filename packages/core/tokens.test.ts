@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { colour, hex, over, ratio } from "./contrast.ts";
-import { ALL, fallback, TOKENS } from "./tokens.ts";
+import { fallback } from "./tokens.ts";
+import { ALL } from "./tokens-all.ts";
 import { sameCss, withDefaults, withReference } from "./tokens-gen.ts";
 
 const root = join(import.meta.dirname, "..", "..");
@@ -14,14 +15,19 @@ describe("tokens", () => {
     expect(sameCss(withDefaults(css), css)).toBe(true);
   });
 
+  test("marks.css holds the generated defaults of the tokens that load with it", () => {
+    const css = read("packages/view/marks.css");
+    expect(sameCss(withDefaults(css, true), css)).toBe(true);
+  });
+
   test("docs/styling.md holds the generated table", () => {
     const md = read("docs/styling.md");
     expect(withReference(md)).toBe(md);
   });
 
   test("every token the stylesheet reads has a default", () => {
-    const css = read("packages/view/playground.css");
-    const known = new Set(TOKENS.map((t) => t.name));
+    const css = read("packages/view/playground.css") + read("packages/view/marks.css");
+    const known = new Set(ALL.map((t) => t.name));
     for (const [, name] of css.matchAll(/var\(--pg-([a-z0-9-]+),/g))
       if (!/^(x|red|orange|yellow|green|cyan|blue|purple)$/.test(name as string))
         expect(known.has(name as string), name).toBe(true);

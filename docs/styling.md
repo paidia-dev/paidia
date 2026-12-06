@@ -85,16 +85,16 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-linked` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 32%, transparent)` |  | Code linked to a hovered item. |
 | `--pg-marked` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 22%, transparent)` |  | Code marked by `mark()`. |
 | `--pg-mark` | `color-mix(in oklab, currentColor 14%, transparent)` |  | Lines and words the page marks in the code (`markers`). |
-| `--pg-ins` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 24%, transparent)` |  | Inserted lines and words (`ins`, a `diff` fence). |
-| `--pg-del` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 24%, transparent)` |  | Deleted lines and words (`del`, a `diff` fence). |
-| `--pg-band-1` | `color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 26%, transparent)` |  | Band 1: a source range that parts of an output map to (`bands`). |
-| `--pg-band-2` | `color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 26%, transparent)` |  | Band 2: a source range that parts of an output map to (`bands`). |
-| `--pg-band-3` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 26%, transparent)` |  | Band 3: a source range that parts of an output map to (`bands`). |
-| `--pg-band-4` | `color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 26%, transparent)` |  | Band 4: a source range that parts of an output map to (`bands`). |
-| `--pg-band-5` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 26%, transparent)` |  | Band 5: a source range that parts of an output map to (`bands`). |
-| `--pg-band-6` | `color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 26%, transparent)` |  | Band 6: a source range that parts of an output map to (`bands`). |
-| `--pg-band-7` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 26%, transparent)` |  | Band 7: a source range that parts of an output map to (`bands`). |
-| `--pg-band-8` | `color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 26%, transparent)` |  | Band 8: a source range that parts of an output map to (`bands`). |
+| `--pg-ins` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 14%, transparent)` |  | Inserted lines and words (`ins`, a `diff` fence). |
+| `--pg-del` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 14%, transparent)` |  | Deleted lines and words (`del`, a `diff` fence). |
+| `--pg-band-1` | `color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)` |  | Band 1: a source range that parts of an output map to (`bands`). |
+| `--pg-band-2` | `color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 16%, transparent)` |  | Band 2: a source range that parts of an output map to (`bands`). |
+| `--pg-band-3` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 16%, transparent)` |  | Band 3: a source range that parts of an output map to (`bands`). |
+| `--pg-band-4` | `color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 16%, transparent)` |  | Band 4: a source range that parts of an output map to (`bands`). |
+| `--pg-band-5` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 16%, transparent)` |  | Band 5: a source range that parts of an output map to (`bands`). |
+| `--pg-band-6` | `color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 16%, transparent)` |  | Band 6: a source range that parts of an output map to (`bands`). |
+| `--pg-band-7` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 16%, transparent)` |  | Band 7: a source range that parts of an output map to (`bands`). |
+| `--pg-band-8` | `color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)` |  | Band 8: a source range that parts of an output map to (`bands`). |
 | `--pg-space-1` | `4px` |  | Spacing scale: 4px. |
 | `--pg-space-2` | `8px` |  | Spacing scale: 8px. |
 | `--pg-space-3` | `12px` |  | Spacing scale: 12px. |

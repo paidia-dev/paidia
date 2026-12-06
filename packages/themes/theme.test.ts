@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { colour, hex, over, ratio } from "../core/contrast.ts";
 import { sameCss } from "../core/tokens-gen.ts";
-import { ALL } from "../core/tokens.ts";
+import { ALL } from "../core/tokens-all.ts";
 import { files } from "./generate.ts";
 import {
   customValues,

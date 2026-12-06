@@ -6,7 +6,8 @@
  * preview takes the theme through one constructed style sheet.
  */
 import { colour, hex, ratio } from "../../core/contrast.ts";
-import { ALL, HUES } from "../../core/tokens.ts";
+import { HUES } from "../../core/tokens.ts";
+import { ALL } from "../../core/tokens-all.ts";
 import { type Hues, PRESETS, type Preset, type Scheme } from "../presets.ts";
 import { grounds, presetValues, resolveAll, themeCss } from "../theme.ts";
 import { refusal } from "../values.ts";

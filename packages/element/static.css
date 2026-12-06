@@ -128,10 +128,10 @@
     background: var(--_mark, color-mix(in oklab, currentColor 10%, transparent));
   }
   .pg-static .pg-line-ins {
-    --_mark: var(--pg-ins, var(--pgd-ins, color-mix(in oklab, green 22%, transparent)));
+    --_mark: var(--pg-ins, var(--pgd-ins, color-mix(in oklab, green 14%, transparent)));
   }
   .pg-static .pg-line-del {
-    --_mark: var(--pg-del, var(--pgd-del, color-mix(in oklab, red 22%, transparent)));
+    --_mark: var(--pg-del, var(--pgd-del, color-mix(in oklab, red 14%, transparent)));
   }
   .pg-static .pg-word-mark {
     color: inherit;
@@ -145,10 +145,10 @@
     text-decoration: none;
   }
   .pg-static .pg-word-ins {
-    background: var(--pg-ins, var(--pgd-ins, color-mix(in oklab, green 34%, transparent)));
+    background: var(--pg-ins, var(--pgd-ins, color-mix(in oklab, green 22%, transparent)));
   }
   .pg-static .pg-word-del {
-    background: var(--pg-del, var(--pgd-del, color-mix(in oklab, red 34%, transparent)));
+    background: var(--pg-del, var(--pgd-del, color-mix(in oklab, red 22%, transparent)));
   }
   @media (forced-colors: active) {
     .pg-static .pg-line-mark,
