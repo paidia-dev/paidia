@@ -19,7 +19,7 @@
     ],
     "active": [
       "/assets/editor-lsp-*.js",
-      "/assets/lsp-session-*.js",
+      "/assets/lsp-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"
@@ -45,7 +45,7 @@
     ],
     "active": [
       "/assets/editor-lsp-*.js",
-      "/assets/lsp-session-*.js",
+      "/assets/lsp-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"
@@ -71,7 +71,7 @@
     ],
     "active": [
       "/assets/editor-lsp-*.js",
-      "/assets/lsp-session-*.js",
+      "/assets/lsp-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"
@@ -97,7 +97,7 @@
     ],
     "active": [
       "/assets/editor-lsp-*.js",
-      "/assets/lsp-session-*.js",
+      "/assets/lsp-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"

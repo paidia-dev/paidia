@@ -6897,7 +6897,7 @@ A reader sees no change; a site gets `control(pg, name)` and `defineControl`.
   receives the reader's event and passes it on; presses never reject: a refused or failed run
   is the output's status.
 - **The snapshot.** `state` reads a `ControlSnapshot`: `phase`, `state`, `outputs`, `progress`
-  and `usesError` of the model's snapshot, and `ControlFacts` the snapshot does not carry:
+  and `usesError` of the model's snapshot, and `ControlFacts` the snapshot does not carry (D117 moved them into the snapshot):
   the declared outputs and the language (known once the package loaded), and what the view
   knows of itself (`output`, `readOnly`, `keymap`, `examples`). All plain data, so a test builds
   one by hand; `controlSnapshot(pg, view)` builds one from a playground.
@@ -6928,6 +6928,54 @@ A reader sees no change; a site gets `control(pg, name)` and `defineControl`.
 - **Not done:** the reader's event as `by` (W6 changes `RunOptions.by`; the presses pass
   `{ by: "reader" }` until then); `<paidia-control>`, `commandfor`, the `toolbar` attribute's
   `edit` (W9).
+
+### D117. The model core, features and the facade (W8, 2026-12-06)
+
+The ninth work package of D108. `core/playground.ts` is split: `core/model/` (the model),
+`core/features/` (what a playground has beyond the core) and `core/facade.ts` (the documented
+`Playground`). A reader sees no change; a site that bundles its own gets `createModel()`.
+
+- **The model.** `Model` (`model/model.ts`) holds the store, the document and its provenance,
+  the run, the live and change outputs, the cells, marks, examples and the remote's state, the
+  editor machinery, `seed`, `use`, `loadFeature` and `load`. `createModel(options)` makes one,
+  with the features it is given by `use()` and no other; a bundler drops the rest.
+  `createPlayground()` (`facade.ts`) is a `Model` with loaders for the built-in features and the
+  documented methods that call them (`await loadFeature("lsp")`, then the feature). The
+  snapshot keys of a feature the page has not loaded hold their empty values.
+- **`Feature` and `FeatureHost`** (`model/feature.ts`). `{ name, needs?, install(host) }`;
+  the host gives the public model, `slice(initial, derive?)` (snapshot keys the feature owns;
+  built-in ones sit at the top of the snapshot, a third party's under `snapshot.ext[name]`
+  and its name has a dot), `document(contribute)` (parts before the reader's, each with
+  `provenance`; absent means `foreign`), `onCode`, `link(methods, notifications?)` and
+  `onDispose`. A built-in feature (`builtin()`) also gets `host.core` (`model/internals.ts`):
+  the connection, the composed document, the editor, engine hooks (`EngineClient`) and stored
+  sources. **Unstable until 1.0.0**; a hook that has one user at the release goes.
+- **`link()`** reaches the kernel's closed list of queries (`QUERIES`,
+  `QUERY_NOTIFICATIONS`) and nothing else. Document sync, `initialize`, `start`, `produce`
+  (and `playground/action`, for a feature has no reason to press the reader's actions) are
+  refused with a `TypeError`; a test proves each.
+- **Moved, one commit each:** `lsp` (the session, queries, the editor's client; headless
+  initialize and sync stay in the core, because a run needs them), `storage`
+  (`features/stored.ts`, so the chunk has its own name) and `share`. The core loads `lsp` when
+  the server's worker is wanted. Slot rows in `modules.ts`: `lsp` (the old `lsp-session` and
+  the feature), `stored`, `share`, and `storage-codec` (the format they share).
+- **Read-only.** A share link or a stored entry never replaces the code of a read-only
+  playground: both are ignored there, with one console note. `load(text, { provenance })` and
+  the custom storage adapter's default (N2, D115) are as before.
+- **`ControlFacts` is gone.** The snapshot carries the declared outputs, the language
+  (`language: { id, name, … }`, empty until the package loads), `readOnly`, `keymap` and the
+  example count; a control's `ControlSnapshot` is a pick of it, and what only a view knows
+  (`output`) is `ViewFacts`. `tokens()` stays empty until the highlighter loads.
+- **Sizes.** The `playground` chunk shrank (76.4 kB, ceiling 77.9 kB); `lsp` 6.6 kB; `stored`
+  and `share` under 1 kB each, `storage-codec` 1.5 kB. `headless` (`createModel` and one run)
+  is built by `checks.configurations` with no highlighter, editor or view.
+- **Not done:** `cells`, `marks`, `examples` and `remote` stay in the model core. Cells shape
+  the composed document, the trust that picks the engine and the admission of every press;
+  moving them means `document()` contributions from a feature feed `#trust()` and
+  `#whyDocument()`, and the hooks it needs (`placeEngine`, `beforeRun`) have one user. They move
+  when a second feature needs the hook (the rule above), not before; the core is therefore
+  larger than the 1,700 lines the plan names (about 2,550). Public npm entries for `createModel`
+  and the feature types are exported from `paidia/core` (no separate `paidia/model`).
 
 ### D129. The fewest tests that prove every feature (2026-12-06)
 

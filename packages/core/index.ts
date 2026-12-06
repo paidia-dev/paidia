@@ -48,6 +48,17 @@ export {
   type Selection,
   type StorageOption,
 } from "./facade.ts";
+export type {
+  CodeChange,
+  Disposer,
+  DocumentContribution,
+  DocumentPart,
+  Feature,
+  FeatureHost,
+  Link,
+  Slice,
+} from "./model/feature.ts";
+export { createModel, type Model } from "./model/model.ts";
 export { addStyleSheet, setDefaultStyles } from "./styles.ts";
 export {
   browserStorage,

@@ -14,7 +14,7 @@ import type { Token } from "./highlight.ts";
 import { type FeatureLoaders, Model } from "./model/model.ts";
 import type {} from "./features/lsp.ts";
 import type {} from "./features/share.ts";
-import type {} from "./features/storage.ts";
+import type {} from "./features/stored.ts";
 import type {
   CodeAction,
   CodeLocation,
@@ -231,7 +231,7 @@ export interface Playground extends EventTarget {
  */
 const LOADERS: FeatureLoaders = {
   lsp: () => import("./features/lsp.ts").then((m) => m.lsp),
-  storage: () => import("./features/storage.ts").then((m) => m.storage),
+  storage: () => import("./features/stored.ts").then((m) => m.storage),
   share: () => import("./features/share.ts").then((m) => m.share),
 };
 

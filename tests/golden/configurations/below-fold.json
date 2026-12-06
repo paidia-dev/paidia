@@ -29,7 +29,7 @@
       "/blobs/*.js",
       "/blobs/*.txt",
       "/element/editor-lsp-*.js",
-      "/element/lsp-session-*.js",
+      "/element/lsp-*.js",
       "/frame/wasm/*.html"
     ]
   }

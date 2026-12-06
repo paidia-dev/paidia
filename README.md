@@ -144,6 +144,12 @@ const errors = pg.select((s) => s.diagnostics);      // one part, identical unti
 errors.subscribe(() => show(errors.get()));
 ```
 
+`createModel()` is the same model with no feature in the bundle: the language server's
+queries, storage and share links are features (`lsp`, `storage`, `share`) that `createPlayground()`
+loads when a page needs them; a bundle of `createModel()` holds none, and a site's own feature
+joins with `pg.use(feature)`. A share link or a stored program never replaces the code of a read-only
+playground. The feature interface is unstable until 1.0.0 (docs/plan.md D117).
+
 A site that draws its own buttons reads the toolbar's logic from `paidia/controls`: Run's
 label, its download size, when it is disabled or busy, and what a press does, each one
 definition the toolbar uses too (docs/plan.md D116). A press passes the reader's event on:
