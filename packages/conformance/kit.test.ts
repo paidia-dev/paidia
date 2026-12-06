@@ -61,6 +61,19 @@ describe.concurrent("the conformance kit", () => {
       expect(findings.map((f) => f.check)).toContain(`server:js: session ${feature}`);
   });
 
+  it("waits for diagnostics that come late, as a server under load gives them", async () => {
+    // The session settles one second after the text; a server slower than that is not silent.
+    const dir = await echo((s) =>
+      s.replace(
+        "function diagnostics(uri) {",
+        "function diagnostics(uri) {\n  setTimeout(function () { diagnosticsNow(uri); }, 2500);\n}\nfunction diagnosticsNow(uri) {",
+      ),
+    );
+    const findings = await checkPackage(dir, options);
+    expect(report(findings)).not.toContain("FAIL");
+    expect(findings.map((f) => f.check)).toContain("server:js: session diagnostics");
+  });
+
   it("fails a package that names other features to the session than to the kit's client", async () => {
     // The session's initialize lists the host's item kinds; the kit's client lists none.
     const dir = await echo((s) =>

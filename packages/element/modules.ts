@@ -287,12 +287,35 @@ export const MODULES = {
   },
   "editor-lsp": {
     holds:
-      "the editor as a client of the session: diagnostics, completion, hover, signature help, inlay hints, semantic tokens, keys for format and definition",
+      "the editor as a client of the session: diagnostics, completion, hover, signature help, inlay hints, semantic tokens, document highlights, folding by the server's ranges, keys for format, definition, rename, references and code actions",
     by: ['`editor="full"` and a worker serving `lsp`, minus what `disable` names'],
     loads: "active",
     needs: ["editor-basic", "lsp"],
     files: ["editor-lsp"],
-    budget: 7500,
+    budget: 8300,
+    reach: "page",
+  },
+  "editor-refactor": {
+    holds:
+      "what the editor asks the reader before a request goes to the server (D94): the new name of a rename, the references and the code actions as lists at the cursor",
+    by: [
+      "F2, Shift+F12 or Ctrl+. in an editor whose server offers it",
+      "the `rename` and `actions` controls",
+    ],
+    loads: "use",
+    needs: ["editor-lsp"],
+    files: ["refactor"],
+    budget: 1500,
+    reach: "page",
+  },
+  degradations: {
+    holds:
+      "the `degradations` feature (D94): the features the package's first variant declares that the fallback this browser runs lacks",
+    by: ["a playground whose chosen variant lacks features the first one declares"],
+    loads: "active",
+    needs: ["playground"],
+    files: ["degradations"],
+    budget: 300,
     reach: "page",
   },
   lsp: {

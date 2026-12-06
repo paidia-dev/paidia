@@ -56,6 +56,9 @@ const CLASS: Record<string, string> = {
   reset: "pg-reset",
   edit: "pg-reset pg-edit",
   diff: "pg-reset pg-diff",
+  format: "pg-reset pg-format",
+  rename: "pg-reset pg-rename",
+  "code-actions": "pg-reset pg-code-actions",
 };
 
 /** The names `drawControl` draws. */
@@ -69,6 +72,9 @@ export const DRAWN = [
   "diff",
   "examples",
   "edit",
+  "format",
+  "rename",
+  "code-actions",
 ];
 
 export function drawControl(

@@ -13,9 +13,24 @@ export const EDITOR_PHRASES = {
   close: "phraseClose",
 } as const satisfies Record<string, MessageKey>;
 
+/**
+ * The words of the editor's own panels (docs/plan.md D94: rename, references, code actions),
+ * asked for with `state.phrase()` as CodeMirror's are, so one translator says all of them.
+ */
+export const PANEL_PHRASES = {
+  "New name": "phraseRenameTo",
+  References: "phraseReferences",
+  "No references found": "phraseNoReferences",
+  "Code actions": "phraseCodeActions",
+  "No code actions here": "phraseNoCodeActions",
+} as const satisfies Record<string, MessageKey>;
+
 /** The value of `EditorState.phrases`: each phrase as the translator says it. */
 export function editorPhrases(t: Translator): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(EDITOR_PHRASES).map(([phrase, key]) => [phrase, t(key)]),
+    Object.entries({ ...EDITOR_PHRASES, ...PANEL_PHRASES }).map(([phrase, key]) => [
+      phrase,
+      t(key),
+    ]),
   );
 }

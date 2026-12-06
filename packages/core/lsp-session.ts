@@ -49,6 +49,7 @@ export type {
   InlayHintAnswer,
   Location,
   Markup,
+  PrepareRename,
   SemanticToken,
   SignatureAnswer,
   TextEdit,
@@ -644,6 +645,19 @@ export class LspSession {
     return { edits: shape.textEdits(raw), version };
   }
 
+  /**
+   * Whether the symbol at `at` may be renamed, and the range and name to start from: `{}` leaves
+   * both to the host (a server with no prepare step), null when the server refuses.
+   */
+  async prepareRename(at: Position): Promise<shape.PrepareRename | null> {
+    this.flush();
+    if (!this.capabilities.rename) return null;
+    if (obj(this.#connection.server["renameProvider"])?.["prepareProvider"] !== true) return {};
+    return shape.prepareRename(
+      await this.#ask("textDocument/prepareRename", { position: at }, true),
+    );
+  }
+
   /** The edit that renames the symbol at `at`; null when the server refuses or there is no symbol. */
   async rename(
     at: Position,
@@ -651,11 +665,7 @@ export class LspSession {
   ): Promise<{ edit: shape.WorkspaceEdit; version: number } | null> {
     this.flush();
     const version = this.#version;
-    const prepare = obj(this.#connection.server["renameProvider"])?.["prepareProvider"] === true;
-    if (prepare) {
-      const ok = await this.#ask("textDocument/prepareRename", { position: at }, true);
-      if (ok === null || ok === undefined) return null;
-    }
+    if ((await this.prepareRename(at)) === null) return null;
     const raw = await this.#ask(
       "textDocument/rename",
       { position: at, newName },

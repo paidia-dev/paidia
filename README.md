@@ -193,7 +193,7 @@ definition the toolbar uses too (docs/plan.md D116). A press passes the reader's
 ```ts
 import { control, defineControl } from "paidia/controls";
 
-const run = control(pg, "run");                      // also stop, reset, activate, refresh, keymap, edit
+const run = control(pg, "run");                      // also stop, reset, activate, refresh, keymap, edit, format, rename, code-actions
 const draw = () => { button.textContent = run.state(translator).label; };
 run.subscribe(draw);
 button.onclick = (event) => run.press(event);
@@ -216,6 +216,16 @@ Positions are in the reader's code; an edit that reaches hidden code is refused.
 what the server offers (`pg.capabilities`, also in the snapshot, all false until it is ready) and
 answers nothing before the engine runs. The editor is a client of the same session (docs/plan.md
 D85, D114); with `editor: "plain"`, `"basic"` or `"none"` there is no session and the queries answer nothing.
+
+**What the server's requests look like in the editor** (docs/plan.md D94): the cursor's name has its
+other places marked (`--pg-highlight-read`, `--pg-highlight-write`), Ctrl-Shift-[ and ] fold and unfold by
+the server's ranges, F2 asks for a new name, Shift-F12 lists the references, Ctrl-. the code actions and
+Shift-Alt-F formats (the selection, when the server formats a range). The toolbar names `format`,
+`rename` and `code-actions` draw the same as buttons (`toolbar="run format rename"`): they are not
+there when the package has no server or the server cannot do it, cannot be pressed until the server has
+answered, and refuse in a read-only editor; either way the toolbar keeps its line. `disable="rename folding"`
+turns requests off. When this browser runs a fallback variant that lacks features the package's first one
+declares, the output says so. [docs/browsers.md](docs/browsers.md) lists what degrades where.
 
 **How much editor.** `editor` (an option, and the attribute on `<paidia-playground>`) is `none`
 (the page's own code stays, read-only, and no editor is downloaded), `plain` (the browser's own

@@ -431,6 +431,17 @@ ${ROLES.map((r) => `.pg-t-${r} { color: ${v(`token-${r}`)}; }`).join("\n")}
 .cm-editor .pg-prelude-line { opacity: 0.7; }
 .cm-editor .pg-marked { background: ${v("marked")}; border-radius: ${v("radius-small")}; }
 .cm-editor .pg-linked { background: ${v("linked")}; border-radius: ${v("radius-small")}; }
+.cm-editor .pg-highlight-read { background: ${v("highlight-read")}; border-radius: ${v("radius-small")}; }
+.cm-editor .pg-highlight-write { background: ${v("highlight-write")}; border-radius: ${v("radius-small")}; }
+.cm-editor .cm-foldPlaceholder { color: ${v("muted")}; background: ${v("hover")}; border: none;
+  border-radius: ${v("radius-small")}; padding: 0 4px; }
+.cm-editor .pg-rename-input { font: inherit; color: inherit; background: transparent; margin: 2px;
+  border: 1px solid ${v("border")}; border-radius: ${v("radius-small")}; padding: 2px 6px; }
+.cm-editor .pg-list { list-style: none; margin: 0; padding: 2px; max-height: 12em; overflow: auto;
+  font-family: ${v("tooltip-font")}; outline: none; }
+.cm-editor .pg-list:focus-visible { outline: 2px solid ${v("focus")}; outline-offset: -2px; }
+.cm-editor .pg-list li { padding: 2px 8px; cursor: pointer; white-space: pre; }
+.cm-editor .pg-list li[aria-selected="true"] { background: ${v("selection")}; }
 .cm-editor .cm-lintRange-error, .cm-editor .cm-lintRange-warning,
 .cm-editor .cm-lintRange-info, .cm-editor .cm-lintRange-hint {
   background-image: none !important; text-decoration: underline wavy; text-underline-offset: 3px; }

@@ -20,6 +20,7 @@ import type {} from "./features/diff.ts";
 import type {} from "./features/cells.ts";
 import type {} from "./features/remote.ts";
 import type {} from "./features/autorun.ts";
+import type {} from "./features/degradations.ts";
 import type {} from "./features/stored.ts";
 import type { LineDiff } from "./diff.ts";
 import type {
@@ -172,6 +173,12 @@ export interface Playground extends EventTarget {
   format(options?: { range?: RangeInput }): Promise<boolean>;
   /** Renames the symbol at `at`; the number of edits applied (0: refused). */
   rename(at: number | Position, newName: string): Promise<number>;
+  /**
+   * Opens the editor's own box for a request that needs the reader's input, at the cursor: the
+   * new name of a rename, or the list of code actions. False without the `full` editor, a
+   * server that offers it, or in a read-only editor (D94).
+   */
+  command(name: "rename" | "code-actions"): Promise<boolean>;
   tokens(): Token[];
   mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
   /** What hovering an output marks (an item's range); `null` clears. */
@@ -265,6 +272,7 @@ const LOADERS: FeatureLoaders = {
   remote: () => import("./features/remote.ts").then((m) => m.remote),
   cells: () => import("./features/cells.ts").then((m) => m.cells),
   autorun: () => import("./features/autorun.ts").then((m) => m.autorun),
+  degradations: () => import("./features/degradations.ts").then((m) => m.degradations),
 };
 
 /** The snapshot keys of the features, empty until one is installed. */
@@ -278,6 +286,7 @@ const EMPTY = {
   usesError: undefined,
   diagnostics: [],
   capabilities: NO_CAPABILITIES,
+  degraded: [],
 };
 
 /**
@@ -471,6 +480,9 @@ class PlaygroundFacade extends Model implements Playground {
   }
   async rename(at: number | Position, newName: string) {
     return (await this.loadFeature("lsp")).rename(at, newName);
+  }
+  async command(name: "rename" | "code-actions") {
+    return (await this.loadFeature("lsp")).command(name);
   }
 }
 

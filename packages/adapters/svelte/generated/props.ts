@@ -24,7 +24,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   tabs?: string;
   /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
   live?: string;
-  /** The toolbar's items, from `run stop reset activate edit examples keymap diff`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). */
+  /** The toolbar's items, from `run stop reset activate edit examples keymap diff format rename code-actions`, separated by spaces (default `run stop reset`; `edit`, `activate`, `format`, `rename` and `code-actions` only when named). `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. */
   toolbar?: string;
   /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   readonly?: boolean;
@@ -38,7 +38,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   label?: string;
   /** The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92). */
   dependsOn?: string;
-  /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`. */
+  /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`. */
   disable?: string;
   /** A name under which `#<name>=…` in the address pre-fills this playground. */
   share?: string;
@@ -104,6 +104,18 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   diffIcon?: Snippet;
   /** Slot `diff-label`. Replaces Pin's label. */
   diffLabel?: Snippet;
+  /** Slot `format-icon`. An icon before Format's label. */
+  formatIcon?: Snippet;
+  /** Slot `format-label`. Replaces Format's label. */
+  formatLabel?: Snippet;
+  /** Slot `rename-icon`. An icon before Rename's label. */
+  renameIcon?: Snippet;
+  /** Slot `rename-label`. Replaces Rename's label. */
+  renameLabel?: Snippet;
+  /** Slot `code-actions-icon`. An icon before Code actions' label. */
+  codeActionsIcon?: Snippet;
+  /** Slot `code-actions-label`. Replaces Code actions' label. */
+  codeActionsLabel?: Snippet;
   /** The code changed: the new text, then the event's detail. Called for every change but the wrapper's own writes (`value`). */
   onchange?: (value: string, detail: { changes: unknown[]; value: string; by: "reader" | "host" }) => void;
   /** The engine, server or editor changed state. */
@@ -125,7 +137,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
 export interface PlaygroundControlProps extends Omit<HTMLAttributes<PaidiaControlElement>, "style" | "children" | "onchange"> {
   /** The id of the `paidia-playground` to control. */
   for?: string;
-  /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`) or one the site defined with `defineControl`. */
+  /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`, `format`, `rename`, `code-actions`) or one the site defined with `defineControl`. */
   name?: string;
   /** The output a control such as Run or Refresh is for; every output by default. */
   output?: string;

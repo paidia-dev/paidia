@@ -77,7 +77,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The toolbar's items, from `run stop reset activate edit examples keymap diff`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named)."
+              "description": "The toolbar's items, from `run stop reset activate edit examples keymap diff format rename code-actions`, separated by spaces (default `run stop reset`; `edit`, `activate`, `format`, `rename` and `code-actions` only when named). `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor."
             },
             {
               "name": "readonly",
@@ -126,7 +126,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`."
+              "description": "Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`."
             },
             {
               "name": "share",
@@ -998,6 +998,30 @@
               "description": "Edit's label."
             },
             {
+              "name": "format",
+              "description": "The Format button, where the page names `format` in `toolbar` and the language server can format."
+            },
+            {
+              "name": "rename",
+              "description": "The Rename button, where the page names `rename` in `toolbar` and the language server can rename."
+            },
+            {
+              "name": "code-actions",
+              "description": "The Code actions button, where the page names `code-actions` in `toolbar` and the language server offers code actions."
+            },
+            {
+              "name": "format-label",
+              "description": "Format's label."
+            },
+            {
+              "name": "rename-label",
+              "description": "Rename's label."
+            },
+            {
+              "name": "code-actions-label",
+              "description": "Code actions' label."
+            },
+            {
               "name": "activate",
               "description": "The Activate button, where the page names `activate` in `toolbar`."
             },
@@ -1076,6 +1100,10 @@
             {
               "name": "placeholder",
               "description": "The text in an output that has not run."
+            },
+            {
+              "name": "degraded",
+              "description": "A note above an output: this browser runs a build of the language that lacks features the package declares (docs/plan.md D94)."
             },
             {
               "name": "remote",
@@ -1206,6 +1234,30 @@
             {
               "name": "diff-label",
               "description": "Replaces Pin's label."
+            },
+            {
+              "name": "format-icon",
+              "description": "An icon before Format's label."
+            },
+            {
+              "name": "format-label",
+              "description": "Replaces Format's label."
+            },
+            {
+              "name": "rename-icon",
+              "description": "An icon before Rename's label."
+            },
+            {
+              "name": "rename-label",
+              "description": "Replaces Rename's label."
+            },
+            {
+              "name": "code-actions-icon",
+              "description": "An icon before Code actions' label."
+            },
+            {
+              "name": "code-actions-label",
+              "description": "Replaces Code actions' label."
             }
           ],
           "cssProperties": [
@@ -1393,6 +1445,16 @@
               "name": "--pg-band-8",
               "description": "Band 8: a source range that parts of an output map to (`bands`).",
               "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-highlight-read",
+              "description": "Other places that read the name at the cursor (the server's document highlights).",
+              "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-highlight-write",
+              "description": "Places that write the name at the cursor (the server's document highlights).",
+              "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 34%, transparent)"
             },
             {
               "name": "--pg-space-1",
@@ -1729,7 +1791,7 @@
         {
           "kind": "class",
           "name": "PaidiaControl",
-          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap or Refresh, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename or Code actions, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
           "customElement": true,
           "tagName": "paidia-control",
           "superclass": {
@@ -1748,7 +1810,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`) or one the site defined with `defineControl`."
+              "description": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`, `format`, `rename`, `code-actions`) or one the site defined with `defineControl`."
             },
             {
               "name": "output",
@@ -1909,6 +1971,30 @@
             {
               "name": "edit-label",
               "description": "Edit's label."
+            },
+            {
+              "name": "format",
+              "description": "The Format button."
+            },
+            {
+              "name": "format-label",
+              "description": "Format's label."
+            },
+            {
+              "name": "rename",
+              "description": "The Rename button."
+            },
+            {
+              "name": "rename-label",
+              "description": "Rename's label."
+            },
+            {
+              "name": "code-actions",
+              "description": "The Code actions button."
+            },
+            {
+              "name": "code-actions-label",
+              "description": "Code actions' label."
             },
             {
               "name": "activate",
@@ -2138,6 +2224,16 @@
               "name": "--pg-band-8",
               "description": "Band 8: a source range that parts of an output map to (`bands`).",
               "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-highlight-read",
+              "description": "Other places that read the name at the cursor (the server's document highlights).",
+              "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-highlight-write",
+              "description": "Places that write the name at the cursor (the server's document highlights).",
+              "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 34%, transparent)"
             },
             {
               "name": "--pg-space-1",
@@ -2724,6 +2820,10 @@
               "description": "The text in an output that has not run."
             },
             {
+              "name": "degraded",
+              "description": "A note above an output: this browser runs a build of the language that lacks features the package declares (docs/plan.md D94)."
+            },
+            {
               "name": "remote",
               "description": "The question whether the code may go to the site's remote, in an output."
             },
@@ -3011,6 +3111,16 @@
               "name": "--pg-band-8",
               "description": "Band 8: a source range that parts of an output map to (`bands`).",
               "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-highlight-read",
+              "description": "Other places that read the name at the cursor (the server's document highlights).",
+              "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-highlight-write",
+              "description": "Places that write the name at the cursor (the server's document highlights).",
+              "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 34%, transparent)"
             },
             {
               "name": "--pg-space-1",
@@ -3799,6 +3909,16 @@
               "name": "--pg-band-8",
               "description": "Band 8: a source range that parts of an output map to (`bands`).",
               "default": "color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-highlight-read",
+              "description": "Other places that read the name at the cursor (the server's document highlights).",
+              "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)"
+            },
+            {
+              "name": "--pg-highlight-write",
+              "description": "Places that write the name at the cursor (the server's document highlights).",
+              "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 34%, transparent)"
             },
             {
               "name": "--pg-space-1",

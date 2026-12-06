@@ -54,6 +54,7 @@ import {
   type ItemsDetail,
   isLocaleTag,
   KINDS,
+  lackedFeatures,
   type OutputDecl,
   type OutputSnapshot,
   type OutputStatus,
@@ -1279,6 +1280,9 @@ export class Model extends EventTarget {
       this.#loaders?.lsp
     )
       await this.loadFeature("lsp").catch(() => undefined);
+    // This browser runs a variant that lacks what the first declares: the feature says so (D94).
+    if (lackedFeatures(l.manifest, l.download.variant).length > 0 && this.#loaders?.degradations)
+      await this.loadFeature("degradations").catch(() => undefined);
     await Promise.all([...this.#clients].map((client) => client.connect?.(l)));
   }
 

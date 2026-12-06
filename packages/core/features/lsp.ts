@@ -8,6 +8,7 @@
  * Loads when the model wants the server (an editor attaches, `activate()` runs) or a query
  * method is called; a model made by `createModel()` names it in `use(lsp)`.
  */
+import type { EditorView } from "@codemirror/view";
 import type { Position, Range, RangeInput } from "../../protocol/index.ts";
 import type { Connection } from "../../kernel/index.ts";
 import { codeChanges } from "../queries/edits.ts";
@@ -21,6 +22,7 @@ import {
 import type { TextChange } from "../changes.ts";
 import { LspConnection, type LspSession } from "../lsp-session.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
+import type { EditorAdapter } from "../editor.ts";
 import { builtin } from "../model/internals.ts";
 import type {
   CodeAction,
@@ -53,6 +55,7 @@ export interface LspApi {
   applyCodeAction(action: CodeAction): Promise<boolean>;
   format(options?: { range?: RangeInput }): Promise<boolean>;
   rename(at: number | Position, newName: string): Promise<number>;
+  command(name: "rename" | "code-actions"): Promise<boolean>;
 }
 
 declare module "../model/feature.ts" {
@@ -473,6 +476,17 @@ export const lsp = /* @__PURE__ */ builtin<LspApi>("lsp", (host) => {
     });
   }
 
+  /** The editor's own box for a request that asks the reader something (the toolbar's Rename and Actions). */
+  async function command(name: "rename" | "code-actions"): Promise<boolean> {
+    const editor = core.editor() as (EditorAdapter & { view?: EditorView }) | undefined;
+    const caps = capabilities();
+    const offered = name === "rename" ? caps.rename : caps.codeActions;
+    if (!editor?.view || !session || !offered || model.readOnly || core.rung() !== "full")
+      return false;
+    const { runCommand } = await import("../editor-lsp.ts");
+    return runCommand(editor.view, name);
+  }
+
   return {
     hover,
     inlayHints,
@@ -487,5 +501,6 @@ export const lsp = /* @__PURE__ */ builtin<LspApi>("lsp", (host) => {
     applyCodeAction,
     format,
     rename,
+    command,
   };
 });

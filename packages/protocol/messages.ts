@@ -46,10 +46,18 @@ export interface Messages {
   vimKeys: string;
   /** Toggle button that holds an output's current result to compare later results with. @max 14 */
   pin: string;
+  /** Button that formats the code with the language server. @max 14 */
+  format: string;
+  /** Button that renames the name at the cursor. @max 14 */
+  rename: string;
+  /** Button that lists the language server's fixes and refactorings at the cursor. @max 20 */
+  codeActions: string;
   /** Note: the engine runs as plain JavaScript because this browser lacks something. @max 36 */
   jsFallback: string;
   /** Tooltip of that note: {features} is a list of browser features. */
   missingFeatures: string;
+  /** Note above an output when this browser runs a build of the language that lacks features the package declared elsewhere: {name} is the language, {features} a list of the package's own feature names ("input"). */
+  degraded: string;
   /** Name of the row of tabs, one per output. @max 18 */
   outputsLabel: string;
   /** Name of an example without a title: {n} is its place in the list. */
@@ -182,6 +190,16 @@ export interface Messages {
   phraseSelectionDeleted: string;
   /** The editor's own phrase: the label of a button that closes a panel or a dialog. @max 16 */
   phraseClose: string;
+  /** The editor's own phrase: the name of the box where the new name of a renamed symbol is typed (screen readers). @max 30 */
+  phraseRenameTo: string;
+  /** The editor's own phrase: the name of the list of places that use the name at the cursor (screen readers). @max 30 */
+  phraseReferences: string;
+  /** The editor's own phrase: said when the name at the cursor is used nowhere else. @max 40 */
+  phraseNoReferences: string;
+  /** The editor's own phrase: the name of the list of fixes and refactorings the language server offers (screen readers). @max 30 */
+  phraseCodeActions: string;
+  /** The editor's own phrase: said when the language server offers no fix at the cursor. @max 40 */
+  phraseNoCodeActions: string;
 
   // ---- Numbers
   /** A size in bytes: {n} is a number. */
@@ -237,8 +255,12 @@ export const english: Messages = {
   examples: "Examples",
   vimKeys: "Vim keys",
   pin: "Pin",
+  format: "Format",
+  rename: "Rename",
+  codeActions: "Code actions",
   jsFallback: "JavaScript fallback",
   missingFeatures: "This browser lacks {features}",
+  degraded: "In this browser {name} runs without {features}.",
   outputsLabel: "Outputs",
   exampleN: "Example {n}",
 
@@ -305,6 +327,11 @@ export const english: Messages = {
   phraseCompletions: "Completions",
   phraseSelectionDeleted: "Selection deleted",
   phraseClose: "close",
+  phraseRenameTo: "New name",
+  phraseReferences: "References",
+  phraseNoReferences: "No references found",
+  phraseCodeActions: "Code actions",
+  phraseNoCodeActions: "No code actions here",
 
   sizeB: "{n} B",
   sizeKB: "{n} kB",

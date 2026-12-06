@@ -95,6 +95,8 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-band-6` | `color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 16%, transparent)` |  | Band 6: a source range that parts of an output map to (`bands`). |
 | `--pg-band-7` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 16%, transparent)` |  | Band 7: a source range that parts of an output map to (`bands`). |
 | `--pg-band-8` | `color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)` |  | Band 8: a source range that parts of an output map to (`bands`). |
+| `--pg-highlight-read` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)` |  | Other places that read the name at the cursor (the server's document highlights). |
+| `--pg-highlight-write` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 34%, transparent)` |  | Places that write the name at the cursor (the server's document highlights). |
 | `--pg-space-1` | `4px` |  | Spacing scale: 4px. |
 | `--pg-space-2` | `8px` |  | Spacing scale: 8px. |
 | `--pg-space-3` | `12px` |  | Spacing scale: 12px. |
@@ -595,8 +597,12 @@ The keys:
 | `examples` | `Examples` | Name of the menu of example programs, and its first entry. |
 | `vimKeys` | `Vim keys` | Checkbox: use Vim's key bindings in the editor. |
 | `pin` | `Pin` | Toggle button that holds an output's current result to compare later results with. |
+| `format` | `Format` | Button that formats the code with the language server. |
+| `rename` | `Rename` | Button that renames the name at the cursor. |
+| `codeActions` | `Code actions` | Button that lists the language server's fixes and refactorings at the cursor. |
 | `jsFallback` | `JavaScript fallback` | Note: the engine runs as plain JavaScript because this browser lacks something. |
 | `missingFeatures` | `This browser lacks {features}` | Tooltip of that note: {features} is a list of browser features. |
+| `degraded` | `In this browser {name} runs without {features}.` | Note above an output when this browser runs a build of the language that lacks features the package declared elsewhere: {name} is the language, {features} a list of the package's own feature names ("input"). |
 | `outputsLabel` | `Outputs` | Name of the row of tabs, one per output. |
 | `exampleN` | `Example {n}` | Name of an example without a title: {n} is its place in the list. |
 | `theLanguage` | `the language` | {name} in a sentence when the language's name is not known yet. |
@@ -659,6 +665,11 @@ The keys:
 | `phraseCompletions` | `Completions` | The editor's own phrase: the name of the list of completions (screen readers). |
 | `phraseSelectionDeleted` | `Selection deleted` | The editor's own phrase: what a screen reader hears when a selection was deleted. |
 | `phraseClose` | `close` | The editor's own phrase: the label of a button that closes a panel or a dialog. |
+| `phraseRenameTo` | `New name` | The editor's own phrase: the name of the box where the new name of a renamed symbol is typed (screen readers). |
+| `phraseReferences` | `References` | The editor's own phrase: the name of the list of places that use the name at the cursor (screen readers). |
+| `phraseNoReferences` | `No references found` | The editor's own phrase: said when the name at the cursor is used nowhere else. |
+| `phraseCodeActions` | `Code actions` | The editor's own phrase: the name of the list of fixes and refactorings the language server offers (screen readers). |
+| `phraseNoCodeActions` | `No code actions here` | The editor's own phrase: said when the language server offers no fix at the cursor. |
 | `sizeB` | `{n} B` | A size in bytes: {n} is a number. |
 | `sizeKB` | `{n} kB` | A size in kilobytes (1000 bytes). |
 | `sizeMB` | `{n} MB` | A size in megabytes. |

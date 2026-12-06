@@ -9,6 +9,9 @@ import type { Extension } from "@codemirror/state";
 import { hoverReader } from "../editor.ts";
 import type { LspSession } from "../lsp-session.ts";
 import { actionsExtension } from "./actions.ts";
+import { foldingExtension } from "./folding.ts";
+import { highlightExtension } from "./highlights.ts";
+import { panelField } from "./panel.ts";
 import { completionExtension } from "./completion.ts";
 import { hoverExtension, hoverTextAtCursor } from "./hover.ts";
 import { linkPlugin, sessionSetup } from "./link.ts";
@@ -16,6 +19,7 @@ import { signatureExtension } from "./signature.ts";
 import { hintsExtension, tokensExtension } from "./tokens.ts";
 
 export { hoverTextAtCursor } from "./hover.ts";
+export { runCommand } from "./actions.ts";
 export { linkOf, offsetOf, positionOf } from "./link.ts";
 
 /** The features `disable` may name that the session's extensions draw. */
@@ -24,7 +28,14 @@ export type SessionFeature =
   | "signature-help"
   | "inlay-hints"
   | "completion"
-  | "hover";
+  | "hover"
+  | "definition"
+  | "format"
+  | "rename"
+  | "references"
+  | "highlight"
+  | "folding"
+  | "code-actions";
 
 /** The extensions of an editor whose document the session owns; `codeStart` is where the reader's code begins. */
 export function sessionExtensions(
@@ -41,7 +52,10 @@ export function sessionExtensions(
     hoverReader.of(hoverTextAtCursor),
     disable.has("completion") ? [] : completionExtension,
     disable.has("hover") ? [] : hoverExtension,
-    actionsExtension,
+    actionsExtension(disable),
+    panelField,
+    disable.has("highlight") ? [] : highlightExtension,
+    disable.has("folding") ? [] : foldingExtension,
     disable.has("signature-help") ? [] : signatureExtension,
     disable.has("semantic-tokens") ? [] : tokensExtension,
     disable.has("inlay-hints") ? [] : hintsExtension,

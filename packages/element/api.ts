@@ -111,7 +111,7 @@ export const API: ElementApi[] = [
       m(
         "toolbar",
         "string",
-        "The toolbar's items, from `run stop reset activate edit examples keymap diff`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named).",
+        "The toolbar's items, from `run stop reset activate edit examples keymap diff format rename code-actions`, separated by spaces (default `run stop reset`; `edit`, `activate`, `format`, `rename` and `code-actions` only when named). `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor.",
       ),
       m(
         "readonly",
@@ -138,7 +138,7 @@ export const API: ElementApi[] = [
       m(
         "disable",
         "string",
-        "Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`.",
+        "Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`.",
       ),
       m(
         "share",
@@ -390,6 +390,24 @@ export const API: ElementApi[] = [
         "The Edit button: in the toolbar only where the page names `edit` in `toolbar`; hidden while the code is editable.",
       ),
       m("edit-label", "", "Edit's label."),
+      m(
+        "format",
+        "",
+        "The Format button, where the page names `format` in `toolbar` and the language server can format.",
+      ),
+      m(
+        "rename",
+        "",
+        "The Rename button, where the page names `rename` in `toolbar` and the language server can rename.",
+      ),
+      m(
+        "code-actions",
+        "",
+        "The Code actions button, where the page names `code-actions` in `toolbar` and the language server offers code actions.",
+      ),
+      m("format-label", "", "Format's label."),
+      m("rename-label", "", "Rename's label."),
+      m("code-actions-label", "", "Code actions' label."),
       m("activate", "", "The Activate button, where the page names `activate` in `toolbar`."),
       m("activate-label", "", "Activate's label."),
       m("examples", "", "The examples menu."),
@@ -426,6 +444,11 @@ export const API: ElementApi[] = [
       m("tab", "", "One tab."),
       m("output", "", "The selected output."),
       m("placeholder", "", "The text in an output that has not run."),
+      m(
+        "degraded",
+        "",
+        "A note above an output: this browser runs a build of the language that lacks features the package declares (docs/plan.md D94).",
+      ),
       m("remote", "", "The question whether the code may go to the site's remote, in an output."),
       m("remote-text", "", "Its words, with the host's name."),
       m("remote-send", "", "Its button that agrees and runs."),
@@ -450,6 +473,12 @@ export const API: ElementApi[] = [
       m("activate-label", "", "Replaces Activate's label."),
       m("diff-icon", "", "An icon before Pin's label."),
       m("diff-label", "", "Replaces Pin's label."),
+      m("format-icon", "", "An icon before Format's label."),
+      m("format-label", "", "Replaces Format's label."),
+      m("rename-icon", "", "An icon before Rename's label."),
+      m("rename-label", "", "Replaces Rename's label."),
+      m("code-actions-icon", "", "An icon before Code actions' label."),
+      m("code-actions-label", "", "Replaces Code actions' label."),
     ],
     commands: [
       m("--run", "", "Runs."),
@@ -457,19 +486,22 @@ export const API: ElementApi[] = [
       m("--stop", "", "Stops."),
       m("--reset", "", "Resets."),
       m("--edit", "", 'Makes the code editable; with `editor="none"`, loads the editor then.'),
+      m("--format", "", "Formats the code with the language server (D94)."),
+      m("--rename", "", "Opens the box for the new name of the name at the cursor."),
+      m("--code-actions", "", "Lists the language server's code actions at the cursor."),
     ],
   },
   {
     tag: "paidia-control",
     className: "PaidiaControl",
     summary:
-      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap or Refresh, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename or Code actions, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
     attributes: [
       m("for", "string", "The id of the `paidia-playground` to control."),
       m(
         "name",
         "string",
-        "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`) or one the site defined with `defineControl`.",
+        "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`, `format`, `rename`, `code-actions`) or one the site defined with `defineControl`.",
       ),
       m(
         "output",
@@ -514,6 +546,12 @@ export const API: ElementApi[] = [
       m("reset-label", "", "Reset's label."),
       m("edit", "", "The Edit button."),
       m("edit-label", "", "Edit's label."),
+      m("format", "", "The Format button."),
+      m("format-label", "", "Format's label."),
+      m("rename", "", "The Rename button."),
+      m("rename-label", "", "Rename's label."),
+      m("code-actions", "", "The Code actions button."),
+      m("code-actions-label", "", "Code actions' label."),
       m("activate", "", "The Activate button."),
       m("activate-label", "", "Activate's label."),
       m("refresh", "", "The Refresh button."),
@@ -596,6 +634,11 @@ export const API: ElementApi[] = [
       m("stop-label", "", "Stop's label."),
       m("status", "", "A line of status: why a run failed or timed out."),
       m("placeholder", "", "The text in an output that has not run."),
+      m(
+        "degraded",
+        "",
+        "A note above an output: this browser runs a build of the language that lacks features the package declares (docs/plan.md D94).",
+      ),
       m("remote", "", "The question whether the code may go to the site's remote, in an output."),
       m("remote-text", "", "Its words, with the host's name."),
       m("remote-send", "", "Its button that agrees and runs."),

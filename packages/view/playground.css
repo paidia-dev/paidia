@@ -84,6 +84,22 @@
         transparent
       )
     );
+    --pgd-highlight-read: var(
+      --pgt-highlight-read,
+      color-mix(
+        in oklab,
+        var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 16%,
+        transparent
+      )
+    );
+    --pgd-highlight-write: var(
+      --pgt-highlight-write,
+      color-mix(
+        in oklab,
+        var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 34%,
+        transparent
+      )
+    );
     --pgd-space-1: var(--pgt-space-1, 4px);
     --pgd-space-2: var(--pgt-space-2, 8px);
     --pgd-space-3: var(--pgt-space-3, 12px);
@@ -436,7 +452,8 @@
     margin: 0;
     flex: 1 1 16em;
   }
-  .pg-placeholder {
+  .pg-placeholder,
+  .pg-note-line {
     margin: 0;
     color: var(--pg-muted, var(--pgd-muted));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));

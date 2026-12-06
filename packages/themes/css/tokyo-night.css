@@ -2,15 +2,7 @@
  * packages/core/tokens.ts; do not edit. Sets --pgt-* (never --pg-*): a page's own
  * --pg-* tokens win. See docs/styling.md. */
 @layer paidia.themes {
-  :where(
-    paidia-playground,
-    paidia-output,
-    paidia-items,
-    .pg,
-    .pg-code,
-    .pg-static,
-    .pg-theme-tokyo-night
-  ) {
+  :where(paidia-playground, paidia-output, paidia-items, .pg, .pg-code, .pg-static, .pg-theme-tokyo-night) {
     --pgt-red: light-dark(#a0315f, #f7768e);
     --pgt-orange: light-dark(#824f21, #ff9e64);
     --pgt-yellow: light-dark(#695848, #e0af68);
@@ -22,18 +14,9 @@
     --pgt-fg: light-dark(#343b58, #c0caf5);
     --pgt-surface: light-dark(#d7d8de, #242632);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
-    --pgt-muted: light-dark(
-      color-mix(in oklab, currentColor 80%, transparent),
-      color-mix(in oklab, currentColor 70%, transparent)
-    );
-    --pgt-gutter: light-dark(
-      color-mix(in oklab, currentColor 80%, transparent),
-      color-mix(in oklab, currentColor 66%, transparent)
-    );
-    --pgt-token-comment: light-dark(
-      color-mix(in oklab, currentColor 80%, transparent),
-      color-mix(in oklab, currentColor 66%, transparent)
-    );
+    --pgt-muted: light-dark(color-mix(in oklab, currentColor 80%, transparent), color-mix(in oklab, currentColor 70%, transparent));
+    --pgt-gutter: light-dark(color-mix(in oklab, currentColor 80%, transparent), color-mix(in oklab, currentColor 66%, transparent));
+    --pgt-token-comment: light-dark(color-mix(in oklab, currentColor 80%, transparent), color-mix(in oklab, currentColor 66%, transparent));
     --pgt-ansi-0: light-dark(#494f69, #acb5dc);
     --pgt-ansi-7: light-dark(#555b73, #8a91b1);
     --pgt-ansi-8: light-dark(#555b73, #9299bb);
@@ -45,7 +28,6 @@
     --pgt-ansi-14: light-dark(#165a7c, #8acefd);
     --pgt-ansi-15: light-dark(#555b73, #9fa7cc);
     --pgt-radius: 6px;
-    --pgt-font-mono:
-      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }

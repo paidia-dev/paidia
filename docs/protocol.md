@@ -146,7 +146,9 @@ added without a new version.
   - `features?`: the host features this variant uses, by the names of §4.1 (`input`: it asks
     the reader for a line while it runs, which a fallback variant without it does not). The
     host still chooses by `probes`; the list says what the variant does with the features the
-    host names, and a host that does not know it ignores it.
+    host names, and a host that does not know it ignores it. When the host runs a variant
+    after the first, it says once, in the output's pane below the code, which features the
+    first declares that the one it runs lacks (docs/plan.md D94).
   - `policy`:
     - `wasm` if it compiles WebAssembly;
     - `eval` if it also evaluates JavaScript at run time (a js_of_ocaml toplevel, a compiler
@@ -271,6 +273,20 @@ element's `lang`, else an ancestor's, else `<html lang>`, else `en`). A worker t
 messages in several languages may answer in it, and may ignore it; a tag that is not a
 language tag is not sent. One connection serves every playground of the language on the page,
 so the playground that starts it decides. What a program prints is not translated.
+
+### 4.1.1 What the editor asks of a language server
+
+The editor and the model ask only what the server's `initialize` result offers, in LSP's own
+terms, and announce what they can take (`prepareSupport` for rename, `resolveSupport` for a
+code action's `edit`, `workspace.applyEdit`): `textDocument/hover`, `completion`,
+`signatureHelp`, `definition`, `references`, `documentHighlight`, `foldingRange`, `inlayHint`,
+`semanticTokens/full`, `formatting` and `rangeFormatting`, `prepareRename` and `rename`,
+`codeAction` (and `codeAction/resolve`). Positions are UTF-16. An edit applies only to the
+reader's document: an edit in the setup or the prelude, in another document, or a file
+operation refuses the whole answer, and a code action that only runs a `command` is not
+offered. A server's edit is the reader's edit in the undo history, but it is not typing (it
+does not change who wrote the code, docs/plan.md D115). Read-only code refuses format,
+rename and code actions.
 
 ### 4.2 Documents
 

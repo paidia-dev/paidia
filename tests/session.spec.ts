@@ -1,9 +1,11 @@
 /**
  * The editor's language-server features on the model's session, the only client
  * (docs/plan.md D85, D114): diagnostics, hover, completion, signature help, semantic
- * tokens and inlay hints.
+ * tokens and inlay hints; and the requests that ask the reader (D94): format, highlights,
+ * folding, references, rename and code actions, and the note when a fallback variant lacks
+ * a feature.
  */
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
 
 test("the editor shows diagnostics, hover, completion, signature help, tokens and hints", async ({
@@ -89,4 +91,157 @@ test("session: a reader's page reaches the session's hover through the harness, 
     window.harness.hover("echo", "playground:///s2/main.echo", 0, 1),
   );
   expect(JSON.stringify(hover)).toContain("echo: 6 characters");
+});
+
+/** A page with the toolbars that name the language server's requests (D94), for a server that offers them and one that does not. */
+async function requestsPage(page: Page, attributes = ""): Promise<void> {
+  await page.route(`${FULL}/requests.html`, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: [
+        "<!doctype html>",
+        '<html lang="en"><head><meta charset="utf-8"><title>requests</title>',
+        '<link rel="stylesheet" href="/element/static.css">',
+        '<script type="module" src="/element/define.js"></script></head><body><main>',
+        `<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" toolbar="format rename code-actions" ${attributes}><pre><code>let foo = 1   \nfn {\n  foo\n}\nTODO later</code></pre></paidia-playground>`,
+        '<paidia-playground id="e" language="echo" base="/" scope="e" start="focus" toolbar="run format rename code-actions"><pre><code>echo "x"</code></pre></paidia-playground>',
+        "</main></body></html>",
+      ].join("\n"),
+    }),
+  );
+  await page.goto(`${FULL}/requests.html`);
+}
+
+test("the server's format, highlights, folding, references, rename and code actions, by key and by control (D94)", async ({
+  page,
+}) => {
+  await requestsPage(page);
+  const r = page.locator("#r");
+  const value = () =>
+    page.evaluate(() => (document.getElementById("r") as { value?: string }).value);
+  await expect(r.locator(".cm-editor")).toBeVisible();
+  await r.locator(".cm-content").click();
+  // The controls wait for the server, then open.
+  for (const name of ["format", "rename", "code-actions"])
+    await expect(r.locator(`button.pg-${name}`)).toBeEnabled({ timeout: 15000 });
+
+  // Highlights: with the cursor on `foo` in `let foo`, the write and the read are marked.
+  await page.keyboard.press("ControlOrMeta+Home");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await expect(r.locator(".pg-highlight-write")).toHaveCount(1, { timeout: 5000 });
+  await expect(r.locator(".pg-highlight-read")).toHaveCount(1);
+
+  // Folding: on the line `fn {` the key folds up to its `}`, and unfolds.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Home");
+  // A real keyboard sends `{` and `}` for Shift with the bracket keys.
+  await page.keyboard.press("Control+Shift+{");
+  await expect(r.locator(".cm-foldPlaceholder")).toHaveCount(1);
+  await page.keyboard.press("Control+Shift+}");
+  await expect(r.locator(".cm-foldPlaceholder")).toHaveCount(0);
+
+  // References: a list of the name's places; Escape closes it and the focus returns to the code.
+  await page.keyboard.press("ControlOrMeta+Home");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Shift+F12");
+  await expect(r.locator(".pg-list li")).toHaveText(["1: let foo = 1", "3: foo"]);
+  await page.keyboard.press("Escape");
+  await expect(r.locator(".pg-list")).toHaveCount(0);
+
+  // Rename: F2 asks for the new name, starting from the name; every place changes at once, one undo.
+  await page.keyboard.press("F2");
+  const input = r.locator(".pg-rename-input");
+  await expect(input).toHaveValue("foo");
+  await input.fill("bar");
+  await input.press("Enter");
+  await expect.poll(value).toContain("let bar = 1");
+  expect(await value()).toContain("\n  bar\n");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(value).toContain("let foo = 1");
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect.poll(value).toContain("let bar = 1");
+
+  // Code actions: on the flagged word, Ctrl+. lists the fix, Enter applies it.
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Home");
+  await expect(r.locator(".cm-lintRange-warning")).toHaveCount(1);
+  await page.keyboard.press("Control+.");
+  await expect(r.locator(".pg-list li")).toHaveText(["Replace TODO with DONE"]);
+  await page.keyboard.press("Enter");
+  await expect.poll(value).toContain("DONE later");
+
+  // Format, by its control: the trailing spaces go. The control is the reader's press, a server's edit, not typing.
+  await r.locator("button.pg-format").click();
+  await expect.poll(value).toMatch(/^let bar = 1\n/);
+
+  // Read-only: the controls refuse.
+  await r.evaluate((el) => el.setAttribute("readonly", ""));
+  for (const name of ["format", "rename", "code-actions"])
+    await expect(r.locator(`button.pg-${name}`)).toBeDisabled();
+});
+
+test("a control the server cannot answer is not there, and the toolbar keeps its line (D94)", async ({
+  page,
+}) => {
+  // The toolbar's height at every frame from the first one that has it.
+  await page.addInitScript(() => {
+    const seen: Record<string, number[]> = { r: [], e: [] };
+    (window as unknown as { __bars: typeof seen }).__bars = seen;
+    const tick = () => {
+      for (const id of ["r", "e"]) {
+        const bar = document.getElementById(id)?.shadowRoot?.querySelector(".pg-toolbar");
+        if (bar) seen[id]?.push(Math.round(bar.getBoundingClientRect().height * 10) / 10);
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await requestsPage(page);
+  const e = page.locator("#e");
+  await expect(e.locator(".cm-editor")).toBeVisible();
+  // The servers start when the reader first focuses the code (`start="focus"`).
+  await e.locator(".cm-content").click();
+  await page.locator("#r .cm-content").click();
+  await expect(page.locator("#r").locator("button.pg-format")).toBeEnabled({ timeout: 15000 });
+  // The echo package's server offers none of them: the buttons are gone once it has answered, Run stays.
+  await expect(e.locator(".pg-run")).toBeVisible();
+  for (const name of ["format", "rename", "code-actions"])
+    await expect(e.locator(`button.pg-${name}`)).toHaveCount(0, { timeout: 15000 });
+  const bars = await page.evaluate(
+    () => (window as unknown as { __bars: Record<string, number[]> }).__bars,
+  );
+  for (const id of ["r", "e"]) expect(new Set(bars[id]).size, id).toBe(1);
+});
+
+test("a browser that runs the fallback variant is told what it lacks, once, below the code (D94)", async ({
+  page,
+}) => {
+  // The package's first variant needs JSPI; this browser has none.
+  await page.addInitScript(() => {
+    delete (WebAssembly as unknown as Record<string, unknown>)["Suspending"];
+  });
+  await page.route(`${FULL}/degrade.html`, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: [
+        "<!doctype html>",
+        '<html lang="en"><head><meta charset="utf-8"><title>degrade</title>',
+        '<script type="module" src="/element/define.js"></script></head><body><main>',
+        '<paidia-playground id="d" language="degrade" base="/" scope="d">print</paidia-playground>',
+        "</main></body></html>",
+      ].join("\n"),
+    }),
+  );
+  await page.goto(`${FULL}/degrade.html`);
+  const d = page.locator("#d");
+  await expect(d.locator(".cm-editor")).toBeVisible();
+  await expect(d.locator(".pg-note-line")).toHaveCount(0);
+  const code = await d.locator(".pg-editor").boundingBox();
+  await d.locator(".pg-run").click();
+  await expect(d.locator(".pg-note-line")).toHaveText(
+    "In this browser Degrade runs without input.",
+  );
+  await expect(d.locator(".pg-output")).toContainText("print");
+  // Below the code: the editor's box did not move.
+  expect(await d.locator(".pg-editor").boundingBox()).toEqual(code);
 });

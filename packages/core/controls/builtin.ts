@@ -6,6 +6,8 @@
  * adds it by name, and it is hidden while the code is editable.
  */
 import type { Playground } from "../facade.ts";
+import type { Capabilities } from "../queries/capabilities.ts";
+import type { MessageKey } from "../i18n.ts";
 import type { Control, ControlSnapshot, ControlState } from "./control.ts";
 
 const LOADING = ["loading", "starting"];
@@ -184,6 +186,48 @@ export const edit: Control = {
   },
 };
 
+/**
+ * A control that asks the language server (D94). It is not there when the manifest says the
+ * package has no server, or the server is up and cannot do it; until the server has answered
+ * it is there and cannot be pressed, so that no control comes late and the toolbar keeps its
+ * line. A read-only editor refuses it.
+ */
+function serverControl(
+  name: string,
+  message: MessageKey,
+  capability: keyof Capabilities,
+  press: Control["press"],
+): Control {
+  return {
+    name,
+    messages: [message],
+    state(s, t) {
+      const server = s.state.server;
+      if (server === "none" || server === "failed") return hiddenState;
+      if (server === "ready" && !s.capabilities[capability]) return hiddenState;
+      return { label: t(message), disabled: server !== "ready" || s.readOnly };
+    },
+    ...(press ? { press } : {}),
+  };
+}
+
+export const format = serverControl("format", "format", "format", async (pg) => {
+  await pg.format();
+});
+
+export const rename = serverControl("rename", "rename", "rename", async (pg) => {
+  await pg.command("rename");
+});
+
+export const codeActions = serverControl(
+  "code-actions",
+  "codeActions",
+  "codeActions",
+  async (pg) => {
+    await pg.command("code-actions");
+  },
+);
+
 /** Every built-in definition. */
 export const BUILT_IN: readonly Control[] = [
   run,
@@ -195,4 +239,7 @@ export const BUILT_IN: readonly Control[] = [
   diff,
   examples,
   edit,
+  format,
+  rename,
+  codeActions,
 ];

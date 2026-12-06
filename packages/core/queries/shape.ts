@@ -343,6 +343,27 @@ export function workspaceEdit(raw: unknown): WorkspaceEdit | undefined {
   return { changes, unsupported };
 }
 
+/** What `textDocument/prepareRename` says: the symbol's range and the name to start from, either left out when the server leaves it to the host. */
+export interface PrepareRename {
+  range?: Range;
+  placeholder?: string;
+}
+
+/** The answer to `prepareRename`: null when the server refuses (no symbol there). */
+export function prepareRename(raw: unknown): PrepareRename | null {
+  if (raw === null || raw === undefined) return null;
+  const direct = range(raw);
+  if (direct) return { range: direct };
+  const o = obj(raw);
+  if (!o) return null;
+  if (o["defaultBehavior"] === true) return {};
+  const r = range(o["range"]);
+  const placeholder = text(o["placeholder"]);
+  return r
+    ? { range: r, ...(placeholder === undefined ? {} : { placeholder: placeholder.slice(0, 200) }) }
+    : null;
+}
+
 export function codeActions(raw: unknown): CodeAction[] {
   return list(raw).flatMap((a) => {
     const o = obj(a);
