@@ -367,13 +367,10 @@ export function toCaddy(list: Rule[]): string {
  * left out: the site's own policy must not apply under a frame's paths (docs/sites.md).
  */
 export function toJson(list: Rule[]): string {
-  return JSON.stringify(
-    list.flatMap((rule) =>
-      Object.entries(rule.set).map(([name, value]) => ({ path: rule.pattern, name, value })),
-    ),
-    null,
-    2,
+  const entries = list.flatMap((rule) =>
+    Object.entries(rule.set).map(([name, value]) => ({ path: rule.pattern, name, value })),
   );
+  return `${JSON.stringify(entries, null, 2)}\n`;
 }
 
 /**
