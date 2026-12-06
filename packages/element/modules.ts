@@ -139,7 +139,7 @@ export const MODULES = {
     ],
     loads: "mount",
     needs: ["highlighter"],
-    files: ["highlight-translate"],
+    files: ["highlight-translate", "highlight-translate-lazy"],
     budget: 18200,
     reach: "page",
   },
