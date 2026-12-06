@@ -61,7 +61,7 @@ declare module "../model/feature.ts" {
   }
 }
 
-export const lsp = builtin<LspApi>("lsp", (host) => {
+export const lsp = /* @__PURE__ */ builtin<LspApi>("lsp", (host) => {
   const core = host.core;
   const model = host.model;
   let session: LspSession | undefined;

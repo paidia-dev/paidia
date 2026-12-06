@@ -69,7 +69,7 @@ import {
   usedDocuments,
   validateSnapshot,
 } from "../../protocol/index.ts";
-import { CELL, type Cell } from "../cells.ts";
+import { CELL, type Cell, cellsOf } from "../cells.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import {
   codeRangeOf,
@@ -200,7 +200,8 @@ export class Model extends EventTarget {
   #setup: string | undefined;
   #prelude: string | undefined;
   #tests: string | undefined;
-  // The cells it builds on, as declared; the `cells` feature does the rest (D92, D117).
+  // The page's cells: this one is found by its id, and what it builds on is the `cells` feature's (D92, D117).
+  #offCell: (() => void) | undefined;
   #declared: (Playground | string)[];
   /** The host wrote the code: a stored or shared program never replaces it. */
   #hostOwned = false;
@@ -305,6 +306,7 @@ export class Model extends EventTarget {
     loadingPackage.catch(() => {});
     this.#ready = loadingPackage;
     this.#loaded = this.#loadStored().then(() => {});
+    if (options.id) this.#offCell = (options.cells ?? cellsOf()).register(options.id, this[CELL]);
   }
 
   /**
@@ -2054,6 +2056,11 @@ export class Model extends EventTarget {
     return loading as Promise<FeatureApis[N]>;
   }
 
+  /** The API of the built-in feature `name` if it is installed, else nothing (it does not load it). */
+  installed<N extends keyof FeatureApis>(name: N): FeatureApis[N] | undefined {
+    return this.#features.get(name) as FeatureApis[N] | undefined;
+  }
+
   /** Whether the feature `name` is installed. */
   hasFeature(name: string): boolean {
     return this.#features.has(name);
@@ -2217,6 +2224,8 @@ export class Model extends EventTarget {
     for (const client of this.#clients) client.disposing?.();
     this.#disposed = true;
     clearTimeout(this.#changeTimer);
+    this.#offCell?.();
+    this.#offCell = undefined;
     this.cancel();
     this.#stopWaiting?.();
     this.#offEngine?.();

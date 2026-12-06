@@ -162,8 +162,10 @@ export const MODULES = {
   },
   marks: {
     holds: "the `marks` feature (D117): ranges a site marks or links, and the pointer's",
-    by: ["every playground; a call before it is in waits for it"],
-    loads: "near",
+    by: [
+      "`mark()` or `link()`, or the first read of what is marked, linked or hovered (an item with ranges)",
+    ],
+    loads: "active",
     needs: ["playground"],
     files: ["marks"],
     budget: 400,
@@ -171,7 +173,7 @@ export const MODULES = {
   },
   cells: {
     holds: "the `cells` feature (D92, D117): the cells a playground builds on",
-    by: ["a playground with an `id` or a `depends-on`"],
+    by: ["a playground with a `depends-on` (one with only an `id` is found without it)"],
     loads: "near",
     needs: ["playground"],
     files: ["cells"],

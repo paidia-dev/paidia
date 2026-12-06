@@ -12,6 +12,7 @@ import type { Feature, FeatureHost, Link } from "./feature.ts";
 import { lsp } from "../features/lsp.ts";
 import { remote } from "../features/remote.ts";
 import { createModel, type Model } from "./model.ts";
+import type { MarksKeys } from "./types.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../../kernel/registry.ts", () => ({
@@ -183,5 +184,25 @@ describe("the remote feature on the model core", () => {
     models.push(model);
     model.use(remote);
     expect(model.snapshot.state.error).toMatchObject({ code: "remote-unknown" });
+  });
+});
+
+describe("the built-in features as exports", () => {
+  it("are named by `paidia/core`, one each, and install on a bare model", async () => {
+    const all = await import("../index.ts");
+    const names = {
+      cellsFeature: "cells",
+      examplesFeature: "examples",
+      lspFeature: "lsp",
+      marksFeature: "marks",
+      remoteFeature: "remote",
+      shareFeature: "share",
+      storageFeature: "storage",
+    } as const;
+    for (const [key, name] of Object.entries(names))
+      expect((all as unknown as Record<string, Feature>)[key]?.name).toBe(name);
+    const model = modelOf();
+    model.use(all.marksFeature).mark([{ from: 0, to: 1 }]);
+    expect((model.snapshot as unknown as MarksKeys).marked).toHaveLength(1);
   });
 });

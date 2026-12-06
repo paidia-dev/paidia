@@ -30,7 +30,7 @@ declare module "../model/feature.ts" {
   }
 }
 
-export const remote = builtin<RemoteApi>("remote", (host) => {
+export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
   const core = host.core;
   const named = new Set<{ element: Element; question: boolean; off: (() => void) | undefined }>();
   let asks = 0;

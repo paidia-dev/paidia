@@ -24,8 +24,8 @@ a module only when something declares it, and only when its phase comes. Why and
 | `editor-basic` | CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours; read-only in place | `editor="basic"` or `"full"` (the default) on `<paidia-playground>` | edit | `playground`, `highlighter` | 103.9 kB | page |
 | `editor-lsp` | the editor as a client of the session: diagnostics, completion, hover, signature help, inlay hints, semantic tokens, keys for format and definition | `editor="full"` and a worker serving `lsp`, minus what `disable` names | active | `editor-basic`, `lsp` | 7.6 kB | page |
 | `lsp` | the `lsp` feature (D117): the model's language-server session and its queries (D85) | `editor="full"` and a worker serving `lsp`, a query method (`hover`, `inlayHints`) | active | `playground` | 7.0 kB | page |
-| `marks` | the `marks` feature (D117): ranges a site marks or links, and the pointer's | every playground; a call before it is in waits for it | near | `playground` | 0.4 kB | page |
-| `cells` | the `cells` feature (D92, D117): the cells a playground builds on | a playground with an `id` or a `depends-on` | near | `playground` | 0.8 kB | page |
+| `marks` | the `marks` feature (D117): ranges a site marks or links, and the pointer's | `mark()` or `link()`, or the first read of what is marked, linked or hovered (an item with ranges) | active | `playground` | 0.4 kB | page |
+| `cells` | the `cells` feature (D92, D117): the cells a playground builds on | a playground with a `depends-on` (one with only an `id` is found without it) | near | `playground` | 0.8 kB | page |
 | `remote` | the `remote` feature (D93, D117): the reader's agreement to send code to the site's remote | a playground that names a remote, or whose package has a worker on one | near | `playground` | 0.9 kB | page |
 | `examples` | the `examples` feature (D117): the package's example programs | the examples menu, `examples()` | active | `playground` | 0.3 kB | page |
 | `storage-codec` | the stored program's format, the storage adapters and the share link's codec (D105) | the `storage` or `share` feature | active | `playground` | 1.6 kB | page |

@@ -691,6 +691,7 @@ describe("the model: code, events and subscription", () => {
   it("marks and links in the reader's terms, and says so in playground-link", async () => {
     const { pg } = rig({ setup: "S", code: "hello\nworld" });
     await pg.ready;
+    await (pg as unknown as { loadFeature(name: "marks"): Promise<unknown> }).loadFeature("marks");
     const links: unknown[] = [];
     pg.addEventListener("playground-link", (e) => links.push(e.detail));
     pg.mark([{ start: { line: 1, character: 0 }, end: { line: 1, character: 5 } }]);
@@ -999,6 +1000,7 @@ describe("the model: snapshot", () => {
   it("is the same object until something changes, and `snapshot` is `getSnapshot()`", async () => {
     const { pg } = rig();
     await pg.ready;
+    await (pg as unknown as { loadFeature(name: "marks"): Promise<unknown> }).loadFeature("marks");
     await settle();
     const first = pg.getSnapshot();
     expect(pg.snapshot).toBe(first);
@@ -1017,6 +1019,7 @@ describe("the model: snapshot", () => {
   it("has a stable subscribe, called with nothing, once per microtask", async () => {
     const { pg } = rig();
     await pg.ready;
+    await (pg as unknown as { loadFeature(name: "marks"): Promise<unknown> }).loadFeature("marks");
     await settle();
     expect(pg.subscribe).toBe(pg.subscribe);
     const calls: unknown[][] = [];

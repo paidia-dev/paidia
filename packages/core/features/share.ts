@@ -20,7 +20,7 @@ declare module "../model/feature.ts" {
   }
 }
 
-export const share = builtin<ShareApi>("share", (host) => {
+export const share = /* @__PURE__ */ builtin<ShareApi>("share", (host) => {
   const core = host.core;
   const model = host.model;
   const options = core.options;

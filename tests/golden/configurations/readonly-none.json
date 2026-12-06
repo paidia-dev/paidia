@@ -4,7 +4,6 @@
       "/configurations.css",
       "/element/PlaygroundOutput-*.js",
       "/element/catalog-*.js",
-      "/element/cells-*.js",
       "/element/common-*.js",
       "/element/config-*.js",
       "/element/controls-*.js",
@@ -12,11 +11,9 @@
       "/element/diagnose-*.js",
       "/element/graph-*.js",
       "/element/i18n-*.js",
-      "/element/marks-*.js",
       "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
-      "/element/prefix-*.js",
       "/element/shells-*.js",
       "/element/static.css",
       "/index.json",
@@ -34,8 +31,7 @@
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
       "/element/highlight-*.js",
-      "/element/lsp-*.js",
-      "/element/rolldown-runtime-*.js"
+      "/element/lsp-*.js"
     ]
   },
   "roles": {
@@ -43,7 +39,6 @@
       "/configurations.css",
       "/element/PlaygroundOutput-*.js",
       "/element/catalog-*.js",
-      "/element/cells-*.js",
       "/element/common-*.js",
       "/element/config-*.js",
       "/element/controls-*.js",
@@ -51,11 +46,9 @@
       "/element/diagnose-*.js",
       "/element/graph-*.js",
       "/element/i18n-*.js",
-      "/element/marks-*.js",
       "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
-      "/element/prefix-*.js",
       "/element/shells-*.js",
       "/element/static.css",
       "/index.json",
@@ -74,8 +67,7 @@
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
       "/element/highlight-*.js",
-      "/element/lsp-*.js",
-      "/element/rolldown-runtime-*.js"
+      "/element/lsp-*.js"
     ]
   },
   "lambda-template": {
@@ -83,7 +75,6 @@
       "/configurations.css",
       "/element/PlaygroundOutput-*.js",
       "/element/catalog-*.js",
-      "/element/cells-*.js",
       "/element/common-*.js",
       "/element/config-*.js",
       "/element/controls-*.js",
@@ -91,11 +82,9 @@
       "/element/diagnose-*.js",
       "/element/graph-*.js",
       "/element/i18n-*.js",
-      "/element/marks-*.js",
       "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
-      "/element/prefix-*.js",
       "/element/shells-*.js",
       "/element/static.css",
       "/index.json",
@@ -107,7 +96,6 @@
     "active": [
       "/blobs/*.js",
       "/element/highlight-*.js",
-      "/element/rolldown-runtime-*.js",
       "/frame/wasm/*.html"
     ],
     "edit": [
@@ -121,7 +109,6 @@
       "/configurations.css",
       "/element/PlaygroundOutput-*.js",
       "/element/catalog-*.js",
-      "/element/cells-*.js",
       "/element/common-*.js",
       "/element/config-*.js",
       "/element/controls-*.js",
@@ -129,11 +116,9 @@
       "/element/diagnose-*.js",
       "/element/graph-*.js",
       "/element/i18n-*.js",
-      "/element/marks-*.js",
       "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
-      "/element/prefix-*.js",
       "/element/shells-*.js",
       "/element/static.css",
       "/index.json",
@@ -146,7 +131,6 @@
       "/blobs/*.js",
       "/blobs/*.wasm",
       "/element/highlight-*.js",
-      "/element/rolldown-runtime-*.js",
       "/frame/wasm/*.html"
     ],
     "edit": [

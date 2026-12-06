@@ -46,7 +46,7 @@ function storageOf(option: StorageOption | undefined): Storage | undefined {
   return undefined;
 }
 
-export const storage = builtin<StorageApi>("storage", (host) => {
+export const storage = /* @__PURE__ */ builtin<StorageApi>("storage", (host) => {
   const core = host.core;
   const model = host.model;
   const options = core.options;

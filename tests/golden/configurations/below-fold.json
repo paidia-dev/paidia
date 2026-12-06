@@ -11,7 +11,6 @@
     "near": [
       "/element/PlaygroundOutput-*.js",
       "/element/catalog-*.js",
-      "/element/cells-*.js",
       "/element/common-*.js",
       "/element/controls-*.js",
       "/element/diagnose-*.js",
@@ -19,12 +18,9 @@
       "/element/graph-*.js",
       "/element/highlight-*.js",
       "/element/i18n-*.js",
-      "/element/marks-*.js",
       "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
-      "/element/prefix-*.js",
-      "/element/rolldown-runtime-*.js",
       "/index.json",
       "/packages/echo.*/echo.tmLanguage.json",
       "/packages/echo.*/manifest.json"

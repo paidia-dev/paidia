@@ -24,7 +24,7 @@ declare module "../model/feature.ts" {
   }
 }
 
-export const marks = builtin<MarksApi>("marks", (host) => {
+export const marks = /* @__PURE__ */ builtin<MarksApi>("marks", (host) => {
   const core = host.core;
   const model = host.model;
   const slice = host.slice<MarksKeys>({ marked: [], linked: [], hovered: undefined });

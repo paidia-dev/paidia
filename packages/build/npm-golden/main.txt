@@ -69,9 +69,7 @@ cdn/element/output-HASH.js
 cdn/element/outputs-HASH.js
 cdn/element/playground-HASH.js
 cdn/element/playground.css
-cdn/element/prefix-HASH.js
 cdn/element/remote-HASH.js
-cdn/element/rolldown-runtime-HASH.js
 cdn/element/share-HASH.js
 cdn/element/shells-HASH.js
 cdn/element/static.css

@@ -6942,7 +6942,7 @@ The ninth work package of D108. `core/playground.ts` is split: `core/model/` (th
   makes one with the features `use()` gives it and no other; a bundler drops the rest.
   `createPlayground()` (`facade.ts`) is a `Model` with loaders for the built-in features and the
   documented methods that call them. The snapshot keys of a feature that is not in hold their
-  empty values. The core is about 2,300 lines, not the 1,700 the plan named: the run, the
+  empty values. The core is 2,319 lines as built; the plan's 1,700 was an estimate: the run, the
   live outputs, the editor's life and the engine's placement are the core, and they are most of it.
 - **`Feature` and `FeatureHost`** (`model/feature.ts`). `{ name, needs?, install(host) }`;
   the host gives the public model, `slice(initial, derive?)` (snapshot keys the feature owns;
@@ -6952,10 +6952,12 @@ The ninth work package of D108. `core/playground.ts` is split: `core/model/` (th
   `onDispose`. A built-in feature (`builtin()`) also gets `host.core` (`model/internals.ts`):
   the connection, the composed document and its trust, the editor, and the hooks of
   `EngineClient`. **Unstable until 1.0.0**: a hook that has one user at the release goes, and
-  each hook's comment names the user it expects next. Built-in features are not exported
-  from `paidia/core`: a bundle of `createModel()` that wants one waits for W18, which decides
-  on a `paidia/feature` subpath when the seam goes public. `createModel`, `Model` and the feature
-  types are exported from `paidia/core` for now.
+  each hook's comment names the user it expects next. `paidia/core` exports `createModel`,
+  `Model` and the feature types, and the built-in features by name, one module each, so a bundler
+  drops what a site does not import: `lspFeature`, `storageFeature`, `shareFeature`,
+  `examplesFeature`, `marksFeature`, `remoteFeature` and `cellsFeature` (and their API types,
+  `LspApi`, `StorageApi`, ...). `createModel` imports none of them: `headless` does not either.
+  Third-party features, `configure({ features })` and a `paidia/feature` subpath are W18's.
 - **`link()`** reaches the kernel's closed list of queries (`QUERIES`, `QUERY_NOTIFICATIONS`)
   and nothing else. Document sync, `initialize`, `start`, `produce` and `playground/action` are
   refused with a `TypeError`; a test proves each.
@@ -6966,11 +6968,14 @@ The ninth work package of D108. `core/playground.ts` is split: `core/model/` (th
 - **The features, one commit each:** `lsp` (the session, queries and the editor's client;
   headless initialize and sync stay in the core because a run needs them), `storage` (file
   `stored.ts`, so its chunk has its own name) and `share`, `examples`, `marks` (marks, links,
-  the pointer's range; the facade loads it with every playground and calls made before it is
-  in wait for it), `remote` (the consent, its state and the elements that name the host; the
+  the pointer's range; paid for by use: the facade loads it at the first `mark()` or `link()`,
+  or the first read of `marked`, `linked` or `hovered`, which an item with ranges makes, and a
+  call made before it is in waits for it), `remote` (the consent, its state and the elements that name the host; the
   facade loads it when a playground names a remote or its package has one; **without it a
-  model starts no worker on a remote**, `remote-consent`), and `cells` (`id`, `dependsOn`,
-  `uses`, `usesError`; loaded with a playground that has an `id` or a `dependsOn`). Rows in
+  model starts no worker on a remote**, `remote-consent`), and `cells` (`dependsOn`,
+  `uses`, `usesError`; paid for by use: loaded only for a playground that has a `dependsOn`.
+  A playground with an `id` registers itself in the core, so the dependent's feature finds it
+  and a page with no `depends-on` downloads nothing of it). Rows in
   `modules.ts`: `lsp` (replacing `lsp-session`), `stored`, `share`, `storage-codec`
   (the format they share), `examples`, `marks`, `remote`, `cells`.
 - **Hooks of `EngineClient` added with them,** each with one user today: `options`, `bind`,
@@ -6996,8 +7001,15 @@ The ninth work package of D108. `core/playground.ts` is split: `core/model/` (th
   through the session (`lsp-session.test.ts`) and the facade (`playground-session.test.ts`).
 - **Sizes.** The `playground` chunk did not grow (76.3 kB, ceiling 77.9 kB). `lsp` 6.8 kB;
   `stored` 0.9, `share` 0.5, `storage-codec` 1.6, `marks` 0.4, `cells` 0.7, `remote` 0.9,
-  `examples` 0.3 kB. `headless` (`createModel` and one run) is 37.5 kB (ceiling 38.3 kB), not the
-  34 kB the plan named: 27 kB of it is the kernel, and the model is 10.6 kB.
+  `examples` 0.3 kB. `headless` (`createModel` and one run) is 37.6 kB (ceiling 38.3 kB), not the
+  34 kB the plan named. **The row is reopened** with that reason: the miss is the kernel (27 kB
+  against the decision's 21 kB estimate), not the model (10.6 kB, inside its 9 to 12 kB
+  estimate), so moving more out of the model cannot reach 34 kB; a kernel trim is later work.
+  Pages that declare neither marks nor a `depends-on` fetch no chunk the playground did not
+  fetch before; the build inlines the two tiny shared chunks (`prefix`, the bundler's runtime)
+  where it split them (`chunks.ts`, limit 1.1 kB).
+- **Not done, on purpose:** `loadText` on the element (nothing is built without a user; the
+  element's `value` is the site's text).
 
 ### D129. The fewest tests that prove every feature (2026-12-06)
 

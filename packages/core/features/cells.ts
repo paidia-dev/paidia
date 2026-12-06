@@ -7,8 +7,9 @@
  *
  * The cells it builds on are parts of the document before the reader's own, each with who wrote
  * it (D115): the most foreign part decides the engine and what a press admits. The feature owns
- * `uses` and `usesError` of the snapshot. The facade loads it with a playground that has an `id`
- * or a `dependsOn`.
+ * `uses` and `usesError` of the snapshot. A playground with an `id` is found by the others
+ * without it; the facade loads it only for a playground that has a `dependsOn`, so a page with
+ * none downloads nothing of it.
  */
 import { type Cell, CELL, cellsOf, chainOf, type Use, usesOf } from "../cells.ts";
 import { builtin } from "../model/internals.ts";
@@ -31,7 +32,7 @@ declare module "../model/feature.ts" {
   }
 }
 
-export const cells = builtin<CellsApi>("cells", (host) => {
+export const cells = /* @__PURE__ */ builtin<CellsApi>("cells", (host) => {
   const core = host.core;
   const registry = core.options.cells ?? cellsOf();
   /** This model as the other cells read it. */
@@ -138,7 +139,6 @@ export const cells = builtin<CellsApi>("cells", (host) => {
     core.refresh();
   }
 
-  const offCell = core.options.id ? registry.register(core.options.id, self) : undefined;
   watch();
   core.engine({
     declared() {
@@ -157,7 +157,6 @@ export const cells = builtin<CellsApi>("cells", (host) => {
   host.onDispose(() => {
     gone = true;
     clearTimeout(timer);
-    offCell?.();
     for (const off of offUses) off();
     offUses = [];
   });

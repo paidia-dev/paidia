@@ -15,7 +15,7 @@ import { type FeatureLoaders, Model } from "./model/model.ts";
 import type {} from "./features/lsp.ts";
 import type {} from "./features/share.ts";
 import type {} from "./features/examples.ts";
-import type { MarksApi } from "./features/marks.ts";
+import type {} from "./features/marks.ts";
 import type {} from "./features/cells.ts";
 import type {} from "./features/remote.ts";
 import type {} from "./features/stored.ts";
@@ -261,7 +261,6 @@ const EMPTY = {
 class PlaygroundFacade extends Model implements Playground {
   readonly #options: PlaygroundOptions;
   readonly #ready: Promise<void>;
-  #marks: MarksApi | undefined;
 
   constructor(options: PlaygroundOptions) {
     super(options, { loaders: LOADERS, empty: EMPTY });
@@ -269,17 +268,11 @@ class PlaygroundFacade extends Model implements Playground {
     // What the page's options declare loads with the playground, and the first run waits for it.
     if (this.#stores()) void this.loadFeature("storage").catch(() => {});
     if (options.share) void this.loadFeature("share").catch(() => {});
-    // A cell of its page, or one that builds on others: its document is more than its own code (D92).
-    if (options.id !== undefined || (options.dependsOn?.length ?? 0) > 0)
-      void this.loadFeature("cells").catch(() => {});
+    // A cell that builds on others: its document is more than its own code (D92).
+    if ((options.dependsOn?.length ?? 0) > 0) void this.loadFeature("cells").catch(() => {});
     // A remote the page names: its unknown name is an error state from the start (D93).
     if (options.remote !== undefined && options.remote !== "off")
       void this.loadFeature("remote").catch(() => {});
-    // A call before it is in waits for it; after, it is as synchronous as it always was.
-    this.loadFeature("marks").then(
-      (f) => (this.#marks = f),
-      () => {},
-    );
     // After the package: a package with a worker on the site's remote loads that feature.
     this.#ready = super.ready.then(() => this.whenInstalled());
     // A rejection nobody reads is not an unhandled one: `ready` is what reports it.
@@ -363,21 +356,32 @@ class PlaygroundFacade extends Model implements Playground {
   }
 
   // ---- marks
+  // Paid for by use: the feature is fetched by the first call that marks or links, or the first
+  // read of what is marked, linked or hovered (an item with ranges reads them). A call made
+  // before it is in waits for it; after, it is as synchronous as it always was.
+  #readMarks(): void {
+    if (!this.installed("marks")) void this.loadFeature("marks").catch(() => {});
+  }
   get marked(): readonly CodeRange[] {
+    this.#readMarks();
     return this.snapshot.marked;
   }
   get linked(): readonly CodeRange[] {
+    this.#readMarks();
     return this.snapshot.linked;
   }
   get hovered(): CodeRange | undefined {
+    this.#readMarks();
     return this.snapshot.hovered;
   }
   mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void {
-    if (this.#marks) this.#marks.mark(ranges, options);
+    const marks = this.installed("marks");
+    if (marks) marks.mark(ranges, options);
     else void this.loadFeature("marks").then((f) => f.mark(ranges, options));
   }
   link(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void {
-    if (this.#marks) this.#marks.link(ranges, options);
+    const marks = this.installed("marks");
+    if (marks) marks.link(ranges, options);
     else void this.loadFeature("marks").then((f) => f.link(ranges, options));
   }
 

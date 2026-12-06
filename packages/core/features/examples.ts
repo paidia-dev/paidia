@@ -24,7 +24,7 @@ declare module "../model/feature.ts" {
   }
 }
 
-export const examples = builtin<ExamplesApi>("examples", (host) => {
+export const examples = /* @__PURE__ */ builtin<ExamplesApi>("examples", (host) => {
   const core = host.core;
   let fetched: Promise<Example[]> | undefined;
   return {
