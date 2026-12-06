@@ -7633,6 +7633,18 @@ fetches. The protocol gains one optional manifest field; the manifest stays `1`.
   a stale form fails; the configurations' goldens hold that the translator and the grammar file
   are not fetched.
 
+**Additions after the first grammars** (2026-12-06). On the languages repository 17 of 23
+grammars compile; the rest fall back to the runtime translator, for these patterns: `\G` with a
+lookbehind in one alternative (Haskell); one shared JSDoc pattern (JavaScript, TypeScript); a
+possessive `\s*+` followed by a lookahead (Python); `(^|\G)` (Typst); `[^]` (Koka).
+`oniguruma-to-es` reads `[^]` as an unclosed class: in Oniguruma a `]` first in a class is a
+character, so `[^]` has no closing bracket, and `[^]` as "any character" is JavaScript's meaning,
+not Oniguruma's (not run against Oniguruma here: none is installed). The translator is not
+changed; the grammar can write `[\s\S]`. The compiler is not changed now. The kit's check is
+deterministic: `sampleText` keeps its 200 000-character limit (cut at a line end) and both
+tokenizers run with no `tokenizeTimeLimit`, which Shiki sets to 500 ms and which made a
+slow line end early on one side under load (`Highlighter` has the option; pages never set it).
+
 ### D123. Autorun (W17, 2026-12-06)
 
 D109 row 4, built as the `autorun` switch (`packages/sandbox/autorun/`) and a feature of the model.
