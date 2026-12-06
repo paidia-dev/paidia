@@ -52,6 +52,17 @@ const { positionals, values } = parseArgs({
 const [command, url = "", pkg = "", build = ""] = positionals;
 const out = (value: unknown) => console.log(JSON.stringify(value));
 
+// A command that waits for something that can no longer happen ends with an error, not
+// with Node's silent exit 13 (an unsettled top-level await), and never runs forever.
+process.on("beforeExit", () => {
+  console.error(`${positionals[0]}: nothing left to wait for, but the command did not finish`);
+  process.exit(1);
+});
+setTimeout(() => {
+  console.error(`${positionals[0]}: no result in ten minutes`);
+  process.exit(1);
+}, 600_000).unref();
+
 async function ticket(): Promise<string | undefined> {
   if (!values["secret-file"]) return undefined;
   const secret = new Uint8Array(
@@ -99,10 +110,20 @@ class Session {
   }
 
   async hello(worker: string, token?: string, limits?: object): Promise<void> {
-    await new Promise<void>((resolve, reject) => {
-      this.ws.once("open", resolve);
-      this.ws.once("error", reject);
-    });
+    // The connection may be open already: the caller's `await ticket()` ran meanwhile, and
+    // an "open" that came then is gone (the hello never went out, the server closed with
+    // `late-hello`, and the command ended with Node's exit 13). One that closes before it
+    // opens ends the hello; `welcome()` then reports the close.
+    if (this.ws.readyState === WebSocket.CONNECTING) {
+      const opened = await Promise.race([
+        new Promise<true>((resolve, reject) => {
+          this.ws.once("open", () => resolve(true));
+          this.ws.once("error", reject);
+        }),
+        this.closed.then(() => false as const),
+      ]);
+      if (!opened) return;
+    } else if (this.ws.readyState !== WebSocket.OPEN) return;
     // The version the handshake settled (the remote picks the newest it knows).
     const version = remoteVersion(this.ws.protocol) ?? 1;
     this.ws.send(
