@@ -53,19 +53,19 @@ Done (decisions in `docs/plan.md`, by number):
 - The name Paidia (D104); translator files and CLDR lookup (D103); MIT OR Apache-2.0 (D73).
 - Sandbox (D105, amended by D108 and D109, approved): provenance, foreign `run()` refused,
   `configure({ sandbox })` frozen, the frame's policy checked, escape tables, `network`,
-  `renderers`; containment fixes in built code (D51, D68, D88). Not built: `autorun` (W17),
-  `frameSite`. D108's W0 and W1 (`modules.ts`, `checks.configurations`, D110: load near the
-  viewport, lean builds); W2 (D111): the kernel behind its wall, admission inside its
+  `renderers`, `autorun`; containment fixes in built code (D51, D68, D88). Not built: `markup`
+  (W16), `frameSite`. D108's W0 and W1 (`modules.ts`, `checks.configurations`, D110: load near
+  the viewport, lean builds); W2 (D111): the kernel behind its wall, admission inside its
   connections, one HTML sink.
 - Wave 1 of D108: the highlighter on tokenizer primitives, `paidia/highlight` (D112); workers
   by role, shared files once (D113); the editor ladder (`editor`: `none`, `basic`, `full`), the
   session the only client, read-only in place (D114); D109's kernel rows: the reader's event,
   provenance and admission, foreign engines on every page, package provenance, renderers
   `built-in` by default (D115); headless controls, `paidia/controls` (D116).
-- Wave 2a: `createModel()` and its features (D117); plain-DOM views, `<paidia-control>`, the
-  form control, the consent notice (D118); switch directories (D119); precompiled grammars (D121).
-- Next: wave 2b (W9b, W9c, W14, W17), then W11 to W28 under their tables' numbers; the catalogues
-  in 19 languages (shipped once independently checked); a review panel before 1.0.0.
+- Wave 2: `createModel()` and features (D117); plain-DOM views, `<paidia-control>`, the form
+  control (D118, D126); switch directories (D119); `editor="plain"` (D120); precompiled grammars
+  (D121); `autorun` (D123); wrappers native to each framework, none inside the framework (D127).
+- Next: W11 to W28; the catalogues in 19 languages (once checked); a review panel before 1.0.0.
 
 ## Hard rules
 
