@@ -21,6 +21,9 @@ export {
   controlNames,
   controlSnapshot,
   defineControl,
+  LAZY_CONTROLS,
+  loadControl,
+  pressControl,
   type ViewFacts,
 } from "./control.ts";
 export { createHold, type Hold, INDICATOR_DELAY, INDICATOR_MINIMUM } from "./hold.ts";

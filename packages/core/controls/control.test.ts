@@ -10,6 +10,7 @@ import {
   controlNames,
   controlSnapshot,
   defineControl,
+  loadControl,
 } from "./index.ts";
 
 const t = createTranslator("en");
@@ -32,7 +33,7 @@ function snap(
     readOnly: false,
     keymap: undefined,
     examples: 0,
-    language: { name: "Echo", download: 840_000, outputs: declared },
+    language: { name: "Echo", download: 840_000, foreign: false, outputs: declared },
     state: {
       package: "loaded",
       editor: "ready",
@@ -220,6 +221,7 @@ describe("control(pg, name)", () => {
     expect(snapshot.language).toEqual({
       name: "Echo",
       download: 840_000,
+      foreign: false,
       outputs: [{ id: "run", triggers: ["run"] }],
     });
     expect(snapshot.keymap).toBe("vim");
@@ -329,5 +331,51 @@ describe("defineControl", () => {
     expect(() => defineControl({ name: "acme.run.", state })).toThrow(/dot/);
     defineControl({ name: "acme.once", state });
     expect(() => defineControl({ name: "acme.once", state })).toThrow(/exists/);
+  });
+});
+
+describe("Copy and Download, which load on demand", () => {
+  test("a page that never loads them has their names only; loading registers them", async () => {
+    expect(controlNamed("copy")).toBeUndefined();
+    const copy = await loadControl("copy");
+    const download = await loadControl("download");
+    expect(controlNamed("copy")).toBe(copy);
+    expect(await loadControl("nothing")).toBeUndefined();
+    for (const c of [copy, download])
+      for (const key of c?.messages ?? []) expect(english).toHaveProperty(key as MessageKey);
+  });
+
+  test("Copy names the output's text and waits for there to be some", async () => {
+    const copy = await loadControl("copy");
+    const done = { snapshot: 1, output: "run", language: "echo", status: "ok", items: [] };
+    expect(copy?.state(snap(), t)).toEqual({ label: "Copy" });
+    expect(copy?.state(snap({ output: "run", outputs: { run: done as never } }), t)).toEqual({
+      label: "Copy output",
+      disabled: true,
+    });
+    const text = { ...done, items: [{ id: "a", kind: "text/plain", data: "hi" }] };
+    expect(copy?.state(snap({ output: "run", outputs: { run: text as never } }), t)?.disabled).toBe(
+      false,
+    );
+  });
+
+  test("Download is not there for a package from outside the site, nor for one output", async () => {
+    const download = await loadControl("download");
+    expect(download?.state(snap(), t)).toEqual({ label: "Download" });
+    const own = snap();
+    const language = { ...(own.language as object), foreign: true } as ControlSnapshot["language"];
+    expect(download?.state({ ...own, language }, t)?.hidden).toBe(true);
+    expect(download?.state(snap({ output: "run" }), t)?.hidden).toBe(true);
+  });
+
+  test("neither acts on a call that is not a trusted press", async () => {
+    const write = vi.fn();
+    vi.stubGlobal("navigator", { clipboard: { writeText: write } });
+    const copy = await loadControl("copy");
+    const pg = { code: "secret" } as unknown as Playground;
+    await copy?.press?.(pg, undefined, snap());
+    await copy?.press?.(pg, new Event("click"), snap());
+    expect(write).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });
