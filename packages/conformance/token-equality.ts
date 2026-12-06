@@ -9,17 +9,19 @@
  * reads each grammar and as sample text every source-looking file under its directory (two
  * levels, 200 kB), and exits 1 when one differs. The compiled form (D121) is held to the same:
  * it is made and checked with `build/grammar-compile.ts`, and the script says whether the
- * grammar compiles, and if not why.
+ * grammar compiles, how many bytes (brotli) it takes as source and compiled, and if it
+ * does not compile, why.
  */
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { brotliCompressSync } from "node:zlib";
 import {
   type CodeToTokensBaseOptions,
   createCssVariablesTheme,
   createHighlighterCoreSync,
 } from "@shikijs/core";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
-import { compileGrammar, sampleText } from "../build/grammar-compile.ts";
+import { compileGrammar, sampleText, serialiseCompiled } from "../build/grammar-compile.ts";
 import { type Grammar, Highlighter, type Token } from "../core/highlight.ts";
 import { translate } from "../core/highlight-translate.ts";
 
@@ -91,9 +93,11 @@ if (import.meta.main) {
     const grammar = JSON.parse(readFileSync(file, "utf8")) as Grammar;
     const sample = sampleText(dirname(file)) || readFileSync(file, "utf8");
     const at = compare(grammar, sample);
-    const compiled = compileGrammar(readFileSync(file, "utf8"), [sample]);
+    const text = readFileSync(file, "utf8");
+    const compiled = compileGrammar(text, [sample]);
+    const brotli = (t: string) => brotliCompressSync(t).length;
     console.log(
-      `${grammar.name.padEnd(18)} ${String(sample.length).padStart(7)} chars  ${at < 0 ? "equal" : `DIFFERENT at token ${at}`}  ${compiled.ok ? `compiles (${compiled.patterns} patterns)` : `does not compile: ${compiled.reason}`}`,
+      `${grammar.name.padEnd(18)} ${String(sample.length).padStart(7)} chars  ${at < 0 ? "equal" : `DIFFERENT at token ${at}`}  ${compiled.ok ? `compiles (${compiled.patterns} patterns; brotli ${brotli(text)} B as source, ${brotli(serialiseCompiled(compiled.form))} B compiled)` : `does not compile: ${compiled.reason}`}`,
     );
     if (at >= 0) failed = true;
   }

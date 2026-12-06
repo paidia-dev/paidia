@@ -92,7 +92,7 @@ export class Highlighter {
     grammars: readonly Grammar[],
     options: {
       strict?: boolean;
-      compiled?: ReadonlyMap<string, RegExp> | undefined;
+      compiled?: ((pattern: string) => RegExp | undefined) | undefined;
       translate?: Translate | undefined;
       /** The patterns asked for, one by one (the kit). */
       onPattern?: ((pattern: string) => void) | undefined;
@@ -199,7 +199,7 @@ const made = new WeakMap<Grammar, Highlighter>();
 /** How each catalogue grammar's patterns become expressions, filed by `resolvePatterns`. */
 const patternsOf = new WeakMap<
   Grammar,
-  { compiled: ReadonlyMap<string, RegExp> } | { translate: Translate }
+  { compiled: (pattern: string) => RegExp | undefined } | { translate: Translate }
 >();
 
 /**
@@ -215,46 +215,6 @@ export function highlighterOf(entry: { grammarData: Grammar }): Highlighter {
   return highlighter;
 }
 
-const hex = async (bytes: ArrayBuffer): Promise<string | undefined> => {
-  const subtle = globalThis.crypto?.subtle;
-  if (!subtle) return undefined;
-  const digest = new Uint8Array(await subtle.digest("SHA-256", bytes));
-  return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
-};
-
-/**
- * The compiled patterns of an entry's grammar (D121): the form the manifest lists, fetched
- * from the package, checked against the hash the manifest lists, as the grammar is, and
- * against the grammar file it names, then read as data (`readCompiled`: the closed shape,
- * each pattern built with `new RegExp(source, flags)`). Undefined, with one console note, if
- * any step fails.
- */
-async function fetchCompiled(
-  entry: PatternHolder,
-): Promise<ReadonlyMap<string, RegExp> | undefined> {
-  const source = entry.compiledSource;
-  if (!source) return undefined;
-  try {
-    const response = await fetch(source.url);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const bytes = await response.arrayBuffer();
-    const own = await hex(bytes);
-    if (own !== undefined && source.hash !== undefined && own !== source.hash)
-      throw new Error("its sha256 differs from the manifest's");
-    const form = JSON.parse(new TextDecoder().decode(bytes)) as { grammar?: unknown };
-    if (source.grammar !== undefined && form.grammar !== source.grammar)
-      throw new Error("it was made for another grammar file");
-    return readCompiled(form);
-  } catch (error) {
-    console.info(
-      `paidia: ${entry.manifest.id}: the compiled grammar is not used, its patterns are translated (${
-        error instanceof Error ? error.message : String(error)
-      })`,
-    );
-    return undefined;
-  }
-}
-
 /** The translator, its own chunk (`highlight-translate`), loaded once and only for a grammar that needs it. */
 let translator: Promise<Translate> | undefined;
 function loadTranslator(): Promise<Translate> {
@@ -264,17 +224,27 @@ function loadTranslator(): Promise<Translate> {
 
 /**
  * Registers with the catalogue how a grammar's patterns become expressions: the compiled
- * form if the package has a usable one, else the translator. A grammar is resolved before
- * anything asks `highlighterOf` for its highlighter (`patternsReady`), and a page whose grammars are all
- * compiled never fetches the translator (D121).
+ * form the catalogue read the grammar from, if it builds, else the translator. A grammar is
+ * resolved before anything asks `highlighterOf` for its highlighter (`patternsReady`), and a
+ * page whose grammars are all compiled never fetches the translator (D121). A form that does
+ * not build leaves its grammar to the translator, with one console note.
  */
 export async function resolvePatterns(entry: PatternHolder): Promise<void> {
-  const compiled = await fetchCompiled(entry);
-  patternsOf.set(
-    entry.grammarData,
-    compiled ? { compiled } : { translate: await loadTranslator() },
-  );
+  if (entry.compiledForm !== undefined) {
+    try {
+      patternsOf.set(entry.grammarData, { compiled: readCompiled(entry.compiledForm) });
+      return;
+    } catch (error) {
+      console.info(
+        `paidia: ${entry.manifest.id}: the compiled grammar is not used, its patterns are translated (${
+          error instanceof Error ? error.message : String(error)
+        })`,
+      );
+    }
+  }
+  patternsOf.set(entry.grammarData, { translate: await loadTranslator() });
 }
+
 /**
  * Resolves when the entries that were waiting for this module have their patterns: a caller
  * that loads this module awaits it before `highlighterOf` (a top-level await here would

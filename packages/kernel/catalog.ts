@@ -31,7 +31,7 @@ import {
 } from "../protocol/index.ts";
 import { configure, defaultBase, frameSettings, sandboxSettings } from "./config.ts";
 import { type FrameSource, frameSource, type Release } from "./frames.ts";
-import { type CompiledSource, type Grammar, loadGrammar, needPatterns } from "./grammar.ts";
+import { type Grammar, loadGrammar, needPatterns } from "./grammar.ts";
 import { checkHash, httpError, sha256 } from "./hash.ts";
 
 /** Whether the page lets package `id`'s own renderers run: `renderers: "package"` or a list with it. */
@@ -66,11 +66,8 @@ export interface CatalogEntry {
   grammar: string;
   /** The grammar itself, checked and parsed (`core/highlight.ts`'s `highlighterOf` reads it). */
   grammarData: Grammar;
-  /**
-   * The grammar's compiled form, if the manifest lists one (D121). Fetched only when the
-   * highlighter's module is there (`useResolver`); a page that never highlights never does.
-   */
-  compiledSource?: CompiledSource;
+  /** The compiled form the grammar was read from, if the package has a usable one (D121). */
+  compiledForm?: unknown;
   /** The `index.json` that lists the package (its blobs and messages), and its URL (D88). */
   index: Index;
   root: URL;
@@ -381,7 +378,7 @@ export class Catalog {
     const provenance = (typeof this.#site === "function" ? this.#site() : this.#site)
       ? "site"
       : "foreign";
-    const { grammar, ...how }: { grammar: Grammar; compiledSource?: CompiledSource } =
+    const { grammar, ...how }: { grammar: Grammar; compiledForm?: unknown } =
       provenance === "foreign"
         ? { grammar: { name: manifest.id, scopeName: manifest.grammar.scopeName, patterns: [] } }
         : await loadGrammar(manifest, base);

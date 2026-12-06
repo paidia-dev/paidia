@@ -13,6 +13,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { createCssVariablesTheme } from "@shikijs/core";
 import { defaultJavaScriptRegexConstructor } from "@shikijs/engine-javascript";
 import {
@@ -45,8 +46,11 @@ export function grammarPatterns(grammar: unknown): { field: string; pattern: str
   return out;
 }
 
-/** A back reference to the begin match in an `end` or `while`: resolved at run time, never compiled. */
-const HAS_BACK_REFERENCES = /\\(\d+)/;
+/** A reference to the begin match in an `end` or `while` pattern, as the tokenizer reads it. */
+const BACK_REFERENCE = /\\(\d+)/g;
+
+/** Stands for the i-th reference while a template is translated: a private-use character, kept as it is. */
+const placeholder = (i: number) => String.fromCharCode(0xe000 + i);
 
 /**
  * The strings the tokenizer gives the regex engine for one pattern: `\z` rewritten, and
@@ -129,49 +133,74 @@ export function compileGrammar(grammarText: string, samples: readonly string[]):
   const grammar = JSON.parse(grammarText) as { name?: string };
   if (typeof grammar.name !== "string") return { ok: false, reason: "the grammar has no name" };
   const patterns: CompiledGrammar["patterns"] = {};
+  const templates: CompiledGrammar["templates"] = [];
+  const translate = (variant: string, pattern: string): RegExp | string => {
+    let regexp: RegExp & { rawOptions?: object };
+    try {
+      regexp = defaultJavaScriptRegexConstructor(variant, {
+        target: TARGET,
+        lazyCompileLength: Number.POSITIVE_INFINITY,
+      });
+    } catch (error) {
+      return `the pattern ${JSON.stringify(pattern)} does not translate (${error instanceof Error ? error.message : String(error)})`;
+    }
+    // Options beyond the source and flags (a search clipped at `\G`, hidden or transferred
+    // captures) belong to the translator's own RegExp subclass, which is not data.
+    return Object.keys(regexp.rawOptions ?? {}).length > 0
+      ? `the pattern ${JSON.stringify(pattern)} needs the translator's own RegExp (${Object.keys(regexp.rawOptions ?? {}).join(", ")}: a \\G inside an alternative, say), which is not data`
+      : regexp;
+  };
   for (const { field, pattern } of grammarPatterns(grammar)) {
-    if ((field === "end" || field === "while") && HAS_BACK_REFERENCES.test(pattern))
-      return {
-        ok: false,
-        reason: `the ${field} pattern ${JSON.stringify(pattern)} refers to the begin match, which the tokenizer fills in at run time`,
-      };
+    const references = (field === "end" || field === "while") && /\\(\d+)/.test(pattern);
     for (const variant of patternVariants(pattern)) {
-      if (patterns[variant]) continue;
-      let regexp: RegExp & { rawOptions?: { strategy?: unknown } };
-      try {
-        regexp = defaultJavaScriptRegexConstructor(variant, {
-          target: TARGET,
-          lazyCompileLength: Number.POSITIVE_INFINITY,
-        });
-      } catch (error) {
-        return {
-          ok: false,
-          reason: `the pattern ${JSON.stringify(pattern)} does not translate (${error instanceof Error ? error.message : String(error)})`,
-        };
+      if (references) {
+        // The tokenizer writes the begin match's text over each reference at run time: the
+        // form keeps the translation with the places the text goes.
+        const segments = variant.split(BACK_REFERENCE).filter((_, i) => i % 2 === 0);
+        const refs = [...variant.matchAll(BACK_REFERENCE)].map((m) => Number(m[1]));
+        let k = 0;
+        const result = translate(
+          variant.replace(BACK_REFERENCE, () => placeholder(k++)),
+          pattern,
+        );
+        if (typeof result === "string") return { ok: false, reason: result };
+        const parts: string[] = [""];
+        for (const ch of result.source) {
+          if (parts.length <= refs.length && ch === placeholder(parts.length - 1)) parts.push("");
+          else parts[parts.length - 1] += ch;
+        }
+        if (parts.length !== refs.length + 1 || /[\ue000-\ue0ff]/.test(parts.join("")))
+          return {
+            ok: false,
+            reason: `the ${field} pattern ${JSON.stringify(pattern)} does not keep its references once each, in order, when translated`,
+          };
+        if (!templates.some((t) => t.segments.join("\0") === segments.join("\0")))
+          templates.push({ segments, refs, parts, flags: result.flags });
+        continue;
       }
-      if (regexp.rawOptions?.strategy)
-        return {
-          ok: false,
-          reason: `the pattern ${JSON.stringify(pattern)} needs the translator's own search (a \\G inside an alternative), which is not data`,
-        };
-      patterns[variant] = { source: regexp.source, flags: regexp.flags };
+      if (patterns[variant]) continue;
+      const result = translate(variant, pattern);
+      if (typeof result === "string") return { ok: false, reason: result };
+      patterns[variant] = { source: result.source, flags: result.flags };
     }
   }
   const form: CompiledGrammar = {
     compiled: 1,
     grammar: createHash("sha256").update(grammarText).digest("hex"),
+    definition: grammar,
     patterns,
+    templates,
   };
   // The form as the page reads it, not as it was made.
   const reason = verifyCompiled(grammarText, serialiseCompiled(form), samples);
   return reason === undefined
-    ? { ok: true, form, patterns: Object.keys(patterns).length }
+    ? { ok: true, form, patterns: Object.keys(patterns).length + templates.length }
     : { ok: false, reason };
 }
 
 /**
  * Why a compiled form (its file's text) is not the same grammar to the page as the
- * grammar file's text, or undefined: it belongs to that file, builds, holds every pattern
+ * grammar file's text, or undefined: it belongs to that file, holds its grammar, builds, holds every pattern
  * the tokenizer asks for, and gives the translated grammar's tokens on `samples`.
  */
 export function verifyCompiled(
@@ -180,13 +209,17 @@ export function verifyCompiled(
   samples: readonly string[],
 ): string | undefined {
   const grammar = JSON.parse(grammarText) as { name: string };
-  let compiled: Map<string, RegExp>;
+  let compiled: (pattern: string) => RegExp | undefined;
+  let definition: { name: string };
   try {
-    const json = JSON.parse(formText) as { grammar?: unknown };
+    const json = JSON.parse(formText) as { grammar?: unknown; definition?: unknown };
     if (json.grammar !== createHash("sha256").update(grammarText).digest("hex"))
       return "it was made for another grammar file";
     const valid = validate(compiledGrammarSchema, json);
     if (!valid.ok) return `the form is not valid: ${formatIssues(valid.issues)}`;
+    if (!isDeepStrictEqual(json.definition, grammar))
+      return "its grammar is not the grammar file's";
+    definition = json.definition as { name: string };
     compiled = readCompiled(json);
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
@@ -200,7 +233,7 @@ export function verifyCompiled(
       onPattern: (p) => asked.add(p),
     }),
   );
-  const fromForm = primitive(grammar, createGrammarEngine({ compiled, forgiving: false }));
+  const fromForm = primitive(definition, createGrammarEngine({ compiled, forgiving: false }));
   try {
     for (const sample of samples) {
       const a = tokens(translated, grammar.name, sample);
@@ -215,7 +248,7 @@ export function verifyCompiled(
     translated.dispose();
     fromForm.dispose();
   }
-  const missing = [...asked].find((p) => !compiled.has(p));
+  const missing = [...asked].find((p) => compiled(p) === undefined);
   return missing === undefined
     ? undefined
     : `the form lacks the pattern ${JSON.stringify(missing)}`;

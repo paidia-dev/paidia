@@ -10,6 +10,10 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
+    "definition": {
+      "type": "object",
+      "additionalProperties": {}
+    },
     "patterns": {
       "type": "object",
       "additionalProperties": {
@@ -31,11 +35,55 @@
           "flags"
         ]
       }
+    },
+    "templates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "segments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100000
+            }
+          },
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            }
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100000
+            }
+          },
+          "flags": {
+            "type": "string",
+            "pattern": "^[dgimsuvy]+$",
+            "minLength": 1,
+            "maxLength": 8
+          }
+        },
+        "required": [
+          "segments",
+          "refs",
+          "parts",
+          "flags"
+        ]
+      }
     }
   },
   "required": [
     "compiled",
     "grammar",
-    "patterns"
+    "definition",
+    "patterns",
+    "templates"
   ]
 }
