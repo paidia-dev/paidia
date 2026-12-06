@@ -1,0 +1,8 @@
+{
+  // The Angular wrapper alone: its components use decorators, which the rest of the repository,
+  // strict and erasable, does not (the root config leaves this folder out).
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "experimentalDecorators": true },
+  "include": ["packages/adapters/angular"],
+  "exclude": ["node_modules", "dist", "result"]
+}

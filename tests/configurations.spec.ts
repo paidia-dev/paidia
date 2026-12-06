@@ -146,6 +146,8 @@ interface Recorded {
   /** The same, by phase. */
   requestedIn: Record<string, string[]>;
   script: number;
+  /** The script files counted, with their brotli bytes. */
+  files: { path: string; bytes: number }[];
   first: number;
 }
 
@@ -160,6 +162,7 @@ async function recordOn(
   const requested: string[] = [];
   const requestedIn: Record<string, string[]> = {};
   let script = 0;
+  const files: { path: string; bytes: number }[] = [];
   let first: number | undefined;
   const counted = new Set<string>();
   const tops: (number | undefined)[] = [];
@@ -180,7 +183,9 @@ async function recordOn(
         if (counted.has(file) || !source.script.test(path) || !path.endsWith(".js")) continue;
         if (!existsSync(file)) continue;
         counted.add(file);
-        script += brotli(readFileSync(file));
+        const bytes = brotli(readFileSync(file));
+        script += bytes;
+        files.push({ path, bytes });
       }
       list.push(...listOf(log));
     });
@@ -192,7 +197,7 @@ async function recordOn(
   // Nothing shifts the code (D106): its box stays where the static view put it.
   const placed = tops.filter((t): t is number => t !== undefined);
   for (const top of placed) expect(Math.abs(top - (placed[0] ?? top))).toBeLessThanOrEqual(1);
-  return { phases, requested, requestedIn, script, first: first ?? 0 };
+  return { phases, requested, requestedIn, script, files, first: first ?? 0 };
 }
 
 /**
@@ -241,6 +246,52 @@ function golden(
   }
   expect(found).toEqual(JSON.parse(readFileSync(file, "utf8")));
 }
+
+/**
+ * The share of each built chunk that comes from paidia and, within it, from a wrapper, by the
+ * file's name: from the bundler's own account of each chunk's modules (the wrappers' site writes
+ * `sizes.json` for its Vite pages and Angular's `stats.json`).
+ */
+function chunkShares(root: string): Record<string, { paidia: number; wrapper: number }> {
+  const result: Record<string, { paidia: number; wrapper: number }> = {};
+  const vite = join(root, "sizes.json");
+  if (existsSync(vite))
+    for (const [file, c] of Object.entries(
+      JSON.parse(readFileSync(vite, "utf8")) as Record<
+        string,
+        { total: number; paidia: number; wrapper: number }
+      >,
+    ))
+      result[file] = { paidia: c.paidia / c.total, wrapper: c.wrapper / c.total };
+  const angular = join(root, "angular", "stats.json");
+  if (existsSync(angular)) {
+    const { outputs } = JSON.parse(readFileSync(angular, "utf8")) as {
+      outputs: Record<string, { inputs: Record<string, { bytesInOutput: number }> }>;
+    };
+    for (const [file, output] of Object.entries(outputs)) {
+      let total = 0;
+      let own = 0;
+      let wrapper = 0;
+      for (const [id, { bytesInOutput }] of Object.entries(output.inputs)) {
+        total += bytesInOutput;
+        if (!/node_modules\/@?paidia\//.test(id)) continue;
+        own += bytesInOutput;
+        if (/\/adapters\/angular\//.test(id)) wrapper += bytesInOutput;
+      }
+      if (total > 0)
+        result[file.split("/").pop() ?? file] = { paidia: own / total, wrapper: wrapper / total };
+    }
+  }
+  return result;
+}
+
+/**
+ * What one wrapper's own module may weigh, brotli bytes (docs/plan.md D127): 2 kB. Vue's and
+ * Svelte's are above that today (their components carry a runtime declaration of every prop),
+ * and held at what they measure until they are brought down.
+ */
+const WRAPPER_MODULE: Record<string, number> = { vue: 2300, svelte: 2600 };
+const WRAPPER_DEFAULT = 2000;
 
 /** Holds the script within the configuration's budget, and says what it measured. */
 function budget(name: ConfigurationName, scripts: readonly number[], first?: number): void {
@@ -527,18 +578,27 @@ test.describe("wrappers: rendered on a server and hydrated", () => {
     await server?.close();
   });
 
-  test("React, Preact, Vue, Svelte and Angular on `full`", async ({ browser, browserName }) => {
+  test("React, Preact, Vue, Svelte, Solid and Angular on `full`", async ({
+    browser,
+    browserName,
+  }) => {
     const source: Source = {
       requests: () => server.requests(),
       dir: frameworks ?? "",
-      // A framework bundles the elements with its own code: all of it counts.
-      script: /^\/(assets|react|preact|vue|svelte|angular)\//,
+      // A framework bundles the elements with its own code: all of it counts as loaded.
+      script: /^\/(assets|react|preact|vue|svelte|solid|angular)\//,
     };
+    const shares = chunkShares(frameworks ?? "");
+    // Each Vite page's wrapper bundled alone, minified (the site's build wrote it).
+    const alone: Record<string, number> = JSON.parse(
+      readFileSync(join(frameworks ?? "", "wrapper-modules.json"), "utf8"),
+    );
     const found: Record<string, Record<string, string[]>> = {};
-    const scripts: number[] = [];
-    for (const framework of ["react", "preact", "vue", "svelte", "angular"]) {
+    const paidia: number[] = [];
+    const tooBig: string[] = [];
+    for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]) {
       const playground = (page: Page) => page.locator("paidia-playground").first();
-      const { phases, script } = await record(
+      const { phases, script, files } = await record(
         browser,
         `${server.url}/${framework}/`,
         [source],
@@ -555,10 +615,28 @@ test.describe("wrappers: rendered on a server and hydrated", () => {
         ],
         undefined,
       );
+      // paidia's bytes are the budget's: the element's files and the wrapper's module. The
+      // framework's own runtime and the page's code are reported beside it, never budgeted.
+      let own = 0;
+      let chunked = 0;
+      for (const { path, bytes } of files) {
+        const share = shares[path.split("/").pop() ?? path];
+        // A chunk the bundler has no record of is not paidia's.
+        own += bytes * (share?.paidia ?? 0);
+        chunked += bytes * (share?.wrapper ?? 0);
+      }
+      // Angular's build is minified and says what each chunk holds; the others' wrapper is measured alone.
+      const wrapper = alone[framework] ?? chunked;
+      console.log(
+        `wrappers ${framework}: paidia ${Math.round(own)} B (wrapper ${Math.round(wrapper)} B), the framework and the page ${Math.round(script - own)} B, ${script} B in all`,
+      );
+      if (Math.round(wrapper) > (WRAPPER_MODULE[framework] ?? WRAPPER_DEFAULT))
+        tooBig.push(`${framework} ${Math.round(wrapper)} B`);
       found[framework] = phases;
-      scripts.push(script);
+      paidia.push(own);
     }
+    expect(tooBig, `wrapper modules above their ceilings`).toEqual([]);
     golden("wrappers", browserName, found);
-    budget("wrappers", scripts);
+    budget("wrappers", paidia.map(Math.round));
   });
 });

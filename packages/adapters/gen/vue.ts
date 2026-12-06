@@ -4,18 +4,22 @@
  * element, written with `h()`, so no template compiler runs in the package and
  * a site needs no `isCustomElement` setting. It
  *
- * - renders the element with its attributes (so the server's HTML has them), the
- *   code as a `<pre><code>` child (the static view, D80) and the setup, prelude,
- *   tests and examples as `<template>` children;
- * - sets the properties that are not text, and listens to the events, after
+ * - renders the element with its attributes (so the server's HTML has them) and the
+ *   code as a `<pre><code>` child (the static view, D80), made once from the first value:
+ *   the element reads a later change of its children as the site's new text;
+ * - sets the properties that are not text (also `setup`, `prelude`, `tests` and
+ *   `examples`: no markup of the wrapper's own), and listens to the events, after
  *   mounting (which is also after hydration);
- * - keeps `code` controlled: `v-model:code`, or `code` with `@code-change`;
+ * - binds the code both ways with `v-model` (`modelValue`, and `defaultValue` when it is
+ *   not bound), written to the element when it changes, never over the reader's edits (the
+ *   element ignores an echo of a text it reported);
+ * - renders each named slot (`#toolbar`, `#run-icon`) in a `<span slot>`;
  * - loads the elements' definition in the browser only.
  *
- * Differences from the React and Preact wrappers: props keep the attributes'
+ * Differences from the React and Preact wrappers (D127): props keep the attributes'
  * names, camelCased (`readonly`, `storageKey`, `for`), because that is how a Vue
- * template spells them; an event `playground-x` is `@x`, and `playground-change`
- * is `@code-change(code, detail)` and `update:code`.
+ * template spells them; an event `playground-x` is `@x`, and `playground-change` is
+ * `@change(value, detail)` beside `update:modelValue`.
  */
 import { HEADER } from "./element-types.ts";
 import { allImports, type ElementModel, elements, hasCode, oneLine } from "./model.ts";
@@ -24,55 +28,45 @@ const lit = (value: string) => JSON.stringify(value);
 
 const camel = (name: string) => name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 
-/** The event name a Vue template listens to: `playground-state` is `state`, `playground-change` is `code-change`. */
-export const vueEvent = (event: string): string =>
-  event === "playground-change" ? "code-change" : event.replace(/^playground-/, "");
+/** The event name a Vue template listens to: `playground-state` is `state`, `playground-change` is `change`. */
+export const vueEvent = (event: string): string => event.replace(/^playground-/, "");
 
 const specName = (e: ElementModel) => `${e.component[0]?.toLowerCase()}${e.component.slice(1)}Spec`;
+const propsName = (e: ElementModel) =>
+  `${e.component[0]?.toLowerCase()}${e.component.slice(1)}Props`;
 
 /** The Vue type of a prop's runtime declaration. */
 const runtimeType = (type: string) =>
   type === "boolean" ? "Boolean" : type === "number" ? "Number" : "String";
+
+/**
+ * A prop's declaration: only a Boolean needs a default (without one, Vue turns a missing prop
+ * into false); the others are their constructor, which keeps the module small.
+ */
+const declared = (type: string): string =>
+  type === "Boolean" ? "{ type: Boolean, default: undefined }" : type;
 
 function propsOf(e: ElementModel): string {
   const lines: string[] = [];
   const add = (name: string, doc: string, declaration: string) =>
     lines.push(`    /** ${oneLine(doc)} */`, `    ${name}: ${declaration},`);
   for (const a of e.attributes)
-    add(camel(a.attribute), a.description, `{ type: ${runtimeType(a.type)}, default: undefined }`);
+    add(camel(a.attribute), a.description, declared(runtimeType(a.type)));
   if (hasCode(e)) {
     add(
-      "code",
-      "The program, controlled: the element shows it, and `@code-change` or `v-model:code` hears the reader's edits. The server's HTML has it as the static view.",
-      "{ type: String, default: undefined }",
+      "modelValue",
+      "The program, for `v-model`: the element shows it and `update:modelValue` hears the reader's edits; the reader's text stays (the element ignores a text it reported). The server's HTML has it as the static view.",
+      "String",
     );
-    add(
-      "defaultCode",
-      "The program the editor starts with, not controlled.",
-      "{ type: String, default: undefined }",
-    );
+    add("defaultValue", "The program the editor starts with, not bound.", "String");
   }
-  for (const t of e.templates)
-    add(
-      t.prop,
-      t.description,
-      t.kind === "examples"
-        ? "{ type: Array as PropType<readonly ExampleItem[]>, default: undefined }"
-        : "{ type: String, default: undefined }",
-    );
   for (const p of e.properties)
-    add(
-      p.prop,
-      p.description,
-      `{ type: null as unknown as PropType<${p.type}>, default: undefined }`,
-    );
+    add(p.prop, p.description, `null as unknown as PropType<${p.type}>`);
   for (const name of ["id", "title", "lang", "dir"])
     add(
       name,
       `The element's \`${name}\`.`,
-      name === "dir"
-        ? '{ type: String as PropType<"ltr" | "rtl" | "auto">, default: undefined }'
-        : "{ type: String, default: undefined }",
+      name === "dir" ? 'String as PropType<"ltr" | "rtl" | "auto">' : "String",
     );
   add("hidden", "The element's `hidden`.", "{ type: Boolean, default: undefined }");
   return lines.join("\n");
@@ -82,82 +76,51 @@ function emitsOf(e: ElementModel): string {
   return e.events
     .map((v) =>
       v.event === "playground-change"
-        ? `    ${lit("code-change")}: (_code: string, _detail: ${v.detail}) => true,\n    ${lit("update:code")}: (_code: string) => true,`
+        ? `    ${lit("change")}: (_value: string, _detail: ${v.detail}) => true,\n    ${lit("update:modelValue")}: (_value: string) => true,`
         : `    ${lit(vueEvent(v.event))}: (_detail: ${v.detail}, _event: CustomEvent<${v.detail}>) => true,`,
     )
     .join("\n");
 }
 
 function spec(e: ElementModel): string {
-  const attributes = e.attributes
-    .map((a) => `    ${camel(a.attribute)}: ${lit(a.attribute)},`)
-    .join("\n");
-  const booleans = e.attributes
-    .filter((a) => a.type === "boolean")
-    .map((a) => lit(camel(a.attribute)))
-    .join(", ");
-  const properties = e.properties.map((p) => lit(p.prop)).join(", ");
-  const events = e.events.map((v) => `    ${lit(vueEvent(v.event))}: ${lit(v.event)},`).join("\n");
-  const replay = e.events
-    .filter((v) => v.event === "playground-state" || v.event === "playground-diagnostics")
-    .map((v) =>
-      v.event === "playground-state"
-        ? `    ${lit("state")}: (el) => el.state,`
-        : `    ${lit("diagnostics")}: (el) => ({ diagnostics: el.diagnostics }),`,
-    )
-    .join("\n");
-  return `const ${specName(e)}: Spec = {
-  tag: ${lit(e.tag)},
-  attributes: {
-${attributes}
-  },
-  booleans: [${booleans}],
-  properties: [${properties}],
-  events: {
-${events}
-  },
-  replay: {
-${replay}
-  },
-  code: ${hasCode(e)},
+  const words = (list: string[]) => lit(list.join(" "));
+  return `const ${propsName(e)} = {
+${propsOf(e)}
 };
+
+const ${specName(e)} = /* @__PURE__ */ expand({
+  tag: ${lit(e.tag)},
+  properties: ${words(e.properties.map((p) => p.prop))},
+  slots: ${words(e.slots.map((s) => s.name))},
+  events: ${words(e.events.map((v) => vueEvent(v.event)))},
+  value: ${hasCode(e)},
+}, ${propsName(e)});
 `;
 }
 
+/** The slots' types: the default is the static view, and one per named slot. */
+const slotTypes = (e: ElementModel): string =>
+  [
+    "    /** The static view, for a server's markup with colours: a `<pre><code>`. Replaces the one `modelValue` renders. */\n    default?: () => VNode[];",
+    ...e.slots.map(
+      (s) => `    /** ${oneLine(s.description)} */\n    ${lit(s.name)}?: () => VNode[];`,
+    ),
+  ].join("\n");
+
 function component(e: ElementModel): string {
-  const children: string[] = [];
-  if (hasCode(e))
-    children.push(
-      "...(slots.default ? slots.default() : staticView(props.language, props.code ?? first))",
-    );
-  else children.push("...(slots.default ? slots.default() : [])");
-  if (e.templates.length > 0)
-    children.push(
-      `...templates([${e.templates
-        .map((t) =>
-          t.kind === "examples"
-            ? `...examplePart(props.${t.prop})`
-            : `...templatePart(${lit(t.role)}, props.${t.prop})`,
-        )
-        .join(", ")}])`,
-    );
-  const head = hasCode(e) ? "    const first = props.defaultCode;\n" : "";
   return `/** <${e.tag}>. ${oneLine(e.summary)} */
 export const ${e.component} = defineComponent({
   name: ${lit(e.component)},
   inheritAttrs: false,
-  props: {
-${propsOf(e)}
-  },
+  props: ${propsName(e)},
   emits: {
 ${emitsOf(e)}
   },
   slots: Object as SlotsType<{
-    /** The static view, for a server's markup with colours: a \`<pre><code>\`. Replaces the one \`code\` renders. */
-    default?: () => VNode[];
+${slotTypes(e)}
   }>,
   setup(props, { attrs, emit, expose, slots }) {
-${head}    return useHost(${specName(e)}, props, attrs, emit, expose, () => [${children.join(", ")}]);
+    return useHost(${specName(e)}, props, attrs, emit, expose, slots);
   },
 });
 `;
@@ -171,12 +134,51 @@ interface Spec {
   booleans: readonly string[];
   /** Props set as properties: values that are not text. */
   properties: readonly string[];
+  /** The named slots. */
+  slots: readonly string[];
   /** Emitted event to DOM event. */
   events: Readonly<Record<string, string>>;
   /** What an event would have told, for a state reached before the listener was there. */
   replay: Readonly<Record<string, (el: any) => unknown>>;
-  /** The element has \`code\`: props \`code\` and \`defaultCode\`. */
-  code: boolean;
+  /** The element has \`value\`: props \`modelValue\` and \`defaultValue\`. */
+  value: boolean;
+}
+
+/** An element's wiring as short strings: attribute, property, slot and event names, spaced. */
+interface Compact {
+  tag: string;
+  properties: string;
+  slots: string;
+  events: string;
+  value: boolean;
+}
+
+const words = (list: string): string[] => (list ? list.split(" ") : []);
+
+/** What an event would have told, for a state reached before the listener was there. */
+const REPLAY: Record<string, (el: any) => unknown> = {
+  state: (el) => el.state,
+  diagnostics: (el) => ({ diagnostics: el.diagnostics }),
+};
+
+/** The props that are not attributes of the element. */
+const NOT_ATTRIBUTES = new Set(["modelValue", "defaultValue", "id", "title", "lang", "dir", "hidden"]);
+const hyphenate = (name: string): string => name.replace(/[A-Z]/g, (c) => \`-\${c.toLowerCase()}\`);
+
+/** The wiring from the short strings and the component's declared props (their names are the attributes'). */
+function expand(c: Compact, declared: Record<string, unknown>): Spec {
+  const events = words(c.events);
+  const props = Object.keys(declared).filter((k) => !NOT_ATTRIBUTES.has(k) && !c.properties.split(" ").includes(k));
+  return {
+    tag: c.tag,
+    attributes: Object.fromEntries(props.map((k) => [k, hyphenate(k)])),
+    booleans: props.filter((k) => (declared[k] as { type?: unknown } | null)?.type === Boolean),
+    properties: words(c.properties),
+    slots: words(c.slots),
+    events: Object.fromEntries(events.map((n) => [n, \`playground-\${n}\`])),
+    replay: Object.fromEntries(events.filter((n) => n in REPLAY).map((n) => [n, REPLAY[n]])),
+    value: c.value,
+  } as Spec;
 }
 
 let defined: Promise<unknown> | undefined;
@@ -192,60 +194,22 @@ export function defineElements(): Promise<void> {
 }
 
 /** Equal by identity, or two plain objects or arrays of equal JSON: an inline \`:messages="{ … }"\` is not a change. */
+const plain = (v: unknown): boolean =>
+  typeof v === "object" && v !== null && [Object.prototype, Array.prototype].includes(Object.getPrototypeOf(v));
 function same(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  const plain = (v: object) => [Object.prototype, Array.prototype, null].includes(Object.getPrototypeOf(v));
-  if (!plain(a) || !plain(b)) return false;
   try {
-    return JSON.stringify(a) === JSON.stringify(b);
+    return Object.is(a, b) || (plain(a) && plain(b) && JSON.stringify(a) === JSON.stringify(b));
   } catch {
     return false;
   }
-}
-
-const escapeText = (text: string) =>
-  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\\u00a0", "&nbsp;");
-
-/** The code as the element's static view: \`<pre><code class="language-x">\`. */
-function staticView(language: string | undefined, code: string | undefined): VNode[] {
-  if (code === undefined) return [];
-  return [h("pre", null, [h("code", language ? { class: \`language-\${language}\` } : null, code)])];
-}
-
-const escapeAttribute = (text: string) => escapeText(text).replaceAll('"', "&quot;");
-
-/** A \`<template data-role>\` child that holds text, as markup; the element reads its content. */
-function templatePart(role: string, text: string | undefined): string[] {
-  if (text === undefined) return [];
-  return [\`<template data-\${role}>\${escapeText(text)}</template>\`];
-}
-
-function examplePart(list: readonly { id: string; label: string; code: string }[] | undefined): string[] {
-  return (list ?? []).map(
-    (x) =>
-      \`<template data-example data-id="\${escapeAttribute(x.id)}" data-label="\${escapeAttribute(x.label)}">\${escapeText(x.code)}</template>\`,
-  );
-}
-
-/**
- * The templates as one static node. A \`<template>\` is not made with \`h()\`: Vue reads a
- * template element's content as the children of a conditional while hydrating, which
- * these are not. The markup is the node's key, so a change replaces the node.
- */
-function templates(parts: string[]): VNode[] {
-  if (parts.length === 0) return [];
-  const markup = parts.join("");
-  const node = createStaticVNode(markup, parts.length);
-  node.key = markup;
-  return [node];
 }
 
 /**
  * Renders one element and wires it: the attributes as attributes; properties
  * and listeners after mounting (which follows hydration, and is before or after
  * the element is defined: the element takes over a property set on it before
- * that). Returns the render function; \`element\` is exposed.
+ * that). Returns the render function; \`element\` is exposed. The static view is made once, from
+ * the first value: the element reads a later change of its children as the site's new text.
  */
 function useHost(
   spec: Spec,
@@ -253,10 +217,13 @@ function useHost(
   attrs: Record<string, unknown>,
   emit: (event: any, ...args: any[]) => void,
   expose: (exposed: Record<string, unknown>) => void,
-  children: () => VNode[],
+  slots: Readonly<Record<string, ((...args: any[]) => VNode[]) | undefined>>,
 ): () => VNode {
   const element = shallowRef<any>(null);
-  const applied: Record<string, unknown> = {};
+  const first: string | undefined = props["modelValue"] ?? props["defaultValue"];
+  const language: string | undefined = props["language"];
+  // What the element has been given: the first value is already its text.
+  const applied: Record<string, unknown> = spec.value ? { value: first } : {};
   expose({ element });
   let off: (() => void)[] = [];
   onMounted(() => {
@@ -266,11 +233,11 @@ function useHost(
     off = Object.entries(spec.events).map(([name, type]) => {
       const listener = (event: Event) => {
         const detail = (event as CustomEvent).detail;
-        if (name === "code-change") {
+        if (name === "change") {
           // The page's own write is not an edit to report.
           if (detail?.by === "host") return;
-          emit("code-change", detail.value, detail);
-          emit("update:code", detail.value);
+          emit("update:modelValue", detail.value);
+          emit("change", detail.value, detail);
         } else emit(name, detail, event);
       };
       el.addEventListener(type, listener);
@@ -287,19 +254,22 @@ function useHost(
     for (const stop of off) stop();
     off = [];
   });
-  // Properties, and the controlled code: written only when they differ.
+  // Properties, and the value: written when the prop changed, never over what the reader typed.
   watchPostEffect(() => {
     const el = element.value;
     const values = spec.properties.map((name) => props[name]);
-    const code = spec.code ? props["code"] : undefined;
+    const value = spec.value ? props["modelValue"] : undefined;
     if (!el) return;
     spec.properties.forEach((name, i) => {
-      const value = values[i];
-      if (value === undefined || same(applied[name], value)) return;
-      applied[name] = value;
-      el[name] = value;
+      const next = values[i];
+      if (next === undefined || same(applied[name], next)) return;
+      applied[name] = next;
+      el[name] = next;
     });
-    if (code !== undefined && el.value !== code) el.value = code;
+    if (value !== undefined && !Object.is(applied["value"], value)) {
+      applied["value"] = value;
+      el.value = value;
+    }
   });
   return () => {
     const attributes: Record<string, unknown> = { ref: element };
@@ -312,7 +282,17 @@ function useHost(
     if (props["hidden"]) attributes["hidden"] = "";
     // \`class\`, \`data-*\`, \`aria-*\` and the page's listeners; \`style\` is the page's policy to refuse.
     for (const [name, value] of Object.entries(attrs)) if (name !== "style") attributes[name] = value;
-    return h(spec.tag, attributes, children());
+    const view = slots["default"]
+      ? slots["default"]()
+      : spec.value && first !== undefined
+        ? [h("pre", null, [h("code", language ? { class: \`language-\${language}\` } : null, first)])]
+        : [];
+    // A slot's content goes in an element of its own, which the element's sheet shows with \`display: contents\`.
+    const named = spec.slots.flatMap((slot) => {
+      const content = slots[slot];
+      return content ? [h("span", { slot }, content())] : [];
+    });
+    return h(spec.tag, attributes, [...view, ...named]);
   };
 }
 `;
@@ -326,7 +306,7 @@ export function vueComponents(): string {
     ...names,
   ].join(", ")} } from "../../../element/generated/elements.ts";`;
   return `${HEADER("the Vue wrapper of each element")}
-import { createStaticVNode, defineComponent, h, onBeforeUnmount, onMounted, shallowRef, watchPostEffect } from "vue";
+import { defineComponent, h, onBeforeUnmount, onMounted, shallowRef, watchPostEffect } from "vue";
 import type { PropType, SlotsType, VNode } from "vue";
 ${elementImport}
 ${RUNTIME}

@@ -4,9 +4,9 @@
     elementPlayground,
     Playground,
     PlaygroundOutput,
-    playgroundState,
     type PlaygroundProps,
   } from "paidia/svelte";
+  import Phase from "./Phase.svelte";
 
   const messages = { downloadSize: "[{size}]" };
   const examples = [{ id: "one", label: "One", code: 'echo "one"' }];
@@ -15,29 +15,31 @@
   let events = $state<string[]>([]);
   let element = $state<PlaygroundProps["element"]>(null);
   const model = elementPlayground(() => element);
-  const pg = playgroundState(() => model.current);
   const heard = (name: string) => events.push(name);
 </script>
 
 <main>
   <p id="mirror">{code}</p>
-  <p id="phase">{pg.phase ?? "none"}</p>
+  <Phase model={model.current} />
   <Playground
     id="lesson"
     bind:element
     language="echo"
     base="/paidia/"
-    bind:code
+    bind:value={code}
     {messages}
     setup="# setup <b>"
     {examples}
-    oncodechange={() => heard("code")}
+    onchange={(_value, detail) => heard(`code:${detail.by}`)}
     onstate={() => heard("state")}
     onitems={() => heard("items")}
     ondiagnostics={() => heard("diagnostics")}
     onlink={() => heard("link")}
-  />
+  >
+    {#snippet runIcon()}<b>R</b>{/snippet}
+  </Playground>
   <PlaygroundOutput for="lesson" output="run" controls />
+  <!-- W18 puts an item view, written as a Svelte component, here. -->
   <button type="button" id="set" onclick={() => (code = 'echo "set by the page"')}>Set</button>
   <button type="button" id="run" onclick={() => void model.current?.run()}>Run from the page</button>
   <button type="button" id="mark" onclick={() => model.current?.link([{ from: 0, to: 4 }])}>

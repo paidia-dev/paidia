@@ -731,16 +731,16 @@ the README; the look, with every custom property and how to add a stylesheet, is
 program waits for the reader, is in [sandbox.md](sandbox.md). A member that is not listed here is not
 part of the API.
 
-The same description prints the wrappers (\`paidia/react\`, \`/preact\`, \`/vue\`, \`/svelte\`), the JSX and
+The same description prints the wrappers (\`paidia/react\`, \`/preact\`, \`/vue\`, \`/svelte\`, \`/solid\`, \`/angular\`), the JSX and
 template types of the bare elements (\`/types/solid\`, \`/types/vue\`, \`/types/svelte\`) and the editors'
-data (\`custom-elements.json\`, \`html-custom-data.json\`, \`web-types.json\`). In the React and Preact
-wrappers an attribute is a camelCase prop (\`storageKey\`, \`readOnly\`, \`htmlFor\`), \`code\`, \`setup\`,
-\`prelude\`, \`tests\` and \`examples\` are children of the element, and an event \`playground-x\` is the prop
-\`onX\` (\`playground-change\` is \`onCodeChange(code, detail)\`). The Vue and Svelte wrappers keep the
-attributes' names, camelCased (\`readonly\`, \`storageKey\`, \`for\`): a Vue event is \`@x\` (\`@code-change\`,
-\`v-model:code\`) and a Svelte one the prop \`onx\` (\`oncodechange\`, \`bind:code\`). Angular has no wrapper: it binds
-the bare element's properties and events, and \`paidia/angular\` reads the model as signals. The
-README's "Frameworks" section has the rest.
+data (\`custom-elements.json\`, \`html-custom-data.json\`, \`web-types.json\`). In the React, Preact and Solid
+wrappers an attribute is a camelCase prop (\`storageKey\`, \`readOnly\`, \`htmlFor\`), the code is \`value\` and
+\`defaultValue\`, \`setup\`, \`prelude\`, \`tests\` and \`examples\` are props set as properties, a slot is a prop
+(\`runIcon\`), and an event \`playground-x\` is the prop \`onX\` (\`playground-change\` is \`onChange(value, detail)\`).
+The Vue and Svelte wrappers keep the attributes' names, camelCased (\`readonly\`, \`storageKey\`, \`for\`): a Vue
+event is \`@x\` (\`@change\`, \`v-model\`) and a Svelte one the prop \`onx\` (\`onchange\`, \`bind:value\`). Angular's
+components (Angular 19 or later) take signal inputs and outputs (\`[(value)]\`, \`[formField]\`, \`(edited)\`), and
+\`paidia/angular\` reads the model as signals; only \`[formField]\` needs \`@angular/forms\` 21.1 or later. The README's "Frameworks" section has the rest.
 
 \`upgrade(selector?, options?)\` (from \`paidia/element\`; or \`data-upgrade="<selector>"\` on the
 script that loads \`define.js\`) wraps plain \`<pre><code class="language-x">\` blocks, the default

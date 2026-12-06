@@ -1,10 +1,13 @@
 /**
- * The React, Preact, Vue and Svelte wrappers (docs/plan.md D87, D89) and Angular's signals over
- * the bare element, on a page a server rendered and the browser hydrates: tests/consumers/vite
- * and tests/consumers/angular, built against the npm package from the store
- * (modules/dev/consumer.nix), each under its own strict policy. The server's HTML has the code;
- * hydration logs nothing; `code` is controlled and round-trips; each event arrives; the
- * properties that are not text are set after hydration.
+ * The React, Preact, Vue, Svelte, Solid and Angular wrappers (docs/plan.md D87, D89, D127) on a
+ * page a server rendered and the browser hydrates: tests/consumers/vite and
+ * tests/consumers/angular, built against the npm package from the store
+ * (modules/dev/consumer.nix), each under its own strict policy and in its framework's
+ * development build, which says so on the console when the server's HTML and the first render
+ * differ. One test per framework, with a step for each idiom: the server's HTML, hydration with
+ * no warning, a component that reads one slice, the code bound both ways, a typed event and a
+ * named slot; Angular adds a signal form's field, and React's page is slow to take the reader's
+ * text back.
  *
  * Needs E2E_FRAMEWORKS (the built site), which the `e2e` check and command set.
  */
@@ -33,88 +36,122 @@ const problems = (page: Page) => {
   return found;
 };
 
-for (const framework of ["react", "preact", "vue", "svelte", "angular"] as const) {
-  test.describe(framework, () => {
-    const url = `${FRAMEWORKS}/${framework}/`;
-    const code = `echo "${framework}"`;
+/** How many times the page's reader of one slice has rendered (the page counts, in `__renders`). */
+const renders = (page: Page) =>
+  page.evaluate(
+    () => (globalThis as { __renders?: Record<string, number> }).__renders?.["phase"] ?? 0,
+  );
 
-    test("the server's HTML holds the code, and the setup and the example where they are children", {
-      tag: "@cross-browser",
-    }, async ({ request }) => {
+for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"] as const) {
+  test(`${framework}: the wrapper's idioms, rendered on a server and hydrated`, {
+    tag: "@cross-browser",
+  }, async ({ page, request }) => {
+    const url = `${FRAMEWORKS}/${framework}/`;
+    const found = problems(page);
+    const element = page.locator("paidia-playground#lesson");
+    const events = page.locator("#events li");
+
+    await test.step("the server's HTML has the element, the code and the slot", async () => {
       const html = await (await request.get(url)).text();
       expect(html).toContain("<paidia-playground ");
-      expect(html).toMatch(/<pre><code class="language-echo">echo (&quot;|")/);
+      // Solid adds its hydration keys (`_hk`) to each tag.
+      expect(html).toMatch(/<pre[^>]*><code[^>]*class="language-echo"[^>]*>echo (&quot;|")/);
       expect(html).toContain(framework);
-      // Angular binds the setup and the examples as properties; the wrappers print templates.
-      if (framework !== "angular") {
-        expect(html).toContain("<template data-setup");
-        expect(html).toContain("data-example");
-      }
+      expect(html).toMatch(/<span[^>]* slot="run-icon"/);
       expect(html).toContain("<paidia-output ");
+      // The setup and the examples are properties the wrapper sets, never markup of its own.
+      expect(html).not.toContain("<template");
     });
 
-    test("hydration logs no warning, and the wrapper takes over", {
-      tag: "@cross-browser",
-    }, async ({ page }) => {
-      const found = problems(page);
-      await page.goto(url);
-      const element = page.locator("paidia-playground");
-      // The elements' definition loads after hydration; the editor mounts.
+    await page.goto(url);
+
+    await test.step("hydration logs no warning, and the wrapper takes over", async () => {
       await expect(element.locator(".pg-run")).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
       // A property that is not text, set after hydration: the button reads the message.
       await expect(element.locator(".pg-run")).toContainText("[");
-      await expect(page.locator("#phase")).not.toHaveText("none");
+      await expect(page.locator("#phase")).not.toContainText("none");
       expect(found, found.join("\n")).toEqual([]);
     });
 
-    test("the controlled code round-trips, from the page and from the reader", {
-      tag: "@cross-browser",
-    }, async ({ page }) => {
-      const found = problems(page);
-      await page.goto(url);
-      const element = page.locator("paidia-playground");
-      await expect(element.locator(".cm-content")).toContainText(code);
+    await test.step("a component that reads one slice renders when it changes, not for the code", async () => {
+      await expect(element.locator(".cm-content")).toContainText('echo "');
+      // The page settles: the model, the phase, the editor.
+      let before = await renders(page);
+      await expect
+        .poll(async () => {
+          const now = await renders(page);
+          const same = now === before;
+          before = now;
+          return same;
+        })
+        .toBe(true);
+      const settled = await renders(page);
+      expect(settled).toBeGreaterThan(0);
+      await element.locator(".cm-content").click();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" # a");
+      await expect(page.locator("#mirror")).toHaveText(/ # a$/);
+      expect(await renders(page)).toBe(settled);
+      await page.locator("#run").click();
+      await expect(page.locator("paidia-output .pg-output")).toContainText(framework);
+      expect(await renders(page)).toBeGreaterThan(settled);
+    });
+
+    await test.step("the code is bound both ways, and the reader's text stays", async () => {
       // The page writes: the editor shows it.
       await page.locator("#set").click();
       await expect(element.locator(".cm-content")).toContainText('echo "set by the page"');
       expect(await element.evaluate((el) => (el as unknown as { value: string }).value)).toBe(
         'echo "set by the page"',
       );
-      // The reader writes: the page's state follows.
+      await expect(page.locator("#mirror")).toHaveText('echo "set by the page"');
+      // The reader writes fast, and React's page is slow to take each text back: the texts that
+      // come back are echoes of what the reader has typed over, and the editor keeps its own.
       await element.locator(".cm-content").click();
       await page.keyboard.press("End");
-      await page.keyboard.type(" # typed");
+      await page.keyboard.type(" # typed", { delay: 10 });
       await expect(page.locator("#mirror")).toHaveText('echo "set by the page" # typed');
-      await expect(page.locator("#events li", { hasText: "code" }).first()).toBeVisible();
-      // The write the page made did not come back as an edit: the editor keeps what the reader typed.
       await expect(element.locator(".cm-content")).toContainText("# typed");
-      expect(found, found.join("\n")).toEqual([]);
+      expect(await element.evaluate((el) => (el as unknown as { value: string }).value)).toBe(
+        'echo "set by the page" # typed',
+      );
     });
 
-    test("each event reaches its handler, and the output element follows", {
-      tag: "@cross-browser",
-    }, async ({ page }) => {
-      const found = problems(page);
-      await page.goto(url);
-      const element = page.locator("paidia-playground");
-      const events = page.locator("#events li");
-      await expect(element.locator(".pg-run")).toBeVisible();
-      await page.locator("#run").click();
+    await test.step("a typed event reaches its handler, and the output element follows", async () => {
       await expect(events.filter({ hasText: /^items$/ }).first()).toBeAttached();
       await expect(events.filter({ hasText: /^state$/ }).first()).toBeAttached();
-      // The output and the editor draw after the events: they move the buttons below them. A click
-      // aimed at a button that moves a frame later lands on nothing, so wait until the page is
-      // as it will stay (the `link` event was never lost: the click was).
-      await expect(page.locator("paidia-output .pg-output")).toContainText(framework);
-      await expect(element.locator(".cm-content")).toBeVisible();
+      // The change event carries the detail's `by`: the reader's edits, never the page's own write.
+      await expect(events.filter({ hasText: /^code:reader$/ }).first()).toBeAttached();
+      await expect(events.filter({ hasText: /^code:host$/ })).toHaveCount(0);
       await page.locator("#mark").click();
       await expect(events.filter({ hasText: /^link$/ }).first()).toBeAttached();
-      await element.locator(".cm-content").click();
-      await page.keyboard.type("x");
-      await expect(events.filter({ hasText: /^code$/ }).first()).toBeAttached();
-      await expect(page.locator("paidia-output .pg-output")).toContainText(framework);
-      expect(found, found.join("\n")).toEqual([]);
     });
+
+    await test.step("a named slot reaches its place", async () => {
+      const slotted = element.locator('[slot="run-icon"]');
+      await expect(slotted).toHaveText("R");
+      // It sits in the Run button and adds no box of its own.
+      expect(
+        await slotted.evaluate((el) => ({
+          button: el.assignedSlot?.closest("button")?.className ?? "",
+          display: getComputedStyle(el).display,
+        })),
+      ).toEqual({ button: expect.stringContaining("pg-run"), display: "contents" });
+    });
+
+    if (framework === "angular")
+      await test.step("[formField] binds a signal form's field to the component", async () => {
+        const field = page.locator("paidia-playground#field");
+        await expect(field.locator(".cm-content")).toContainText('echo "field"');
+        await field.locator(".cm-content").click();
+        await page.keyboard.press("End");
+        await page.keyboard.type(" # form");
+        await expect(page.locator("#form-value")).toHaveText('echo "field" # form');
+        await page.locator("#set-field").click();
+        await expect(field.locator(".cm-content")).toContainText('echo "set by the form"');
+      });
+
+    expect(found, found.join("\n")).toEqual([]);
   });
 }

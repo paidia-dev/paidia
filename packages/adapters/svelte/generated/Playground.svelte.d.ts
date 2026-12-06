@@ -7,5 +7,5 @@ import type { PlaygroundProps } from "./props.js";
 
 export type { PlaygroundProps };
 
-declare const Playground: Component<PlaygroundProps, {}, "code" | "element">;
+declare const Playground: Component<PlaygroundProps, {}, "value" | "element">;
 export default Playground;

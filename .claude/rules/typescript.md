@@ -10,16 +10,21 @@ paths:
 - **Strict, erasable TypeScript.** `tsconfig.json` sets `strict`, `exactOptionalPropertyTypes`,
   `noUncheckedIndexedAccess` and `erasableSyntaxOnly`: no enums, namespaces or parameter
   properties. Node runs the files directly (type stripping), so imports name the `.ts` file.
+  Decorators are only in `packages/adapters/angular`, which `tsconfig.angular.json` covers
+  (`experimentalDecorators`; the root config leaves it out) and `ngc` compiles (D127).
 - **A file in `packages/protocol` or `packages/worker` starts with the
   SPDX header of an MIT OR Apache-2.0 file (copy one) and imports nothing from another package
   of the repository (`worker` may import `protocol`): Biome's `noRestrictedImports` fails on
   it (`docs/plan.md` D77).
 - **No framework in `packages/protocol`, `kernel`, `core`, `frame`, `worker`, `conformance`,
-  `build`, `view`.** Solid lives only in `packages/solid` and `packages/element` (the rich panes
-  and `<paidia-output>`, `<paidia-items>`, until their views are plain DOM too). Another framework's
-  code (React, Preact, Vue, Svelte, Angular) lives only in `packages/adapters/<name>`, and each
-  adapter has a Biome `noRestrictedImports` rule: it may import its framework, `paidia/loader`
-  and the generated types, nothing else (`docs/plan.md` D78).
+  `build`, `view`.** Solid inside the framework lives only in `packages/solid` and
+  `packages/element` (the rich panes and `<paidia-output>`, `<paidia-items>`, until their views are
+  plain DOM too). A site's framework (React, Preact, Vue, Svelte, Solid, Angular) lives only in
+  `packages/adapters/<name>` (the Solid wrapper is `packages/adapters/solid`, `paidia/solid`), and
+  each adapter has a Biome `noRestrictedImports` rule: it may import its framework, `paidia/loader`
+  and the generated types, nothing else (`docs/plan.md` D78, D127). **No HTML sink in a wrapper:**
+  no `dangerouslySetInnerHTML`, `{@html}`, `innerHTML`, `v-html` or `createStaticVNode`; it builds
+  nodes, and `StaticCode` takes tokens.
 - **Solid 2, not 1** (`docs/plan.md` D55). Check an API against
   `node_modules/solid-js/CHEATSHEET.md` before using it: effects take a compute and an apply
   function, writes never happen in a component body or a compute, async is a memo under

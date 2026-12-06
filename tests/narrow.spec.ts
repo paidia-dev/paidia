@@ -99,7 +99,7 @@ test.describe("with a coarse pointer", () => {
 /**
  * A page's reset sets `pre { white-space: pre; overflow: visible }` outside any layer,
  * which beats the default look's layer (D76). The static code (the copy a build writes
- * beside the element, and Solid's before the editor loads) still scrolls inside its own box.
+ * beside the element, and the Solid wrapper's before the editor loads) still scrolls inside its own box (`paidia/static.css`).
  */
 test.describe("on a page with a reset", () => {
   for (const scripts of [true, false]) {
@@ -123,13 +123,13 @@ test.describe("on a page with a reset", () => {
         expect(await overflow(page)).toBe(0);
       });
 
-      test("Solid's static code does not push the page sideways", {
+      test("the Solid wrapper's static code does not push the page sideways", {
         tag: "@cross-browser",
       }, async ({ page }) => {
         test.skip(!process.env["E2E_CONSUMER"], "no consuming site (E2E_CONSUMER)");
         await page.goto(`${SITE}/reset/`);
         if (scripts) await expect(page.locator(".pg-run")).toBeVisible();
-        else await expect(page.locator("pre.pg-static")).toBeVisible();
+        else await expect(page.locator("paidia-playground pre")).toBeVisible();
         expect(await overflow(page)).toBe(0);
         if (scripts) {
           await page.locator(".cm-content").click();

@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * `paidia/angular` (docs/plan.md D89): Angular uses the elements as they are
- * (`CUSTOM_ELEMENTS_SCHEMA`, `[prop]` and `(event)`), so there is no component
- * to print; this is the types of the elements and signals over the model.
- * Plain TypeScript over `signal` and `effect`, compiled by `tsc`: no Angular
- * compiler runs in the package. Angular 20 and later, zoneless or not.
+ * `paidia/angular` (docs/plan.md D89, D127): the four elements as standalone components on
+ * their own selectors (`Playground`, `PlaygroundOutput`, `PlaygroundItems`,
+ * `PlaygroundControl`), with signal inputs, `output()`s and `value = model<string>()`, so a
+ * template needs no `CUSTOM_ELEMENTS_SCHEMA`, is type-checked and works zoneless; and signals
+ * over the model. The components are printed from the elements' API
+ * (`packages/adapters/gen`) and compiled by `ngc` in partial mode, Angular's library format.
+ * Angular 19 and later; `[formField]` of a signal form needs `@angular/forms` 21.1 or later.
+ *
+ *   <paidia-playground language="python" [(value)]="code" (items)="log($event)" />
+ *   <paidia-playground language="python" [formField]="form.code" />
  *
  *   state = playgroundSignal(this.pg, (s) => s.phase);   // Signal<Phase | undefined>
- *
- * Generated standalone directives for template type checking are not built.
  */
 import {
   type ElementRef,
@@ -24,18 +27,11 @@ import type {
   PlaygroundSnapshot,
 } from "../../element/generated/elements.ts";
 
-// The elements' interfaces, and the maps of their events: `event as PaidiaPlaygroundEventMap["playground-change"]`
-// types an event handler in a template (Angular types an element's events as `Event`).
-export type {
-  PaidiaItemsElement,
-  PaidiaItemsEventMap,
-  PaidiaOutputElement,
-  PaidiaOutputEventMap,
-  PaidiaPlaygroundElement,
-  PaidiaPlaygroundEventMap,
-  PlaygroundModel,
-  PlaygroundSnapshot,
-} from "../../element/generated/elements.ts";
+export * from "./generated/components.ts";
+
+// The elements' interfaces and the maps of their events come with the components:
+// `event as PaidiaPlaygroundEventMap["playground-change"]` types a handler in a template.
+export type { PlaygroundModel, PlaygroundSnapshot } from "../../element/generated/elements.ts";
 
 /** What names a playground: its model, its element, or a view child's `ElementRef`. */
 export type PlaygroundSource =
@@ -44,20 +40,6 @@ export type PlaygroundSource =
   | ElementRef<PaidiaPlaygroundElement>
   | null
   | undefined;
-
-let defined: Promise<unknown> | undefined;
-
-/**
- * Loads the elements' definition, in the browser only: call it from
- * `afterNextRender` or a browser-only module, never while rendering on a
- * server (the definition extends `HTMLElement`). Resolves when they are
- * defined.
- */
-export function defineElements(): Promise<void> {
-  if (typeof customElements === "undefined") return Promise.resolve();
-  defined ??= import("paidia/element/define");
-  return defined.then(() => undefined);
-}
 
 const isElement = (value: object): value is PaidiaPlaygroundElement => "localName" in value;
 const isRef = (value: object): value is ElementRef<PaidiaPlaygroundElement> =>

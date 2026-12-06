@@ -12,6 +12,8 @@ import { elementTypes } from "./element-types.ts";
 import { htmlCustomData, webTypes } from "./editor-data.ts";
 import { modulesMarkdown } from "./modules.ts";
 import { preactJsx, reactJsx, solidJsx, svelteTypes, vueTypes } from "./types.ts";
+import { angularComponents } from "./angular.ts";
+import { solidComponents } from "./solid.ts";
 import { svelteFiles } from "./svelte.ts";
 import { vueComponents } from "./vue.ts";
 import { wrapperComponents } from "./wrapper.ts";
@@ -33,6 +35,8 @@ export function generatedFiles(): [string, string][] {
     ["packages/adapters/preact/generated/components.ts", wrapperComponents("preact")],
     ["packages/adapters/preact/generated/jsx.ts", preactJsx()],
     ["packages/adapters/vue/generated/components.ts", vueComponents()],
+    ["packages/adapters/solid/generated/components.ts", solidComponents()],
+    ["packages/adapters/angular/generated/components.ts", angularComponents()],
     ...svelteFiles().map(([file, text]): [string, string] => [
       `packages/adapters/svelte/generated/${file}`,
       text,

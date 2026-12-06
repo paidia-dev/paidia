@@ -3,11 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "An Angular site that installs the npm package paidia and uses the elements with its signals, prerendered on a server and hydrated (docs/plan.md D89)",
+  "description": "An Angular site that installs the npm package paidia and uses its components and signals, prerendered on a server and hydrated (docs/plan.md D89, D127)",
   "dependencies": {
     "@angular/common": "22.3.2",
     "@angular/compiler": "22.3.2",
     "@angular/core": "22.3.2",
+    "@angular/forms": "22.3.2",
     "@angular/platform-browser": "22.3.2",
     "@angular/platform-server": "22.3.2",
     "@angular/router": "22.3.2",

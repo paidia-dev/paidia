@@ -1,20 +1,24 @@
-// Builds the site of a consuming project that uses the React, Preact, Vue and Svelte
-// wrappers (docs/plan.md D87, D89): Vite bundles the client of each page, Node renders each
+// Builds the site of a consuming project that uses the React, Preact, Vue, Svelte and Solid
+// wrappers (docs/plan.md D87, D89, D127): Vite bundles the client of each page, Node renders each
 // page on the server (the way a framework's server rendering would) into its HTML, and the
 // built playgrounds directory is copied in at /paidia/. The Vue and Svelte pages are
 // single-file components, which Vite's server build compiles for the render.
 //
 //   PLAYGROUNDS_DIR=<built directory> node build.ts <out>
-import { cp, mkdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { brotliCompressSync } from "node:zlib";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { h } from "preact";
 import { render } from "preact-render-to-string";
+import { generateHydrationScript, renderToString as renderSolid } from "@solidjs/web";
+import { createHash } from "node:crypto";
 import vue from "@vitejs/plugin-vue";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { build } from "vite";
 import { App as PreactApp } from "./src/preact/App.ts";
+import { App as SolidApp } from "./src/solid/App.ts";
 import { App as ReactApp } from "./src/react/App.ts";
 
 const [out] = process.argv.slice(2);
@@ -24,6 +28,37 @@ if (!out || !playgrounds) {
   process.exit(2);
 }
 
+/**
+ * What each built chunk is made of, for the size configuration (tests/configurations.spec.ts):
+ * the share of its code that comes from paidia (the package, its protocol and worker layers),
+ * from a wrapper in particular. Merged across the builds into `sizes.json`.
+ */
+const origin = /[/\\](paidia-npm[^/\\]*|\.paidia[^/\\]*|node_modules[/\\](@?paidia))[/\\]/;
+const wrapperOf = /[/\\]adapters[/\\](react|preact|vue|svelte|solid)[/\\]/;
+const shares = () => ({
+  name: "paidia-shares",
+  async generateBundle(
+    _: unknown,
+    bundle: Record<string, { type: string; modules?: Record<string, { renderedLength: number }> }>,
+  ) {
+    const file = join(out ?? "", "sizes.json");
+    const found: Record<string, { total: number; paidia: number; wrapper: number }> =
+      await readFile(file, "utf8").then(JSON.parse, () => ({}));
+    for (const [name, chunk] of Object.entries(bundle)) {
+      if (chunk.type !== "chunk" || !chunk.modules) continue;
+      const entry = { total: 0, paidia: 0, wrapper: 0 };
+      for (const [id, m] of Object.entries(chunk.modules)) {
+        entry.total += m.renderedLength;
+        if (origin.test(id)) entry.paidia += m.renderedLength;
+        if (origin.test(id) && wrapperOf.test(id)) entry.wrapper += m.renderedLength;
+      }
+      found[name.split("/").pop() ?? name] = entry;
+    }
+    await mkdir(out ?? "", { recursive: true });
+    await writeFile(file, JSON.stringify(found));
+  },
+});
+
 const output = { entryFileNames: "assets/[name].js", chunkFileNames: "assets/[name]-[hash].js" };
 
 // Vite reads NODE_ENV once it is set, so each build sets its own.
@@ -31,6 +66,7 @@ process.env["NODE_ENV"] = "production";
 await build({
   configFile: false,
   logLevel: "warn",
+  plugins: [shares()],
   build: {
     outDir: out,
     emptyOutDir: true,
@@ -44,23 +80,23 @@ await build({
     },
   },
 });
-// Development builds of Vue and Svelte: each reports a hydration mismatch to the console there,
-// and the page's test fails on any console warning.
+// Development builds of Vue, Svelte and Solid: each reports a hydration mismatch to the console
+// there, and the page's test fails on any console warning.
 process.env["NODE_ENV"] = "development";
 await build({
   configFile: false,
   mode: "development",
   logLevel: "warn",
-  plugins: [vue(), svelte({ compilerOptions: { dev: true } })],
+  plugins: [vue(), svelte({ compilerOptions: { dev: true } }), shares()],
   build: {
     outDir: out,
     emptyOutDir: false,
     target: "es2022",
-    minify: false,
     rollupOptions: {
       input: {
         "vue-client": join(import.meta.dirname, "src/vue/client.ts"),
         "svelte-client": join(import.meta.dirname, "src/svelte/client.ts"),
+        "solid-client": join(import.meta.dirname, "src/solid/client.ts"),
       },
       output,
     },
@@ -71,12 +107,22 @@ await build({
 const policy =
   "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'";
 
+/**
+ * Solid's server rendering leaves its hydration runtime to the page, as an inline script; the
+ * page's policy admits it by its hash, as every inline script is (never 'unsafe-inline').
+ */
+const hydration = generateHydrationScript();
+const hydrationHash = createHash("sha256")
+  .update(/<script[^>]*>([\s\S]*)<\/script>/.exec(hydration)?.[1] ?? "")
+  .digest("base64");
+
 const page = (title: string, body: string, client: string) => `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="${policy}" />
+    <meta http-equiv="Content-Security-Policy" content="${client === "solid-client" ? policy.replace("script-src 'self'", `script-src 'self' 'sha256-${hydrationHash}'`) : policy}" />
     <title>${title}</title>
+    ${client === "solid-client" ? hydration : ""}
   </head>
   <body>
     <div id="root">${body}</div>
@@ -106,9 +152,47 @@ const pages: [string, string, string][] = [
   ["preact", render(h(PreactApp, null)), "preact-client"],
   ["vue", await renderVuePage(), "vue-client"],
   ["svelte", renderSveltePage(), "svelte-client"],
+  ["solid", renderSolid(() => SolidApp()), "solid-client"],
 ];
 for (const [name, body, client] of pages) {
   await mkdir(join(out, name), { recursive: true });
   await writeFile(join(out, name, "index.html"), page(`${name} wrappers`, body, client));
 }
 await cp(playgrounds, join(out, "paidia"), { recursive: true });
+
+// Each wrapper's own module, as a site's production build keeps it: the wrapper bundled alone,
+// minified, with its framework and the rest of paidia left out (brotli bytes, the size
+// configuration holds each to 2 kB: tests/configurations.spec.ts).
+process.env["NODE_ENV"] = "production";
+const alone = join(import.meta.dirname, "dist-alone");
+await mkdir(alone, { recursive: true });
+const modules: Record<string, number> = {};
+for (const name of ["react", "preact", "vue", "svelte", "solid"]) {
+  const entry = join(alone, `${name}.ts`);
+  await writeFile(entry, `export * from "paidia/${name}";\n`);
+  const result = await build({
+    configFile: false,
+    logLevel: "silent",
+    plugins: [vue(), svelte()],
+    build: {
+      write: false,
+      minify: true,
+      target: "es2022",
+      lib: { entry, formats: ["es"], fileName: name },
+      rollupOptions: {
+        external: (id: string) =>
+          id !== `paidia/${name}` &&
+          /^(react|preact|vue|svelte|solid-js|@solidjs|paidia)(\/|$)/.test(id),
+      },
+    },
+  });
+  const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) =>
+    "output" in r ? r.output : [],
+  );
+  modules[name] = outputs.reduce(
+    (sum, o) => sum + (o.type === "chunk" ? brotliCompressSync(o.code).length : 0),
+    0,
+  );
+}
+await rm(alone, { recursive: true, force: true });
+await writeFile(join(out, "wrapper-modules.json"), JSON.stringify(modules));

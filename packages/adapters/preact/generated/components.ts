@@ -27,11 +27,52 @@ interface Spec {
   booleans: readonly string[];
   /** Props set as properties: values that are not text. */
   properties: readonly string[];
-  events: Readonly<Record<string, { type: string; code?: boolean }>>;
+  /** Slot props to slot names. */
+  slots: Readonly<Record<string, string>>;
+  events: Readonly<Record<string, { type: string; value?: boolean }>>;
   /** What an event would have told, for a state reached before the listener was there. */
   replay: Readonly<Record<string, (el: any) => unknown>>;
-  /** The element has `code`: props `code` and `defaultCode`. */
-  code: boolean;
+  /** The element has `value`: props `value` and `defaultValue`. */
+  value: boolean;
+}
+
+
+/** An element's wiring as short strings (the names a prop implies are derived). */
+interface Compact {
+  tag: string;
+  attributes: string;
+  booleans: string;
+  properties: string;
+  slots: string;
+  events: string;
+  value: boolean;
+}
+
+const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+const words = (list: string): string[] => (list ? list.split(" ") : []);
+
+/** What an event would have told, for a state reached before the listener was there. */
+const REPLAY: Record<string, (el: any) => unknown> = {
+  onState: (el) => el.state,
+  onDiagnostics: (el) => ({ diagnostics: el.diagnostics }),
+};
+
+function expand(c: Compact): Spec {
+  const events = words(c.events);
+  return {
+    tag: c.tag,
+    attributes: Object.fromEntries(
+      words(c.attributes).map((p) => [p, p === "readOnly" ? "readonly" : p === "htmlFor" ? "for" : kebab(p)]),
+    ),
+    booleans: words(c.booleans),
+    properties: words(c.properties),
+    slots: Object.fromEntries(words(c.slots).map((p) => [p, kebab(p.replace(/Slot$/, ""))])),
+    events: Object.fromEntries(
+      events.map((p) => [p, { type: `playground${kebab(p.slice(2))}`, value: p === "onChange" }]),
+    ),
+    replay: Object.fromEntries(events.filter((p) => p in REPLAY).map((p) => [p, REPLAY[p]])),
+    value: c.value,
+  } as Spec;
 }
 
 let defined: Promise<unknown> | undefined;
@@ -47,71 +88,56 @@ export function defineElements(): Promise<void> {
 }
 
 /** Equal by identity, or two plain objects or arrays of equal JSON: an inline `messages={{ … }}` is not a change. */
+const plain = (v: unknown): boolean =>
+  typeof v === "object" && v !== null && [Object.prototype, Array.prototype].includes(Object.getPrototypeOf(v));
 function same(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  const plain = (v: object) => [Object.prototype, Array.prototype, null].includes(Object.getPrototypeOf(v));
-  if (!plain(a) || !plain(b)) return false;
   try {
-    return JSON.stringify(a) === JSON.stringify(b);
+    return Object.is(a, b) || (plain(a) && plain(b) && JSON.stringify(a) === JSON.stringify(b));
   } catch {
     return false;
   }
-}
-
-/** The code as the element's static view: `<pre><code class="language-x">`. */
-function staticView(language: string | undefined, code: string | undefined): ComponentChildren[] {
-  if (code === undefined) return [];
-  return [
-    createElement(
-      "pre",
-      null,
-      createElement("code", language ? { class: `language-${language}` } : null, code),
-    ),
-  ];
-}
-
-/**
- * A `<template data-role>` child that holds text, as a text child: no HTML sink. Parsed from
- * the server's HTML the text is the template's content; made on the client it is the
- * template's own child. The element reads either. Hydration leaves the parsed content as it
- * is (the template's own text differs: the warning is suppressed).
- */
-function template(role: string, text: string | undefined): ComponentChildren[] {
-  if (text === undefined) return [];
-  return [createElement("template", { [`data-${role}`]: "", suppressHydrationWarning: true }, text)];
-}
-
-function examples(list: readonly { id: string; label: string; code: string }[] | undefined): ComponentChildren[] {
-  return (list ?? []).map((x) =>
-    createElement(
-      "template",
-      { "data-example": "", "data-id": x.id, "data-label": x.label, suppressHydrationWarning: true },
-      x.code,
-    ),
-  );
 }
 
 /**
  * Renders one element and wires it: the attributes as attributes, properties
  * and listeners in a layout effect (they run after hydration, and before or
  * after the element is defined: the element takes over a property set on it
- * before that).
+ * before that). The static view is made once, from the first value: the element reads a later
+ * change of its children as the site's new text.
  */
 function useHost(
   spec: Spec,
   props: Record<string, any>,
   forwarded: Ref<any> | undefined,
-  children: ComponentChildren[],
 ): VNode {
   const host = useRef<any>(null);
   const latest = useRef(props);
-  const applied = useRef<Record<string, unknown>>({});
+  const first = useRef<{ view: ComponentChildren; value: string | undefined } | undefined>(undefined);
+  if (first.current === undefined) {
+    const value: string | undefined = props["value"] ?? props["defaultValue"];
+    first.current = {
+      value,
+      view:
+        spec.value && value !== undefined
+          ? createElement(
+              "pre",
+              null,
+              createElement(
+                "code",
+                props["language"] ? { class: `language-${props["language"]}` } : null,
+                value,
+              ),
+            )
+          : null,
+    };
+  }
+  // What the element has been given: the first value is already its text.
+  const applied = useRef<Record<string, unknown>>(spec.value ? { value: first.current.value } : {});
   const setHost = useCallback(
-    (node: any) => {
-      host.current = node;
-      if (typeof forwarded === "function") forwarded(node);
-      else if (forwarded) (forwarded as { current: unknown }).current = node;
+    (el: any) => {
+      host.current = el;
+      if (typeof forwarded === "function") forwarded(el);
+      else if (forwarded) (forwarded as { current: unknown }).current = el;
     },
     [forwarded],
   );
@@ -125,12 +151,12 @@ function useHost(
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
-    const offs = Object.entries(spec.events).map(([prop, { type, code }]) => {
+    const offs = Object.entries(spec.events).map(([prop, { type, value }]) => {
       const listener = (event: Event) => {
         const handler = latest.current[prop];
         if (typeof handler !== "function") return;
         const detail = (event as CustomEvent).detail;
-        if (code) {
+        if (value) {
           // The page's own write is not an edit to report.
           if (detail?.by !== "host") handler(detail.value, detail);
         } else handler(detail, event);
@@ -151,7 +177,7 @@ function useHost(
       for (const off of offs) off();
     };
   }, []);
-  // Properties, and the controlled code: written only when they differ.
+  // Properties, and the value: written when the prop changed, never over what the reader typed.
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
@@ -161,7 +187,11 @@ function useHost(
       applied.current[name] = value;
       el[name] = value;
     }
-    if (spec.code && props["code"] !== undefined && el.value !== props["code"]) el.value = props["code"];
+    const value = props["value"];
+    if (spec.value && value !== undefined && !Object.is(applied.current["value"], value)) {
+      applied.current["value"] = value;
+      el.value = value;
+    }
   });
   const attributes: Record<string, unknown> = { ref: setHost };
   for (const [prop, attribute] of Object.entries(spec.attributes)) {
@@ -174,7 +204,11 @@ function useHost(
   if (props["hidden"]) attributes["hidden"] = true;
   for (const name of Object.keys(props))
     if (name.startsWith("data-") || name.startsWith("aria-")) attributes[name] = props[name];
-  return createElement(spec.tag, attributes, ...children);
+  // A slot's content goes in an element of its own, which the element's sheet shows with `display: contents`.
+  const slots = Object.entries(spec.slots).map(([prop, slot]) =>
+    props[prop] === undefined ? null : createElement("span", { slot }, props[prop]),
+  );
+  return createElement(spec.tag, attributes, props["children"] ?? first.current.view, ...slots);
 }
 
 export interface PlaygroundProps extends HostProps {
@@ -228,10 +262,10 @@ export interface PlaygroundProps extends HostProps {
   unstyled?: boolean;
   /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
   load?: string;
-  /** The program, controlled: the element shows it, and `onCodeChange` hears the reader's edits. The server's HTML has it as the static view. */
-  code?: string;
+  /** The program. The element shows it and `onChange` hears the reader's edits; write them back and the reader's text stays (the element ignores a text it reported). The server's HTML has it as the static view. */
+  value?: string;
   /** The program the editor starts with, not controlled. */
-  defaultCode?: string;
+  defaultValue?: string;
   /** Code run before the program, not shown. */
   setup?: string;
   /** Code shown before the program. */
@@ -239,11 +273,33 @@ export interface PlaygroundProps extends HostProps {
   /** Checks run with the program. */
   tests?: string;
   /** The page's own examples; the package's are `packageExamples()`. */
-  examples?: readonly ExampleItem[];
+  examples?: ExampleItem[];
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
-  /** The reader changed the code: the new code, then the event's detail. A write by the page (`code`) does not call it. */
-  onCodeChange?: (code: string, detail: { changes: unknown[]; value: string; by: "reader" | "host" }) => void;
+  /** Slot `toolbar`. Your own controls, at the end of the toolbar. */
+  toolbarSlot?: ComponentChildren;
+  /** Slot `run-icon`. An icon or any content before Run's label. Run keeps its name and tooltip. */
+  runIcon?: ComponentChildren;
+  /** Slot `run-label`. Replaces Run's label with your own content; the name stays the words. */
+  runLabel?: ComponentChildren;
+  /** Slot `stop-icon`. An icon before Stop's label. */
+  stopIcon?: ComponentChildren;
+  /** Slot `stop-label`. Replaces Stop's label. */
+  stopLabel?: ComponentChildren;
+  /** Slot `reset-icon`. An icon before Reset's label. */
+  resetIcon?: ComponentChildren;
+  /** Slot `reset-label`. Replaces Reset's label. */
+  resetLabel?: ComponentChildren;
+  /** Slot `edit-icon`. An icon before Edit's label. */
+  editIcon?: ComponentChildren;
+  /** Slot `edit-label`. Replaces Edit's label. */
+  editLabel?: ComponentChildren;
+  /** Slot `activate-icon`. An icon before Activate's label. */
+  activateIcon?: ComponentChildren;
+  /** Slot `activate-label`. Replaces Activate's label. */
+  activateLabel?: ComponentChildren;
+  /** The code changed: the new text, then the event's detail. Called for every change but the wrapper's own writes (`value`). */
+  onChange?: (value: string, detail: { changes: unknown[]; value: string; by: "reader" | "host" }) => void;
   /** The engine, server or editor changed state. */
   onState?: (detail: PlaygroundEventMap["playground-state"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-state"]["detail"]>) => void;
   /** An output's items changed. */
@@ -252,61 +308,24 @@ export interface PlaygroundProps extends HostProps {
   onDiagnostics?: (detail: PlaygroundEventMap["playground-diagnostics"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-diagnostics"]["detail"]>) => void;
   /** Ranges were linked or unlinked. */
   onLink?: (detail: PlaygroundEventMap["playground-link"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-link"]["detail"]>) => void;
-  /** The static view, for a server component: a `<pre><code>`, `<StaticCode>`. Replaces the one `code` renders. */
+  /** The static view, for a server component: a `<pre><code>`, `<StaticCode>`. Replaces the one `value` renders. */
   children?: ComponentChildren;
 }
 
-const playgroundSpec: Spec = {
+const playgroundSpec = /* @__PURE__ */ expand({
   tag: "paidia-playground",
-  attributes: {
-    name: "name",
-    language: "language",
-    base: "base",
-    scope: "scope",
-    remote: "remote",
-    chrome: "chrome",
-    tabs: "tabs",
-    live: "live",
-    toolbar: "toolbar",
-    readOnly: "readonly",
-    editor: "editor",
-    keymap: "keymap",
-    start: "start",
-    label: "label",
-    dependsOn: "depends-on",
-    disable: "disable",
-    share: "share",
-    storage: "storage",
-    storageKey: "storage-key",
-    runTimeout: "run-timeout",
-    precompute: "precompute",
-    autorun: "autorun",
-    attach: "attach",
-    unstyled: "unstyled",
-    load: "load",
-  },
-  booleans: ["readOnly", "precompute", "autorun", "attach", "unstyled"],
-  properties: ["messages"],
-  events: {
-    onCodeChange: { type: "playground-change", code: true },
-    onState: { type: "playground-state" },
-    onItems: { type: "playground-items" },
-    onDiagnostics: { type: "playground-diagnostics" },
-    onLink: { type: "playground-link" },
-  },
-  replay: {
-    onState: (el) => el.state,
-    onDiagnostics: (el) => ({ diagnostics: el.diagnostics }),
-  },
-  code: true,
-};
+  attributes: "name language base scope remote chrome tabs live toolbar readOnly editor keymap start label dependsOn disable share storage storageKey runTimeout precompute autorun attach unstyled load",
+  booleans: "readOnly precompute autorun attach unstyled",
+  properties: "setup prelude tests examples messages",
+  slots: "toolbarSlot runIcon runLabel stopIcon stopLabel resetIcon resetLabel editIcon editLabel activateIcon activateLabel",
+  events: "onChange onState onItems onDiagnostics onLink",
+  value: true,
+});
 
 export function Playground(
   props: PlaygroundProps & { ref?: Ref<PaidiaPlaygroundElement> },
 ): VNode {
-  const first = useRef(props.defaultCode);
-  const code = props.code ?? first.current;
-  return useHost(playgroundSpec, props, props.ref, [props.children, ...(props.children === undefined ? staticView(props.language, code) : []), ...template("setup", props.setup), ...template("prelude", props.prelude), ...template("tests", props.tests), ...examples(props.examples)]);
+  return useHost(playgroundSpec, props, props.ref);
 }
 
 export interface PlaygroundControlProps extends HostProps {
@@ -324,36 +343,30 @@ export interface PlaygroundControlProps extends HostProps {
   playground?: PlaygroundModel | Element;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
+  /** Slot `run-icon`. An icon or any content before the label of `name="run"`; the slot is the control's name and `-icon`. */
+  runIcon?: ComponentChildren;
+  /** Slot `run-label`. Replaces the label; the name stays the words. */
+  runLabel?: ComponentChildren;
   /** It found, or lost, its model. */
   onBind?: (detail: { playground: PlaygroundModel | Element | null }, event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => void;
-  /** The static view, for a server component: a `<pre><code>`, `<StaticCode>`. Replaces the one `code` renders. */
+  /** The static view, for a server component: a `<pre><code>`, `<StaticCode>`. Replaces the one `value` renders. */
   children?: ComponentChildren;
 }
 
-const playgroundControlSpec: Spec = {
+const playgroundControlSpec = /* @__PURE__ */ expand({
   tag: "paidia-control",
-  attributes: {
-    htmlFor: "for",
-    name: "name",
-    output: "output",
-    unstyled: "unstyled",
-    load: "load",
-  },
-  booleans: ["unstyled"],
-  properties: ["playground", "messages"],
-  events: {
-    onBind: { type: "playground-bind" },
-  },
-  replay: {
-
-  },
-  code: false,
-};
+  attributes: "htmlFor name output unstyled load",
+  booleans: "unstyled",
+  properties: "playground messages",
+  slots: "runIcon runLabel",
+  events: "onBind",
+  value: false,
+});
 
 export function PlaygroundControl(
   props: PlaygroundControlProps & { ref?: Ref<PaidiaControlElement> },
 ): VNode {
-  return useHost(playgroundControlSpec, props, props.ref, [props.children]);
+  return useHost(playgroundControlSpec, props, props.ref);
 }
 
 export interface PlaygroundOutputProps extends HostProps {
@@ -373,40 +386,40 @@ export interface PlaygroundOutputProps extends HostProps {
   playground?: PlaygroundModel | Element;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
+  /** Slot `run-icon`. An icon or any content before Run's label. */
+  runIcon?: ComponentChildren;
+  /** Slot `run-label`. Replaces Run's label; its name stays the words. */
+  runLabel?: ComponentChildren;
+  /** Slot `refresh-icon`. An icon before Refresh's label. */
+  refreshIcon?: ComponentChildren;
+  /** Slot `refresh-label`. Replaces Refresh's label. */
+  refreshLabel?: ComponentChildren;
+  /** Slot `stop-icon`. An icon before Stop's label. */
+  stopIcon?: ComponentChildren;
+  /** Slot `stop-label`. Replaces Stop's label. */
+  stopLabel?: ComponentChildren;
   /** It found, or lost, its model. */
   onBind?: (detail: { playground: PlaygroundModel | Element | null }, event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => void;
   /** Its content's size changed. */
   onRender?: (detail: { width: number; height: number }, event: CustomEvent<{ width: number; height: number }>) => void;
-  /** The static view, for a server component: a `<pre><code>`, `<StaticCode>`. Replaces the one `code` renders. */
+  /** The static view, for a server component: a `<pre><code>`, `<StaticCode>`. Replaces the one `value` renders. */
   children?: ComponentChildren;
 }
 
-const playgroundOutputSpec: Spec = {
+const playgroundOutputSpec = /* @__PURE__ */ expand({
   tag: "paidia-output",
-  attributes: {
-    htmlFor: "for",
-    output: "output",
-    controls: "controls",
-    chrome: "chrome",
-    unstyled: "unstyled",
-    load: "load",
-  },
-  booleans: ["controls", "unstyled"],
-  properties: ["playground", "messages"],
-  events: {
-    onBind: { type: "playground-bind" },
-    onRender: { type: "playground-render" },
-  },
-  replay: {
-
-  },
-  code: false,
-};
+  attributes: "htmlFor output controls chrome unstyled load",
+  booleans: "controls unstyled",
+  properties: "playground messages",
+  slots: "runIcon runLabel refreshIcon refreshLabel stopIcon stopLabel",
+  events: "onBind onRender",
+  value: false,
+});
 
 export function PlaygroundOutput(
   props: PlaygroundOutputProps & { ref?: Ref<PaidiaOutputElement> },
 ): VNode {
-  return useHost(playgroundOutputSpec, props, props.ref, [props.children]);
+  return useHost(playgroundOutputSpec, props, props.ref);
 }
 
 export interface PlaygroundItemsProps extends HostProps {
@@ -438,38 +451,24 @@ export interface PlaygroundItemsProps extends HostProps {
   onBind?: (detail: { playground: PlaygroundModel | Element | null }, event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => void;
   /** Its content's size changed. */
   onRender?: (detail: { width: number; height: number }, event: CustomEvent<{ width: number; height: number }>) => void;
-  /** The static view, for a server component: a `<pre><code>`, `<StaticCode>`. Replaces the one `code` renders. */
+  /** The static view, for a server component: a `<pre><code>`, `<StaticCode>`. Replaces the one `value` renders. */
   children?: ComponentChildren;
 }
 
-const playgroundItemsSpec: Spec = {
+const playgroundItemsSpec = /* @__PURE__ */ expand({
   tag: "paidia-items",
-  attributes: {
-    htmlFor: "for",
-    output: "output",
-    chrome: "chrome",
-    readOnly: "readonly",
-    language: "language",
-    base: "base",
-    unstyled: "unstyled",
-    load: "load",
-  },
-  booleans: ["readOnly", "unstyled"],
-  properties: ["playground", "messages", "snapshot", "items"],
-  events: {
-    onBind: { type: "playground-bind" },
-    onRender: { type: "playground-render" },
-  },
-  replay: {
-
-  },
-  code: false,
-};
+  attributes: "htmlFor output chrome readOnly language base unstyled load",
+  booleans: "readOnly unstyled",
+  properties: "playground messages snapshot items",
+  slots: "",
+  events: "onBind onRender",
+  value: false,
+});
 
 export function PlaygroundItems(
   props: PlaygroundItemsProps & { ref?: Ref<PaidiaItemsElement> },
 ): VNode {
-  return useHost(playgroundItemsSpec, props, props.ref, [props.children]);
+  return useHost(playgroundItemsSpec, props, props.ref);
 }
 
 export type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap };

@@ -1,6 +1,6 @@
 ---
 import { Playground } from "paidia/solid";
-import "paidia/solid/playground.css";
+import "paidia/static.css";
 const wide = `echo "${"unbroken".repeat(30)}"`;
 ---
 <!doctype html>
@@ -12,8 +12,12 @@ const wide = `echo "${"unbroken".repeat(30)}"`;
   </head>
   <body>
     <main>
-      <Playground client:load language="echo" code={wide} />
+      <Playground client:load language="echo" value={wide} />
     </main>
+    <script>
+      // The directory the frames come from, set before any Run (docs/plan.md D68).
+      void import("paidia/element/define").then(({ configure }) => configure({ base: "/paidia/" }));
+    </script>
     <style is:global>
       /* A reset: unlayered rules that beat every default in `@layer paidia`. */
       pre,

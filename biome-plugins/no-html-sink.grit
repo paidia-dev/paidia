@@ -1,4 +1,4 @@
-language js;
+language js
 
 // One HTML sink on the page (docs/plan.md D111): markup becomes nodes only through the
 // kernel's `toNodes`, a frame's inline document only through `setFrameDocument`
@@ -15,6 +15,10 @@ language js;
 // - packages/adapters/gen/svelte.ts, packages/adapters/gen/vue.ts: a `<template>` child made
 //   of escaped text; neither framework can give a template element a text child.
 // - tests/**, **/*.test.ts: tests build pages and inputs.
+//
+// A wrapper has no exemption (D127): `StaticCode` draws the highlighter's tokens with the
+// framework's own elements, and the setup, prelude, tests and examples reach the element as
+// properties.
 or {
   `$x.innerHTML = $y`,
   `$x.innerHTML += $y`,
@@ -42,9 +46,5 @@ or {
     $s <: r"(?s).*(?:v-html|\{@html|\[innerHTML\]|createStaticVNode).*"
   }
 } as $found where {
-  register_diagnostic(
-    span = $found,
-    message = "An HTML sink: make nodes with the kernel's toNodes (packages/kernel/html.ts, docs/plan.md D111), or text with textContent.",
-    severity = "error"
-  )
+  register_diagnostic(span=$found, message="An HTML sink: make nodes with the kernel's toNodes (packages/kernel/html.ts, docs/plan.md D111), or text with textContent.", severity="error")
 }

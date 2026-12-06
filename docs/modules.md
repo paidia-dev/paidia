@@ -90,4 +90,4 @@ script is within the ceiling below (brotli, every phase).
 | `full` | the default, a language with a server | 205.3 kB | – |
 | `headless` | `createModel` and one run, bundled by Vite, in a page | 39.2 kB | – |
 | `embed` | `editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers | 196.1 kB | – |
-| `wrappers` | React, Preact, Vue, Svelte and Angular, rendered on a server and hydrated, on `full` | 287.0 kB | – |
+| `wrappers` | React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full`; the budget is paidia's bytes (the element's files and the wrapper's module), not the framework's or the page's | 237.0 kB | – |

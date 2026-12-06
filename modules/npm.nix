@@ -5,8 +5,9 @@
 # the tarballs.
 #
 #   packages.npm            `paidia' (MIT OR Apache-2.0): JavaScript and types from
-#                           `tsc -p tsconfig.npm.json', the Solid components as
-#                           JSX, the elements built by packages/element/build.ts
+#                           `tsc -p tsconfig.npm.json', the Angular components
+#                           partially compiled by `ngc -p tsconfig.npm-angular.json' (D127),
+#                           the elements built by packages/element/build.ts
 #                           into `cdn/element/' (the one physical copy; the
 #                           exports point into it) with their types from
 #                           tsconfig.npm-element.json in `element/', package.json
@@ -62,6 +63,8 @@
           config.fileSets.packages
           ../locales
           ../tsconfig.npm.json
+          ../tsconfig.angular.json
+          ../tsconfig.npm-angular.json
           ../tsconfig.npm-element.json
         ]
         ++ licenseTexts
@@ -98,6 +101,9 @@
 
       build = ''
         tsc -p tsconfig.npm.json --outDir dist
+        ngc -p tsconfig.npm-angular.json --outDir ngc
+        mkdir -p dist/adapters
+        cp -r ngc/adapters/angular dist/adapters/angular
         node packages/element/build.ts dist/cdn/element
         tsc -p tsconfig.npm-element.json
         node packages/build/npm.ts dist
@@ -174,7 +180,7 @@
           ${lib.concatMapStringsSep "\n" (p: "publint ${p} --strict") (lib.attrValues packages)}
           for t in ${config.packages.npm-tarballs}/*.tgz; do
             case $t in
-              */paidia-[0-9]*) extra="--exclude-entrypoints ./solid/playground.css ./static.css ./custom-elements.json ./html-custom-data.json ./web-types.json ./types/solid ./types/vue ./types/svelte ./svelte ./astro/Playground.astro ./embed" ;;
+              */paidia-[0-9]*) extra="--exclude-entrypoints ./static.css ./custom-elements.json ./html-custom-data.json ./web-types.json ./types/solid ./types/vue ./types/svelte ./svelte ./angular ./astro/Playground.astro ./embed" ;;
               *) extra="" ;;
             esac
             attw "$t" --profile esm-only $extra

@@ -18,8 +18,8 @@
 #
 #   packages.frameworks-site, checks.frameworks (D87, D89)
 #                           the wrappers on server-rendered, hydrated pages, each under its
-#                           own strict policy: tests/consumers/vite (React, Preact, Vue and
-#                           Svelte; packages.frameworks-vite-site) and tests/consumers/angular
+#                           own strict policy: tests/consumers/vite (React, Preact, Vue,
+#                           Svelte and Solid; packages.frameworks-vite-site) and tests/consumers/angular
 #                           (packages.angular-site: Angular's build, which prerenders), joined
 #                           in one directory; the locks are made like the Astro site's;
 #                           tests/frameworks.spec.ts runs them (E2E_FRAMEWORKS)
@@ -126,7 +126,7 @@
       checks.consumer = pkgs.runCommand "check-consumer" { } ''
         site=${config.packages.consumer-site}
         fail() { echo "consumer: $*" >&2; exit 1; }
-        grep -q 'class="pg' $site/index.html || fail "no playground shell in the island's page"
+        grep -q '<paidia-playground' $site/index.html || fail "no playground element in the island's page"
         grep -q 'island' $site/index.html || fail "the island's code is not in the page"
         grep -q '<paidia-playground' $site/fence/index.html || fail "the fence did not become <paidia-playground>"
         grep -q '<template data-outputs>' $site/fence/index.html || fail "the precompute fence got no outputs at build time"
@@ -170,12 +170,14 @@
         mkdir node_modules
         ln -s ${angularModules}/node_modules/* node_modules/
         export HOME=$TMPDIR CI=1 NG_CLI_ANALYTICS=false
-        node node_modules/@angular/cli/bin/ng.js build
+        node node_modules/@angular/cli/bin/ng.js build --stats-json
         cp -r dist/browser $out
+        # What each chunk is made of, for the size configuration (tests/configurations.spec.ts).
+        cp dist/browser-stats.json $out/stats.json
       '';
 
       # Every wrapper's page in one directory, served by tests/frameworks.spec.ts (E2E_FRAMEWORKS):
-      # /react/, /preact/, /vue/, /svelte/ and /angular/, with the playgrounds at /paidia/.
+      # /react/, /preact/, /vue/, /svelte/, /solid/ and /angular/, with the playgrounds at /paidia/.
       packages.frameworks-site = pkgs.runCommand "frameworks-site" { } ''
         cp -r ${config.packages.frameworks-vite-site} $out
         chmod -R u+w $out
@@ -185,17 +187,20 @@
       checks.frameworks = pkgs.runCommand "check-frameworks" { } ''
         site=${config.packages.frameworks-site}
         fail() { echo "frameworks: $*" >&2; exit 1; }
-        for page in react preact vue svelte angular; do
+        for page in react preact vue svelte solid angular; do
           html=$site/$page/index.html
           grep -q '<paidia-playground ' $html || fail "$page: no element in the server's HTML"
           grep -q 'language-echo' $html || fail "$page: the code is not in the server's HTML"
           grep -qi 'content-security-policy' $html || fail "$page: no policy"
           if grep -q ' style=' $html; then fail "$page: a style attribute, which the policy refuses"; fi
-          if grep -q '<script>' $html; then fail "$page: an inline script, which the policy refuses"; fi
-        done
-        # Angular binds the setup and the examples as properties; the others print templates.
-        for page in react preact vue svelte; do
-          grep -q '<template data-setup' $site/$page/index.html || fail "$page: the setup is not a template child"
+          # The setup and the examples are properties the wrapper sets, never markup of its own.
+          if grep -q '<template' $html; then fail "$page: a template child"; fi
+          if [ $page = solid ]; then
+            # Solid's server rendering leaves its hydration script to the page, admitted by hash.
+            grep -q "script-src 'self' 'sha256-" $html || fail "$page: the hydration script has no hash"
+          elif grep -q '<script>' $html; then
+            fail "$page: an inline script, which the policy refuses"
+          fi
         done
         [ -f $site/paidia/index.json ] || fail "no playgrounds directory"
         touch $out

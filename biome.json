@@ -671,6 +671,51 @@
       }
     },
     {
+      "includes": ["packages/adapters/solid/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!../../element/generated/**",
+                      "!../../../element/generated/**",
+                      "!../generated/**",
+                      "paidia",
+                      "paidia/**",
+                      "!paidia/element/define",
+                      "!paidia/loader",
+                      "@paidia/**",
+                      "@codemirror/**",
+                      "@lezer/**",
+                      "react",
+                      "react/**",
+                      "react-dom",
+                      "react-dom/**",
+                      "preact",
+                      "preact/**",
+                      "vue",
+                      "vue/**",
+                      "svelte",
+                      "svelte/**",
+                      "@angular/**",
+                      "rxjs",
+                      "rxjs/**"
+                    ],
+                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D127)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/protocol/**"],
       "linter": {
         "rules": {

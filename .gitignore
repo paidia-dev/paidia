@@ -25,7 +25,7 @@ __pycache__/
 # Notes about the projects that use this one: never public (AGENTS.md).
 /private/
 /templates/rust/target/
-/tests/consumer/.paidia
+/tests/consumer/.paidia*
 /tests/consumer/node_modules/
 /tests/consumer/dist/
 /tests/consumer/.astro/

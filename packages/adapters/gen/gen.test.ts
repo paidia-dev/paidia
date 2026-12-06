@@ -19,12 +19,16 @@ describe("files printed from the elements' API (docs/plan.md D87)", () => {
       for (const v of e.events) expect(v.prop).toMatch(/^on[A-Z]/);
     }
     const playground = elements().find((e) => e.tag === "paidia-playground");
-    expect(playground?.events.map((v) => v.prop)).toContain("onCodeChange");
+    expect(playground?.events.map((v) => v.prop)).toContain("onChange");
     expect(playground?.attributes.map((a) => a.prop)).toContain("readOnly");
     expect(playground?.attributes.map((a) => a.prop)).toContain("storageKey");
     expect(playground?.attributes.map((a) => a.prop)).not.toContain("outputs");
-    expect(playground?.templates.map((t) => t.prop)).toEqual(
+    expect(playground?.properties.map((p) => p.prop)).toEqual(
       expect.arrayContaining(["setup", "prelude", "tests", "examples"]),
+    );
+    // A slot named like an attribute is told apart: one prop for two things would be a clash.
+    expect(playground?.slots.map((s) => s.prop)).toEqual(
+      expect.arrayContaining(["toolbarSlot", "runIcon"]),
     );
   });
 

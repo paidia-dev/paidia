@@ -127,8 +127,8 @@
           {
             category = "verify";
             name = "lint";
-            help = "biome lint, then tsc --noEmit (strict TypeScript over the repo)";
-            command = ''cd "$PRJ_ROOT" && biome lint --error-on-warnings && tsc --noEmit'';
+            help = "biome lint, then tsc --noEmit (strict TypeScript over the repo, and the Angular wrapper's own config)";
+            command = ''cd "$PRJ_ROOT" && biome lint --error-on-warnings && tsc --noEmit && tsc --noEmit -p tsconfig.angular.json'';
           }
           {
             category = "verify";

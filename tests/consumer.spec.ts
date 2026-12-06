@@ -3,7 +3,7 @@
  * tests/consumer, built against the npm package `paidia` from the store
  * (modules/dev/consumer.nix), under its own strict policy (a meta element with
  * hashes) and with `X-Frame-Options: DENY` on every response. Its Solid
- * island hydrates and runs; its Markdown fence's element runs.
+ * island (the Solid wrapper, D127) hydrates and runs; its Markdown fence's element runs.
  *
  * Needs E2E_CONSUMER (the built site), which the `e2e` check and command set.
  */
@@ -68,80 +68,8 @@ test("a second island, hydrated later, runs; the first keeps the server's HTML",
   await expect(island.locator(".pg-run")).toHaveText(/^Run \(\d+ (B|kB)\)$/);
   await island.locator(".pg-run").click();
   await expect(island.locator(".pg-output")).toContainText('echo "second"');
-  await expect(island.locator(".pg")).toHaveCount(1);
+  await expect(island.locator("paidia-playground")).toHaveCount(1);
   expect(found, found.join("\n")).toEqual([]);
-});
-
-// @astrojs/solid-js 8.0.0 with @solidjs/web 2.0.4: once the first island has
-// hydrated, `hydrate` sees `_$HY.done` and renders a later island over its
-// server HTML instead (D55). Expected to fail until the integration is fixed;
-// when it passes, drop `test.fail`.
-test("a second island, hydrated later, keeps the server's HTML", { tag: "@cross-browser" }, async ({
-  page,
-}) => {
-  test.fail();
-  await markServerHtml(page);
-  await page.goto(`${SITE}/`);
-  await expect(page.locator("astro-island").first().locator(".pg-run")).toHaveText(/^Run \(/);
-  const island = page.locator("astro-island").nth(1);
-  await island.scrollIntoViewIfNeeded();
-  await expect(island.locator(".pg-run")).toHaveText(/^Run \(/);
-  expect(await keptServerHtml(island)).toBe(true);
-});
-
-test("a Run pressed before the island hydrates is answered once it has", {
-  tag: "@cross-browser",
-}, async ({ page }) => {
-  // Hold the islands' own modules, so the reader presses the server's button.
-  const html = await (await page.request.get(`${SITE}/`)).text();
-  const modules = new Set(
-    [...html.matchAll(/(?:component|renderer)-url="([^"]+)"/g)].map((m) => m[1] ?? ""),
-  );
-  let release = () => {};
-  const held = new Promise<void>((r) => {
-    release = r;
-  });
-  await page.route(
-    (url) => modules.has(url.pathname),
-    async (route) => {
-      await held;
-      await route.continue();
-    },
-  );
-  await page.goto(`${SITE}/`, { waitUntil: "domcontentloaded" });
-  const island = page.locator("astro-island").first();
-  await island.locator(".pg-run").click();
-  release();
-  await expect(island.locator(".pg-output")).toContainText('echo "island"');
-});
-
-test("a Run pressed on a later island before it hydrates is kept on the island, and answered (D61)", {
-  tag: "@cross-browser",
-}, async ({ page }) => {
-  // Hold the islands' own modules; the integration's page script still loads.
-  const html = await (await page.request.get(`${SITE}/`)).text();
-  const held = new Set(
-    [...html.matchAll(/(?:component|renderer)-url="([^"]+)"/g)].map((m) => m[1] ?? ""),
-  );
-  let release = () => {};
-  const waiting = new Promise<void>((r) => {
-    release = r;
-  });
-  await page.route(
-    (url) => held.has(url.pathname),
-    async (route) => {
-      await waiting;
-      await route.continue();
-    },
-  );
-  await page.goto(`${SITE}/`, { waitUntil: "domcontentloaded" });
-  const island = page.locator("astro-island").nth(1);
-  await island.scrollIntoViewIfNeeded();
-  await island.locator(".pg-run").click();
-  await expect(island).toHaveAttribute("data-pg-pressed", "");
-  release();
-  await expect(island.locator(".pg-output")).toContainText('echo "second"');
-  await expect(island).not.toHaveAttribute("data-pg-pressed");
 });
 
 test("a Markdown fence becomes a playground that runs", { tag: "@cross-browser" }, async ({

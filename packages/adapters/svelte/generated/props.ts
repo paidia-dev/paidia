@@ -7,7 +7,7 @@ import type { HTMLAttributes } from "svelte/elements";
 import type { PaidiaPlaygroundElement, PaidiaControlElement, PaidiaOutputElement, PaidiaItemsElement, CodeRange, Diagnostic, ExampleItem, Hover, InlayHint, Item, Live, MessageOverrides, OutputDecl, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RangeInput, RunInfo, RunOptions, StorageOption, TextChange, Token } from "../../../element/generated/elements.ts";
 
 /** Props of `<Playground>`. `class`, `id`, `hidden`, `title`, `lang`, `dir`, `slot`, `data-*` and `aria-*` pass to the element; `style` is left out: the page's policy refuses a `style` attribute. */
-export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundElement>, "style" | "children"> {
+export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundElement>, "style" | "children" | "onchange"> {
   /** The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`). */
   name?: string;
   /** The language package: a name from the package index, or an alias. */
@@ -58,10 +58,10 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   unstyled?: boolean;
   /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
   load?: string;
-  /** The program, bindable: the element shows it, and `bind:code` or `oncodechange` hears the reader's edits. The server's HTML has it as the static view. */
-  code?: string;
+  /** The program, bindable: the element shows it, and `bind:value` or `onchange` hears the reader's edits; the reader's text stays (the element ignores a text it reported). The server's HTML has it as the static view. */
+  value?: string;
   /** The program the editor starts with, not bound. */
-  defaultCode?: string;
+  defaultValue?: string;
   /** Code run before the program, not shown. */
   setup?: string;
   /** Code shown before the program. */
@@ -69,11 +69,33 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   /** Checks run with the program. */
   tests?: string;
   /** The page's own examples; the package's are `packageExamples()`. */
-  examples?: readonly ExampleItem[];
+  examples?: ExampleItem[];
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
-  /** The reader changed the code: the new code, then the event's detail. A write by the page (`code`) does not call it. */
-  oncodechange?: (code: string, detail: { changes: unknown[]; value: string; by: "reader" | "host" }) => void;
+  /** Slot `toolbar`. Your own controls, at the end of the toolbar. */
+  toolbarSlot?: Snippet;
+  /** Slot `run-icon`. An icon or any content before Run's label. Run keeps its name and tooltip. */
+  runIcon?: Snippet;
+  /** Slot `run-label`. Replaces Run's label with your own content; the name stays the words. */
+  runLabel?: Snippet;
+  /** Slot `stop-icon`. An icon before Stop's label. */
+  stopIcon?: Snippet;
+  /** Slot `stop-label`. Replaces Stop's label. */
+  stopLabel?: Snippet;
+  /** Slot `reset-icon`. An icon before Reset's label. */
+  resetIcon?: Snippet;
+  /** Slot `reset-label`. Replaces Reset's label. */
+  resetLabel?: Snippet;
+  /** Slot `edit-icon`. An icon before Edit's label. */
+  editIcon?: Snippet;
+  /** Slot `edit-label`. Replaces Edit's label. */
+  editLabel?: Snippet;
+  /** Slot `activate-icon`. An icon before Activate's label. */
+  activateIcon?: Snippet;
+  /** Slot `activate-label`. Replaces Activate's label. */
+  activateLabel?: Snippet;
+  /** The code changed: the new text, then the event's detail. Called for every change but the wrapper's own writes (`value`). */
+  onchange?: (value: string, detail: { changes: unknown[]; value: string; by: "reader" | "host" }) => void;
   /** The engine, server or editor changed state. */
   onstate?: (detail: PlaygroundEventMap["playground-state"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-state"]["detail"]>) => void;
   /** An output's items changed. */
@@ -84,13 +106,13 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   onlink?: (detail: PlaygroundEventMap["playground-link"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-link"]["detail"]>) => void;
   /** The custom element, once rendered: `bind:element`. */
   element?: PaidiaPlaygroundElement | null;
-  /** The static view: a snippet that renders a `<pre><code>`. Replaces the one `code` renders. */
+  /** The static view: a snippet that renders a `<pre><code>`. Replaces the one `value` renders. */
   children?: Snippet;
   [data: `data-${string}`]: unknown;
 }
 
 /** Props of `<PlaygroundControl>`. `class`, `id`, `hidden`, `title`, `lang`, `dir`, `slot`, `data-*` and `aria-*` pass to the element; `style` is left out: the page's policy refuses a `style` attribute. */
-export interface PlaygroundControlProps extends Omit<HTMLAttributes<PaidiaControlElement>, "style" | "children"> {
+export interface PlaygroundControlProps extends Omit<HTMLAttributes<PaidiaControlElement>, "style" | "children" | "onchange"> {
   /** The id of the `paidia-playground` to control. */
   for?: string;
   /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`. */
@@ -105,6 +127,10 @@ export interface PlaygroundControlProps extends Omit<HTMLAttributes<PaidiaContro
   playground?: PlaygroundModel | Element;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
+  /** Slot `run-icon`. An icon or any content before the label of `name="run"`; the slot is the control's name and `-icon`. */
+  runIcon?: Snippet;
+  /** Slot `run-label`. Replaces the label; the name stays the words. */
+  runLabel?: Snippet;
   /** It found, or lost, its model. */
   onbind?: (detail: { playground: PlaygroundModel | Element | null }, event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => void;
   /** The custom element, once rendered: `bind:element`. */
@@ -115,7 +141,7 @@ export interface PlaygroundControlProps extends Omit<HTMLAttributes<PaidiaContro
 }
 
 /** Props of `<PlaygroundOutput>`. `class`, `id`, `hidden`, `title`, `lang`, `dir`, `slot`, `data-*` and `aria-*` pass to the element; `style` is left out: the page's policy refuses a `style` attribute. */
-export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputElement>, "style" | "children"> {
+export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputElement>, "style" | "children" | "onchange"> {
   /** The id of the `paidia-playground` to show. */
   for?: string;
   /** The output to show; the first by default. */
@@ -132,6 +158,18 @@ export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputE
   playground?: PlaygroundModel | Element;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
+  /** Slot `run-icon`. An icon or any content before Run's label. */
+  runIcon?: Snippet;
+  /** Slot `run-label`. Replaces Run's label; its name stays the words. */
+  runLabel?: Snippet;
+  /** Slot `refresh-icon`. An icon before Refresh's label. */
+  refreshIcon?: Snippet;
+  /** Slot `refresh-label`. Replaces Refresh's label. */
+  refreshLabel?: Snippet;
+  /** Slot `stop-icon`. An icon before Stop's label. */
+  stopIcon?: Snippet;
+  /** Slot `stop-label`. Replaces Stop's label. */
+  stopLabel?: Snippet;
   /** It found, or lost, its model. */
   onbind?: (detail: { playground: PlaygroundModel | Element | null }, event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => void;
   /** Its content's size changed. */
@@ -144,7 +182,7 @@ export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputE
 }
 
 /** Props of `<PlaygroundItems>`. `class`, `id`, `hidden`, `title`, `lang`, `dir`, `slot`, `data-*` and `aria-*` pass to the element; `style` is left out: the page's policy refuses a `style` attribute. */
-export interface PlaygroundItemsProps extends Omit<HTMLAttributes<PaidiaItemsElement>, "style" | "children"> {
+export interface PlaygroundItemsProps extends Omit<HTMLAttributes<PaidiaItemsElement>, "style" | "children" | "onchange"> {
   /** The id of the `paidia-playground` to show. */
   for?: string;
   /** The output to show. */
