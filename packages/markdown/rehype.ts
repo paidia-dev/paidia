@@ -67,7 +67,7 @@ export function rehypePlaygrounds(options: MarkdownOptions) {
         if (code && lang && node.children) {
           const meta = text(code.data?.meta) ?? text(code.properties?.["dataMeta"]) ?? "";
           const attributes: Record<string, string> = {};
-          for (const name of FENCE_ATTRIBUTES) {
+          for (const name of [...FENCE_ATTRIBUTES, ...fences.allowed]) {
             const value =
               text(code.properties?.[property(name)]) ?? text(child.properties?.[property(name)]);
             if (value !== undefined) attributes[name] = value;
