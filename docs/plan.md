@@ -5096,6 +5096,92 @@ the exports are new.
 - **Deviations from the brief**: regex markers are refused in Markdown and `upgrade()` as before;
   they pass only through the attribute. The removed lines have no syntax colour.
 
+### D91. Input up front, copy and download (W12, 2026-12-06; amended 2026-12-06)
+
+A playground can show fields for the input an output asks for, and two controls act on the code.
+
+- **Amended (the author, 2026-12-06): the fields are opt-in.** They are the site's choice, and a
+  playground keeps its look and height unless the page asks. The element's `inputs` attribute
+  (present and empty: every field the selected output declares; or a list of `stdin`, `argv`,
+  `options`), the model option `inputs` (`true` or that list), a fence's `inputs` flag and a block's
+  `data-pg-inputs` (the one new Markdown name) ask. Without it: no field is drawn, `input` and
+  `input-fields` never load, a run sends only the page's own `argv` (an `argv` feature of a few
+  lines supplies it), and a stored or shared `Program.input` is neither applied nor written. With
+  `inputs` and an output that declares none of the kinds asked: nothing is drawn.
+
+- **Fields.** With `inputs`, an output that `takes` `stdin` or `argv`, or declares `options`, shows a
+  text area, a line and a radio group per option, below the code (D106: never above it), for the
+  selected output. `core/features/input.ts` holds the values (the snapshot's `input`, by output
+  id, with the `kinds` the page asked for); the model loads it when a connection binds, `inputs` is
+  set and an output declares input. There is no `setInput` on the `Playground`: the fields write
+  through the feature. The view's fields are a lazy chunk (`view/input-fields.ts`, with their
+  layout sheet, adopted by the root they are in), drawn once the feature holds values. Every run of the output (Run, a live output, Refresh) sends
+  the values through a new hook of the engine clients, `inputs(output)`; a value the call of `run()`
+  names wins; the model still sends only what the output declares (D84), so a step that does not
+  declare `argv` never gets the reader's. `stdin` is sent when not empty, `argv` when it has a word,
+  `options` only the choices made.
+- **argv.** The field is one command line, split by `splitArgv` as a shell without expansion would
+  (spaces, `'…'`, `"…"`, backslash; `core/argv.ts`); the worker gets the list. It starts as the page's own text:
+  `argv` on the element, a fence's `argv` or a block's `data-pg-argv` (both already reach the element
+  as that attribute; the model option is `argv`). It is never stored and never in a share link, and a
+  program loaded from either leaves it as the page wrote it: no link or store can pass arguments.
+- **Stored and shared.** `stdin` and the chosen options travel with the code as `Program.input`, by
+  output id (the storage backends keep it as they keep `files`), and are written like an edit of the
+  code. A program from a link or an adapter is cut to what a run may take (`cleanInput`: 16 outputs,
+  8 options, protocol ids, `stdin` under 1 MiB of characters). `reset()` puts the page's `argv` back
+  and clears the rest.
+- **Copy.** `copy` copies the code (an output's text is not copied: the protocol's text form would load
+  with the control and, in a bundler's graph, into every page). **Download.** `download` builds a store-only ZIP in the page (`core/zip.ts`:
+  CRC-32, UTF-8 names, no compression, no dependency, names checked to be relative paths): the
+  reader's code as the manifest's `project.main` (default `main` and the first extension) and each of
+  `project.files`, fetched from the package's directory on the press and checked against their
+  hashes. The file is named after the element's `title`, else its `label`, else the package id. It is
+  hidden for a package from outside the site's sources (`LanguageInfo.foreign`, D109 row 9), for an
+  output's own control, and does nothing without a press. Both act only on a trusted click, Enter,
+  Space or `command` younger than 5 s (`controls/press.ts`); a call with no event, a script's event,
+  or a test's synthetic one does nothing. They reach no worker and no remote.
+- **Loading.** Both are lazy built-in controls: `control.ts` holds their names and `loadControl()`;
+  the toolbar, `<paidia-control name="copy">` and `commandfor` buttons with `--copy` or `--download`
+  load the chunk first. `modules.ts` rows `input`, `input-fields`, `control-copy`,
+  `control-download`. The toolbar names them (`toolbar="run copy download"`); the default toolbar is
+  unchanged.
+- **Test.** `tests/input.spec.ts` (three browsers; the clipboard step only in Chromium, which grants
+  the permission): fields below the code, `argv` from the attribute, stdin, argv and an option
+  reaching the run of `echo`, `echo` without `inputs` (no field, no `input` or `input-fields` request, no stored input sent), the list form, Copy by a press and by `command="--copy"`, Download's file, a foreign
+  package without Download, one axe scan over the fields and controls. Unit tests: the ZIP read back,
+  `splitArgv`, the sources of each value, a stored program's input ignored without the feature,
+  the controls' state.
+- **Deviations from the brief.** Download fetches the package's project files on the press (the
+  files are the package's, not in the page); Copy's acknowledgement ("Copied") is not drawn; the
+  `<paidia-output>` pane has no fields yet (the playground's pane does); `--copy` did not exist
+  and is added with `--download`.
+- **What a language needs** (D84, no feature to negotiate): declare `takes` on the outputs that read
+  input and `options` for the choices. An interpreter or a REPL-like runtime (a script language, a
+  functional language with a toplevel) takes `stdin` and `argv`; a compiled language that builds and
+  runs a program takes both on its run step; a checker or a proof assistant takes neither.
+- **Size.** The brief's ceiling of 300 B per configuration for a page that uses none of it is not
+  met. Measured with `configurations` (the same tool; main `c0a025d2` against this change; the echo
+  fixture served whole, no page asks for fields): below-fold +535 B, upgrade +601, readonly-none
+  +577, run +565, parts +603, plain +571, basic +524, full +539, headless +116, embed +853, wrappers
+  +571 (React +730). The fields' sheet moved into the `input-fields` chunk, `setInput` went, the
+  page's `argv` has a feature of its own, `cleanInput` is in the `input` chunk, and the goldens are
+  main's. What stays eager, in brotli (element build, the same tool, about 20 B of noise between
+  builds): `playground` +264 to +334, `control` +38, `messages` +33 (four keys), `shells` +12 (the
+  attribute names `argv` and `inputs`), `controls` +11, `common` -19, `define` +1: 340 to 410 B.
+  In `playground`: the view's path to a lazy control (`ready`, the drawn names) and its mount of
+  the fields, the element's `argv` and `inputs` options and its `--copy`/`--download` commands and
+  `title`, the model's trigger for the `input` feature, its `inputs` hook of a run, the load of a
+  stored program's input and `foreign`, and the facade's loader rows and snapshot key: about 18 to
+  50 B each, none larger. `control` is `<paidia-control>`'s lazy rebind and `title`. A page with
+  `inputs` also loads `input` (1.0 kB) and `input-fields` (1.1 kB with the sheet); one with `argv`
+  and no `inputs` loads `argv` (0.3 kB). Rows and ceilings: `controls` and `share` are back at
+  main's, the wrappers' ceiling stays at 2100 (Preact's wrapper is 2008 B); new rows `input` 1100,
+  `input-fields` 1100, `argv` 400, `control-copy` 300, `control-download` 1500.
+- **Layout.** With `inputs` the fields appear below the code when the manifest arrives, as the tabs
+  row does; they never move the code, and what follows them moves once (D80's "Not covered",
+  D106's table). The echo fixture declares input and is served whole: no layout test moved, since
+  none of their pages asks.
+
 ### D92. Cells that build on earlier cells (2026-12-05)
 
 A page with several playgrounds of one language often means one program told in parts: the
@@ -8122,89 +8208,3 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   embed builds fail a chunk with a module of it (`packages/element/no-framework.ts`), and
   `npm-check.ts` fails a file of the npm package that imports it. AGENTS.md rule 7 names the
   licence. No file of theirs is in `REUSE.toml`.
-
-### D91. Input up front, copy and download (W12, 2026-12-06; amended 2026-12-06)
-
-A playground can show fields for the input an output asks for, and two controls act on the code.
-
-- **Amended (the author, 2026-12-06): the fields are opt-in.** They are the site's choice, and a
-  playground keeps its look and height unless the page asks. The element's `inputs` attribute
-  (present and empty: every field the selected output declares; or a list of `stdin`, `argv`,
-  `options`), the model option `inputs` (`true` or that list), a fence's `inputs` flag and a block's
-  `data-pg-inputs` (the one new Markdown name) ask. Without it: no field is drawn, `input` and
-  `input-fields` never load, a run sends only the page's own `argv` (an `argv` feature of a few
-  lines supplies it), and a stored or shared `Program.input` is neither applied nor written. With
-  `inputs` and an output that declares none of the kinds asked: nothing is drawn.
-
-- **Fields.** With `inputs`, an output that `takes` `stdin` or `argv`, or declares `options`, shows a
-  text area, a line and a radio group per option, below the code (D106: never above it), for the
-  selected output. `core/features/input.ts` holds the values (the snapshot's `input`, by output
-  id, with the `kinds` the page asked for); the model loads it when a connection binds, `inputs` is
-  set and an output declares input. There is no `setInput` on the `Playground`: the fields write
-  through the feature. The view's fields are a lazy chunk (`view/input-fields.ts`, with their
-  layout sheet, adopted by the root they are in), drawn once the feature holds values. Every run of the output (Run, a live output, Refresh) sends
-  the values through a new hook of the engine clients, `inputs(output)`; a value the call of `run()`
-  names wins; the model still sends only what the output declares (D84), so a step that does not
-  declare `argv` never gets the reader's. `stdin` is sent when not empty, `argv` when it has a word,
-  `options` only the choices made.
-- **argv.** The field is one command line, split by `splitArgv` as a shell without expansion would
-  (spaces, `'…'`, `"…"`, backslash; `core/argv.ts`); the worker gets the list. It starts as the page's own text:
-  `argv` on the element, a fence's `argv` or a block's `data-pg-argv` (both already reach the element
-  as that attribute; the model option is `argv`). It is never stored and never in a share link, and a
-  program loaded from either leaves it as the page wrote it: no link or store can pass arguments.
-- **Stored and shared.** `stdin` and the chosen options travel with the code as `Program.input`, by
-  output id (the storage backends keep it as they keep `files`), and are written like an edit of the
-  code. A program from a link or an adapter is cut to what a run may take (`cleanInput`: 16 outputs,
-  8 options, protocol ids, `stdin` under 1 MiB of characters). `reset()` puts the page's `argv` back
-  and clears the rest.
-- **Copy.** `copy` copies the code (an output's text is not copied: the protocol's text form would load
-  with the control and, in a bundler's graph, into every page). **Download.** `download` builds a store-only ZIP in the page (`core/zip.ts`:
-  CRC-32, UTF-8 names, no compression, no dependency, names checked to be relative paths): the
-  reader's code as the manifest's `project.main` (default `main` and the first extension) and each of
-  `project.files`, fetched from the package's directory on the press and checked against their
-  hashes. The file is named after the element's `title`, else its `label`, else the package id. It is
-  hidden for a package from outside the site's sources (`LanguageInfo.foreign`, D109 row 9), for an
-  output's own control, and does nothing without a press. Both act only on a trusted click, Enter,
-  Space or `command` younger than 5 s (`controls/press.ts`); a call with no event, a script's event,
-  or a test's synthetic one does nothing. They reach no worker and no remote.
-- **Loading.** Both are lazy built-in controls: `control.ts` holds their names and `loadControl()`;
-  the toolbar, `<paidia-control name="copy">` and `commandfor` buttons with `--copy` or `--download`
-  load the chunk first. `modules.ts` rows `input`, `input-fields`, `control-copy`,
-  `control-download`. The toolbar names them (`toolbar="run copy download"`); the default toolbar is
-  unchanged.
-- **Test.** `tests/input.spec.ts` (three browsers; the clipboard step only in Chromium, which grants
-  the permission): fields below the code, `argv` from the attribute, stdin, argv and an option
-  reaching the run of `echo`, `echo` without `inputs` (no field, no `input` or `input-fields` request, no stored input sent), the list form, Copy by a press and by `command="--copy"`, Download's file, a foreign
-  package without Download, one axe scan over the fields and controls. Unit tests: the ZIP read back,
-  `splitArgv`, the sources of each value, a stored program's input ignored without the feature,
-  the controls' state.
-- **Deviations from the brief.** Download fetches the package's project files on the press (the
-  files are the package's, not in the page); Copy's acknowledgement ("Copied") is not drawn; the
-  `<paidia-output>` pane has no fields yet (the playground's pane does); `--copy` did not exist
-  and is added with `--download`.
-- **What a language needs** (D84, no feature to negotiate): declare `takes` on the outputs that read
-  input and `options` for the choices. An interpreter or a REPL-like runtime (a script language, a
-  functional language with a toplevel) takes `stdin` and `argv`; a compiled language that builds and
-  runs a program takes both on its run step; a checker or a proof assistant takes neither.
-- **Size.** The brief's ceiling of 300 B per configuration for a page that uses none of it is not
-  met. Measured with `configurations` (the same tool; main `c0a025d2` against this change; the echo
-  fixture served whole, no page asks for fields): below-fold +535 B, upgrade +601, readonly-none
-  +577, run +565, parts +603, plain +571, basic +524, full +539, headless +116, embed +853, wrappers
-  +571 (React +730). The fields' sheet moved into the `input-fields` chunk, `setInput` went, the
-  page's `argv` has a feature of its own, `cleanInput` is in the `input` chunk, and the goldens are
-  main's. What stays eager, in brotli (element build, the same tool, about 20 B of noise between
-  builds): `playground` +264 to +334, `control` +38, `messages` +33 (four keys), `shells` +12 (the
-  attribute names `argv` and `inputs`), `controls` +11, `common` -19, `define` +1: 340 to 410 B.
-  In `playground`: the view's path to a lazy control (`ready`, the drawn names) and its mount of
-  the fields, the element's `argv` and `inputs` options and its `--copy`/`--download` commands and
-  `title`, the model's trigger for the `input` feature, its `inputs` hook of a run, the load of a
-  stored program's input and `foreign`, and the facade's loader rows and snapshot key: about 18 to
-  50 B each, none larger. `control` is `<paidia-control>`'s lazy rebind and `title`. A page with
-  `inputs` also loads `input` (1.0 kB) and `input-fields` (1.1 kB with the sheet); one with `argv`
-  and no `inputs` loads `argv` (0.3 kB). Rows and ceilings: `controls` and `share` are back at
-  main's, the wrappers' ceiling stays at 2100 (Preact's wrapper is 2008 B); new rows `input` 1100,
-  `input-fields` 1100, `argv` 400, `control-copy` 300, `control-download` 1500.
-- **Layout.** With `inputs` the fields appear below the code when the manifest arrives, as the tabs
-  row does; they never move the code, and what follows them moves once (D80's "Not covered",
-  D106's table). The echo fixture declares input and is served whole: no layout test moved, since
-  none of their pages asks.
