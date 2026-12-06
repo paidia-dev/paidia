@@ -8016,8 +8016,8 @@ lower a switch, reach a port or a frame, or be named by content (`docs/elements.
 - **The third-party proof** lives in the frameworks' Vite site as the page `/ext/`
   (`tests/consumers/vite/src/ext/`, `tests/ext.spec.ts`, three browsers): a control with a view of
   its own, an item view and a feature written against the npm package's public entries, under the
-  strict policy. Each wrapper's page also draws the echo package's own kind with a component of its
-  framework (`tests/frameworks.spec.ts`: the site's context reaches it, the host is a child of the
+  strict policy. Each wrapper's twin page `/<name>-views/` draws the echo package's own kind with a component
+  of its framework (`tests/frameworks.spec.ts`: the site's context reaches it, the host is a child of the
   output element, a second run leaves no component behind).
 - **Deviations.** The ext page is a page of the frameworks' site, not a site of its own
   (`tests/packages/ext/`): that site already installs the npm tarballs, builds under the strict
@@ -8049,12 +8049,17 @@ lower a switch, reach a port or a frame, or be named by content (`docs/elements.
   more than the others: its chunk table holds a name, a SHA-384 hash and a size per chunk, so
   the three new chunks add entries to `embed.js` and to nothing else; its bundle holds one copy of
   `siteSettings`, in the shared config chunk. `items-api` 7.5 to 7.6 kB (the schema builders, a
-  subset). Wrappers' paidia bytes (budget 212500): react 202498 to 208271, preact 203477 to 209425,
-  vue 203378 to 208667, svelte 203217 to 208475, solid 202806 to 208130, angular 208344 to
-  212047: the consumer pages now draw an item view, so each carries its `itemView`, the portal and
-  `paidia/items`. A page that imports only `Playground` is held to the old ceilings (components
-  alone: react 1907, preact 1779, vue 2048, svelte 1825, solid 1787 B; main's module as a whole
-  was 1943, 1991, 2232, 2513, 1954); with the views the modules are 2399, 2405, 2628, 2877 and
-  2394 B (ceilings 2600, 2600, 2800, 3000, 2600). The wrappers' golden lists changed because the
-  pages changed (`tests/golden/configurations/wrappers.json`, rewritten with `UPDATE_GOLDEN=1` in
-  Chromium).
+  subset). Wrappers (budget 212500, main's): the consumer pages
+  are main's pages, which register nothing; the pages that draw an item view are twins,
+  `/<name>-views/`, built apart (their own `build()` call and, for Angular, their own project
+  `site-views`) so that no chunk is shared with the measured page, and `configurations` never loads
+  them (`tests/frameworks.spec.ts` drives them). Paidia bytes, main to this change: react
+  202498 to 203009, preact 203477 to 204093, vue 203378 to 203721, svelte 203217 to 203525,
+  solid 202806 to 203154, angular 208344 to 208749 (the largest, 4 kB under the ceiling); in
+  all, with the framework and the page: react 262686 to 263295, preact 210977 to 211559, vue
+  241984 to 242356, svelte 227843 to 228240, solid 255530 to 257756, angular 296038 to 296446.
+  The golden file list equals main's. A wrapper's module as a whole grew with `itemView`,
+  `controlView` and the portals (1943, 1991, 2232, 2513, 1954 and 1425 B for angular to 2399,
+  2414, 2630, 2875, 2397 and 1511), held by ceilings of their own (2600, 2600, 2800, 3000, 2600); a
+  page that imports only `Playground` is held to main's ceilings (components alone: react 1901,
+  preact 1784, vue 2050, svelte 1824, solid 1785 B).

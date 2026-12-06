@@ -6,11 +6,7 @@
     PlaygroundOutput,
     type PlaygroundProps,
   } from "paidia/svelte";
-  import { setContext } from "svelte";
   import Phase from "./Phase.svelte";
-
-  // The site's own context, read by the item view.
-  setContext("theme", "ocean");
 
   const messages = { downloadSize: "[{size}]" };
   const examples = [{ id: "one", label: "One", code: 'echo "one"' }];
@@ -43,8 +39,7 @@
     {#snippet runIcon()}<b>R</b>{/snippet}
   </Playground>
   <PlaygroundOutput for="lesson" output="run" controls />
-  <PlaygroundOutput for="lesson" output="rich" />
-  <button type="button" id="rich" onclick={() => void element?.run("rich")}>Rich</button>
+  <!-- A site's item view, written as Svelte component, is on the page of ViewsApp (`/<name>-views/`), so that this page registers nothing (D124). -->
   <button type="button" id="set" onclick={() => (code = 'echo "set by the page"')}>Set</button>
   <button type="button" id="run" onclick={() => void model.current?.run()}>Run from the page</button>
   <button type="button" id="mark" onclick={() => model.current?.link([{ from: 0, to: 4 }])}>

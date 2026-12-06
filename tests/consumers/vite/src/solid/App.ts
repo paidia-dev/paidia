@@ -2,22 +2,12 @@
 // hydrates it. Plain `createComponent` and `Dynamic`, so the page needs no Solid compiler plugin.
 import {
   createElementPlayground,
-  itemView,
-  type ItemViewProps,
   createPlaygroundState,
   Playground,
   PlaygroundOutput,
 } from "paidia/solid";
-import type { SiteItemCtx } from "paidia/element";
 import { Dynamic } from "@solidjs/web";
-import {
-  createComponent,
-  createContext,
-  createEffect,
-  createSignal,
-  useContext,
-  type Accessor,
-} from "solid-js";
+import { createComponent, createEffect, createSignal, type Accessor } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
 const MESSAGES = { downloadSize: "[{size}]" };
@@ -49,28 +39,7 @@ function Phase(props: { phase: Accessor<string | undefined> }): JSX.Element {
   return h("p", { id: "phase" }, () => props.phase() ?? "none");
 }
 
-/** The site's own context: the item view below reads it through the wrapper's Portal. */
-const Theme = createContext<string>("none");
-
-/** The echo package's own kind, drawn by a Solid component (`defineItemView` in `client.ts`). */
-function Shout(props: ItemViewProps<{ text: string }, SiteItemCtx>): JSX.Element {
-  const theme = useContext(Theme);
-  return h("p", { id: "shout" }, () => `${theme}|${props.ctx.language}|${props.item.data.text}`);
-}
-
-/** The view to register: `defineItemView({ kind, schema, view: shout })`. */
-export const shout = itemView(Shout);
-
 export function App(): JSX.Element {
-  return createComponent(Theme, {
-    value: "ocean",
-    get children() {
-      return createComponent(Page, {});
-    },
-  });
-}
-
-function Page(): JSX.Element {
   const [code, setCode] = createSignal('echo "solid"');
   const [events, setEvents] = createSignal<string[]>([]);
   const [model, ref] = createElementPlayground();
@@ -103,8 +72,7 @@ function Page(): JSX.Element {
       runIcon: h("b", null, "R"),
     }),
     createComponent(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
-    createComponent(PlaygroundOutput, { htmlFor: "lesson", output: "rich" }),
-    h("button", { type: "button", id: "rich", onClick: () => void model()?.run("rich") }, "Rich"),
+    // A site's item view, written as Solid component, is on the page of ViewsApp (`/<name>-views/`), so that this page registers nothing (D124).
     h(
       "button",
       { type: "button", id: "set", onClick: () => setCode('echo "set by the page"') },

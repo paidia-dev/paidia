@@ -4,7 +4,11 @@ import { render } from "svelte/server";
 import { createSSRApp } from "vue";
 import { renderToString } from "vue/server-renderer";
 import SvelteApp from "./svelte/App.svelte";
+import SvelteViewsApp from "./svelte/ViewsApp.svelte";
 import VueApp from "./vue/App.vue";
+import VueViewsApp from "./vue/ViewsApp.vue";
 
 export const renderVuePage = (): Promise<string> => renderToString(createSSRApp(VueApp));
 export const renderSveltePage = (): string => render(SvelteApp).body;
+export const renderVueViewsPage = (): Promise<string> => renderToString(createSSRApp(VueViewsApp));
+export const renderSvelteViewsPage = (): string => render(SvelteViewsApp).body;

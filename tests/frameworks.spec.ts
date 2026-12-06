@@ -144,24 +144,6 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
       ).toEqual({ button: expect.stringContaining("pg-run"), display: "contents" });
     });
 
-    await test.step("an item view written in the framework is drawn through the wrapper's portal, in the light DOM", async () => {
-      await page.locator("#rich").click();
-      const shout = page.locator("#shout");
-      // The site's own context reaches the component, with the item's language.
-      await expect(shout).toHaveText("ocean|echo|# setup <b>");
-      // The host is in the light DOM, a child of the output element.
-      expect(
-        await shout.evaluate((el) => el.closest("[data-pg-item]")?.parentElement?.localName),
-      ).toBe("paidia-output");
-      // The next run replaces the item: the old component is unmounted, none is left behind.
-      await element.evaluate((el) => {
-        (el as unknown as { setup: string }).setup = "# again";
-      });
-      await page.locator("#rich").click();
-      await expect(shout).toHaveText("ocean|echo|# again");
-      await expect(shout).toHaveCount(1);
-    });
-
     if (framework === "angular")
       await test.step("[formField] binds a signal form's field to the component", async () => {
         const field = page.locator("paidia-playground#field");
@@ -174,6 +156,35 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
         await expect(field.locator(".cm-content")).toContainText('echo "set by the form"');
       });
 
+    expect(found, found.join("\n")).toEqual([]);
+  });
+}
+
+// A site's item view written in the framework (docs/plan.md D124): each wrapper has a twin of its
+// page, `/<name>-views/`, so that the size configuration measures the page that registers none.
+for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"] as const) {
+  test(`${framework}: an item view written in the framework is drawn through the wrapper's portal`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    const found = problems(page);
+    const element = page.locator("paidia-playground#lesson");
+    await page.goto(`${FRAMEWORKS}/${framework}-views/`);
+    await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
+    await page.locator("#rich").click();
+    const shout = page.locator("#shout");
+    // The site's own context reaches the component, with the item's language.
+    await expect(shout).toHaveText("ocean|echo|# setup <b>");
+    // The host is in the light DOM, a child of the output element.
+    expect(
+      await shout.evaluate((el) => el.closest("[data-pg-item]")?.parentElement?.localName),
+    ).toBe("paidia-output");
+    // The next run replaces the item: the old component is unmounted, none is left behind.
+    await element.evaluate((el) => {
+      (el as unknown as { setup: string }).setup = "# again";
+    });
+    await page.locator("#rich").click();
+    await expect(shout).toHaveText("ocean|echo|# again");
+    await expect(shout).toHaveCount(1);
     expect(found, found.join("\n")).toEqual([]);
   });
 }

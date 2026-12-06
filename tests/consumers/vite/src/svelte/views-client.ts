@@ -1,0 +1,21 @@
+import { defineItemView } from "paidia/element";
+import { schema } from "paidia/items";
+import { itemView } from "paidia/svelte";
+import { hydrate } from "svelte";
+import App from "./ViewsApp.svelte";
+import Shout from "./Shout.svelte";
+
+const root = document.getElementById("root");
+if (!root) throw new Error("no #root");
+// A mismatch between the server's HTML and the first render is reported to the console (a
+// development build of the components says so; see build.ts).
+hydrate(App, { target: root });
+document.documentElement.setAttribute("data-hydrated", "");
+// The playgrounds directory, where the frame documents come from: an element's `base` names
+// packages only, never the frame they run in (docs/plan.md D68). Set before any Run.
+void import("paidia/element/define").then(({ configure }) => configure({ base: "/paidia/" }));
+defineItemView({
+  kind: "application/vnd.echo.shout+json",
+  schema: schema.object({ text: schema.string() }),
+  view: itemView(Shout),
+});

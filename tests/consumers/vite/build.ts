@@ -20,6 +20,9 @@ import { build } from "vite";
 import { App as PreactApp } from "./src/preact/App.ts";
 import { App as SolidApp } from "./src/solid/App.ts";
 import { App as ReactApp } from "./src/react/App.ts";
+import { App as PreactViewsApp } from "./src/preact/ViewsApp.ts";
+import { App as SolidViewsApp } from "./src/solid/ViewsApp.ts";
+import { App as ReactViewsApp } from "./src/react/ViewsApp.ts";
 
 const [out] = process.argv.slice(2);
 const playgrounds = process.env["PLAYGROUNDS_DIR"];
@@ -75,7 +78,6 @@ await build({
       input: {
         "react-client": join(import.meta.dirname, "src/react/client.ts"),
         "preact-client": join(import.meta.dirname, "src/preact/client.ts"),
-        "ext-client": join(import.meta.dirname, "src/ext/client.ts"),
       },
       output,
     },
@@ -104,6 +106,49 @@ await build({
   },
 });
 
+// The pages that register a site's item view or control (D124, tests/ext.spec.ts) are built apart
+// from the pages above, so that no chunk is shared between them: the size configuration measures
+// the pages that register nothing as a bundler would build them alone.
+process.env["NODE_ENV"] = "production";
+await build({
+  configFile: false,
+  logLevel: "warn",
+  plugins: [shares()],
+  build: {
+    outDir: out,
+    emptyOutDir: false,
+    target: "es2022",
+    rollupOptions: {
+      input: {
+        "ext-client": join(import.meta.dirname, "src/ext/client.ts"),
+        "react-views-client": join(import.meta.dirname, "src/react/views-client.ts"),
+        "preact-views-client": join(import.meta.dirname, "src/preact/views-client.ts"),
+      },
+      output,
+    },
+  },
+});
+process.env["NODE_ENV"] = "development";
+await build({
+  configFile: false,
+  mode: "development",
+  logLevel: "warn",
+  plugins: [vue(), svelte({ compilerOptions: { dev: true } }), shares()],
+  build: {
+    outDir: out,
+    emptyOutDir: false,
+    target: "es2022",
+    rollupOptions: {
+      input: {
+        "vue-views-client": join(import.meta.dirname, "src/vue/views-client.ts"),
+        "svelte-views-client": join(import.meta.dirname, "src/svelte/views-client.ts"),
+        "solid-views-client": join(import.meta.dirname, "src/solid/views-client.ts"),
+      },
+      output,
+    },
+  },
+});
+
 // The page's own policy, as a meta element: what a page with playgrounds needs and no more.
 const policy =
   "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'";
@@ -121,9 +166,9 @@ const page = (title: string, body: string, client: string) => `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="${client === "solid-client" ? policy.replace("script-src 'self'", `script-src 'self' 'sha256-${hydrationHash}'`) : policy}" />
+    <meta http-equiv="Content-Security-Policy" content="${client.startsWith("solid") ? policy.replace("script-src 'self'", `script-src 'self' 'sha256-${hydrationHash}'`) : policy}" />
     <title>${title}</title>
-    ${client === "solid-client" ? hydration : ""}
+    ${client.startsWith("solid") ? hydration : ""}
   </head>
   <body>
     <div id="root">${body}</div>
@@ -143,10 +188,13 @@ await build({
   plugins: [vue(), svelte()],
   build: { ssr: join(import.meta.dirname, "src/server.ts"), outDir: ssr, emptyOutDir: true },
 });
-const { renderVuePage, renderSveltePage } = (await import(join(ssr, "server.js"))) as {
-  renderVuePage: () => Promise<string>;
-  renderSveltePage: () => string;
-};
+const { renderVuePage, renderSveltePage, renderVueViewsPage, renderSvelteViewsPage } =
+  (await import(join(ssr, "server.js"))) as {
+    renderVuePage: () => Promise<string>;
+    renderSveltePage: () => string;
+    renderVueViewsPage: () => Promise<string>;
+    renderSvelteViewsPage: () => string;
+  };
 await rm(ssr, { recursive: true });
 const pages: [string, string, string][] = [
   ["react", renderToString(createElement(ReactApp)), "react-client"],
@@ -154,6 +202,13 @@ const pages: [string, string, string][] = [
   ["vue", await renderVuePage(), "vue-client"],
   ["svelte", renderSveltePage(), "svelte-client"],
   ["solid", renderSolid(() => SolidApp()), "solid-client"],
+  // The same pages with a site's item view, written in the framework (D124): pages of their own,
+  // so that the size configuration measures the pages that register nothing.
+  ["react-views", renderToString(createElement(ReactViewsApp)), "react-views-client"],
+  ["preact-views", render(h(PreactViewsApp, null)), "preact-views-client"],
+  ["vue-views", await renderVueViewsPage(), "vue-views-client"],
+  ["svelte-views", renderSvelteViewsPage(), "svelte-views-client"],
+  ["solid-views", renderSolid(() => SolidViewsApp()), "solid-views-client"],
 ];
 for (const [name, body, client] of pages) {
   await mkdir(join(out, name), { recursive: true });
