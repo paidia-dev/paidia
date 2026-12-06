@@ -190,6 +190,24 @@ for (const language of languages) {
       ],
     ),
   );
+  // The `plain` rung (D120): the browser's own field, the code coloured by the build, no highlighter.
+  await writeFile(
+    join(site, `plain-${language}.html`),
+    page(
+      `plain ${language}`,
+      [define],
+      [
+        renderStatic(
+          { language, code: CODE[language]?.code ?? "" },
+          {
+            base: "/",
+            highlight: (_, code) => tokens(code),
+            attributes: { id: "p", editor: "plain" },
+          },
+        ),
+      ],
+    ),
+  );
   await writeFile(
     join(site, `basic-${language}.html`),
     page(`basic ${language}`, [define], [playground(language, ' editor="basic"')]),

@@ -24,6 +24,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `items` | `<paidia-items>`'s view | `<paidia-items>` | near | `define` | 76.5 kB | page |
 | `highlighter` | the highlighter (D112): Shiki's tokenizer primitives and JavaScript regex scanner, over a package's grammar, with its compiled patterns when it has them (D121) | the editor, uncoloured static code in a mounted view (`tokens()`), a code item, `paidia/highlight` | mount | `playground` | 17.6 kB | page |
 | `highlight-translate` | the translator (D121): Oniguruma patterns to JavaScript expressions, `oniguruma-to-es` | a package whose manifest lists no usable compiled grammar, `new Highlighter(grammars)` from `paidia/highlight`, given no `compiled` or `translate` | mount | `highlighter` | 18.3 kB | page |
+| `editor-plain` | the browser's own text field as the editor (D120): the run key, Tab, read-only in place, the size of the static code | `editor="plain"` on `<paidia-playground>` | edit | `playground` | 2.2 kB | page |
 | `editor-basic` | CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours; read-only in place | `editor="basic"` or `"full"` (the default) on `<paidia-playground>` | edit | `playground`, `highlighter` | 104.3 kB | page |
 | `editor-lsp` | the editor as a client of the session: diagnostics, completion, hover, signature help, inlay hints, semantic tokens, keys for format and definition | `editor="full"` and a worker serving `lsp`, minus what `disable` names | active | `editor-basic`, `lsp` | 7.5 kB | page |
 | `lsp` | the `lsp` feature (D117): the model's language-server session and its queries (D85) | `editor="full"` and a worker serving `lsp`, a query method (`hover`, `inlayHints`) | active | `playground` | 7.0 kB | page |
@@ -71,6 +72,7 @@ script is within the ceiling below (brotli, every phase).
 | `run` | `editor="none"`, code coloured by the build | 67.8 kB | no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no Solid or rich-pane chunk (D118); a package with a worker per role fetches only the `outputs` worker's files (D113) |
 | `parts` | `run` and a `<paidia-control name="run">` beside the playground | 69.5 kB | the control's chunk is the one file more than `run` fetches (D118) |
 | `readonly-none` | `editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung | 236.4 kB | no editor chunk before Edit; Edit loads it once; the code's box does not move (D106) |
+| `plain` | `editor="plain"`, code coloured by the build | 70.0 kB | the field's chunk, no CodeMirror chunk and no highlighter chunk; the code's box does not move (D120) |
 | `basic` | `editor="basic"`, a language with a server | 220.3 kB | no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114) |
 | `full` | the default, a language with a server | 234.7 kB | – |
 | `headless` | `createModel` and one run, bundled by Vite, in a page | 39.2 kB | – |
