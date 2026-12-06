@@ -104,7 +104,7 @@ addEventListener("message", function (event) {
           status: "ok",
           items: [
             { kind: "text/html", data: "<p><b>bold</b> echo</p><script>window.ran = true</script>" },
-            { kind: "application/vnd.echo.shout+json", data: { text: text.split("\n")[0] }, id: "shout", actions: [] },
+            { kind: "application/vnd.echo.shout+json", data: { text: text.split("\n")[0] }, id: "shout", actions: [{ id: "apply", title: "First", args: 1 }, { id: "apply", title: "Second", args: 2 }] },
           ],
         },
       });

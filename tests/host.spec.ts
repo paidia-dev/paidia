@@ -233,6 +233,39 @@ test("run() and change-triggered outputs report items; remote changes trigger no
   expect(await events(page, "b", "playground-items")).toEqual([]);
 });
 
+test("a button sends its own action's args, though actions share an id", async ({ page }) => {
+  await page.goto(`${FULL}/host.html`);
+  await make(page, [{ id: "a", code: 'echo "act"' }]);
+  await page.evaluate(() => {
+    const out = document.createElement("paidia-output");
+    out.id = "o";
+    out.setAttribute("for", "a");
+    out.setAttribute("output", "rich");
+    document.querySelector("main")?.append(out);
+  });
+  type El = HTMLElement & { run(o: string): Promise<unknown> };
+  await page.evaluate(() => (document.getElementById("a") as El).run("rich"));
+  const buttons = page.locator("#o .pg-action");
+  await expect(buttons).toHaveCount(2);
+  await expect(buttons.first()).toBeEnabled();
+  await page.evaluate(() => {
+    const w = window as unknown as { acted: unknown[] };
+    w.acted = [];
+    const model = (document.getElementById("a") as HTMLElement & { playground: { act: unknown } })
+      .playground;
+    model.act = (...args: unknown[]) => {
+      w.acted.push(args.slice(2, 4));
+      return Promise.resolve();
+    };
+  });
+  await buttons.nth(1).click();
+  await buttons.first().click();
+  expect(await page.evaluate(() => (window as unknown as { acted: unknown[] }).acted)).toEqual([
+    ["apply", 2],
+    ["apply", 1],
+  ]);
+});
+
 test("seeded outputs show before and after loading, inert, with no event", async ({ page }) => {
   await page.goto(`${FULL}/host.html`);
   const stored = [

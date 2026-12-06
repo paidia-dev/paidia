@@ -174,7 +174,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
         if (signature !== offered) {
           offered = signature;
           actions.replaceChildren(
-            ...list.map((a) =>
+            ...list.map((a, index) =>
               h(
                 "button",
                 {
@@ -184,12 +184,8 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
                   "data-pg-act": "run",
                   disabled: !live,
                   onclick: (event: Event) =>
-                    env.act(
-                      current,
-                      a.id,
-                      current.actions?.find((x) => x.id === a.id)?.args,
-                      event,
-                    ),
+                    // Ids need not be unique (docs/protocol.md): the button's own action, by place.
+                    env.act(current, a.id, current.actions?.[index]?.args, event),
                 },
                 a.title,
               ),
