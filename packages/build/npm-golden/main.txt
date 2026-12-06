@@ -57,6 +57,7 @@ cdn/element/controls-HASH.js
 cdn/element/controls.js
 cdn/element/dagre.esm-HASH.js
 cdn/element/define.js
+cdn/element/degradations-HASH.js
 cdn/element/diagnose-HASH.js
 cdn/element/dist-HASH.js
 cdn/element/editor-HASH.js
@@ -87,6 +88,7 @@ cdn/element/pane-toolbar-HASH.js
 cdn/element/plain-HASH.js
 cdn/element/playground-HASH.js
 cdn/element/playground.css
+cdn/element/refactor-HASH.js
 cdn/element/remote-HASH.js
 cdn/element/remote-notice-HASH.js
 cdn/element/sandbox-autorun-HASH.js
@@ -136,11 +138,15 @@ core/editor-lsp.js
 core/editor.js
 core/editor/actions.js
 core/editor/completion.js
+core/editor/folding.js
+core/editor/highlights.js
 core/editor/hover.js
 core/editor/index.js
 core/editor/link.js
+core/editor/panel.js
 core/editor/phrases.js
 core/editor/plain.js
+core/editor/refactor.js
 core/editor/signature.js
 core/editor/tokens.js
 core/encoding.js
@@ -148,6 +154,7 @@ core/escape.js
 core/facade.js
 core/features/autorun.js
 core/features/cells.js
+core/features/degradations.js
 core/features/examples.js
 core/features/lsp.js
 core/features/marks.js
