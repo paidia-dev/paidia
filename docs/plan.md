@@ -6350,6 +6350,11 @@ manifest (`1`) and the default sandbox are unchanged.
   ceiling for the script before any block is near (`parse`): 16.9 kB, 17.3 kB with the 2 %.
   `headless` fetches no highlighter. Not yet below the later targets: the editor and Solid
   still load for `editor="none"` (D114, D118).
+- **Tiny chunks** (2026-12-06). The bundler split two helpers, `escapeHtml` and `applyChanges`
+  (108 and 362 bytes), into chunks of their own. `inlineTinyChunks` (`packages/element/chunks.ts`)
+  merges a split under 1 kB that imports nothing into each importer as an immediate function
+  (no name can meet the importer's), before the guard and the table; the chunk and its table
+  entry are gone from the lists. A chunk imported lazily or in a form it does not read stays.
 - **Rejected.** Precompiled grammars (D121). Making the model's `tokens()` asynchronous: it
   stays synchronous and honest about what it has.
 
@@ -6550,10 +6555,13 @@ to 83 kB; new files `kernel/reader.js` and `renderers.js`. `renderersKey` is in
 `renderers: "package"` (the one built for a network list; `element.spec.ts` and
 `hostile-index.spec.ts` hold the built-in default); `editor.spec.ts` holds the link rule.
 
-**Departures and open points.** The model's `load` is `Playground.loadText` (the name `load`
-belongs to the view's loader). `consent: "notice"` (the default's non-blocking notice) is left to
-W9; until then the question is blocking. A foreign document runs on Mod+Enter in the editor: the
-chord names the run itself, as a press of Run does.
+**Departures and decisions.** The model's text load stays `loadText(text, { provenance })`:
+`load` names the view's loader, and the facade (D117's work) may rename it. `consent: "notice"`
+(the default's non-blocking notice) is left to W9; until then the question is blocking. Mod+Enter
+in the editor is the keyboard form of Run and admits a foreign document like a press on Run (the
+chord names the run itself); decided 2026-12-06. Where D116's controls meet this: a control's
+state names its act (`run` or `activate`), the Solid control draws it as `data-pg-act`, and every
+built-in press passes the reader's event (none: the site's own call, `"host"`).
 
 ### D116. Headless controls (2026-12-05)
 
