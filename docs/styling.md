@@ -252,6 +252,7 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | `editor` | the box that holds the editor |
 | `editor-view`, `editor-scroller`, `editor-content`, `editor-gutters`, `editor-line-numbers`, `editor-tooltip`, `prelude-toggle` | CodeMirror's insides, exported from the editor's own shadow root (`exportparts`) |
 | `tabs`, `tab`, `output`, `placeholder` | the outputs |
+| `remote`, `remote-text`, `remote-send`, `remote-cancel` | the question whether the code may go to the site's remote, and its words and two buttons (D93) |
 | `item`, `item-text`, `item-ansi`, `item-code`, `item-tree`, `item-table`, `item-diagnostics`, `item-verdicts`, `item-graph`, `item-svg`, `item-custom`, `actions`, `action`, `graph-save` | items |
 
 A part can be styled from a state: `paidia-playground:state(running)::part(run) { … }`. A

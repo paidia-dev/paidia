@@ -7613,3 +7613,46 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   reader's registry of presses, so no test can reach them alone. One (`upgrade()`'s early skip of
   code inside an element) is repeated by the check below it. The second layers stay, as defence
   in depth.
+
+### D126. The rich views in plain DOM (W9b, 2026-12-06)
+
+Every view the framework draws is plain DOM (D108's amendment); the last Solid in the elements is
+gone. `rich-pane`, the bridge D118 left, is removed: the output and items panes, the consent
+question and each kind of item are views of `packages/view`.
+
+- **One pane, no hand-over.** `createPane` draws every kind of item; text and ANSI are the base's
+  (`item.ts`), any other kind is a view in a chunk of its own, loaded with the first item of
+  its kind. The pane never swaps itself for another, so a renderer frame is never moved by
+  `insertBefore()` (a move would reload it); `keyedList()` uses `moveBefore()` where the
+  browser has it and moves only nodes out of order.
+- **The item view contract** (internal until D124): `view(host, item, ctx) -> { update(item),
+  destroy() }`. `host` is an element whose inside the view owns (`div.pg-item-body`,
+  `display: contents`, inside the frame `div.pg-item-frame`). `ctx` has the catalogue, the
+  package's id, the translator, a linker and `act`, read at each `update`, never kept. The frame
+  keeps what every kind shares: hover and focus mark the item's `source`, `pg-linked` and
+  `pg-marked`, the buttons (kept, with their focus, while what they offer stays). A part that
+  links (a tree node, a diagnostic, a graph node, a mapped piece of code) speaks to the item's
+  linker, which tells the editor the part's ranges, else the source (`item.ts`).
+- **Chunks:** `item-host` (the context and the loader), `view-code` (spans from the highlighter's
+  tokens, never markup; its mappings wrapped, `highlighter` loads with it), `view-table`,
+  `view-tree`, `view-diagnostics`, `view-verdicts`, `view-graph` (the layout of `core/graph.ts`,
+  which loads `dagre` on the first graph; the protocol has no positions), `view-svg`,
+  `view-frame` (the renderer's host; `text/html` built in; a kind with no renderer says so; the
+  renderer comes from the catalogue, which hands one out only through the registry's gate,
+  D115), `remote-notice` (loaded when a held-back press asks), `pane-toolbar` (the title,
+  indicator, Run, Refresh and Stop of `<paidia-output controls>`). Rows and budgets in `modules.ts`.
+- **`<paidia-output>` and `<paidia-items>`** are plain classes on `createPane` and `mountItems`
+  (`items-view.ts`: the snapshot or items checked, the followed output compared by value,
+  `readonly`, liveness). Parts, slots, tokens, `lang` and `dir`, `playground-render` and the
+  states are as before; the consent question's four parts are documented.
+- **Solid:** removed are `PlaygroundOutput`, `PlaygroundItems`, the item components, `linkerFor`,
+  `RemoteNotice` and `rich-pane`; the elements' build has no Solid plugin. Still there until
+  the Solid wrapper (D127): `<Playground>`, which draws its pane through `createPane`, and its
+  toolbar, `Uses` and `createPlayground`.
+- **Measured** (brotli kB; main `7fff5bdf` in brackets): `playground` 53.5 (52.5), `output`
+  11.7 (73.3), `items` 24.1 (75.0), the views 0.2 to 2.8 each, `item-host` 0.5, `remote-notice`
+  0.4, `pane-toolbar` 0.5. Configurations: `basic` 188.6 (215.9), `full` 202.7 (230.1),
+  `readonly-none` 204.4 (231.7), `wrappers` 285.9 (315.1), `headless` 38.35 (38.35); `run`
+  86.4 and `parts` 88.1 now count all four languages (the carve-out is gone; with text only,
+  72.3). The frame protocol's validators moved to a chunk shared by the pane and `view-frame`,
+  so `upgrade` (module) is 11.1 against 10.8: its budget is 11.4.
