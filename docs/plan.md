@@ -1406,10 +1406,10 @@ browsers (`tests/narrow.spec.ts`, on a page with a viewport meta).
 
 ### D35. The npm package, for a site's own build (2026-12-01)
 Answers O6. `packages.npm` is the npm package `paidia`, for sites that build with npm
-(Solid, Astro) rather than load the element.
+(the wrappers, Astro) rather than load the element.
 
-- **One package, subpath exports:** `paidia/solid`, `paidia/solid/playground.css`,
-  `paidia/astro`, `paidia/headers`, `paidia/protocol`,
+- **One package, subpath exports:** `paidia/solid` (the wrapper; first `paidia/solid/playground.css`,
+  gone with D127), `paidia/astro`, `paidia/headers`, `paidia/protocol`,
   `paidia/core`, and (added later) `/element`, `/element/define`, `/highlight`,
   `/items`, `/serve`, `/build`, `/precompute`, `/exercises`, `/worker` and `/testing`; the
   list is in `packages/build/npm.ts`; D82 adds `.`, `/custom-elements.json` and the scoped
@@ -3580,8 +3580,7 @@ languages `paidia-dev/languages`, both in the organisation `paidia-dev`. The pro
 the organisation's and which names follow them are D104's (2026-12-05).
 
 **The npm package** is unscoped (`paidia`, not a scope), with every entry under it
-(`paidia/core`, `/element`, `/element/define`, `/highlight`, `/items`, `/solid`,
-`/solid/playground.css`, `/headers`, `/serve`, `/build`, `/astro`, `/precompute`, `/exercises`,
+(`paidia/core`, `/element`, `/element/define`, `/highlight`, `/items`, `/solid`, `/headers`, `/serve`, `/build`, `/astro`, `/precompute`, `/exercises`,
 `/worker`, `/testing`, `/protocol`; the list is in `packages/build/npm.ts`). There is no shim
 for a former name; `docs/migrating.md` has the rows.
 
@@ -3660,6 +3659,13 @@ repository's `packages.npm` (and `packages.npm-workers`, D77); `packages.test-ha
 `checkLanguage`, `checkLanguageInputs`, `mkEngine`, `mkPlaygrounds`, `checkSite`, `npmOverrides`,
 `npmWorkersOverrides`, `mkNodeModules`, `renamePackage`, `rustRemapFlags`); and `paidia/conformance`, `/testing`, `/worker`, `/protocol`,
 `/core`. A change to any of them in this repository needs the lock there moved.
+
+**What that repository must change at its next lock move** (2026-12-06; the rows are in
+`docs/migrating.md`): its site no longer imports `paidia/solid/playground.css` (there is no
+such export: the element adopts its sheet, and a theme preset is `paidia/themes/<name>.css`);
+its two grammar tests import `Highlighter` from `paidia/highlight`, not `paidia/core` (D121);
+and `mkLanguage` takes `nodeModules = inputs.paidia.packages.${system}.node-modules` to write
+the compiled grammars (D121).
 
 ### D73. Licences by part (2026-12-04)
 
@@ -7117,13 +7123,12 @@ packages/
                           engines (an engines directory), and cli (the `paidia` command)
   headers/                headers as data, rendered for _headers, nginx and Caddy (none: D75)
   serve/                  serveDirectory: a built directory served with its headers (D68)
-  solid/                  createPlayground, <Playground>, item components, playground.css
   element/                <paidia-playground>, <paidia-output> and <paidia-items>: shells that
                           load their code near the viewport (D110); the API as data (D69); every
                           module a page can download, as data (modules.ts, D108); the loader and
                           the embed (D88; the loader MIT OR Apache-2.0)
   adapters/               the generators printed from the API, and the React, Preact, Vue,
-                          Svelte and Angular wrappers (D87, D89; the wrappers MIT OR Apache-2.0)
+                          Svelte, Solid and Angular wrappers (D87, D89, D127; the wrappers MIT OR Apache-2.0)
   markdown/               the remark, rehype, markdown-it and Vite plugins over one fence
                           transform (D86)
   static/                 renderStatic: a playground as HTML, no DOM (D86)
@@ -7853,6 +7858,19 @@ carried peers of an older package), so a changed peer list needs the entry re-re
   another shape is refused with one note and the grammar is translated; the kit's test holds that
   a stale form fails; the configurations' goldens hold that the translator and the grammar file
   are not fetched.
+
+**Solid leaves the framework** (integration, 2026-12-06). With the rich views plain DOM (D126)
+nothing in the elements uses Solid, so `packages/solid` (`<Playground>`, its toolbar,
+`createPlayground`, the translator context) is deleted; its users are the elements or the Solid
+wrapper. `@solidjs/vite-plugin` and Biome's exemption for `Playground.tsx` go with it.
+`solid-js` and `@solidjs/web` are dev dependencies (the wrapper's tests and consumer page) and
+the npm package's optional peers (`>=2`, for `paidia/solid` only), no longer required ones; the
+Astro integration keeps `solidHydrationHash`. Two checks keep it so: the element and embed
+builds fail a chunk that holds Solid or `axe-core` (`packages/element/no-framework.ts`, tested
+with a planted module), and `npm-check.ts` fails an import of either in a compiled file of the
+package, except Solid under `adapters/solid/`. The default sheet stays `packages/view/
+playground.css`; the former export `paidia/solid/playground.css` is gone, because the element
+adopts its sheet and a site that wants a look takes a preset.
 
 ### D129. The fewest tests that prove every feature (2026-12-06)
 

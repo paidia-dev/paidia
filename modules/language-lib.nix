@@ -43,7 +43,7 @@
 #       A derivation that fails if one of the packages (or anything they are
 #       built from) depends on a file of this framework outside the protocol
 #       layer, the worker library and the builder (D77): a change to the core's
-#       UI, the element, Solid or the stylesheet must leave a language
+#       UI, the element, a wrapper or the stylesheet must leave a language
 #       package's derivation, and so its binary-cache entry, as it was.
 #       Evaluation and a read of derivation files; nothing is built.
 #

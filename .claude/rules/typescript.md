@@ -16,16 +16,16 @@ paths:
   SPDX header of an MIT OR Apache-2.0 file (copy one) and imports nothing from another package
   of the repository (`worker` may import `protocol`): Biome's `noRestrictedImports` fails on
   it (`docs/plan.md` D77).
-- **No framework in `packages/protocol`, `kernel`, `core`, `frame`, `worker`, `conformance`,
-  `build`, `view`.** Solid inside the framework lives only in `packages/solid` and
-  `packages/element` (the rich panes and `<paidia-output>`, `<paidia-items>`, until their views are
-  plain DOM too). A site's framework (React, Preact, Vue, Svelte, Solid, Angular) lives only in
-  `packages/adapters/<name>` (the Solid wrapper is `packages/adapters/solid`, `paidia/solid`), and
-  each adapter has a Biome `noRestrictedImports` rule: it may import its framework, `paidia/loader`
-  and the generated types, nothing else (`docs/plan.md` D78, D127). **No HTML sink in a wrapper:**
-  no `dangerouslySetInnerHTML`, `{@html}`, `innerHTML`, `v-html` or `createStaticVNode`; it builds
-  nodes, and `StaticCode` takes tokens.
-- **Solid 2, not 1** (`docs/plan.md` D55). Check an API against
+- **No framework in the framework** (`packages/protocol`, `kernel`, `core`, `frame`, `worker`,
+  `conformance`, `build`, `view`, `element`: all plain DOM and plain TypeScript). A site's framework
+  (React, Preact, Vue, Svelte, Solid, Angular) lives only in `packages/adapters/<name>` (the Solid
+  wrapper is `packages/adapters/solid`, `paidia/solid`), and each adapter has a Biome
+  `noRestrictedImports` rule: it may import its framework, `paidia/loader` and the generated
+  types, nothing else (`docs/plan.md` D78, D127). A build fails a chunk that holds Solid or
+  `axe-core` (`packages/element/no-framework.ts`; `npm-check.ts` for the npm package).
+  **No HTML sink in a wrapper:** no `dangerouslySetInnerHTML`, `{@html}`, `innerHTML`, `v-html`
+  or `createStaticVNode`; it builds nodes, and `StaticCode` takes tokens.
+- **Solid 2, not 1** (`docs/plan.md` D55), in the Solid wrapper only. Check an API against
   `node_modules/solid-js/CHEATSHEET.md` before using it: effects take a compute and an apply
   function, writes never happen in a component body or a compute, async is a memo under
   `<Loading>`, and `solid-js/web` is `@solidjs/web`.
@@ -35,11 +35,11 @@ paths:
   streamed text with `outputSink()`; subscribe to the model's `select()` slices. A view that a
   site may replace takes the host-mount shape `view(host, x, ctx) -> { update, destroy }`. No
   `style` attribute (the CSP) and no framework import (Biome fails it).
-- **No literal text in the view** (`packages/solid`, `packages/element`, `packages/view`): every word a reader or
+- **No literal text in the view** (`packages/element`, `packages/view`): every word a reader or
   a screen reader meets is a key of `Messages` (`packages/protocol/messages.ts`, with a note for
-  translators) said through `useMessages()`: `{t("run")}`, `aria-label={t("examples")}`. A
-  Biome plugin (`biome-plugins/`) fails literal JSX text and literal `aria-label`, `title`,
-  `placeholder` and `alt`. A new key goes in `Messages` and `english`; `strings-gen.ts --write`
+  translators) said through the translator: `t("run")`. A Biome plugin
+  (`biome-plugins/`) fails literal JSX text and literal `aria-label`, `title`, `placeholder` and
+  `alt` (in a wrapper's JSX). A new key goes in `Messages` and `english`; `strings-gen.ts --write`
   updates the table in `docs/styling.md` (`docs/plan.md` D81).
 - **The kernel's wall** (`docs/plan.md` D111). Outside `packages/kernel`, import only
   `kernel/index.ts`; `packages/conformance` and `packages/testing` may also import

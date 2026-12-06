@@ -20,7 +20,7 @@
 #       The scoped packages alone (D82): `@paidia/protocol' and
 #       `/worker' from `packages.npm-protocol' and `npm-worker', the node_modules
 #       a language's workers are built with, so that a change to the element,
-#       the Solid components or the stylesheet leaves the language package as it
+#       a wrapper or the stylesheet leaves the language package as it
 #       was (and its place in a binary cache). Anything else that imports the
 #       framework (the conformance kit, a site) uses `npmOverrides', which
 #       installs them too, for the full package's own imports.

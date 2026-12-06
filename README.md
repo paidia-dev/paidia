@@ -32,7 +32,7 @@ framework, with the flake module that puts them on a site (`docs/plan.md` D72,
 - **Nothing large loads early.** Highlighting works at once. The engine downloads when the
   reader activates a playground, on a button that says how much.
 - **One engine per language per page,** shared by every playground on it.
-- **Any site.** A `<paidia-playground>` element for any page; Solid components for Solid sites;
+- **Any site.** A `<paidia-playground>` element for any page; wrappers for React, Preact, Vue, Svelte, Solid and Angular sites;
   an Astro integration; response headers for Cloudflare, Netlify, nginx and Caddy, and a
   mode for hosts that send none, such as GitHub Pages (docs/hosts.md).
 
@@ -393,7 +393,7 @@ without running anything (`activate()`, D54), pass a run its own parameters
 (`run(output, { args })`), keep ranges marked in the editor and every output (`mark(ranges)`), and
 follow what is linked through `playground-link` (D52).
 
-### In an npm build (Solid, Astro)
+### In an npm build (the wrappers, Astro)
 
 `packages.npm` is the npm package `paidia`; `packages.npm-tarballs` holds it and its
 three companions as `npm pack` tarballs (D82): `@paidia/protocol` (the package
@@ -556,8 +556,8 @@ second; `up` updates both and commits them. `checks.partition-pins` fails when t
 nixpkgs or flake-parts is not the root's revision.
 
 A language package depends on this repository's protocol layer (`packages/protocol`,
-`packages/worker`) and the builder, and on nothing else: a change to the element, the Solid
-components or the stylesheet leaves its derivation, and its entry in a binary cache, as it was.
+`packages/worker`) and the builder, and on nothing else: a change to the element, the wrappers
+or the stylesheet leaves its derivation, and its entry in a binary cache, as it was.
 A language's workers are built in a `node_modules` that holds only `@paidia/protocol`
 and `@paidia/worker` (`lib.npmWorkerOverrides`); `lib.checkLanguageInputs`
 fails a build that reaches further, and `checks.language-inputs` runs it on the templates

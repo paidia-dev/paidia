@@ -295,8 +295,7 @@ them.
 MB)". Fill a slot from the element's light DOM to add content: `run-icon`, `stop-icon`,
 `reset-icon` come before the label; `run-label`, `stop-label`, `reset-label` replace it. `toolbar`
 adds your own controls at the end. A button's accessible name and tooltip stay its words
-(with the language and the size), so an icon-only button is still named. Slots work in the elements; the Solid
-components render in your page and are styled by their `pg-*` classes.
+(with the language and the size), so an icon-only button is still named. Slots work in the elements, and a wrapper passes them on (a prop, a snippet or a named slot).
 
 ### Fit the toolbar to a site
 
@@ -383,8 +382,8 @@ exports `addStyleSheet()`, `setDefaultStyles()` and `configure()`:
 ```
 
 A module is chosen over a static method on the element class: the functions are not about one
-element, they reach every playground, the editor's roots included, and the same names work for
-Solid. The registry is global (`Symbol.for("paidia.styles")`), so a bundle of the npm
+element, they reach every playground, the editor's roots included, and the same names work in
+every wrapper. The registry is global (`Symbol.for("paidia.styles")`), so a bundle of the npm
 package and the built `define.js` on one page share it, whichever copy's `addStyleSheet()` is
 called (`tests/styles.spec.ts`).
 
@@ -443,15 +442,16 @@ addStyleSheet(`
 `);
 ```
 
-### With Solid
+### With a framework wrapper
 
-The Solid front end draws in the page, not in a shadow root, so link or import
-`playground.css` as before (it is the same layered sheet) and style the classes as in any page:
-rules outside a layer beat it. The editor alone keeps a shadow root. `addStyleSheet()` and
-`setDefaultStyles()` are exported from `paidia/core` and
-reach that root. The editor's host element carries `part="editor"` and exports the editor's
-parts, so `.pg-editor::part(editor-content) { … }` works in the page. For `unstyled`, leave out
-`playground.css` and call `setDefaultStyles(false)`.
+The wrappers (`paidia/react`, `/preact`, `/vue`, `/svelte`, `/solid`, `/angular`) render the
+elements, so everything above applies as it is: set the tokens on the element or an ancestor,
+reach a part with `::part()` (from the page's own sheet, or a framework's scoped style through
+`::part`, which scoping leaves alone), and add sheets with `addStyleSheet()` and
+`setDefaultStyles()` from `paidia/element/define`. The Solid wrapper draws nothing of its own:
+`<Playground>` is `<paidia-playground>`, `<PlaygroundOutput>` and `<PlaygroundItems>` are
+`<paidia-output>` and `<paidia-items>`. For `unstyled`, set the attribute (a prop of the
+wrapper) and call `setDefaultStyles(false)`.
 
 ## Responsive
 
@@ -491,8 +491,7 @@ in. What a program or a compiler prints is not translated; a package's own title
 **Which language.** The element's own `lang`, else the nearest ancestor's (across shadow
 roots), else `<html lang>` (watched: a page that switches language re-renders its playgrounds,
 the editor's phrases included), else English. `navigator.language` is never read: the page
-decides its language, so a server and a browser show the same words. In Solid, `lang` is a prop
-of the components.
+decides its language, so a server and a browser show the same words. In a wrapper, `lang` is a prop.
 
 **Which catalogue.** CLDR's rules, not truncation: `Intl.Locale(tag).maximize()` finds the
 script, then the tags are tried in this order: language-script-region, language-script,

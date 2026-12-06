@@ -1,6 +1,6 @@
 # Paidia: in-browser code playgrounds as a framework (language
-# packages, a sandboxed engine frame, a framework-free core, a Solid UI and a
-# <paidia-playground> element). The ready-made languages are the repository
+# packages, a sandboxed engine frame, a framework-free core, a
+# <paidia-playground> element and wrappers for the frameworks). The ready-made languages are the repository
 # paidia-dev/languages (docs/plan.md D72). docs/plan.md has the
 # architecture and its decisions.
 #
@@ -18,7 +18,7 @@
 # directory's own lock. `packages', `checks', `devShells', `apps' and
 # `formatter' come from it.
 {
-  description = "In-browser code playgrounds: a framework for language packages (a sandboxed frame, a core, a Solid UI and a custom element)";
+  description = "In-browser code playgrounds: a framework for language packages (a sandboxed frame, a core, a custom element and wrappers for the frameworks)";
 
   inputs = {
     # The project-hosted channel tarball, not `github:nixos/nixpkgs/...': the
