@@ -102,13 +102,12 @@ export interface EventProp {
   description: string;
 }
 
-/** A child `<template>` that carries a property's text. */
-export interface TemplateProp {
+/** A named slot of the element, as a prop, a snippet or a content slot (D127). */
+export interface SlotProp {
+  /** The slot's name: `run-icon`. */
+  name: string;
+  /** The prop or snippet: `runIcon`; `toolbarSlot` where the name is an attribute's too. */
   prop: string;
-  /** `text`: a string; `examples`: a list of `{ id, label, code }`. */
-  kind: "text" | "examples";
-  /** The `data-` attribute of the template. */
-  role: string;
   description: string;
 }
 
@@ -122,7 +121,7 @@ export interface ElementModel {
   summary: string;
   attributes: AttributeProp[];
   properties: PropertyProp[];
-  templates: TemplateProp[];
+  slots: SlotProp[];
   events: EventProp[];
   /** Every member of the element's interface, as TypeScript. */
   members: {
@@ -151,14 +150,6 @@ const COMPONENT: Record<string, string> = {
   "paidia-control": "PlaygroundControl",
 };
 
-/** Properties that are text a `<template>` child holds, and `examples`. */
-const TEMPLATES: Record<string, { kind: "text" | "examples"; role: string }> = {
-  setup: { kind: "text", role: "setup" },
-  prelude: { kind: "text", role: "prelude" },
-  tests: { kind: "text", role: "tests" },
-  examples: { kind: "examples", role: "example" },
-};
-
 /** `detail` of each event, over the model's `PlaygroundEventMap` (the element's change carries `value`, D118). */
 const DETAIL: Record<string, string> = {
   "playground-change": '{ changes: TextChange[]; value: string; by: "reader" | "host" }',
@@ -170,8 +161,8 @@ const DETAIL: Record<string, string> = {
   "playground-render": "{ width: number; height: number }",
 };
 
-/** An event whose prop is not `on` plus its name: `onChange` is the input event's. */
-const HANDLER: Record<string, string> = { "playground-change": "onCodeChange" };
+/** An event whose prop is not `on` plus its name: the change of the code is `onChange(value, detail)`. */
+const HANDLER: Record<string, string> = { "playground-change": "onChange" };
 
 const attributeProp = (name: string): string =>
   name === "readonly" ? "readOnly" : name === "for" ? "htmlFor" : camel(name);
@@ -189,15 +180,9 @@ function build(api: ElementApi): ElementModel {
     }));
   const attributeNames = new Set(attributes.map((a) => a.prop));
   const writable = new Set(spec.writable);
-  const templates: TemplateProp[] = [];
   const properties: PropertyProp[] = [];
   for (const p of api.properties) {
     if (!writable.has(p.name) || attributeNames.has(p.name)) continue;
-    const template = TEMPLATES[p.name];
-    if (template) {
-      templates.push({ prop: p.name, ...template, description: p.description });
-      continue;
-    }
     if (p.name === "value") continue;
     properties.push({ prop: p.name, type: tsType(p.type, imports), description: p.description });
   }
@@ -236,7 +221,12 @@ function build(api: ElementApi): ElementModel {
     summary: api.summary,
     attributes,
     properties,
-    templates,
+    slots: api.slots.map((s) => ({
+      name: s.name,
+      // A slot named like an attribute (`toolbar`) would be one prop for two things.
+      prop: attributeNames.has(camel(s.name)) ? `${camel(s.name)}Slot` : camel(s.name),
+      description: s.description,
+    })),
     events,
     members: unique,
     parts: api.parts,

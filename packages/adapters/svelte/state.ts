@@ -1,19 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * Svelte's views of the model of a playground (docs/plan.md D89). The model's
- * snapshot is an external store: `playgroundState` reads it where Svelte
- * tracks the read (`createSubscriber`), `playgroundStore` is a `Readable` for
- * the `$store` syntax. Plain TypeScript: no rune, so `tsc` compiles it.
+ * Svelte's views of the model of a playground (docs/plan.md D89, D127). The model's
+ * snapshot is an external store: `playgroundState` reads a slice of it where Svelte
+ * tracks the read (`createSubscriber`, Svelte 5.7). Plain TypeScript: no rune, so `tsc`
+ * compiles it.
  */
 import { createSubscriber } from "svelte/reactivity";
-import type { Readable } from "svelte/store";
 import type {
   PaidiaPlaygroundElement,
   PlaygroundModel,
   PlaygroundSnapshot,
 } from "../../element/generated/elements.ts";
 
-const modelSubscribers = new WeakMap<object, () => void>();
 const elementSubscribers = new WeakMap<object, () => void>();
 
 /** One subscription per object, shared by every read of it. */
@@ -31,31 +29,48 @@ function subscriberOf(
 }
 
 /**
- * The model's snapshot where an effect or a template reads it: a read of
- * `state.phase` or `state.code` makes that effect run again when the snapshot
- * changes. `playground` is a getter (it may read `$state`, which is tracked);
- * while it gives no model, every field is `undefined`.
+ * The model's snapshot, or the part `pick` returns, where an effect or a template reads
+ * `current`: it makes that effect run again when the part changes (the model's `select()`
+ * slice, kept identical while it does not), and only then. `playground` is a getter (it may read
+ * `$state`, which is tracked); while it gives no model, `current` is `undefined`.
  *
- *   const pg = playgroundState(() => lesson?.element?.playground);
- *   {#if pg.state?.engine === "ready"}…{/if}
+ *   const phase = playgroundState(() => lesson?.element?.playground, (s) => s.phase);
+ *   {#if phase.current === "ready"}…{/if}
  */
-export function playgroundState(
+export function playgroundState(playground: () => PlaygroundModel | null | undefined): {
+  readonly current: PlaygroundSnapshot | undefined;
+};
+export function playgroundState<T>(
   playground: () => PlaygroundModel | null | undefined,
-): Readonly<Partial<PlaygroundSnapshot>> {
-  return new Proxy({} as Partial<PlaygroundSnapshot>, {
-    get(_target, key) {
+  pick: (snapshot: PlaygroundSnapshot) => T,
+): { readonly current: T | undefined };
+export function playgroundState<T>(
+  playground: () => PlaygroundModel | null | undefined,
+  pick?: (snapshot: PlaygroundSnapshot) => T,
+): { readonly current: T | PlaygroundSnapshot | undefined } {
+  let last:
+    | {
+        model: PlaygroundModel;
+        get: () => T | PlaygroundSnapshot;
+        subscribe: () => void;
+      }
+    | undefined;
+  return {
+    get current() {
       const model = playground();
-      if (!model || typeof key !== "string") return undefined;
-      subscriberOf(modelSubscribers, model, (update) => model.subscribe(update))();
-      return (model.getSnapshot() as unknown as Record<string, unknown>)[key];
+      if (!model) return undefined;
+      if (last?.model !== model) {
+        const selection = model.select((s) => (pick ? pick(s) : s));
+        last = {
+          model,
+          get: selection.get,
+          subscribe: createSubscriber((update) => selection.subscribe(update)),
+        };
+      }
+      last.subscribe();
+      return last.get();
     },
-    has: (_target, key) => typeof key === "string" && key in (playground()?.getSnapshot() ?? {}),
-    ownKeys: () => Object.keys(playground()?.getSnapshot() ?? {}),
-    getOwnPropertyDescriptor: (_target, key) =>
-      typeof key === "string" && key in (playground()?.getSnapshot() ?? {})
-        ? { enumerable: true, configurable: true }
-        : undefined,
-  });
+  };
 }
 
 /**
@@ -78,22 +93,6 @@ export function elementPlayground(element: () => PaidiaPlaygroundElement | null 
           .then(update);
       })();
       return el.playground as PlaygroundModel | undefined;
-    },
-  };
-}
-
-/**
- * The model's snapshot as a Svelte store, for the `$store` syntax: `subscribe`
- * calls `run` at once, then after each change.
- *
- *   const snapshot = playgroundStore(model);
- *   {$snapshot.phase}
- */
-export function playgroundStore(playground: PlaygroundModel): Readable<PlaygroundSnapshot> {
-  return {
-    subscribe(run) {
-      run(playground.getSnapshot());
-      return playground.subscribe(() => run(playground.getSnapshot()));
     },
   };
 }
