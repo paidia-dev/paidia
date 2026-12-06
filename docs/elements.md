@@ -229,7 +229,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `copy-label` | Copy's label. |
 | `download` | The Download button, where the page names `download` in `toolbar`: not drawn for a package from outside the site's sources. |
 | `download-label` | Download's label. |
-| `input` | The fields below the code for the selected output, when it takes input or has options: standard input, arguments, one group of choices for each option. |
+| `input` | The fields below the code for the selected output, when it takes input or has options: standard input, arguments, one group of choices for each option. They appear when the manifest arrives, below the code, like the tabs row. |
 | `stdin` | The standard input's text area. |
 | `argv` | The command-line arguments' field. |
 | `option` | The group of choices for one of the output's options. |

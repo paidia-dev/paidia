@@ -4309,8 +4309,9 @@ root having no slot.
   each playground in every frame from first paint to the mounted editor: one position, for
   wrap, `attach`, the class form and `chrome="none"`. Chromium's layout-shift score stays under
   0.001: the code text starts a few pixels further right where the gutter is. Not covered: the
-  tabs row, which appears when the package's outputs are known (use `tabs="none"` or reserve
-  it); a toolbar that wraps on a narrow screen; code that the editor wraps differently from the
+  tabs row and the input fields (D91), which appear below the code when the package's outputs are
+  known (use `tabs="none"` or reserve the room; a page whose language declares no input has no
+  fields); a toolbar that wraps on a narrow screen; code that the editor wraps differently from the
   static `pre-wrap`. `upgrade()` itself adds the toolbar's height when it runs.
 - **Not here.** Static outputs (`itemsToHtml`), `renderStatic` and the Markdown plugins; the
   attributes `markers`, `depends-on` and `argv` are carried to the element, which does not yet
@@ -5742,6 +5743,7 @@ reserved height) and D81 (the toolbar's items, the status words).
   | The toolbar wrapping on a narrow screen when the sized label gets shorter | the toolbar may lose a row | not fixed: it depends on the page's width and the language; hiding `run-size` makes the label constant |
   | Gutter with the first diagnostics | none: line numbers are always there, diagnostics are underlines | none needed |
   | The line-number gutter growing a digit (9 to 10 lines) | the code starts a few pixels to the right | inherent to line numbers, not a shift of the box |
+  | The input fields appearing below the code when the manifest arrives (D91) | below the code only, as the tabs row | below the code, not the code (`input.spec.ts` watches the code's box); a page that cares reserves the room or the site's language declares no input |
   | The tabs row appearing when the package's outputs are known | below the code only | below the code, not the code; `tabs="none"` or a reserved row for a page that cares (D80) |
   | Fonts | the code uses the page's monospace; a web font swapping in changes the page's own text equally | the page's `font-display`; not ours |
   | Reset, a second run, a failure | the code's box is the same | measured |
@@ -7967,8 +7969,8 @@ An output that asks the reader for input gets fields for it, and two controls ac
   code. A program from a link or an adapter is cut to what a run may take (`cleanInput`: 16 outputs,
   8 options, protocol ids, `stdin` under 1 MiB of characters). `reset()` puts the page's `argv` back
   and clears the rest.
-- **Copy.** `copy` copies the code; with `output`, that output's text (`itemsToText`) and is disabled
-  while it has none. **Download.** `download` builds a store-only ZIP in the page (`core/zip.ts`:
+- **Copy.** `copy` copies the code (an output's text is not copied: the protocol's text form would load
+  with the control and, in a bundler's graph, into every page). **Download.** `download` builds a store-only ZIP in the page (`core/zip.ts`:
   CRC-32, UTF-8 names, no compression, no dependency, names checked to be relative paths): the
   reader's code as the manifest's `project.main` (default `main` and the first extension) and each of
   `project.files`, fetched from the package's directory on the press and checked against their
@@ -7984,7 +7986,7 @@ An output that asks the reader for input gets fields for it, and two controls ac
   unchanged.
 - **Test.** `tests/input.spec.ts` (three browsers; the clipboard step only in Chromium, which grants
   the permission): fields below the code, `argv` from the attribute, stdin, argv and an option
-  reaching the echo fixture, Copy by a press and by `command="--copy"`, Download's file, a foreign
+  reaching the run of `echo-input`, Copy by a press and by `command="--copy"`, Download's file, a foreign
   package without Download, one axe scan over the fields and controls. Unit tests: the ZIP read back,
   `splitArgv`, the sources of each value, the controls' state.
 - **Deviations from the brief.** Download fetches the package's project files on the press (the
@@ -7995,16 +7997,24 @@ An output that asks the reader for input gets fields for it, and two controls ac
   input and `options` for the choices. An interpreter or a REPL-like runtime (a script language, a
   functional language with a toplevel) takes `stdin` and `argv`; a compiled language that builds and
   runs a program takes both on its run step; a checker or a proof assistant takes neither.
-- **Size.** A page that declares no input and uses neither Copy nor Download pays about 480 B
-  (brotli, summed over the always-loaded files, measured against the same tool on the parent
-  commit: `playground` +339, `common` +68, `control` +40, `messages` +39, `controls` +21,
-  `shells` +11, `define` -8), over the 300 B aimed at. What is left is the toolbar's lazy-control
-  path, the fields' mount point in the view and the five message keys; moving it into the chunks
-  would only move the lazy-load glue, which needs its place in the always-loaded code. A language
-  with `takes` or `options` (the echo fixture does) also loads `input` and `input-fields`
-  (about 0.9 kB each). Budgets moved with the reasons here: `controls` 10600 to 10900, `input` and
-  `input-fields` 900, `share` 600 (it carries the input), the wrappers' ceiling 2000 to 2100.
-- **Effect on other tests.** The echo fixture declares input, so every echo playground now has
-  fields and is taller: tests that depended on a playground's height were set right (the cell added
-  later loads eagerly; the autorun page hides the `input` part; the static test expects the one
-  move of what follows, by the fields' height; the plain editor's field excludes the stdin field).
+- **Size.** The brief's ceiling of 300 B per configuration for a page that uses none of it is not
+  met. Measured with `configurations` (the same tool, main `c0a025d2` against this change, echo
+  served without input): below-fold +579 B, upgrade +579, readonly-none +628, run +605, parts +643,
+  plain +598, basic +573, full +590, headless +105, embed +836, wrappers +609 (React +699). The
+  files every page loads, in brotli (element build, same tool): `playground` +279, `common` +51
+  (the sheet's rules for the fields), `control` +39, `messages` +33 (four keys), `shells` +13 (the
+  `argv` attribute), `controls` +11, `define` -6: 420 B. In `playground`: the view's mount of the
+  fields and its path to a lazy control about 56 B, the element's `argv` attribute and
+  `--copy`/`--download` commands about 35, and the model's and facade's part about 190 (the
+  `inputs` hook of a run, the load of the `input` feature when a manifest has an output that
+  takes input, `setInput`, the loader row, the snapshot key, `foreign`). What moved out already:
+  the fields, their values and the storage and share cleaning (the `input` chunk), Copy and
+  Download, the message texts of the fields' labels stay (they are the translator's). A language
+  with `takes` or `options` also loads `input` and `input-fields` (about 1.8 kB together).
+  Budgets moved: `controls` 10600 to 10900, `input` 1000, `input-fields` 900, `control-copy` 300,
+  `control-download` 1500, `share` 500 to 600 (it carries the input), the wrappers' ceiling 2000 to
+  2100.
+- **Layout.** The fields appear below the code when the manifest arrives, as the tabs row does; they
+  never move the code, and what follows them moves once (D80's "Not covered", D106's table). The
+  test sites serve `echo` without its `takes` and `options`, so the layout tests measure what they
+  did; `echo-input` is the fixture whole, for `tests/input.spec.ts`, which watches the code's box.

@@ -575,7 +575,6 @@ The keys:
 | `examples` | `Examples` | Name of the menu of example programs, and its first entry. |
 | `vimKeys` | `Vim keys` | Checkbox: use Vim's key bindings in the editor. |
 | `copy` | `Copy` | Button that copies the code to the clipboard, for a site that offers it. |
-| `copyOutput` | `Copy output` | Button that copies one output's text to the clipboard. |
 | `download` | `Download` | Button that saves the program as a ZIP file with the files of its project. |
 | `inputStdin` | `Input` | Label of the text field that holds what the program reads from its standard input. |
 | `inputArgv` | `Arguments` | Label of the field for the program's command-line arguments. |
