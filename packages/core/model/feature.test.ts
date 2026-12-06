@@ -9,6 +9,7 @@ import type { EngineState } from "../../kernel/engine.ts";
 import type { Manifest } from "../../protocol/index.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import type { Feature, FeatureHost, Link } from "./feature.ts";
+import { lsp } from "../features/lsp.ts";
 import { createModel, type Model } from "./model.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -151,5 +152,18 @@ describe("a feature on the model core", () => {
     ) as Link;
     // A query this feature did not name is refused too.
     await expect(link.request("textDocument/definition")).rejects.toThrow(TypeError);
+  });
+});
+
+describe("the lsp feature on the model core", () => {
+  it("adds its keys once installed, and answers nothing before a server runs", async () => {
+    const model = modelOf();
+    expect("diagnostics" in model.snapshot).toBe(false);
+    const server = model.use(lsp);
+    expect(model.snapshot).toMatchObject({ diagnostics: [], capabilities: { hover: false } });
+    expect(model.use(lsp)).toBe(server);
+    expect(await server.hover(0)).toBeNull();
+    expect(await server.complete(0)).toEqual([]);
+    expect(await server.format()).toBe(false);
   });
 });

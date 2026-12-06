@@ -12,6 +12,7 @@ import type { TextChange } from "./changes.ts";
 import type { EditorFactory, Keymap } from "./editor.ts";
 import type { Token } from "./highlight.ts";
 import { type FeatureLoaders, Model } from "./model/model.ts";
+import type {} from "./features/lsp.ts";
 import type {
   CodeAction,
   CodeLocation,
@@ -26,6 +27,7 @@ import type {
   LanguageInfo,
   Live,
   LoadMode,
+  ModelSnapshot,
   OutputSnapshot,
   Phase,
   PlaygroundEventMap,
@@ -37,7 +39,7 @@ import type {
   RunResult,
   SignatureHelp,
 } from "./model/types.ts";
-import type { Capabilities } from "./queries/capabilities.ts";
+import { type Capabilities, NO_CAPABILITIES } from "./queries/capabilities.ts";
 import type { Provenance } from "./storage.ts";
 import type { Selection } from "./store.ts";
 
@@ -225,12 +227,82 @@ export interface Playground extends EventTarget {
  * The built-in features by their names in `modules.ts`, each its own chunk: a bundler sees
  * one `import()` per feature, and a reader downloads one when a method or an option needs it.
  */
-const LOADERS: FeatureLoaders = {};
+const LOADERS: FeatureLoaders = {
+  lsp: () => import("./features/lsp.ts").then((m) => m.lsp),
+};
 
-/** The playground: the model core, and the features its methods load. */
+/** The snapshot keys of the features, empty until one is installed. */
+const EMPTY = {
+  diagnostics: [],
+  capabilities: NO_CAPABILITIES,
+};
+
+/**
+ * The playground: the model core with every documented method. A feature's methods load the
+ * feature (`loadFeature`) and call it; its snapshot keys are there from the start, empty.
+ */
 class PlaygroundFacade extends Model implements Playground {
   constructor(options: PlaygroundOptions) {
-    super(options, LOADERS);
+    super(options, { loaders: LOADERS, empty: EMPTY });
+  }
+
+  override get snapshot(): PlaygroundSnapshot {
+    return super.snapshot as PlaygroundSnapshot;
+  }
+
+  override getSnapshot(): PlaygroundSnapshot {
+    return super.getSnapshot() as PlaygroundSnapshot;
+  }
+
+  override select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T> {
+    return super.select(pick as (snapshot: ModelSnapshot) => T);
+  }
+
+  // ---- lsp
+  get diagnostics(): readonly Diagnostic[] {
+    return this.snapshot.diagnostics;
+  }
+  get capabilities(): Capabilities {
+    return this.snapshot.capabilities;
+  }
+  async hover(at: number | Position, options?: { part?: "setup" | "prelude" }) {
+    return (await this.loadFeature("lsp")).hover(at, options);
+  }
+  async inlayHints(range?: RangeInput) {
+    return (await this.loadFeature("lsp")).inlayHints(range);
+  }
+  async diagnosticsSettled() {
+    return (await this.loadFeature("lsp")).diagnosticsSettled();
+  }
+  async complete(at: number | Position) {
+    return (await this.loadFeature("lsp")).complete(at);
+  }
+  async signatureHelp(at: number | Position) {
+    return (await this.loadFeature("lsp")).signatureHelp(at);
+  }
+  async definition(at: number | Position) {
+    return (await this.loadFeature("lsp")).definition(at);
+  }
+  async references(at: number | Position, options?: { includeDeclaration?: boolean }) {
+    return (await this.loadFeature("lsp")).references(at, options);
+  }
+  async highlights(at: number | Position) {
+    return (await this.loadFeature("lsp")).highlights(at);
+  }
+  async foldingRanges() {
+    return (await this.loadFeature("lsp")).foldingRanges();
+  }
+  async codeActions(range: RangeInput, options?: { only?: readonly string[] }) {
+    return (await this.loadFeature("lsp")).codeActions(range, options);
+  }
+  async applyCodeAction(action: CodeAction) {
+    return (await this.loadFeature("lsp")).applyCodeAction(action);
+  }
+  async format(options?: { range?: RangeInput }) {
+    return (await this.loadFeature("lsp")).format(options);
+  }
+  async rename(at: number | Position, newName: string) {
+    return (await this.loadFeature("lsp")).rename(at, newName);
   }
 }
 

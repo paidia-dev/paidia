@@ -8,11 +8,8 @@
  */
 
 import type { By, Connection, DocumentSync, EngineState, Why } from "../../kernel/index.ts";
-import type { PlaygroundError } from "../../protocol/index.ts";
 import type { DocumentLayout } from "../code-range.ts";
 import type { EditorAdapter } from "../editor.ts";
-import type { Prefix } from "../prefix.ts";
-import type { Provenance } from "../storage.ts";
 import type { Feature, FeatureHost } from "./feature.ts";
 import type { EditorRung, PlaygroundOptions, PlaygroundState } from "./types.ts";
 
@@ -40,22 +37,10 @@ export interface EngineClient {
   rung?(rung: EditorRung, conn: Connection | undefined): void;
   /** Tells the server the document before a run; true when this client took it. */
   sync?(text: string): boolean;
+  /** Whether this client holds the document open at the worker. */
+  open?(): boolean;
   /** `activate()` waits for it after `connect`. */
   settled?(): Promise<unknown> | undefined;
-}
-
-/** Provides what the model's state says beyond the engine's: the remote's (D93). */
-export type StateContribution = (conn: Connection | undefined) => Partial<PlaygroundState>;
-
-/** A place that has code to offer when the playground starts: a share link, a stored program (D105). */
-export interface StoredSource {
-  /** Lower ranks first: a link comes before the store. */
-  rank: number;
-  /** `force`: the store alone is asked (`openKey`). */
-  lookup(
-    names: ReadonlySet<string>,
-    force: boolean,
-  ): Promise<{ text: string; provenance: Provenance } | undefined>;
 }
 
 export interface Internals {
@@ -63,60 +48,31 @@ export interface Internals {
   /** The model's `ready`: the package is loaded. */
   readonly ready: Promise<void>;
   connection(): Connection | undefined;
+  /** Why the model asks its connection (D105): who asks, about the document as it is when the kernel looks. */
   why(by: By | "auto"): Why;
   document(): ComposedDocument;
   layout(): DocumentLayout;
-  prefix(): Prefix | undefined;
   editor(): EditorAdapter | undefined;
   uri(): string;
   rung(): EditorRung;
   hasServer(conn: Connection): boolean;
   /** Whether the language server's worker is wanted; once it is, always (D113). */
   wantsServer(): boolean;
-  /** Sets the server's state (`state.server`). */
+  /** Sets `state.server`; the caller refreshes. */
   serverState(next: "off" | "starting" | "ready" | "failed"): void;
   readonly state: PlaygroundState;
-  readOnly(): boolean;
   /** Recomputes the state and publishes the snapshot. */
   refresh(): void;
   /** Publishes after a change the state does not carry. */
   touched(): void;
-  /** Publishes the snapshot only. */
-  publish(): void;
-  fire(type: string, detail: unknown): void;
   /** Records why the engine failed, unless it already has a reason. */
   fail(error: unknown): void;
-  /** Tells the worker about the document: the session's, or the model's own (`syncDocument`). */
+  /** Tells the worker about the document through `conn`'s admission (a foreign change the reader has not admitted is not sent). */
   sync(conn: Connection, message: DocumentSync): void;
+  /** Closes the model's own document at the worker, for a session that takes it over. */
   closeHeadless(): void;
-  syncDocument(): Promise<void>;
-  /** The engine's clients: the language server's session. */
+  /** The engine's and the editor's clients: the language server's session. */
   engine(client: EngineClient): () => void;
-  state_(contribute: StateContribution): () => void;
-  /** Where code may come from at the start (share, storage). */
-  source(source: StoredSource): () => void;
-  /**
-   * Takes `text` as the code unless the site wrote or the reader edited, or `force`
-   * (D105: a link is foreign, a stored program the reader's own); false when it did not.
-   */
-  adopt(text: string, provenance: Provenance, force: boolean): boolean;
-  /** The reader's edit changed this much; the code was edited by the reader since the last `openKey`. */
-  edited: boolean;
-  /** Writes `text` as the page's own code with provenance `page` (what `openKey` falls back to). */
-  fallback(text: string): void;
-  /** The presses held back for the reader's agreement to a remote (D93). */
-  readonly remoteAsks: number;
-  /** Waits for the features the model started loading. */
-  settle(promise: Promise<unknown>): void;
-  /** A dependency of this cell changed (cells). */
-  placeEngine(): void;
-  scheduleLive(): void;
-  /** Provenance of the composed document (most foreign part decides). */
-  trust(): Provenance;
-  /** The reader's Run-time wait for a pending prefix change (cells). */
-  flushPrefix(): void;
-  dependsOnChanged(listener: () => void): () => void;
-  installed(name: string): boolean;
 }
 
 /** A built-in feature's host: the plain host, and the model's internals. */
@@ -140,5 +96,3 @@ export function builtin<Api>(
 ): BuiltinFeature<Api> {
   return { name, ...(needs ? { needs } : {}), install, [BUILTIN]: true };
 }
-
-export type { PlaygroundError };

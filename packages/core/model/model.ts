@@ -58,7 +58,6 @@ import {
   type OutputSnapshot,
   type OutputStatus,
   PlaygroundError,
-  type Position,
   PROTOCOL_VERSION,
   type ProduceParams,
   type Range,
@@ -83,11 +82,7 @@ import {
 import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
 import type { Playground } from "../facade.ts";
 import type { Token } from "../highlight.ts";
-import type { LspConnection, LspSession } from "../lsp-session.ts";
 import type { Prefix } from "../prefix.ts";
-import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
-import { codeChanges } from "../queries/edits.ts";
-import { render } from "../queries/markup.ts";
 import {
   browserStorage,
   decodeProgram,
@@ -107,31 +102,33 @@ import type {
   Link,
   Slice,
 } from "./feature.ts";
-import { BUILTIN, type BuiltinFeature, type BuiltinHost } from "./internals.ts";
+import {
+  BUILTIN,
+  type BuiltinFeature,
+  type BuiltinHost,
+  type EngineClient,
+  type Internals,
+} from "./internals.ts";
 import type {
-  CodeAction,
-  CodeLocation,
-  CompletionItem,
-  Diagnostic,
-  DocumentHighlight,
   EditorRung,
-  FoldingRange,
-  Hover,
-  InlayHint,
   LanguageInfo,
   Live,
   LoadMode,
+  CellsKeys,
+  MarksKeys,
+  ModelSnapshot,
   Phase,
   PlaygroundEventMap,
   PlaygroundOptions,
-  PlaygroundSnapshot,
   PlaygroundState,
   RemoteState,
   Run,
   RunOptions,
-  SignatureHelp,
   StorageOption,
 } from "./types.ts";
+
+/** What the core builds into the snapshot while cells and marks are still its own (D117). */
+type CoreSnapshot = ModelSnapshot & CellsKeys & MarksKeys;
 
 /** The built-in features a model may load by name: the facade passes them, `createModel()` has none (D117). */
 export type FeatureLoaders = {
@@ -221,7 +218,7 @@ export class Model extends EventTarget {
   readonly #options: PlaygroundOptions;
   readonly #catalog: CatalogView;
   readonly #id = ++nextId;
-  readonly #store: Store<PlaygroundSnapshot>;
+  readonly #store: Store<CoreSnapshot>;
   #everActive = false;
   readonly #original: string;
   #code: string;
@@ -266,7 +263,6 @@ export class Model extends EventTarget {
   readonly #controllers = new Map<string, AbortController>();
   readonly #follows = new Map<string, number>();
   #live: Live;
-  #diagnostics: readonly Diagnostic[] = [];
   #marked: readonly CodeRange[] = [];
   #linked: readonly CodeRange[] = [];
   #hovered: CodeRange | undefined;
@@ -279,7 +275,6 @@ export class Model extends EventTarget {
   /** The highlighter's module: a chunk of its own, loaded by the first `tokens()` or editor (D112). */
   #highlighting: Promise<typeof import("../highlight.ts")> | undefined;
   #highlight: typeof import("../highlight.ts") | undefined;
-  #offDiagnostics: (() => void) | undefined;
   #focusQueued: (FocusOptions & { at?: "start" | "end" }) | undefined;
   #nextBy: "host" | undefined;
   // The language server.
@@ -287,9 +282,6 @@ export class Model extends EventTarget {
   #serverWanted = false;
   /** `activate()` was called: the model's queries need the server. */
   #activated = false;
-  #session: LspSession | undefined;
-  #sessionFor: Promise<LspConnection> | undefined;
-  #offSession: (() => void) | undefined;
   #serverState: "off" | "starting" | "ready" | "failed" = "off";
   /** The document with no session (below the `full` rung): its version, and the text the worker last heard. */
   #headless: { version: number; text: string } | undefined;
@@ -315,10 +307,13 @@ export class Model extends EventTarget {
   readonly #contributions = new Set<() => DocumentContribution>();
   readonly #disposers: (() => void)[] = [];
   readonly #extDerive = new Map<string, () => object>();
+  /** What follows the engine and the editor: the language server's session. */
+  readonly #clients = new Set<EngineClient>();
 
-  constructor(options: PlaygroundOptions, loaders?: FeatureLoaders) {
+  constructor(options: PlaygroundOptions, facade?: { loaders: FeatureLoaders; empty: object }) {
     super();
-    this.#loaders = loaders;
+    this.#loaders = facade?.loaders;
+    Object.assign(this.#slices, facade?.empty);
     this.#options = options;
     const set = settings();
     // The remote is the site's: a name of its `configure({ remotes })`, never a URL (D93).
@@ -346,7 +341,7 @@ export class Model extends EventTarget {
       stale: [],
     };
     this.#storage = storageOf(options.storage);
-    this.#store = createStore<PlaygroundSnapshot>(this.#buildSnapshot());
+    this.#store = createStore<CoreSnapshot>(this.#buildSnapshot());
     sinces.set(this, () => this.#since);
     const loadingPackage = this.#connectEngine().then(
       () => {},
@@ -513,8 +508,7 @@ export class Model extends EventTarget {
   /** The engine's connection is gone: a new activation makes a new one. */
   #dropConnection(): void {
     this.#headless = undefined;
-    this.#closeSession();
-    this.#editor?.setServer(null);
+    for (const client of this.#clients) client.dropped?.();
   }
 
   #engineChanged(conn: Connection, s: EngineState): void {
@@ -709,15 +703,15 @@ export class Model extends EventTarget {
 
   readonly subscribe = (listener: () => void): (() => void) => this.#store.subscribe(listener);
 
-  getSnapshot(): PlaygroundSnapshot {
+  getSnapshot(): CoreSnapshot {
     return this.#store.get();
   }
 
-  get snapshot(): PlaygroundSnapshot {
+  get snapshot(): CoreSnapshot {
     return this.#store.get();
   }
 
-  select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T> {
+  select<T>(pick: (snapshot: CoreSnapshot) => T): Selection<T> {
     return this.#store.select(pick);
   }
 
@@ -740,7 +734,7 @@ export class Model extends EventTarget {
     return this.#host || this.#editor ? "mounted" : "static";
   }
 
-  #buildSnapshot(): Omit<PlaygroundSnapshot, "version"> {
+  #buildSnapshot(): Omit<CoreSnapshot, "version"> {
     const ids = new Set<string>([...this.outputs.map((o) => o.id), ...this.#outs.keys()]);
     const outputs: Record<string, OutputSnapshot> = {};
     const progress: Record<string, { step?: string; since?: number }> = {};
@@ -760,8 +754,6 @@ export class Model extends EventTarget {
       state: this.#state,
       outputs,
       progress,
-      diagnostics: this.#diagnostics,
-      capabilities: this.capabilities,
       selection: this.selection,
       marked: this.#marked,
       linked: this.#linked,
@@ -1534,118 +1526,23 @@ export class Model extends EventTarget {
     return this.#rung() === "full" && l.manifest.workers.some((w) => w.serves.includes("lsp"));
   }
 
-  /** The server connection for the editor, or for the headless document. */
+  /**
+   * The engine is ready and the language server wanted: loads the `lsp` feature if the model
+   * has a loader for it, then the features that follow the engine connect (the session, D113).
+   */
   async #connect(l: Connection): Promise<void> {
-    if (this.#hasServer(l) && this.#wantsServer()) await this.#connectSession(l);
-  }
-
-  /** The language-server session's connection (D85): one per engine, shared by its playgrounds. */
-  #lspConnection(l: Connection): Promise<LspConnection> {
-    const why = this.#why("auto");
-    const locale = this.#options.locale;
-    const started = l.shared(
-      "lsp-session",
-      // `Connection.lsp` starts the server's worker with the session's own `initialize` (D113).
-      async () => {
-        const { LspConnection } = await import("../lsp-session.ts");
-        return LspConnection.start(
-          (params, timeoutMs) => l.lsp(params, why, { timeoutMs }),
-          locale ? { locale } : {},
-        );
-      },
-      (connection) => void connection.then((c) => c.close()).catch(() => {}),
-    );
-    // The server is initialized, for what asks next (`#initialized`).
-    const initialized = started.then(() => undefined);
-    initialized.catch(() => {});
-    l.shared("lsp-initialized", () => initialized);
-    // A connection that failed to start is tried again by the next ask.
-    started.catch(() => {
-      l.unshare("lsp-session", started);
-      l.unshare("lsp-initialized", initialized);
-    });
-    return started;
-  }
-
-  /** The session on the engine's connection: the document is opened there. */
-  async #connectSession(l: Connection): Promise<void> {
-    if (this.#session) return;
-    if (!this.#sessionFor) {
-      this.#serverState = "starting";
-      this.#refresh();
-      this.#sessionFor = this.#lspConnection(l);
-    }
-    const pending = this.#sessionFor;
-    try {
-      const connection = await pending;
-      // Two callers wait on the same connection: the first to resume opens the document.
-      if (pending !== this.#sessionFor || this.#disposed || this.#session) return;
-      this.#closeHeadless();
-      const session = connection.open(
-        this.#uri,
-        l.manifest.languageId ?? l.manifest.id,
-        this.#document().text,
-        (message) => this.#sync(l, message),
-      );
-      this.#session = session;
-      session.applier = (edits) => this.#applyServerEdits(edits);
-      session.foreignMarkup = () => (this.#conn ?? l).foreign;
-      this.#offSession = session.onDiagnostics(() => this.#sessionDiagnostics());
-      this.#serverState = "ready";
-      void this.#attachServer();
-      this.#sessionDiagnostics();
-    } catch (error) {
-      if (pending !== this.#sessionFor) return;
-      this.#sessionFor = undefined;
-      this.#serverState = "failed";
-      this.#engineError ??= asError(error);
-    }
-    this.#refresh();
-  }
-
-  #closeSession(): void {
-    this.#offSession?.();
-    this.#offSession = undefined;
-    this.#session?.detach();
-    this.#session = undefined;
-    this.#sessionFor = undefined;
-  }
-
-  /** The session's diagnostics are the model's when no editor shows them (an editor reports its own, placed over typing). */
-  #sessionDiagnostics(): void {
-    const session = this.#session;
-    if (!session || this.#editor) return;
-    const { items, version } = session.diagnostics;
-    if (version !== undefined && version < session.version) return;
-    const layout = this.#layout;
-    this.#diagnostics = items.map((d) => ({ ...d, range: toCode(d.range, layout) }));
-    this.#fire("playground-diagnostics", { diagnostics: [...this.#diagnostics] });
-    this.#touched();
-  }
-
-  /** A server's `workspace/applyEdit` for this document: the reader's edit, if it lies in the code. */
-  #applyServerEdits(edits: readonly { range: Range; newText: string }[]): boolean {
-    const session = this.#session;
-    const doc = this.#document();
-    if (!session || session.text !== doc.text) return false;
-    const changes = codeChanges(doc.text, doc.codeStart, edits);
-    if (!changes) return false;
-    this.applyChanges(changes, { as: "reader" });
-    return true;
+    if (
+      this.#hasServer(l) &&
+      this.#wantsServer() &&
+      !this.#features.has("lsp") &&
+      this.#loaders?.lsp
+    )
+      await this.loadFeature("lsp").catch(() => undefined);
+    await Promise.all([...this.#clients].map((client) => client.connect?.(l)));
   }
 
   get #uri(): string {
     return this.#conn?.uri ?? `playground:///${this.#id}/main`;
-  }
-
-  /** Plugs the editor into the session: the `full` rung's chunk, loaded now. */
-  async #attachServer(): Promise<void> {
-    const editor = this.#editor;
-    const session = this.#session;
-    if (!editor || !session || this.#rung() !== "full") return;
-    const { sessionExtensions } = await import("../editor-lsp.ts");
-    if (this.#editor !== editor || this.#session !== session || this.#rung() !== "full") return;
-    editor.setServer((start, disable) => sessionExtensions(session, start, disable));
   }
 
   /**
@@ -1688,16 +1585,12 @@ export class Model extends EventTarget {
    * and changes it, as the session would.
    */
   async #syncHeadless(): Promise<void> {
-    if (this.#session) {
-      this.#session.update(this.#document().text);
-      this.#session.flush();
-      return;
-    }
+    const text = this.#document().text;
+    for (const client of this.#clients) if (client.sync?.(text)) return;
     const l = this.#conn;
     if (!l) return;
     if (l.state.kind !== "ready") return;
     await this.#initialized(l);
-    const text = this.#document().text;
     if (!this.#headless) {
       this.#headless = { version: 1, text };
       this.#sync(l, {
@@ -1771,6 +1664,7 @@ export class Model extends EventTarget {
 
   async activate(options: { by?: By } = {}): Promise<void> {
     this.#activated = true;
+    this.#wantsServer();
     await this.#installed();
     const controller = new AbortController();
     const l = await this.#engineReady(
@@ -1783,7 +1677,7 @@ export class Model extends EventTarget {
     });
     await this.#needEditor().catch(() => undefined);
     await this.#connect(l);
-    if (this.#sessionFor) await this.#sessionFor.catch(() => {});
+    await Promise.all([...this.#clients].map((client) => client.settled?.()));
   }
 
   run(outputs?: string | readonly string[], options: RunOptions = {}): Run {
@@ -1982,6 +1876,7 @@ export class Model extends EventTarget {
         this.#editor?.setPrefix(this.#prefix() ?? {});
       }
       await this.#editorMaking?.catch(() => {});
+      await this.#installed();
       await this.#connect(conn);
       await this.#syncHeadless();
       if (controller.signal.aborted)
@@ -2139,10 +2034,6 @@ export class Model extends EventTarget {
 
   // ---- queries
 
-  get diagnostics(): readonly Diagnostic[] {
-    return this.#diagnostics;
-  }
-
   get marked(): readonly CodeRange[] {
     return this.#marked;
   }
@@ -2163,235 +2054,14 @@ export class Model extends EventTarget {
     return toCode(range, this.#layout, options.firstLine);
   }
 
-  #toDocRange(input: RangeInput): Range {
-    return toDocumentRange(resolveRange(input, this.#layout), this.#layout);
-  }
-
-  async hover(
-    at: number | Position,
-    options: { part?: "setup" | "prelude" } = {},
-  ): Promise<Hover | null> {
-    if (this.#session) {
-      const position = this.#atPosition(at, options.part);
-      const layout = this.#layout;
-      const answer = await this.#ask(null, (s) => s.hover(position));
-      if (!answer) return null;
-      const { text, html } = await render(answer.contents, this.#conn?.foreign ?? false);
-      if (text === "") return null;
-      return { text, html, ...(answer.range ? { range: toCode(answer.range, layout) } : {}) };
-    }
-    return null;
-  }
-
-  async inlayHints(range?: RangeInput): Promise<InlayHint[]> {
-    if (this.#session) {
-      const doc = range ? this.#toDocRange(range) : undefined;
-      const first = firstLineOf(this.#layout);
-      const answer = await this.#ask(undefined, (s) => s.inlayHints(doc));
-      return (answer?.hints ?? [])
-        .filter((h) => h.position.line >= first)
-        .map((h) => ({
-          ...h,
-          position: { line: h.position.line - first, character: h.position.character },
-        }));
-    }
-    return [];
-  }
-
-  get capabilities(): Capabilities {
-    if (this.#state.server !== "ready") return NO_CAPABILITIES;
-    return this.#session ? this.#session.capabilities : NO_CAPABILITIES;
-  }
-
-  /** The session, with the server's answer to a query ready for it: none unless the model uses one and the server is up. */
-  #ask<T>(fallback: T, query: (session: LspSession) => Promise<T>): Promise<T> {
-    const session = this.#session;
-    if (!session || this.#state.server !== "ready" || session.closed)
-      return Promise.resolve(fallback);
-    session.update(this.#document().text);
-    return query(session).catch(() => fallback);
-  }
-
-  /** A place in the code (offset or position) as a position in the document. */
-  #atPosition(at: number | Position, part?: "setup" | "prelude"): Position {
-    const layout = this.#layout;
-    const range = resolveRange(
-      typeof at === "number"
-        ? { from: at, to: at, ...(part ? { part } : {}) }
-        : { start: at, end: at, ...(part ? { part } : {}) },
-      layout,
-    );
-    return toDocumentRange(range, layout).start;
-  }
-
-  async diagnosticsSettled(): Promise<readonly Diagnostic[]> {
-    const session = this.#session;
-    if (!session || this.#state.server !== "ready") return this.#diagnostics;
-    session.update(this.#document().text);
-    await session.diagnosticsSettled().catch(() => undefined);
-    // An editor places the diagnostics itself; give it the turn it needs.
-    await Promise.resolve();
-    if (!this.#editor) this.#sessionDiagnostics();
-    return this.#diagnostics;
-  }
-
-  async complete(at: number | Position): Promise<CompletionItem[]> {
-    const position = this.#atPosition(at);
-    const layout = this.#layout;
-    const answer = await this.#ask(undefined, (s) => s.completion(position));
-    return (answer?.items ?? []).map((i) => ({
-      label: i.label,
-      ...(i.kind === undefined ? {} : { kind: i.kind }),
-      ...(i.detail ? { detail: i.detail } : {}),
-      ...(i.documentation ? { documentation: i.documentation.value } : {}),
-      insertText: i.insertText,
-      ...(i.filterText ? { filterText: i.filterText } : {}),
-      ...(i.sortText ? { sortText: i.sortText } : {}),
-      ...(i.range ? { range: toCode(i.range, layout) } : {}),
-    }));
-  }
-
-  async signatureHelp(at: number | Position): Promise<SignatureHelp | null> {
-    const position = this.#atPosition(at);
-    const answer = await this.#ask(null, (s) => s.signatureHelp(position));
-    if (!answer) return null;
-    return {
-      signatures: answer.signatures.map((sig) => ({
-        label: sig.label,
-        ...(sig.documentation ? { documentation: sig.documentation.value } : {}),
-        parameters: sig.parameters.map((p) => ({
-          label: Array.isArray(p.label) ? sig.label.slice(p.label[0], p.label[1]) : p.label,
-          ...(p.documentation ? { documentation: p.documentation.value } : {}),
-        })),
-        ...(sig.activeParameter === undefined ? {} : { activeParameter: sig.activeParameter }),
-      })),
-      activeSignature: answer.activeSignature,
-      activeParameter: answer.activeParameter,
-    };
-  }
-
-  #locations(found: readonly { uri: string; range: Range }[]): CodeLocation[] {
-    const layout = this.#layout;
-    const own = this.#uri;
-    return found.map((l) =>
-      l.uri === own
-        ? { own: true, uri: l.uri, range: toCode(l.range, layout) }
-        : { own: false, uri: l.uri, range: l.range },
-    );
-  }
-
-  async definition(at: number | Position): Promise<CodeLocation[]> {
-    const position = this.#atPosition(at);
-    return this.#locations(await this.#ask([], (s) => s.definition(position)));
-  }
-
-  async references(
-    at: number | Position,
-    options: { includeDeclaration?: boolean } = {},
-  ): Promise<CodeLocation[]> {
-    const position = this.#atPosition(at);
-    return this.#locations(
-      await this.#ask([], (s) => s.references(position, options.includeDeclaration ?? true)),
-    );
-  }
-
-  async highlights(at: number | Position): Promise<DocumentHighlight[]> {
-    const position = this.#atPosition(at);
-    const layout = this.#layout;
-    const found = await this.#ask([], (s) => s.highlights(position));
-    return found.map((h) => ({ range: toCode(h.range, layout), kind: h.kind }));
-  }
-
-  async foldingRanges(): Promise<FoldingRange[]> {
-    const first = firstLineOf(this.#layout);
-    const found = await this.#ask([], (s) => s.foldingRanges());
-    return found
-      .filter((f) => f.startLine >= first)
-      .map((f) => ({ ...f, startLine: f.startLine - first, endLine: f.endLine - first }));
-  }
-
-  /** Server edits as changes in the reader's code, for the document as it stands; null if they reach hidden code. */
-  #changesOf(
-    session: LspSession,
-    edits: readonly { range: Range; newText: string }[],
-  ): TextChange[] | null {
-    const doc = this.#document();
-    if (session.text !== doc.text) return null;
-    return codeChanges(doc.text, doc.codeStart, edits);
-  }
-
-  async codeActions(
-    range: RangeInput,
-    options: { only?: readonly string[] } = {},
-  ): Promise<CodeAction[]> {
-    const layout = this.#layout;
-    const resolved = toDocumentRange(resolveRange(range, layout), layout);
-    const code = this.code;
-    return this.#ask([], async (session) => {
-      const actions = await session.codeActions(resolved, options);
-      if (!session.isCurrent(session.version)) return [];
-      return actions.flatMap((a) => {
-        const edits = a.edit ? session.editsFor(a.edit) : null;
-        const changes = edits ? this.#changesOf(session, edits) : null;
-        // One that only runs a command, or edits elsewhere or in hidden code, is not offered.
-        return changes
-          ? [
-              {
-                title: a.title,
-                ...(a.kind ? { kind: a.kind } : {}),
-                ...(a.isPreferred ? { isPreferred: true } : {}),
-                changes,
-                code,
-              },
-            ]
-          : [];
-      });
-    });
-  }
-
-  async applyCodeAction(action: CodeAction): Promise<boolean> {
-    if (action.code !== this.code || this.#readOnly()) return false;
-    try {
-      this.applyChanges(action.changes, { as: "reader" });
-    } catch {
-      return false;
-    }
-    return true;
-  }
-
   /** Read-only, or with no editor to type in (the `none` rung implies it, D114). */
   #readOnly(): boolean {
     return (this.#options.readOnly ?? false) || this.#options.editor === "none";
   }
 
-  async format(options: { range?: RangeInput } = {}): Promise<boolean> {
-    if (this.#readOnly()) return false;
-    const layout = this.#layout;
-    const range = options.range
-      ? toDocumentRange(resolveRange(options.range, layout), layout)
-      : undefined;
-    return this.#ask(false, async (session) => {
-      const answer = await session.format(range);
-      if (!answer || !session.isCurrent(answer.version)) return false;
-      const changes = this.#changesOf(session, answer.edits);
-      if (!changes) return false;
-      if (changes.length > 0) this.applyChanges(changes, { as: "reader" });
-      return true;
-    });
-  }
-
-  async rename(at: number | Position, newName: string): Promise<number> {
-    if (this.#readOnly()) return 0;
-    const position = this.#atPosition(at);
-    return this.#ask(0, async (session) => {
-      const answer = await session.rename(position, newName);
-      if (!answer || !session.isCurrent(answer.version)) return 0;
-      const edits = session.editsFor(answer.edit);
-      const changes = edits ? this.#changesOf(session, edits) : null;
-      if (!changes) return 0;
-      if (changes.length > 0) this.applyChanges(changes, { as: "reader" });
-      return changes.length;
-    });
+  /** The editor refuses edits: `readOnly`, or the `none` rung. */
+  get readOnly(): boolean {
+    return this.#readOnly();
   }
 
   /**
@@ -2528,35 +2198,17 @@ export class Model extends EventTarget {
       this.#stopWaiting = undefined;
       this.#dropEditor();
     } else if (!this.#editor && this.#host) void this.#needEditor().catch(() => {});
-    if (rung === "full") {
-      const conn = this.#conn;
-      if (this.#session) void this.#attachServer();
-      else if (conn?.state.kind === "ready") void this.#connect(conn);
-    } else {
-      this.#editor?.setServer(null);
-      this.#dropServer();
-    }
+    for (const client of this.#clients) client.rung?.(rung, this.#conn);
+    const conn = this.#conn;
+    if (rung === "full" && conn?.state.kind === "ready") void this.#connect(conn).catch(() => {});
     this.#refresh();
-  }
-
-  /** Below the `full` rung nothing keeps a session, and the diagnostics it gave are gone. */
-  #dropServer(): void {
-    // The server is told the document is closed; the next run opens it as the page's own.
-    this.#session?.close();
-    this.#closeSession();
-    this.#serverState = "off";
-    if (this.#diagnostics.length > 0) {
-      this.#diagnostics = [];
-      this.#fire("playground-diagnostics", { diagnostics: [] });
-    }
   }
 
   /** The editor goes, its text stays: the page's own code shows again (`editor="none"`). */
   #dropEditor(): void {
     const editor = this.#editor;
     if (!editor) return;
-    this.#offDiagnostics?.();
-    this.#offDiagnostics = undefined;
+    this.#editorIs(undefined);
     this.#code = editor.text();
     this.#editor = undefined;
     this.#editorMaking = undefined;
@@ -2566,16 +2218,18 @@ export class Model extends EventTarget {
   detach(): void {
     this.#stopWaiting?.();
     this.#stopWaiting = undefined;
-    this.#offDiagnostics?.();
-    this.#offDiagnostics = undefined;
     const editor = this.#editor;
-    if (editor) this.#code = editor.text();
+    if (editor) {
+      this.#editorIs(undefined);
+      this.#code = editor.text();
+    }
     this.#editor = undefined;
     this.#editorMaking = undefined;
     editor?.destroy();
     this.#host = undefined;
-    if (this.#session || this.#headless) void this.#syncHeadless().catch(() => {});
-    this.#sessionDiagnostics();
+    if (this.#headless || [...this.#clients].some((client) => client.open?.()))
+      void this.#syncHeadless().catch(() => {});
+    this.#editorIs(undefined);
     this.#refresh();
   }
 
@@ -2665,12 +2319,6 @@ export class Model extends EventTarget {
       return;
     }
     this.#editor = editor;
-    this.#offDiagnostics = editor.onDiagnostics((diagnostics) => {
-      const layout = this.#layout;
-      this.#diagnostics = diagnostics.map((d) => ({ ...d, range: toCode(d.range, layout) }));
-      this.#fire("playground-diagnostics", { diagnostics: [...this.#diagnostics] });
-      this.#touched();
-    });
     if (this.#marked.length > 0)
       editor.mark(this.#marked.map((r) => toDocumentRange(r, this.#layout)));
     if (options.keymap) void editor.setKeymap(options.keymap);
@@ -2678,9 +2326,14 @@ export class Model extends EventTarget {
       editor.focus(this.#focusQueued.at);
       this.#focusQueued = undefined;
     }
-    if (this.#session) void this.#attachServer();
-    else if (conn.state.kind === "ready") void this.#connect(conn);
+    this.#editorIs(editor);
+    if (conn.state.kind === "ready") void this.#connect(conn).catch(() => {});
     this.#refresh();
+  }
+
+  /** The features that follow the editor hear that one was made, or that there is none. */
+  #editorIs(editor: EditorAdapter | undefined): void {
+    for (const client of this.#clients) client.editor?.(editor, this.#conn);
   }
 
   /** Switches the key bindings of the editor (the `keymap` attribute). */
@@ -2802,7 +2455,42 @@ export class Model extends EventTarget {
       link: (methods, notifications = []) => this.#link(methods, notifications),
       onDispose: (run) => void this.#disposers.push(run),
     };
-    return host;
+    return own ? { ...host, core: this.#internals() } : host;
+  }
+
+  /** What a built-in feature reaches beyond `FeatureHost` (`internals.ts`). */
+  #internals(): Internals {
+    const model = this;
+    return {
+      options: this.#options,
+      ready: this.#ready,
+      connection: () => this.#conn,
+      why: (by) => this.#why(by),
+      document: () => this.#document(),
+      layout: () => this.#layout,
+      editor: () => this.#editor,
+      uri: () => this.#uri,
+      rung: () => this.#rung(),
+      hasServer: (conn) => this.#hasServer(conn),
+      wantsServer: () => this.#wantsServer(),
+      serverState: (next) => {
+        this.#serverState = next;
+      },
+      get state() {
+        return model.#state;
+      },
+      refresh: () => this.#refresh(),
+      touched: () => this.#touched(),
+      fail: (error) => {
+        this.#engineError ??= asError(error);
+      },
+      sync: (conn, message) => this.#sync(conn, message),
+      closeHeadless: () => this.#closeHeadless(),
+      engine: (client) => {
+        this.#clients.add(client);
+        return () => void this.#clients.delete(client);
+      },
+    };
   }
 
   /** The language server's queries from the methods a feature named, over the connection's closed list (D111). */
@@ -2857,11 +2545,9 @@ export class Model extends EventTarget {
     this.#stopWaiting?.();
     this.#pageListeners?.();
     this.#offEngine?.();
-    this.#offDiagnostics?.();
+    if (this.#editor) this.#editorIs(undefined);
     this.#editor?.destroy();
     this.#editor = undefined;
-    this.#session?.close();
-    this.#closeSession();
     for (const run of this.#disposers.splice(0).reverse()) run();
     // After the editor and the session closed their document through it.
     this.#conn?.close();
