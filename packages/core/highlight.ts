@@ -12,17 +12,17 @@
  * (`toHtml`) and code items.
  */
 import { createCssVariablesTheme } from "@shikijs/core";
-import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
 import {
   codeToTokensBase,
   createShikiPrimitive,
   getLastGrammarState,
   type ShikiPrimitive,
 } from "@shikijs/primitive";
-import type { Grammar } from "../kernel/index.ts";
+import { type Grammar, type PatternHolder, useResolver } from "../kernel/index.ts";
 import { escapeHtml } from "./escape.ts";
+import { createGrammarEngine, readCompiled, type Translate } from "./grammar-engine.ts";
 
-export type { Grammar };
+export type { Grammar, Translate };
 
 /** What the tokenizer carries from one line to the next. */
 type GrammarState = NonNullable<ReturnType<typeof getLastGrammarState>>;
@@ -73,17 +73,40 @@ function classesOf(color: string | undefined, fontStyle: number | undefined): st
   return out.join(" ");
 }
 
+/** Whether a grammar has rules at all (a foreign package's has none: nothing to translate). */
+const hasPatterns = (g: Grammar): boolean =>
+  Boolean(g["repository"]) || (Array.isArray(g["patterns"]) && g["patterns"].length > 0);
+
 export class Highlighter {
   readonly #shiki: ShikiPrimitive;
   readonly #names = new Map<string, string>();
 
   /**
-   * `strict` refuses a grammar with a rule the JavaScript engine cannot
-   * translate (the conformance kit); pages are forgiving and skip such rules.
+   * A pattern becomes an expression from `compiled` (the grammars' compiled forms, built
+   * at build time) or by `translate`; a grammar with patterns needs one of the two
+   * (the catalogue's entry carries it, `highlighterOf`; `loadTranslator()` gives the
+   * translator). `strict` refuses a grammar with a rule that cannot become an expression
+   * (the conformance kit); pages are forgiving and skip such rules (D121).
    */
-  constructor(grammars: readonly Grammar[], options: { strict?: boolean } = {}) {
+  constructor(
+    grammars: readonly Grammar[],
+    options: {
+      strict?: boolean;
+      compiled?: ReadonlyMap<string, RegExp> | undefined;
+      translate?: Translate | undefined;
+      /** The patterns asked for, one by one (the kit). */
+      onPattern?: ((pattern: string) => void) | undefined;
+    } = {},
+  ) {
+    if (!options.compiled && !options.translate && grammars.some(hasPatterns))
+      throw new Error("a highlighter needs `compiled` patterns or a `translate` function (D121)");
     this.#shiki = createShikiPrimitive({
-      engine: createJavaScriptRegexEngine({ forgiving: !options.strict }),
+      engine: createGrammarEngine({
+        compiled: options.compiled,
+        translate: options.translate,
+        forgiving: !options.strict,
+        onPattern: options.onPattern,
+      }),
       themes: [createCssVariablesTheme({ name: THEME, variablePrefix: PREFIX, fontStyle: true })],
       langs: grammars.map((g) => ({ ...g })) as never,
     });
@@ -173,6 +196,11 @@ export class Highlighter {
 }
 
 const made = new WeakMap<Grammar, Highlighter>();
+/** How each catalogue grammar's patterns become expressions, filed by `resolvePatterns`. */
+const patternsOf = new WeakMap<
+  Grammar,
+  { compiled: ReadonlyMap<string, RegExp> } | { translate: Translate }
+>();
 
 /**
  * The highlighter of a package the catalogue loaded (`kernel/grammar.ts` checks and parses
@@ -181,10 +209,72 @@ const made = new WeakMap<Grammar, Highlighter>();
 export function highlighterOf(entry: { grammarData: Grammar }): Highlighter {
   let highlighter = made.get(entry.grammarData);
   if (!highlighter) {
-    highlighter = new Highlighter([entry.grammarData]);
+    highlighter = new Highlighter([entry.grammarData], patternsOf.get(entry.grammarData));
     made.set(entry.grammarData, highlighter);
   }
   return highlighter;
 }
+
+const hex = async (bytes: ArrayBuffer): Promise<string | undefined> => {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return undefined;
+  const digest = new Uint8Array(await subtle.digest("SHA-256", bytes));
+  return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
+};
+
+/**
+ * The compiled patterns of an entry's grammar (D121): the form the manifest lists, fetched
+ * from the package, checked against the hash the manifest lists, as the grammar is, and
+ * against the grammar file it names, then read as data (`readCompiled`: the closed shape,
+ * each pattern built with `new RegExp(source, flags)`). Undefined, with one console note, if
+ * any step fails.
+ */
+async function fetchCompiled(
+  entry: PatternHolder,
+): Promise<ReadonlyMap<string, RegExp> | undefined> {
+  const source = entry.compiledSource;
+  if (!source) return undefined;
+  try {
+    const response = await fetch(source.url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const bytes = await response.arrayBuffer();
+    const own = await hex(bytes);
+    if (own !== undefined && source.hash !== undefined && own !== source.hash)
+      throw new Error("its sha256 differs from the manifest's");
+    const form = JSON.parse(new TextDecoder().decode(bytes)) as { grammar?: unknown };
+    if (source.grammar !== undefined && form.grammar !== source.grammar)
+      throw new Error("it was made for another grammar file");
+    return readCompiled(form);
+  } catch (error) {
+    console.info(
+      `paidia: ${entry.manifest.id}: the compiled grammar is not used, its patterns are translated (${
+        error instanceof Error ? error.message : String(error)
+      })`,
+    );
+    return undefined;
+  }
+}
+
+/** The translator, its own chunk (`highlight-translate`), loaded once and only for a grammar that needs it. */
+let translator: Promise<Translate> | undefined;
+function loadTranslator(): Promise<Translate> {
+  translator ??= import("./highlight-translate.ts").then((m) => m.translate);
+  return translator;
+}
+
+/**
+ * Registers with the catalogue how a grammar's patterns become expressions: the compiled
+ * form if the package has a usable one, else the translator. A grammar is resolved before
+ * anything asks `highlighterOf` for its highlighter, and a page whose grammars are all
+ * compiled never fetches the translator (D121).
+ */
+export async function resolvePatterns(entry: PatternHolder): Promise<void> {
+  const compiled = await fetchCompiled(entry);
+  patternsOf.set(
+    entry.grammarData,
+    compiled ? { compiled } : { translate: await loadTranslator() },
+  );
+}
+await useResolver(resolvePatterns);
 
 export { escapeHtml };

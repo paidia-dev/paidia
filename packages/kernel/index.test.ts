@@ -20,6 +20,7 @@ const KERNEL_EXPORTS = [
   "open",
   "settings",
   "toNodes",
+  "useResolver",
 ];
 
 describe("the kernel's browser entry (D111)", () => {

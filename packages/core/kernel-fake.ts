@@ -10,6 +10,7 @@
  * Not shipped (`tsconfig.npm.json` excludes it).
  */
 import type { EngineState } from "../kernel/engine.ts";
+import { type Grammar, needPatterns } from "../kernel/grammar.ts";
 import type { Manifest } from "../protocol/index.ts";
 
 /** What the connection reads of an engine before anything runs; a test's engine has the rest. */
@@ -39,13 +40,17 @@ export function fakeLanguage(options: {
     shared.clear();
     for (const { value, close } of kept) close?.(value as never);
   });
-  return {
+  const entry = {
     manifest: options.manifest,
     base: new URL("https://example.test/pg/toy/"),
     root: new URL("https://example.test/pg/index.json"),
     index: {},
     grammar: "toy",
-    grammarData: options.grammarData ?? { name: "toy", scopeName: "source.toy", patterns: [] },
+    grammarData: (options.grammarData ?? {
+      name: "toy",
+      scopeName: "source.toy",
+      patterns: [],
+    }) as Grammar,
     engine: options.engine,
     provenance: options.provenance ?? "site",
     allowRemote: (hash?: string) => {
@@ -65,6 +70,9 @@ export function fakeLanguage(options: {
       if (shared.get(key)?.value === value) shared.delete(key);
     },
   };
+  // As the catalogue does for a site's package: the highlighter's module resolves its patterns (D121).
+  if (entry.provenance === "site") void needPatterns(entry);
+  return entry;
 }
 
 export interface FakeRegistry {

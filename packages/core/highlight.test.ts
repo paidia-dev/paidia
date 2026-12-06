@@ -1,12 +1,20 @@
 import haskell from "@shikijs/langs/haskell";
 import ocaml from "@shikijs/langs/ocaml";
 import { describe, expect, it } from "vitest";
+import { translate } from "./highlight-translate.ts";
 import { escapeHtml, type Grammar, Highlighter } from "./highlight.ts";
 
 const grammars = [...ocaml, ...haskell] as unknown as Grammar[];
-const h = new Highlighter(grammars);
+const h = new Highlighter(grammars, { translate });
 
 describe("highlighting", () => {
+  it("refuses a grammar with patterns when it has neither compiled patterns nor a translator (D121)", () => {
+    expect(() => new Highlighter(grammars)).toThrow(/compiled/);
+    expect(
+      () => new Highlighter([{ name: "x", scopeName: "source.x", patterns: [] }]),
+    ).not.toThrow();
+  });
+
   it("finds grammars by name and scope name", () => {
     expect(h.language("ocaml")).toBe("ocaml");
     expect(h.language("source.ocaml")).toBe("ocaml");
