@@ -34,7 +34,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `items-api` | `paidia/items`: items checked and printed, no DOM | a bundler's `import` of `paidia/items` | parse | – | 7.5 kB | page |
 | `highlight-sheet` | the colours of `highlight()`'s HTML | the page's `<link>` | parse | – | 5.6 kB | data |
 | `loader` | `defineFrom()`: the elements from a CDN, every file checked by hash (D88) | the page's script | parse | – | 1.5 kB | kernel |
-| `embed` | the one-script embed: the loader with the chunk table inside (D88), in `cdn/` | the page's script | parse | – | 4.8 kB | kernel |
+| `embed` | the one-script embed: the loader with the chunk table inside (D88), in `cdn/` | the page's script | parse | – | 5.3 kB | kernel |
 
 **Loads:** `parse` with the page's script; `near` when its element comes within one
 viewport of the visible area; `mount` when the view draws; `edit` when the editor is
