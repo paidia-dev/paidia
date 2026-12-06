@@ -7970,5 +7970,13 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   texts are new.
 - **Pay for use**: `marks` (with the fence reader), `editor-markers`, `diff` and `compare` are
   chunks of their own; no configuration without these features changes its files.
+- **Weight on a page that uses none** (measured against the same tool on the base): the marks'
+  tokens and rules (`marks.css`), the editor's marks controller and sheet, the bands' mapping
+  (`view/bands.ts`), a `diff` host's after text (`element/diff-host.ts`) and the compare pane load
+  on use, and the tokens of marks sit in `tokens-marks.ts` out of the editor's table. What stays
+  eager is the attribute and property names with their checks, the model's and facade's
+  marks/pin/diff API (loaders, empty snapshot keys), the Pin control's definition, the pane's
+  calls that paint a band, the static sheet's word rules (they must precede the scripts), and the
+  catalogue's seven texts: about 0.9 to 1.1 kB brotli per configuration, 75 B on the headless one.
 - **Deviations from the brief**: regex markers are refused in Markdown and `upgrade()` as before;
   they pass only through the attribute. The removed lines have no syntax colour.
