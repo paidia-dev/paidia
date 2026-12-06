@@ -31,7 +31,7 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   why the page opens only the elements' own documents.
 
 None of this needs configuration, and none of it changes by itself: the default is fixed by tests
-(`tests/packages/escape/expected/frame.json`, and `checks.sandbox-default`, which holds the
+(`packages/sandbox/frame/expected.json`, and `checks.sandbox-default`, which holds the
 default build's frame documents and header files to stored copies).
 
 ## Programs from elsewhere
@@ -99,8 +99,10 @@ script only. A fence, a `data-pg-*` attribute, an element attribute, `upgrade()`
 `data-*`, `index.json`, a package's manifest, a message, the URL and stored data cannot set or
 change it: a page that shows other people's Markdown or merges third parties' indexes could
 otherwise lower its own sandbox. The call is validated (a bad value is a `TypeError` naming it)
-and frozen when the first engine starts: a later call that changes it throws `sandbox-frozen`.
-Where packages and frames come from freezes with it: `sources`, `base`, `frames`,
+and frozen when the first engine starts: a later call may only make a switch stricter (a
+shorter `network` list, fewer `renderers`, `consent: "ask"`; the build must have been given
+the stricter value too, else the next engine is a `sandbox-mismatch`), and any other change
+throws `sandbox-frozen`. Where packages and frames come from freezes with it: `sources`, `base`, `frames`,
 `frameDocument` and `integrity` (repeating a value passes). `configure` copies its argument,
 and the settings the page reads back are frozen snapshots, never the live values. A directory
 `sources` lists is matched by its resolved URL, never by prefix, and fetched with that source's
@@ -243,8 +245,14 @@ the page's own origin.
 
 **Left the plan:** the `level` key and `page-origin` (programs in workers on the page's own
 origin, no frame). The default forbids running a package on the page's origin, and no package
-needs the origin's storage. `configure` accepts `level: "frame"`, the default, until the key is
-removed.
+needs the origin's storage. `configure({ sandbox: { level } })` is an unknown key.
+
+**How a switch is built (D119).** Each switch is a directory of `packages/sandbox/`: its
+validator (in `define.js`, so `configure()` throws at the call), its page side (a chunk loaded
+through the loader's guard at the first engine, only when the page sets the switch; a chunk that
+fails to load fails the engine start), what the build writes and `paidia verify` checks, and
+its escape table `expected.json`, run in three browsers with full headers and none. A page that
+sets nothing downloads none of them.
 
 Whatever the switches, code from a link or another user runs at the default, with no network,
 and the site's `run()` of it waits for the reader. No switch uses `allow-same-origin`.

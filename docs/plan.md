@@ -6974,6 +6974,65 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   code inside an element) is repeated by the check below it. The second layers stay, as defence
   in depth.
 
+### D119. Switches as directories (W10, 2026-12-06)
+
+The tenth work package of D108. A security switch is a directory of `packages/sandbox/`; the
+default is `frame/`. Nothing else knows a switch's rules. The author approved moving the
+escape tables with their bytes unchanged (2026-12-05); no frame document, header file, golden
+or table of the default changes, and `checks.sandbox-default` passes without `--update`.
+
+- **The parts.** `validate.ts` (synchronous, a `TypeError` at the call, in `define.js`),
+  `page.ts` (a chunk loaded through the loader's guard at the first engine, only when the
+  page's value is not the default), `build.ts` and `verify.ts` (Node only), `policy.ts` where
+  the switch changes the frame's policy, and `expected.json`, its escape table. `switch.ts`
+  holds the types (`Switch<S>`, `PageHooks`, `PageHost`); `index.ts` is the registry, an id and
+  a lazy import of its `page.ts`. Built: `network` (D105) and `renderers` (D109 row 12);
+  `autorun`, `markup` and `frameSite` follow in their packages. The set is closed.
+- **What moved.** `frame/policy.ts` to `sandbox/frame/policy.ts`, without the network's rules:
+  `policies`, `expectedPolicy` and `policyMatches` take the directives a switch adds (`extra`),
+  and the network switch's `policy.ts` holds `connectSrc`, `withNetwork`, `networkOf` and the
+  `connect-src` a page lists for an inline frame (`withPageConnect`, used by `headers`).
+  `validateNetwork` is `network/validate.ts`; the renderers value's validator
+  `renderers/validate.ts`; `networkFrames` and the record `network/build.ts`; the flag, the
+  record and the note about renderers a manifest declares `renderers/build.ts`; the record,
+  header and meta `connect-src` checks of `paidia verify` `network/verify.ts` and
+  `renderers/verify.ts`. The default frames' structural checks stay in `build/verify.ts`: they
+  are one class with the network frames' (same document, another policy).
+- **The kernel's side.** `kernel/switches.ts` loads a switch's page side once per value;
+  `registry.ts` opens a worker frame through `networkHooks(host)`, where `host` is what the
+  kernel lends a page side (`frameSource`, `openFrame`, `openInlineFrame`: nothing else, so a
+  page chunk imports no kernel module and costs 0.8 kB), and `catalog.ts` asks
+  `rendererAllowed`. Both are loaded at the first engine: a chunk that fails to load is a
+  `package-invalid` error naming the switch, the start fails, and the next start tries again.
+  Foreign code asks for none: it runs at the default (D115).
+- **After the freeze a call may only tighten.** `sandbox-frozen` is raised only by a call that
+  widens or changes a switch: a shorter `network` list, fewer `renderers` (`"package"`, then
+  ids, then `"built-in"`) and `consent: "ask"` apply from the next engine, the same values pass.
+  Every stricter value has a build flag and a record in `index.json`, so a page and a build that
+  differ are a `sandbox-mismatch` before an engine starts. `renderers` takes `"built-in"`, `"package"`
+  or a list of package ids (the list was built with D115).
+- **`sandbox.level` is gone** from code, types and docs: the key is an unknown key.
+- **The tables.** `tests/packages/escape/expected/frame.json` and `frame-network.json` moved to
+  `packages/sandbox/frame/expected.json` and `packages/sandbox/network/expected.json`
+  (renames, bytes unchanged; the `level` field they hold is data and stays). The `renderers`
+  switch has a table of its own, `renderers/expected.json`: the hostile package's attempts on
+  a page whose only lowered switch is `renderers`, the same rows as the default's. Each switch
+  has its own test build: `<out>-network` lowers `network` alone (it no longer lowers
+  `renderers`, as D115 had it) and `<out>-renderers` lowers `renderers` alone, each on two
+  ports (full headers, none), so the e2e run uses nine ports. Foreign code on each lowered
+  page runs against `frame/expected.json`.
+- **The default's chunk graph.** The build names a switch's page chunk `sandbox-<switch>-<hash>`.
+  `checks.sandbox-default` fails when a chunk imports one statically, so a default page reaches
+  nothing of `packages/sandbox/` but `frame/` (in the kernel's chunks) and the validators (in
+  `define.js`); a unit test holds the same for the sources and keeps the validators together
+  under 1.5 kB of brotli (823 B measured). Rows `sandbox-network` (800 B) and
+  `sandbox-renderers` (100 B) in `modules.ts`; `define` falls from 8.0 to 7.6 kB (the network
+  policy code left it), and the `upgrade` row rises to 11.1 kB (the catalogue asks the registry).
+- **Imports.** The kernel imports the registry and the lent host; the frame reads `networkOf`
+  from `sandbox/network/policy.ts`; the build tools, `headers` and the tests read the Node-side
+  files (a unit test lists the allowed importers). Biome's wall (D111) exempts `packages/sandbox`,
+  the kernel's own.
+
 ## 4. Repository layout
 
 ```
@@ -6993,6 +7052,9 @@ packages/
                           highlighting, storage, graph layout, the language-server session
                           (`lsp-session.ts`, `queries/`, `editor/`; D85)
   frame/                  the frame documents, the worker's bootstrap and world
+  sandbox/                the security switches, a directory each (D119): frame (the default's
+                          policies), network, renderers; validators, page chunks, build and
+                          verify rules, escape tables
   worker/                 serve() and stdioEndpoint(), for workers written in TypeScript;
                           MIT OR Apache-2.0 (D73)
   remote/                 the supervisor that runs a site's engines (D71); AGPL-3.0-or-later

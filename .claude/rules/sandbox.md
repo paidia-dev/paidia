@@ -1,6 +1,7 @@
 ---
 paths:
   - "packages/frame/**"
+  - "packages/sandbox/**"
   - "packages/core/**"
   - "packages/conformance/node-*.ts"
   - "packages/remote/**"
@@ -84,15 +85,16 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   renders only safe kinds as escaped text.
 - **Escape tests.** Every change to the frame or its policies keeps the Playwright escape
   tests (origin, cookies, storage, network, `parent`, `top`) passing in Chromium, Firefox
-  and WebKit. They are tables: `tests/packages/escape/expected/<level>.json` says what each
-  attempt of the hostile package comes to, and `tests/sandbox.spec.ts` runs every table with
-  full headers, none, and the served and inline frame (`tests/embed.spec.ts`).
-  **`expected/frame.json` is the default's table: it changes only with the author's
+  and WebKit. They are tables: `packages/sandbox/<switch>/expected.json` (the default's is
+  `frame/`) says what each attempt of the hostile package comes to on a build with that one
+  switch lowered, and `tests/sandbox.spec.ts` runs every table with full headers, none, and the
+  served and inline frame (`tests/embed.spec.ts`).
+  **`packages/sandbox/frame/expected.json` is the default's table: it changes only with the author's
   approval**, as do the goldens `checks.sandbox-default` holds
   (`tests/golden/sandbox-default/`: the default build's frame documents and header files).
 - **Frames report their policy.** `listening` carries the frame document's own policy; the
   page compares it with its kind's, exactly but for the script hash, and refuses another
-  (`sandbox-mismatch`). A change to a frame policy (`packages/frame/policy.ts`) moves the
+  (`sandbox-mismatch`). A change to a frame policy (`packages/sandbox/frame/policy.ts`) moves the
   goldens, so it needs the author's approval.
 - **Renderer frames are measured, not assumed.** `tests/packages/escape-renderer` tries
   WebRTC, resource hints, windows and nested frames in three browsers
@@ -103,13 +105,13 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
 
 ## Switches (D105, D108)
 
-The design is `docs/plan.md` D105, amended by D108 and D109 (levels became switches;
-`page-origin` and the `level` key are gone); the page for a site's author is
+The design is `docs/plan.md` D105, amended by D108 and D109 (levels became switches, each a directory
+of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key are gone); the page for a site's author is
 `docs/sandbox.md`. Waves 1 and 2 built the groundwork, the default and the `network` and
 `renderers` switches; `autorun`, `markup` and `frameSite` are not built.
-- `network` is exact origins validated by `frame/policy.ts` `validateNetwork` (never `*`); the
+- `network` is exact origins validated by `sandbox/network/validate.ts` (never `*`); the
   frames for a list are separate documents (`frame/network/`) and the default's stay, for
-  foreign code. A change to them keeps `expected/frame-network.json` and `frame.json` passing;
+  foreign code. A change to them keeps `network/expected.json` and `frame/expected.json` passing;
   the CORS test server must see only the listed origin, with no cookie and no referrer.
 
 - The switches and their exact deltas are D105's and D108's; nothing else changes with a
@@ -120,7 +122,15 @@ The design is `docs/plan.md` D105, amended by D108 and D109 (levels became switc
   an attribute, `data-pg-*`, a fence, `upgrade()`, `embed.js`'s `data-*`, `index.json`, a
   manifest, a message, the URL or storage (unit tests in `core/config.test.ts` hold each). It
   is validated at the call and frozen when the first engine starts (`sandbox-frozen`), with
-  `remotes`, `sources`, `base`, `frames`, `frameDocument` and `integrity`.
+  `remotes`, `sources`, `base`, `frames`, `frameDocument` and `integrity`; after that a call may
+  only make a switch stricter, and every stricter value has a build flag and a record.
+- A switch is a directory of `packages/sandbox/` (D119): `validate.ts` in `define.js`
+  (synchronous, a `TypeError` at the call, together under 1.5 kB lean), `page.ts` a guarded
+  chunk loaded at the first engine only for a non-default value (a chunk that fails to load
+  fails the start), `build.ts` and `verify.ts` for Node, and `expected.json`, its escape table.
+  Only the kernel imports the registry and the pages (the frame reads `network/policy.ts`, the
+  build tools and `headers` the Node files); `checks.sandbox-default` fails a default page whose
+  chunk graph reaches a switch.
 - Foreign code (a share link, another user's program, a collaborator's `applyChanges`,
   `embed.html`, a package from outside `sources` or without a required `integrity`) runs at the
   default, with no network, in an engine of its own on every page (D115). The model records each
