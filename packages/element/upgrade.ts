@@ -12,7 +12,7 @@
  *
  * - the code, the `language-x` class of the `<code>` (or `<pre>`), and these
  *   `data-pg-*` attributes: `id`, `depends-on`, `markers` (line and plain-text
- *   marks only), `argv`, `title`, `label`, `tabs`, `editor` (`none`, `plain`, `basic`, `full`),
+ *   marks only), `argv`, `inputs`, `title`, `label`, `tabs`, `editor` (`none`, `plain`, `basic`, `full`),
  *   `readonly` and `autorun` (flags);
  * - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`,
  *   `storage-key`, `share`, `load`, or any other attribute: the element's
@@ -41,6 +41,7 @@ const ALLOWED = [
   "depends-on",
   "markers",
   "argv",
+  "inputs",
   "title",
   "label",
   "tabs",
@@ -145,6 +146,12 @@ function clean(name: (typeof ALLOWED)[number], raw: string): string | undefined 
       return value === "none" || value === "plain" || value === "basic" || value === "full"
         ? value
         : undefined;
+    case "inputs": {
+      // Empty: every field the output declares; else the kinds it knows.
+      if (value.trim() === "") return "";
+      const kinds = value.split(/[\s,]+/).filter((k) => /^(stdin|argv|options)$/.test(k));
+      return kinds.length > 0 ? [...new Set(kinds)].join(" ") : undefined;
+    }
     case "readonly":
     case "autorun":
       return value === "false" ? undefined : "";
