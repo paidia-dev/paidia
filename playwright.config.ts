@@ -14,12 +14,15 @@ import {
   NETWORK_NONE,
   NONE,
   PORTS,
+  RENDERERS_FULL,
+  RENDERERS_NONE,
   SITE,
 } from "./tests/sites.ts";
 
 const dir = process.env["E2E_DIR"] ?? ".cache/e2e";
-// The directory built for a network list (tests/prepare.ts), beside the default's.
+// The directories built with one switch lowered each (tests/prepare.ts), beside the default's.
 const networkDir = `${dir}-network`;
+const renderersDir = `${dir}-renderers`;
 const consumer = process.env["E2E_CONSUMER"];
 const frameworks = process.env["E2E_FRAMEWORKS"];
 
@@ -65,6 +68,17 @@ export default defineConfig({
     {
       command: `node packages/testing/serve.ts ${networkDir} ${PORTS.networkNone} none`,
       url: `${NETWORK_NONE}/index.json`,
+      reuseExistingServer: reuse,
+    },
+    // The `renderers` tests (D109 row 12): the directory built for package renderers.
+    {
+      command: `node packages/testing/serve.ts ${renderersDir} ${PORTS.renderersFull} full`,
+      url: `${RENDERERS_FULL}/index.json`,
+      reuseExistingServer: reuse,
+    },
+    {
+      command: `node packages/testing/serve.ts ${renderersDir} ${PORTS.renderersNone} none`,
+      url: `${RENDERERS_NONE}/index.json`,
       reuseExistingServer: reuse,
     },
     {

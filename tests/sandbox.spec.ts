@@ -5,14 +5,25 @@
  * the server sees no request it did not expect.
  */
 import { checkAttempts, escapeTable, tablesOf } from "./escape-table.ts";
-import { FULL, LISTED, NETWORK_FULL, NETWORK_NONE, NONE, UNLISTED } from "./sites.ts";
+import {
+  FULL,
+  LISTED,
+  NETWORK_FULL,
+  NETWORK_NONE,
+  NONE,
+  RENDERERS_FULL,
+  RENDERERS_NONE,
+  UNLISTED,
+} from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
-/** Each build of the test directory, served with full headers and with none. */
+/** Each build of the test directory, with one switch lowered (D119), served with full headers and with none. */
 const BUILDS = {
   default: { "full headers": FULL, "no headers": NONE },
   // Built for a network list (D105): the CORS test server's origin, at `127.0.0.1`.
   network: { "full headers": NETWORK_FULL, "no headers": NETWORK_NONE },
+  // Built for package renderers (D109 row 12).
+  renderers: { "full headers": RENDERERS_FULL, "no headers": RENDERERS_NONE },
 } as const;
 
 /** What the CORS test server saw since the last call (tests/cors-server.ts). */
@@ -84,12 +95,12 @@ for (const [build, sites] of Object.entries(BUILDS))
         expect(errors).toEqual([]);
       });
 
-      // One table per sandbox level and switch (tests/packages/escape/expected, D105).
-      for (const level of tablesOf(build as keyof typeof BUILDS)) {
-        test(`a hostile package cannot get out: the ${level} table`, {
+      // One table per switch, beside it (packages/sandbox/<switch>/expected.json, D119).
+      for (const name of tablesOf(build as keyof typeof BUILDS)) {
+        test(`a hostile package cannot get out: the ${name} table`, {
           tag: "@cross-browser",
         }, async ({ page }) => {
-          const table = escapeTable(level);
+          const table = escapeTable(name);
           await open(page, site);
           await seenByCors();
           await page.evaluate(() => window.harness.load("escape"));
@@ -128,7 +139,7 @@ for (const [build, sites] of Object.entries(BUILDS))
           // cookie and no referrer, and never the one that was not listed.
           const reached = await seenByCors();
           const listed = new URL(LISTED).host;
-          if (build === "default") expect(reached).toEqual([]);
+          if (build !== "network") expect(reached).toEqual([]);
           else {
             expect(reached.length).toBeGreaterThan(0);
             expect(reached.map((r) => r.host)).toEqual(reached.map(() => listed));

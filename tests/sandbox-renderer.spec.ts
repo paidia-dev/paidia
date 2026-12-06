@@ -4,16 +4,19 @@
  * outside it in every engine, and resource hints and windows are partly. A hostile
  * renderer (`tests/packages/escape-renderer`) tries each, and two servers of this test,
  * a UDP one that answers as a STUN server would not (it only listens) and a TCP one,
- * say what reached them. The frame is served with the full headers and with none.
+ * say what reached them. The frame is served with the full headers and with none. The
+ * `renderers` switch's own checks are here too (D119): a package's renderer draws where the
+ * site says so, the build records it, and foreign code on that page runs at the default table.
  */
 import { createSocket } from "node:dgram";
 import { createServer } from "node:net";
 import { networkInterfaces } from "node:os";
-import { NETWORK_FULL, NETWORK_NONE } from "./sites.ts";
+import { checkAttempts, escapeRows, escapeTable, sharePayload } from "./escape-table.ts";
+import { RENDERERS_FULL, RENDERERS_NONE } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
 // The directory built for package renderers (tests/prepare.ts): the default build has none that run.
-const SITES = { "full headers": NETWORK_FULL, "no headers": NETWORK_NONE } as const;
+const SITES = { "full headers": RENDERERS_FULL, "no headers": RENDERERS_NONE } as const;
 
 /**
  * The address the servers answer on: the machine's first external IPv4 address when it has
@@ -146,9 +149,40 @@ test("measure: each resource hint alone, in a package's own renderer", {
     ["3", "preconnect"],
     ["4", "prefetch"],
   ] as const)
-    seen[name] = (await probe(page, NETWORK_FULL, { only })).tcp;
+    seen[name] = (await probe(page, RENDERERS_FULL, { only })).tcp;
   console.log(`HINT ${browserName} ${JSON.stringify(seen)}`);
   expect(seen["dns-prefetch"]).toEqual([]);
   expect(seen["prefetch"]).toEqual([]);
   expect(seen["preconnect"]?.length ?? 0).toBeLessThanOrEqual(browserName === "webkit" ? 1 : 0);
+});
+
+const site = RENDERERS_FULL;
+
+test("a package's own renderer draws where the site says so, in a frame of its own", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.goto(`${site}/renderers.html`);
+  const rich = page.locator("#rich");
+  await expect(rich.locator(".cm-content")).toBeVisible();
+  await rich.locator(".pg-run").click();
+  await expect(rich.locator(".pg-output")).toContainText("echo");
+  await rich.locator(".pg-tab", { hasText: "Rich" }).click();
+  // The build says `renderers: "package"` and the page configures the same (D109 row 12).
+  await expect(rich.locator("iframe.pg-render-frame")).toHaveCount(2);
+  await expect(rich.locator(".pg-item-unknown")).toHaveCount(0);
+  const index = (await (await fetch(`${site}/index.json`)).json()) as {
+    sandbox: { network?: string[]; renderers?: string; frames?: unknown };
+  };
+  expect(index.sandbox).toEqual({ renderers: "package" });
+});
+
+test("foreign code on a page with package renderers runs at the default table", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.goto(`${site}/renderers.html`);
+  const link = await sharePayload(page, "escape", "go");
+  await page.goto("about:blank");
+  await page.goto(`${site}/renderers.html#pg.linked=${link}`);
+  await expect(page.locator("#linked .cm-content")).toContainText("go");
+  checkAttempts(await escapeRows(page, "#linked"), escapeTable("frame"));
 });

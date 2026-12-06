@@ -20,10 +20,14 @@
  * PLAYGROUND_PACKAGES, if set, is a directory of built language packages
  * (one subdirectory each, named by id), copied beside the test packages.
  *
- * Beside the directory it writes `<out>-network`: the same packages built for a sandbox
- * (docs/plan.md D105) that lists the CORS test server's origin (tests/sites.ts,
- * tests/cors-server.ts) and has built-in renderers, with the harness page and `network.html`,
- * whose elements load `element/sandbox.js`. The network specs serve it on ports of their own.
+ * Beside the directory it writes one build per switch lowered (docs/plan.md D119), each with
+ * the harness page and pages whose elements load `element/sandbox.js`, served on ports of
+ * their own:
+ *
+ * - `<out>-network`: a sandbox (D105) that lists the CORS test server's origin
+ *   (tests/sites.ts, tests/cors-server.ts), with built-in renderers; `network.html`;
+ * - `<out>-renderers`: the packages' own renderers run (D109 row 12), no network;
+ *   `renderers.html`, `escape-renderer.html`, `links.html`.
  */
 import { execFileSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -692,9 +696,8 @@ await writeFile(
 
 await buildHarness(out);
 
-// The same packages, built for a network list (D105) and for package renderers (D109 row 12: the
-// main directory has the default, built-in ones). The hostile renderer and the linked outputs
-// need renderers that run.
+// The same packages, built for a network list (D105): one switch lowered, the renderers the
+// default's built-in ones (D119; the renderers have a build of their own below).
 const networkOut = `${out}-network`;
 await rm(networkOut, { recursive: true, force: true });
 await mkdir(networkOut, { recursive: true });
@@ -704,7 +707,6 @@ await assembleSite({
   element,
   packages: dirs,
   network: NETWORK,
-  renderers: "package",
 });
 // `sandbox.js` is the page's script: it loads `define.js` and configures the same values.
 // The escape package reads its origins from its program's text (tests/packages/escape/worker.js).
@@ -720,53 +722,11 @@ await writeFile(
     // The page's own program, and one a share link fills in.
     `<paidia-playground id="own" language="escape" base="/">${origins}</paidia-playground>`,
     `<paidia-playground id="linked" language="escape" base="/" share="linked">${origins}</paidia-playground>`,
-    // A package's own kind of output, and an HTML one, drawn by the package renderers the build allows.
-    '<paidia-playground id="rich" language="echo" base="/" scope="rich">',
-    '  echo "rich"',
-    "</paidia-playground>",
     "</main></body>",
     "</html>",
     "",
   ].join("\n"),
 );
-// A hostile renderer in its frame (D105): the probe's ports are the program's text.
-await writeFile(
-  join(networkOut, "escape-renderer.html"),
-  [
-    "<!doctype html>",
-    '<html lang="en">',
-    '<head><meta charset="utf-8"><title>Playgrounds renderer escape test</title>',
-    '<script type="module" src="/element/sandbox.js"></script></head>',
-    "<body><main>",
-    '<paidia-playground id="p" language="escape-renderer" base="/">',
-    "  udp=0 tcp=0",
-    "</paidia-playground>",
-    "</main></body>",
-    "</html>",
-    "",
-  ].join("\n"),
-);
-
-// Outputs that link to the document (D39).
-await writeFile(
-  join(networkOut, "links.html"),
-  [
-    "<!doctype html>",
-    '<html lang="en">',
-    '<head><meta charset="utf-8"><title>Playgrounds links test</title>',
-    '<script type="module" src="/element/sandbox.js"></script></head>',
-    "<body><main>",
-    '<paidia-playground id="links" language="links" base="/">',
-    "  alpha",
-    "  beta",
-    "  gamma",
-    "</paidia-playground>",
-    "</main></body>",
-    "</html>",
-    "",
-  ].join("\n"),
-);
-
 // The unlisted package directory and the provenance page, on the network site too.
 await assembleSite({
   out: join(networkOut, nested),
@@ -775,7 +735,6 @@ await assembleSite({
   element,
   packages: [join(parts, "packages", "echo")],
   network: NETWORK,
-  renderers: "package",
 });
 await writeFile(
   join(networkOut, "provenance.html"),
@@ -806,4 +765,69 @@ await writeFile(
 );
 
 await buildHarness(networkOut);
-console.log(`prepared ${out} and ${networkOut}`);
+
+// The same packages, built for package renderers (D109 row 12, D119): one switch lowered, no
+// network. The hostile renderer and the linked outputs need renderers that run.
+const renderersOut = `${out}-renderers`;
+await rm(renderersOut, { recursive: true, force: true });
+await mkdir(renderersOut, { recursive: true });
+await assembleSite({ out: renderersOut, frames, element, packages: dirs, renderers: "package" });
+await writeFile(
+  join(renderersOut, "renderers.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds renderers test</title>',
+    '<script type="module" src="/element/sandbox.js"></script></head>',
+    "<body><main>",
+    // A package's own kind of output, and an HTML one, drawn by the package renderers the build allows.
+    '<paidia-playground id="rich" language="echo" base="/" scope="rich">',
+    '  echo "rich"',
+    "</paidia-playground>",
+    // The hostile package's program a share link fills in: foreign code, at the default.
+    `<paidia-playground id="linked" language="escape" base="/" share="linked">${origins}</paidia-playground>`,
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+// A hostile renderer in its frame (D105): the probe's ports are the program's text.
+await writeFile(
+  join(renderersOut, "escape-renderer.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds renderer escape test</title>',
+    '<script type="module" src="/element/sandbox.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="p" language="escape-renderer" base="/">',
+    "  udp=0 tcp=0",
+    "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
+// Outputs that link to the document (D39).
+await writeFile(
+  join(renderersOut, "links.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds links test</title>',
+    '<script type="module" src="/element/sandbox.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="links" language="links" base="/">',
+    "  alpha",
+    "  beta",
+    "  gamma",
+    "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
+await buildHarness(renderersOut);
+console.log(`prepared ${out}, ${networkOut} and ${renderersOut}`);

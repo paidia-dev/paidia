@@ -11,7 +11,7 @@
  * the wiring of those events; the editor and graph nodes take a real pointer.
  */
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { NETWORK_FULL } from "./sites.ts";
+import { RENDERERS_FULL } from "./sites.ts";
 
 // An action that cannot happen fails with its call log, not the test's timeout.
 test.use({ actionTimeout: 15_000 });
@@ -27,7 +27,7 @@ const pointer = (target: Locator, type: "mouseover" | "mouseenter" | "mouseleave
 const linked = (el: Locator) => el.locator(".cm-content .pg-linked");
 
 async function run(page: Page): Promise<Locator> {
-  await page.goto(`${NETWORK_FULL}/links.html`);
+  await page.goto(`${RENDERERS_FULL}/links.html`);
   const el = page.locator("#links");
   await el.locator(".pg-run").click();
   await expect(el.locator(".pg-item-code")).toContainText("BETA");
