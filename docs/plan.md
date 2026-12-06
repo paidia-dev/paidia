@@ -3552,6 +3552,19 @@ the plan) holds; the author answered the open questions on 2026-12-04.
   `--trusted-proxy`, `--public-url` and `--limits-file`; only `unsafe-process` is refused on a
   non-loopback address. `paidia engines --closure <file>` records a jail's store paths.
 
+**Amendment, 2026-12-06: a jail killed while it starts.** `Jail.kill()` wrote `cgroup.kill`
+once and waited for the process to exit. The jail's shell joins the cgroup as its first act, so
+a session closed during the jail's start (a queued session admitted and closed at once, under load)
+could find the cgroup empty, kill nothing, and leave the jail running with no one to end it:
+`checks.remote-vm` then failed at "nothing outlives a session" with a `bwrap` left. `kill()` now
+also kills the spawned process and runs the cgroup's `remove` (the kill repeated until the cgroup is
+empty and gone); a shell that comes late finds no cgroup and exits. No behaviour of a healthy jail
+changes. The VM client had a second race: a connection that opened while the client signed its ticket
+missed the "open" event, never sent its hello, and the server closed it with `late-hello` while the
+command ended with Node's exit 13 (an unsettled top-level await, seen in "every escape is refused").
+The client now checks the socket's state, ends the hello on a close, and a command that has nothing
+left to wait for exits 1 with a message.
+
 **Research, read 2026-12-04.** bubblewrap's manual (`github.com/containers/bubblewrap`,
 `bwrap.xml`, 0.13: `--args`, `--unshare-all`, `--disable-userns`, `--seccomp`, `--size`,
 `--remount-ro`, `--die-with-parent`); the kernel's cgroup v2 guide

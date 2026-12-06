@@ -140,6 +140,15 @@ describe.skipIf(!seccomp || !existsSync("/sys/fs/cgroup"))("the jail", () => {
     expect(cgroups()).toEqual([]);
   });
 
+  it("ends a jail killed the moment it was spawned", async () => {
+    // The shell joins the cgroup as its first act: a kill that comes first must not miss it.
+    for (let i = 0; i < 10; i++) {
+      const jail = await start("setInterval(() => {}, 1000);");
+      await jail.kill();
+      expect(cgroups()).toEqual([]);
+    }
+  });
+
   it("leaves no process behind a killed jail", async () => {
     const jail = await start(`
       require("child_process").spawn(process.execPath, ["-e", "setInterval(()=>{},1000)"], { detached: true, stdio: "ignore" }).unref();

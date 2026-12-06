@@ -207,8 +207,14 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
         stderr: child.stderr as Readable,
         exited,
         usage: () => cgroup.usage(),
+        // Ends the jail whole, however far it got. A jail killed at once may still be
+        // on its way into its cgroup (the shell writes `cgroup.procs` as its first act),
+        // so one `cgroup.kill` could find the cgroup empty and miss it: the shell itself
+        // is killed too, and `end` repeats the kill until the cgroup is empty and gone
+        // (a shell that comes late finds no cgroup and exits).
         kill: async () => {
-          await cgroup.kill();
+          child.kill("SIGKILL");
+          await end();
           await exited;
         },
       };
