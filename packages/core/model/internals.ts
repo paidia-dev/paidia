@@ -11,6 +11,7 @@ import type { By, Connection, DocumentSync, EngineState, Why } from "../../kerne
 import type { PlaygroundError, Position } from "../../protocol/index.ts";
 import type { DocumentLayout } from "../code-range.ts";
 import type { EditorAdapter } from "../editor.ts";
+import type { Prefix } from "../prefix.ts";
 import type { Provenance } from "../storage.ts";
 import type { Feature, FeatureHost } from "./feature.ts";
 import type { EditorRung, PlaygroundOptions, PlaygroundState, RemoteState } from "./types.ts";
@@ -73,6 +74,17 @@ export interface EngineClient {
   reset?(): Promise<unknown> | undefined;
   /** The model is about to be disposed: write what you hold. */
   disposing?(): void;
+  /**
+   * `dependsOn` was set: the cells this one builds on changed. Users: `cells`; expected second:
+   * a feature that declares what a cell reads.
+   */
+  declared?(): void;
+  /**
+   * A run is about to start, after the engine is ready. Users: `cells` (a dependency's text
+   * that the editor holds is put in place first); expected second: W12's stdin and argv up front,
+   * or W17's `autorun`.
+   */
+  beforeRun?(): void;
   /** Whether this client holds the document open at the worker. */
   open?(): boolean;
   /** `activate()` waits for it after `connect`. */
@@ -100,6 +112,19 @@ export interface Internals {
   /** Why the model asks its connection (D105): who asks, about the document as it is when the kernel looks. */
   why(by: By | "auto"): Why;
   document(): ComposedDocument;
+  /** The composed document's most foreign part (D115). */
+  trust(): Provenance;
+  /** What the editor holds before the code (`Prefix`): the used cells' documents, setup, prelude. */
+  prefix(): Prefix | undefined;
+  /**
+   * Moves the model to the engine its document's provenance calls for. Users: `cells` (a
+   * dependency turned foreign); expected second: `remote` (a package that moved to a remote).
+   */
+  placeEngine(): void;
+  /** Runs the live outputs again after the document changed. Users: `cells`; expected second: `lsp` (a server's own changes). */
+  scheduleLive(): void;
+  /** Tells the worker the document as it is now (headless; the session does it otherwise). */
+  syncDocument(): Promise<void>;
   layout(): DocumentLayout;
   editor(): EditorAdapter | undefined;
   uri(): string;

@@ -16,6 +16,7 @@ import type {} from "./features/lsp.ts";
 import type {} from "./features/share.ts";
 import type {} from "./features/examples.ts";
 import type { MarksApi } from "./features/marks.ts";
+import type {} from "./features/cells.ts";
 import type {} from "./features/remote.ts";
 import type {} from "./features/stored.ts";
 import type {
@@ -239,6 +240,7 @@ const LOADERS: FeatureLoaders = {
   examples: () => import("./features/examples.ts").then((m) => m.examples),
   marks: () => import("./features/marks.ts").then((m) => m.marks),
   remote: () => import("./features/remote.ts").then((m) => m.remote),
+  cells: () => import("./features/cells.ts").then((m) => m.cells),
 };
 
 /** The snapshot keys of the features, empty until one is installed. */
@@ -246,6 +248,8 @@ const EMPTY = {
   marked: [],
   linked: [],
   hovered: undefined,
+  uses: [],
+  usesError: undefined,
   diagnostics: [],
   capabilities: NO_CAPABILITIES,
 };
@@ -265,6 +269,9 @@ class PlaygroundFacade extends Model implements Playground {
     // What the page's options declare loads with the playground, and the first run waits for it.
     if (this.#stores()) void this.loadFeature("storage").catch(() => {});
     if (options.share) void this.loadFeature("share").catch(() => {});
+    // A cell of its page, or one that builds on others: its document is more than its own code (D92).
+    if (options.id !== undefined || (options.dependsOn?.length ?? 0) > 0)
+      void this.loadFeature("cells").catch(() => {});
     // A remote the page names: its unknown name is an error state from the start (D93).
     if (options.remote !== undefined && options.remote !== "off")
       void this.loadFeature("remote").catch(() => {});
@@ -341,6 +348,18 @@ class PlaygroundFacade extends Model implements Playground {
       gone = true;
       off?.();
     };
+  }
+
+  // ---- cells
+  get uses(): readonly Use[] {
+    return this.snapshot.uses;
+  }
+  override get dependsOn(): readonly (Playground | string)[] {
+    return super.dependsOn;
+  }
+  override set dependsOn(value: readonly (Playground | string)[]) {
+    super.dependsOn = value;
+    if (value.length > 0) void this.loadFeature("cells").catch(() => {});
   }
 
   // ---- marks

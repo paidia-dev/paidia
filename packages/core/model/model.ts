@@ -69,7 +69,7 @@ import {
   usedDocuments,
   validateSnapshot,
 } from "../../protocol/index.ts";
-import { CELL, type Cell, type Cells, cellsOf, chainOf, type Use, usesOf } from "../cells.ts";
+import { CELL, type Cell } from "../cells.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import {
   codeRangeOf,
@@ -80,6 +80,7 @@ import {
   toDocumentRange,
 } from "../code-range.ts";
 import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
+
 import type { Playground } from "../facade.ts";
 import type { Token } from "../highlight.ts";
 import type { Prefix } from "../prefix.ts";
@@ -88,6 +89,7 @@ import { createStore, type Selection, type Store } from "../store.ts";
 import type {
   CodeChange,
   DocumentContribution,
+  DocumentPart,
   Feature,
   FeatureApis,
   FeatureHost,
@@ -98,16 +100,17 @@ import {
   BUILTIN,
   type BuiltinFeature,
   type BuiltinHost,
+  type ComposedDocument,
   type EngineClient,
   type Internals,
   type StoredSource,
 } from "./internals.ts";
+import { trackSince } from "./since.ts";
 import type {
   EditorRung,
   LanguageInfo,
   Live,
   LoadMode,
-  CellsKeys,
   ModelSnapshot,
   Phase,
   PlaygroundEventMap,
@@ -118,7 +121,7 @@ import type {
 } from "./types.ts";
 
 /** What the core builds into the snapshot while cells and marks are still its own (D117). */
-type CoreSnapshot = ModelSnapshot & CellsKeys;
+type CoreSnapshot = ModelSnapshot;
 
 /** The built-in features a model may load by name: the facade passes them, `createModel()` has none (D117). */
 export type FeatureLoaders = {
@@ -143,7 +146,7 @@ interface OutState {
 
 const DEBOUNCE_MS = 500;
 /** How long after a dependency's last change an editor that shows it is updated; a run waits for it. */
-const USES_QUIET_MS = 300;
+const _USES_QUIET_MS = 300;
 /** The limit for a step of starting the engine, which each progress report starts again. */
 const START_STEP_MS = 60_000;
 
@@ -186,9 +189,6 @@ function inputsOf(
   };
 }
 
-/** When each model's composed text last changed, for the cells that build on it (D115). */
-const sinces = new WeakMap<object, () => number>();
-
 export class Model extends EventTarget {
   readonly #options: PlaygroundOptions;
   readonly #catalog: CatalogView;
@@ -200,14 +200,8 @@ export class Model extends EventTarget {
   #setup: string | undefined;
   #prelude: string | undefined;
   #tests: string | undefined;
-  // Cells that build on earlier cells (D92).
-  readonly #cells: Cells;
+  // The cells it builds on, as declared; the `cells` feature does the rest (D92, D117).
   #declared: (Playground | string)[];
-  #offCell: (() => void) | undefined;
-  #offUses: (() => void)[] = [];
-  /** What the dependencies contributed when last looked at; a change in it is a change of this cell. */
-  #usesKey = "";
-  #usesTimer: ReturnType<typeof setTimeout> | undefined;
   /** The host wrote the code: a stored or shared program never replaces it. */
   #hostOwned = false;
   /** Who wrote the code (D105), and how many times that changed: a consent is for one stretch. */
@@ -287,7 +281,6 @@ export class Model extends EventTarget {
     this.#setup = options.setup;
     this.#prelude = options.prelude;
     this.#tests = options.tests;
-    this.#cells = options.cells ?? cellsOf();
     this.#declared = [...(options.dependsOn ?? [])];
     this.#live = options.live ?? "shown";
     this.#state = {
@@ -299,7 +292,7 @@ export class Model extends EventTarget {
       stale: [],
     };
     this.#store = createStore<CoreSnapshot>(this.#buildSnapshot());
-    sinces.set(this, () => this.#since);
+    trackSince(this, () => this.#since);
     const loadingPackage = this.#connectEngine().then(
       () => {},
       (error: unknown) => {
@@ -312,8 +305,6 @@ export class Model extends EventTarget {
     loadingPackage.catch(() => {});
     this.#ready = loadingPackage;
     this.#loaded = this.#loadStored().then(() => {});
-    if (options.id) this.#offCell = this.#cells.register(options.id, this.#asCell);
-    this.#watchUses();
   }
 
   /**
@@ -618,8 +609,6 @@ export class Model extends EventTarget {
       setup: this.#setup,
       prelude: this.#prelude,
       tests: this.#tests,
-      uses: this.uses,
-      usesError: this.#usesError,
       state: this.#state,
       outputs,
       progress,
@@ -667,17 +656,16 @@ export class Model extends EventTarget {
    */
   #trust(): Provenance {
     if (this.#provenance === "foreign") return "foreign";
-    for (const c of this.#chain().cells)
-      if (c !== this.#asCell && (c as unknown as Playground).provenance === "foreign")
-        return "foreign";
+    // A part that does not say who wrote it is foreign (D117).
+    for (const part of this.#parts().before)
+      if (part.provenance === undefined || part.provenance === "foreign") return "foreign";
     return this.#provenance;
   }
 
   /** When the composed text, or what it builds on, last changed: the latest over the cells. */
   #sinceNow(): number {
     let latest = this.#since;
-    for (const c of this.#chain().cells)
-      latest = Math.max(latest, sinces.get((c as unknown as { [CELL]: object })[CELL])?.() ?? 0);
+    for (const part of this.#parts().before) latest = Math.max(latest, part.since ?? 0);
     return latest;
   }
 
@@ -784,15 +772,11 @@ export class Model extends EventTarget {
     };
   }
 
-  // ---- cells that build on earlier cells (D92)
+  // ---- cells that build on earlier cells (D92, D117)
 
-  /** This model as the other cells read it. */
-  get #asCell(): Cell {
-    return this as unknown as Cell;
-  }
-
+  /** The model itself, whatever wraps it: the identity of a cell. */
   get [CELL](): Cell {
-    return this.#asCell;
+    return this as unknown as Cell;
   }
 
   get id(): string | undefined {
@@ -814,108 +798,40 @@ export class Model extends EventTarget {
   }
   set dependsOn(value: readonly (Playground | string)[]) {
     this.#declared = [...value];
-    this.#watchUses();
-    this.#usesChanged(true);
-  }
-
-  get uses(): readonly Use[] {
-    return usesOf(this.#asCell, this.#cells);
-  }
-
-  /** The cells this one builds on, in order, then this one; `error` when they cannot be joined. */
-  #chain(): { cells: Cell[]; error?: PlaygroundError } {
-    return chainOf(this.#asCell, this.#cells);
-  }
-
-  get #usesError(): { code: string; message: string } | undefined {
-    const error = this.#chain().error;
-    return error && { code: error.code, message: error.message };
+    for (const client of this.#clients) client.declared?.();
   }
 
   /**
-   * Every cell this one reaches through `dependsOn`, whether or not the chain is valid, to hear
-   * of changes in each (a change in a dependency's own dependencies reaches it through them),
-   * and the page's cells, to hear of an id that comes later.
+   * What the document is made of: the parts features put before the reader's own (the cells it
+   * builds on), each with who wrote it, and the error that keeps them from joining.
    */
-  #watchUses(): void {
-    for (const off of this.#offUses) off();
-    this.#offUses = [];
-    if (this.#disposed) return;
-    const seen = new Set<Cell>([this.#asCell]);
-    const queue: Cell[] = [this.#asCell];
-    while (queue.length > 0) {
-      const cell = queue.shift() as Cell;
-      for (const dep of cell.dependsOn) {
-        const found = typeof dep === "string" ? this.#cells.get(dep) : dep[CELL];
-        if (!found || seen.has(found)) continue;
-        seen.add(found);
-        queue.push(found);
-        this.#offUses.push((found as unknown as Playground).subscribe(() => this.#usesChanged()));
-      }
+  #parts(): { before: DocumentPart[]; error?: PlaygroundError } {
+    const before: DocumentPart[] = [];
+    let error: PlaygroundError | undefined;
+    for (const contribute of this.#contributions) {
+      const given = contribute();
+      before.push(...given.before);
+      error ??= given.error;
     }
-    this.#offUses.push(this.#cells.subscribe(() => this.#usesChanged()));
-    this.#usesKey = this.#currentUsesKey();
+    return { before, ...(error ? { error } : {}) };
   }
 
-  #currentUsesKey(): string {
-    const doc = this.#document();
-    return JSON.stringify([
-      doc.text.slice(0, doc.usesEnd),
-      this.uses,
-      this.#usesError,
-      this.#trust(),
-    ]);
+  /** The parts in order, the reader's own last, as the composition reads them. */
+  #composable(): { setup: string | undefined; prelude: string | undefined; code: string }[] {
+    return [
+      ...this.#parts().before,
+      { setup: this.#setup, prelude: this.#prelude, code: this.#code },
+    ].map((p) => ({ setup: p.setup, prelude: p.prelude, code: p.code }));
   }
 
-  /**
-   * Something this cell builds on changed (or `force`: its list did): when what it contributes to
-   * the document differs, this cell's outputs are stale, its live outputs follow, and an editor
-   * takes the new text in place (a moment after the last change: it holds the dependencies' text).
-   * Nothing runs by itself.
-   */
-  #usesChanged(force = false): void {
-    if (this.#disposed) return;
-    const key = this.#currentUsesKey();
-    if (key === this.#usesKey && !force) return;
-    this.#usesKey = key;
-    // A new dependency, or one that went, changes what is reachable.
-    this.#watchUses();
-    clearTimeout(this.#usesTimer);
-    this.#usesTimer = undefined;
-    if (this.#editor)
-      this.#usesTimer = setTimeout(() => {
-        this.#usesTimer = undefined;
-        this.#editor?.setPrefix(this.#prefix() ?? {});
-        this.#refresh();
-      }, USES_QUIET_MS);
-    // A dependency that turned foreign (or stopped being) moves the cell to the engine it calls for.
-    this.#placeEngine();
-    this.#scheduleLive();
-    void this.#syncHeadless().catch(() => {});
-    this.#refresh();
-  }
-
-  #document(): {
-    text: string;
-    firstLine: number;
-    codeStart: number;
-    usesEnd: number;
-    usesLines: number;
-    hash: string;
-  } {
-    const parts = this.#chain().cells.map((c) => ({
-      setup: c.setup,
-      prelude: c.prelude,
-      code: c.code,
-    }));
-    const composed = composeChain(parts, this.#conn?.manifest);
+  #document(): ComposedDocument {
+    const composed = composeChain(this.#composable(), this.#conn?.manifest);
     return { ...composed, hash: documentHash(composed.text) };
   }
 
-  /** The documents the editor folds before the setup. */
   /** What an editor holds before the code: the used cells' documents, the setup and the prelude (D49, D92). */
   #prefix(): Prefix | undefined {
-    const uses = this.#usedDocuments();
+    const uses = usedDocuments(this.#composable(), this.#conn?.manifest);
     if (!this.#setup && !this.#prelude && uses.length === 0) return undefined;
     const terminator = this.#conn?.manifest.document?.terminator;
     return {
@@ -924,15 +840,6 @@ export class Model extends EventTarget {
       ...(this.#prelude ? { prelude: this.#prelude.replace(/\n$/, "") } : {}),
       ...(terminator ? { terminator } : {}),
     };
-  }
-
-  #usedDocuments(): string[] {
-    const parts = this.#chain().cells.map((c) => ({
-      setup: c.setup,
-      prelude: c.prelude,
-      code: c.code,
-    }));
-    return usedDocuments(parts, this.#conn?.manifest);
   }
 
   /** The code changed with no editor to report it: a call of the site's, or a remote source's. */
@@ -1477,13 +1384,11 @@ export class Model extends EventTarget {
   }
 
   #whyDocument(): WhyDocument {
-    const chain = this.#chain();
-    const parts = chain.cells.map((c) => ({ setup: c.setup, prelude: c.prelude, code: c.code }));
     return {
       // The composed document's most foreign part decides: a cell that builds on foreign code runs that code too (D92, D115).
       provenance: this.#trust(),
       since: this.#sinceNow(),
-      text: composeChain(parts, this.#conn?.manifest).text,
+      text: composeChain(this.#composable(), this.#conn?.manifest).text,
     };
   }
 
@@ -1624,7 +1529,7 @@ export class Model extends EventTarget {
     if (by === "auto" && this.#holds(l, "auto", "auto")) return this.#snapshotOf(id);
     const kind = trigger ?? this.#ownTrigger(decl);
     // The cells it builds on must join into one document (D92).
-    const joined = this.#chain().error;
+    const joined = this.#parts().error;
     if (joined) throw joined;
     const info: RunInfo = extra.run ?? {
       id: `run-${++nextRun}`,
@@ -1688,11 +1593,7 @@ export class Model extends EventTarget {
         throw controller.signal.reason ?? new DOMException("", "AbortError");
       // A dependency changed a moment ago: the editor holds its text, and the server reads the
       // document from the editor, so the editor takes the new text in place before this run starts (D92).
-      if (this.#usesTimer !== undefined) {
-        clearTimeout(this.#usesTimer);
-        this.#usesTimer = undefined;
-        this.#editor?.setPrefix(this.#prefix() ?? {});
-      }
+      for (const client of this.#clients) client.beforeRun?.();
       await this.#editorMaking?.catch(() => {});
       await this.#installed();
       await this.#connect(conn);
@@ -2225,6 +2126,11 @@ export class Model extends EventTarget {
       package: () => (this.#conn as Connection).package,
       why: (by) => this.#why(by),
       document: () => this.#document(),
+      trust: () => this.#trust(),
+      prefix: () => this.#prefix(),
+      placeEngine: () => this.#placeEngine(),
+      scheduleLive: () => this.#scheduleLive(),
+      syncDocument: () => this.#syncHeadless(),
       layout: () => this.#layout,
       editor: () => this.#editor,
       uri: () => this.#uri,
@@ -2311,11 +2217,6 @@ export class Model extends EventTarget {
     for (const client of this.#clients) client.disposing?.();
     this.#disposed = true;
     clearTimeout(this.#changeTimer);
-    clearTimeout(this.#usesTimer);
-    this.#offCell?.();
-    this.#offCell = undefined;
-    for (const off of this.#offUses) off();
-    this.#offUses = [];
     this.cancel();
     this.#stopWaiting?.();
     this.#offEngine?.();
