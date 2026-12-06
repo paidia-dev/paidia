@@ -45,6 +45,7 @@ build/remote-control.js
 build/sandbox-record.js
 build/site.js
 build/verify.js
+cdn/element/argv-HASH.js
 cdn/element/autorun-HASH.js
 cdn/element/catalog-HASH.js
 cdn/element/cells-HASH.js
@@ -126,6 +127,7 @@ conformance/remote-host.js
 conformance/session.js
 conformance/world-host.js
 core/ansi.js
+core/argv.js
 core/cells.js
 core/changes.js
 core/code-range.js
@@ -153,6 +155,7 @@ core/editor/tokens.js
 core/encoding.js
 core/escape.js
 core/facade.js
+core/features/argv.js
 core/features/autorun.js
 core/features/cells.js
 core/features/examples.js

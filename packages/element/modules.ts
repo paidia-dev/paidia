@@ -86,7 +86,7 @@ export const MODULES = {
     loads: "near",
     needs: [],
     files: ["controls.js"],
-    budget: 10900,
+    budget: 10600,
     reach: "page",
   },
   pane: {
@@ -348,21 +348,32 @@ export const MODULES = {
   input: {
     holds:
       "the `input` feature (D91): the values of an output's stdin, argv and option fields, handed to every run and kept with the code",
-    by: ["an output that `takes` input or declares `options`, once its package is loaded"],
+    by: [
+      "a playground with `inputs` and an output that `takes` input or declares `options`, once its package is loaded",
+    ],
     loads: "near",
     needs: ["playground"],
     files: ["input"],
-    budget: 1000,
+    budget: 1100,
+    reach: "page",
+  },
+  argv: {
+    holds: "the page's own `argv` as the arguments of a run (D91)",
+    by: ["a playground with `argv` and no `inputs`"],
+    loads: "near",
+    needs: ["playground"],
+    files: ["argv"],
+    budget: 400,
     reach: "page",
   },
   "input-fields": {
     holds:
-      "the fields of an output that asks for input up front: a text area, a line, radio groups",
-    by: ["a selected output that `takes` input or declares `options`"],
+      "the fields of an output that asks for input up front (a text area, a line, radio groups) and their layout",
+    by: ["a playground with `inputs`, once its selected output declares input"],
     loads: "mount",
     needs: ["playground", "input"],
     files: ["input-fields"],
-    budget: 900,
+    budget: 1100,
     reach: "page",
   },
   "control-copy": {
@@ -416,7 +427,7 @@ export const MODULES = {
     loads: "active",
     needs: ["playground", "storage-codec"],
     files: ["share"],
-    budget: 600,
+    budget: 500,
     reach: "page",
   },
   markdown: {
