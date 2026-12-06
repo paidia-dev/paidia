@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { array, number, object } from "../protocol/schema.ts";
 import { configure } from "./config.ts";
-import { defineItemKind, siteFeatures, siteItemView } from "./seams.ts";
+import { defineItemKind, siteItemView } from "./item-kinds.ts";
+import { siteFeatures } from "./seams.ts";
 
 const points = object({ points: array(number()) });
 const item = (kind: string, data: unknown) => ({ kind, data });

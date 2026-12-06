@@ -8,7 +8,8 @@
  */
 import { parseAnsi } from "../core/ansi.ts";
 import type { Translator } from "../core/i18n.ts";
-import { type CatalogView, siteItemView } from "../kernel/index.ts";
+import type { CatalogView } from "../kernel/index.ts";
+import { siteGate } from "./site-gate.ts";
 import type { Item, Range } from "../protocol/index.ts";
 import { type Entry, h, outputSink, set } from "./dom.ts";
 import { type Linker, linkState } from "./linker.ts";
@@ -120,7 +121,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
   function drawView(first: Item): void {
     // A kind the site wrote a view for, whose item the kernel checked and froze: the site's view
     // draws it. Anything else is the framework's (D124).
-    const site = env.owner() ? siteItemView(first, env.owned()) : undefined;
+    const site = env.owner() ? siteGate.check?.(first, env.owned()) : undefined;
     const item = site?.item ?? first;
     const drawn = site ? `site ${item.kind}` : item.kind;
     if (kind !== drawn) {

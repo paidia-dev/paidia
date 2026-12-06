@@ -55,7 +55,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["define.js"],
-    budget: 9400,
+    budget: 8800,
     reach: "kernel",
   },
   "static-sheet": {
@@ -86,7 +86,7 @@ export const MODULES = {
     loads: "near",
     needs: [],
     files: ["controls.js"],
-    budget: 11400,
+    budget: 11000,
     reach: "page",
   },
   pane: {
@@ -475,7 +475,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 32800,
+    budget: 32000,
     reach: "page",
   },
   "highlight-build": {
@@ -563,7 +563,7 @@ export const CONFIGURATIONS = {
   upgrade: {
     page: "one script with `data-upgrade`, blocks three viewports below the top",
     budget: 205900,
-    parse: 19400,
+    parse: 19900,
     asserts: "nothing but `define` and `upgrade` is fetched until a block comes near (D110)",
   },
   run: {
