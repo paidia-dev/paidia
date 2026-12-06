@@ -5196,6 +5196,37 @@ and a trusted press through an element that shows the host sends; any other pres
 question; foreign code always does. `by: "reader"` and `remote: true` on `run()` give way to the
 reader's event. `ask` and `site` stay. Built by W6 and W9 (D108); until then `ask` is the default.
 
+### D94. The server's requests as keys and controls; degradations (2026-12-06)
+
+The language-server session already answered hover, completion, definition and diagnostics.
+It now carries the other editor requests, each gated by what the server declared.
+
+- **Keys and controls.** F12 definition, Shift-Alt-F format (the selection through range
+  formatting where the server has it), F2 rename, Shift-F12 references, Mod-. code actions,
+  Ctrl-Shift-[ and ] fold and unfold. The toolbar has `format`, `rename` and `code-actions`
+  (`paidia/controls`, `serverControl`): hidden with no server or without the capability,
+  disabled while the server is not ready or the document is read-only. Hiding and showing
+  never moves the toolbar's line (D106).
+- **Resting requests.** Document highlights (read and write kinds, two tokens) after 250 ms at
+  rest, folding ranges after 500 ms; there is no fold gutter, so nothing shifts the code.
+- **Rename** asks the prepare step first, so the input opens on the server's placeholder, and
+  a refusal says so. Rename, references and code actions are panels over the cursor
+  (a text input and listboxes), keyboard-first, in the lazy `refactor` chunk, loaded on use.
+  Their words are the editor's phrases, translated.
+- **Edits** from a server go through one path (`applyEdits`) with the event `input.rename`,
+  `input.fix` or `input.format`; provenance is unchanged by them: foreign stays foreign.
+- **Degradations.** `lackedFeatures(manifest, variantIndex)` (protocol) names the host
+  features the first variant declares and the running one lacks. The `degradations` feature
+  loads only when something is lacking; the pane says it once above its output, and the
+  snapshot's `degraded` lists the names. `docs/browsers.md` records, dated, what each of the
+  three browsers passes; in the builds measured none degrades, so the test removes JSPI.
+- **Conformance kit.** The session's diagnostics check waited a fixed time and failed under
+  load on a slow server (the Rust template, run in parallel). It now waits for the first
+  non-empty diagnostics at the session's version, up to its patience; a test with a server
+  that answers late holds it.
+- **Cost.** `editor-refactor` and `degradations` are rows of `modules.ts`; `editor-lsp` grew
+  (highlights, folding, keys). A page without a server downloads none of them.
+
 ### D103. The translation rework (2026-12-05)
 
 Amends D81. A review of the comparable libraries (Shoelace and Web Awesome, Video.js 10, Lit
