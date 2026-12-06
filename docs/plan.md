@@ -5955,7 +5955,8 @@ framework's chunks, so no other policy is needed.
 extension reaches what the site's script reaches and nothing more. `defineItemView` refuses
 `text/html`, every built-in kind and a name without a dot, and requires a `schema`; item data
 is hostile at all times, validated and frozen before a view sees it; items from a foreign
-package or foreign code never reach a site's view (W18).
+package or foreign code never reach a site's view (W18). Each wrapper's `itemView` and
+`controlView` mount a framework component into the host a view is given; they parse no markup.
 
 **Lint now.** W0 adds the layer rules as warnings in `biome.json` (`noRestrictedImports`):
 `packages/core` imports no view, element, wrapper or Solid; `packages/solid` (`packages/view`
@@ -6009,7 +6010,7 @@ next free number then.
 | 2 | W8, D117 | the model core, `FeatureHost`, the facade, `createModel`; the features moved one per commit |
 | 2 | W9a, D118 | `packages/view`: the DOM helpers, the playground's shell and toolbar on `paidia/controls`, `<paidia-control>`, the `editor` attribute, `configure({ defaults })`, the consent notice, Edit |
 | 2 | W9b, D126 | the rich views in plain DOM: the output and items panes, tabs, every item view by kind, item actions, the examples menu, the remote notice |
-| 2 | W9c, D127 | `paidia/solid` as a generated wrapper and hooks over `select()`; Solid out of the framework's chunks |
+| 2 | W9c, D127 | the wrappers native to their frameworks, Solid's added: state over `select()`, the code bound both ways, typed props and events, named slots, server rendering and hydration; no HTML sink in a wrapper; Solid out of the framework's chunks |
 | 2 | W10, D119 | `packages/sandbox/` and `Switch<S>`; `sandbox.level` removed; the escape tables moved beside their switches |
 | 3 | W11, D90 | markers, `ins` and `del`, labels, `diff` fences, bands, compare |
 | 3 | W12, D91 | input up front, copy, download |
@@ -6018,7 +6019,7 @@ next free number then.
 | 3 | W15, D121 | precompiled grammars |
 | 3 | W16, D122 | Trusted Types policies, `--trusted-types`, the `markup` switch |
 | 3 | W17, D123 | `autorun` |
-| 3 | W18, D124 | third-party seams: `defineItemView` (an item view is plain DOM, framework-neutral), `configure({ features, editorExtensions })`, the Markdown plugins' `allow` and `defaults`, module reports |
+| 3 | W18, D124 | third-party seams: `defineItemView` (a view mounted into a host node, framework-neutral) and each wrapper's `itemView` and `controlView`, `configure({ features, editorExtensions })`, the Markdown plugins' `allow` and `defaults`, module reports |
 | 4 | W19, D95 | follow, options, stepping, progress, tags, `inspect` |
 | 4 | W20, D96 | notes at build time, files, the hidden suffix |
 | 4 | W21, D97 | interactive input |
@@ -6076,12 +6077,107 @@ framework-neutral API for anyone building their own view."
   through the wrapper, which renders the element with the static view (D80), as React's
   `server` does. `docs/migrating.md` has a row for each export; the languages repository's site
   moves at the lock move after W9c.
-- **W16** needs no policy for Solid. **W18**'s `defineItemView` takes plain DOM: a view
-  function returns a node and an update for the next item, so a site may draw with any
-  framework inside it.
+- **W16** needs no policy for Solid. **W18**'s `defineItemView` takes a view mounted into a
+  host node (below), so a site may draw with any framework inside it.
 - **Rejected.** Solid kept for the rich views (17.7 kB on every page with rich output, and a
   second view technique). A template library (lit-html and the like): it parses markup, a second
   sink. A signals library inside the view: the model's slices already say what changed.
+
+**Amended 2026-12-06: native idioms at the edges, one view inside** *(the author's decision)*.
+The author: "the framework keeps one view implementation (plain DOM, `toNodes` the only HTML
+sink) and no framework-specific views. Instead, every generated wrapper (React, Preact, Vue,
+Svelte, Angular, Solid) feels native to its framework: its own state primitive over the model's
+`select()` slices (React hooks, Vue composables, Svelte runes, Angular signals, Solid signals;
+Preact by what is idiomatic there), so a component updates only on the slice it reads; two-way
+binding of `code` the framework's way (`v-model`, `bind:`, Angular's `model()` input or forms
+integration where that is idiomatic, a controlled `value` and `onChange` in React); typed props
+and events, generated from `api.ts` so they never drift; the framework's children passed to the
+element's named slots; server rendering through the static view and hydration without a
+mismatch warning; a small helper to write an item view or a control as that framework's
+component, mounted into the host node the neutral API hands out." W9c carries the wrappers, W18
+the helpers.
+
+| | State over `select()` | The code, both ways | Named slots | Server, then client | A site's view renders through |
+|---|---|---|---|---|---|
+| React | `usePlaygroundState(pg, pick)` (`useSyncExternalStore`) | `value`, `defaultValue`, `onChange(value, detail)` | props: `toolbar`, `runIcon`, … | `react-dom/server`, `hydrateRoot` | `createPortal` |
+| Preact | the same hooks, from `preact/hooks`; `playgroundSignal` in `paidia/preact/signals` | as React | as React | `preact-render-to-string`, `hydrate` | a portal as `preact/compat` makes one, without compat |
+| Vue | `usePlaygroundState` (a read-only `shallowRef`, released with its scope) | `v-model` (`modelValue`) | named slots: `#toolbar`, `#run-icon`, … | `@vue/server-renderer`, `createSSRApp` | `<Teleport>` |
+| Svelte | `playgroundState(pg, pick).current` (`createSubscriber`) | `bind:value` (`$bindable`) | snippets: `{#snippet runIcon()}` | `svelte/server`'s `render`, `hydrate` | `mount`, with the owner's `getAllContexts()` |
+| Angular | `playgroundSignal(pg, pick)` | `[(value)]` (`model()`) and `[formField]` (`FormValueControl`) | content projection, `slot="…"` | `@angular/ssr`, `provideClientHydration` | `createComponent`, with the host element and the directive's injector |
+| Solid | `createPlaygroundState(pg, pick)`: an accessor (`from()`) | as React | as React | `@solidjs/web`'s `renderToString`, `hydrate` | `<Portal mount>` |
+
+- **The bound value is `value`** (Vue's `v-model`), as each framework's form controls name
+  theirs and as Angular's `FormValueControl` requires; the element keeps `code`. One name per
+  framework: `code`, `defaultCode`, `onCodeChange`, `v-model:code` and `bind:code` go, each with
+  a row in `docs/migrating.md`.
+- **Writes.** The wrapper sets the element's `code` only when the framework's value becomes a
+  text the element did not report. An echo, also a late one, is never written back, so a
+  binding never moves the cursor, drops typed text or touches provenance; a site's write of
+  other text is the site's `code` (D115). `defaultValue` is read once. A value is never forced
+  back over the reader's edits, as the frameworks' own code-editor components do.
+- **Slots.** Each slot in `api.ts` becomes a prop, a named slot or a snippet, in the
+  framework's name form (`run-icon` is `runIcon`). Its content goes into an element with that
+  `slot` attribute, which the element's sheet shows with `display: contents` (`::slotted`), so it
+  adds no box. A child that carries `slot="…"` itself works in every framework.
+- **No HTML sink in a wrapper.** The sink lint's exemptions for `react/server.ts` and the Vue
+  and Svelte generators end. `StaticCode` draws highlighted code from the highlighter's tokens
+  with the framework's own elements; setup, prelude, tests and examples reach the element as
+  text the renderer escapes, or as properties.
+- **Angular** gets a standalone directive per element: signal inputs, `output()` and `model()`
+  generated from `api.ts`, so a template needs no `CUSTOM_ELEMENTS_SCHEMA` and is type-checked,
+  and it needs no zone.js. It is partially
+  compiled, Angular's library format (compiling in the browser needs `eval`, which the policy
+  refuses). If `[formField]` binds only a component, it is a component with `<ng-content />` on
+  the same selector.
+- **Preact**'s hooks come with Preact; the signal form serves a site already on signals, with
+  `@preact/signals-core` an optional peer. **Svelte**'s `playgroundStore` goes: runes and
+  `.current` are Svelte 5's idiom, and one way is enough. **Solid 2** has no `prop:` or `on:` namespace, so
+  its wrapper sets properties and listeners from a ref, as React's does.
+- **The helpers (W18).** The neutral contract is `view(host, item, ctx)`, returning
+  `{ update(item), destroy() }`. The host is an element whose inside the view owns. W9a gives a
+  control's `view` the same shape, and W9b writes the built-in item views to it.
+  - A site's view gets its host in the light DOM: a child of the element, slotted where the
+    view goes. The site's stylesheet styles it (page rules do not reach into a shadow root),
+    and its framework's events behave as anywhere on the page.
+  - Each wrapper's `itemView(Component)` and `controlView(Component)` return such a view. It
+    renders through the wrapper component that owns the element, with the framework's portal,
+    so the site's context (theme, translations, router, stores) reaches it. A host whose
+    element no wrapper owns gets a root of its own. Props update in place; `destroy` unmounts.
+  - The helpers add no check of their own and parse no markup. The item a view gets is
+    validated by its schema and frozen, and a foreign item never reaches a site's view (the
+    kernel's rule, as before).
+- **Size.** Each wrapper within the `wrappers` configuration's 2 kB. A page that does not use
+  the helpers or the signal form does not fetch them.
+- **Tests.** One consumer page per framework, rendered on the server and hydrated, proves the
+  idioms in one test with steps:
+  - no hydration warning;
+  - a component that reads one slice does not render when another changes;
+  - the binding, both ways;
+  - a typed event;
+  - a named slot;
+  - from W18, one item view written as that framework's component.
+
+  `tests/consumers/vite` gains Solid; `tests/consumers/angular` gains the directive and a form.
+- **Checked 2026-12-06.**
+  - Installed: React 19.3, Preact 11.3, Vue 3.5.47, Svelte 5.60, Angular 22.3, Solid 2.0.4.
+  - React's DOM reference: a custom element gets a property when it defines one, and events
+    are `on` plus the exact name.
+  - Angular's signal-forms guide: `FormValueControl` and its `value` model are stable since
+    22.0 and serve reactive and template-driven forms too; ControlValueAccessor is kept for
+    compatibility.
+  - Angular's `model()` guide.
+  - Svelte's `svelte/reactivity` (`createSubscriber`, since 5.7) and `$bindable`.
+  - Preact's signals guide.
+  - Solid's 2.0 cheatsheet: `from()` takes a subscribe function; no namespaces on elements.
+  - Vue's component `v-model` guide: `defineModel` is recommended since 3.4.
+  - React's `createPortal` reference: a portal also fills a node managed outside React.
+  - Svelte's `mount` takes a `context` map; `getAllContexts()` reads the owner's.
+  - Chrome's guide to styling web components: page rules reach slotted light-DOM content, not
+    a shadow root.
+- **Rejected.** A view per framework (the author's decision). ControlValueAccessor: legacy
+  beside `FormValueControl`. `v-model:code` or `bind:code` beside `value`: two names for one
+  thing. A root of its own for every view: the site's context would not reach it. A site's view
+  inside the shadow root: the site's stylesheet would not reach it.
 
 ### D109. The default sandbox, protection by protection (2026-12-05) *(approved by the author)*
 
