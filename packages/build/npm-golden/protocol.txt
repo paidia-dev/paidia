@@ -6,6 +6,7 @@ ansi.js
 blobs.js
 chain.js
 compiled-grammar.js
+diff-fence.js
 directory.js
 error.js
 features.js
