@@ -39,6 +39,7 @@ export interface FrameIndex {
     | {
         network?: readonly string[] | undefined;
         renderers?: "package" | readonly string[] | undefined;
+        autorun?: "off" | undefined;
         /** The worker frames made for `network`, in the directory `frame/network/`. */
         frames?: Partial<Record<"wasm" | "eval" | "plain", string>> | undefined;
       }
@@ -75,6 +76,11 @@ export function checkIndexSandbox(index: FrameIndex, served: boolean): void {
     throw new PlaygroundError(
       "sandbox-mismatch",
       `the directory was built with renderers "${renderers}" and the page's configure({ sandbox }) says "${renderersKey(page.renderers)}": give \`paidia site --renderers\` and configure the same value`,
+    );
+  if ((recorded?.autorun ?? "marked") !== page.autorun)
+    throw new PlaygroundError(
+      "sandbox-mismatch",
+      `the directory was built with autorun "${recorded?.autorun ?? "marked"}" and the page's configure({ sandbox }) says "${page.autorun}": give \`paidia site --autorun off\` and configure the same value`,
     );
 }
 

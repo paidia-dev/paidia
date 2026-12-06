@@ -6,7 +6,7 @@
  * may reach stops changing: `sandbox`, `remotes`, `sources`, `base`, `frames`,
  * `frameDocument` and `integrity` (D105). A later call may repeat a value, and a switch's
  * value may be made stricter (D119: `consent` along `site`, `notice`, `ask`, a shorter `network` list, fewer
- * `renderers`; the build must have been given the stricter value too, else the next engine
+ * `renderers`, `autorun` from `"marked"` to `"off"`; the build must have been given the stricter value too, else the next engine
  * is a `sandbox-mismatch`); any other change is `sandbox-frozen`. `configure` copies its
  * argument, and the settings it hands out are frozen snapshots, never the live values.
  */
@@ -14,6 +14,7 @@ import { renderersKey } from "../protocol/renderers.ts";
 import type { Catalogue } from "../protocol/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import type { FrameKind } from "../sandbox/frame/policy.ts";
+import { validateAutorun } from "../sandbox/autorun/validate.ts";
 import { validateNetwork } from "../sandbox/network/validate.ts";
 import { validateRenderers } from "../sandbox/renderers/validate.ts";
 import type { PageLimits } from "../protocol/remote.ts";
@@ -68,7 +69,7 @@ let indexIntegrity: string | undefined;
 export function configure(given: {
   base?: string | URL;
   messages?: Record<string, Omit<Catalogue, "$lang">>;
-  /** The sandbox's settings (D105, D109): `network`, `renderers` and `consent`; `autorun` is planned. */
+  /** The sandbox's settings (D105, D109): `network`, `renderers`, `autorun` and `consent`. */
   sandbox?: SandboxOptions;
   /**
    * The remotes this site operates (D93), by name: `remote="<name>"` on an element, or
@@ -89,7 +90,7 @@ export function configure(given: {
   /**
    * What an element does when the page does not say (D118): `editor`, the rung of a playground
    * with no `editor` attribute, and the rung the Edit control raises `none` to; `autorun`,
-   * recorded and inert until autorun is built. Changeable after the first engine: these only
+   * the mark of every playground (D123). Changeable after the first engine: these only
    * choose how much a page draws.
    */
   defaults?: Defaults;
@@ -149,8 +150,7 @@ export function configure(given: {
  * The sandbox's settings (docs/plan.md D105). Only `configure({ sandbox })` in the
  * site's own script sets them: never an attribute, `data-pg-*`, a fence, `upgrade()`,
  * `embed.js`'s `data-*`, `index.json`, a manifest, a message, the URL or storage.
- * Built so far: `network`, `renderers` and `consent`. Planned (D109): `autorun`, a mark in the
- * page that `"off"` here refuses. Each switch's value is checked by its directory's
+ * Each switch's value is checked by its directory's
  * `validate.ts` under `packages/sandbox/` (D119).
  */
 export interface SandboxOptions {
@@ -167,8 +167,13 @@ export interface SandboxOptions {
    * package's never run. The build must be given the same value (`--renderers`).
    */
   renderers?: "built-in" | "package" | readonly string[];
-  /** Only `false` so far: nothing runs before the reader acts. Planned: `"marked"` (default) or `"off"` (D109). */
-  autorun?: false;
+  /**
+   * Whether a playground that carries the mark runs when it comes near (D109 row 4, D123).
+   * `"marked"` (the default): the page's own text runs, only where the page says `autorun`;
+   * `"off"`: every mark is refused, for a site that takes markup from strangers. The build must
+   * be given the same value (`--autorun off`).
+   */
+  autorun?: "marked" | "off";
   /**
    * How the reader agrees to send code to a remote (D93, D109 row 22, D118). `"notice"` (the
    * default): the Run the framework draws reads "Run on {host}", and a press of it sends; any
@@ -183,7 +188,7 @@ export interface Sandbox {
   /** Sorted, without repeats. */
   network: readonly string[];
   renderers: "built-in" | "package" | readonly string[];
-  autorun: false;
+  autorun: "marked" | "off";
   consent: "notice" | "ask" | "site";
 }
 
@@ -191,7 +196,7 @@ export interface Sandbox {
 let sandbox: Readonly<Sandbox> = Object.freeze({
   network: Object.freeze([]),
   renderers: "built-in",
-  autorun: false,
+  autorun: "marked",
   consent: "notice",
 });
 let frozen = false;
@@ -202,7 +207,7 @@ const consentRank = (c: Sandbox["consent"]): number => (c === "site" ? 0 : c ===
 /**
  * Whether `next` is at least as strict as `current` for every switch (D119): what a call may
  * still do after the freeze. `network` may only lose origins, `renderers` narrow
- * (`"package"`, then a list, then `"built-in"`), `consent` move along `site`, `notice`, `ask`.
+ * (`"package"`, then a list, then `"built-in"`), `consent` move along `site`, `notice`, `ask`, `autorun` go from `"marked"` to `"off"`.
  */
 function stricter(next: Sandbox, current: Sandbox): boolean {
   const rank = (r: Sandbox["renderers"]): number =>
@@ -211,6 +216,7 @@ function stricter(next: Sandbox, current: Sandbox): boolean {
   return (
     subset(next.network, current.network) &&
     consentRank(next.consent) >= consentRank(current.consent) &&
+    (next.autorun === current.autorun || next.autorun === "off") &&
     (renderersKey(next.renderers) === renderersKey(current.renderers) ||
       rank(next.renderers) < rank(current.renderers) ||
       (typeof next.renderers !== "string" &&
@@ -232,10 +238,8 @@ function checkSandbox(given: unknown): Sandbox {
     try {
       if (key === "network") next.network = validateNetwork(value);
       else if (key === "renderers") next.renderers = validateRenderers(value);
-      else if (key === "autorun") {
-        if (value !== false)
-          bad(`autorun ${JSON.stringify(value)} is not available: only false so far`);
-      } else if (key === "consent") {
+      else if (key === "autorun") next.autorun = validateAutorun(value);
+      else if (key === "consent") {
         if (value !== "notice" && value !== "ask" && value !== "site")
           bad(`consent ${JSON.stringify(value)} must be "notice", "ask" or "site"`);
         next.consent = value as Sandbox["consent"];
@@ -258,7 +262,7 @@ function checkSandbox(given: unknown): Sandbox {
 export interface Defaults {
   /** The editor rung of a playground with no `editor` attribute (D114); `"full"` where unset. */
   editor?: "none" | "basic" | "full";
-  /** Mark every playground to run when it comes near (recorded; inert until D108's W17). */
+  /** Mark every playground to run when it comes near (D123): the page's own text only, refused by `sandbox.autorun: "off"`. */
   autorun?: boolean;
 }
 

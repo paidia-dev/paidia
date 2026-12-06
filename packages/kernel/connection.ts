@@ -29,10 +29,11 @@ import {
 import { applyChanges } from "../protocol/text.ts";
 import { Admission, type By, type Provenance, type Why } from "./admit.ts";
 import type { CatalogEntry } from "./catalog.ts";
+import type { Autorun } from "../sandbox/switch.ts";
 import { chooseRemote, defaultBase } from "./config.ts";
 import { nameHost, startReader } from "./reader.ts";
 import type { EngineState, RunLimits } from "./engine.ts";
-import { type Language, type Registry, registry } from "./registry.ts";
+import { autorunGate, type Language, type Registry, registry } from "./registry.ts";
 import { Client, Timeout } from "./rpc.ts";
 
 /** The requests `request()` sends: questions about a document, none that changes or runs it. */
@@ -168,6 +169,8 @@ export interface Connection {
   /** Whether this connection's engine is the one a document of `trust` runs in (else open another, `follows` this). */
   suits(trust: Provenance): boolean;
   onState(handler: (state: EngineState) => void): () => void;
+  /** The autorun switch's rules, loaded now; none when the site turned autorun off (D123). The page's `autorun` feature asks for them. */
+  autorun(): Promise<Autorun | undefined>;
   /** A run's admission (D115), alone: refused with `foreign-code`; the reader's press is recorded as consent. */
   admit(why: Why): void;
   /**
@@ -477,6 +480,7 @@ function connect(
       return true;
     },
     onState: (handler) => l.engine.onState(handler),
+    autorun: () => autorunGate(),
     admit: (why) => {
       noted(why);
       admission.admit("run", why);

@@ -8,6 +8,7 @@
  *   call (the validators together stay under 1.5 kB of lean script);
  * - `page.ts`: `page`, a chunk loaded through the loader's guard at the first engine start,
  *   only when the page's value is not the default (a chunk that fails to load fails the start);
+ *   the autorun switch's is loaded instead by the first playground that carries its mark;
  * - `build.ts`, `verify.ts`: Node only, what `paidia site` writes for a value and what
  *   `paidia verify` checks of the record;
  * - `policy.ts` (the frame's policy rules, where the switch changes them) and `expected.json`
@@ -16,6 +17,7 @@
  * The set is closed: a switch from outside this directory is not a seam, and adding or
  * widening one needs the author's approval and a table (`.claude/rules/sandbox.md`).
  */
+import type { By } from "../kernel/admit.ts";
 import type { FrameSource, FrameVariant, Release } from "../kernel/frames.ts";
 import type { Launched, Launcher } from "../kernel/sandbox.ts";
 import type { Policy } from "../protocol/manifest.ts";
@@ -37,12 +39,48 @@ export interface PageHost {
     html: string,
     options: { policy: Policy; extra?: readonly string[] },
   ): Promise<Launcher>;
+  /**
+   * A fresh `by` that the kernel admits as an autorun (D123): for the page's own text and
+   * nothing else, while `sandbox.autorun` is `"marked"`. Only the autorun switch's `page.ts`
+   * asks for one.
+   */
+  autorunBy(): By;
 }
 
 export type { FrameSource, FrameVariant, Release };
 
+/** What the page knows of a marked playground when an autorun is weighed (D123). */
+export interface AutorunFacts {
+  /** The hash of the text the playground holds now, and of the page's markup when its element was parsed. */
+  readonly hash: string;
+  readonly originalHash: string;
+  /** Who wrote each part of the composed document: the cells it builds on, then its own code. */
+  readonly provenances: readonly string[];
+  /** Whether a worker of the package would run on a remote. */
+  readonly remote: boolean;
+}
+
+/** A marked playground that waits for its turn (D123). */
+export interface AutorunEntry {
+  /** The element whose box says when the playground is near the viewport. */
+  readonly near: Element;
+  facts(): AutorunFacts;
+  /** Runs the playground with `by`, the kernel's admission for an autorun; settles when the run ends. */
+  start(by: By): Promise<unknown>;
+}
+
+/** The autorun switch's answer to the `autorun` feature (D123). */
+export interface Autorun {
+  /** Whether the rules allow this playground to autorun now, for the facts as they are. */
+  permits(facts: AutorunFacts): boolean;
+  /** Starts `entry` once, when the rules allow it and it is its turn; returns what withdraws it. */
+  enlist(entry: AutorunEntry): () => void;
+}
+
 /** What a switch's `page.ts` hands the kernel. */
 export interface PageHooks {
+  /** Runs marked playgrounds when they come near. */
+  autorun?: Autorun;
   /** Replaces how this page's worker frames are opened: `inner` is the default's way. */
   launcher?(inner: FrameOpener): FrameOpener;
   /** Whether a site package's own renderers run (never asked of a foreign package). */

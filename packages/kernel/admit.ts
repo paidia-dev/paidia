@@ -19,17 +19,40 @@
  *
  * An event is the reader's for one line of connections only: a second use elsewhere is refused.
  * `by` may also be a token that `node.ts` mints for tests under Node (never in a browser).
+ *
+ * An autorun (D123) is neither: the autorun switch's page side asks the kernel for a token (a
+ * `PageHost` call, `mintAutorun`), and the kernel admits it only while `sandbox.autorun` is
+ * `"marked"` and only for a document the page wrote whole (provenance `page`): never the
+ * reader's edit, never foreign text. It is not a press and admits nothing foreign.
  */
 import { documentHash, PlaygroundError } from "../protocol/index.ts";
+import { sandboxSettings } from "./config.ts";
 import { eventOf, inspect, type Act, type Press } from "./reader.ts";
 
 /** Who asks: an event the reader caused, or the site's script (`"host"`); a token stands for the reader under Node. */
-export type By = Event | { readonly nativeEvent: Event } | "host" | ReaderToken;
+export type By = Event | { readonly nativeEvent: Event } | "host" | ReaderToken | AutorunToken;
 
 /** A stand-in for the reader in tests under Node (`node.ts`); refused where `document` exists. */
 export interface ReaderToken {
   readonly reader: true;
 }
+
+/** The kernel's admission of an autorun (D123); only `mintAutorun` makes one. */
+export interface AutorunToken {
+  readonly autorun: true;
+}
+
+const autoruns = new WeakSet<object>();
+
+/** @internal A new autorun admission; only the kernel's `PageHost` gives it to the autorun switch's page side. */
+export function mintAutorun(): AutorunToken {
+  const token = Object.freeze({ autorun: true as const });
+  autoruns.add(token);
+  return token;
+}
+
+const isAutorun = (by: unknown): by is AutorunToken =>
+  typeof by === "object" && by !== null && autoruns.has(by);
 
 /** Who wrote a text (D105): the page, the reader, or someone else (a share link, another user, a remote change). */
 export type Provenance = "page" | "reader" | "foreign";
@@ -147,6 +170,14 @@ export class Admission {
    */
   admit(cls: Class, why: Why, text: string = why.document.text): void {
     const d = why.document;
+    if (isAutorun(why.by)) {
+      if (sandboxSettings().autorun !== "marked" || d.provenance !== "page")
+        throw new PlaygroundError(
+          "foreign-code",
+          "autorun was refused: it runs only the page's own text, and only where the site has not turned autorun off",
+        );
+      return;
+    }
     if (d.provenance !== "foreign") return;
     const hash = documentHash(text);
     if (this.#has(cls, hash)) return;

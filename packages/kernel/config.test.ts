@@ -24,7 +24,7 @@ import { webStorage } from "../core/storage.ts";
 const DEFAULT = {
   network: [],
   renderers: "built-in",
-  autorun: false,
+  autorun: "marked",
   consent: "notice",
 };
 
@@ -52,7 +52,7 @@ describe("configure({ sandbox }) (D105)", () => {
   it("accepts the default spelled out, and an empty object", () => {
     configure({ sandbox: {} });
     configure({
-      sandbox: { network: [], renderers: "built-in", autorun: false },
+      sandbox: { network: [], renderers: "built-in", autorun: "marked" },
     });
     expect(sandboxSettings()).toEqual(DEFAULT);
   });
@@ -104,7 +104,8 @@ describe("configure({ sandbox }) (D105)", () => {
     [{ network: ["https://a.example:443"] }, /exact origin/],
     [{ network: [7] }, /not a string/],
     [{ renderers: "none" }, /renderers "none"/],
-    [{ autorun: true }, /autorun true/],
+    [{ autorun: true }, /autorun true must be "marked" or "off"/],
+    [{ autorun: false }, /autorun false is gone/],
     [{ consent: "always" }, /consent "always"/],
     [{ allowSameOrigin: true }, /unknown key "allowSameOrigin"/],
   ])("refuses %j with a TypeError naming the value", (sandbox, message) => {
@@ -214,14 +215,13 @@ describe("where the sandbox is never read from (D105)", () => {
     sandbox: "page-origin",
     level: "page-origin",
     network: "https://evil.example",
-    autorun: "true",
     consent: "site",
   };
 
   it("a fence", () => {
     const meta = `playground ${Object.entries(hostile)
       .map(([k, v]) => `${k}=${v}`)
-      .join(" ")} sandbox level=page-origin autorun`;
+      .join(" ")} sandbox level=page-origin`;
     const fence = parseFence(meta);
     expect(fenceAttributes(fence)).toEqual({});
     expect(sandboxSettings()).toEqual(DEFAULT);
@@ -239,8 +239,7 @@ describe("where the sandbox is never read from (D105)", () => {
 
   it("an element's attributes", () => {
     for (const spec of [paidiaPlayground, paidiaOutput, paidiaItems])
-      for (const name of spec.attributes)
-        expect(name).not.toMatch(/sandbox|level|network|autorun|consent/);
+      for (const name of spec.attributes) expect(name).not.toMatch(/sandbox|level|network|consent/);
   });
 
   it("embed.js's data-*", () => {
@@ -471,6 +470,12 @@ describe("frozen when the first engine starts (D105)", () => {
     expect(() => configure({ sandbox: { consent: "notice" } })).toThrowError(frozen);
     expect(() => configure({ sandbox: { consent: "site" } })).toThrowError(frozen);
     expect(sandboxSettings().consent).toBe("ask");
+    // Autorun goes from "marked" to "off", never back.
+    configure({ sandbox: { autorun: "marked" } });
+    configure({ sandbox: { autorun: "off" } });
+    expect(sandboxSettings().autorun).toBe("off");
+    expect(() => configure({ sandbox: { autorun: "marked" } })).toThrowError(frozen);
+    expect(sandboxSettings().autorun).toBe("off");
   });
 
   it("still refuses a bad value with a TypeError, and the old level key", () => {

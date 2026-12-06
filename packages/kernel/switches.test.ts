@@ -12,13 +12,14 @@ vi.mock("../sandbox/index.ts", () => ({
     renderers: async (settings: unknown) => ({
       renderer: (id: string) => settings === "package" || (settings as string[]).includes(id),
     }),
+    autorun: async () => ({ autorun: { permits: () => true, enlist: () => () => {} } }),
   },
 }));
 
-const { networkHooks, rendererAllowed } = await import("./switches.ts");
+const { autorunGate, networkHooks, rendererAllowed } = await import("./switches.ts");
 const host = {} as never;
 
-afterEach(() => configure({ sandbox: { network: [], renderers: "built-in" } }));
+afterEach(() => configure({ sandbox: { network: [], renderers: "built-in", autorun: "marked" } }));
 
 describe("the page's side of the switches (D119)", () => {
   it("loads nothing for the default", async () => {
@@ -30,6 +31,12 @@ describe("the page's side of the switches (D119)", () => {
     configure({ sandbox: { renderers: ["toy"] } });
     expect(await rendererAllowed("toy")).toBe(true);
     expect(await rendererAllowed("other")).toBe(false);
+  });
+
+  it("loads the autorun rules for a marked playground, and none when the site turned autorun off (D123)", async () => {
+    expect((await autorunGate(host))?.permits).toBeTypeOf("function");
+    configure({ sandbox: { autorun: "off" } });
+    expect(await autorunGate(host)).toBeUndefined();
   });
 
   it("fails the start when a switch's chunk does not load, and tries again at the next", async () => {

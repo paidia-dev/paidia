@@ -1,0 +1,14 @@
+{
+  "build": "autorun",
+  "attempts": {
+    "a marked block near the viewport": "runs",
+    "a second marked block": "runs",
+    "a marked block far from the viewport": "waits",
+    "an unmarked block": "refused",
+    "a later write of value": "refused",
+    "a share link": "refused",
+    "a stored entry": "refused",
+    "Save-Data": "refused",
+    "sandbox.autorun off": "refused"
+  }
+}

@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { Admission, mintToken, type Why, type WhyDocument } from "./admit.ts";
+import { afterEach, describe, expect, it } from "vitest";
+import { Admission, mintAutorun, mintToken, type Why, type WhyDocument } from "./admit.ts";
+import { configure } from "./config.ts";
 
 const doc = (over: Partial<WhyDocument> = {}): WhyDocument => ({
   provenance: "page",
@@ -9,6 +10,8 @@ const doc = (over: Partial<WhyDocument> = {}): WhyDocument => ({
 });
 const why = (by: Why["by"], over: Partial<WhyDocument> = {}): Why => ({ by, document: doc(over) });
 const foreign = (text: string, since = 0) => ({ provenance: "foreign" as const, text, since });
+
+afterEach(() => configure({ sandbox: { autorun: "marked" } }));
 
 describe("admission (D105, D111, D115)", () => {
   it("lets the page's and the reader's text run, whoever asks", () => {
@@ -64,6 +67,27 @@ describe("admission (D105, D111, D115)", () => {
       expect(() => a.admit("run", why(forged as never, foreign("x")))).toThrow(/share link/);
     expect(a.reader(mintToken())).toBe(true);
     expect(a.reader("host")).toBe(false);
+  });
+
+  it("admits an autorun only for text the page wrote, while the site has not turned it off (D123)", () => {
+    const a = new Admission();
+    const by = mintAutorun();
+    expect(() => a.admit("run", why(by))).not.toThrow();
+    // The reader's edit and foreign text are not the page's, and no press is faked by the token.
+    for (const provenance of ["reader", "foreign"] as const)
+      expect(() => a.admit("run", why(by, { provenance }))).toThrow(
+        expect.objectContaining({
+          code: "foreign-code",
+          message: expect.stringMatching(/autorun/),
+        }),
+      );
+    expect(a.reader(by)).toBe(false);
+    // A look-alike is no token: foreign text still waits for the reader.
+    expect(() => a.admit("run", why({ autorun: true } as never, foreign("x")))).toThrow(
+      /share link/,
+    );
+    configure({ sandbox: { autorun: "off" } });
+    expect(() => a.admit("run", why(by))).toThrow(/autorun was refused/);
   });
 
   it("carries the admission to the reader's typing after their first press, from the text they admitted", () => {

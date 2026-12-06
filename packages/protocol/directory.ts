@@ -116,6 +116,7 @@ export const directoryIndex = object({
     object({
       network: optional(array(string({ minLength: 1 }))),
       renderers: optional(union([literal("package"), array(string({ minLength: 1 }))])),
+      autorun: optional(literal("off")),
       frames: optional(
         object({
           wasm: string({ minLength: 1 }),

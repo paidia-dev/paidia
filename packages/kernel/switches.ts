@@ -4,10 +4,12 @@
  * loaded through the loader's guard at the first engine (`networkHooks` launches its frames,
  * `rendererHooks` answers for a package's renderers). A default page loads none, and a chunk
  * that fails to load fails the engine start (never a start without the switch).
- * Foreign code runs at the default and asks for none (D115).
+ * Foreign code runs at the default and asks for none (D115). The autorun switch is the one
+ * whose chunk is not loaded at the first engine: `autorunGate` loads it for the first
+ * playground that carries the mark (D123), and answers nothing when the site turned it off.
  */
 import { PlaygroundError } from "../protocol/error.ts";
-import { PAGES, type PageHooks, type PageHost } from "../sandbox/index.ts";
+import { type Autorun, PAGES, type PageHooks, type PageHost } from "../sandbox/index.ts";
 import { sandboxSettings } from "./config.ts";
 
 const none: PageHooks = {};
@@ -51,4 +53,12 @@ export async function rendererHooks(): Promise<PageHooks> {
 /** Whether the page lets a site package's own renderers run. */
 export async function rendererAllowed(id: string): Promise<boolean> {
   return (await rendererHooks()).renderer?.(id) === true;
+}
+
+/** The autorun switch's rules, loaded once for a playground that carries the mark; none when the site's value is `"off"` (D123). */
+export async function autorunGate(host: PageHost): Promise<Autorun | undefined> {
+  const { autorun } = sandboxSettings();
+  return autorun === "off"
+    ? undefined
+    : (await load("autorun", autorun, () => PAGES.autorun(autorun, host))).autorun;
 }

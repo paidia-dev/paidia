@@ -24,12 +24,13 @@ import {
   useRendererGate,
 } from "./catalog.ts";
 import { PlaygroundError } from "../protocol/error.ts";
+import { mintAutorun } from "./admit.ts";
 import type { FrameOpener } from "../sandbox/switch.ts";
 import { type RemoteSettings, sandboxSettings } from "./config.ts";
 import { Engine } from "./engine.ts";
 import { frameSource } from "./frames.ts";
 import { openFrame, openInlineFrame } from "./sandbox.ts";
-import { networkHooks, rendererAllowed, rendererHooks } from "./switches.ts";
+import { autorunGate as gate, networkHooks, rendererAllowed, rendererHooks } from "./switches.ts";
 import type { PageHost } from "../sandbox/switch.ts";
 
 useRendererGate(rendererAllowed);
@@ -39,7 +40,11 @@ const host: PageHost = {
   frameSource: async (kind, variant) => frameSource(kind, await releaseFrames(), variant),
   openFrame,
   openInlineFrame,
+  autorunBy: mintAutorun,
 };
+
+/** The autorun switch's rules for a playground that carries the mark, or none when the site turned autorun off (D123). */
+export const autorunGate = (): ReturnType<typeof gate> => gate(host);
 
 /** A package as a registry knows it: the catalog's entry and its engine, made when first read. */
 export interface Language extends CatalogEntry {

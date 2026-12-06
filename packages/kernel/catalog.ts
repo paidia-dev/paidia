@@ -83,13 +83,14 @@ export interface Index {
   packages: IndexEntry[];
   frames: Frames;
   /**
-   * What the build recorded of the sandbox (D105): the `network` list and `renderers` it was
+   * What the build recorded of the sandbox (D105): the `network` list, `renderers` and `autorun` it was
    * given, and the worker frames it made for that list. Data only: the page compares it
    * with its own `configure({ sandbox })` and never adopts it.
    */
   sandbox?: {
     network?: string[];
     renderers?: "package" | readonly string[];
+    autorun?: "off";
     frames?: Partial<Record<Policy, string>>;
   };
   /** The stored files' directory, relative to `index.json`. */
