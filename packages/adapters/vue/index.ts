@@ -2,7 +2,8 @@
 /**
  * `paidia/vue` (docs/plan.md D89, D127): the four elements as Vue components
  * (`Playground`, `PlaygroundOutput`, `PlaygroundItems`, `PlaygroundControl`), typed props, events
- * and named slots, and the composables. The components are printed from the elements'
+ * and named slots, the composables, and `itemView` and `controlView` (a Vue component as the view
+ * of an item kind or a control, docs/plan.md D124). The components are printed from the elements'
  * API (`packages/adapters/gen`); they are plain `defineComponent`s, so no
  * `isCustomElement` setting is needed. Vue 3.5.
  *
@@ -12,4 +13,11 @@
  */
 export * from "./generated/components.ts";
 export { useElementPlayground, usePlaygroundState } from "./hooks.ts";
+export {
+  type ControlViewProps,
+  controlView,
+  type ItemViewProps,
+  itemView,
+  type SiteItem,
+} from "./views.ts";
 export type { PlaygroundModel, PlaygroundSnapshot } from "../../element/generated/elements.ts";

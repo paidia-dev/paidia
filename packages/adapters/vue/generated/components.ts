@@ -4,6 +4,7 @@
 
 import { defineComponent, h, onBeforeUnmount, onMounted, shallowRef, watchPostEffect } from "vue";
 import type { PropType, SlotsType, VNode } from "vue";
+import { adopt, drawPortals, newPortals } from "../portals.ts";
 import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, CodeRange, Diagnostic, ExampleItem, Hover, InlayHint, Item, Live, MessageOverrides, OutputDecl, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RangeInput, RunInfo, RunOptions, StorageOption, TextChange, Token } from "../../../element/generated/elements.ts";
 
 interface Spec {
@@ -99,6 +100,9 @@ function useHost(
   slots: Readonly<Record<string, ((...args: any[]) => VNode[]) | undefined>>,
 ): () => VNode {
   const element = shallowRef<any>(null);
+  // The views a site registered (itemView, controlView) are teleported by this component.
+  const portals = newPortals();
+  let release = (): void => {};
   const first: string | undefined = props["modelValue"] ?? props["defaultValue"];
   const language: string | undefined = props["language"];
   // What the element has been given: the first value is already its text.
@@ -108,6 +112,7 @@ function useHost(
   onMounted(() => {
     void defineElements();
     const el = element.value;
+    release = adopt(el, portals);
     if (!el) return;
     off = Object.entries(spec.events).map(([name, type]) => {
       const listener = (event: Event) => {
@@ -132,6 +137,7 @@ function useHost(
   onBeforeUnmount(() => {
     for (const stop of off) stop();
     off = [];
+    release();
   });
   // Properties, and the value: written when the prop changed, never over what the reader typed.
   watchPostEffect(() => {
@@ -171,7 +177,7 @@ function useHost(
       const content = slots[slot];
       return content ? [h("span", { slot }, content())] : [];
     });
-    return h(spec.tag, attributes, [...view, ...named]);
+    return h(spec.tag, attributes, [...view, ...named, ...drawPortals(portals)]);
   };
 }
 
@@ -240,6 +246,8 @@ const playgroundProps = {
     examples: null as unknown as PropType<ExampleItem[]>,
     /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
     messages: null as unknown as PropType<MessageOverrides | undefined>,
+    /** CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`: an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` (docs/elements.md, "Extending"). */
+    editorExtensions: null as unknown as PropType<readonly unknown[] | (() => Promise<unknown>) | undefined>,
     /** The element's `id`. */
     id: String,
     /** The element's `title`. */
@@ -254,7 +262,7 @@ const playgroundProps = {
 
 const playgroundSpec = /* @__PURE__ */ expand({
   tag: "paidia-playground",
-  properties: "setup prelude tests examples messages",
+  properties: "setup prelude tests examples messages editorExtensions",
   slots: "toolbar run-icon run-label stop-icon stop-label reset-icon reset-label edit-icon edit-label activate-icon activate-label",
   events: "change state items diagnostics link",
   value: true,

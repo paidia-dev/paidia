@@ -15,6 +15,7 @@ import {
   output,
 } from "@angular/core";
 import type { FormValueControl } from "@angular/forms/signals";
+import { ownElement } from "../portals.ts";
 import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, CodeRange, Diagnostic, ExampleItem, Hover, InlayHint, Item, Live, MessageOverrides, OutputDecl, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RangeInput, RunInfo, RunOptions, StorageOption, TextChange, Token } from "../../../element/generated/elements.ts";
 
 let defined: Promise<unknown> | undefined;
@@ -174,6 +175,9 @@ export class Playground implements FormValueControl<string> {
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   readonly messages = input<MessageOverrides | undefined>();
 
+  /** CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`: an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` (docs/elements.md, "Extending"). */
+  readonly editorExtensions = input<readonly unknown[] | (() => Promise<unknown>) | undefined>();
+
   /** The code changed: the event's detail (`value`, `changes`, `by`). Emitted for every change but the wrapper's own writes (`value`); `valueChange` carries the text. */
   readonly edited = output<{ changes: unknown[]; value: string; by: "reader" | "host" }>();
 
@@ -193,6 +197,8 @@ export class Playground implements FormValueControl<string> {
   readonly touch = output<void>();
 
   constructor() {
+    // The views a site registered (itemView, controlView) are created with this component's injectors.
+    ownElement(this.element);
     // The elements' definition, in the browser only.
     afterNextRender(() => void defineElements());
     // The value: written when it changed, never over what the reader typed.
@@ -221,6 +227,10 @@ export class Playground implements FormValueControl<string> {
     afterRenderEffect(() => {
       const value = this.messages();
       if (value !== undefined) this.element.messages = value;
+    });
+    afterRenderEffect(() => {
+      const value = this.editorExtensions();
+      if (value !== undefined) this.element.editorExtensions = value;
     });
   }
 
@@ -284,6 +294,8 @@ export class PlaygroundControl {
   readonly bind = output<{ playground: PlaygroundModel | Element | null }>();
 
   constructor() {
+    // The views a site registered (itemView, controlView) are created with this component's injectors.
+    ownElement(this.element);
     // The elements' definition, in the browser only.
     afterNextRender(() => void defineElements());
     afterRenderEffect(() => {
@@ -349,6 +361,8 @@ export class PlaygroundOutput {
   readonly render = output<{ width: number; height: number }>();
 
   constructor() {
+    // The views a site registered (itemView, controlView) are created with this component's injectors.
+    ownElement(this.element);
     // The elements' definition, in the browser only.
     afterNextRender(() => void defineElements());
     afterRenderEffect(() => {
@@ -428,6 +442,8 @@ export class PlaygroundItems {
   readonly render = output<{ width: number; height: number }>();
 
   constructor() {
+    // The views a site registered (itemView, controlView) are created with this component's injectors.
+    ownElement(this.element);
     // The elements' definition, in the browser only.
     afterNextRender(() => void defineElements());
     afterRenderEffect(() => {
