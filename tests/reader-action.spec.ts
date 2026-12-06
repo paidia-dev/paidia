@@ -216,12 +216,14 @@ test.describe("a document from a link", () => {
 });
 
 test.describe("a document from a link, at every rung of the editor (D105, D114)", () => {
+  // A read-only block always shows the site's text, so a link never reaches the `none` rung (D117):
+  // its foreign document is a cell it builds on, which comes from a link, and the most foreign part decides.
   const rungs = [
-    ["a", "full"],
-    ["c", "basic"],
-    ["d", "none"],
+    ["a", "full", "echo from a", "from a"],
+    ["c", "basic", "echo from c", "from c"],
+    ["d", "none", 'echo "d"', "from a"],
   ] as const;
-  for (const [id, rung] of rungs)
+  for (const [id, rung, shown, printed] of rungs)
     test(`${rung}: no worker before the reader's press, none for a script, then the press runs it`, {
       tag: "@cross-browser",
     }, async ({ page }) => {
@@ -231,12 +233,14 @@ test.describe("a document from a link, at every rung of the editor (D105, D114)"
         if (/^\/(blobs|frame)\//.test(path)) fetched.push(path);
       });
       await page.goto(`${SITE}/reader.html`);
-      const hash = (await Promise.all(rungs.map(([i]) => link(page, i, `echo from ${i}`)))).join(
+      const hash = (await Promise.all(["a", "c"].map((i) => link(page, i, `echo from ${i}`)))).join(
         "&",
       );
       await page.goto("about:blank");
       await page.goto(`${SITE}/reader.html#${hash}`);
-      await expect(page.locator(`#${id}`)).toContainText(`echo from ${id}`);
+      await expect(page.locator(`#${id}`)).toContainText(shown);
+      // The link has reached its cell, which the `none` block builds on.
+      await expect(page.locator("#a")).toContainText("echo from a");
       await page.waitForTimeout(1500);
       expect(fetched).toEqual([]);
       // A script's own start of the engine (no reader's event): refused at every rung.
@@ -268,6 +272,6 @@ test.describe("a document from a link, at every rung of the editor (D105, D114)"
       expect(await page.locator("iframe").count()).toBe(0);
       // The reader's press runs it.
       await page.locator(`#${id} .pg-run`).click();
-      await expect(page.locator(`#${id} .pg-output`)).toContainText(`from ${id}`);
+      await expect(page.locator(`#${id} .pg-output`)).toContainText(printed);
     });
 });

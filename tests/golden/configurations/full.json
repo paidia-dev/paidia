@@ -27,7 +27,7 @@
       "/blobs/*.js",
       "/blobs/*.txt",
       "/element/editor-lsp-*.js",
-      "/element/lsp-session-*.js",
+      "/element/lsp-*.js",
       "/frame/wasm/*.html"
     ]
   },
@@ -59,7 +59,7 @@
       "/blobs/*.js",
       "/blobs/*.txt",
       "/element/editor-lsp-*.js",
-      "/element/lsp-session-*.js",
+      "/element/lsp-*.js",
       "/frame/wasm/*.html"
     ]
   },
@@ -90,7 +90,7 @@
     "active": [
       "/blobs/*.js",
       "/element/editor-lsp-*.js",
-      "/element/lsp-session-*.js",
+      "/element/lsp-*.js",
       "/frame/wasm/*.html"
     ]
   },
@@ -122,7 +122,7 @@
       "/blobs/*.js",
       "/blobs/*.wasm",
       "/element/editor-lsp-*.js",
-      "/element/lsp-session-*.js",
+      "/element/lsp-*.js",
       "/frame/wasm/*.html"
     ]
   }

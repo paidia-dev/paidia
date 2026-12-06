@@ -16,7 +16,7 @@ import {
   type Playground as Model,
   type PlaygroundOptions,
   type StorageOption,
-} from "../core/playground.ts";
+} from "../core/facade.ts";
 import type { Storage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { Playground, type ToolbarItem } from "../solid/Playground.tsx";

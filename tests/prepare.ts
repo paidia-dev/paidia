@@ -138,7 +138,7 @@ await writeFile(
     '<paidia-playground id="c" share="c" language="echo" base="/" editor="basic">',
     '  echo "c"',
     "</paidia-playground>",
-    '<paidia-playground id="d" share="d" language="echo" base="/" editor="none">',
+    '<paidia-playground id="d" depends-on="a" language="echo" base="/" editor="none">',
     '  echo "d"',
     "</paidia-playground>",
     '<button id="neutral" type="button">Neutral</button>',

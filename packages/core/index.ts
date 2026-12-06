@@ -47,7 +47,29 @@ export {
   type RunOptions,
   type Selection,
   type StorageOption,
-} from "./playground.ts";
+} from "./facade.ts";
+export type {
+  CodeChange,
+  Disposer,
+  DocumentContribution,
+  DocumentPart,
+  Feature,
+  FeatureHost,
+  Link,
+  Slice,
+} from "./model/feature.ts";
+export { type CellsApi, cells as cellsFeature } from "./features/cells.ts";
+export {
+  type Example,
+  type ExamplesApi,
+  examples as examplesFeature,
+} from "./features/examples.ts";
+export { type LspApi, lsp as lspFeature } from "./features/lsp.ts";
+export { type MarksApi, marks as marksFeature } from "./features/marks.ts";
+export { type RemoteApi, remote as remoteFeature } from "./features/remote.ts";
+export { type ShareApi, share as shareFeature } from "./features/share.ts";
+export { type StorageApi, storage as storageFeature } from "./features/stored.ts";
+export { createModel, type Model } from "./model/model.ts";
 export { addStyleSheet, setDefaultStyles } from "./styles.ts";
 export {
   browserStorage,

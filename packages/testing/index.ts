@@ -18,7 +18,7 @@
  * and reads nothing but the directory the server serves. `page` is a
  * Playwright `Page`, or anything with `evaluate` and `waitForFunction`.
  */
-import type { OutputSnapshot, PlaygroundState } from "../core/playground.ts";
+import type { OutputSnapshot, PlaygroundState } from "../core/facade.ts";
 
 export {
   type Mode,

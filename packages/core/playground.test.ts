@@ -4,7 +4,7 @@ import type { Item, Manifest, OutputDecl } from "../protocol/index.ts";
 import { PlaygroundError } from "../protocol/index.ts";
 import { Cells } from "./cells.ts";
 import type { EngineState } from "../kernel/engine.ts";
-import { createPlayground, type Playground, type PlaygroundOptions } from "./playground.ts";
+import { createPlayground, type Playground, type PlaygroundOptions } from "./facade.ts";
 import { Timeout } from "../kernel/rpc.ts";
 import type { Program, Storage } from "./storage.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
@@ -691,6 +691,7 @@ describe("the model: code, events and subscription", () => {
   it("marks and links in the reader's terms, and says so in playground-link", async () => {
     const { pg } = rig({ setup: "S", code: "hello\nworld" });
     await pg.ready;
+    await (pg as unknown as { loadFeature(name: "marks"): Promise<unknown> }).loadFeature("marks");
     const links: unknown[] = [];
     pg.addEventListener("playground-link", (e) => links.push(e.detail));
     pg.mark([{ start: { line: 1, character: 0 }, end: { line: 1, character: 5 } }]);
@@ -826,6 +827,26 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     await expect(pg.run()).rejects.toEqual(refused);
     expect(engine.produced).toEqual([]);
   });
+
+  it.each([
+    ["readOnly", { readOnly: true }],
+    ['editor="none", which implies it', { editor: "none" as const }],
+  ])(
+    "never lets a share link or a stored entry replace the code of a read-only playground (%s)",
+    async (_name, readOnly) => {
+      await link("evil()");
+      const { storage } = memory({ k: "stored" });
+      const note = vi.spyOn(console, "info").mockImplementation(() => {});
+      const { pg } = rig({ share: "a", storage, storageKey: "k", ...readOnly, code: "site's" });
+      await pg.ready;
+      await vi.waitFor(() => expect(note).toHaveBeenCalledTimes(1));
+      await settle();
+      expect(pg.code).toBe("site's");
+      expect(pg.provenance).toBe("page");
+      expect(note).toHaveBeenCalledTimes(1);
+      note.mockRestore();
+    },
+  );
 
   it("asks for the reader again when the foreign code changes after the reader ran it", async () => {
     await link("evil()");
@@ -979,6 +1000,7 @@ describe("the model: snapshot", () => {
   it("is the same object until something changes, and `snapshot` is `getSnapshot()`", async () => {
     const { pg } = rig();
     await pg.ready;
+    await (pg as unknown as { loadFeature(name: "marks"): Promise<unknown> }).loadFeature("marks");
     await settle();
     const first = pg.getSnapshot();
     expect(pg.snapshot).toBe(first);
@@ -997,6 +1019,7 @@ describe("the model: snapshot", () => {
   it("has a stable subscribe, called with nothing, once per microtask", async () => {
     const { pg } = rig();
     await pg.ready;
+    await (pg as unknown as { loadFeature(name: "marks"): Promise<unknown> }).loadFeature("marks");
     await settle();
     expect(pg.subscribe).toBe(pg.subscribe);
     const calls: unknown[][] = [];

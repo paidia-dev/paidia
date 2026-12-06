@@ -8,7 +8,7 @@ import type { Manifest } from "../protocol/index.ts";
 import type { Channel } from "../kernel/channel.ts";
 import type { EngineState } from "../kernel/engine.ts";
 import { echoServer, fake, type Handler } from "./lsp-fake.ts";
-import { createPlayground, type Playground, type PlaygroundOptions } from "./playground.ts";
+import { createPlayground, type Playground, type PlaygroundOptions } from "./facade.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 
 // The kernel's connection runs for real, over each rig's registry (by scope): the session
@@ -28,6 +28,9 @@ class Engine {
   state: EngineState = { kind: "idle" };
   readonly listeners = new Set<(s: EngineState) => void>();
   readonly download = { variant: 0, runtime: "wasm", bytes: 1 };
+  downloadOf() {
+    return this.download;
+  }
   readonly remoteWorkers: string[] = [];
   readonly remote = undefined;
   readonly channel: Channel;

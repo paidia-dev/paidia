@@ -5,7 +5,7 @@
  * line where the reader's code started in the document the items came from.
  */
 import type { CodeRange, Range } from "../protocol/index.ts";
-import type { Playground } from "../core/playground.ts";
+import type { Playground } from "../core/facade.ts";
 import type { Linker } from "./items.tsx";
 
 /**

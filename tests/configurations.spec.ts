@@ -385,9 +385,9 @@ for (const name of ["run", "basic", "full"] as const)
       else expect(highlighted).not.toEqual([]);
       if (name === "run") expect(fetched.filter((p) => /\/element\/editor-/.test(p))).toEqual([]);
       if (name === "basic")
-        expect(
-          fetched.filter((p) => /\/element\/(editor-lsp|lsp-session|marked\.esm)-/.test(p)),
-        ).toEqual([]);
+        expect(fetched.filter((p) => /\/element\/(editor-lsp|lsp|marked\.esm)-/.test(p))).toEqual(
+          [],
+        );
       // `run` and `basic` never start the `lsp` role: no file only its worker lists (D113, D114).
       if (name !== "full")
         for (const file of lspOnlyFiles(language)) expect(requested).not.toContain(file);
@@ -398,7 +398,7 @@ for (const name of ["run", "basic", "full"] as const)
     budget(name, scripts);
   });
 
-test("headless: `createPlayground` and one run, bundled", async ({ browser, browserName }) => {
+test("headless: `createModel` and one run, bundled", async ({ browser, browserName }) => {
   const { phases, script } = await record(
     browser,
     `${site.url}/headless.html`,

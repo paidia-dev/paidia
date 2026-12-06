@@ -1,0 +1,380 @@
+/**
+ * The model's public types (docs/plan.md D117): options, the snapshot, runs and what the
+ * language-server queries answer. The core (`./model.ts`) and the facade (`../facade.ts`)
+ * share them; the features (`../features/`) import them from here.
+ */
+
+import type { By } from "../../kernel/index.ts";
+import {
+  type CodeRange,
+  type Fallback,
+  type ItemsDetail,
+  type OutputDecl,
+  type OutputSnapshot,
+  PlaygroundError,
+  type Position,
+  type Diagnostic as ProtocolDiagnostic,
+  type Range,
+  type RangeInput,
+  type RunInfo,
+  type RunResult,
+} from "../../protocol/index.ts";
+import type { Cells, Use } from "../cells.ts";
+import type { TextChange } from "../changes.ts";
+import type { EditorFeature, Keymap } from "../editor.ts";
+import type { Playground } from "../facade.ts";
+import type { Capabilities } from "../queries/capabilities.ts";
+import type { Provenance, Storage } from "../storage.ts";
+import type { Selection } from "../store.ts";
+
+export type {
+  CodeRange,
+  ItemsDetail,
+  OutputSnapshot,
+  RangeInput,
+  RunInfo,
+  RunResult,
+  Selection,
+  Use,
+};
+export { PlaygroundError };
+
+/** How much editor a playground has (D114). */
+export type EditorRung = "none" | "basic" | "full";
+
+/** `live`: which `change` and `demand` outputs stay current (protocol §5.1). */
+export type Live = "shown" | "all" | "none" | readonly string[];
+
+/** Where edits are kept: a name, or a `Storage` of the host's own. */
+export type StorageOption = "none" | "local" | "session" | "indexeddb" | Storage;
+
+/** A diagnostic in the reader's terms: the range is a `CodeRange`. */
+export interface Diagnostic extends Omit<ProtocolDiagnostic, "range"> {
+  range: CodeRange;
+}
+
+export interface Hover {
+  /** The server's words as plain text, without code fences. */
+  text: string;
+  /** The same as HTML, made safe. */
+  html: string;
+  range?: CodeRange;
+}
+
+/** A completion the server offers at a place (D85). */
+export interface CompletionItem {
+  label: string;
+  /** LSP's `CompletionItemKind`. */
+  kind?: number;
+  detail?: string;
+  /** The server's documentation as plain text. */
+  documentation?: string;
+  insertText: string;
+  filterText?: string;
+  sortText?: string;
+  /** The text `insertText` replaces, when the server says (in the reader's code). */
+  range?: CodeRange;
+}
+
+export interface SignatureHelp {
+  signatures: {
+    label: string;
+    documentation?: string;
+    parameters: { label: string; documentation?: string }[];
+    activeParameter?: number;
+  }[];
+  activeSignature: number;
+  activeParameter: number;
+}
+
+/** A place the server points to: in this document (`own`, in code terms), or in another one it names. */
+export type CodeLocation =
+  | { own: true; uri: string; range: CodeRange }
+  | { own: false; uri: string; range: Range };
+
+export interface DocumentHighlight {
+  range: CodeRange;
+  kind: "text" | "read" | "write";
+}
+
+/** Lines in the reader's code, counted from 0. */
+export interface FoldingRange {
+  startLine: number;
+  endLine: number;
+  startCharacter?: number;
+  endCharacter?: number;
+  kind?: string;
+}
+
+/**
+ * A fix the server offers, as the changes it makes to the reader's code. It
+ * is for the code as it was when asked: `applyCodeAction` refuses it after
+ * the code changed.
+ */
+export interface CodeAction {
+  title: string;
+  kind?: string;
+  isPreferred?: boolean;
+  changes: readonly TextChange[];
+  /** The code the changes are against. */
+  readonly code: string;
+}
+
+export interface InlayHint {
+  /** In the reader's code. */
+  position: Position;
+  label: string;
+  /** 1: a type, 2: a parameter. */
+  kind?: number;
+  paddingLeft?: boolean;
+  paddingRight?: boolean;
+}
+
+export interface LanguageInfo {
+  id: string;
+  name: string;
+  aliases: readonly string[];
+  outputs: readonly OutputDecl[];
+  /** What the first Run downloads, in bytes. */
+  download: number;
+  license: string;
+}
+
+export interface PlaygroundState {
+  /** The manifest and the grammar. */
+  package: "loading" | "loaded" | "failed";
+  /** The editor is drawn. */
+  editor: "none" | "ready";
+  /** `starting`: the files are here and the workers start. */
+  engine: "idle" | "loading" | "starting" | "ready" | "restarting" | "failed";
+  /** `none`: the package has no language server. `starting`: workers run, `initialize` not yet answered. */
+  server: "none" | "off" | "starting" | "ready" | "failed";
+  /** While `engine` is `loading`. */
+  progress?: { loaded: number; total: number };
+  variant?: { runtime: "wasm" | "js"; fallback?: Fallback };
+  /** Output ids. */
+  running: readonly string[];
+  stale: readonly string[];
+  /** Why something is `failed`, or the engine restarted last. */
+  error?: PlaygroundError;
+  /** The site's remote, when this playground has one (D93). */
+  remote?: RemoteState;
+}
+
+/**
+ * This playground and the remote the site operates (D93): where its code runs, and whether the
+ * reader has agreed that it goes there. Present only when the playground has a remote.
+ */
+export interface RemoteState {
+  /** Its name in `configure({ remotes })`. */
+  name: string;
+  /** The remote's host, which the consent notice names. */
+  host: string;
+  /**
+   * `unused`: the engine runs in the browser. `consent`: the next run sends the code to the
+   * remote and the reader has not agreed (`asks` counts the presses that were held back).
+   * `idle`: agreed, not connected. `connecting`, `queued` (`queued` places ahead),
+   * `connected`; `refused`: the remote said no or went away (`error` says why; `retrySeconds`
+   * when it asked to wait).
+   */
+  status: "unused" | "consent" | "idle" | "connecting" | "queued" | "connected" | "refused";
+  /** While `consent`: how many presses of Run were held back for the reader's agreement. */
+  asks?: number;
+  /** While `queued`. */
+  queued?: number;
+  /** While `refused` in maintenance or for room: when to try again, in seconds. */
+  retrySeconds?: number;
+}
+
+/** Where a playground is in its life (docs/plan.md D79). */
+export type Phase = "static" | "mounted" | "active" | "running" | "ended";
+
+/** When an attached host gets its editor (`attach()`). */
+export type LoadMode = "visible" | "idle" | "click" | "eager";
+
+/**
+ * The facts of a snapshot that belong to the model core: the document, the engine, the
+ * outputs, and what a control reads of the package (D116, D117). The features own the other
+ * keys (`PlaygroundSnapshot`).
+ */
+export interface ModelSnapshot {
+  /** Counts the changes of the snapshot. */
+  readonly version: number;
+  /**
+   * `static`: no editor yet. `mounted`: a host is attached. `active`: the
+   * engine is loading or ready. `running`: an output is being produced.
+   * `ended`: disposed, or the engine let go after being used.
+   */
+  readonly phase: Phase;
+  readonly code: string;
+  /** Who wrote the code (D105): the site, the reader, or a foreign source (a share link, another user). */
+  readonly provenance: Provenance;
+  readonly setup: string | undefined;
+  readonly prelude: string | undefined;
+  readonly tests: string | undefined;
+  readonly state: PlaygroundState;
+  /** One entry per declared output, and per output a snapshot was given for. */
+  readonly outputs: Readonly<Record<string, OutputSnapshot>>;
+  /** The step a running output reports, and when it began. */
+  readonly progress: Readonly<Record<string, { step?: string; since?: number }>>;
+  /** As of the last change: moving the caret alone does not notify. */
+  readonly selection: CodeRange;
+  /** The package: its name and outputs, once it loaded (what a control draws from). */
+  readonly language: LanguageInfo | undefined;
+  /** The editor refuses edits: `readOnly`, or the `none` rung. */
+  readonly readOnly: boolean;
+  /** The editor's key bindings, when the site named them. */
+  readonly keymap: Keymap | undefined;
+  /** How many examples the package offers. */
+  readonly examples: number;
+  /** A feature of a third party keeps its keys here, under its name (D117). */
+  readonly ext?: Readonly<Record<string, object>>;
+}
+
+/** The keys of the `lsp` feature (D85, D117): empty until it is installed. */
+export interface LspKeys {
+  readonly diagnostics: readonly Diagnostic[];
+  /** What the language server answers now: every one false until it is ready (D85). */
+  readonly capabilities: Capabilities;
+}
+
+/** The keys of the `cells` feature (D92, D117). */
+export interface CellsKeys {
+  /** The cells this one builds on that exist now (D92), in the order named. */
+  readonly uses: readonly Use[];
+  /** Why the cells it builds on cannot be joined (D92): a cycle, another language, a missing cell. */
+  readonly usesError: { code: string; message: string } | undefined;
+}
+
+/** The keys of the `marks` feature (D39, D52, D117). */
+export interface MarksKeys {
+  readonly marked: readonly CodeRange[];
+  readonly linked: readonly CodeRange[];
+  /** The range the pointer is over in the editor. */
+  readonly hovered: CodeRange | undefined;
+}
+
+/**
+ * Everything a view draws, immutable: the same object until something changes
+ * (`Object.is`), and every part that did not change keeps its identity. The facade has every
+ * key from the start, a feature's empty until it is installed (D117).
+ */
+export type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys;
+
+/**
+ * A run: awaitable (it settles with the `RunResult`, as `run()` always did),
+ * and an async iterable over the batches of items as they stream.
+ */
+export interface Run extends Promise<RunResult>, AsyncIterable<ItemsDetail> {
+  readonly id: string;
+  /** Ends this run; the promise settles with status `cancelled`. */
+  cancel(): void;
+}
+
+export interface RunOptions {
+  args?: unknown;
+  /**
+   * The reader's input text (D84), at most 1 MiB, for an output that `takes`
+   * `stdin`; ignored by an output that does not.
+   */
+  stdin?: string;
+  /**
+   * The program's arguments (D84), at most 64 of 4 KiB, for an output that
+   * `takes` `argv`; ignored by an output that does not.
+   */
+  argv?: readonly string[];
+  /**
+   * The reader's choices (D84): an option's id and one of its values' ids, for
+   * the outputs that declare that option; others are left out. A value the
+   * output does not declare fails the run with a `protocol` error.
+   */
+  options?: Readonly<Record<string, string>>;
+  /** For an output that `needs` a range (default: the editor's selection). */
+  range?: RangeInput;
+  /** The limit per step, in ms (default: each output's own). */
+  timeout?: number;
+  signal?: AbortSignal;
+  /**
+   * Who asks (D115): the event that caused the call (`run(output, { by: event })`), or `"host"`
+   * (default) for the site's own call. The kernel counts an event as the reader's only if it is a
+   * trusted click, Enter, Space or Mod+Enter keydown, or `command` from a trusted click, younger
+   * than 5 s, and used once; a foreign document runs only on a press of a control that names the
+   * act. `"reader"` and `remote: true` are gone (a `TypeError` says so).
+   */
+  by?: By;
+}
+
+export interface PlaygroundOptions {
+  /** A package id or alias. */
+  language: string;
+  /**
+   * The language the page shows its interface in, as the view resolved it (D81):
+   * given to the package's worker as LSP's `initialize.locale` (D84), by the
+   * playground that starts the worker. Default none.
+   */
+  locale?: string;
+  code?: string;
+  setup?: string;
+  prelude?: string;
+  /** Tests run after the code, for a check output. */
+  tests?: string;
+  /**
+   * This playground's name as a cell (D92): the other cells of its `cells` find it by this id.
+   * Names are plain words (`[A-Za-z][\w-]*`); the last playground to take a name holds it.
+   */
+  id?: string;
+  /**
+   * The cells whose documents come before this one's (D92): models, or ids looked up in `cells`.
+   * Running this cell runs their code first, in dependency order, each once, in the one document.
+   */
+  dependsOn?: readonly (Playground | string)[];
+  /** The cells that `id` and `dependsOn` ids belong to (default: the page's; the element passes its root's). */
+  cells?: Cells;
+  /** Where the built directory is (default: `defaultBase()`). */
+  base?: string;
+  /** Playgrounds share an engine only within a scope (D63). */
+  scope?: string;
+  /**
+   * Where this playground's code runs (D93): `"off"`, or the name of a remote in
+   * `configure({ remotes })`; absent, the site's `default` remote if it set one. Another
+   * string, a URL included, is the error `remote-unknown`.
+   */
+  remote?: string;
+  live?: Live;
+  /** This playground's name in share links: `#pg.<share>=…` fills it. Without it, none. */
+  share?: string;
+  storage?: StorageOption;
+  /** Default `<pathname><search>#<share or id>`, which only the element knows: required with `storage`. */
+  storageKey?: string;
+  /** What starts the engine besides Run (D61). */
+  start?: "run" | "edit" | "focus";
+  /** The reader cannot edit. Live: the editor keeps its selection, scroll and history. */
+  readOnly?: boolean;
+  /**
+   * How much editor the playground has (D114): `none` keeps the page's code as it is and
+   * downloads no editor (read-only is implied), `basic` is CodeMirror alone, `full` (the
+   * default) adds the language server's session and what it draws. Live (`update()`): raising
+   * the rung loads its chunk then, lowering it keeps the text.
+   */
+  editor?: EditorRung;
+  keymap?: Keymap;
+  label?: string;
+  disable?: readonly EditorFeature[];
+  /** A ceiling for a whole `run()`, in ms (default none). */
+  runTimeout?: number;
+  /**
+   * When `attach()` makes the editor (the elements pass what the page asks):
+   * `eager` at once (default), `visible` when the host is on screen, `idle`
+   * when the browser is, `click` on the first pointer or focus in the host.
+   * `focus()` and anything that needs the editor load it at once.
+   */
+  load?: LoadMode;
+}
+
+export interface PlaygroundEventMap {
+  "playground-state": CustomEvent<PlaygroundState>;
+  "playground-change": CustomEvent<{ changes: TextChange[]; code: string; by: "reader" | "host" }>;
+  "playground-items": CustomEvent<ItemsDetail>;
+  "playground-diagnostics": CustomEvent<{ diagnostics: Diagnostic[] }>;
+  "playground-link": CustomEvent<{ ranges: CodeRange[] | null; origin: "hover" | "mark" }>;
+}

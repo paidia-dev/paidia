@@ -16,7 +16,7 @@ import { openFrame } from "../../packages/kernel/sandbox.ts";
 import type { FrameKind } from "../../packages/sandbox/frame/policy.ts";
 import { connectSrc } from "../../packages/sandbox/network/policy.ts";
 import { browserStorage } from "../../packages/core/storage.ts";
-import { createPlayground } from "../../packages/core/playground.ts";
+import { createPlayground } from "../../packages/core/facade.ts";
 import { configure, open, type Why } from "../../packages/kernel/index.ts";
 import {
   formatIssues,

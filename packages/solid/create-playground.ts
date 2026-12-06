@@ -13,7 +13,7 @@ import {
   createPlayground as createModel,
   type Playground,
   type PlaygroundOptions,
-} from "../core/playground.ts";
+} from "../core/facade.ts";
 
 /** A `Playground` whose reads are tracked. The model underneath is `untracked(pg)`. */
 export function trackPlayground(model: Playground): Playground {

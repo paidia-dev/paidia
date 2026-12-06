@@ -6,7 +6,7 @@
  * Cancel closes it (the press stays unanswered, nothing is sent).
  */
 import { createSignal, onCleanup, Show } from "solid-js";
-import type { Playground } from "../core/playground.ts";
+import type { Playground } from "../core/facade.ts";
 import { useMessages } from "./messages.ts";
 
 export function RemoteNotice(props: { pg: Playground }) {

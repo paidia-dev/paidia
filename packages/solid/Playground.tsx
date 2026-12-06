@@ -41,7 +41,7 @@ import {
   type PlaygroundOptions,
   type PlaygroundState,
   type StorageOption,
-} from "../core/playground.ts";
+} from "../core/facade.ts";
 import type { CodeRange, ItemsDetail } from "../protocol/index.ts";
 import { trackPlayground } from "./create-playground.ts";
 import { createMessages, MessagesContext } from "./messages.ts";

@@ -1,598 +1,132 @@
 /**
- * The playground, with no framework (docs/plan.md D69): an `EventTarget`
- * that holds the reader's code, its hidden parts, each output's snapshot and
- * the state of the package, the engine and the language server. The three
- * elements and the Solid components are faces of this one object, and a host
- * with no editor and no DOM may use it alone.
+ * The model core (docs/plan.md D69, D117): an `EventTarget` that holds the reader's code, its
+ * hidden parts, each output's snapshot and the state of the package and the engine. What
+ * more a playground has (the language server, storage, share links, cells, marks, examples,
+ * the remote's state) is a feature (`../features/`), installed with `use()` or loaded by the
+ * facade (`../facade.ts`); a bundler that imports `createModel` holds the core and the
+ * features it names.
  *
  * - **Nothing starts by itself.** Only `activate()`, `run()`, `act()` and the
- *   reader's own actions start an engine. `hover()`, `inlayHints()`, `tokens()`
- *   and `diagnostics` answer from what runs.
+ *   reader's own actions start an engine.
  * - **Nothing hangs.** A method that needs the package waits for `ready` and
  *   rejects with its `PlaygroundError`; a wait for the engine or a restart is a
  *   named step with a deadline.
  * - **Positions are the reader's.** Every range that crosses this API is a
- *   `CodeRange` (./code-range.ts); items keep the package's document positions
+ *   `CodeRange` (../code-range.ts); items keep the package's document positions
  *   and a snapshot records `firstLine`.
  * - **Stale and live.** A snapshot is stale when the document it came from
  *   (setup, prelude and code, by `documentHash`; else its `code`) differs from
  *   the playground's. It is live when it is this playground's current snapshot
  *   of its output, from a run here, and not stale: only then do its buttons act.
- * - **What runs when** (`live`, protocol §5.1): `run` outputs on Run; `change`
+ * - **What runs when** (`live`, protocol section 5.1): `run` outputs on Run; `change`
  *   outputs 500 ms after the reader's edit while live; `demand` outputs once
  *   when they become live or the engine becomes ready while empty or stale.
  *
  * The editor loads on `attach()` (CodeMirror is a dynamic import, so a model
- * that never shows one never loads it). A `Launcher` (./sandbox.ts) is the one
+ * that never shows one never loads it). The kernel's connection (../../kernel) is the one
  * place workers start.
  */
+
+import {
+  type By,
+  type CatalogView,
+  type Connection,
+  catalog,
+  type DocumentSync,
+  type EngineState,
+  HOST_FEATURES_NAMED,
+  open,
+  QUERIES,
+  QUERY_NOTIFICATIONS,
+  type QueryMethod,
+  type QueryNotification,
+  type RunLimits,
+  settings,
+  type Why,
+  type WhyDocument,
+} from "../../kernel/index.ts";
 import {
   applyItems,
-  checkItem,
   type CodeRange,
   composeChain,
-  type Diagnostic as ProtocolDiagnostic,
   documentHash,
-  isLocaleTag,
   type Item,
   type ItemsDetail,
+  isLocaleTag,
   KINDS,
-  type Manifest,
   type OutputDecl,
   type OutputSnapshot,
   type OutputStatus,
   PlaygroundError,
-  type Position,
   PROTOCOL_VERSION,
-  type Probe,
   type ProduceParams,
   type Range,
   type RangeInput,
-  releasedRefs,
+  type Role,
   type RunInfo,
   type RunResult,
+  releasedRefs,
   usedDocuments,
   validateSnapshot,
-  type Fallback,
-  type Role,
-} from "../protocol/index.ts";
-import { type Cell, CELL, type Cells, cellsOf, chainOf, type Use, usesOf } from "./cells.ts";
-import type { Prefix } from "./prefix.ts";
-import { applyTextChanges, diffText, type TextChange } from "./changes.ts";
+} from "../../protocol/index.ts";
+import { CELL, type Cell, cellsOf } from "../cells.ts";
+import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import {
-  codeRangesOverlap,
   codeRangeOf,
   type DocumentLayout,
   firstLineOf,
   resolveRange,
   toCodeRange as toCode,
   toDocumentRange,
-} from "./code-range.ts";
-import type { EditorAdapter, EditorFactory, EditorFeature, Keymap } from "./editor.ts";
-import type { LspConnection, LspSession } from "./lsp-session.ts";
-import { type Capabilities, NO_CAPABILITIES } from "./queries/capabilities.ts";
-import { codeChanges } from "./queries/edits.ts";
-import { render } from "./queries/markup.ts";
-import type { Token } from "./highlight.ts";
-import {
-  type By,
-  type CatalogView,
-  catalog,
-  type Connection,
-  type DocumentSync,
-  type EngineState,
-  HOST_FEATURES_NAMED,
-  open,
-  type RunLimits,
-  settings,
-  type Why,
-  type WhyDocument,
-} from "../kernel/index.ts";
-import { createStore, type Selection, type Store } from "./store.ts";
-import {
-  browserStorage,
-  decodeProgram,
-  encodeProgram,
-  type Program,
-  type Provenance,
-  type Storage,
-  webStorage,
-} from "./storage.ts";
+} from "../code-range.ts";
+import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
 
-export type {
-  CodeRange,
-  RangeInput,
-  OutputSnapshot,
-  RunInfo,
-  RunResult,
-  ItemsDetail,
-  Selection,
-  Use,
+import type { Playground } from "../facade.ts";
+import type { Token } from "../highlight.ts";
+import type { Prefix } from "../prefix.ts";
+import type { Provenance } from "../storage.ts";
+import { createStore, type Selection, type Store } from "../store.ts";
+import type {
+  CodeChange,
+  DocumentContribution,
+  DocumentPart,
+  Feature,
+  FeatureApis,
+  FeatureHost,
+  Link,
+  Slice,
+} from "./feature.ts";
+import {
+  BUILTIN,
+  type BuiltinFeature,
+  type BuiltinHost,
+  type ComposedDocument,
+  type EngineClient,
+  type Internals,
+  type StoredSource,
+} from "./internals.ts";
+import { trackSince } from "./since.ts";
+import type {
+  EditorRung,
+  LanguageInfo,
+  Live,
+  LoadMode,
+  ModelSnapshot,
+  Phase,
+  PlaygroundEventMap,
+  PlaygroundOptions,
+  PlaygroundState,
+  Run,
+  RunOptions,
+} from "./types.ts";
+
+/** What the core builds into the snapshot while cells and marks are still its own (D117). */
+type CoreSnapshot = ModelSnapshot;
+
+/** The built-in features a model may load by name: the facade passes them, `createModel()` has none (D117). */
+export type FeatureLoaders = {
+  [N in keyof FeatureApis]?: () => Promise<BuiltinFeature<FeatureApis[N]>>;
 };
-export { PlaygroundError };
-
-/** How much editor a playground has (D114). */
-export type EditorRung = "none" | "basic" | "full";
-
-/** `live`: which `change` and `demand` outputs stay current (protocol §5.1). */
-export type Live = "shown" | "all" | "none" | readonly string[];
-
-/** Where edits are kept: a name, or a `Storage` of the host's own. */
-export type StorageOption = "none" | "local" | "session" | "indexeddb" | Storage;
-
-/** A diagnostic in the reader's terms: the range is a `CodeRange`. */
-export interface Diagnostic extends Omit<ProtocolDiagnostic, "range"> {
-  range: CodeRange;
-}
-
-export interface Hover {
-  /** The server's words as plain text, without code fences. */
-  text: string;
-  /** The same as HTML, made safe. */
-  html: string;
-  range?: CodeRange;
-}
-
-/** A completion the server offers at a place (D85). */
-export interface CompletionItem {
-  label: string;
-  /** LSP's `CompletionItemKind`. */
-  kind?: number;
-  detail?: string;
-  /** The server's documentation as plain text. */
-  documentation?: string;
-  insertText: string;
-  filterText?: string;
-  sortText?: string;
-  /** The text `insertText` replaces, when the server says (in the reader's code). */
-  range?: CodeRange;
-}
-
-export interface SignatureHelp {
-  signatures: {
-    label: string;
-    documentation?: string;
-    parameters: { label: string; documentation?: string }[];
-    activeParameter?: number;
-  }[];
-  activeSignature: number;
-  activeParameter: number;
-}
-
-/** A place the server points to: in this document (`own`, in code terms), or in another one it names. */
-export type CodeLocation =
-  | { own: true; uri: string; range: CodeRange }
-  | { own: false; uri: string; range: Range };
-
-export interface DocumentHighlight {
-  range: CodeRange;
-  kind: "text" | "read" | "write";
-}
-
-/** Lines in the reader's code, counted from 0. */
-export interface FoldingRange {
-  startLine: number;
-  endLine: number;
-  startCharacter?: number;
-  endCharacter?: number;
-  kind?: string;
-}
-
-/**
- * A fix the server offers, as the changes it makes to the reader's code. It
- * is for the code as it was when asked: `applyCodeAction` refuses it after
- * the code changed.
- */
-export interface CodeAction {
-  title: string;
-  kind?: string;
-  isPreferred?: boolean;
-  changes: readonly TextChange[];
-  /** The code the changes are against. */
-  readonly code: string;
-}
-
-export interface InlayHint {
-  /** In the reader's code. */
-  position: Position;
-  label: string;
-  /** 1: a type, 2: a parameter. */
-  kind?: number;
-  paddingLeft?: boolean;
-  paddingRight?: boolean;
-}
-
-export interface LanguageInfo {
-  id: string;
-  name: string;
-  aliases: readonly string[];
-  outputs: readonly OutputDecl[];
-  /** What the first Run downloads, in bytes. */
-  download: number;
-  license: string;
-}
-
-export interface PlaygroundState {
-  /** The manifest and the grammar. */
-  package: "loading" | "loaded" | "failed";
-  /** The editor is drawn. */
-  editor: "none" | "ready";
-  /** `starting`: the files are here and the workers start. */
-  engine: "idle" | "loading" | "starting" | "ready" | "restarting" | "failed";
-  /** `none`: the package has no language server. `starting`: workers run, `initialize` not yet answered. */
-  server: "none" | "off" | "starting" | "ready" | "failed";
-  /** While `engine` is `loading`. */
-  progress?: { loaded: number; total: number };
-  variant?: { runtime: "wasm" | "js"; fallback?: Fallback };
-  /** Output ids. */
-  running: readonly string[];
-  stale: readonly string[];
-  /** Why something is `failed`, or the engine restarted last. */
-  error?: PlaygroundError;
-  /** The site's remote, when this playground has one (D93). */
-  remote?: RemoteState;
-}
-
-/**
- * This playground and the remote the site operates (D93): where its code runs, and whether the
- * reader has agreed that it goes there. Present only when the playground has a remote.
- */
-export interface RemoteState {
-  /** Its name in `configure({ remotes })`. */
-  name: string;
-  /** The remote's host, which the consent notice names. */
-  host: string;
-  /**
-   * `unused`: the engine runs in the browser. `consent`: the next run sends the code to the
-   * remote and the reader has not agreed (`asks` counts the presses that were held back).
-   * `idle`: agreed, not connected. `connecting`, `queued` (`queued` places ahead),
-   * `connected`; `refused`: the remote said no or went away (`error` says why; `retrySeconds`
-   * when it asked to wait).
-   */
-  status: "unused" | "consent" | "idle" | "connecting" | "queued" | "connected" | "refused";
-  /** While `consent`: how many presses of Run were held back for the reader's agreement. */
-  asks?: number;
-  /** While `queued`. */
-  queued?: number;
-  /** While `refused` in maintenance or for room: when to try again, in seconds. */
-  retrySeconds?: number;
-}
-
-/** Where a playground is in its life (docs/plan.md D79). */
-export type Phase = "static" | "mounted" | "active" | "running" | "ended";
-
-/** When an attached host gets its editor (`attach()`). */
-export type LoadMode = "visible" | "idle" | "click" | "eager";
-
-/**
- * Everything a view draws, immutable: the same object until something changes
- * (`Object.is`), and every part that did not change keeps its identity.
- */
-export interface PlaygroundSnapshot {
-  /** Counts the changes of the snapshot. */
-  readonly version: number;
-  /**
-   * `static`: no editor yet. `mounted`: a host is attached. `active`: the
-   * engine is loading or ready. `running`: an output is being produced.
-   * `ended`: disposed, or the engine let go after being used.
-   */
-  readonly phase: Phase;
-  readonly code: string;
-  /** Who wrote the code (D105): the site, the reader, or a foreign source (a share link, another user). */
-  readonly provenance: Provenance;
-  readonly setup: string | undefined;
-  readonly prelude: string | undefined;
-  readonly tests: string | undefined;
-  /** The cells this one builds on that exist now (D92), in the order named. */
-  readonly uses: readonly Use[];
-  /** Why the cells it builds on cannot be joined (D92): a cycle, another language, a missing cell. */
-  readonly usesError: { code: string; message: string } | undefined;
-  readonly state: PlaygroundState;
-  /** One entry per declared output, and per output a snapshot was given for. */
-  readonly outputs: Readonly<Record<string, OutputSnapshot>>;
-  /** The step a running output reports, and when it began. */
-  readonly progress: Readonly<Record<string, { step?: string; since?: number }>>;
-  readonly diagnostics: readonly Diagnostic[];
-  /** What the language server answers now: every one false until it is ready (D85). */
-  readonly capabilities: Capabilities;
-  /** As of the last change: moving the caret alone does not notify. */
-  readonly selection: CodeRange;
-  readonly marked: readonly CodeRange[];
-  readonly linked: readonly CodeRange[];
-}
-
-/**
- * A run: awaitable (it settles with the `RunResult`, as `run()` always did),
- * and an async iterable over the batches of items as they stream.
- */
-export interface Run extends Promise<RunResult>, AsyncIterable<ItemsDetail> {
-  readonly id: string;
-  /** Ends this run; the promise settles with status `cancelled`. */
-  cancel(): void;
-}
-
-export interface RunOptions {
-  args?: unknown;
-  /**
-   * The reader's input text (D84), at most 1 MiB, for an output that `takes`
-   * `stdin`; ignored by an output that does not.
-   */
-  stdin?: string;
-  /**
-   * The program's arguments (D84), at most 64 of 4 KiB, for an output that
-   * `takes` `argv`; ignored by an output that does not.
-   */
-  argv?: readonly string[];
-  /**
-   * The reader's choices (D84): an option's id and one of its values' ids, for
-   * the outputs that declare that option; others are left out. A value the
-   * output does not declare fails the run with a `protocol` error.
-   */
-  options?: Readonly<Record<string, string>>;
-  /** For an output that `needs` a range (default: the editor's selection). */
-  range?: RangeInput;
-  /** The limit per step, in ms (default: each output's own). */
-  timeout?: number;
-  signal?: AbortSignal;
-  /**
-   * Who asks (D115): the event that caused the call (`run(output, { by: event })`), or `"host"`
-   * (default) for the site's own call. The kernel counts an event as the reader's only if it is a
-   * trusted click, Enter, Space or Mod+Enter keydown, or `command` from a trusted click, younger
-   * than 5 s, and used once; a foreign document runs only on a press of a control that names the
-   * act. `"reader"` and `remote: true` are gone (a `TypeError` says so).
-   */
-  by?: By;
-}
-
-export interface PlaygroundOptions {
-  /** A package id or alias. */
-  language: string;
-  /**
-   * The language the page shows its interface in, as the view resolved it (D81):
-   * given to the package's worker as LSP's `initialize.locale` (D84), by the
-   * playground that starts the worker. Default none.
-   */
-  locale?: string;
-  code?: string;
-  setup?: string;
-  prelude?: string;
-  /** Tests run after the code, for a check output. */
-  tests?: string;
-  /**
-   * This playground's name as a cell (D92): the other cells of its `cells` find it by this id.
-   * Names are plain words (`[A-Za-z][\w-]*`); the last playground to take a name holds it.
-   */
-  id?: string;
-  /**
-   * The cells whose documents come before this one's (D92): models, or ids looked up in `cells`.
-   * Running this cell runs their code first, in dependency order, each once, in the one document.
-   */
-  dependsOn?: readonly (Playground | string)[];
-  /** The cells that `id` and `dependsOn` ids belong to (default: the page's; the element passes its root's). */
-  cells?: Cells;
-  /** Where the built directory is (default: `defaultBase()`). */
-  base?: string;
-  /** Playgrounds share an engine only within a scope (D63). */
-  scope?: string;
-  /**
-   * Where this playground's code runs (D93): `"off"`, or the name of a remote in
-   * `configure({ remotes })`; absent, the site's `default` remote if it set one. Another
-   * string, a URL included, is the error `remote-unknown`.
-   */
-  remote?: string;
-  live?: Live;
-  /** This playground's name in share links: `#pg.<share>=…` fills it. Without it, none. */
-  share?: string;
-  storage?: StorageOption;
-  /** Default `<pathname><search>#<share or id>`, which only the element knows: required with `storage`. */
-  storageKey?: string;
-  /** What starts the engine besides Run (D61). */
-  start?: "run" | "edit" | "focus";
-  /** The reader cannot edit. Live: the editor keeps its selection, scroll and history. */
-  readOnly?: boolean;
-  /**
-   * How much editor the playground has (D114): `none` keeps the page's code as it is and
-   * downloads no editor (read-only is implied), `basic` is CodeMirror alone, `full` (the
-   * default) adds the language server's session and what it draws. Live (`update()`): raising
-   * the rung loads its chunk then, lowering it keeps the text.
-   */
-  editor?: EditorRung;
-  keymap?: Keymap;
-  label?: string;
-  disable?: readonly EditorFeature[];
-  /** A ceiling for a whole `run()`, in ms (default none). */
-  runTimeout?: number;
-  /**
-   * When `attach()` makes the editor (the elements pass what the page asks):
-   * `eager` at once (default), `visible` when the host is on screen, `idle`
-   * when the browser is, `click` on the first pointer or focus in the host.
-   * `focus()` and anything that needs the editor load it at once.
-   */
-  load?: LoadMode;
-}
-
-export interface PlaygroundEventMap {
-  "playground-state": CustomEvent<PlaygroundState>;
-  "playground-change": CustomEvent<{ changes: TextChange[]; code: string; by: "reader" | "host" }>;
-  "playground-items": CustomEvent<ItemsDetail>;
-  "playground-diagnostics": CustomEvent<{ diagnostics: Diagnostic[] }>;
-  "playground-link": CustomEvent<{ ranges: CodeRange[] | null; origin: "hover" | "mark" }>;
-}
-
-export interface Playground extends EventTarget {
-  readonly language: LanguageInfo | undefined;
-  /** The package is loaded; rejects with a `PlaygroundError`. */
-  readonly ready: Promise<void>;
-  readonly state: PlaygroundState;
-  /** Immutable; the same object until something changes. Also `getSnapshot()`. */
-  readonly snapshot: PlaygroundSnapshot;
-  readonly phase: Phase;
-  readonly load: LoadMode;
-  readonly outputs: readonly OutputDecl[];
-  /**
-   * The features the package's worker named at `initialize` (D84, `WORKER_FEATURES`);
-   * none until the server has started, and none for a package that names none.
-   */
-  readonly workerFeatures: readonly string[];
-  readonly diagnostics: readonly Diagnostic[];
-  readonly selection: CodeRange;
-  /** Set: the host's write, silent. */
-  code: string;
-  /**
-   * Who wrote the code (D105). Foreign code (a share link, another user's program, a
-   * collaborator's `applyChanges`) is foreign until `reset()` or the reader's edit; the
-   * site's `run()` of it fails with `foreign-code` until the reader has pressed Run on it.
-   */
-  readonly provenance: Provenance;
-  setup: string | undefined;
-  prelude: string | undefined;
-  tests: string | undefined;
-  /** The name this playground has as a cell (D92). */
-  readonly id: string | undefined;
-  /**
-   * The cells that this one builds on (D92): models, or ids looked up among the cells of its root.
-   * Their documents come before its own, in dependency order, each once; a change in one marks
-   * this one's outputs stale. A cycle, a dependency in another language or an id with no cell
-   * fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing`.
-   */
-  dependsOn: readonly (Playground | string)[];
-  /** The cells it builds on that exist now, as `snapshot.uses`. */
-  readonly uses: readonly Use[];
-  /** Which `change` and `demand` outputs stay current; setting it produces what became live. */
-  live: Live;
-  /** The catalogue this playground's package comes from: its renderers, frames and messages. */
-  readonly catalog: CatalogView;
-  applyChanges(changes: readonly TextChange[], options?: { as?: "host" | "reader" }): void;
-  /**
-   * Puts `text` in the editor as the site's own: its provenance is `page`, or `foreign` where the
-   * site says the text is not its own (a stranger's program it fetched). `code =` is `loadText(text)`.
-   */
-  loadText(text: string, options?: { provenance?: "page" | "foreign" }): void;
-  insertText(text: string, options?: { at?: "cursor" | "end" }): Promise<boolean>;
-  /** Starts the engine and the language server; no output. `by`: the press of an Activate control (D115). */
-  activate(options?: { by?: By }): Promise<void>;
-  run(outputs?: string | readonly string[], options?: RunOptions): Run;
-  /** An item's button (D115: `by` is the press that caused it; a foreign document needs a press on a control that names the act). */
-  act(
-    output: string,
-    item: string,
-    action: string,
-    args?: unknown,
-    options?: { by?: By },
-  ): Promise<RunResult>;
-  /**
-   * Registers an element that names the remote's host (D115): a press through it, connected,
-   * visible and showing the host, may send code to the site's remote; with `question`, it is the
-   * blocking question's button, the only agreement a foreign document takes. The function
-   * returned unregisters it. Nothing without a remote.
-   */
-  nameRemoteHost(element: Element, options?: { question?: boolean }): () => void;
-  /** Ends runs, keeps the engine. */
-  cancel(output?: string): void;
-  /** Ends runs and lets go of the engine. */
-  stop(): void;
-  reset(): Promise<void>;
-  /** Always answers: status `idle` before anything ran. */
-  output(id: string): OutputSnapshot;
-  /** The playground's own current snapshot of that output, when `snapshot` is it and not stale. */
-  isLive(snapshot: string | OutputSnapshot | ItemsDetail): boolean;
-  isStale(snapshot: OutputSnapshot | ItemsDetail): boolean;
-  seed(snapshots: OutputSnapshot | readonly OutputSnapshot[]): void;
-  hover(at: number | Position, options?: { part?: "setup" | "prelude" }): Promise<Hover | null>;
-  inlayHints(range?: RangeInput): Promise<InlayHint[]>;
-  /** What the server answers now. */
-  readonly capabilities: Capabilities;
-  /**
-   * The server's diagnostics for the document as it is now: once it publishes
-   * for this version, or one second after the last change from a server that
-   * gives no version.
-   */
-  diagnosticsSettled(): Promise<readonly Diagnostic[]>;
-  /** The queries below need the `full` editor rung and a server that answers; without, they give nothing (null, `[]`, `false`, 0). */
-  complete(at: number | Position): Promise<CompletionItem[]>;
-  signatureHelp(at: number | Position): Promise<SignatureHelp | null>;
-  definition(at: number | Position): Promise<CodeLocation[]>;
-  references(
-    at: number | Position,
-    options?: { includeDeclaration?: boolean },
-  ): Promise<CodeLocation[]>;
-  highlights(at: number | Position): Promise<DocumentHighlight[]>;
-  foldingRanges(): Promise<FoldingRange[]>;
-  codeActions(range: RangeInput, options?: { only?: readonly string[] }): Promise<CodeAction[]>;
-  /** Applies a fix as the reader's edit; false when the code changed since it was offered. */
-  applyCodeAction(action: CodeAction): Promise<boolean>;
-  /** Formats the code, or `range` of it, as the reader's edit; true when applied (or already formatted). */
-  format(options?: { range?: RangeInput }): Promise<boolean>;
-  /** Renames the symbol at `at`; the number of edits applied (0: refused). */
-  rename(at: number | Position, newName: string): Promise<number>;
-  tokens(): Token[];
-  mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
-  /** What hovering an output marks (an item's range); `null` clears. */
-  link(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
-  readonly marked: readonly CodeRange[];
-  readonly linked: readonly CodeRange[];
-  /** The place under the pointer in the editor, as an empty range. */
-  readonly hovered: CodeRange | undefined;
-  /** Lines of hidden code (setup, prelude, terminators) before the reader's code, as the package sees the document now. */
-  readonly firstLine: number;
-  /** An item's range (a place in the document the package saw) in code terms. */
-  toCodeRange(range: Range, options?: { firstLine?: number }): CodeRange;
-  /** The package's examples. */
-  examples(): Promise<{ name: string; code: string }[]>;
-  /** The editor goes into `host` (its shadow root); `defer` only says where, and it loads when first needed. */
-  attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory }): Promise<void>;
-  detach(): void;
-  focus(options?: FocusOptions & { at?: "start" | "end" }): void;
-  flush(): Promise<void>;
-  clearStored(): Promise<void>;
-  shareLink(): Promise<string>;
-  /** The step a running output reports and when it began, for a status line. */
-  progressOf(output: string): { step?: string; since?: number };
-  /** Switches the editor's key bindings. */
-  setKeymap(keymap: Keymap): void;
-  /** Switches to the program kept under `key`; where none is, to `fallback`, which is saved only once the reader edits it. */
-  openKey(key: string, fallback: string): Promise<void>;
-  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `storage`. */
-  update(
-    changes: Partial<
-      Pick<
-        PlaygroundOptions,
-        | "start"
-        | "label"
-        | "share"
-        | "storage"
-        | "storageKey"
-        | "runTimeout"
-        | "readOnly"
-        | "editor"
-        | "disable"
-        | "keymap"
-        | "live"
-      >
-    >,
-  ): void;
-  /** A view shows this output: it stays current while live (`live="shown"`). Returns the release. */
-  follow(output: string): () => void;
-  /**
-   * `listener` is called with nothing after a change, once per microtask at
-   * most. The function is the same for the model's life.
-   */
-  readonly subscribe: (listener: () => void) => () => void;
-  getSnapshot(): PlaygroundSnapshot;
-  /** One part of the snapshot, identical while that part does not change. */
-  select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T>;
-  dispose(): void;
-  addEventListener<K extends keyof PlaygroundEventMap>(
-    type: K,
-    listener: (event: PlaygroundEventMap[K]) => void,
-    options?: boolean | AddEventListenerOptions,
-  ): void;
-  addEventListener(
-    type: string,
-    listener: EventListenerOrEventListenerObject,
-    options?: boolean | AddEventListenerOptions,
-  ): void;
-}
 
 /** What a model keeps per output. */
 interface OutState {
@@ -612,8 +146,7 @@ interface OutState {
 
 const DEBOUNCE_MS = 500;
 /** How long after a dependency's last change an editor that shows it is updated; a run waits for it. */
-const USES_QUIET_MS = 300;
-const SAVE_MS = 1000;
+const _USES_QUIET_MS = 300;
 /** The limit for a step of starting the engine, which each progress report starts again. */
 const START_STEP_MS = 60_000;
 
@@ -656,42 +189,20 @@ function inputsOf(
   };
 }
 
-function storageOf(option: StorageOption | undefined): Storage | undefined {
-  if (option === undefined || option === "none") return undefined;
-  // `?pg-storage=off` in the page's URL turns every kind off for that visit (for probes).
-  if (typeof location !== "undefined" && /[?&]pg-storage=off(&|$)/.test(location.search))
-    return undefined;
-  if (typeof option === "object") return option;
-  if (option === "indexeddb")
-    return typeof indexedDB === "undefined" ? undefined : browserStorage();
-  if (option === "local") return globalThis.localStorage ? webStorage() : undefined;
-  if (option === "session")
-    return globalThis.sessionStorage ? webStorage({ store: globalThis.sessionStorage }) : undefined;
-  return undefined;
-}
-
-/** When each model's composed text last changed, for the cells that build on it (D115). */
-const sinces = new WeakMap<object, () => number>();
-
-export class PlaygroundModel extends EventTarget implements Playground {
+export class Model extends EventTarget {
   readonly #options: PlaygroundOptions;
   readonly #catalog: CatalogView;
   readonly #id = ++nextId;
-  readonly #store: Store<PlaygroundSnapshot>;
+  readonly #store: Store<CoreSnapshot>;
   #everActive = false;
   readonly #original: string;
   #code: string;
   #setup: string | undefined;
   #prelude: string | undefined;
   #tests: string | undefined;
-  // Cells that build on earlier cells (D92).
-  readonly #cells: Cells;
-  #declared: (Playground | string)[];
+  // The page's cells: this one is found by its id, and what it builds on is the `cells` feature's (D92, D117).
   #offCell: (() => void) | undefined;
-  #offUses: (() => void)[] = [];
-  /** What the dependencies contributed when last looked at; a change in it is a change of this cell. */
-  #usesKey = "";
-  #usesTimer: ReturnType<typeof setTimeout> | undefined;
+  #declared: (Playground | string)[];
   /** The host wrote the code: a stored or shared program never replaces it. */
   #hostOwned = false;
   /** Who wrote the code (D105), and how many times that changed: a consent is for one stretch. */
@@ -707,10 +218,6 @@ export class PlaygroundModel extends EventTarget implements Playground {
   /** The connection is moving to the engine the code's provenance calls for (D105). */
   #placing: Promise<void> | undefined;
   #packageError: PlaygroundError | undefined;
-  /** `remote` named a remote the site does not have (`remote-unknown`). */
-  #remoteError: PlaygroundError | undefined;
-  /** The presses held back until the reader agrees to send the code to the remote (D93). */
-  #remoteAsks = 0;
   #state: PlaygroundState;
   #engineError: PlaygroundError | undefined;
   #offEngine: (() => void) | undefined;
@@ -722,10 +229,6 @@ export class PlaygroundModel extends EventTarget implements Playground {
   readonly #controllers = new Map<string, AbortController>();
   readonly #follows = new Map<string, number>();
   #live: Live;
-  #diagnostics: readonly Diagnostic[] = [];
-  #marked: readonly CodeRange[] = [];
-  #linked: readonly CodeRange[] = [];
-  #hovered: CodeRange | undefined;
   // The editor.
   #host: HTMLElement | undefined;
   #editor: EditorAdapter | undefined;
@@ -733,9 +236,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #adapter: EditorFactory | undefined;
   #editorMaking: Promise<void> | undefined;
   /** The highlighter's module: a chunk of its own, loaded by the first `tokens()` or editor (D112). */
-  #highlighting: Promise<typeof import("./highlight.ts")> | undefined;
-  #highlight: typeof import("./highlight.ts") | undefined;
-  #offDiagnostics: (() => void) | undefined;
+  #highlighting: Promise<typeof import("../highlight.ts")> | undefined;
+  #highlight: typeof import("../highlight.ts") | undefined;
   #focusQueued: (FocusOptions & { at?: "start" | "end" }) | undefined;
   #nextBy: "host" | undefined;
   // The language server.
@@ -743,41 +245,43 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #serverWanted = false;
   /** `activate()` was called: the model's queries need the server. */
   #activated = false;
-  #session: LspSession | undefined;
-  #sessionFor: Promise<LspConnection> | undefined;
-  #offSession: (() => void) | undefined;
   #serverState: "off" | "starting" | "ready" | "failed" = "off";
   /** The document with no session (below the `full` rung): its version, and the text the worker last heard. */
   #headless: { version: number; text: string } | undefined;
   // Timers.
   #changeTimer: ReturnType<typeof setTimeout> | undefined;
-  #saveTimer: ReturnType<typeof setTimeout> | undefined;
-  #pendingSave = false;
-  #storage: Storage | undefined;
-  #pageListeners: (() => void) | undefined;
   #running = new Set<string>();
   #serial = 0;
-  #examples: Promise<{ name: string; code: string }[]> | undefined;
   #lastSeen = "";
+  // Features (D117).
+  readonly #loaders: FeatureLoaders | undefined;
+  readonly #features = new Map<string, unknown>();
+  readonly #loading = new Map<string, Promise<unknown>>();
+  /** The keys the built-in features own, and each one's derived part. */
+  readonly #slices: Record<string, unknown> = {};
+  readonly #derived = new Set<() => object>();
+  readonly #ext: Record<string, object> = {};
+  readonly #codeListeners = new Set<(change: CodeChange) => void>();
+  readonly #contributions = new Set<() => DocumentContribution>();
+  readonly #disposers: (() => void)[] = [];
+  readonly #extDerive = new Map<string, () => object>();
+  /** What follows the engine and the editor: the language server's session. */
+  readonly #clients = new Set<EngineClient>();
+  /** Where code may come from at the start: a share link, a store. */
+  readonly #sources = new Set<StoredSource>();
 
-  constructor(options: PlaygroundOptions) {
+  constructor(options: PlaygroundOptions, facade?: { loaders: FeatureLoaders; empty: object }) {
     super();
+    this.#loaders = facade?.loaders;
+    Object.assign(this.#slices, facade?.empty);
     this.#options = options;
-    const set = settings();
-    // The remote is the site's: a name of its `configure({ remotes })`, never a URL (D93).
-    const remote = options.remote;
-    if (remote !== undefined && remote !== "off" && !set.remotes.includes(remote))
-      this.#remoteError = new PlaygroundError(
-        "remote-unknown",
-        `remote ${JSON.stringify(remote)} is not one of this site's remotes: name one that configure({ remotes }) holds, or "off"`,
-      );
+    const _set = settings();
     this.#catalog = catalog(options.base);
     this.#original = options.code ?? "";
     this.#code = this.#original;
     this.#setup = options.setup;
     this.#prelude = options.prelude;
     this.#tests = options.tests;
-    this.#cells = options.cells ?? cellsOf();
     this.#declared = [...(options.dependsOn ?? [])];
     this.#live = options.live ?? "shown";
     this.#state = {
@@ -788,9 +292,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
       running: [],
       stale: [],
     };
-    this.#storage = storageOf(options.storage);
-    this.#store = createStore<PlaygroundSnapshot>(this.#buildSnapshot());
-    sinces.set(this, () => this.#since);
+    this.#store = createStore<CoreSnapshot>(this.#buildSnapshot());
+    trackSince(this, () => this.#since);
     const loadingPackage = this.#connectEngine().then(
       () => {},
       (error: unknown) => {
@@ -803,24 +306,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     loadingPackage.catch(() => {});
     this.#ready = loadingPackage;
     this.#loaded = this.#loadStored().then(() => {});
-    this.#watchPage();
-    if (options.id) this.#offCell = this.#cells.register(options.id, this.#asCell);
-    this.#watchUses();
-  }
-
-  /** Saves at once when the page becomes hidden, and on `pagehide`: the last events a page reliably sees. */
-  #watchPage(): void {
-    if (this.#pageListeners || !this.#storage || typeof document === "undefined") return;
-    const hidden = () => {
-      if (document.visibilityState === "hidden") void this.flush();
-    };
-    const leave = () => void this.flush();
-    document.addEventListener("visibilitychange", hidden);
-    window.addEventListener("pagehide", leave);
-    this.#pageListeners = () => {
-      document.removeEventListener("visibilitychange", hidden);
-      window.removeEventListener("pagehide", leave);
-    };
+    if (options.id) this.#offCell = (options.cells ?? cellsOf()).register(options.id, this[CELL]);
   }
 
   /**
@@ -861,16 +347,6 @@ export class PlaygroundModel extends EventTarget implements Playground {
     if ("keymap" in changes) void this.#editor?.setKeymap(changes.keymap ?? "default");
     if ("readOnly" in changes || "editor" in changes) this.#editor?.setReadOnly(this.#readOnly());
     if ("editor" in changes) this.#rungChanged();
-    if ("storage" in changes) {
-      this.#storage = storageOf(changes.storage);
-      this.#pageListeners?.();
-      this.#pageListeners = undefined;
-      this.#watchPage();
-    }
-    if ("storageKey" in changes) {
-      // What the reader typed under the old key is written there, then the new key is read.
-      void this.flush().then(() => this.#loadStored(true));
-    }
     const host = this.#host;
     if (rebuild && this.#editor && host) {
       this.#code = this.#editor.text();
@@ -889,12 +365,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return open(o.language, {
       ...(o.base === undefined ? {} : { base: o.base }),
       ...(o.scope === undefined ? {} : { scope: o.scope }),
-      // An unknown remote is this playground's error state; its package still loads (D93).
-      ...(this.#remoteError
-        ? { remote: "off" }
-        : o.remote === undefined
-          ? {}
-          : { remote: o.remote }),
+      ...(this.#connectionOptions() ?? (o.remote === undefined ? {} : { remote: o.remote })),
       trust: this.#trust(),
       uri: (manifest) => `playground:///${id}/main${manifest.extensions[0] ?? ""}`,
       ...(follows ? { follows } : {}),
@@ -907,6 +378,9 @@ export class PlaygroundModel extends EventTarget implements Playground {
    * never meets the page's engine. `from` is the connection being left: its consents carry over.
    */
   async #connectEngine(from?: Connection): Promise<void> {
+    // The features the page's options name are in before the first connection opens (the remote).
+    // (One turn first: a facade names them right after the constructor.)
+    if (!from) await Promise.resolve().then(() => this.#installed());
     let conn = from ?? (await this.#openConnection());
     while (!this.#disposed && (conn === from || !conn.suits(this.#trust()))) {
       const next = await this.#openConnection(conn);
@@ -920,12 +394,21 @@ export class PlaygroundModel extends EventTarget implements Playground {
     this.#bind(conn);
   }
 
+  /** What a feature insists on in the connection's options (an unknown remote is "off"). */
+  #connectionOptions(): { remote?: string } | undefined {
+    for (const client of this.#clients) {
+      const options = client.options?.();
+      if (options) return options;
+    }
+    return undefined;
+  }
+
   #bind(conn: Connection): void {
     this.#conn = conn;
-    for (const entry of this.#named) {
-      entry.off?.();
-      entry.off = conn.names(entry.element, { question: entry.question });
-    }
+    // A package with a worker on the site's remote needs the feature that asks the reader first.
+    if (conn.remote !== undefined && this.#loaders && !this.#features.has("remote"))
+      void this.loadFeature("remote").catch(() => undefined);
+    for (const client of this.#clients) client.bind?.(conn);
     this.#offEngine = conn.onState((s) => this.#engineChanged(conn, s));
     this.#engineChanged(conn, conn.state);
   }
@@ -956,8 +439,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
   /** The engine's connection is gone: a new activation makes a new one. */
   #dropConnection(): void {
     this.#headless = undefined;
-    this.#closeSession();
-    this.#editor?.setServer(null);
+    for (const client of this.#clients) client.dropped?.();
   }
 
   #engineChanged(conn: Connection, s: EngineState): void {
@@ -1030,8 +512,9 @@ export class PlaygroundModel extends EventTarget implements Playground {
               ? "starting"
               : "off";
     const staleIds = [...this.#outs.keys()].filter((id) => this.#isStaleOut(id));
-    const error = this.#packageError ?? this.#remoteError ?? this.#engineError;
-    const remote = this.#remoteState();
+    const owned = [...this.#clients].map((c) => c.state?.(l));
+    const error = this.#packageError ?? owned.find((o) => o?.error)?.error ?? this.#engineError;
+    const remote = owned.find((o) => o?.remote)?.remote;
     const variant =
       engine?.kind === "ready" && l
         ? ({
@@ -1053,76 +536,6 @@ export class PlaygroundModel extends EventTarget implements Playground {
       ...(error ? { error } : {}),
       ...(remote ? { remote } : {}),
     };
-  }
-
-  /** Whether the code may go to the remote: the site said so for its readers, or this one did (D93, D115). */
-  #remoteConsented(): boolean {
-    return this.#conn?.consented ?? false;
-  }
-
-  /** The engine would start a worker on the remote, and the reader has not agreed (for this text, if it is foreign). */
-  #remoteBlocked(conn: Connection | undefined = this.#conn): boolean {
-    return conn !== undefined && conn.remoteWorkers.length > 0 && !conn.consented;
-  }
-
-  /** Elements named for the remote's host, kept to be registered again when the connection moves. */
-  readonly #named = new Set<{
-    element: Element;
-    question: boolean;
-    off: (() => void) | undefined;
-  }>();
-
-  nameRemoteHost(element: Element, options: { question?: boolean } = {}): () => void {
-    const entry = {
-      element,
-      question: options.question === true,
-      off: this.#conn?.names(element, { question: options.question === true }),
-    };
-    this.#named.add(entry);
-    return () => {
-      entry.off?.();
-      this.#named.delete(entry);
-    };
-  }
-
-  #remoteState(): RemoteState | undefined {
-    const l = this.#conn;
-    const remote = l?.remote;
-    if (!l || !remote) return undefined;
-    const base = { name: remote.name, host: remote.host };
-    if (l.remoteWorkers.length === 0) return { ...base, status: "unused" };
-    if (!this.#remoteConsented())
-      return {
-        ...base,
-        status: "consent",
-        ...(this.#remoteAsks > 0 ? { asks: this.#remoteAsks } : {}),
-      };
-    const engine = l.state;
-    switch (engine.kind) {
-      case "ready":
-        return { ...base, status: "connected" };
-      case "loading":
-      case "restarting":
-        return { ...base, status: "connecting" };
-      case "starting":
-        return engine.queued !== undefined && engine.queued > 0
-          ? { ...base, status: "queued", queued: engine.queued }
-          : { ...base, status: "connecting" };
-      case "failed": {
-        const failure: unknown = l.failure;
-        return failure instanceof PlaygroundError && failure.code.startsWith("remote-")
-          ? {
-              ...base,
-              status: "refused",
-              ...("retrySeconds" in failure && typeof failure.retrySeconds === "number"
-                ? { retrySeconds: failure.retrySeconds }
-                : {}),
-            }
-          : { ...base, status: "idle" };
-      }
-      default:
-        return { ...base, status: "idle" };
-    }
   }
 
   /** Recomputes the state; tells the listeners and, if the state changed, the `playground-state` listeners. */
@@ -1152,15 +565,15 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   readonly subscribe = (listener: () => void): (() => void) => this.#store.subscribe(listener);
 
-  getSnapshot(): PlaygroundSnapshot {
+  getSnapshot(): CoreSnapshot {
     return this.#store.get();
   }
 
-  get snapshot(): PlaygroundSnapshot {
+  get snapshot(): CoreSnapshot {
     return this.#store.get();
   }
 
-  select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T> {
+  select<T>(pick: (snapshot: CoreSnapshot) => T): Selection<T> {
     return this.#store.select(pick);
   }
 
@@ -1183,7 +596,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return this.#host || this.#editor ? "mounted" : "static";
   }
 
-  #buildSnapshot(): Omit<PlaygroundSnapshot, "version"> {
+  #buildSnapshot(): Omit<CoreSnapshot, "version"> {
     const ids = new Set<string>([...this.outputs.map((o) => o.id), ...this.#outs.keys()]);
     const outputs: Record<string, OutputSnapshot> = {};
     const progress: Record<string, { step?: string; since?: number }> = {};
@@ -1198,17 +611,28 @@ export class PlaygroundModel extends EventTarget implements Playground {
       setup: this.#setup,
       prelude: this.#prelude,
       tests: this.#tests,
-      uses: this.uses,
-      usesError: this.#usesError,
       state: this.#state,
       outputs,
       progress,
-      diagnostics: this.#diagnostics,
-      capabilities: this.capabilities,
       selection: this.selection,
-      marked: this.#marked,
-      linked: this.#linked,
+      language: this.language,
+      readOnly: this.#readOnly(),
+      keymap: this.#options.keymap,
+      examples: this.#conn?.manifest.examples.length ?? 0,
+      ...this.#sliced(),
     };
+  }
+
+  /** What the features own: their stored keys, then what each derives now. */
+  #sliced(): Record<string, unknown> {
+    const keys: Record<string, unknown> = { ...this.#slices };
+    for (const derive of this.#derived) Object.assign(keys, derive());
+    const ext = Object.entries(this.#ext);
+    if (ext.length > 0)
+      keys["ext"] = Object.fromEntries(
+        ext.map(([name, stored]) => [name, { ...stored, ...this.#extDerive.get(name)?.() }]),
+      );
+    return keys;
   }
 
   /** Commits the model's parts as a snapshot, and notifies once per microtask. */
@@ -1234,17 +658,16 @@ export class PlaygroundModel extends EventTarget implements Playground {
    */
   #trust(): Provenance {
     if (this.#provenance === "foreign") return "foreign";
-    for (const c of this.#chain().cells)
-      if (c !== this.#asCell && (c as unknown as Playground).provenance === "foreign")
-        return "foreign";
+    // A part that does not say who wrote it is foreign (D117).
+    for (const part of this.#parts().before)
+      if (part.provenance === undefined || part.provenance === "foreign") return "foreign";
     return this.#provenance;
   }
 
   /** When the composed text, or what it builds on, last changed: the latest over the cells. */
   #sinceNow(): number {
     let latest = this.#since;
-    for (const c of this.#chain().cells)
-      latest = Math.max(latest, sinces.get((c as unknown as { [CELL]: object })[CELL])?.() ?? 0);
+    for (const part of this.#parts().before) latest = Math.max(latest, part.since ?? 0);
     return latest;
   }
 
@@ -1299,7 +722,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), next));
     else {
       this.#code = next;
-      this.#documentChanged(true);
+      this.#documentChanged("host");
     }
   }
 
@@ -1351,15 +774,11 @@ export class PlaygroundModel extends EventTarget implements Playground {
     };
   }
 
-  // ---- cells that build on earlier cells (D92)
+  // ---- cells that build on earlier cells (D92, D117)
 
-  /** This model as the other cells read it. */
-  get #asCell(): Cell {
-    return this as unknown as Cell;
-  }
-
+  /** The model itself, whatever wraps it: the identity of a cell. */
   get [CELL](): Cell {
-    return this.#asCell;
+    return this as unknown as Cell;
   }
 
   get id(): string | undefined {
@@ -1381,108 +800,40 @@ export class PlaygroundModel extends EventTarget implements Playground {
   }
   set dependsOn(value: readonly (Playground | string)[]) {
     this.#declared = [...value];
-    this.#watchUses();
-    this.#usesChanged(true);
-  }
-
-  get uses(): readonly Use[] {
-    return usesOf(this.#asCell, this.#cells);
-  }
-
-  /** The cells this one builds on, in order, then this one; `error` when they cannot be joined. */
-  #chain(): { cells: Cell[]; error?: PlaygroundError } {
-    return chainOf(this.#asCell, this.#cells);
-  }
-
-  get #usesError(): { code: string; message: string } | undefined {
-    const error = this.#chain().error;
-    return error && { code: error.code, message: error.message };
+    for (const client of this.#clients) client.declared?.();
   }
 
   /**
-   * Every cell this one reaches through `dependsOn`, whether or not the chain is valid, to hear
-   * of changes in each (a change in a dependency's own dependencies reaches it through them),
-   * and the page's cells, to hear of an id that comes later.
+   * What the document is made of: the parts features put before the reader's own (the cells it
+   * builds on), each with who wrote it, and the error that keeps them from joining.
    */
-  #watchUses(): void {
-    for (const off of this.#offUses) off();
-    this.#offUses = [];
-    if (this.#disposed) return;
-    const seen = new Set<Cell>([this.#asCell]);
-    const queue: Cell[] = [this.#asCell];
-    while (queue.length > 0) {
-      const cell = queue.shift() as Cell;
-      for (const dep of cell.dependsOn) {
-        const found = typeof dep === "string" ? this.#cells.get(dep) : dep[CELL];
-        if (!found || seen.has(found)) continue;
-        seen.add(found);
-        queue.push(found);
-        this.#offUses.push((found as unknown as Playground).subscribe(() => this.#usesChanged()));
-      }
+  #parts(): { before: DocumentPart[]; error?: PlaygroundError } {
+    const before: DocumentPart[] = [];
+    let error: PlaygroundError | undefined;
+    for (const contribute of this.#contributions) {
+      const given = contribute();
+      before.push(...given.before);
+      error ??= given.error;
     }
-    this.#offUses.push(this.#cells.subscribe(() => this.#usesChanged()));
-    this.#usesKey = this.#currentUsesKey();
+    return { before, ...(error ? { error } : {}) };
   }
 
-  #currentUsesKey(): string {
-    const doc = this.#document();
-    return JSON.stringify([
-      doc.text.slice(0, doc.usesEnd),
-      this.uses,
-      this.#usesError,
-      this.#trust(),
-    ]);
+  /** The parts in order, the reader's own last, as the composition reads them. */
+  #composable(): { setup: string | undefined; prelude: string | undefined; code: string }[] {
+    return [
+      ...this.#parts().before,
+      { setup: this.#setup, prelude: this.#prelude, code: this.#code },
+    ].map((p) => ({ setup: p.setup, prelude: p.prelude, code: p.code }));
   }
 
-  /**
-   * Something this cell builds on changed (or `force`: its list did): when what it contributes to
-   * the document differs, this cell's outputs are stale, its live outputs follow, and an editor
-   * takes the new text in place (a moment after the last change: it holds the dependencies' text).
-   * Nothing runs by itself.
-   */
-  #usesChanged(force = false): void {
-    if (this.#disposed) return;
-    const key = this.#currentUsesKey();
-    if (key === this.#usesKey && !force) return;
-    this.#usesKey = key;
-    // A new dependency, or one that went, changes what is reachable.
-    this.#watchUses();
-    clearTimeout(this.#usesTimer);
-    this.#usesTimer = undefined;
-    if (this.#editor)
-      this.#usesTimer = setTimeout(() => {
-        this.#usesTimer = undefined;
-        this.#editor?.setPrefix(this.#prefix() ?? {});
-        this.#refresh();
-      }, USES_QUIET_MS);
-    // A dependency that turned foreign (or stopped being) moves the cell to the engine it calls for.
-    this.#placeEngine();
-    this.#scheduleLive();
-    void this.#syncHeadless().catch(() => {});
-    this.#refresh();
-  }
-
-  #document(): {
-    text: string;
-    firstLine: number;
-    codeStart: number;
-    usesEnd: number;
-    usesLines: number;
-    hash: string;
-  } {
-    const parts = this.#chain().cells.map((c) => ({
-      setup: c.setup,
-      prelude: c.prelude,
-      code: c.code,
-    }));
-    const composed = composeChain(parts, this.#conn?.manifest);
+  #document(): ComposedDocument {
+    const composed = composeChain(this.#composable(), this.#conn?.manifest);
     return { ...composed, hash: documentHash(composed.text) };
   }
 
-  /** The documents the editor folds before the setup. */
   /** What an editor holds before the code: the used cells' documents, the setup and the prelude (D49, D92). */
   #prefix(): Prefix | undefined {
-    const uses = this.#usedDocuments();
+    const uses = usedDocuments(this.#composable(), this.#conn?.manifest);
     if (!this.#setup && !this.#prelude && uses.length === 0) return undefined;
     const terminator = this.#conn?.manifest.document?.terminator;
     return {
@@ -1493,17 +844,9 @@ export class PlaygroundModel extends EventTarget implements Playground {
     };
   }
 
-  #usedDocuments(): string[] {
-    const parts = this.#chain().cells.map((c) => ({
-      setup: c.setup,
-      prelude: c.prelude,
-      code: c.code,
-    }));
-    return usedDocuments(parts, this.#conn?.manifest);
-  }
-
-  #documentChanged(silent: boolean): void {
-    if (!silent) return;
+  /** The code changed with no editor to report it: a call of the site's, or a remote source's. */
+  #documentChanged(by: "host" | "remote"): void {
+    this.#codeIs(this.#code, by, "model");
     this.#touched();
     void this.#syncHeadless().catch(() => {});
   }
@@ -1532,7 +875,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     if (this.#editor) this.#editor.applyRemote(changes);
     else {
       this.#code = applyTextChanges(this.#code, changes);
-      this.#documentChanged(true);
+      this.#documentChanged("remote");
     }
   }
 
@@ -1571,7 +914,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       if (this.#nextBy !== "host") this.#readerWrote();
       if (typed) this.#conn?.carry(before, after);
       else this.#conn?.dropCarry();
-      this.#scheduleSave();
+      this.#codeIs(code, this.#nextBy === "host" ? "host" : "reader", "editor");
       if (this.#options.start === "edit" && this.#conn?.state.kind === "idle")
         void this.activate().catch(() => {});
       this.#scheduleLive();
@@ -1594,7 +937,12 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   // ---- stored and shared code
 
-  /** Looks up shared and stored code and takes it unless the host wrote or the reader edited; `force`: only stored, whatever happened. True if there was some. */
+  /**
+   * Looks up the code the page's share link and the store hold (the `share` and `storage`
+   * features) and takes it unless the host wrote or the reader edited; `force`: only the store
+   * is asked, and what it holds replaces the code whatever happened. True if there was some.
+   * A read-only playground takes none: its code is the site's text (D117).
+   */
   async #loadStored(force = false): Promise<boolean> {
     const options = this.#options;
     try {
@@ -1602,98 +950,39 @@ export class PlaygroundModel extends EventTarget implements Playground {
     } catch {
       return false;
     }
-    const l = this.#conn as Connection;
+    await this.#installed();
+    const l = this.#conn;
+    // Disposed before the package was in: nothing to look up.
+    if (!l) return false;
     const names = new Set([options.language, l.manifest.id, ...l.manifest.aliases]);
-    const fromLink = force ? undefined : await this.#sharedProgram(names);
-    let text = fromLink;
-    // A share link is foreign; a stored program is the reader's own unless the backend says it is not (D105).
-    let from: Provenance = "foreign";
-    if (text === undefined && this.#storage && options.storageKey) {
-      const found = await this.#storage.load(options.storageKey).catch(() => undefined);
-      text = found && names.has(found.language) ? found.files[0]?.text : undefined;
-      // A built-in backend keeps this reader's own edits; an entry from the site's own adapter is
-      // foreign unless the adapter says it is the reader's (D115).
-      const own = typeof options.storage === "string" || found?.provenance === "reader";
-      from = found?.provenance !== "foreign" && own ? "reader" : "foreign";
+    let found: { text: string; provenance: Provenance } | undefined;
+    for (const source of [...this.#sources].sort((a, b) => a.rank - b.rank)) {
+      found = await source.lookup(names, force);
+      if (found) break;
     }
-    if (text === undefined || this.#disposed) return false;
+    if (!found || this.#disposed) return false;
+    if (this.#readOnly()) {
+      this.#ignored();
+      return false;
+    }
     if (!force && (this.#hostOwned || this.#edited)) return true;
-    this.#provenanceIs(from);
+    this.#provenanceIs(found.provenance);
     this.#conn?.dropCarry();
-    this.#code = text;
-    if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), text));
+    this.#code = found.text;
+    if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), found.text));
     this.#touched();
     return true;
   }
 
-  async openKey(key: string, fallback: string): Promise<void> {
-    await this.flush();
-    this.#options.storageKey = key;
-    this.#edited = false;
-    if (await this.#loadStored(true)) return;
-    // Nothing is kept under this key yet: it starts as `fallback`, which only a reader's edit saves.
-    this.#provenanceIs("page");
-    if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), fallback));
-    else this.#code = fallback;
-    this.#touched();
+  /** Says once that `share` and `storage` are ignored because the playground is read-only (D117). */
+  #ignored(): void {
+    if (this.#noted) return;
+    this.#noted = true;
+    console.info(
+      "paidia: a read-only playground ignores `share` and `storage`: it always shows the site's text",
+    );
   }
-
-  async #sharedProgram(names: ReadonlySet<string>): Promise<string | undefined> {
-    const share = this.#options.share;
-    if (!share || typeof location === "undefined") return undefined;
-    const prefix = `pg.${share}=`;
-    const part = location.hash
-      .slice(1)
-      .split("&")
-      .find((p) => p.startsWith(prefix));
-    const program = part ? await decodeProgram(part.slice(prefix.length)) : undefined;
-    return program && names.has(program.language) ? program.files[0]?.text : undefined;
-  }
-
-  #scheduleSave(): void {
-    if (!this.#storage || !this.#options.storageKey) return;
-    this.#pendingSave = true;
-    clearTimeout(this.#saveTimer);
-    this.#saveTimer = setTimeout(() => void this.flush(), SAVE_MS);
-  }
-
-  async flush(): Promise<void> {
-    clearTimeout(this.#saveTimer);
-    const storage = this.#storage;
-    const key = this.#options.storageKey;
-    if (!storage || !key || !this.#pendingSave) return;
-    this.#pendingSave = false;
-    const language = this.#conn?.manifest.id ?? this.#options.language;
-    await storage
-      .save(key, { language, files: [{ name: "main", text: this.code }] })
-      .catch(() => {});
-  }
-
-  async clearStored(): Promise<void> {
-    clearTimeout(this.#saveTimer);
-    this.#pendingSave = false;
-    const key = this.#options.storageKey;
-    if (this.#storage && key) await this.#storage.delete(key).catch(() => {});
-  }
-
-  async shareLink(): Promise<string> {
-    const share = this.#options.share;
-    if (!share) throw new Error("shareLink() needs the share option: a name for the link");
-    await this.#ready.catch(() => {});
-    const program: Program = {
-      language: this.#conn?.manifest.id ?? this.#options.language,
-      files: [{ name: "main", text: this.code }],
-    };
-    const url = new URL(location.href);
-    const prefix = `pg.${share}=`;
-    // Only this playground's part of the fragment: the page's own and the others' stay.
-    const others = url.hash
-      .slice(1)
-      .split("&")
-      .filter((p) => p !== "" && !p.startsWith(prefix));
-    url.hash = [...others, `${prefix}${await encodeProgram(program)}`].join("&");
-    return url.href;
-  }
+  #noted = false;
 
   // ---- outputs
 
@@ -1856,6 +1145,16 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   // ---- running
 
+  /** A feature holds this run, or output that follows the code, back (the remote, until the reader agrees). */
+  #holds(conn: Connection, kind: "reader" | "host" | "auto", by: By | "auto"): boolean {
+    let held = false;
+    for (const client of this.#clients) if (client.held?.(conn, kind, by)) held = true;
+    // No feature to ask the reader: an output that follows the code never starts a remote.
+    return (
+      held || (kind === "auto" && conn.remoteWorkers.length > 0 && !this.#features.has("remote"))
+    );
+  }
+
   /**
    * The engine, ready: started through the connection for `role` (a run is admitted there,
    * D105), each step timed by `limit`.
@@ -1869,11 +1168,16 @@ export class PlaygroundModel extends EventTarget implements Playground {
     await this.#ready;
     const l = await this.#placed();
     // Nothing is sent to a remote before the reader agrees, and an unknown remote is an error (D93).
-    if (this.#remoteError) throw this.#remoteError;
-    if (this.#remoteBlocked(l))
+    await this.#installed();
+    for (const client of this.#clients) {
+      const refused = client.refuse?.(l);
+      if (refused) throw refused;
+    }
+    // Without the feature that asks the reader, nothing is sent to a remote.
+    if (l.remoteWorkers.length > 0 && !this.#features.has("remote"))
       throw new PlaygroundError(
         "remote-consent",
-        `running ${l.manifest.name} sends the code to ${l.remote?.host ?? "the site's remote"}: the reader has to agree first, with a press on a control that names the host`,
+        `${l.manifest.name} runs on the site's remote, and this model has no \`remote\` feature to ask the reader`,
       );
     const engine = l;
     const stepName = (s: EngineState): string =>
@@ -1956,118 +1260,23 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return this.#rung() === "full" && l.manifest.workers.some((w) => w.serves.includes("lsp"));
   }
 
-  /** The server connection for the editor, or for the headless document. */
+  /**
+   * The engine is ready and the language server wanted: loads the `lsp` feature if the model
+   * has a loader for it, then the features that follow the engine connect (the session, D113).
+   */
   async #connect(l: Connection): Promise<void> {
-    if (this.#hasServer(l) && this.#wantsServer()) await this.#connectSession(l);
-  }
-
-  /** The language-server session's connection (D85): one per engine, shared by its playgrounds. */
-  #lspConnection(l: Connection): Promise<LspConnection> {
-    const why = this.#why("auto");
-    const locale = this.#options.locale;
-    const started = l.shared(
-      "lsp-session",
-      // `Connection.lsp` starts the server's worker with the session's own `initialize` (D113).
-      async () => {
-        const { LspConnection } = await import("./lsp-session.ts");
-        return LspConnection.start(
-          (params, timeoutMs) => l.lsp(params, why, { timeoutMs }),
-          locale ? { locale } : {},
-        );
-      },
-      (connection) => void connection.then((c) => c.close()).catch(() => {}),
-    );
-    // The server is initialized, for what asks next (`#initialized`).
-    const initialized = started.then(() => undefined);
-    initialized.catch(() => {});
-    l.shared("lsp-initialized", () => initialized);
-    // A connection that failed to start is tried again by the next ask.
-    started.catch(() => {
-      l.unshare("lsp-session", started);
-      l.unshare("lsp-initialized", initialized);
-    });
-    return started;
-  }
-
-  /** The session on the engine's connection: the document is opened there. */
-  async #connectSession(l: Connection): Promise<void> {
-    if (this.#session) return;
-    if (!this.#sessionFor) {
-      this.#serverState = "starting";
-      this.#refresh();
-      this.#sessionFor = this.#lspConnection(l);
-    }
-    const pending = this.#sessionFor;
-    try {
-      const connection = await pending;
-      // Two callers wait on the same connection: the first to resume opens the document.
-      if (pending !== this.#sessionFor || this.#disposed || this.#session) return;
-      this.#closeHeadless();
-      const session = connection.open(
-        this.#uri,
-        l.manifest.languageId ?? l.manifest.id,
-        this.#document().text,
-        (message) => this.#sync(l, message),
-      );
-      this.#session = session;
-      session.applier = (edits) => this.#applyServerEdits(edits);
-      session.foreignMarkup = () => (this.#conn ?? l).foreign;
-      this.#offSession = session.onDiagnostics(() => this.#sessionDiagnostics());
-      this.#serverState = "ready";
-      void this.#attachServer();
-      this.#sessionDiagnostics();
-    } catch (error) {
-      if (pending !== this.#sessionFor) return;
-      this.#sessionFor = undefined;
-      this.#serverState = "failed";
-      this.#engineError ??= asError(error);
-    }
-    this.#refresh();
-  }
-
-  #closeSession(): void {
-    this.#offSession?.();
-    this.#offSession = undefined;
-    this.#session?.detach();
-    this.#session = undefined;
-    this.#sessionFor = undefined;
-  }
-
-  /** The session's diagnostics are the model's when no editor shows them (an editor reports its own, placed over typing). */
-  #sessionDiagnostics(): void {
-    const session = this.#session;
-    if (!session || this.#editor) return;
-    const { items, version } = session.diagnostics;
-    if (version !== undefined && version < session.version) return;
-    const layout = this.#layout;
-    this.#diagnostics = items.map((d) => ({ ...d, range: toCode(d.range, layout) }));
-    this.#fire("playground-diagnostics", { diagnostics: [...this.#diagnostics] });
-    this.#touched();
-  }
-
-  /** A server's `workspace/applyEdit` for this document: the reader's edit, if it lies in the code. */
-  #applyServerEdits(edits: readonly { range: Range; newText: string }[]): boolean {
-    const session = this.#session;
-    const doc = this.#document();
-    if (!session || session.text !== doc.text) return false;
-    const changes = codeChanges(doc.text, doc.codeStart, edits);
-    if (!changes) return false;
-    this.applyChanges(changes, { as: "reader" });
-    return true;
+    if (
+      this.#hasServer(l) &&
+      this.#wantsServer() &&
+      !this.#features.has("lsp") &&
+      this.#loaders?.lsp
+    )
+      await this.loadFeature("lsp").catch(() => undefined);
+    await Promise.all([...this.#clients].map((client) => client.connect?.(l)));
   }
 
   get #uri(): string {
     return this.#conn?.uri ?? `playground:///${this.#id}/main`;
-  }
-
-  /** Plugs the editor into the session: the `full` rung's chunk, loaded now. */
-  async #attachServer(): Promise<void> {
-    const editor = this.#editor;
-    const session = this.#session;
-    if (!editor || !session || this.#rung() !== "full") return;
-    const { sessionExtensions } = await import("./editor-lsp.ts");
-    if (this.#editor !== editor || this.#session !== session || this.#rung() !== "full") return;
-    editor.setServer((start, disable) => sessionExtensions(session, start, disable));
   }
 
   /**
@@ -2110,16 +1319,12 @@ export class PlaygroundModel extends EventTarget implements Playground {
    * and changes it, as the session would.
    */
   async #syncHeadless(): Promise<void> {
-    if (this.#session) {
-      this.#session.update(this.#document().text);
-      this.#session.flush();
-      return;
-    }
+    const text = this.#document().text;
+    for (const client of this.#clients) if (client.sync?.(text)) return;
     const l = this.#conn;
     if (!l) return;
     if (l.state.kind !== "ready") return;
     await this.#initialized(l);
-    const text = this.#document().text;
     if (!this.#headless) {
       this.#headless = { version: 1, text };
       this.#sync(l, {
@@ -2181,18 +1386,18 @@ export class PlaygroundModel extends EventTarget implements Playground {
   }
 
   #whyDocument(): WhyDocument {
-    const chain = this.#chain();
-    const parts = chain.cells.map((c) => ({ setup: c.setup, prelude: c.prelude, code: c.code }));
     return {
       // The composed document's most foreign part decides: a cell that builds on foreign code runs that code too (D92, D115).
       provenance: this.#trust(),
       since: this.#sinceNow(),
-      text: composeChain(parts, this.#conn?.manifest).text,
+      text: composeChain(this.#composable(), this.#conn?.manifest).text,
     };
   }
 
   async activate(options: { by?: By } = {}): Promise<void> {
     this.#activated = true;
+    this.#wantsServer();
+    await this.#installed();
     const controller = new AbortController();
     const l = await this.#engineReady(
       START_STEP_MS,
@@ -2204,7 +1409,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     });
     await this.#needEditor().catch(() => undefined);
     await this.#connect(l);
-    if (this.#sessionFor) await this.#sessionFor.catch(() => {});
+    await Promise.all([...this.#clients].map((client) => client.settled?.()));
   }
 
   run(outputs?: string | readonly string[], options: RunOptions = {}): Run {
@@ -2242,6 +1447,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     });
     // The code to run is what a link or the store put in the editor, if either did (D105).
     await this.#loaded;
+    await this.#installed();
     const conn = this.#placing ? await this.#placed() : (this.#conn as Connection);
     // Foreign code waits for the reader's own Run (D105): the kernel refuses, before anything starts.
     const by = options.by ?? "host";
@@ -2249,14 +1455,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     run.by = conn.reader(by) ? "reader" : "host";
     // The reader's agreement to send the code to the site's remote (D93, D115): only a press through
     // an element that names its host carries it. A press without it is held back, and the view asks.
-    if (this.#remoteBlocked(conn)) {
-      if (run.by === "reader" && conn.allowRemote(by)) this.#refresh();
-      else if (run.by === "reader") {
-        this.#remoteAsks++;
-        this.#refresh();
-        return { run, outputs: {} };
-      }
-    }
+    if (this.#holds(conn, run.by, by)) return { run, outputs: {} };
     const manifest = (this.#conn as Connection).manifest;
     const ids =
       wanted === undefined
@@ -2329,10 +1528,10 @@ export class PlaygroundModel extends EventTarget implements Playground {
     const l = this.#conn as Connection;
     const decl = l.manifest.outputs.find((o) => o.id === id) as OutputDecl;
     // An output that follows the code never starts a remote by itself (D93): it waits for the reader's Run.
-    if (by === "auto" && this.#remoteBlocked(l)) return this.#snapshotOf(id);
+    if (by === "auto" && this.#holds(l, "auto", "auto")) return this.#snapshotOf(id);
     const kind = trigger ?? this.#ownTrigger(decl);
     // The cells it builds on must join into one document (D92).
-    const joined = this.#chain().error;
+    const joined = this.#parts().error;
     if (joined) throw joined;
     const info: RunInfo = extra.run ?? {
       id: `run-${++nextRun}`,
@@ -2396,12 +1595,9 @@ export class PlaygroundModel extends EventTarget implements Playground {
         throw controller.signal.reason ?? new DOMException("", "AbortError");
       // A dependency changed a moment ago: the editor holds its text, and the server reads the
       // document from the editor, so the editor takes the new text in place before this run starts (D92).
-      if (this.#usesTimer !== undefined) {
-        clearTimeout(this.#usesTimer);
-        this.#usesTimer = undefined;
-        this.#editor?.setPrefix(this.#prefix() ?? {});
-      }
+      for (const client of this.#clients) client.beforeRun?.();
       await this.#editorMaking?.catch(() => {});
+      await this.#installed();
       await this.#connect(conn);
       await this.#syncHeadless();
       if (controller.signal.aborted)
@@ -2549,31 +1745,15 @@ export class PlaygroundModel extends EventTarget implements Playground {
     if (this.#editor) this.#editor.setText(this.#original);
     else {
       this.#code = this.#original;
-      this.#documentChanged(true);
+      this.#documentChanged("host");
     }
     // After the editor's own change event, which counts as the reader's.
     this.#provenanceIs("page");
-    await this.clearStored();
+    await Promise.all([...this.#clients].map((client) => client.reset?.()));
     this.#touched();
   }
 
   // ---- queries
-
-  get diagnostics(): readonly Diagnostic[] {
-    return this.#diagnostics;
-  }
-
-  get marked(): readonly CodeRange[] {
-    return this.#marked;
-  }
-
-  get linked(): readonly CodeRange[] {
-    return this.#linked;
-  }
-
-  get hovered(): CodeRange | undefined {
-    return this.#hovered;
-  }
 
   get firstLine(): number {
     return firstLineOf(this.#layout);
@@ -2583,235 +1763,14 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return toCode(range, this.#layout, options.firstLine);
   }
 
-  #toDocRange(input: RangeInput): Range {
-    return toDocumentRange(resolveRange(input, this.#layout), this.#layout);
-  }
-
-  async hover(
-    at: number | Position,
-    options: { part?: "setup" | "prelude" } = {},
-  ): Promise<Hover | null> {
-    if (this.#session) {
-      const position = this.#atPosition(at, options.part);
-      const layout = this.#layout;
-      const answer = await this.#ask(null, (s) => s.hover(position));
-      if (!answer) return null;
-      const { text, html } = await render(answer.contents, this.#conn?.foreign ?? false);
-      if (text === "") return null;
-      return { text, html, ...(answer.range ? { range: toCode(answer.range, layout) } : {}) };
-    }
-    return null;
-  }
-
-  async inlayHints(range?: RangeInput): Promise<InlayHint[]> {
-    if (this.#session) {
-      const doc = range ? this.#toDocRange(range) : undefined;
-      const first = firstLineOf(this.#layout);
-      const answer = await this.#ask(undefined, (s) => s.inlayHints(doc));
-      return (answer?.hints ?? [])
-        .filter((h) => h.position.line >= first)
-        .map((h) => ({
-          ...h,
-          position: { line: h.position.line - first, character: h.position.character },
-        }));
-    }
-    return [];
-  }
-
-  get capabilities(): Capabilities {
-    if (this.#state.server !== "ready") return NO_CAPABILITIES;
-    return this.#session ? this.#session.capabilities : NO_CAPABILITIES;
-  }
-
-  /** The session, with the server's answer to a query ready for it: none unless the model uses one and the server is up. */
-  #ask<T>(fallback: T, query: (session: LspSession) => Promise<T>): Promise<T> {
-    const session = this.#session;
-    if (!session || this.#state.server !== "ready" || session.closed)
-      return Promise.resolve(fallback);
-    session.update(this.#document().text);
-    return query(session).catch(() => fallback);
-  }
-
-  /** A place in the code (offset or position) as a position in the document. */
-  #atPosition(at: number | Position, part?: "setup" | "prelude"): Position {
-    const layout = this.#layout;
-    const range = resolveRange(
-      typeof at === "number"
-        ? { from: at, to: at, ...(part ? { part } : {}) }
-        : { start: at, end: at, ...(part ? { part } : {}) },
-      layout,
-    );
-    return toDocumentRange(range, layout).start;
-  }
-
-  async diagnosticsSettled(): Promise<readonly Diagnostic[]> {
-    const session = this.#session;
-    if (!session || this.#state.server !== "ready") return this.#diagnostics;
-    session.update(this.#document().text);
-    await session.diagnosticsSettled().catch(() => undefined);
-    // An editor places the diagnostics itself; give it the turn it needs.
-    await Promise.resolve();
-    if (!this.#editor) this.#sessionDiagnostics();
-    return this.#diagnostics;
-  }
-
-  async complete(at: number | Position): Promise<CompletionItem[]> {
-    const position = this.#atPosition(at);
-    const layout = this.#layout;
-    const answer = await this.#ask(undefined, (s) => s.completion(position));
-    return (answer?.items ?? []).map((i) => ({
-      label: i.label,
-      ...(i.kind === undefined ? {} : { kind: i.kind }),
-      ...(i.detail ? { detail: i.detail } : {}),
-      ...(i.documentation ? { documentation: i.documentation.value } : {}),
-      insertText: i.insertText,
-      ...(i.filterText ? { filterText: i.filterText } : {}),
-      ...(i.sortText ? { sortText: i.sortText } : {}),
-      ...(i.range ? { range: toCode(i.range, layout) } : {}),
-    }));
-  }
-
-  async signatureHelp(at: number | Position): Promise<SignatureHelp | null> {
-    const position = this.#atPosition(at);
-    const answer = await this.#ask(null, (s) => s.signatureHelp(position));
-    if (!answer) return null;
-    return {
-      signatures: answer.signatures.map((sig) => ({
-        label: sig.label,
-        ...(sig.documentation ? { documentation: sig.documentation.value } : {}),
-        parameters: sig.parameters.map((p) => ({
-          label: Array.isArray(p.label) ? sig.label.slice(p.label[0], p.label[1]) : p.label,
-          ...(p.documentation ? { documentation: p.documentation.value } : {}),
-        })),
-        ...(sig.activeParameter === undefined ? {} : { activeParameter: sig.activeParameter }),
-      })),
-      activeSignature: answer.activeSignature,
-      activeParameter: answer.activeParameter,
-    };
-  }
-
-  #locations(found: readonly { uri: string; range: Range }[]): CodeLocation[] {
-    const layout = this.#layout;
-    const own = this.#uri;
-    return found.map((l) =>
-      l.uri === own
-        ? { own: true, uri: l.uri, range: toCode(l.range, layout) }
-        : { own: false, uri: l.uri, range: l.range },
-    );
-  }
-
-  async definition(at: number | Position): Promise<CodeLocation[]> {
-    const position = this.#atPosition(at);
-    return this.#locations(await this.#ask([], (s) => s.definition(position)));
-  }
-
-  async references(
-    at: number | Position,
-    options: { includeDeclaration?: boolean } = {},
-  ): Promise<CodeLocation[]> {
-    const position = this.#atPosition(at);
-    return this.#locations(
-      await this.#ask([], (s) => s.references(position, options.includeDeclaration ?? true)),
-    );
-  }
-
-  async highlights(at: number | Position): Promise<DocumentHighlight[]> {
-    const position = this.#atPosition(at);
-    const layout = this.#layout;
-    const found = await this.#ask([], (s) => s.highlights(position));
-    return found.map((h) => ({ range: toCode(h.range, layout), kind: h.kind }));
-  }
-
-  async foldingRanges(): Promise<FoldingRange[]> {
-    const first = firstLineOf(this.#layout);
-    const found = await this.#ask([], (s) => s.foldingRanges());
-    return found
-      .filter((f) => f.startLine >= first)
-      .map((f) => ({ ...f, startLine: f.startLine - first, endLine: f.endLine - first }));
-  }
-
-  /** Server edits as changes in the reader's code, for the document as it stands; null if they reach hidden code. */
-  #changesOf(
-    session: LspSession,
-    edits: readonly { range: Range; newText: string }[],
-  ): TextChange[] | null {
-    const doc = this.#document();
-    if (session.text !== doc.text) return null;
-    return codeChanges(doc.text, doc.codeStart, edits);
-  }
-
-  async codeActions(
-    range: RangeInput,
-    options: { only?: readonly string[] } = {},
-  ): Promise<CodeAction[]> {
-    const layout = this.#layout;
-    const resolved = toDocumentRange(resolveRange(range, layout), layout);
-    const code = this.code;
-    return this.#ask([], async (session) => {
-      const actions = await session.codeActions(resolved, options);
-      if (!session.isCurrent(session.version)) return [];
-      return actions.flatMap((a) => {
-        const edits = a.edit ? session.editsFor(a.edit) : null;
-        const changes = edits ? this.#changesOf(session, edits) : null;
-        // One that only runs a command, or edits elsewhere or in hidden code, is not offered.
-        return changes
-          ? [
-              {
-                title: a.title,
-                ...(a.kind ? { kind: a.kind } : {}),
-                ...(a.isPreferred ? { isPreferred: true } : {}),
-                changes,
-                code,
-              },
-            ]
-          : [];
-      });
-    });
-  }
-
-  async applyCodeAction(action: CodeAction): Promise<boolean> {
-    if (action.code !== this.code || this.#readOnly()) return false;
-    try {
-      this.applyChanges(action.changes, { as: "reader" });
-    } catch {
-      return false;
-    }
-    return true;
-  }
-
   /** Read-only, or with no editor to type in (the `none` rung implies it, D114). */
   #readOnly(): boolean {
     return (this.#options.readOnly ?? false) || this.#options.editor === "none";
   }
 
-  async format(options: { range?: RangeInput } = {}): Promise<boolean> {
-    if (this.#readOnly()) return false;
-    const layout = this.#layout;
-    const range = options.range
-      ? toDocumentRange(resolveRange(options.range, layout), layout)
-      : undefined;
-    return this.#ask(false, async (session) => {
-      const answer = await session.format(range);
-      if (!answer || !session.isCurrent(answer.version)) return false;
-      const changes = this.#changesOf(session, answer.edits);
-      if (!changes) return false;
-      if (changes.length > 0) this.applyChanges(changes, { as: "reader" });
-      return true;
-    });
-  }
-
-  async rename(at: number | Position, newName: string): Promise<number> {
-    if (this.#readOnly()) return 0;
-    const position = this.#atPosition(at);
-    return this.#ask(0, async (session) => {
-      const answer = await session.rename(position, newName);
-      if (!answer || !session.isCurrent(answer.version)) return 0;
-      const edits = session.editsFor(answer.edit);
-      const changes = edits ? this.#changesOf(session, edits) : null;
-      if (!changes) return 0;
-      if (changes.length > 0) this.applyChanges(changes, { as: "reader" });
-      return changes.length;
-    });
+  /** The editor refuses edits: `readOnly`, or the `none` rung. */
+  get readOnly(): boolean {
+    return this.#readOnly();
   }
 
   /**
@@ -2833,55 +1792,6 @@ export class PlaygroundModel extends EventTarget implements Playground {
       .highlighterOf(l)
       .tokenize(l.grammar, this.code)
       .filter((t) => t.classes !== "" && t.to > t.from);
-  }
-
-  mark(ranges: readonly RangeInput[] | null, options: { scroll?: boolean } = {}): void {
-    const layout = this.#layout;
-    this.#marked = (ranges ?? []).map((r) => resolveRange(r, layout));
-    this.#editor?.mark(
-      this.#marked.map((r) => toDocumentRange(r, layout)),
-      options.scroll ?? false,
-    );
-    this.#fire("playground-link", {
-      ranges: this.#marked.length > 0 ? [...this.#marked] : null,
-      origin: "mark",
-    });
-    this.#touched();
-  }
-
-  link(ranges: readonly RangeInput[] | null, options: { scroll?: boolean } = {}): void {
-    const layout = this.#layout;
-    this.#linked = (ranges ?? []).map((r) => resolveRange(r, layout));
-    this.#editor?.link(
-      this.#linked.map((r) => toDocumentRange(r, layout)),
-      options.scroll ?? false,
-    );
-    this.#fire("playground-link", {
-      ranges: this.#linked.length > 0 ? [...this.#linked] : null,
-      origin: "hover",
-    });
-    this.#touched();
-  }
-
-  examples(): Promise<{ name: string; code: string }[]> {
-    this.#examples ??= this.#ready.then(async () => {
-      const l = (this.#conn as Connection).package;
-      return Promise.all(
-        l.manifest.examples.map(async (e) => {
-          const url = new URL(e.path, l.base);
-          const response = await fetch(url);
-          if (!response.ok)
-            throw new PlaygroundError("network", `${e.path}: HTTP ${response.status}`, {
-              url: url.href,
-            });
-          return { name: e.name, code: await response.text() };
-        }),
-      );
-    });
-    this.#examples.catch(() => {
-      this.#examples = undefined;
-    });
-    return this.#examples;
   }
 
   // ---- the editor
@@ -2948,35 +1858,17 @@ export class PlaygroundModel extends EventTarget implements Playground {
       this.#stopWaiting = undefined;
       this.#dropEditor();
     } else if (!this.#editor && this.#host) void this.#needEditor().catch(() => {});
-    if (rung === "full") {
-      const conn = this.#conn;
-      if (this.#session) void this.#attachServer();
-      else if (conn?.state.kind === "ready") void this.#connect(conn);
-    } else {
-      this.#editor?.setServer(null);
-      this.#dropServer();
-    }
+    for (const client of this.#clients) client.rung?.(rung, this.#conn);
+    const conn = this.#conn;
+    if (rung === "full" && conn?.state.kind === "ready") void this.#connect(conn).catch(() => {});
     this.#refresh();
-  }
-
-  /** Below the `full` rung nothing keeps a session, and the diagnostics it gave are gone. */
-  #dropServer(): void {
-    // The server is told the document is closed; the next run opens it as the page's own.
-    this.#session?.close();
-    this.#closeSession();
-    this.#serverState = "off";
-    if (this.#diagnostics.length > 0) {
-      this.#diagnostics = [];
-      this.#fire("playground-diagnostics", { diagnostics: [] });
-    }
   }
 
   /** The editor goes, its text stays: the page's own code shows again (`editor="none"`). */
   #dropEditor(): void {
     const editor = this.#editor;
     if (!editor) return;
-    this.#offDiagnostics?.();
-    this.#offDiagnostics = undefined;
+    this.#editorIs(undefined);
     this.#code = editor.text();
     this.#editor = undefined;
     this.#editorMaking = undefined;
@@ -2986,16 +1878,18 @@ export class PlaygroundModel extends EventTarget implements Playground {
   detach(): void {
     this.#stopWaiting?.();
     this.#stopWaiting = undefined;
-    this.#offDiagnostics?.();
-    this.#offDiagnostics = undefined;
     const editor = this.#editor;
-    if (editor) this.#code = editor.text();
+    if (editor) {
+      this.#editorIs(undefined);
+      this.#code = editor.text();
+    }
     this.#editor = undefined;
     this.#editorMaking = undefined;
     editor?.destroy();
     this.#host = undefined;
-    if (this.#session || this.#headless) void this.#syncHeadless().catch(() => {});
-    this.#sessionDiagnostics();
+    if (this.#headless || [...this.#clients].some((client) => client.open?.()))
+      void this.#syncHeadless().catch(() => {});
+    this.#editorIs(undefined);
     this.#refresh();
   }
 
@@ -3012,8 +1906,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return this.#editor;
   }
 
-  #loadHighlight(): Promise<typeof import("./highlight.ts")> {
-    this.#highlighting ??= import("./highlight.ts").then((m) => {
+  #loadHighlight(): Promise<typeof import("../highlight.ts")> {
+    this.#highlighting ??= import("../highlight.ts").then((m) => {
       this.#highlight = m;
       return m;
     });
@@ -3022,10 +1916,11 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   async #makeEditor(host: HTMLElement): Promise<void> {
     const [createEditor, highlight] = await Promise.all([
-      this.#adapter ?? import("./editor.ts").then((m) => m.createEditor),
+      this.#adapter ?? import("../editor.ts").then((m) => m.createEditor),
       this.#loadHighlight(),
       this.#ready,
       this.#loaded,
+      this.#installed(),
     ]).catch((e) => {
       this.#editorMaking = undefined;
       throw asError(e);
@@ -3061,10 +1956,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
             : "Nothing yet: the language server is not started.",
       onRun: (event) => void this.run(undefined, { by: event ?? "host" }).catch(() => {}),
       onHover: (position) => {
-        this.#hovered = position
-          ? toCode({ start: position, end: position }, this.#layout)
-          : undefined;
-        this.#touched();
+        for (const client of this.#clients) client.hover?.(position);
       },
       ...(options.start === "focus"
         ? {
@@ -3084,22 +1976,19 @@ export class PlaygroundModel extends EventTarget implements Playground {
       return;
     }
     this.#editor = editor;
-    this.#offDiagnostics = editor.onDiagnostics((diagnostics) => {
-      const layout = this.#layout;
-      this.#diagnostics = diagnostics.map((d) => ({ ...d, range: toCode(d.range, layout) }));
-      this.#fire("playground-diagnostics", { diagnostics: [...this.#diagnostics] });
-      this.#touched();
-    });
-    if (this.#marked.length > 0)
-      editor.mark(this.#marked.map((r) => toDocumentRange(r, this.#layout)));
     if (options.keymap) void editor.setKeymap(options.keymap);
     if (this.#focusQueued) {
       editor.focus(this.#focusQueued.at);
       this.#focusQueued = undefined;
     }
-    if (this.#session) void this.#attachServer();
-    else if (conn.state.kind === "ready") void this.#connect(conn);
+    this.#editorIs(editor);
+    if (conn.state.kind === "ready") void this.#connect(conn).catch(() => {});
     this.#refresh();
+  }
+
+  /** The features that follow the editor hear that one was made, or that there is none. */
+  #editorIs(editor: EditorAdapter | undefined): void {
+    for (const client of this.#clients) client.editor?.(editor, this.#conn);
   }
 
   /** Switches the key bindings of the editor (the `keymap` attribute). */
@@ -3122,27 +2011,228 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return this.#editor;
   }
 
+  // ---- features (D117)
+
+  /**
+   * Installs `feature` once (its `needs` first) and gives its API; the same API after. A
+   * built-in feature gets the model's internals too; a third party's gets `FeatureHost` and
+   * nothing more, and its name has a dot (`acme.grader`).
+   */
+  use<Api>(feature: Feature<Api>): Api {
+    if (this.#features.has(feature.name)) return this.#features.get(feature.name) as Api;
+    if (this.#disposed) throw new Error(`use(${feature.name}): the playground was disposed`);
+    const own = (feature as Partial<BuiltinFeature>)[BUILTIN] === true;
+    if (!own && !feature.name.includes("."))
+      throw new TypeError(
+        `A feature of a third party has a dot in its name, like "acme.grader": "${feature.name}"`,
+      );
+    for (const need of feature.needs ?? []) this.use(need);
+    const api = feature.install(this.#hostFor(feature, own));
+    this.#features.set(feature.name, api);
+    return api;
+  }
+
+  /**
+   * Installs the built-in feature `name` (a row of `modules.ts`), importing its chunk now. A
+   * model that came from `createModel()` has no loader: it takes `use(feature)` instead.
+   */
+  loadFeature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]> {
+    if (this.#features.has(name))
+      return Promise.resolve(this.#features.get(name) as FeatureApis[N]);
+    let loading = this.#loading.get(name);
+    if (!loading) {
+      const load = this.#loaders?.[name];
+      if (!load)
+        return Promise.reject(
+          new TypeError(
+            `no loader for the feature "${name}": a model made by createModel() takes the feature you import, use(feature)`,
+          ),
+        );
+      loading = load().then((feature) => this.use(feature));
+      this.#loading.set(name, loading);
+      const done = () => this.#loading.delete(name);
+      loading.then(done, done);
+    }
+    return loading as Promise<FeatureApis[N]>;
+  }
+
+  /** The API of the built-in feature `name` if it is installed, else nothing (it does not load it). */
+  installed<N extends keyof FeatureApis>(name: N): FeatureApis[N] | undefined {
+    return this.#features.get(name) as FeatureApis[N] | undefined;
+  }
+
+  /** Whether the feature `name` is installed. */
+  hasFeature(name: string): boolean {
+    return this.#features.has(name);
+  }
+
+  /** Settles once the features this model started loading are in (a failed one is not waited for twice). */
+  whenInstalled(): Promise<void> {
+    return this.#installed();
+  }
+
+  /** The features this model started loading are in: a run and an editor wait for them. */
+  async #installed(): Promise<void> {
+    while (this.#loading.size > 0)
+      await Promise.all([...this.#loading.values()]).catch(() => undefined);
+  }
+
+  #hostFor(feature: Feature, own: boolean): FeatureHost | BuiltinHost {
+    const off =
+      <T>(set: Set<T>, value: T) =>
+      () =>
+        void set.delete(value);
+    const host: FeatureHost = {
+      model: this,
+      slice: <T extends object>(initial: T, derive?: () => Partial<T>): Slice<T> => {
+        if (own) {
+          Object.assign(this.#slices, initial);
+          if (derive) this.#derived.add(derive);
+          const keys = Object.keys(initial) as (keyof T)[];
+          this.#publish();
+          return {
+            get: () => Object.fromEntries(keys.map((k) => [k, this.#slices[k as string]])) as T,
+            set: (next) => {
+              Object.assign(this.#slices, next);
+              this.#publish();
+            },
+          };
+        }
+        this.#ext[feature.name] = { ...initial };
+        if (derive) this.#extDerive.set(feature.name, derive);
+        this.#publish();
+        return {
+          get: () => this.#ext[feature.name] as T,
+          set: (next) => {
+            this.#ext[feature.name] = { ...this.#ext[feature.name], ...next };
+            this.#publish();
+          },
+        };
+      },
+      document: (contribute) => {
+        this.#contributions.add(contribute);
+        return off(this.#contributions, contribute);
+      },
+      onCode: (listener) => {
+        this.#codeListeners.add(listener);
+        return off(this.#codeListeners, listener);
+      },
+      link: (methods, notifications = []) => this.#link(methods, notifications),
+      onDispose: (run) => void this.#disposers.push(run),
+    };
+    return own ? { ...host, core: this.#internals() } : host;
+  }
+
+  /** What a built-in feature reaches beyond `FeatureHost` (`internals.ts`). */
+  #internals(): Internals {
+    const model = this;
+    return {
+      options: this.#options,
+      ready: this.#ready,
+      connection: () => this.#conn,
+      package: () => (this.#conn as Connection).package,
+      why: (by) => this.#why(by),
+      document: () => this.#document(),
+      trust: () => this.#trust(),
+      prefix: () => this.#prefix(),
+      placeEngine: () => this.#placeEngine(),
+      scheduleLive: () => this.#scheduleLive(),
+      syncDocument: () => this.#syncHeadless(),
+      layout: () => this.#layout,
+      editor: () => this.#editor,
+      uri: () => this.#uri,
+      rung: () => this.#rung(),
+      hasServer: (conn) => this.#hasServer(conn),
+      wantsServer: () => this.#wantsServer(),
+      serverState: (next) => {
+        this.#serverState = next;
+      },
+      get state() {
+        return model.#state;
+      },
+      refresh: () => this.#refresh(),
+      touched: () => this.#touched(),
+      fail: (error) => {
+        this.#engineError ??= asError(error);
+      },
+      sync: (conn, message) => this.#sync(conn, message),
+      closeHeadless: () => this.#closeHeadless(),
+      source: (source) => {
+        this.#sources.add(source);
+        return () => void this.#sources.delete(source);
+      },
+      loadStored: (force) => this.#loadStored(force),
+      get edited() {
+        return model.#edited;
+      },
+      set edited(value: boolean) {
+        model.#edited = value;
+      },
+      fallback: (text) => {
+        if (this.#readOnly()) return this.#ignored();
+        this.#provenanceIs("page");
+        if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), text));
+        else this.#code = text;
+        this.#touched();
+      },
+      engine: (client) => {
+        this.#clients.add(client);
+        return () => void this.#clients.delete(client);
+      },
+    };
+  }
+
+  /** The language server's queries from the methods a feature named, over the connection's closed list (D111). */
+  #link(methods: readonly QueryMethod[], notifications: readonly QueryNotification[]): Link {
+    for (const m of methods)
+      if (!(QUERIES as readonly string[]).includes(m))
+        throw new TypeError(
+          `${m} is not a query: a feature's link sends only ${QUERIES.join(", ")}`,
+        );
+    for (const n of notifications)
+      if (!(QUERY_NOTIFICATIONS as readonly string[]).includes(n))
+        throw new TypeError(
+          `${n} is not a query notification: a feature's link sends only ${QUERY_NOTIFICATIONS.join(", ")}`,
+        );
+    return {
+      request: async <T>(
+        method: QueryMethod,
+        params?: unknown,
+        options?: { timeoutMs?: number },
+      ) => {
+        if (!methods.includes(method))
+          throw new TypeError(`this feature's link did not name ${method}`);
+        await this.#ready;
+        return (await this.#placed()).request<T>(method, params, options).result;
+      },
+      notify: (method, params) => {
+        if (!notifications.includes(method))
+          throw new TypeError(`this feature's link did not name ${method}`);
+        this.#conn?.notify(method, params);
+      },
+    };
+  }
+
+  /** Tells the features' code listeners. */
+  #codeIs(code: string, by: CodeChange["by"], from: CodeChange["from"]): void {
+    for (const listener of [...this.#codeListeners]) listener({ code, by, from });
+  }
+
   dispose(): void {
     if (this.#disposed) return;
-    // A pending save is not lost: it is written before the model goes.
-    void this.flush();
+    // A pending save is not lost: the features write what they hold before the model goes.
+    for (const client of this.#clients) client.disposing?.();
     this.#disposed = true;
     clearTimeout(this.#changeTimer);
-    clearTimeout(this.#saveTimer);
-    clearTimeout(this.#usesTimer);
     this.#offCell?.();
     this.#offCell = undefined;
-    for (const off of this.#offUses) off();
-    this.#offUses = [];
     this.cancel();
     this.#stopWaiting?.();
-    this.#pageListeners?.();
     this.#offEngine?.();
-    this.#offDiagnostics?.();
+    if (this.#editor) this.#editorIs(undefined);
     this.#editor?.destroy();
     this.#editor = undefined;
-    this.#session?.close();
-    this.#closeSession();
+    for (const run of this.#disposers.splice(0).reverse()) run();
     // After the editor and the session closed their document through it.
     this.#conn?.close();
     this.#publish();
@@ -3151,8 +2241,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
 }
 
 if (typeof Symbol.dispose === "symbol")
-  Object.defineProperty(PlaygroundModel.prototype, Symbol.dispose, {
-    value(this: PlaygroundModel) {
+  Object.defineProperty(Model.prototype, Symbol.dispose, {
+    value(this: Model) {
       this.dispose();
     },
     configurable: true,
@@ -3232,10 +2322,7 @@ function runHandle(
   return handle as Run;
 }
 
-/** Makes a playground. Nothing is fetched until it is asked for, apart from the package's manifest and grammar. */
-export function createPlayground(options: PlaygroundOptions): Playground {
-  return new PlaygroundModel(options);
+/** Makes the model core: no feature is installed (`use()` installs one, D117). */
+export function createModel(options: PlaygroundOptions): Model {
+  return new Model(options);
 }
-
-export type { Manifest, Probe };
-export { codeRangesOverlap, checkItem };

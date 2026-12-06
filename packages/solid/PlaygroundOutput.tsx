@@ -20,7 +20,7 @@ import { createEffect, createMemo, createSignal, For, onSettled, Show } from "so
 import { isServer } from "@solidjs/web";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { OutputSnapshot } from "../protocol/index.ts";
-import type { Playground } from "../core/playground.ts";
+import type { Playground } from "../core/facade.ts";
 import { ItemView } from "./items.tsx";
 import { linkerFor } from "./linker.ts";
 import { useLanguage } from "./language.ts";

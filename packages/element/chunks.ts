@@ -60,7 +60,7 @@ export function importsOf(source: string): { static: string[]; dynamic: string[]
 }
 
 /** A shared chunk the bundler split: `<name>-<hash>.js`, which no entry carries. */
-const SPLIT = /^[\w.]+-[A-Za-z0-9_-]{8}\.js$/;
+const SPLIT = /^[\w.-]+-[A-Za-z0-9_-]{8}\.js$/;
 
 /**
  * Merges each split chunk under `limit` bytes that imports nothing into the modules that
@@ -69,7 +69,7 @@ const SPLIT = /^[\w.]+-[A-Za-z0-9_-]{8}\.js$/;
  * cannot meet the importer's. A chunk that is imported lazily, or in a form this does not
  * read (a default or namespace import, a side-effect import), stays. Returns the names merged.
  */
-export function inlineTinyChunks(dir: string, limit = 1000): string[] {
+export function inlineTinyChunks(dir: string, limit = 1100): string[] {
   const names = readdirSync(dir).filter((n) => n.endsWith(".js"));
   const source = new Map(names.map((n) => [n, readFileSync(join(dir, n), "utf8")]));
   const merged: string[] = [];

@@ -5,7 +5,7 @@
  * its own, for a site that wants it apart. `edit` is opt-in: no stock toolbar has it; a site
  * adds it by name, and it is hidden while the code is editable.
  */
-import type { Playground } from "../playground.ts";
+import type { Playground } from "../facade.ts";
 import type { Control, ControlSnapshot, ControlState } from "./control.ts";
 
 const LOADING = ["loading", "starting"];
@@ -19,12 +19,12 @@ const running = (s: ControlSnapshot) =>
 
 /** The outputs a Run produces (D56); one output when the control stands for one. */
 const runOutputs = (s: ControlSnapshot) =>
-  s.declared.filter(
+  (s.language?.outputs ?? []).filter(
     (o) => o.triggers.includes("run") && (s.output === undefined || o.id === s.output),
   );
 
 /** The declaration of the output a control stands for. */
-const decl = (s: ControlSnapshot) => s.declared.find((o) => o.id === s.output);
+const decl = (s: ControlSnapshot) => (s.language?.outputs ?? []).find((o) => o.id === s.output);
 
 /** A demand-only output has Refresh in place of Run. */
 const refreshable = (s: ControlSnapshot) => {

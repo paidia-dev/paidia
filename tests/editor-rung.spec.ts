@@ -62,7 +62,7 @@ test("editor=none keeps the page's code and downloads no editor, and the rung is
   await page.waitForTimeout(500);
   expect(fetched(scripts, "editor")).toBe(true);
   expect(fetched(scripts, "editor-lsp")).toBe(false);
-  expect(fetched(scripts, "lsp-session")).toBe(false);
+  expect(fetched(scripts, "lsp")).toBe(false);
   expect(fetched(scripts, "marked.esm")).toBe(false);
   await expect(page.locator("#p .cm-lintRange-error")).toHaveCount(0);
 
@@ -75,7 +75,7 @@ test("editor=none keeps the page's code and downloads no editor, and the rung is
   await page.locator("#p").evaluate((el) => el.setAttribute("editor", "full"));
   await expect(page.locator("#p .cm-lintRange-error")).toHaveCount(1);
   expect(fetched(scripts, "editor-lsp")).toBe(true);
-  expect(fetched(scripts, "lsp-session")).toBe(true);
+  expect(fetched(scripts, "lsp")).toBe(true);
   expect(await text(page)).toBe(`${BODY} typed`);
 
   // Back to basic: the underlines go, the text and the editor stay.

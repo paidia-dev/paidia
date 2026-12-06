@@ -9,7 +9,7 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, Show } from "solid-js";
 import { control, type ViewFacts } from "../../core/controls/index.ts";
-import type { Playground } from "../../core/playground.ts";
+import type { Playground } from "../../core/facade.ts";
 import { useMessages } from "../messages.ts";
 
 export function Control(props: {

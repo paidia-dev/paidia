@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Manifest } from "../protocol/index.ts";
 import { configure } from "../kernel/config.ts";
 import type { EngineState } from "../kernel/engine.ts";
-import { createPlayground } from "./playground.ts";
+import { createPlayground } from "./facade.ts";
 import { encodeProgram } from "./storage.ts";
 import { type FakeRegistry, fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 
@@ -38,6 +38,9 @@ class FakeEngine {
   closed = 0;
   readonly listeners = new Set<(s: EngineState) => void>();
   readonly download = { variant: 0, runtime: "wasm", bytes: 1 };
+  downloadOf() {
+    return this.download;
+  }
   negotiated = { host: [] as string[], worker: [] as string[] };
   /** No worker runs on a remote here (D93). */
   readonly remoteWorkers: string[] = [];

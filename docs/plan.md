@@ -6897,7 +6897,7 @@ A reader sees no change; a site gets `control(pg, name)` and `defineControl`.
   receives the reader's event and passes it on; presses never reject: a refused or failed run
   is the output's status.
 - **The snapshot.** `state` reads a `ControlSnapshot`: `phase`, `state`, `outputs`, `progress`
-  and `usesError` of the model's snapshot, and `ControlFacts` the snapshot does not carry:
+  and `usesError` of the model's snapshot, and `ControlFacts` the snapshot does not carry (D117 moved them into the snapshot):
   the declared outputs and the language (known once the package loaded), and what the view
   knows of itself (`output`, `readOnly`, `keymap`, `examples`). All plain data, so a test builds
   one by hand; `controlSnapshot(pg, view)` builds one from a playground.
@@ -6928,6 +6928,88 @@ A reader sees no change; a site gets `control(pg, name)` and `defineControl`.
 - **Not done:** the reader's event as `by` (W6 changes `RunOptions.by`; the presses pass
   `{ by: "reader" }` until then); `<paidia-control>`, `commandfor`, the `toolbar` attribute's
   `edit` (W9).
+
+### D117. The model core, features and the facade (W8, 2026-12-06)
+
+The ninth work package of D108. `core/playground.ts` is split: `core/model/` (the model),
+`core/features/` (what a playground has beyond the core) and `core/facade.ts` (the documented
+`Playground`). A reader sees no change; a site that bundles its own gets `createModel()`.
+
+- **The model.** `Model` (`model/model.ts`) holds the store, the document and its parts with
+  their provenance, the run, the live and change outputs, the editor machinery, `seed`, `use`,
+  `loadFeature(name)` (a built-in feature by its name in `modules.ts`) and `loadText(text,
+  { provenance })` (the documented text loader; the two names stay apart). `createModel(options)`
+  makes one with the features `use()` gives it and no other; a bundler drops the rest.
+  `createPlayground()` (`facade.ts`) is a `Model` with loaders for the built-in features and the
+  documented methods that call them. The snapshot keys of a feature that is not in hold their
+  empty values. The core is 2,319 lines as built; the plan's 1,700 was an estimate: the run, the
+  live outputs, the editor's life and the engine's placement are the core, and they are most of it.
+- **`Feature` and `FeatureHost`** (`model/feature.ts`). `{ name, needs?, install(host) }`;
+  the host gives the public model, `slice(initial, derive?)` (snapshot keys the feature owns;
+  built-in ones sit at the top of the snapshot, a third party's under `snapshot.ext[name]`
+  and its name has a dot), `document(contribute)` (parts before the reader's, each with
+  `provenance`; absent means `foreign`), `onCode`, `link(methods, notifications?)` and
+  `onDispose`. A built-in feature (`builtin()`) also gets `host.core` (`model/internals.ts`):
+  the connection, the composed document and its trust, the editor, and the hooks of
+  `EngineClient`. **Unstable until 1.0.0**: a hook that has one user at the release goes, and
+  each hook's comment names the user it expects next. `paidia/core` exports `createModel`,
+  `Model` and the feature types, and the built-in features by name, one module each, so a bundler
+  drops what a site does not import: `lspFeature`, `storageFeature`, `shareFeature`,
+  `examplesFeature`, `marksFeature`, `remoteFeature` and `cellsFeature` (and their API types,
+  `LspApi`, `StorageApi`, ...). `createModel` imports none of them: `headless` does not either.
+  Third-party features, `configure({ features })` and a `paidia/feature` subpath are W18's.
+- **`link()`** reaches the kernel's closed list of queries (`QUERIES`, `QUERY_NOTIFICATIONS`)
+  and nothing else. Document sync, `initialize`, `start`, `produce` and `playground/action` are
+  refused with a `TypeError`; a test proves each.
+- **Admission sees the composed document's parts.** The document is the parts features put
+  before the reader's own, then the reader's. The most foreign part decides the engine and what a
+  press admits (D115); a part that does not say who wrote it is foreign. A cell is such a part,
+  with the provenance of the playground it is.
+- **The features, one commit each:** `lsp` (the session, queries and the editor's client;
+  headless initialize and sync stay in the core because a run needs them), `storage` (file
+  `stored.ts`, so its chunk has its own name) and `share`, `examples`, `marks` (marks, links,
+  the pointer's range; paid for by use: the facade loads it at the first `mark()` or `link()`,
+  or the first read of `marked`, `linked` or `hovered`, which an item with ranges makes, and a
+  call made before it is in waits for it), `remote` (the consent, its state and the elements that name the host; the
+  facade loads it when a playground names a remote or its package has one; **without it a
+  model starts no worker on a remote**, `remote-consent`), and `cells` (`dependsOn`,
+  `uses`, `usesError`; paid for by use: loaded only for a playground that has a `dependsOn`.
+  A playground with an `id` registers itself in the core, so the dependent's feature finds it
+  and a page with no `depends-on` downloads nothing of it). Rows in
+  `modules.ts`: `lsp` (replacing `lsp-session`), `stored`, `share`, `storage-codec`
+  (the format they share), `examples`, `marks`, `remote`, `cells`.
+- **Hooks of `EngineClient` added with them,** each with one user today: `options`, `bind`,
+  `state`, `refuse` and `held` (the remote's consent; next: cells' cycle error, W17's
+  `autorun`), `hover` (marks; next: the lsp hover card), `declared` and `beforeRun` (cells;
+  next: W12's stdin and argv up front or W17's `autorun`), and the internals `trust`, `prefix`,
+  `placeEngine` (cells; next: the remote), `scheduleLive`, `syncDocument`.
+- **Read-only.** A share link or a stored entry never replaces the code of a read-only
+  playground, `readOnly` or `editor="none"` (which implies it): both are ignored, with one
+  console note. The model knows the rung, so the model does it. A document from a link therefore
+  never reaches a `none` block; `reader-action.spec.ts`'s `none` row takes its foreign document
+  from a cell the block builds on, which a link filled, and proves the same admission.
+  `loadText(text, { provenance })` and the custom storage adapter's default (N2, D115) are as before.
+- **`ControlFacts` is gone.** The snapshot carries the declared outputs, the language
+  (`language`, empty until the package loads), `readOnly`, `keymap` and the example count; a
+  control's `ControlSnapshot` is a pick of it, and what only a view knows (`output`) is
+  `ViewFacts`. `tokens()` stays empty until the highlighter loads.
+- **Tests.** The model's tests run on the facade. A feature that talks to an engine (`lsp`,
+  `cells`, and the document's parts) is tested alone on the model core over the echo fixture's
+  worker under Node (`features/engine-features.test.ts`, through `paidia/testing`'s Engine); the
+  `remote` has no Node worker, so its consent is held by the facade's rows in `playground.test.ts`
+  and its error state by `model/feature.test.ts`. The language server's queries are also tested
+  through the session (`lsp-session.test.ts`) and the facade (`playground-session.test.ts`).
+- **Sizes.** The `playground` chunk did not grow (76.3 kB, ceiling 77.9 kB). `lsp` 6.8 kB;
+  `stored` 0.9, `share` 0.5, `storage-codec` 1.6, `marks` 0.4, `cells` 0.7, `remote` 0.9,
+  `examples` 0.3 kB. `headless` (`createModel` and one run) is 37.6 kB (ceiling 38.3 kB), not the
+  34 kB the plan named. **The row is reopened** with that reason: the miss is the kernel (27 kB
+  against the decision's 21 kB estimate), not the model (10.6 kB, inside its 9 to 12 kB
+  estimate), so moving more out of the model cannot reach 34 kB; a kernel trim is later work.
+  Pages that declare neither marks nor a `depends-on` fetch no chunk the playground did not
+  fetch before; the build inlines the two tiny shared chunks (`prefix`, the bundler's runtime)
+  where it split them (`chunks.ts`, limit 1.1 kB).
+- **Not done, on purpose:** `loadText` on the element (nothing is built without a user; the
+  element's `value` is the site's text).
 
 ### D129. The fewest tests that prove every feature (2026-12-06)
 

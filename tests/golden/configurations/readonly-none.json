@@ -31,7 +31,7 @@
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
       "/element/highlight-*.js",
-      "/element/lsp-session-*.js"
+      "/element/lsp-*.js"
     ]
   },
   "roles": {
@@ -67,7 +67,7 @@
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
       "/element/highlight-*.js",
-      "/element/lsp-session-*.js"
+      "/element/lsp-*.js"
     ]
   },
   "lambda-template": {
@@ -101,7 +101,7 @@
     "edit": [
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
-      "/element/lsp-session-*.js"
+      "/element/lsp-*.js"
     ]
   },
   "lambda-template-rust": {
@@ -136,7 +136,7 @@
     "edit": [
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
-      "/element/lsp-session-*.js"
+      "/element/lsp-*.js"
     ]
   }
 }

@@ -5,7 +5,7 @@
  * translator to speak with; without one, the page's language.
  */
 import { createTranslator, resolveLanguage, type Translator } from "../i18n.ts";
-import type { Playground } from "../playground.ts";
+import type { Playground } from "../facade.ts";
 
 const pageLanguage = () => createTranslator(resolveLanguage());
 

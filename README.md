@@ -144,6 +144,24 @@ const errors = pg.select((s) => s.diagnostics);      // one part, identical unti
 errors.subscribe(() => show(errors.get()));
 ```
 
+`createModel()` is the same model with no feature in the bundle: the language server's
+queries, storage, share links, marks, examples, the remote's consent and cells that build on
+cells are features. `createPlayground()` loads each when a page needs it; a bundle of
+`createModel()` names the ones it wants, and a bundler drops the rest:
+
+```ts
+import { createModel, lspFeature, storageFeature } from "paidia/core";
+
+const pg = createModel({ language: "ocaml", code });
+pg.use(lspFeature).hover(0);
+pg.use(storageFeature);
+```
+
+The names are `lspFeature`, `storageFeature`, `shareFeature`, `examplesFeature`, `marksFeature`,
+`remoteFeature` and `cellsFeature`. A share link or a stored program never replaces the code of
+a read-only playground (`readOnly`, or `editor="none"`, which implies it). The feature interface
+is unstable until 1.0.0 (docs/plan.md D117).
+
 A site that draws its own buttons reads the toolbar's logic from `paidia/controls`: Run's
 label, its download size, when it is disabled or busy, and what a press does, each one
 definition the toolbar uses too (docs/plan.md D116). A press passes the reader's event on:

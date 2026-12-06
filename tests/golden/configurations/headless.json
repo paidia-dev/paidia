@@ -7,11 +7,9 @@
       "/element/static.css",
       "/frame/wasm/*.html",
       "/headless.html",
-      "/headless/capabilities-*.js",
       "/headless/changes-*.js",
       "/headless/channel-*.js",
       "/headless/headless.js",
-      "/headless/markup-*.js",
       "/index.json",
       "/packages/echo.*/echo.tmLanguage.json",
       "/packages/echo.*/manifest.json"

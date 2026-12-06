@@ -4,7 +4,7 @@
  * a file of its own in this directory and takes this as its one prop.
  */
 import type { Keymap } from "../../core/editor.ts";
-import type { Playground } from "../../core/playground.ts";
+import type { Playground } from "../../core/facade.ts";
 import type { Activity } from "../../core/controls/index.ts";
 
 /** The built-in toolbar items. */
