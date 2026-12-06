@@ -59,8 +59,8 @@ export interface RichOptions {
 }
 
 export interface Pane {
-  /** The pane's element now: it changes when the rich view takes over. */
-  readonly node: HTMLElement;
+  /** The pane's nodes now, in order: its element, and the rich view's mount while that loads; the rich view's alone after. */
+  readonly nodes: readonly Node[];
   update(): void;
   destroy(): void;
 }
@@ -97,6 +97,7 @@ export function createPane(options: PaneOptions): Pane {
     "aria-live": "polite",
   });
   let node: HTMLElement = root;
+  let loading: HTMLElement | undefined;
   // Items go after this marker; the status, the page's copy and the placeholder before it.
   const itemsStart = document.createComment("");
   const items = keyedList<Item>(
@@ -253,6 +254,7 @@ export function createPane(options: PaneOptions): Pane {
       }
       const mount = h("div", { class: "pg-rich" });
       root.after(mount);
+      loading = mount;
       load(mount);
     };
     queueMicrotask(() => start(60));
@@ -280,6 +282,7 @@ export function createPane(options: PaneOptions): Pane {
             return;
           }
           rich = view;
+          loading = undefined;
           items.destroy();
           root.remove();
           node = view.node;
@@ -287,6 +290,7 @@ export function createPane(options: PaneOptions): Pane {
         },
         () => {
           wantsRich = false;
+          loading = undefined;
           mount.remove();
         },
       );
@@ -294,8 +298,8 @@ export function createPane(options: PaneOptions): Pane {
 
   update();
   return {
-    get node() {
-      return node;
+    get nodes() {
+      return rich ? [node] : loading ? [root, loading] : [root];
     },
     update() {
       if (rich) rich.setTranslator(options.translator());

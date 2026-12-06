@@ -35,7 +35,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `items-api` | `paidia/items`: items checked and printed, no DOM | a bundler's `import` of `paidia/items` | parse | – | 7.7 kB | page |
 | `highlight-sheet` | the colours of `highlight()`'s HTML | the page's `<link>` | parse | – | 5.7 kB | data |
 | `loader` | `defineFrom()`: the elements from a CDN, every file checked by hash (D88) | the page's script | parse | – | 1.5 kB | kernel |
-| `embed` | the one-script embed: the loader with the chunk table inside (D88), in `cdn/` | the page's script | parse | – | 4.8 kB | kernel |
+| `embed` | the one-script embed: the loader with the chunk table inside (D88), in `cdn/` | the page's script | parse | – | 5.0 kB | kernel |
 
 **Loads:** `parse` with the page's script; `near` when its element comes within one
 viewport of the visible area; `mount` when the view draws; `edit` when the editor is
@@ -56,7 +56,7 @@ script is within the ceiling below (brotli, every phase).
 |---|---|---|---|
 | `static` | a playground's `<pre>` and `static.css`, no script | 0.0 kB | no script is requested |
 | `below-fold` | two playgrounds three viewports below the top | 219.7 kB | nothing but `define` is fetched until a playground comes near (D110) |
-| `upgrade` | one script with `data-upgrade`, blocks three viewports below the top | 220.9 kB, 19.0 kB before a playground is near | nothing but `define` and `upgrade` is fetched until a block comes near (D110) |
+| `upgrade` | one script with `data-upgrade`, blocks three viewports below the top | 220.9 kB, 19.4 kB before a playground is near | nothing but `define` and `upgrade` is fetched until a block comes near (D110) |
 | `run` | `editor="none"`, code coloured by the build | 69.4 kB | no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no Solid or rich-pane chunk (D118); a package with a worker per role fetches only the `outputs` worker's files (D113) |
 | `parts` | `run` and a `<paidia-control name="run">` beside the playground | 71.2 kB | the control's chunk is the one file more than `run` fetches (D118) |
 | `readonly-none` | `editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung | 252.1 kB | no editor chunk before Edit; Edit loads it once; the code's box does not move (D106) |

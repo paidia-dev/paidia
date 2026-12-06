@@ -285,12 +285,12 @@ export function mountPlayground(
   }
 
   /** The selected output's pane, made when its tab changes. */
-  function panel(list: readonly Tab[]): Node | undefined {
+  function panel(list: readonly Tab[]): readonly Node[] {
     const id = current();
     if (list.length === 0 || id === undefined) {
       pane?.view.destroy();
       pane = undefined;
-      return undefined;
+      return [];
     }
     if (pane?.id !== id) {
       pane?.view.destroy();
@@ -309,7 +309,7 @@ export function mountPlayground(
         }),
       };
     } else pane.view.update();
-    return pane.view.node;
+    return pane.view.nodes;
   }
 
   function update(): void {
@@ -416,7 +416,7 @@ export function mountPlayground(
       editor,
       chain ? usesError : undefined,
       words ? failure : undefined,
-      ...(copyName ? [copyTabs, copyPane] : list.length > 0 ? [tablist, shown] : []),
+      ...(copyName ? [copyTabs, copyPane] : list.length > 0 ? [tablist, ...shown] : []),
     ]);
   }
 

@@ -15,6 +15,7 @@ adapters/react/hooks.js
 adapters/react/index.js
 adapters/react/server.js
 adapters/svelte/generated/Playground.svelte
+adapters/svelte/generated/PlaygroundControl.svelte
 adapters/svelte/generated/PlaygroundItems.svelte
 adapters/svelte/generated/PlaygroundOutput.svelte
 adapters/svelte/generated/props.js
@@ -42,6 +43,7 @@ cdn/element/catalog-HASH.js
 cdn/element/chunks.json
 cdn/element/common-HASH.js
 cdn/element/config-HASH.js
+cdn/element/control-HASH.js
 cdn/element/controls-HASH.js
 cdn/element/controls.js
 cdn/element/dagre.esm-HASH.js
@@ -58,15 +60,20 @@ cdn/element/index.js
 cdn/element/items-HASH.js
 cdn/element/items.js
 cdn/element/launch-remote-HASH.js
+cdn/element/linker-HASH.js
+cdn/element/linker-HASH.js
 cdn/element/loader.js
 cdn/element/lsp-session-HASH.js
 cdn/element/marked.esm-HASH.js
+cdn/element/messages-HASH.js
 cdn/element/messages-HASH.js
 cdn/element/output-HASH.js
 cdn/element/outputs-HASH.js
 cdn/element/playground-HASH.js
 cdn/element/playground.css
+cdn/element/rich-pane-HASH.js
 cdn/element/shells-HASH.js
+cdn/element/snapshot-HASH.js
 cdn/element/static.css
 cdn/element/upgrade-HASH.js
 cdn/embed.js
@@ -179,6 +186,7 @@ solid/language.js
 solid/linker.js
 solid/messages.js
 solid/playground.css
+solid/rich-pane.jsx
 solid/toolbar/Control.jsx
 solid/toolbar/Examples.jsx
 solid/toolbar/Indicator.jsx
@@ -208,3 +216,10 @@ themes/solarized.css
 themes/theme.js
 themes/tokyo-night.css
 themes/values.js
+view/controls.js
+view/dom.js
+view/indicator.js
+view/linker.js
+view/messages.js
+view/pane.js
+view/playground.js
