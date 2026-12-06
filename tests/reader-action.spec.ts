@@ -239,6 +239,8 @@ test.describe("a document from a link, at every rung of the editor (D105, D114)"
       await page.goto("about:blank");
       await page.goto(`${SITE}/reader.html#${hash}`);
       await expect(page.locator(`#${id}`)).toContainText(shown);
+      // The link has reached its cell, which the `none` block builds on.
+      await expect(page.locator("#a")).toContainText("echo from a");
       await page.waitForTimeout(1500);
       expect(fetched).toEqual([]);
       // A script's own start of the engine (no reader's event): refused at every rung.
