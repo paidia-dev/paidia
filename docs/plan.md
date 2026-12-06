@@ -4217,7 +4217,8 @@ form and `paidia.custom`. Kept because the languages repository still uses them:
 
 **Amended 2026-12-05 (D108, D109).** The rule "WP n records D(78 + n)" ends. D108 numbers the
 work packages of the modular architecture W0 to W27: the reserved numbers D90, D91 and D94 to
-D102 keep their meaning, and the new packages take D110 to D125. A package's size rows are rows
+D102 keep their meaning, and the new packages take D110 to D125 (D126 and D127 since W9's
+split, 2026-12-06). A package's size rows are rows
 of `packages/element/modules.ts`. Open call 5 is reversed with the author's approval: the
 remote's consent defaults to `notice` (D109 row 22); `ask` and `site` stay.
 
@@ -5796,8 +5797,8 @@ feature, a view or a rewrite must not be able to forget a security check.
 | facade | `createPlayground()`: every documented method, as a loader of its feature; `createModel()`, what a bundler drops code from | `core/facade.ts` (W8) |
 | controls | headless: `Control`, `defineControl`, `control(pg, name)`, the built-in definitions as data, the indicator's hold (D106) | `paidia/controls` (W7) |
 | editor | an adapter with rungs `none`, `plain`, `basic`, `full` | `core/editor/` (W5, W14) |
-| view | the base view in plain DOM; rich views in Solid, in a chunk of their own | `packages/solid`, `packages/element` (W9) |
-| elements and wrappers | four shells, `<paidia-control>`, the generated wrappers | `packages/element`, `packages/adapters` |
+| view | every view the framework draws, in plain DOM, the rich views in chunks of their own (amended 2026-12-06) | `packages/view`, `packages/element` (W9a, W9b) |
+| elements and wrappers | four shells, `<paidia-control>`, the generated wrappers, Solid's among them (W9c) | `packages/element`, `packages/adapters` |
 
 **The kernel's wall.** Only `packages/kernel/index.ts` is importable from outside the kernel
 (Biome `noRestrictedImports`); ports live in closures; no writable setting is exported. It is a
@@ -5874,11 +5875,11 @@ chunks, and a split under 1 kB with no dependency is merged.
 
 **The view.** The base view is plain DOM: the layout, Run, Stop, Reset, Activate, Refresh, the
 indicator, the language and status, the tab row, one pane for text and ANSI, the live region,
-the base sheet, the translator and English. Plain DOM only for a fixed handful of nodes; rich
-views (table, tree, graph, menus, diagnostics, the examples menu, the remote notice) stay in
-Solid, which loads with the first of them. Highlighted code (the static view, the code item)
-is spans with `textContent`. Sheets split per module. Why: 17.7 kB of Solid leaves every page
-without rich output.
+the base sheet, the translator and English. The rich views are plain DOM too, each in a chunk
+loaded at its first use (amended 2026-12-06, below): the output and items panes, tabs with
+panes, every item view, item actions, the examples menu, the remote notice. Highlighted code
+(the static view, the code item) is spans with `textContent`. Sheets split per module. Why:
+17.7 kB of Solid leaves every page.
 
 **The editor ladder.** The `editor` attribute: `none` (the page's `<pre>` stays, no editor
 downloaded), `plain` (a labelled `<textarea>`, text only, 3 kB), `basic` (CodeMirror: history,
@@ -5947,8 +5948,8 @@ A lint rule refuses every other sink outside it and the frame's own files: `inne
 `[innerHTML]`, `DOMParser`, `createContextualFragment`, `setHTMLUnsafe`, `document.write`.
 Trusted Types (W16): a policy `paidia` whose `createHTML` works only during the kernel's own
 call and is never handed out; a policy `paidia-loader` whose `createScriptURL` passes only the
-URLs in its table; Solid gets a policy only where it is bundled privately (the element and CDN
-chunks); `paidia headers --trusted-types` names both.
+URLs in its table; `paidia headers --trusted-types` names both. No framework runs inside the
+framework's chunks, so no other policy is needed.
 
 **Extensions.** Every seam but the package renderer and the language package is page code: an
 extension reaches what the site's script reaches and nothing more. `defineItemView` refuses
@@ -5957,8 +5958,8 @@ is hostile at all times, validated and frozen before a view sees it; items from 
 package or foreign code never reach a site's view (W18).
 
 **Lint now.** W0 adds the layer rules as warnings in `biome.json` (`noRestrictedImports`):
-`packages/core` imports no view, element, wrapper or Solid; `packages/solid` no element or
-wrapper; `packages/element` no wrapper; the files that become the kernel import only the
+`packages/core` imports no view, element, wrapper or Solid; `packages/solid` (`packages/view`
+from W9a) no element or wrapper; `packages/element` no wrapper; the files that become the kernel import only the
 protocol, the frame's policies and each other (`catalog.ts` and `registry.ts` join when the
 highlighter and the library client leave them). `lint` fails on a warning, so none fires today;
 W2 turns them into the wall.
@@ -6006,7 +6007,9 @@ next free number then.
 | 1 | W6, D115 | D109's kernel rows (the author's approval: given 2026-12-05) |
 | 1 | W7, D116 | `paidia/controls` |
 | 2 | W8, D117 | the model core, `FeatureHost`, the facade, `createModel`; the features moved one per commit |
-| 2 | W9, D118 | the plain-DOM view, `<paidia-control>`, the `editor` attribute, `configure({ defaults })`, item views by kind, the remote notice, Edit |
+| 2 | W9a, D118 | `packages/view`: the DOM helpers, the playground's shell and toolbar on `paidia/controls`, `<paidia-control>`, the `editor` attribute, `configure({ defaults })`, the consent notice, Edit |
+| 2 | W9b, D126 | the rich views in plain DOM: the output and items panes, tabs, every item view by kind, item actions, the examples menu, the remote notice |
+| 2 | W9c, D127 | `paidia/solid` as a generated wrapper and hooks over `select()`; Solid out of the framework's chunks |
 | 2 | W10, D119 | `packages/sandbox/` and `Switch<S>`; `sandbox.level` removed; the escape tables moved beside their switches |
 | 3 | W11, D90 | markers, `ins` and `del`, labels, `diff` fences, bands, compare |
 | 3 | W12, D91 | input up front, copy, download |
@@ -6015,7 +6018,7 @@ next free number then.
 | 3 | W15, D121 | precompiled grammars |
 | 3 | W16, D122 | Trusted Types policies, `--trusted-types`, the `markup` switch |
 | 3 | W17, D123 | `autorun` |
-| 3 | W18, D124 | third-party seams: `defineItemView`, `configure({ features, editorExtensions })`, the Markdown plugins' `allow` and `defaults`, module reports |
+| 3 | W18, D124 | third-party seams: `defineItemView` (an item view is plain DOM, framework-neutral), `configure({ features, editorExtensions })`, the Markdown plugins' `allow` and `defaults`, module reports |
 | 4 | W19, D95 | follow, options, stepping, progress, tags, `inspect` |
 | 4 | W20, D96 | notes at build time, files, the hidden suffix |
 | 4 | W21, D97 | interactive input |
@@ -6036,6 +6039,49 @@ class: the class grows with each feature again. A public kernel (`paidia/kernel`
 `paidia/engine`): no user. A `plain` editor drawn over highlighted code: it needs the
 highlighter (36 kB against 3). Exempting a site's own asset origins from the integrity pin: the
 tools already write and pass the hash. A Solid base view: about 69 kB for `run` against 48.
+
+**Amended 2026-12-06: no framework inside the framework** *(the author's decision)*. The
+author: "Solid becomes an ordinary framework, and the framework's views use no framework …
+every view the framework draws is plain DOM in TypeScript, the rich views included (output and
+items panes, tabs, every item view, item actions, the examples menu, the remote notice). Solid
+is no longer bundled or used inside the framework. `paidia/solid` becomes a generated wrapper
+over the element, like React, Preact, Vue, Svelte and Angular, plus hooks over the model's
+`select()` slices (as Angular has). The model (`createModel`) and `paidia/controls` stay the one
+framework-neutral API for anyone building their own view."
+
+- **Packages.** W9 splits in three, all in wave 2. W9a (D118, beside W8 and W10):
+  `packages/view`, the DOM helpers, the playground's shell and toolbar, `<paidia-control>`, Edit,
+  the consent notice, `configure({ defaults })`; the default sheet moves there from
+  `packages/solid/playground.css`. W9b (D126, after W9a): every rich view. W9c (D127, beside
+  W9b): `paidia/solid` generated in `packages/adapters/solid/` like the other wrappers, with
+  hooks over `select()`. `packages/solid` and the Solid build plugin leave the framework when
+  W9b and W9c are merged, and a check fails any chunk of the element, CDN or npm builds that
+  holds Solid's runtime.
+- **How the views are built.** `createElement`, `setAttribute` (never `style`) and
+  `textContent`; `toNodes` stays the only HTML sink, so no template library that parses markup.
+  A view subscribes to the model's `select()` slices and sets only what changed. Three small
+  internal helpers in `packages/view/dom.ts`: an element builder; a keyed list that keeps each
+  item's node and moves only the nodes outside the longest run already in order, with
+  `moveBefore()` where the browser has it (it keeps focus and a frame's document; Chromium
+  since 133 and Firefox, not Safari: MDN and caniuse, checked 2026-12-06) and `insertBefore()` elsewhere; and
+  output that appends to the last text node and flushes once per animation frame. Rows of the
+  same shape are cloned from a prototype built once with `createElement`.
+- **Parity.** The same parts, slots and theme tokens, the same accessibility tree, nothing
+  shifting the code (D106), every control passing the reader's event (D115). The parts,
+  accessibility and e2e tests are the net.
+- **Who moves.** `paidia/solid`'s components become the wrapper's; the tracked model
+  (`createPlayground`, `trackPlayground`, `untracked`) gives way to `createModel()` and the
+  wrapper's hooks; the item components to `<paidia-items>`, `<PlaygroundItems>` or
+  `renderStatic`; the stylesheet import to the element's own sheet. Server rendering goes
+  through the wrapper, which renders the element with the static view (D80), as React's
+  `server` does. `docs/migrating.md` has a row for each export; the languages repository's site
+  moves at the lock move after W9c.
+- **W16** needs no policy for Solid. **W18**'s `defineItemView` takes plain DOM: a view
+  function returns a node and an update for the next item, so a site may draw with any
+  framework inside it.
+- **Rejected.** Solid kept for the rich views (17.7 kB on every page with rich output, and a
+  second view technique). A template library (lit-html and the like): it parses markup, a second
+  sink. A signals library inside the view: the model's slices already say what changed.
 
 ### D109. The default sandbox, protection by protection (2026-12-05) *(approved by the author)*
 
