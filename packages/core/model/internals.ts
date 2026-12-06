@@ -10,6 +10,7 @@
 import type { By, Connection, DocumentSync, EngineState, Why } from "../../kernel/index.ts";
 import type { DocumentLayout } from "../code-range.ts";
 import type { EditorAdapter } from "../editor.ts";
+import type { Provenance } from "../storage.ts";
 import type { Feature, FeatureHost } from "./feature.ts";
 import type { EditorRung, PlaygroundOptions, PlaygroundState } from "./types.ts";
 
@@ -37,10 +38,25 @@ export interface EngineClient {
   rung?(rung: EditorRung, conn: Connection | undefined): void;
   /** Tells the server the document before a run; true when this client took it. */
   sync?(text: string): boolean;
+  /** The playground was reset: the code is the page's again. */
+  reset?(): Promise<unknown> | undefined;
+  /** The model is about to be disposed: write what you hold. */
+  disposing?(): void;
   /** Whether this client holds the document open at the worker. */
   open?(): boolean;
   /** `activate()` waits for it after `connect`. */
   settled?(): Promise<unknown> | undefined;
+}
+
+/** A place that has code to offer when the playground starts: a share link, a stored program (D105). */
+export interface StoredSource {
+  /** Lower ranks first: a link comes before the store. */
+  readonly rank: number;
+  /** `force`: the store alone is asked (`openKey`). */
+  lookup(
+    names: ReadonlySet<string>,
+    force: boolean,
+  ): Promise<{ text: string; provenance: Provenance } | undefined>;
 }
 
 export interface Internals {
@@ -71,8 +87,19 @@ export interface Internals {
   sync(conn: Connection, message: DocumentSync): void;
   /** Closes the model's own document at the worker, for a session that takes it over. */
   closeHeadless(): void;
-  /** The engine's and the editor's clients: the language server's session. */
+  /** The engine's and the editor's clients: the language server's session, storage. */
   engine(client: EngineClient): () => void;
+  /** Where code may come from at the start (share, storage). */
+  source(source: StoredSource): () => void;
+  /**
+   * Looks the sources up again (`force`: the store alone) and takes what they hold; true when
+   * there was some. Ignored on a read-only playground (D117).
+   */
+  loadStored(force: boolean): Promise<boolean>;
+  /** Whether the reader edited since the sources were last read (a read in `loadStored` stands by it). */
+  edited: boolean;
+  /** Makes `text` the code, as the page's own, without the site having written it (what a key falls back to). */
+  fallback(text: string): void;
 }
 
 /** A built-in feature's host: the plain host, and the model's internals. */

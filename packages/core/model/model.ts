@@ -83,15 +83,7 @@ import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
 import type { Playground } from "../facade.ts";
 import type { Token } from "../highlight.ts";
 import type { Prefix } from "../prefix.ts";
-import {
-  browserStorage,
-  decodeProgram,
-  encodeProgram,
-  type Program,
-  type Provenance,
-  type Storage,
-  webStorage,
-} from "../storage.ts";
+import type { Provenance } from "../storage.ts";
 import { createStore, type Selection, type Store } from "../store.ts";
 import type {
   CodeChange,
@@ -108,6 +100,7 @@ import {
   type BuiltinHost,
   type EngineClient,
   type Internals,
+  type StoredSource,
 } from "./internals.ts";
 import type {
   EditorRung,
@@ -124,7 +117,6 @@ import type {
   RemoteState,
   Run,
   RunOptions,
-  StorageOption,
 } from "./types.ts";
 
 /** What the core builds into the snapshot while cells and marks are still its own (D117). */
@@ -154,7 +146,6 @@ interface OutState {
 const DEBOUNCE_MS = 500;
 /** How long after a dependency's last change an editor that shows it is updated; a run waits for it. */
 const USES_QUIET_MS = 300;
-const SAVE_MS = 1000;
 /** The limit for a step of starting the engine, which each progress report starts again. */
 const START_STEP_MS = 60_000;
 
@@ -195,20 +186,6 @@ function inputsOf(
     ...(given.argv !== undefined && decl.takes?.includes("argv") ? { argv: [...given.argv] } : {}),
     ...(Object.keys(options).length > 0 ? { options } : {}),
   };
-}
-
-function storageOf(option: StorageOption | undefined): Storage | undefined {
-  if (option === undefined || option === "none") return undefined;
-  // `?pg-storage=off` in the page's URL turns every kind off for that visit (for probes).
-  if (typeof location !== "undefined" && /[?&]pg-storage=off(&|$)/.test(location.search))
-    return undefined;
-  if (typeof option === "object") return option;
-  if (option === "indexeddb")
-    return typeof indexedDB === "undefined" ? undefined : browserStorage();
-  if (option === "local") return globalThis.localStorage ? webStorage() : undefined;
-  if (option === "session")
-    return globalThis.sessionStorage ? webStorage({ store: globalThis.sessionStorage }) : undefined;
-  return undefined;
 }
 
 /** When each model's composed text last changed, for the cells that build on it (D115). */
@@ -287,10 +264,6 @@ export class Model extends EventTarget {
   #headless: { version: number; text: string } | undefined;
   // Timers.
   #changeTimer: ReturnType<typeof setTimeout> | undefined;
-  #saveTimer: ReturnType<typeof setTimeout> | undefined;
-  #pendingSave = false;
-  #storage: Storage | undefined;
-  #pageListeners: (() => void) | undefined;
   #running = new Set<string>();
   #serial = 0;
   #examples: Promise<{ name: string; code: string }[]> | undefined;
@@ -309,6 +282,8 @@ export class Model extends EventTarget {
   readonly #extDerive = new Map<string, () => object>();
   /** What follows the engine and the editor: the language server's session. */
   readonly #clients = new Set<EngineClient>();
+  /** Where code may come from at the start: a share link, a store. */
+  readonly #sources = new Set<StoredSource>();
 
   constructor(options: PlaygroundOptions, facade?: { loaders: FeatureLoaders; empty: object }) {
     super();
@@ -340,7 +315,6 @@ export class Model extends EventTarget {
       running: [],
       stale: [],
     };
-    this.#storage = storageOf(options.storage);
     this.#store = createStore<CoreSnapshot>(this.#buildSnapshot());
     sinces.set(this, () => this.#since);
     const loadingPackage = this.#connectEngine().then(
@@ -355,24 +329,8 @@ export class Model extends EventTarget {
     loadingPackage.catch(() => {});
     this.#ready = loadingPackage;
     this.#loaded = this.#loadStored().then(() => {});
-    this.#watchPage();
     if (options.id) this.#offCell = this.#cells.register(options.id, this.#asCell);
     this.#watchUses();
-  }
-
-  /** Saves at once when the page becomes hidden, and on `pagehide`: the last events a page reliably sees. */
-  #watchPage(): void {
-    if (this.#pageListeners || !this.#storage || typeof document === "undefined") return;
-    const hidden = () => {
-      if (document.visibilityState === "hidden") void this.flush();
-    };
-    const leave = () => void this.flush();
-    document.addEventListener("visibilitychange", hidden);
-    window.addEventListener("pagehide", leave);
-    this.#pageListeners = () => {
-      document.removeEventListener("visibilitychange", hidden);
-      window.removeEventListener("pagehide", leave);
-    };
   }
 
   /**
@@ -413,16 +371,6 @@ export class Model extends EventTarget {
     if ("keymap" in changes) void this.#editor?.setKeymap(changes.keymap ?? "default");
     if ("readOnly" in changes || "editor" in changes) this.#editor?.setReadOnly(this.#readOnly());
     if ("editor" in changes) this.#rungChanged();
-    if ("storage" in changes) {
-      this.#storage = storageOf(changes.storage);
-      this.#pageListeners?.();
-      this.#pageListeners = undefined;
-      this.#watchPage();
-    }
-    if ("storageKey" in changes) {
-      // What the reader typed under the old key is written there, then the new key is read.
-      void this.flush().then(() => this.#loadStored(true));
-    }
     const host = this.#host;
     if (rebuild && this.#editor && host) {
       this.#code = this.#editor.text();
@@ -1139,7 +1087,6 @@ export class Model extends EventTarget {
       if (typed) this.#conn?.carry(before, after);
       else this.#conn?.dropCarry();
       this.#codeIs(code, this.#nextBy === "host" ? "host" : "reader", "editor");
-      this.#scheduleSave();
       if (this.#options.start === "edit" && this.#conn?.state.kind === "idle")
         void this.activate().catch(() => {});
       this.#scheduleLive();
@@ -1162,7 +1109,12 @@ export class Model extends EventTarget {
 
   // ---- stored and shared code
 
-  /** Looks up shared and stored code and takes it unless the host wrote or the reader edited; `force`: only stored, whatever happened. True if there was some. */
+  /**
+   * Looks up the code the page's share link and the store hold (the `share` and `storage`
+   * features) and takes it unless the host wrote or the reader edited; `force`: only the store
+   * is asked, and what it holds replaces the code whatever happened. True if there was some.
+   * A read-only playground takes none: its code is the site's text (D117).
+   */
   async #loadStored(force = false): Promise<boolean> {
     const options = this.#options;
     try {
@@ -1170,100 +1122,39 @@ export class Model extends EventTarget {
     } catch {
       return false;
     }
+    await this.#installed();
     const l = this.#conn;
     // Disposed before the package was in: nothing to look up.
     if (!l) return false;
     const names = new Set([options.language, l.manifest.id, ...l.manifest.aliases]);
-    const fromLink = force ? undefined : await this.#sharedProgram(names);
-    let text = fromLink;
-    // A share link is foreign; a stored program is the reader's own unless the backend says it is not (D105).
-    let from: Provenance = "foreign";
-    if (text === undefined && this.#storage && options.storageKey) {
-      const found = await this.#storage.load(options.storageKey).catch(() => undefined);
-      text = found && names.has(found.language) ? found.files[0]?.text : undefined;
-      // A built-in backend keeps this reader's own edits; an entry from the site's own adapter is
-      // foreign unless the adapter says it is the reader's (D115).
-      const own = typeof options.storage === "string" || found?.provenance === "reader";
-      from = found?.provenance !== "foreign" && own ? "reader" : "foreign";
+    let found: { text: string; provenance: Provenance } | undefined;
+    for (const source of [...this.#sources].sort((a, b) => a.rank - b.rank)) {
+      found = await source.lookup(names, force);
+      if (found) break;
     }
-    if (text === undefined || this.#disposed) return false;
+    if (!found || this.#disposed) return false;
+    if (this.#readOnly()) {
+      this.#ignored();
+      return false;
+    }
     if (!force && (this.#hostOwned || this.#edited)) return true;
-    this.#provenanceIs(from);
+    this.#provenanceIs(found.provenance);
     this.#conn?.dropCarry();
-    this.#code = text;
-    if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), text));
+    this.#code = found.text;
+    if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), found.text));
     this.#touched();
     return true;
   }
 
-  async openKey(key: string, fallback: string): Promise<void> {
-    await this.flush();
-    this.#options.storageKey = key;
-    this.#edited = false;
-    if (await this.#loadStored(true)) return;
-    // Nothing is kept under this key yet: it starts as `fallback`, which only a reader's edit saves.
-    this.#provenanceIs("page");
-    if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), fallback));
-    else this.#code = fallback;
-    this.#touched();
+  /** Says once that `share` and `storage` are ignored because the playground is read-only (D117). */
+  #ignored(): void {
+    if (this.#noted) return;
+    this.#noted = true;
+    console.info(
+      "paidia: a read-only playground ignores `share` and `storage`: it always shows the site's text",
+    );
   }
-
-  async #sharedProgram(names: ReadonlySet<string>): Promise<string | undefined> {
-    const share = this.#options.share;
-    if (!share || typeof location === "undefined") return undefined;
-    const prefix = `pg.${share}=`;
-    const part = location.hash
-      .slice(1)
-      .split("&")
-      .find((p) => p.startsWith(prefix));
-    const program = part ? await decodeProgram(part.slice(prefix.length)) : undefined;
-    return program && names.has(program.language) ? program.files[0]?.text : undefined;
-  }
-
-  #scheduleSave(): void {
-    if (!this.#storage || !this.#options.storageKey) return;
-    this.#pendingSave = true;
-    clearTimeout(this.#saveTimer);
-    this.#saveTimer = setTimeout(() => void this.flush(), SAVE_MS);
-  }
-
-  async flush(): Promise<void> {
-    clearTimeout(this.#saveTimer);
-    const storage = this.#storage;
-    const key = this.#options.storageKey;
-    if (!storage || !key || !this.#pendingSave) return;
-    this.#pendingSave = false;
-    const language = this.#conn?.manifest.id ?? this.#options.language;
-    await storage
-      .save(key, { language, files: [{ name: "main", text: this.code }] })
-      .catch(() => {});
-  }
-
-  async clearStored(): Promise<void> {
-    clearTimeout(this.#saveTimer);
-    this.#pendingSave = false;
-    const key = this.#options.storageKey;
-    if (this.#storage && key) await this.#storage.delete(key).catch(() => {});
-  }
-
-  async shareLink(): Promise<string> {
-    const share = this.#options.share;
-    if (!share) throw new Error("shareLink() needs the share option: a name for the link");
-    await this.#ready.catch(() => {});
-    const program: Program = {
-      language: this.#conn?.manifest.id ?? this.#options.language,
-      files: [{ name: "main", text: this.code }],
-    };
-    const url = new URL(location.href);
-    const prefix = `pg.${share}=`;
-    // Only this playground's part of the fragment: the page's own and the others' stay.
-    const others = url.hash
-      .slice(1)
-      .split("&")
-      .filter((p) => p !== "" && !p.startsWith(prefix));
-    url.hash = [...others, `${prefix}${await encodeProgram(program)}`].join("&");
-    return url.href;
-  }
+  #noted = false;
 
   // ---- outputs
 
@@ -2028,7 +1919,7 @@ export class Model extends EventTarget {
     }
     // After the editor's own change event, which counts as the reader's.
     this.#provenanceIs("page");
-    await this.clearStored();
+    await Promise.all([...this.#clients].map((client) => client.reset?.()));
     this.#touched();
   }
 
@@ -2406,6 +2297,11 @@ export class Model extends EventTarget {
     return this.#features.has(name);
   }
 
+  /** Settles once the features this model started loading are in (a failed one is not waited for twice). */
+  whenInstalled(): Promise<void> {
+    return this.#installed();
+  }
+
   /** The features this model started loading are in: a run and an editor wait for them. */
   async #installed(): Promise<void> {
     while (this.#loading.size > 0)
@@ -2486,6 +2382,24 @@ export class Model extends EventTarget {
       },
       sync: (conn, message) => this.#sync(conn, message),
       closeHeadless: () => this.#closeHeadless(),
+      source: (source) => {
+        this.#sources.add(source);
+        return () => void this.#sources.delete(source);
+      },
+      loadStored: (force) => this.#loadStored(force),
+      get edited() {
+        return model.#edited;
+      },
+      set edited(value: boolean) {
+        model.#edited = value;
+      },
+      fallback: (text) => {
+        if (this.#readOnly()) return this.#ignored();
+        this.#provenanceIs("page");
+        if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), text));
+        else this.#code = text;
+        this.#touched();
+      },
       engine: (client) => {
         this.#clients.add(client);
         return () => void this.#clients.delete(client);
@@ -2531,11 +2445,10 @@ export class Model extends EventTarget {
 
   dispose(): void {
     if (this.#disposed) return;
-    // A pending save is not lost: it is written before the model goes.
-    void this.flush();
+    // A pending save is not lost: the features write what they hold before the model goes.
+    for (const client of this.#clients) client.disposing?.();
     this.#disposed = true;
     clearTimeout(this.#changeTimer);
-    clearTimeout(this.#saveTimer);
     clearTimeout(this.#usesTimer);
     this.#offCell?.();
     this.#offCell = undefined;
@@ -2543,7 +2456,6 @@ export class Model extends EventTarget {
     this.#offUses = [];
     this.cancel();
     this.#stopWaiting?.();
-    this.#pageListeners?.();
     this.#offEngine?.();
     if (this.#editor) this.#editorIs(undefined);
     this.#editor?.destroy();

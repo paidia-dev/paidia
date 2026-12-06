@@ -13,6 +13,8 @@ import type { EditorFactory, Keymap } from "./editor.ts";
 import type { Token } from "./highlight.ts";
 import { type FeatureLoaders, Model } from "./model/model.ts";
 import type {} from "./features/lsp.ts";
+import type {} from "./features/share.ts";
+import type {} from "./features/storage.ts";
 import type {
   CodeAction,
   CodeLocation,
@@ -229,6 +231,8 @@ export interface Playground extends EventTarget {
  */
 const LOADERS: FeatureLoaders = {
   lsp: () => import("./features/lsp.ts").then((m) => m.lsp),
+  storage: () => import("./features/storage.ts").then((m) => m.storage),
+  share: () => import("./features/share.ts").then((m) => m.share),
 };
 
 /** The snapshot keys of the features, empty until one is installed. */
@@ -242,8 +246,35 @@ const EMPTY = {
  * feature (`loadFeature`) and call it; its snapshot keys are there from the start, empty.
  */
 class PlaygroundFacade extends Model implements Playground {
+  readonly #options: PlaygroundOptions;
+  readonly #ready: Promise<void>;
+
   constructor(options: PlaygroundOptions) {
     super(options, { loaders: LOADERS, empty: EMPTY });
+    this.#options = options;
+    // What the page's options declare loads with the playground, and the first run waits for it.
+    if (this.#stores()) void this.loadFeature("storage").catch(() => {});
+    if (options.share) void this.loadFeature("share").catch(() => {});
+    this.#ready = Promise.all([super.ready, this.whenInstalled()]).then(() => undefined);
+    // A rejection nobody reads is not an unhandled one: `ready` is what reports it.
+    this.#ready.catch(() => {});
+  }
+
+  /** The page asked for the reader's edits to be kept. */
+  #stores(): boolean {
+    const storage = this.#options.storage;
+    return storage !== undefined && storage !== "none";
+  }
+
+  /** The package is loaded and the features the page's options name are installed. */
+  override get ready(): Promise<void> {
+    return this.#ready;
+  }
+
+  override update(changes: Parameters<Model["update"]>[0]): void {
+    super.update(changes);
+    if ("storage" in changes || "storageKey" in changes)
+      void this.loadFeature("storage").then((f) => f.updated(changes));
   }
 
   override get snapshot(): PlaygroundSnapshot {
@@ -256,6 +287,20 @@ class PlaygroundFacade extends Model implements Playground {
 
   override select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T> {
     return super.select(pick as (snapshot: ModelSnapshot) => T);
+  }
+
+  // ---- storage and share
+  async flush(): Promise<void> {
+    if (this.#stores()) await (await this.loadFeature("storage")).flush();
+  }
+  async clearStored(): Promise<void> {
+    if (this.#stores()) await (await this.loadFeature("storage")).clearStored();
+  }
+  async openKey(key: string, fallback: string): Promise<void> {
+    await (await this.loadFeature("storage")).openKey(key, fallback);
+  }
+  async shareLink(): Promise<string> {
+    return (await this.loadFeature("share")).shareLink();
   }
 
   // ---- lsp
