@@ -227,6 +227,9 @@ sandbox/autorun/validate.js
 sandbox/autorun/verify.js
 sandbox/frame/policy.js
 sandbox/index.js
+sandbox/markup/build.js
+sandbox/markup/validate.js
+sandbox/markup/verify.js
 sandbox/network/build.js
 sandbox/network/page.js
 sandbox/network/policy.js
