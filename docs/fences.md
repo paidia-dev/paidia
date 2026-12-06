@@ -47,11 +47,40 @@ A fence may be written by a stranger, so the plugins pass on very little:
   ` ```python playground depends-on=defs ` run the second after the first's document (D92);
   its `label` is what the "Uses:" link shows;
 - the flags `readonly`, `precompute` and `autorun`, and `markers` (the plain marks, printed back);
+- more only where the site's build names them (`allow`, below): `toolbar`, `keymap`, `disable`,
+  `start`, `live`;
 - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`, `storage-key`, `share`, `load`,
   or any other name. `base` is the site's own, written by the plugin.
 
 `/regex/` markers are the page author's: `parseFence(meta, { regex: true })` keeps them, and no
 plugin passes that option. `upgrade()` and `data-upgrade` drop them too.
+
+## `allow` and `defaults`
+
+Each plugin takes two more options (docs/plan.md D124). Both are the site's build; no fence can set them.
+
+```ts
+.use(remarkPlaygrounds, {
+  dir, base,
+  allow: ["toolbar", "keymap"],                  // more options a fence may give
+  defaults: { editor: "basic", toolbar: "run reset" },   // given to every playground
+})
+```
+
+| Option | What a fence that gives it can do |
+|---|---|
+| `toolbar` | Choose the toolbar's controls by name (`toolbar="run reset"`), a site's own included (`acme.submit`). |
+| `keymap` | Choose the editor's keys: `default` or `vim`. |
+| `disable` | Turn editor features off (`semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`). |
+| `start` | Decide when the playground gets ready: `run` makes the reader's browser download the engine as soon as the page loads, `edit` when the editor is made, `focus` when it is focused. |
+| `live` | Name the outputs that run again after every change the reader types. |
+
+- `allow` adds to the default list above; it holds only the five names of the table. `start` and
+  `live` change when a reader's browser downloads an engine and runs code, so they stay out unless
+  `allow` names them: name them for Markdown you write, not for Markdown strangers write.
+- `defaults` takes the names of the table and `editor`, `tabs`, `readonly` and `autorun`, with the same
+  cleaning as a fence's. A fence overrides a default only where it may give that option.
+- A name outside both lists, or a value outside its vocabulary, is dropped.
 
 ## What a plugin writes
 
