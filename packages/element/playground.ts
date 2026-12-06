@@ -133,6 +133,9 @@ class PaidiaPlaygroundImpl implements Implementation {
       else if (command === "--stop") model.stop();
       else if (command === "--reset") void model.reset().catch(() => {});
       else if (command === "--edit") model.edit();
+      else if (command === "--format") void model.format().catch(() => {});
+      else if (command === "--rename") void model.command("rename").catch(() => {});
+      else if (command === "--code-actions") void model.command("code-actions").catch(() => {});
     });
     // A label of the element focuses its editor, as a label focuses a `<textarea>`: the click a
     // label sends to the element has the element itself as its first target.

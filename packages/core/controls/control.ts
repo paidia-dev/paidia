@@ -51,7 +51,15 @@ export interface ControlLanguage {
  */
 export type ControlSnapshot = Pick<
   PlaygroundSnapshot,
-  "phase" | "state" | "outputs" | "progress" | "usesError" | "readOnly" | "keymap" | "examples"
+  | "phase"
+  | "state"
+  | "outputs"
+  | "progress"
+  | "usesError"
+  | "readOnly"
+  | "keymap"
+  | "examples"
+  | "capabilities"
 > & {
   readonly language: ControlLanguage | undefined;
   readonly output?: string | undefined;
@@ -156,14 +164,25 @@ export function controlNames(): string[] {
 
 /** The snapshot a control reads: the model's, with what the view adds. */
 export function controlSnapshot(pg: Playground, view: ViewFacts = {}): ControlSnapshot {
-  const { phase, state, outputs, progress, usesError, language, readOnly, keymap, examples } =
-    pg.snapshot;
+  const {
+    phase,
+    state,
+    outputs,
+    progress,
+    usesError,
+    language,
+    readOnly,
+    keymap,
+    examples,
+    capabilities,
+  } = pg.snapshot;
   return {
     phase,
     state,
     outputs,
     progress,
     usesError,
+    capabilities,
     language: language && {
       name: language.name,
       download: language.download,

@@ -76,7 +76,7 @@
             },
             {
               "name": "toolbar",
-              "description": "The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named).",
+              "description": "The toolbar's items, from `run stop reset activate edit examples keymap format rename actions`, separated by spaces (default `run stop reset`; `edit`, `activate`, `format`, `rename` and `code-actions` only when named). `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -131,7 +131,7 @@
             },
             {
               "name": "disable",
-              "description": "Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`.",
+              "description": "Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -453,7 +453,7 @@
         },
         {
           "name": "paidia-control",
-          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap or Refresh, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename or Code actions, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
           "attributes": [
             {
               "name": "for",
@@ -465,7 +465,7 @@
             },
             {
               "name": "name",
-              "description": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`.",
+              "description": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `format`, `rename`, `code-actions`) or one the site defined with `defineControl`.",
               "value": {
                 "kind": "plain",
                 "type": "string"

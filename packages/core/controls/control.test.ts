@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { createTranslator, type MessageKey } from "../i18n.ts";
 import type { Playground } from "../facade.ts";
 import { english } from "../../protocol/messages.ts";
+import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
 import {
   BUILT_IN,
   type ControlSnapshot,
@@ -32,6 +33,7 @@ function snap(
     readOnly: false,
     keymap: undefined,
     examples: 0,
+    capabilities: NO_CAPABILITIES,
     language: { name: "Echo", download: 840_000, outputs: declared },
     state: {
       package: "loaded",
@@ -62,6 +64,9 @@ describe("the built-in definitions", () => {
       "keymap",
       "examples",
       "edit",
+      "format",
+      "rename",
+      "code-actions",
     ]);
     for (const c of BUILT_IN) {
       expect(c.name).not.toContain(".");
@@ -163,6 +168,34 @@ describe("the built-in definitions", () => {
   test("the keymap toggle is pressed with Vim's keys", () => {
     expect(stateOf("keymap", snap())).toEqual({ label: "Vim keys", pressed: false });
     expect(stateOf("keymap", snap({ keymap: "vim" })).pressed).toBe(true);
+  });
+
+  test("a control that asks the server is absent without one, reserved until it answers, and refused read-only (D94)", () => {
+    const asks = [
+      ["format", "format"],
+      ["rename", "rename"],
+      ["code-actions", "codeActions"],
+    ] as const;
+    const ready = (capabilities: Partial<Capabilities>, readOnly = false) =>
+      snap({
+        readOnly,
+        capabilities: { ...NO_CAPABILITIES, ...capabilities },
+        state: { server: "ready" },
+      });
+    for (const [name, capability] of asks) {
+      // The manifest names no server, or it failed: not drawn at all.
+      expect(stateOf(name, snap({ state: { server: "none" } })).hidden).toBe(true);
+      expect(stateOf(name, snap({ state: { server: "failed" } })).hidden).toBe(true);
+      // Not answered yet: there from the first paint, so the toolbar keeps its line.
+      expect(stateOf(name, snap({ state: { server: "starting" } }))).toMatchObject({
+        disabled: true,
+      });
+      expect(stateOf(name, snap({ state: { server: "off" } })).hidden).toBeUndefined();
+      // Answered: the capability decides.
+      expect(stateOf(name, ready({})).hidden).toBe(true);
+      expect(stateOf(name, ready({ [capability]: true }))).toMatchObject({ disabled: false });
+      expect(stateOf(name, ready({ [capability]: true }, true))).toMatchObject({ disabled: true });
+    }
   });
 
   test("the examples menu is there when there are examples", () => {

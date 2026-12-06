@@ -50,6 +50,12 @@
     editLabel,
     activateIcon,
     activateLabel,
+    formatIcon,
+    formatLabel,
+    renameIcon,
+    renameLabel,
+    codeActionsIcon,
+    codeActionsLabel,
     onchange,
     onstate,
     onitems,
@@ -67,7 +73,7 @@
   let applied: string | undefined = first;
   const attrs = $derived({ name, language, base, scope, remote, chrome, tabs, live, toolbar, readonly: readonly ? true : undefined, editor, keymap, start, label, "depends-on": dependsOn, disable, share, storage, "storage-key": storageKey, "run-timeout": runTimeout, precompute: precompute ? true : undefined, autorun: autorun ? true : undefined, attach: attach ? true : undefined, unstyled: unstyled ? true : undefined, load });
   const slotted = $derived(
-    Object.entries({ toolbar: toolbarSlot, "run-icon": runIcon, "run-label": runLabel, "stop-icon": stopIcon, "stop-label": stopLabel, "reset-icon": resetIcon, "reset-label": resetLabel, "edit-icon": editIcon, "edit-label": editLabel, "activate-icon": activateIcon, "activate-label": activateLabel }).filter(
+    Object.entries({ toolbar: toolbarSlot, "run-icon": runIcon, "run-label": runLabel, "stop-icon": stopIcon, "stop-label": stopLabel, "reset-icon": resetIcon, "reset-label": resetLabel, "edit-icon": editIcon, "edit-label": editLabel, "activate-icon": activateIcon, "activate-label": activateLabel, "format-icon": formatIcon, "format-label": formatLabel, "rename-icon": renameIcon, "rename-label": renameLabel, "code-actions-icon": codeActionsIcon, "code-actions-label": codeActionsLabel }).filter(
       (entry): entry is [string, Snippet] => entry[1] !== undefined,
     ),
   );

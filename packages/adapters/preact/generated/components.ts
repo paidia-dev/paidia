@@ -228,7 +228,7 @@ export interface PlaygroundProps extends HostProps {
   tabs?: string;
   /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
   live?: string;
-  /** The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). */
+  /** The toolbar's items, from `run stop reset activate edit examples keymap format rename actions`, separated by spaces (default `run stop reset`; `edit`, `activate`, `format`, `rename` and `code-actions` only when named). `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. */
   toolbar?: string;
   /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   readOnly?: boolean;
@@ -242,7 +242,7 @@ export interface PlaygroundProps extends HostProps {
   label?: string;
   /** The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92). */
   dependsOn?: string;
-  /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`. */
+  /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`. */
   disable?: string;
   /** A name under which `#<name>=…` in the address pre-fills this playground. */
   share?: string;
@@ -298,6 +298,18 @@ export interface PlaygroundProps extends HostProps {
   activateIcon?: ComponentChildren;
   /** Slot `activate-label`. Replaces Activate's label. */
   activateLabel?: ComponentChildren;
+  /** Slot `format-icon`. An icon before Format's label. */
+  formatIcon?: ComponentChildren;
+  /** Slot `format-label`. Replaces Format's label. */
+  formatLabel?: ComponentChildren;
+  /** Slot `rename-icon`. An icon before Rename's label. */
+  renameIcon?: ComponentChildren;
+  /** Slot `rename-label`. Replaces Rename's label. */
+  renameLabel?: ComponentChildren;
+  /** Slot `code-actions-icon`. An icon before Code actions' label. */
+  codeActionsIcon?: ComponentChildren;
+  /** Slot `code-actions-label`. Replaces Code actions' label. */
+  codeActionsLabel?: ComponentChildren;
   /** The code changed: the new text, then the event's detail. Called for every change but the wrapper's own writes (`value`). */
   onChange?: (value: string, detail: { changes: unknown[]; value: string; by: "reader" | "host" }) => void;
   /** The engine, server or editor changed state. */
@@ -317,7 +329,7 @@ const playgroundSpec = /* @__PURE__ */ expand({
   attributes: "name language base scope remote chrome tabs live toolbar readOnly editor keymap start label dependsOn disable share storage storageKey runTimeout precompute autorun attach unstyled load",
   booleans: "readOnly precompute autorun attach unstyled",
   properties: "setup prelude tests examples messages",
-  slots: "toolbarSlot runIcon runLabel stopIcon stopLabel resetIcon resetLabel editIcon editLabel activateIcon activateLabel",
+  slots: "toolbarSlot runIcon runLabel stopIcon stopLabel resetIcon resetLabel editIcon editLabel activateIcon activateLabel formatIcon formatLabel renameIcon renameLabel codeActionsIcon codeActionsLabel",
   events: "onChange onState onItems onDiagnostics onLink",
   value: true,
 });
@@ -331,7 +343,7 @@ export function Playground(
 export interface PlaygroundControlProps extends HostProps {
   /** The id of the `paidia-playground` to control. */
   htmlFor?: string;
-  /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`. */
+  /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `format`, `rename`, `code-actions`) or one the site defined with `defineControl`. */
   name?: string;
   /** The output a control such as Run or Refresh is for; every output by default. */
   output?: string;
