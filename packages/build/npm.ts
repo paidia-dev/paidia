@@ -40,9 +40,7 @@ const repo = await readRepo();
 // (MIT OR Apache-2.0, docs/plan.md D73); `packages/remote` (AGPL) is not in it.
 const license = licenses.main.expression;
 
-const shared = (name: string) =>
-  name.startsWith("@codemirror/") ||
-  name.startsWith("@lezer/");
+const shared = (name: string) => name.startsWith("@codemirror/") || name.startsWith("@lezer/");
 const range = (version: string) => `^${version}`;
 const pick = (keep: (name: string) => boolean) =>
   Object.fromEntries(

@@ -93,7 +93,8 @@ export function identifiers(text: string): string[] {
  * specifiers of the compiled files.
  */
 export function forbiddenImports(file: string, text: string): string[] {
-  const names = /(?:from|import)\s*\(?\s*["'](solid-js|@solidjs\/[^"']*|axe-core|@axe-core\/[^"']*)/g;
+  const names =
+    /(?:from|import)\s*\(?\s*["'](solid-js|@solidjs\/[^"']*|axe-core|@axe-core\/[^"']*)/g;
   // The Astro integration reads Solid's hydration script when the site has Solid installed.
   const solidAllowed = file.startsWith("adapters/solid/") || file === "astro/index.js";
   return [...text.matchAll(names)]
