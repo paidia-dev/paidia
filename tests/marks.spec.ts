@@ -4,6 +4,7 @@
  * text, bands that link a line of the code and a part of an output, a compare of two runs, and the
  * code's box that never moves.
  */
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { RENDERERS_FULL } from "./sites.ts";
 
@@ -88,5 +89,22 @@ test("marks, a diff fence, bands and compare", { tag: "@cross-browser" }, async 
     await mk.locator(".pg-run").click();
     await expect(cmp.locator(".pg-diff-ins").first()).toContainText("GAMMAX");
     await expect(cmp.locator(".pg-diff-del").first()).toContainText("GAMMA");
+  });
+
+  // WCAG 2.2 A and AA (axe-core, a test tool): the marked editor with its band numbers, the
+  // diff fence's deleted lines and the compare pane have no violation.
+  await test.step("axe finds no violation in the new views", async () => {
+    const { violations } = await new AxeBuilder({ page })
+      .include("#mk")
+      .include("#df")
+      .include("#cmp")
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(
+      violations.map(
+        (v) =>
+          `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.any[0]?.message ?? ""}`).join(" | ")}`,
+      ),
+    ).toEqual([]);
   });
 });
