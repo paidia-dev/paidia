@@ -35,7 +35,9 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { decodeBlob } from "../core/encoding.ts";
+import { translate } from "../core/highlight-translate.ts";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
+import { sampleText, verifyCompiled } from "../build/grammar-compile.ts";
 import { Client, Router, RpcError, Timeout } from "../kernel/node.ts";
 import {
   applyItems,
@@ -232,6 +234,7 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
 
   // 2. The files.
   const paths = new Set<string>([manifest.grammar.path]);
+  if (manifest.grammar.compiled) paths.add(manifest.grammar.compiled.path);
   for (const r of manifest.renderers ?? []) paths.add(r.module);
   for (const e of manifest.examples) {
     paths.add(e.path);
@@ -302,6 +305,9 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
   // The grammar, renderer modules, project sources and translations the page fetches itself, by their hashes (D51, D84).
   const hashed = [
     { path: manifest.grammar.path, hash: manifest.grammar.hash },
+    ...(manifest.grammar.compiled
+      ? [{ path: manifest.grammar.compiled.path, hash: manifest.grammar.compiled.hash }]
+      : []),
     ...(manifest.renderers ?? []).map((r) => ({ path: r.module, hash: r.hash })),
     ...(manifest.project?.files ?? []).map((f) => ({ path: f.source, hash: f.hash })),
     ...Object.values(manifest.l10n ?? {}).map((l) => ({ path: l.path, hash: l.hash })),
@@ -336,13 +342,27 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
     );
     // Pages highlight with Shiki's JavaScript regex engine: every rule must
     // translate, and every example tokenize.
-    const highlighter = new Highlighter([grammar as Grammar], { strict: true });
-    for (const example of manifest.examples)
-      highlighter.tokenize(
-        (grammar as Grammar).name,
-        await readFile(join(dir, example.path), "utf8"),
-      );
+    const highlighter = new Highlighter([grammar as Grammar], {
+      strict: true,
+      translate,
+    });
+    const examples: string[] = [];
+    for (const example of manifest.examples) {
+      const text = await readFile(join(dir, example.path), "utf8");
+      examples.push(text);
+      highlighter.tokenize((grammar as Grammar).name, text);
+    }
     note("grammar in the JavaScript regex engine", true);
+    // A compiled form is the same grammar to a page: the same tokens on the examples and the
+    // package's own files (D121).
+    if (manifest.grammar.compiled) {
+      const reason = verifyCompiled(
+        await readFile(join(dir, manifest.grammar.path), "utf8"),
+        await readFile(join(dir, manifest.grammar.compiled.path), "utf8"),
+        [...examples, sampleText(dir)],
+      );
+      note("compiled grammar", reason === undefined, reason);
+    }
   } catch (error) {
     note("grammar", false, String(error));
   }

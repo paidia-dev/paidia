@@ -7,17 +7,25 @@
  *   node packages/conformance/token-equality.ts <grammar.json>…
  *
  * reads each grammar and as sample text every source-looking file under its directory (two
- * levels, 200 kB), and exits 1 when one differs.
+ * levels, 200 kB), and exits 1 when one differs. The compiled form (D121) is held to the same:
+ * it is made and checked with `build/grammar-compile.ts`, and the script says whether the
+ * grammar compiles, how many bytes (brotli) it takes as source and compiled, and if it
+ * does not compile, why.
  */
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { brotliCompressSync } from "node:zlib";
 import {
   type CodeToTokensBaseOptions,
   createCssVariablesTheme,
   createHighlighterCoreSync,
 } from "@shikijs/core";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
+import { compileGrammar, sampleText, serialiseCompiled } from "../build/grammar-compile.ts";
 import { type Grammar, Highlighter, type Token } from "../core/highlight.ts";
+import { translate } from "../core/highlight-translate.ts";
+
+export { sampleText };
 
 type State = NonNullable<CodeToTokensBaseOptions["grammarState"]>;
 
@@ -71,33 +79,11 @@ export function firstDifference(a: readonly Token[], b: readonly Token[]): numbe
   return -1;
 }
 
-/** Source-looking text under `dir`: two levels, no `node_modules`, at most `limit` characters. */
-export function sampleText(dir: string, limit = 200_000): string {
-  let sample = "";
-  const walk = (d: string, depth: number) => {
-    for (const entry of readdirSync(d, { withFileTypes: true })) {
-      if (sample.length >= limit) return;
-      const path = join(d, entry.name);
-      if (entry.isDirectory()) {
-        if (depth < 2 && entry.name !== "node_modules") walk(path, depth + 1);
-      } else if (entry.isFile() && !/\.(json|wasm|png|lock|nix|svg|ico|woff2?)$/.test(entry.name)) {
-        try {
-          sample += `${readFileSync(path, "utf8")}\n`;
-        } catch {
-          // unreadable: not source
-        }
-      }
-    }
-  };
-  walk(dir, 0);
-  return sample;
-}
-
 /** Compares one grammar on `code`: the index of the first differing token (-1: equal). */
 export function compare(grammar: Grammar, code: string): number {
   return firstDifference(
     referenceTokens(grammar, code),
-    new Highlighter([grammar]).tokenize(grammar.name, code),
+    new Highlighter([grammar], { translate }).tokenize(grammar.name, code),
   );
 }
 
@@ -107,8 +93,11 @@ if (import.meta.main) {
     const grammar = JSON.parse(readFileSync(file, "utf8")) as Grammar;
     const sample = sampleText(dirname(file)) || readFileSync(file, "utf8");
     const at = compare(grammar, sample);
+    const text = readFileSync(file, "utf8");
+    const compiled = compileGrammar(text, [sample]);
+    const brotli = (t: string) => brotliCompressSync(t).length;
     console.log(
-      `${grammar.name.padEnd(18)} ${String(sample.length).padStart(7)} chars  ${at < 0 ? "equal" : `DIFFERENT at token ${at}`}`,
+      `${grammar.name.padEnd(18)} ${String(sample.length).padStart(7)} chars  ${at < 0 ? "equal" : `DIFFERENT at token ${at}`}  ${compiled.ok ? `compiles (${compiled.patterns} patterns; brotli ${brotli(text)} B as source, ${brotli(serialiseCompiled(compiled.form))} B compiled)` : `does not compile: ${compiled.reason}`}`,
     );
     if (at >= 0) failed = true;
   }

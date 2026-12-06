@@ -31,7 +31,7 @@ import {
 } from "../protocol/index.ts";
 import { configure, defaultBase, frameSettings } from "./config.ts";
 import { type FrameSource, frameSource, type Release } from "./frames.ts";
-import { type Grammar, loadGrammar } from "./grammar.ts";
+import { type Grammar, type GrammarSource, loadGrammar } from "./grammar.ts";
 import { checkHash, httpError, sha256 } from "./hash.ts";
 import { rendererAllowed } from "./switches.ts";
 
@@ -57,10 +57,14 @@ export interface CatalogEntry {
   build: string | undefined;
   /** The package's directory. */
   base: URL;
-  /** The grammar's name, for the highlighter. */
+  /** The grammar's scope name: what the highlighter is asked to colour with. */
   grammar: string;
-  /** The grammar itself, checked and parsed (`core/highlight.ts`'s `highlighterOf` reads it). */
-  grammarData: Grammar;
+  /**
+   * The grammar, fetched, checked against the manifest's hash and parsed, when something first
+   * highlights (`core/highlight.ts`'s `highlighterOf`); the same promise for every call. A
+   * foreign package has no grammar to fetch: an empty one (D109 row 9).
+   */
+  grammarSource: () => Promise<GrammarSource>;
   /** The `index.json` that lists the package (its blobs and messages), and its URL (D88). */
   index: Index;
   root: URL;
@@ -372,20 +376,24 @@ export class Catalog {
     const provenance = (typeof this.#site === "function" ? this.#site() : this.#site)
       ? "site"
       : "foreign";
-    const grammar: Grammar =
-      provenance === "foreign"
-        ? { name: manifest.id, scopeName: manifest.grammar.scopeName, patterns: [] }
-        : await loadGrammar(manifest, base);
-    return {
+    let source: Promise<GrammarSource> | undefined;
+    const entry: CatalogEntry = {
       manifest,
       build: loaded.build,
       base,
-      grammar: grammar.name,
-      grammarData: grammar,
+      grammar: manifest.grammar.scopeName,
+      grammarSource: () =>
+        (source ??=
+          provenance === "foreign"
+            ? Promise.resolve({
+                grammar: { name: manifest.id, scopeName: manifest.grammar.scopeName, patterns: [] },
+              })
+            : loadGrammar(manifest, base)),
       index,
       root: new URL("index.json", this.base),
       provenance,
     };
+    return entry;
   }
 }
 

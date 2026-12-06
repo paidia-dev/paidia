@@ -20,7 +20,7 @@
       "/element/shells-*.js",
       "/element/static.css",
       "/index.json",
-      "/packages/echo.*/echo.tmLanguage.json",
+      "/packages/echo.*/echo.tmLanguage.compiled.json",
       "/packages/echo.*/manifest.json"
     ],
     "active": [
@@ -51,7 +51,7 @@
       "/element/static.css",
       "/index.json",
       "/packages/roles.*/manifest.json",
-      "/packages/roles.*/roles.tmLanguage.json"
+      "/packages/roles.*/roles.tmLanguage.compiled.json"
     ],
     "active": [
       "/blobs/*.js",
@@ -80,7 +80,7 @@
       "/element/shells-*.js",
       "/element/static.css",
       "/index.json",
-      "/packages/lambda-template.*/lambda-template.tmLanguage.json",
+      "/packages/lambda-template.*/lambda-template.tmLanguage.compiled.json",
       "/packages/lambda-template.*/manifest.json"
     ],
     "active": [
@@ -109,7 +109,7 @@
       "/element/shells-*.js",
       "/element/static.css",
       "/index.json",
-      "/packages/lambda-template-rust.*/lambda-template.tmLanguage.json",
+      "/packages/lambda-template-rust.*/lambda-template.tmLanguage.compiled.json",
       "/packages/lambda-template-rust.*/manifest.json"
     ],
     "active": [

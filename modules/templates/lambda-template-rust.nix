@@ -30,7 +30,7 @@ let
 in
 {
   perSystem =
-    { pkgs, ... }:
+    { config, pkgs, ... }:
     let
       rustBin = inputs.rust-overlay.lib.mkRustBin { } pkgs;
       toolchain = rustBin.stable."1.100.1".minimal.override {
@@ -119,6 +119,7 @@ in
           cp -r ${dir + "/examples"} $out/examples
         '';
         source = lib.importJSON (dir + "/source.json");
+        nodeModules = config.packages.node-modules;
       };
     in
     {

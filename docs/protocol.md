@@ -99,7 +99,7 @@ added without a new version.
 | `languageId?` | what `textDocument/didOpen` says as `languageId`, and what the package's own `code` items may name; default `id`. A package published under another id stays the same language to its server. |
 | `aliases` | more code-fence labels (`ml` for OCaml) |
 | `extensions` | file extensions, with the dot |
-| `grammar` | `{ scopeName, path, embedded?, hash? }`: a TextMate grammar (§6). `hash` is its sha256 (hex), which `assemble` writes and the host checks before use. |
+| `grammar` | `{ scopeName, path, embedded?, hash?, compiled? }`: a TextMate grammar (§6). `hash` is its sha256 (hex), which `assemble` writes and the host checks before use. `compiled` is `{ path, hash? }`: the grammar with its patterns translated to JavaScript at build time, which a page reads in place of `path` (§6). |
 | `editor?` | `{ comments?, brackets?, indentUnit?, wordChars?, module? }`. `wordChars` lists the characters a word has besides letters, digits and `_` (Koka's `-'?`, OCaml's `'`): completion filters by the word at the cursor. `module` is a CodeMirror `LanguageSupport` module that replaces the grammar inside the editor. |
 | `document?` | `{ terminator? }`: how the host builds the document (§4.2). `terminator` is text the host puts on a line of its own after a non-empty hidden setup and after a non-empty prelude (OCaml: `;;`). |
 | `workers` | one or more workers (§3) |
@@ -589,6 +589,29 @@ them to get a colour makes code look wrong. The conformance kit warns of every `
 Oniguruma syntax to JavaScript's. The kit runs your grammar through it on your examples and
 fails on any rule it cannot translate.
 
+**The compiled form.** `assemble` translates every pattern once, at build time, and writes the
+grammar with the result as `<name>.compiled.json` (manifest `grammar.compiled`), so a page
+fetches that file in place of the grammar and needs no translator
+(`schemas/compiled-grammar.v1.json`). It is data:
+
+```json
+{ "compiled": 1, "grammar": "<sha256 of the grammar file>", "definition": { "…": "the grammar file's JSON" },
+  "patterns": { "<pattern as the tokenizer asks for it>": { "source": "…", "flags": "dgv" } },
+  "templates": [ { "segments": ["\\]", "\\]"], "refs": [1], "parts": ["\\]", "\\]"], "flags": "dgv" } ] }
+```
+
+A page builds each pattern with `new RegExp(source, flags)`. The flags are from `dgimsuvy`, each
+once, with `d` and `g` or `y`. An `end` or `while` pattern that refers to the begin match
+(`\1`) is a template: the tokenizer writes the captured text into the pattern at run time, and
+the page writes it, escaped, between the template's `parts`. A form that fails the schema, names
+another grammar file (`grammar` is the manifest's `grammar.hash`), fails its `hash` or lacks
+`definition` is ignored (one console note), and the page fetches the grammar file and translates
+its patterns, as before; a pattern that does not build leaves the form's grammar to the
+translator. `assemble` keeps the form only if the tokens of your examples and sample files equal
+the translated grammar's, and says why when not: a `\G` inside an alternative cannot be compiled
+(the translator wraps it in a search of its own). That is not an error: the package ships its
+grammar alone. The kit checks the same. Build-time highlighting reads the grammar file.
+
 After activation, LSP semantic tokens (`textDocument/semanticTokens/full`) refine the
 colours, if your server offers them.
 
@@ -610,6 +633,8 @@ colours, if your server offers them.
   ignores `remote` and refuses a worker with no variants, rightly: it cannot run one. The wire
   has a version of its own in the subprotocol's name: `paidia-remote.1`, and `.2` (§8.4), which
   a page offers beside `.1` and a remote that knows only `.1` answers with `.1`.
+- **`grammar.compiled` (§2, §6) is an addition, optional.** A host that does not know it
+  ignores it, fetches the grammar and translates it, as every host did before it.
 - **`parts` (§1) is such an addition.** A host that does not know it fetches the file's own
   path, which a package with parts does not have, and fails with `HTTP 404` for it. It never
   loads part of a file.

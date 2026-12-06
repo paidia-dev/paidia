@@ -5,6 +5,7 @@ REUSE.toml
 ansi.js
 blobs.js
 chain.js
+compiled-grammar.js
 directory.js
 error.js
 features.js
@@ -27,6 +28,7 @@ roles.js
 schema.js
 schemas/action.v1.json
 schemas/capabilities.v1.json
+schemas/compiled-grammar.v1.json
 schemas/item.v1.json
 schemas/items.v1.json
 schemas/kinds.v1.json

@@ -159,7 +159,7 @@ export function CodeItem(props: {
     if (!l) return escapeHtml(text);
     // The highlighter is a chunk of its own, fetched with the first code item (D112).
     const { highlighterOf } = await import("../core/highlight.ts");
-    return highlighterOf(l).toHtml(l.grammar, text);
+    return (await highlighterOf(l)).toHtml(l.grammar, text);
   });
   return (
     <pre class="pg-item pg-item-code" part="item-code">

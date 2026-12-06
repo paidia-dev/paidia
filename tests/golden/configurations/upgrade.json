@@ -23,7 +23,7 @@
       "/element/highlight-*.js",
       "/element/i18n-*.js",
       "/element/playground-*.js",
-      "/packages/echo.*/echo.tmLanguage.json",
+      "/packages/echo.*/echo.tmLanguage.compiled.json",
       "/packages/echo.*/manifest.json"
     ],
     "active": [

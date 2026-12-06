@@ -1,7 +1,7 @@
 # The functions that make and check a language package, for this flake and
 # for any other (docs/plan.md D19, docs/protocol.md):
 #
-#   lib.mkLanguage pkgs { id, src, source }
+#   lib.mkLanguage pkgs { id, src, source, partBytes ? null, nodeModules ? null }
 #       A package directory: `src' (any derivation or path holding the
 #       workers' files, the grammar and the examples) with `manifest.json'
 #       written from `source' (the manifest without hashes and sizes;
@@ -10,6 +10,11 @@
 #       assets accept no file over 25 MiB, and CDNs limit files too) as parts of
 #       at most that size, which the host joins. It
 #       references no store path (D74): a worker that names one fails the build.
+#       With `nodeModules' (this flake's `packages.node-modules') `assemble' also
+#       writes the grammar's compiled form where it gives the same tokens (D121:
+#       Shiki is the one npm package it then imports); without it the package ships
+#       its grammar alone, and a derivation depends on the protocol layer and the
+#       builder only (D77).
 #   lib.mkLanguageNpm pkgs { package, name ? "@paidia/lang-<id>", version ? <the manifest's> }
 #       A language's built package directory as an npm package (D88): `package.json`
 #       (name, version and licence from the manifest), a README, and `cdn/`, a
@@ -145,6 +150,8 @@ let
       source,
       # A file over this many bytes is stored as parts of at most that size (default 16 MiB).
       partBytes ? null,
+      # `packages.node-modules' of this flake: lets `assemble' compile the grammar (D121).
+      nodeModules ? null,
     }:
     pkgs.runCommand "playground-${id}"
       {
@@ -157,7 +164,18 @@ let
       ''
         cp -r ${src} $out
         chmod -R u+w $out
-        node ${builder}/packages/build/assemble.ts ${
+        ${
+          if nodeModules == null then
+            "builder=${builder}"
+          else
+            ''
+              cp -r ${builder} builder
+              chmod -R u+w builder
+              ln -s ${nodeModules}/node_modules builder/node_modules
+              builder=$PWD/builder
+            ''
+        }
+        node $builder/packages/build/assemble.ts ${
           lib.optionalString (partBytes != null) "--part-bytes ${toString partBytes}"
         } $out $sourceJsonPath
       '';
@@ -271,6 +289,9 @@ let
     "packages/protocol/"
     "packages/worker/"
     "packages/build/assemble.ts"
+    # `assemble' compiles the grammar when it has Shiki beside it (D121): these two and the protocol.
+    "packages/build/grammar-compile.ts"
+    "packages/core/grammar-engine.ts"
     "packages/build/npm-common.ts"
     "packages/build/npm-scoped.ts"
   ];
@@ -336,6 +357,7 @@ in
         id = "echo";
         src = echoDir;
         source = lib.importJSON (echoDir + "/source.json");
+        nodeModules = config.packages.node-modules;
       };
       echoOptions = {
         diagnostic.text = "fine\n!wrong";

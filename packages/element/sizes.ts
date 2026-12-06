@@ -21,12 +21,15 @@ export const brotli = (bytes: Uint8Array | string): number =>
     params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: 0 },
   }).length;
 
-/** The built file a row's name stands for: an entry as is, a chunk with its hash. */
-export function fileOf(name: string, built: readonly string[]): string | undefined {
-  if (/\.(js|css)$/.test(name)) return built.includes(name) ? name : undefined;
+/**
+ * The built files a row's name stands for: an entry as is, a chunk with its hash. Several
+ * chunks may share a name (the bundler names a small re-exporting chunk after its module).
+ */
+export function filesOf(name: string, built: readonly string[]): string[] {
+  if (/\.(js|css)$/.test(name)) return built.includes(name) ? [name] : [];
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const chunk = new RegExp(`^${escaped}-[A-Za-z0-9_-]{8}\\.js$`);
-  return built.find((f) => chunk.test(f));
+  return built.filter((f) => chunk.test(f));
 }
 
 export interface ModuleSize {
@@ -67,8 +70,7 @@ export function measure(dir: string, modules: Record<string, ModuleSpec> = ALL):
     for (const next of importsOf(source[start] ?? "").static) closure(next.slice(2), seen);
     return seen;
   };
-  const named = (names: readonly string[]) =>
-    names.map((n) => fileOf(n, built)).filter((f): f is string => f !== undefined);
+  const named = (names: readonly string[]) => names.flatMap((n) => filesOf(n, built));
   const needed = (name: string, seen = new Set<string>()): Set<string> => {
     for (const need of modules[name]?.needs ?? [])
       if (!seen.has(need)) {
@@ -90,7 +92,7 @@ export function measure(dir: string, modules: Record<string, ModuleSpec> = ALL):
     report.modules[name] = {
       size: mine.reduce((total, f) => total + (files[f] ?? 0), 0),
       files: mine,
-      missing: spec.files.filter((n) => fileOf(n, built) === undefined),
+      missing: spec.files.filter((n) => filesOf(n, built).length === 0),
     };
   }
   report.unclaimed = built.filter((f) => !claimed.has(f)).sort();

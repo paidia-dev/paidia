@@ -109,12 +109,53 @@ const sizes = (bytes: Uint8Array) => ({
   }).byteLength,
 });
 
+/**
+ * The grammar's compiled form (D121), written beside it as `<name>.compiled.json`, and its
+ * manifest entry; or undefined, with the reason printed, when the grammar does not compile
+ * (not an error: the package ships its grammar alone). `grammar-compile.ts` imports Shiki,
+ * which the builder of D77 may have no `node_modules` for: then nothing is compiled.
+ */
+async function compileGrammarStep(
+  dir: string,
+  source: ManifestSource,
+): Promise<{ path: string } | undefined> {
+  const grammarPath = source.grammar.path;
+  let compile: typeof import("./grammar-compile.ts");
+  try {
+    compile = await import("./grammar-compile.ts");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ERR_MODULE_NOT_FOUND") throw error;
+    console.log(`${grammarPath}: not compiled (the builder has no node_modules for Shiki)`);
+    return undefined;
+  }
+  const text = await readFile(join(dir, grammarPath), "utf8");
+  const result = compile.compileGrammar(
+    text,
+    compile.samplesOf(
+      dir,
+      source.examples.map((e) => e.path),
+      text,
+    ),
+  );
+  if (!result.ok) {
+    console.log(`${grammarPath}: not compiled, shipped as source only: ${result.reason}`);
+    return undefined;
+  }
+  const path = grammarPath.replace(/(\.json)?$/, ".compiled.json");
+  await writeFile(join(dir, path), compile.serialiseCompiled(result.form));
+  return { path };
+}
+
 export async function assemble(
   dir: string,
   source: ManifestSource,
-  options: { partBytes?: number } = {},
+  options: { partBytes?: number; compile?: boolean } = {},
 ): Promise<Manifest> {
   const partBytes = options.partBytes ?? PART_BYTES;
+  const compiled =
+    options.compile === false || source.grammar.compiled
+      ? source.grammar.compiled
+      : await compileGrammarStep(dir, source);
   // A file two variants share is read once: splitting removes it.
   const entries = new Map<string, Promise<FileEntry>>();
   const entry = (path: string) => {
@@ -167,7 +208,11 @@ export async function assemble(
   const manifest = {
     manifest: 1,
     ...source,
-    grammar: { ...source.grammar, hash: await hashOf(source.grammar.path) },
+    grammar: {
+      ...source.grammar,
+      hash: await hashOf(source.grammar.path),
+      ...(compiled ? { compiled: { ...compiled, hash: await hashOf(compiled.path) } } : {}),
+    },
     ...(source.renderers
       ? {
           renderers: await Promise.all(
@@ -251,15 +296,23 @@ async function checkRemoteFile(dir: string, manifest: Manifest, manifestBytes: s
 if (import.meta.main) {
   const args = process.argv.slice(2);
   let partBytes: number | undefined;
-  if (args[0] === "--part-bytes") {
-    args.shift();
-    partBytes = parseSize(args.shift() ?? "");
+  let compile = true;
+  while (args[0]?.startsWith("--")) {
+    const flag = args.shift();
+    if (flag === "--part-bytes") partBytes = parseSize(args.shift() ?? "");
+    else if (flag === "--no-compile") compile = false;
+    else {
+      console.error(`unknown option ${flag}`);
+      process.exit(2);
+    }
   }
   const [dir, sourceFile] = args;
   if (!dir || !sourceFile) {
-    console.error("usage: assemble.ts [--part-bytes <size>] <package-dir> <source.json>");
+    console.error(
+      "usage: assemble.ts [--part-bytes <size>] [--no-compile] <package-dir> <source.json>",
+    );
     process.exit(2);
   }
   const source = JSON.parse(await readFile(sourceFile, "utf8")) as ManifestSource;
-  await assemble(dir, source, partBytes === undefined ? {} : { partBytes });
+  await assemble(dir, source, { compile, ...(partBytes === undefined ? {} : { partBytes }) });
 }

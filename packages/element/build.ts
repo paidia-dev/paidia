@@ -2,7 +2,8 @@
  * Builds the elements: `node packages/element/build.ts <out>` writes
  * `<out>/define.js` (registers the three elements as small shells) and
  * `<out>/index.js` (the classes), `<out>/highlight.js` (`highlight()`, no
- * engine and no Solid), `<out>/items.js` (items without a DOM) and `<out>/loader.js`
+ * engine and no Solid), `<out>/highlight-build.js` (`paidia/highlight`: the same with the
+ * build-time `Highlighter`, which holds the translator), `<out>/items.js` (items without a DOM) and `<out>/loader.js`
  * (`defineFrom()`, D88), with each element's implementation, the
  * editor (`editor`, and `editor-lsp` for the `full` rung), the language-server
  * session and the item views as chunks beside
@@ -39,6 +40,7 @@ export async function buildElement(out: string): Promise<void> {
           define: join(import.meta.dirname, "define.ts"),
           index: join(import.meta.dirname, "index.ts"),
           highlight: join(import.meta.dirname, "highlight.ts"),
+          "highlight-build": join(import.meta.dirname, "highlight-build.ts"),
           items: join(import.meta.dirname, "items-api.ts"),
           controls: join(import.meta.dirname, "controls.ts"),
           loader: join(import.meta.dirname, "loader.ts"),

@@ -26,6 +26,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { defaultJavaScriptRegexConstructor } from "@shikijs/engine-javascript";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
 import { type FenceRole, fenceAttributes, fenceInfo, parseFence } from "../protocol/index.ts";
 import { renderStatic, type StaticInput } from "../static/index.ts";
@@ -62,7 +63,11 @@ export function load(dir: string): Languages {
     ) as Grammar;
     return { entry, grammar };
   });
-  const highlighter = new Highlighter(entries.map((e) => e.grammar));
+  // Build time, in Node: every grammar is translated, whatever compiled forms its package has (D121).
+  const highlighter = new Highlighter(
+    entries.map((e) => e.grammar),
+    { translate: (p) => defaultJavaScriptRegexConstructor(p, { target: "auto" }) },
+  );
   const languages: Languages = new Map();
   for (const { entry, grammar } of entries) {
     const language = { id: entry.id, highlighter, grammar: grammar.name };

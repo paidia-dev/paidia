@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paidia.invalid/schemas/compiled-grammar.v1.json",
+  "type": "object",
+  "properties": {
+    "compiled": {
+      "const": 1
+    },
+    "grammar": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "definition": {
+      "type": "object",
+      "additionalProperties": {}
+    },
+    "patterns": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 100000
+          },
+          "flags": {
+            "type": "string",
+            "pattern": "^[dgimsuvy]+$",
+            "minLength": 1,
+            "maxLength": 8
+          }
+        },
+        "required": [
+          "source",
+          "flags"
+        ]
+      }
+    },
+    "templates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "segments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100000
+            }
+          },
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            }
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100000
+            }
+          },
+          "flags": {
+            "type": "string",
+            "pattern": "^[dgimsuvy]+$",
+            "minLength": 1,
+            "maxLength": 8
+          }
+        },
+        "required": [
+          "segments",
+          "refs",
+          "parts",
+          "flags"
+        ]
+      }
+    }
+  },
+  "required": [
+    "compiled",
+    "grammar",
+    "definition",
+    "patterns",
+    "templates"
+  ]
+}

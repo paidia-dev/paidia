@@ -6,6 +6,7 @@
  */
 import { createEditor, type Editor } from "../../packages/core/editor.ts";
 import { Engine } from "../../packages/kernel/engine.ts";
+import { translate } from "../../packages/core/highlight-translate.ts";
 import { type Grammar, Highlighter } from "../../packages/core/highlight.ts";
 import { sessionExtensions } from "../../packages/core/editor-lsp.ts";
 import { ALLOWED, ATTRIBUTES, htmlOf, toNodes } from "../../packages/kernel/html.ts";
@@ -200,7 +201,7 @@ const harness = {
     const editor: Editor = createEditor({
       host,
       doc: text,
-      highlighter: new Highlighter([grammar]),
+      highlighter: new Highlighter([grammar], { translate }),
       language: grammar.name,
       ...(engine.manifest.editor?.wordChars ? { wordChars: engine.manifest.editor.wordChars } : {}),
       onRun: () => {

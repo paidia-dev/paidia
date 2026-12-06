@@ -12,17 +12,17 @@
  * (`toHtml`) and code items.
  */
 import { createCssVariablesTheme } from "@shikijs/core";
-import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
 import {
   codeToTokensBase,
   createShikiPrimitive,
   getLastGrammarState,
   type ShikiPrimitive,
 } from "@shikijs/primitive";
-import type { Grammar } from "../kernel/index.ts";
+import type { Grammar, GrammarSource } from "../kernel/index.ts";
 import { escapeHtml } from "./escape.ts";
+import { createGrammarEngine, readCompiled, type Translate } from "./grammar-engine.ts";
 
-export type { Grammar };
+export type { Grammar, Translate };
 
 /** What the tokenizer carries from one line to the next. */
 type GrammarState = NonNullable<ReturnType<typeof getLastGrammarState>>;
@@ -73,17 +73,40 @@ function classesOf(color: string | undefined, fontStyle: number | undefined): st
   return out.join(" ");
 }
 
+/** Whether a grammar has rules at all (a foreign package's has none: nothing to translate). */
+const hasPatterns = (g: Grammar): boolean =>
+  Boolean(g["repository"]) || (Array.isArray(g["patterns"]) && g["patterns"].length > 0);
+
 export class Highlighter {
   readonly #shiki: ShikiPrimitive;
   readonly #names = new Map<string, string>();
 
   /**
-   * `strict` refuses a grammar with a rule the JavaScript engine cannot
-   * translate (the conformance kit); pages are forgiving and skip such rules.
+   * A pattern becomes an expression from `compiled` (the grammars' compiled forms, built
+   * at build time) or by `translate`; a grammar with patterns needs one of the two
+   * (the catalogue's entry carries it, `highlighterOf`; `loadTranslator()` gives the
+   * translator). `strict` refuses a grammar with a rule that cannot become an expression
+   * (the conformance kit); pages are forgiving and skip such rules (D121).
    */
-  constructor(grammars: readonly Grammar[], options: { strict?: boolean } = {}) {
+  constructor(
+    grammars: readonly Grammar[],
+    options: {
+      strict?: boolean;
+      compiled?: ((pattern: string) => RegExp | undefined) | undefined;
+      translate?: Translate | undefined;
+      /** The patterns asked for, one by one (the kit). */
+      onPattern?: ((pattern: string) => void) | undefined;
+    } = {},
+  ) {
+    if (!options.compiled && !options.translate && grammars.some(hasPatterns))
+      throw new Error("a highlighter needs `compiled` patterns or a `translate` function (D121)");
     this.#shiki = createShikiPrimitive({
-      engine: createJavaScriptRegexEngine({ forgiving: !options.strict }),
+      engine: createGrammarEngine({
+        compiled: options.compiled,
+        translate: options.translate,
+        forgiving: !options.strict,
+        onPattern: options.onPattern,
+      }),
       themes: [createCssVariablesTheme({ name: THEME, variablePrefix: PREFIX, fontStyle: true })],
       langs: grammars.map((g) => ({ ...g })) as never,
     });
@@ -108,7 +131,7 @@ export class Highlighter {
     state: GrammarState | undefined,
   ): { tokens: Token[]; state: GrammarState | undefined } {
     const lines = codeToTokensBase(this.#shiki, line, {
-      lang: language,
+      lang: this.#names.get(language) ?? language,
       theme: THEME,
       ...(state ? { grammarState: state } : {}),
     });
@@ -172,17 +195,53 @@ export class Highlighter {
   }
 }
 
-const made = new WeakMap<Grammar, Highlighter>();
+/** The translator, its own chunk (`highlight-translate`), loaded once and only for a grammar that needs it. */
+let translator: Promise<Translate> | undefined;
+function loadTranslator(): Promise<Translate> {
+  translator ??= import("./highlight-translate-lazy.ts").then((m) => m.translate);
+  return translator;
+}
 
 /**
- * The highlighter of a package the catalogue loaded (`kernel/grammar.ts` checks and parses
- * its grammar), made on first use and kept with the grammar.
+ * How a grammar's patterns become expressions: the compiled form the grammar was read from,
+ * if it builds, else the translator (one console note when a form does not build). A grammar
+ * with no rules, a foreign package's, needs neither. A page whose grammars are all compiled
+ * never fetches the translator (D121).
  */
-export function highlighterOf(entry: { grammarData: Grammar }): Highlighter {
-  let highlighter = made.get(entry.grammarData);
+export async function highlighterFrom(source: GrammarSource, id: string): Promise<Highlighter> {
+  const { grammar, compiledForm } = source;
+  if (!hasPatterns(grammar)) return new Highlighter([grammar]);
+  if (compiledForm !== undefined) {
+    try {
+      return new Highlighter([grammar], { compiled: readCompiled(compiledForm) });
+    } catch (error) {
+      console.info(
+        `paidia: ${id}: the compiled grammar is not used, its patterns are translated (${
+          error instanceof Error ? error.message : String(error)
+        })`,
+      );
+    }
+  }
+  return new Highlighter([grammar], { translate: await loadTranslator() });
+}
+
+const made = new WeakMap<object, Promise<Highlighter>>();
+
+/**
+ * The highlighter of a package the catalogue loaded, made on first use and kept with the
+ * entry: the grammar is fetched now (`grammarSource`, checked against the manifest's hash),
+ * and its patterns made into expressions.
+ */
+export function highlighterOf(entry: {
+  manifest: { id: string };
+  grammarSource: () => Promise<GrammarSource>;
+}): Promise<Highlighter> {
+  let highlighter = made.get(entry.grammarSource);
   if (!highlighter) {
-    highlighter = new Highlighter([entry.grammarData]);
-    made.set(entry.grammarData, highlighter);
+    highlighter = entry
+      .grammarSource()
+      .then((source) => highlighterFrom(source, entry.manifest.id));
+    made.set(entry.grammarSource, highlighter);
   }
   return highlighter;
 }
