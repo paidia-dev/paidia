@@ -1,6 +1,6 @@
 # Elements
 
-The reference of the three custom elements, generated from `packages/element/api.ts` (do not
+The reference of the four custom elements, generated from `packages/element/api.ts` (do not
 edit it by hand: `node packages/adapters/gen/write.ts --write`). `paidia/element/define` defines
 them under these names; `paidia/element` exports the classes alone. How to use them is in
 the README; the look, with every custom property and how to add a stylesheet, is in
@@ -23,7 +23,7 @@ README's "Frameworks" section has the rest.
 script that loads `define.js`) wraps plain `<pre><code class="language-x">` blocks, the default
 selector, in a `<paidia-playground>`. A block gives the element its text, its `language-x` class
 and these `data-pg-*` attributes only: `id`, `depends-on`, `markers` (lines and plain text; a
-`/regex/` is dropped), `argv`, `title`, `label`, `tabs`. It never gives `src`, `integrity`,
+`/regex/` is dropped), `argv`, `title`, `label`, `tabs`, `editor` (`none`, `basic`, `full`), `readonly` (a flag). It never gives `src`, `integrity`,
 `remote`, `base`, `scope`, `storage`, `storage-key`, `share` or `load`, and only a language the
 base's index lists is upgraded. This wrap is the only change an element makes to the page's nodes.
 
@@ -34,6 +34,31 @@ attributes and their properties work at once, `queued` methods (`mark`, `seed`, 
 run when the implementation arrives, and the others return a promise that waits for it; either
 loads the code at once.
 
+## For a page that produces HTML
+
+These hold for any page, however it is made (a static generator, a framework that re-renders, a
+script) (docs/plan.md D118):
+
+1. An element never changes its light DOM, its attributes or its siblings. The one wrap is
+   `upgrade()`'s.
+2. Removing an element and putting it back in the same task (a framework moving a node) keeps its
+   editor, its selection and its undo history; a removal that lasts past the task tears it down.
+3. The page's text is live: a change to the code in the light DOM (the `<pre><code>`, a
+   `<template>` part, the attached `<pre>`) after the start is the site's new text, as a write of
+   `value`. The same text keeps the reader's edits. Nothing runs by itself.
+4. Echo rule: a write of a text the element reported (a `playground-change`, `input` or `change`)
+   since the site's last write is ignored, so a framework that writes the value back to the
+   element does not reset the reader. The element remembers the last 32 texts it reported.
+5. `<paidia-playground>` is form-associated: `name`, `value`, `defaultValue`, `form` and
+   `labels` as a `<textarea>` has them. The form submits the code under `name` (before the element's
+   code has loaded, the page's text); a form reset is `reset()`; a disabled `<fieldset>` makes it
+   read-only with its controls unavailable; the browser's restored form state fills it in as the reader's
+   edit, but only where the code is not read-only and `storage` keeps the reader's edits. A `<label>`
+   focuses the editor. `input` fires per change by the reader, `change` when the reader leaves the
+   editor with the code changed, both after `value` holds the text.
+6. Event names are lowercase ASCII with dashes; each event bubbles and is composed; every detail
+   is JSON.
+
 ## `<paidia-playground>`
 
 An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text; a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests` and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.
@@ -42,6 +67,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 
 | Attribute | Meaning |
 |---|---|
+| `name` : `string` | The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`). |
 | `language` : `string` | The language package: a name from the package index, or an alias. |
 | `base` : `string` | Where the packages are served from; the default is beside the built element. |
 | `scope` : `string` | Playgrounds share one engine (one loaded runtime and language server) only when their language, base and scope are equal; with no scope, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63). |
@@ -49,7 +75,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `chrome` : `string` | `none` is the editor alone, with no toolbar, tabs or outputs. |
 | `tabs` : `string` | The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. |
 | `live` : `string` | Which outputs follow the code: `shown` (default), `all`, `none`, or ids. |
-| `toolbar` : `string` | The toolbar's items, from `run stop reset examples keymap`, separated by spaces. |
+| `toolbar` : `string` | The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). |
 | `readonly` : `boolean` | The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. |
 | `editor` : `string` | How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). |
 | `keymap` : `string` | `vim` for Vim's key bindings; otherwise the default. |
@@ -70,7 +96,11 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 
 | Property | Meaning |
 |---|---|
-| `code` : `string` | The program. |
+| `value` : `string` | The program: what a form submits, as a `<textarea>`'s `value`. Setting it from the page replaces the code (the site's text, `by: host`); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored. |
+| `defaultValue` : `string` | The page's own text: the `<pre><code>`, the `<template data-code>` or the text. A form reset and `reset()` return to it. |
+| `name` : `string` | As the `name` attribute. |
+| `form` : `HTMLFormElement \| null` | The form the element belongs to (read-only). |
+| `labels` : `NodeList` | The `<label>`s of the element (read-only); a click on one focuses the editor. |
 | `setup` : `string` | Code run before the program, not shown. |
 | `prelude` : `string` | Code shown before the program. |
 | `tests` : `string` | Checks run with the program. |
@@ -141,7 +171,9 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 
 | Event | Meaning |
 |---|---|
-| `playground-change` : `{ changes, code, by }` | The code changed; `by` is who changed it. |
+| `playground-change` : `{ changes, value, by }` | The code changed; `by` is who changed it. |
+| `input` | The reader changed the code; `value` holds the text. Not fired for a change from the page. |
+| `change` | The reader left the editor with the code changed since they entered it. |
 | `playground-state` : `PlaygroundState` | The engine, server or editor changed state. |
 | `playground-items` : `ItemsDetail` | An output's items changed. |
 | `playground-diagnostics` : `Diagnostic[]` | The diagnostics changed. |
@@ -186,6 +218,10 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `stop-label` | Stop's label. |
 | `reset` | The Reset button. |
 | `reset-label` | Reset's label. |
+| `edit` | The Edit button: in the toolbar only where the page names `edit` in `toolbar`; hidden while the code is editable. |
+| `edit-label` | Edit's label. |
+| `activate` | The Activate button, where the page names `activate` in `toolbar`. |
+| `activate-label` | Activate's label. |
 | `examples` | The examples menu. |
 | `keymap` | The Vim keys checkbox and its label. |
 | `note` | A note in the toolbar (`JavaScript fallback`). |
@@ -230,6 +266,10 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `stop-label` | Replaces Stop's label. |
 | `reset-icon` | An icon before Reset's label. |
 | `reset-label` | Replaces Reset's label. |
+| `edit-icon` | An icon before Edit's label. |
+| `edit-label` | Replaces Edit's label. |
+| `activate-icon` | An icon before Activate's label. |
+| `activate-label` | Replaces Activate's label. |
 
 ### Commands (`commandfor`)
 
@@ -239,6 +279,79 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `--activate` | Activates. |
 | `--stop` | Stops. |
 | `--reset` | Resets. |
+| `--edit` | Makes the code editable; with `editor="none"`, loads the editor then. |
+
+## `<paidia-control>`
+
+One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap or Refresh, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.
+
+### Attributes
+
+| Attribute | Meaning |
+|---|---|
+| `for` : `string` | The id of the `paidia-playground` to control. |
+| `name` : `string` | The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`. |
+| `output` : `string` | The output a control such as Run or Refresh is for; every output by default. |
+| `unstyled` : `boolean` | Leaves out the default look; what function needs stays. |
+| `load` : `string` | When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
+
+### Properties
+
+| Property | Meaning |
+|---|---|
+| `playground` : `Playground \| Element` | The model or its element. |
+| `messages` : `MessageOverrides \| undefined` | Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). |
+| `htmlFor` : `string` | As the `for` attribute. |
+| `name` : `string` | As the `name` attribute. |
+| `output` : `string` | As the `output` attribute. |
+| `unstyled` : `boolean` | As the `unstyled` attribute. |
+| `load` : `string` | As the `load` attribute. |
+
+### Events
+
+| Event | Meaning |
+|---|---|
+| `playground-bind` : `{ playground }` | It found, or lost, its model. |
+
+### States (`:state()`)
+
+| State | Meaning |
+|---|---|
+| `mounted` | The control is bound and drawn or wrapped. |
+| `disabled` | The control cannot be pressed now. |
+| `busy` | The control's action is in progress. |
+| `running` | A run is in progress. |
+| `problem` | The package, the engine or a run failed. |
+| `unavailable` | The control does not apply now (an Edit while the code is editable, Examples with none). |
+| `pressed` | A toggle control is on (Keymap). |
+
+### Parts (`::part()`)
+
+| Part | Is |
+|---|---|
+| `root` | The outer container. |
+| `run` | The button, for `name="run"`; the part is the control's name. |
+| `run-label` | The button's label; the part is the control's name and `-label`. |
+| `run-size` | What follows Run's label before the first press: the download's size. |
+| `stop` | The Stop button. |
+| `stop-label` | Stop's label. |
+| `reset` | The Reset button. |
+| `reset-label` | Reset's label. |
+| `edit` | The Edit button. |
+| `edit-label` | Edit's label. |
+| `activate` | The Activate button. |
+| `activate-label` | Activate's label. |
+| `refresh` | The Refresh button. |
+| `refresh-label` | Refresh's label. |
+| `examples` | The examples menu. |
+| `keymap` | The Vim keys checkbox and its label. |
+
+### Slots (`slot="…"`)
+
+| Slot | Takes |
+|---|---|
+| `run-icon` | An icon or any content before the label of `name="run"`; the slot is the control's name and `-icon`. |
+| `run-label` | Replaces the label; the name stays the words. |
 
 ## `<paidia-output>`
 

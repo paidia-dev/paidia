@@ -40,8 +40,9 @@ a text over 1 MiB gets no regex; at most 2000 word marks are resolved.
 
 A fence may be written by a stranger, so the plugins pass on very little:
 
-- `id`, `depends-on`, `argv`, `title`, `label`, `tabs`, cleaned (`id` is a plain name;
-  `depends-on` and `tabs` are lists of names; text loses control characters). `depends-on`
+- `id`, `depends-on`, `argv`, `title`, `label`, `tabs`, `editor`, cleaned (`id` is a plain name;
+  `depends-on` and `tabs` are lists of names; `editor` is `none`, `basic` or `full`; text loses
+  control characters). `depends-on`
   makes a cell build on earlier ones: ` ```python playground id=defs ` and
   ` ```python playground depends-on=defs ` run the second after the first's document (D92);
   its `label` is what the "Uses:" link shows;
@@ -75,7 +76,7 @@ in `paidia/static`).
 | Pipeline | Entry |
 |---|---|
 | unified, MDX, Docusaurus, Starlight | `paidia/remark`: `.use(remarkPlaygrounds, { dir, base })` before `remark-rehype` (`allowDangerousHtml: true`) |
-| HTML already produced (`pre > code.language-x`), or after `remark-rehype` | `paidia/rehype`: reads `code.data.meta`, `data-meta`, and `data-pg-id`, `-depends-on`, `-argv`, `-title`, `-label`, `-tabs`, `-markers` |
+| HTML already produced (`pre > code.language-x`), or after `remark-rehype` | `paidia/rehype`: reads `code.data.meta`, `data-meta`, and `data-pg-id`, `-depends-on`, `-argv`, `-title`, `-label`, `-tabs`, `-editor`, `-markers` |
 | markdown-it: VitePress, Eleventy | `paidia/markdown-it`: `md.use(playgroundsPlugin, { dir, base })` |
 | Astro | the integration (`paidia/astro`); Sätteri and unified both |
 | a Vite site | `paidia/vite`: serves the built directory and copies it into the output |

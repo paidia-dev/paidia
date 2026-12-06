@@ -115,17 +115,33 @@ A page of plain Markdown output needs no markup: `upgrade("pre > code[class*='la
 (from `paidia/element`), or `data-upgrade` on the script tag of `define.js`, wraps each
 block whose `language-x` class names a language of the index. A block gives the element only its
 text, its class and the `data-pg-*` attributes `id`, `depends-on`, `markers` (line and plain-text
-marks), `argv`, `title`, `label` and `tabs`; never a `src`, `remote`, `base`, `scope`, `storage`,
+marks), `argv`, `title`, `label`, `tabs`, `editor` and `readonly`; never a `src`, `remote`, `base`, `scope`, `storage`,
 `share` or `load` (text that Markdown authors write must not choose what the page fetches or runs).
 The wrap itself adds the toolbar's height once, when it runs.
 
-`define.js` defines the three elements; each loads its code when it comes within one viewport
+`define.js` defines the four elements; each loads its code when it comes within one viewport
 of the visible area (`load="idle"`, `"click"` or `"eager"` say otherwise), and answers before
 then. It also exports `addStyleSheet()`, `setDefaultStyles()` and
 `configure()`, for a page without a bundler. Every attribute, property, method, event and state
 is in [docs/elements.md](docs/elements.md), the look in [docs/styling.md](docs/styling.md).
 `paidia/element` exports the classes without defining them, for a page with its own tag
 names, and `paidia/core` is the model without any element (`createPlayground()`).
+
+`<paidia-playground>` is a form control: with a `name` it submits its code, `value` and
+`defaultValue` are the text as a `<textarea>`'s are, a form reset restores the page's text, a
+disabled `<fieldset>` makes it read-only, and a `<label>` focuses the editor. It never changes the
+page's markup, survives a framework moving it in the same task, and follows a change of the
+page's own text. A button of your own is a `<paidia-control>`:
+
+```html
+<paidia-playground id="p" language="my-language" editor="none" readonly>…</paidia-playground>
+<paidia-control for="p" name="run"></paidia-control>          <!-- the framework's own Run -->
+<paidia-control for="p" name="edit"><button>Edit</button></paidia-control>  <!-- yours -->
+```
+
+Empty, it draws the toolbar's button (`::part(run)`, the same states); with an element inside, that
+element is the control and the element keeps its `disabled`, `aria-busy` and `aria-pressed`.
+`Edit` makes read-only code editable, and from `editor="none"` loads the editor then.
 
 The model alone is enough for a chat, a REPL or a Markdown preview, and any framework can bind
 it (docs/plan.md D79):
@@ -182,7 +198,7 @@ rest, as a chunk of its own). It is live: `pg.update({ editor: "full" })` raises
 loads what it needs then, lowering it keeps the text. `readOnly` is live too: it changes the editor
 in place, so the selection, the scroll position and the undo history stay.
 
-**Frameworks.** Each wrapper is the three elements as components with typed props and events,
+**Frameworks.** Each wrapper is the four elements as components with typed props and events,
 printed from the elements' API (`packages/element/api.ts`, D87, D89). The framework is an optional
 peer dependency of `paidia`.
 
@@ -251,7 +267,7 @@ an effect or a template follows the snapshot), `elementPlayground(() => element)
 source, as Svelte libraries do; their types are in the package. Server rendering (Nuxt, SvelteKit)
 prints the element and its static view, and the client hydrates it with no warning.
 
-Angular uses the elements as they are, so there is no component: `[code]`, `[messages]` and
+Angular uses the elements as they are, so there is no component: `[value]`, `[messages]` and
 `(playground-change)` bind on `<paidia-playground>` with `schemas: [CUSTOM_ELEMENTS_SCHEMA]`, and
 the static view is the element's child. `paidia/angular` has `playgroundSignal(source, pick?)`
 (a `Signal` of the snapshot or a part; `source` is the model, the element or a `viewChild()`'s

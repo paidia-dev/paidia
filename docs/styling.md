@@ -243,9 +243,9 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 
 | Part | Is |
 |---|---|
-| `root` | the outer container (all three elements); re-lay it out here |
-| `toolbar`, `language`, `run`, `stop`, `reset`, `examples`, `keymap`, `note` | the toolbar and what is in it |
-| `run-label`, `run-size`, `stop-label`, `reset-label` (`refresh`, `refresh-label` of an output) | the pieces of a button: its words, and Run's download size |
+| `root` | the outer container (all four elements); re-lay it out here |
+| `toolbar`, `language`, `run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `note` | the toolbar and what is in it (`activate` and `edit` only where a page names them in `toolbar`); the same parts are the buttons a `<paidia-control>` draws |
+| `run-label`, `run-size`, `stop-label`, `reset-label`, `activate-label`, `edit-label` (`refresh`, `refresh-label` of an output) | the pieces of a button: its words, and Run's download size |
 | `indicator`, `indicator-track`, `indicator-arc`, `indicator-cross` | the status indicator beside Run and its drawn pieces |
 | `status` | one line below the code, only for why the package, the engine or the language server failed |
 | `uses`, `uses-link` | the toolbar's "Uses" label that links to the cells this one builds on (`depends-on`), and one link |
@@ -254,7 +254,10 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | `tabs`, `tab`, `output`, `placeholder` | the outputs |
 | `item`, `item-text`, `item-ansi`, `item-code`, `item-tree`, `item-table`, `item-diagnostics`, `item-verdicts`, `item-graph`, `item-svg`, `item-custom`, `actions`, `action`, `graph-save` | items |
 
-A part can be styled from a state: `paidia-playground:state(running)::part(run) { … }`.
+A part can be styled from a state: `paidia-playground:state(running)::part(run) { … }`. A
+`<paidia-control>` has the states `disabled`, `busy`, `running`, `problem`, `unavailable` and `pressed`
+(`paidia-control:state(unavailable) { display: none }`); an empty one keeps the box of the button it
+will draw until its code has loaded, and a button of your own inside it is styled by your page.
 
 ## The toolbar: status, buttons, and fitting it to a site
 
@@ -561,6 +564,7 @@ The keys:
 |---|---|---|
 | `run` | `Run` | Button that runs the program. |
 | `activate` | `Activate` | Button that starts the language's tools when the language has nothing to run. |
+| `runOn` | `Run on {host}` | Button that runs the code on the site's server, named in the label so that pressing it is the reader's agreement to send the code there: {host} is the server's address. |
 | `downloadSize` | `({size})` | Follows Run or Activate before the download, in a part of its own that a site may hide: {size} is the download ("2.8 MB"). |
 | `downloadWords` | `{action}: downloads {name}, {size}` | The Run or Activate button's name and tooltip while a download is due, so that hidden words still say what downloads: {action} is the button's label, {name} the language, {size} the download ("2.8 MB"). |
 | `loadingLanguage` | `Loading {name}…` | What a screen reader hears while the language downloads and starts: {name} is the language. |
