@@ -257,9 +257,10 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | Part | Is |
 |---|---|
 | `root` | the outer container (all four elements); re-lay it out here |
-| `toolbar`, `language`, `run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `note` | the toolbar and what is in it (`activate` and `edit` only where a page names them in `toolbar`); the same parts are the buttons a `<paidia-control>` draws |
-| `run-label`, `run-size`, `stop-label`, `reset-label`, `activate-label`, `edit-label` (`refresh`, `refresh-label` of an output) | the pieces of a button: its words, and Run's download size |
+| `toolbar`, `language`, `run`, `stop`, `reset`, `activate`, `edit`, `copy`, `download`, `examples`, `keymap`, `note` | the toolbar and what is in it (`activate`, `edit`, `copy` and `download` only where a page names them in `toolbar`); the same parts are the buttons a `<paidia-control>` draws |
+| `run-label`, `run-size`, `stop-label`, `reset-label`, `activate-label`, `edit-label`, `copy-label`, `download-label` (`refresh`, `refresh-label` of an output) | the pieces of a button: its words, and Run's download size |
 | `indicator`, `indicator-track`, `indicator-arc`, `indicator-cross` | the status indicator beside Run and its drawn pieces |
+| `input`, `stdin`, `argv`, `option` | the fields below the code, for a playground with `inputs` and an output that takes input or has options (D91): the group, the standard input's text area, the arguments' field, and one option's group of choices |
 | `status` | one line below the code, only for why the package, the engine or the language server failed |
 | `uses`, `uses-link` | the toolbar's "Uses" label that links to the cells this one builds on (`depends-on`), and one link |
 | `editor` | the box that holds the editor |
@@ -600,6 +601,10 @@ The keys:
 | `format` | `Format` | Button that formats the code with the language server. |
 | `rename` | `Rename` | Button that renames the name at the cursor. |
 | `codeActions` | `Code actions` | Button that lists the language server's fixes and refactorings at the cursor. |
+| `copy` | `Copy` | Button that copies the code to the clipboard, for a site that offers it. |
+| `download` | `Download` | Button that saves the program as a ZIP file with the files of its project. |
+| `inputStdin` | `Input` | Label of the text field that holds what the program reads from its standard input. |
+| `inputArgv` | `Arguments` | Label of the field for the program's command-line arguments. |
 | `jsFallback` | `JavaScript fallback` | Note: the engine runs as plain JavaScript because this browser lacks something. |
 | `missingFeatures` | `This browser lacks {features}` | Tooltip of that note: {features} is a list of browser features. |
 | `degraded` | `In this browser {name} runs without {features}.` | Note above an output when this browser runs a build of the language that lacks features the package declared elsewhere: {name} is the language, {features} a list of the package's own feature names ("input"). |

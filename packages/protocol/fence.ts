@@ -276,6 +276,7 @@ export function parseFence(meta: string, options: { regex?: boolean } = {}): Fen
     else if (word === "bands") fence.bands = true;
     else if (word === "precompute") fence.precompute = true;
     else if (word === "twoslash") fence.twoslash = true;
+    else if (word === "inputs") fence.attributes["inputs"] ??= "";
     else if ((FENCE_ROLES as readonly string[]).includes(word)) {
       fence.role ??= word as FenceRole;
     } else if (!fence.flags.includes(word) && fence.flags.length < FENCE_LIMITS.flags)
@@ -411,6 +412,7 @@ export const FENCE_ATTRIBUTES = [
   "label",
   "tabs",
   "editor",
+  "inputs",
 ] as const;
 export type FenceAttribute = (typeof FENCE_ATTRIBUTES)[number];
 
@@ -420,6 +422,7 @@ const NAME = /^[A-Za-z][\w-]{0,63}$/;
  * The value an allowlisted attribute may take from Markdown, or undefined
  * when it is refused: `id` and `depends-on` are names (`depends-on` a list
  * of them), `tabs` a list of names, `editor` one of `none`, `plain`, `basic` and `full`,
+ * `inputs` empty or a list of `stdin`, `argv` and `options`,
  * the rest text without control characters. Never `src`, `integrity`, `remote`, `base`, `scope`,
  * `storage`, `storage-key`, `share`, `load`, or anything not in the list.
  */
@@ -440,6 +443,12 @@ export function cleanFenceAttribute(name: string, raw: string): string | undefin
       return value === "none" || value === "plain" || value === "basic" || value === "full"
         ? value
         : undefined;
+    case "inputs": {
+      // Empty: every field the output declares; else a list of the kinds, those it knows.
+      if (value.trim() === "") return "";
+      const kinds = value.split(/[\s,]+/).filter((k) => /^(stdin|argv|options)$/.test(k));
+      return kinds.length > 0 ? [...new Set(kinds)].join(" ") : undefined;
+    }
     case "argv":
     case "title":
     case "label":

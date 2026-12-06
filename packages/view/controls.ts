@@ -26,7 +26,7 @@ export interface ControlEnv {
   pg: Playground;
   /** The translator now: the language can change. */
   translator(): Translator;
-  /** What only the view knows (`keymap`, `readOnly`, `examples`, `output`, `notice`). */
+  /** What only the view knows (`keymap`, `readOnly`, `examples`, `output`, `notice`, `title`). */
   facts(): ViewFacts;
   /** The view's own part of a press, before the model's (showing a tab). */
   before?(name: string, event: Event): void;
@@ -75,6 +75,8 @@ export const DRAWN = [
   "format",
   "rename",
   "code-actions",
+  "copy",
+  "download",
 ];
 
 export function drawControl(
@@ -106,7 +108,7 @@ function drawButton(
     "button",
     {
       type: "button",
-      class: CLASS[name] ?? `pg-${name}`,
+      class: CLASS[name] ?? "pg-reset",
       part,
       onclick: (event: MouseEvent) => {
         env.before?.(name, event);

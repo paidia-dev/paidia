@@ -20,6 +20,7 @@ import {
   control,
   controlNamed,
   type ControlViewHandle,
+  loadControl,
   playgroundActivity,
 } from "../core/controls/index.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
@@ -97,6 +98,9 @@ class ControlImpl implements Implementation {
   #rebind(): void {
     const target = this.#target();
     const name = this.#attr("name") ?? "";
+    // A built-in control that loads on demand is drawn once its chunk is in (D91).
+    if (target && !controlNamed(name))
+      void loadControl(name).then((found) => found && this.#rebind());
     const wanted = target && name && controlNamed(name) ? target : undefined;
     if (wanted === this.#bound && name === this.#boundName) return;
     this.#clear();
@@ -113,6 +117,7 @@ class ControlImpl implements Implementation {
       const element = this.#for();
       return {
         output: this.#attr("output") ?? undefined,
+        title: element?.getAttribute("title") || element?.getAttribute("label") || undefined,
         readOnly: wanted.readOnly,
         notice: settings().sandbox.consent === "notice",
         keymap: element?.getAttribute("keymap") === "vim" ? ("vim" as const) : undefined,

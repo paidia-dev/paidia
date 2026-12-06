@@ -55,7 +55,7 @@ export interface StaticInput {
   markers?: string | readonly Marker[];
   /** Outputs computed in advance, shown to a reader with no script and seeded into the element. */
   outputs?: readonly unknown[];
-  /** `id`, `depends-on`, `argv`, `title`, `label`, `tabs` (cleaned), `readonly`, `autorun`, `diff`, `bands` and `precompute`; nothing else. */
+  /** `id`, `depends-on`, `argv`, `inputs`, `title`, `label`, `tabs` (cleaned), `readonly`, `autorun`, `diff`, `bands` and `precompute`; nothing else. */
   attributes?: Readonly<Record<string, string | boolean>>;
   /** Code that goes before and around the reader's, as the element reads it (D49). */
   parts?: Partial<Record<FenceRole, string>>;

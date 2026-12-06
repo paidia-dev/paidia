@@ -23,10 +23,18 @@
  */
 export type Provenance = "page" | "reader" | "foreign";
 
+/**
+ * The reader's input kept beside the code (D91), by output id: its `stdin` and the options
+ * chosen. Never `argv`: a stored or shared program cannot pass arguments the page did not write.
+ */
+export type ProgramInput = Record<string, { stdin?: string; options?: Record<string, string> }>;
+
 export interface Program {
   /** A package id. */
   language: string;
   files: { name: string; text: string }[];
+  /** The reader's input (D91), as the `input` feature keeps it; read only by that feature, which cleans it. */
+  input?: unknown;
   /** The backend's own: title, author, visibility…; passed through untouched. */
   meta?: Record<string, unknown>;
   /**
@@ -415,9 +423,12 @@ export async function decodeProgram(value: string): Promise<Program | undefined>
       typeof data.language === "string" &&
       Array.isArray(data.files) &&
       data.files.every((f) => typeof f?.name === "string" && typeof f?.text === "string");
-    return valid
-      ? { language: data.language, files: data.files.map(({ name, text }) => ({ name, text })) }
-      : undefined;
+    if (!valid) return undefined;
+    return {
+      language: data.language,
+      files: data.files.map(({ name, text }) => ({ name, text })),
+      ...(data.input === undefined ? {} : { input: data.input }),
+    };
   } catch {
     return undefined;
   }

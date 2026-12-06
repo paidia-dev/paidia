@@ -9,7 +9,7 @@
  *
  * Needs the integration (`paidia/astro`), which tells it where the
  * playgrounds directory is. `code`, `markers`, `id`, `depends-on`, `argv`,
- * `title`, `label`, `tabs`, `readonly`, `autorun`, `diff`, `bands` and `precompute` are the fence's own
+ * `inputs`, `title`, `label`, `tabs`, `readonly`, `autorun`, `diff`, `bands` and `precompute` are the fence's own
  * (docs/fences.md); `outputs` are snapshots computed in advance.
  */
 import config from "virtual:paidia";
@@ -23,6 +23,7 @@ interface Props {
   id?: string;
   "depends-on"?: string;
   argv?: string;
+  inputs?: string;
   title?: string;
   label?: string;
   tabs?: string;

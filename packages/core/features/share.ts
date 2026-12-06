@@ -38,7 +38,9 @@ export const share = /* @__PURE__ */ builtin<ShareApi>("share", (host) => {
         .find((p) => p.startsWith(prefix));
       const program = part ? await decodeProgram(part.slice(prefix.length)) : undefined;
       const text = program && names.has(program.language) ? program.files[0]?.text : undefined;
-      return text === undefined ? undefined : { text, provenance: "foreign" };
+      return text === undefined
+        ? undefined
+        : { text, provenance: "foreign", input: program?.input };
     },
   });
 
@@ -50,6 +52,8 @@ export const share = /* @__PURE__ */ builtin<ShareApi>("share", (host) => {
       const program: Program = {
         language: core.connection()?.manifest.id ?? options.language,
         files: [{ name: "main", text: model.code }],
+        // JSON drops it when there is none.
+        input: model.installed("input")?.carried(),
       };
       const url = new URL(location.href);
       const prefix = `pg.${name}=`;

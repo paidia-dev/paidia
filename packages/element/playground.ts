@@ -6,6 +6,7 @@
  */
 import type { EditorFeature, Keymap } from "../core/editor.ts";
 import { cellsOf } from "../core/cells.ts";
+import { pressControl } from "../core/controls/index.ts";
 import { createTranslator, type MessageOverrides, resolveLanguage } from "../core/i18n.ts";
 import {
   createPlayground,
@@ -15,6 +16,7 @@ import {
   type PlaygroundOptions,
   type StorageOption,
 } from "../core/facade.ts";
+import type { InputKind } from "../core/model/types.ts";
 import type { Storage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { settings } from "../kernel/index.ts";
@@ -140,6 +142,9 @@ class PaidiaPlaygroundImpl implements Implementation {
       else if (command === "--format") void model.format().catch(() => {});
       else if (command === "--rename") void model.command("rename").catch(() => {});
       else if (command === "--code-actions") void model.command("code-actions").catch(() => {});
+      else if (command === "--copy" || command === "--download")
+        // The reader's press (the event) copies or saves (D91).
+        void pressControl(model, command.slice(2), event, { title: this.#title() });
     });
     // A label of the element focuses its editor, as a label focuses a `<textarea>`: the click a
     // label sends to the element has the element itself as its first target.
@@ -217,6 +222,8 @@ class PaidiaPlaygroundImpl implements Implementation {
       ...(rung ? { editor: rung } : {}),
       ...(this.#attr("keymap") === "vim" ? { keymap: "vim" as Keymap } : {}),
       ...(this.#attr("label") ? { label: this.#attr("label") as string } : {}),
+      ...(this.#attr("argv") ? { argv: this.#attr("argv") as string } : {}),
+      ...(this.#inputs() ? { inputs: this.#inputs() as true | InputKind[] } : {}),
       ...(disable.length > 0 ? { disable } : {}),
       ...(Number.isFinite(timeout) && timeout > 0 ? { runTimeout: timeout } : {}),
       ...this.#marks(),
@@ -471,6 +478,21 @@ class PaidiaPlaygroundImpl implements Implementation {
     this.#view = undefined;
   }
 
+  /**
+   * The fields the page asked for (D91): `inputs` empty is every one the output declares, a list
+   * names the kinds (`stdin`, `argv`, `options`); the feature takes the ones it knows.
+   */
+  #inputs(): true | InputKind[] | undefined {
+    const raw = this.#attr("inputs");
+    if (raw === null || raw === undefined) return undefined;
+    return raw.trim() ? (raw.trim().split(/[\s,]+/) as InputKind[]) : true;
+  }
+
+  /** What Download names its file after: the element's `title`, else its `label`. */
+  #title(): string | undefined {
+    return this.#attr("title") || this.#attr("label") || undefined;
+  }
+
   /** What the view draws from the element's attributes and properties. */
   #viewOptions(): PlaygroundViewOptions {
     const host = this.#host;
@@ -482,6 +504,7 @@ class PaidiaPlaygroundImpl implements Implementation {
       tabs: this.#tabs,
       toolbar: this.#toolbar,
       keymap: this.#attr("keymap") === "vim" ? "vim" : undefined,
+      title: this.#title(),
       messages: this.#messages,
       host,
       disabled: this.#disabled,

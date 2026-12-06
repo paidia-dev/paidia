@@ -85,7 +85,7 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   `Function` or dynamic import from a message. The client's outer iframe has no `sandbox`
   attribute (a cross-origin page), and the `allow-same-origin` bundle check passes on it.
 - **Page-supplied configuration is narrow.** `upgrade()` reads only the code, its language
-  class and `data-pg-*` of `id`, `depends-on`, `markers`, `argv`, `title`, `label`, `tabs`;
+  class and `data-pg-*` of `id`, `depends-on`, `markers`, `argv`, `inputs`, `title`, `label`, `tabs`;
   `/regex/` markers never from an upgraded `<pre>`, a share link or storage. The static view
   renders only safe kinds as escaped text.
 - **Escape tests.** Every change to the frame or its policies keeps the Playwright escape

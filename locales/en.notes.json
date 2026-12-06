@@ -107,6 +107,30 @@
     "placeholders": [],
     "flags": "max-length:20"
   },
+  "copy": {
+    "note": "Button that copies the code to the clipboard, for a site that offers it.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "download": {
+    "note": "Button that saves the program as a ZIP file with the files of its project.",
+    "max": 16,
+    "placeholders": [],
+    "flags": "max-length:16"
+  },
+  "inputStdin": {
+    "note": "Label of the text field that holds what the program reads from its standard input.",
+    "max": 18,
+    "placeholders": [],
+    "flags": "max-length:18"
+  },
+  "inputArgv": {
+    "note": "Label of the field for the program's command-line arguments.",
+    "max": 18,
+    "placeholders": [],
+    "flags": "max-length:18"
+  },
   "jsFallback": {
     "note": "Note: the engine runs as plain JavaScript because this browser lacks something.",
     "max": 36,

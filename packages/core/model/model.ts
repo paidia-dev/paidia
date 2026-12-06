@@ -106,6 +106,7 @@ import {
   type Internals,
   type StoredSource,
 } from "./internals.ts";
+import type {} from "../features/input.ts";
 import { trackSince } from "./since.ts";
 import type {
   EditorRung,
@@ -416,6 +417,14 @@ export class Model extends EventTarget {
     // A package with a worker on the site's remote needs the feature that asks the reader first.
     if (conn.remote !== undefined && this.#loaders && !this.#features.has("remote"))
       void this.loadFeature("remote").catch(() => undefined);
+    // An output that asks the reader for input up front gets its fields' feature (D91).
+    if (
+      this.#options.inputs &&
+      this.#loaders &&
+      !this.#features.has("input") &&
+      conn.manifest.outputs.some((o) => o.takes?.length || o.options?.length)
+    )
+      void this.loadFeature("input").catch(() => undefined);
     for (const client of this.#clients) client.bind?.(conn);
     this.#offEngine = conn.onState((s) => this.#engineChanged(conn, s));
     this.#engineChanged(conn, conn.state);
@@ -488,6 +497,7 @@ export class Model extends EventTarget {
       outputs: conn.manifest.outputs,
       download: conn.downloadOf(this.#roles()).bytes,
       license: conn.manifest.license,
+      foreign: conn.packageProvenance === "foreign",
     };
   }
 
@@ -963,7 +973,7 @@ export class Model extends EventTarget {
     // Disposed before the package was in: nothing to look up.
     if (!l) return false;
     const names = new Set([options.language, l.manifest.id, ...l.manifest.aliases]);
-    let found: { text: string; provenance: Provenance } | undefined;
+    let found: { text: string; provenance: Provenance; input?: unknown } | undefined;
     for (const source of [...this.#sources].sort((a, b) => a.rank - b.rank)) {
       found = await source.lookup(names, force);
       if (found) break;
@@ -978,6 +988,8 @@ export class Model extends EventTarget {
     this.#conn?.dropCarry();
     this.#code = found.text;
     if (this.#editor) this.#editor.applyRemote(diffText(this.#editor.text(), found.text));
+    // The reader's input that came with it (D91).
+    this.installed("input")?.take(found.input);
     this.#touched();
     return true;
   }
@@ -1656,7 +1668,7 @@ export class Model extends EventTarget {
                 : {}),
               ...(options.args === undefined ? {} : { args: options.args }),
               ...(firstLine > 0 ? { firstLine } : {}),
-              ...inputsOf(decl, options),
+              ...inputsOf(decl, this.#inputsOf(id, options)),
             },
             why,
             stream,
@@ -1685,6 +1697,13 @@ export class Model extends EventTarget {
     } finally {
       for (const s of external) s.removeEventListener("abort", forward(s));
     }
+  }
+
+  /** What the run of `id` asks for up front: the call's own, over what the features supply (D91). */
+  #inputsOf(id: string, given: RunOptions): RunOptions {
+    let inputs = given;
+    for (const client of this.#clients) inputs = client.inputs?.(id, inputs) ?? inputs;
+    return inputs;
   }
 
   /** The range an output that `needs` one gets: the host's, else the editor's selection. */

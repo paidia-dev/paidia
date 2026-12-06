@@ -111,7 +111,7 @@ export const API: ElementApi[] = [
       m(
         "toolbar",
         "string",
-        "The toolbar's items, from `run stop reset activate edit examples keymap diff format rename code-actions`, separated by spaces (default `run stop reset`; `edit`, `activate`, `format`, `rename` and `code-actions` only when named). `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor.",
+        "The toolbar's items, from `run stop reset activate edit examples keymap diff format rename code-actions copy download`, separated by spaces (default `run stop reset`; `edit`, `activate`, `format`, `rename`, `code-actions`, `copy` and `download` only when named). `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor.",
       ),
       m(
         "readonly",
@@ -130,6 +130,16 @@ export const API: ElementApi[] = [
         "`edit` or `focus` starts the language server on the reader's first edit or focus, not only on Run.",
       ),
       m("label", "string", "The accessible name of the editor."),
+      m(
+        "argv",
+        "string",
+        "The command line a run sends an output that takes `argv`, and the arguments field starts with when `inputs` shows it: words split at spaces, `'…'` and `\"…\"` for words with spaces. Read when the playground is made. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91).",
+      ),
+      m(
+        "inputs",
+        "string",
+        "Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv`, and nothing stored or shared is applied. Read when the playground is made. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, like the tabs row; `<paidia-output>` has none.",
+      ),
       m(
         "depends-on",
         "string",
@@ -410,6 +420,22 @@ export const API: ElementApi[] = [
       m("code-actions-label", "", "Code actions' label."),
       m("activate", "", "The Activate button, where the page names `activate` in `toolbar`."),
       m("activate-label", "", "Activate's label."),
+      m("copy", "", "The Copy button, where the page names `copy` in `toolbar`."),
+      m("copy-label", "", "Copy's label."),
+      m(
+        "download",
+        "",
+        "The Download button, where the page names `download` in `toolbar`: not drawn for a package from outside the site's sources.",
+      ),
+      m("download-label", "", "Download's label."),
+      m(
+        "input",
+        "",
+        "The fields below the code, for a playground with `inputs`: standard input, arguments, one group of choices for each option, as far as the selected output declares them.",
+      ),
+      m("stdin", "", "The standard input's text area."),
+      m("argv", "", "The command-line arguments' field."),
+      m("option", "", "The group of choices for one of the output's options."),
       m("examples", "", "The examples menu."),
       m("keymap", "", "The Vim keys checkbox and its label."),
       m("note", "", "A note in the toolbar (`JavaScript fallback`)."),
@@ -479,6 +505,10 @@ export const API: ElementApi[] = [
       m("rename-label", "", "Replaces Rename's label."),
       m("code-actions-icon", "", "An icon before Code actions' label."),
       m("code-actions-label", "", "Replaces Code actions' label."),
+      m("copy-icon", "", "An icon before Copy's label."),
+      m("copy-label", "", "Replaces Copy's label."),
+      m("download-icon", "", "An icon before Download's label."),
+      m("download-label", "", "Replaces Download's label."),
     ],
     commands: [
       m("--run", "", "Runs."),
@@ -489,19 +519,21 @@ export const API: ElementApi[] = [
       m("--format", "", "Formats the code with the language server (D94)."),
       m("--rename", "", "Opens the box for the new name of the name at the cursor."),
       m("--code-actions", "", "Lists the language server's code actions at the cursor."),
+      m("--copy", "", "Copies the code to the clipboard."),
+      m("--download", "", "Saves the program as a ZIP file: the code and the project's files."),
     ],
   },
   {
     tag: "paidia-control",
     className: "PaidiaControl",
     summary:
-      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename or Code actions, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy or Download, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
     attributes: [
       m("for", "string", "The id of the `paidia-playground` to control."),
       m(
         "name",
         "string",
-        "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`, `format`, `rename`, `code-actions`) or one the site defined with `defineControl`.",
+        "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`, `format`, `rename`, `code-actions`, `copy`, `download`) or one the site defined with `defineControl`.",
       ),
       m(
         "output",

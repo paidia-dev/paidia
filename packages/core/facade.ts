@@ -21,6 +21,8 @@ import type {} from "./features/cells.ts";
 import type {} from "./features/remote.ts";
 import type {} from "./features/autorun.ts";
 import type {} from "./features/degradations.ts";
+import type {} from "./features/input.ts";
+import type {} from "./features/argv.ts";
 import type {} from "./features/stored.ts";
 import type { LineDiff } from "./diff.ts";
 import type {
@@ -273,6 +275,8 @@ const LOADERS: FeatureLoaders = {
   cells: () => import("./features/cells.ts").then((m) => m.cells),
   autorun: () => import("./features/autorun.ts").then((m) => m.autorun),
   degradations: () => import("./features/degradations.ts").then((m) => m.degradations),
+  input: () => import("./features/input.ts").then((m) => m.input),
+  argv: () => import("./features/argv.ts").then((m) => m.argv),
 };
 
 /** The snapshot keys of the features, empty until one is installed. */
@@ -287,6 +291,7 @@ const EMPTY = {
   diagnostics: [],
   capabilities: NO_CAPABILITIES,
   degraded: [],
+  input: {},
 };
 
 /**
@@ -313,6 +318,8 @@ class PlaygroundFacade extends Model implements Playground {
       void this.loadFeature("marks").catch(() => {});
     // The page marked it `autorun` (D123): the only playgrounds that load the feature.
     if (options.autorun) void this.loadFeature("autorun").catch(() => {});
+    // The page's own `argv` reaches a run; with `inputs` the `input` feature holds it (D91).
+    if (options.argv && !options.inputs) void this.loadFeature("argv").catch(() => {});
     // After the package: a package with a worker on the site's remote loads that feature.
     this.#ready = super.ready.then(() => this.whenInstalled());
     // A rejection nobody reads is not an unhandled one: `ready` is what reports it.

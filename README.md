@@ -149,7 +149,19 @@ page's own text. A button of your own is a `<paidia-control>`:
 
 Empty, it draws the toolbar's button (`::part(run)`, the same states); with an element inside, that
 element is the control and the element keeps its `disabled`, `aria-busy` and `aria-pressed`.
-`Edit` makes read-only code editable, and from `editor="none"` loads the editor then.
+`Edit` makes read-only code editable, and from `editor="none"` loads the editor then. `Copy` puts the
+code on the clipboard and `Download` saves a ZIP of the
+code and the package's project files, named after the element's `title`; name them in `toolbar`,
+or press them from any button with `command="--copy"` or `--download`. Download is not there for
+a package from outside the site's sources.
+
+A page that wants fields adds `inputs` to the element (or a list of `stdin`, `argv`, `options`; a
+fence's `inputs` flag does the same): an output whose package declares `takes` or `options` then
+shows fields below the code for its standard input, its arguments and its options, and sends them
+with every run. Without `inputs` a playground has none and keeps its height. `argv="--fast"` on
+the element is the arguments sent to an output that takes them, and the first text of the
+arguments' field; the reader's input is kept and shared with the code, the arguments never are
+(docs/plan.md D91).
 
 The model alone is enough for a chat, a REPL or a Markdown preview, and any framework can bind
 it (docs/plan.md D79):
@@ -193,7 +205,7 @@ definition the toolbar uses too (docs/plan.md D116). A press passes the reader's
 ```ts
 import { control, defineControl } from "paidia/controls";
 
-const run = control(pg, "run");                      // also stop, reset, activate, refresh, keymap, edit, format, rename, code-actions
+const run = control(pg, "run");                      // also stop, reset, activate, refresh, keymap, edit, format, rename, code-actions; copy and download after `await loadControl("copy")`
 const draw = () => { button.textContent = run.state(translator).label; };
 run.subscribe(draw);
 button.onclick = (event) => run.press(event);

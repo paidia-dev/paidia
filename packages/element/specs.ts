@@ -46,6 +46,8 @@ export const paidiaPlayground: ShellSpec = {
     "keymap",
     "start",
     "label",
+    "argv",
+    "inputs",
     "disable",
     "share",
     "storage",

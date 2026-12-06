@@ -45,6 +45,7 @@ build/remote-control.js
 build/sandbox-record.js
 build/site.js
 build/verify.js
+cdn/element/argv-HASH.js
 cdn/element/autorun-HASH.js
 cdn/element/bands-HASH.js
 cdn/element/catalog-HASH.js
@@ -57,6 +58,7 @@ cdn/element/control-HASH.js
 cdn/element/controls-HASH.js
 cdn/element/controls-HASH.js
 cdn/element/controls.js
+cdn/element/copy-HASH.js
 cdn/element/dagre.esm-HASH.js
 cdn/element/define.js
 cdn/element/degradations-HASH.js
@@ -64,6 +66,7 @@ cdn/element/diagnose-HASH.js
 cdn/element/diff-HASH.js
 cdn/element/diff-host-HASH.js
 cdn/element/dist-HASH.js
+cdn/element/download-HASH.js
 cdn/element/editor-HASH.js
 cdn/element/editor-lsp-HASH.js
 cdn/element/examples-HASH.js
@@ -77,6 +80,8 @@ cdn/element/highlight.js
 cdn/element/host-HASH.js
 cdn/element/i18n-HASH.js
 cdn/element/index.js
+cdn/element/input-HASH.js
+cdn/element/input-fields-HASH.js
 cdn/element/items-HASH.js
 cdn/element/items.js
 cdn/element/launch-remote-HASH.js
@@ -132,14 +137,18 @@ conformance/remote-host.js
 conformance/session.js
 conformance/world-host.js
 core/ansi.js
+core/argv.js
 core/cells.js
 core/changes.js
 core/code-range.js
 core/contrast.js
 core/controls/builtin.js
 core/controls/control.js
+core/controls/copy.js
+core/controls/download.js
 core/controls/hold.js
 core/controls/index.js
+core/controls/press.js
 core/controls/status.js
 core/dedent.js
 core/diff.js
@@ -162,11 +171,13 @@ core/editor/tokens.js
 core/encoding.js
 core/escape.js
 core/facade.js
+core/features/argv.js
 core/features/autorun.js
 core/features/cells.js
 core/features/degradations.js
 core/features/diff.js
 core/features/examples.js
+core/features/input.js
 core/features/lsp.js
 core/features/marks.js
 core/features/remote.js
@@ -203,6 +214,7 @@ core/svg.js
 core/tokens-all.js
 core/tokens-marks.js
 core/tokens.js
+core/zip.js
 element/custom-elements.json
 element/html-custom-data.json
 element/static.css
@@ -287,6 +299,7 @@ view/compare.js
 view/controls.js
 view/dom.js
 view/indicator.js
+view/input-fields.js
 view/item.js
 view/items-view.js
 view/items/host.js

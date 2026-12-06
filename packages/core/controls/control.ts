@@ -40,6 +40,8 @@ export interface ControlState {
 export interface ControlLanguage {
   readonly name: string;
   readonly download: number;
+  /** The package is from outside the site's sources: no Download (D91, D109 row 9). */
+  readonly foreign: boolean;
   readonly outputs: readonly { readonly id: string; readonly triggers: readonly string[] }[];
 }
 
@@ -65,6 +67,8 @@ export type ControlSnapshot = Pick<
   /** The outputs a reader pinned (D90). */
   readonly pinned?: readonly string[] | undefined;
   readonly output?: string | undefined;
+  /** The playground's title: what Download names its file after (D91). */
+  readonly title?: string | undefined;
   /**
    * The view draws Run itself and names the site's remote in it (`configure({ sandbox: {
    * consent: "notice" } })`, the default): its label reads "Run on {host}" until the reader agrees.
@@ -130,6 +134,8 @@ export interface BoundControl {
  */
 export interface ViewFacts {
   readonly output?: string | undefined;
+  /** The playground's title (the element's `title`, else its `label`). */
+  readonly title?: string | undefined;
   readonly readOnly?: boolean | undefined;
   readonly keymap?: Keymap | undefined;
   readonly examples?: number | undefined;
@@ -140,6 +146,24 @@ export interface ViewFacts {
 /** Built-in names are taken; the built-in definitions are data (`builtin.ts`). */
 const registry = new Map<string, Control>(BUILT_IN.map((c) => [c.name, c]));
 const reserved = new Set(registry.keys());
+
+/**
+ * Built-in controls that load when first needed (D91): a page that draws none pays for their
+ * names. `loadControl` fetches one, and the registry has it from then on.
+ */
+const LAZY: Readonly<Record<string, () => Promise<Control>>> = {
+  copy: () => import("./copy.ts").then((m) => m.copy),
+  download: () => import("./download.ts").then((m) => m.download),
+};
+
+/** The definition by name, loading a lazy built-in one first; undefined for a name nothing defines. */
+export async function loadControl(name: string): Promise<Control | undefined> {
+  const known = registry.get(name);
+  const load = LAZY[name];
+  if (known || !load) return known;
+  registry.set(name, await load());
+  return registry.get(name);
+}
 
 /**
  * Registers a control by its name, for the toolbar, `<paidia-control>` and `control()`.
@@ -188,6 +212,7 @@ export function controlSnapshot(pg: Playground, view: ViewFacts = {}): ControlSn
     language: language && {
       name: language.name,
       download: language.download,
+      foreign: language.foreign,
       outputs: language.outputs,
     },
     pinned: Object.keys(pg.snapshot.pinned),
@@ -195,6 +220,7 @@ export function controlSnapshot(pg: Playground, view: ViewFacts = {}): ControlSn
     keymap: view.keymap ?? keymap,
     examples: view.examples ?? examples,
     ...(view.output === undefined ? {} : { output: view.output }),
+    ...(view.title === undefined ? {} : { title: view.title }),
     ...(view.notice === undefined ? {} : { notice: view.notice }),
   };
 }
@@ -224,4 +250,15 @@ export function control(
     },
     subscribe: (listener) => pg.subscribe(listener),
   };
+}
+
+/** A `commandfor` button's press of a built-in control (D91): loads it if it is lazy, then presses it. */
+export async function pressControl(
+  pg: Playground,
+  name: string,
+  event: Event,
+  facts: ViewFacts = {},
+): Promise<void> {
+  await loadControl(name);
+  await control(pg, name, () => facts).press(event);
 }

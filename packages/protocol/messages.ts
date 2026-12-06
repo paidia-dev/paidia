@@ -52,6 +52,14 @@ export interface Messages {
   rename: string;
   /** Button that lists the language server's fixes and refactorings at the cursor. @max 20 */
   codeActions: string;
+  /** Button that copies the code to the clipboard, for a site that offers it. @max 14 */
+  copy: string;
+  /** Button that saves the program as a ZIP file with the files of its project. @max 16 */
+  download: string;
+  /** Label of the text field that holds what the program reads from its standard input. @max 18 */
+  inputStdin: string;
+  /** Label of the field for the program's command-line arguments. @max 18 */
+  inputArgv: string;
   /** Note: the engine runs as plain JavaScript because this browser lacks something. @max 36 */
   jsFallback: string;
   /** Tooltip of that note: {features} is a list of browser features. */
@@ -258,6 +266,10 @@ export const english: Messages = {
   format: "Format",
   rename: "Rename",
   codeActions: "Code actions",
+  copy: "Copy",
+  download: "Download",
+  inputStdin: "Input",
+  inputArgv: "Arguments",
   jsFallback: "JavaScript fallback",
   missingFeatures: "This browser lacks {features}",
   degraded: "In this browser {name} runs without {features}.",

@@ -84,7 +84,11 @@ export const storage = /* @__PURE__ */ builtin<StorageApi>("storage", (host) => 
     pending = false;
     const language = core.connection()?.manifest.id ?? options.language;
     await store
-      .save(key, { language, files: [{ name: "main", text: model.code }] })
+      .save(key, {
+        language,
+        files: [{ name: "main", text: model.code }],
+        input: model.installed("input")?.carried(),
+      })
       .catch(() => {});
   }
 
@@ -114,9 +118,11 @@ export const storage = /* @__PURE__ */ builtin<StorageApi>("storage", (host) => 
       if (text === undefined) return undefined;
       const own = typeof options.storage === "string" || found?.provenance === "reader";
       const provenance: Provenance = found?.provenance !== "foreign" && own ? "reader" : "foreign";
-      return { text, provenance };
+      return { text, provenance, input: found?.input };
     },
   });
+  // The reader typed in a field: it is kept like an edit of the code.
+  model.addEventListener("playground-input", scheduleSave);
   host.onCode((change) => {
     if (change.from === "editor" && change.by !== "remote") scheduleSave();
   });

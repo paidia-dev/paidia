@@ -12,7 +12,13 @@
  * themed by the page's custom properties (`playground.css`); `part` names the pieces for
  * `::part()`.
  */
-import { type Activity, playgroundActivity, playgroundFailure } from "../core/controls/index.ts";
+import {
+  type Activity,
+  controlNamed,
+  loadControl,
+  playgroundActivity,
+  playgroundFailure,
+} from "../core/controls/index.ts";
 import type { Token } from "../core/highlight.ts";
 import type { Keymap } from "../core/editor.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
@@ -47,6 +53,8 @@ export interface PlaygroundViewOptions {
   onUse?: ((id: string) => void) | undefined;
   /** Called with what the toolbar's indicator draws (after its delay), for a host's own states (D106). */
   onIndicator?: ((activity: Activity) => void) | undefined;
+  /** The playground's title: what Download names its file after (D91). */
+  title?: string | undefined;
   /** The controls are unavailable, as a disabled form control's are (D118). */
   disabled?: boolean | undefined;
   /** The element whose light DOM may hold a copy of an output the page wrote beside its code (D86). */
@@ -119,6 +127,7 @@ export function mountPlayground(
           keymap: options.keymap,
           examples: examples().length,
           readOnly: pg.readOnly,
+          title: options.title,
           notice: settings().sandbox.consent === "notice",
         }),
         before: (which) => {
@@ -133,6 +142,13 @@ export function mountPlayground(
       drawn.set(name, found);
     }
     return found;
+  }
+
+  /** A control that loads on demand is drawn once its chunk is in (D91). */
+  function ready(name: string): boolean {
+    if (controlNamed(name)) return true;
+    void loadControl(name).then(update, () => {});
+    return false;
   }
 
   // The code.
@@ -182,6 +198,10 @@ export function mountPlayground(
       };
     },
   );
+
+  // The fields of the selected output, when it asks the reader for input (D91): a lazy chunk,
+  // fetched once an output asks.
+  let fields: ReturnType<typeof import("./input-fields.ts").mount> | undefined;
 
   // The selected output's pane.
   let pane: { id: string; view: Pane } | undefined;
@@ -343,7 +363,7 @@ export function mountPlayground(
         );
       }
       // A control that does not apply now is not in the DOM.
-      const names = toolbarItems().filter((name) => DRAWN.includes(name));
+      const names = toolbarItems().filter((name) => DRAWN.includes(name) && ready(name));
       for (const [name, drawnControl] of drawn)
         if (!names.includes(name)) {
           drawnControl.destroy();
@@ -393,6 +413,12 @@ export function mountPlayground(
     const chain = pg.snapshot.usesError;
     if (chain) setText(usesError, chain.message);
     const id = current();
+    const asks = !bare && id !== undefined && pg.snapshot.input[id] !== undefined;
+    if (asks && !fields)
+      void import("./input-fields.ts").then((m) => {
+        fields = m.mount(pg, t, root);
+        update();
+      });
     const status = id === undefined ? undefined : pg.output(id).status;
     const says = status === "failed" || status === "timeout";
     const words = !bare && !says ? playgroundFailure(pg, tr) : undefined;
@@ -415,6 +441,7 @@ export function mountPlayground(
       editor,
       chain ? usesError : undefined,
       words ? failure : undefined,
+      fields?.(asks ? id : undefined),
       ...(copyName ? [copyTabs, copyPane] : list.length > 0 ? [tablist, ...shown] : []),
     ]);
   }

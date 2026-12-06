@@ -12,8 +12,8 @@
  *
  * - the code, the language the block's markup names (`blockLanguage`), and these
  *   `data-pg-*` attributes: `id`, `depends-on`, `markers` (line and plain-text
- *   marks only), `argv`, `title`, `label`, `tabs`, `editor` (`none`, `plain`, `basic`, `full`),
- *   `readonly`, `autorun`, `diff` and `bands` (flags);
+ *   marks only), `argv`, `inputs`, `title`, `label`, `tabs`, `editor` (`none`, `plain`, `basic`, `full`),
+ *   `readonly` and `autorun` (flags);
  * - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`,
  *   `storage-key`, `share`, `load`, or any other attribute: the element's
  *   attributes are made here, from this list, and nothing is copied across;
@@ -74,14 +74,13 @@ const ALLOWED = [
   "depends-on",
   "markers",
   "argv",
+  "inputs",
   "title",
   "label",
   "tabs",
   "editor",
   "readonly",
   "autorun",
-  "diff",
-  "bands",
 ] as const;
 
 const NAME = /^[A-Za-z][\w-]{0,63}$/;
@@ -180,10 +179,14 @@ function clean(name: (typeof ALLOWED)[number], raw: string): string | undefined 
       return value === "none" || value === "plain" || value === "basic" || value === "full"
         ? value
         : undefined;
+    case "inputs": {
+      // Empty: every field the output declares; else the kinds it knows.
+      if (value.trim() === "") return "";
+      const kinds = value.split(/[\s,]+/).filter((k) => /^(stdin|argv|options)$/.test(k));
+      return kinds.length > 0 ? [...new Set(kinds)].join(" ") : undefined;
+    }
     case "readonly":
     case "autorun":
-    case "diff":
-    case "bands":
       return value === "false" ? undefined : "";
     default:
       return value.replace(/\p{Cc}/gu, " ").trim() || undefined;
