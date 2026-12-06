@@ -64,12 +64,16 @@ describe("parseFence", () => {
   });
 
   test("roles, flags and attributes", () => {
-    const f = parseFence("setup tests twoslash readonly autorun diff extra extra lang=python");
+    const f = parseFence(
+      "setup tests twoslash readonly autorun diff bands extra extra lang=python",
+    );
     expect(f.role).toBe("setup");
     expect(f.twoslash).toBe(true);
     expect(f.readonly).toBe(true);
     expect(f.autorun).toBe(true);
-    expect(f.flags).toEqual(["diff", "extra"]);
+    expect(f.diff).toBe(true);
+    expect(f.bands).toBe(true);
+    expect(f.flags).toEqual(["extra"]);
     expect(f.attributes).toEqual({ lang: "python" });
   });
 
@@ -262,6 +266,25 @@ describe("resolveMarkers", () => {
       { line: 3, start: 6, end: 10, type: "mark" },
       { line: 2, start: 0, end: 1, type: "del" },
       { line: 3, start: 16, end: 17, type: "del" },
+    ]);
+  });
+
+  test("every type marks lines and words, and a label belongs to the first line", () => {
+    const text = "one\ntwo two\nthree";
+    const found = resolveMarkers(text, [
+      { lines: [1, 2], type: "del", label: "old" },
+      { text: "two", type: "ins" },
+      { text: "e" },
+    ]);
+    expect(found.lines).toEqual([{ from: 1, to: 2, type: "del", label: "old" }]);
+    expect(found.words.filter((w) => w.type === "ins")).toEqual([
+      { line: 2, start: 0, end: 3, type: "ins" },
+      { line: 2, start: 4, end: 7, type: "ins" },
+    ]);
+    expect(found.words.filter((w) => w.type === "mark").map((w) => [w.line, w.start])).toEqual([
+      [1, 2],
+      [3, 3],
+      [3, 4],
     ]);
   });
 
