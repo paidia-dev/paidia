@@ -6,7 +6,7 @@
  * template needs no `CUSTOM_ELEMENTS_SCHEMA`, is type-checked and works zoneless; and signals
  * over the model. The components are printed from the elements' API
  * (`packages/adapters/gen`) and compiled by `ngc` in partial mode, Angular's library format.
- * Angular 22, where `FormValueControl` is stable.
+ * Angular 19 and later; `[formField]` of a signal form needs `@angular/forms` 21.1 or later.
  *
  *   <paidia-playground language="python" [(value)]="code" (items)="log($event)" />
  *   <paidia-playground language="python" [formField]="form.code" />

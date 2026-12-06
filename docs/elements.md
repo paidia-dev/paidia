@@ -16,8 +16,8 @@ wrappers an attribute is a camelCase prop (`storageKey`, `readOnly`, `htmlFor`),
 (`runIcon`), and an event `playground-x` is the prop `onX` (`playground-change` is `onChange(value, detail)`).
 The Vue and Svelte wrappers keep the attributes' names, camelCased (`readonly`, `storageKey`, `for`): a Vue
 event is `@x` (`@change`, `v-model`) and a Svelte one the prop `onx` (`onchange`, `bind:value`). Angular's
-components take signal inputs and outputs (`[(value)]`, `[formField]`, `(edited)`), and `paidia/angular`
-reads the model as signals. The README's "Frameworks" section has the rest.
+components (Angular 19 or later) take signal inputs and outputs (`[(value)]`, `[formField]`, `(edited)`), and
+`paidia/angular` reads the model as signals; only `[formField]` needs `@angular/forms` 21.1 or later. The README's "Frameworks" section has the rest.
 
 `upgrade(selector?, options?)` (from `paidia/element`; or `data-upgrade="<selector>"` on the
 script that loads `define.js`) wraps plain `<pre><code class="language-x">` blocks, the default

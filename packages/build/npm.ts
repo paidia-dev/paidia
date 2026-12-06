@@ -131,9 +131,11 @@ const frameworks = {
   preact: ">=11",
   vue: ">=3.5",
   svelte: ">=5",
-  "@angular/core": ">=22",
-  // Types only, for `FormValueControl` (the Angular components, D127).
-  "@angular/forms": ">=22",
+  // `afterRenderEffect` (19), signal `input()`, `model()` and `output()` (17.1 to 17.3) and the
+  // components' `ɵɵngDeclare*` minimum (17.1.0): the floor is 19 (D127).
+  "@angular/core": ">=19",
+  // Only for `[formField]` of a signal form (21.1: `FormValueControl` is a type-only import).
+  "@angular/forms": ">=21.1",
   "@preact/signals-core": ">=1.9",
 };
 

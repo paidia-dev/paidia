@@ -227,7 +227,7 @@ peer dependency of `paidia`.
 | Solid 2 | `npm i paidia solid-js @solidjs/web` | `import { Playground } from "paidia/solid"` |
 | Vue 3.5; Nuxt | `npm i paidia vue` | `import { Playground } from "paidia/vue"` |
 | Svelte 5; SvelteKit | `npm i paidia svelte` | `import { Playground } from "paidia/svelte"` (components as source: your build compiles them) |
-| Angular 22 and later | `npm i paidia @angular/core @angular/forms` | `import { Playground } from "paidia/angular"` (standalone, signals, no zone.js) |
+| Angular 19 and later | `npm i paidia @angular/core` (`@angular/forms` 21.1 or later for `[formField]`) | `import { Playground } from "paidia/angular"` (standalone, signals, no zone.js) |
 
 ```tsx
 import { Playground, PlaygroundOutput } from "paidia/react";
