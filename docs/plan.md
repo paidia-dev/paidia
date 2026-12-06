@@ -7950,18 +7950,20 @@ extensions, Markdown fence options, each by name and each behind the kernel's wa
 lower a switch, reach a port or a frame, or be named by content (`docs/elements.md`,
 "Extending").
 
-- **`defineItemView({ kind, schema, view })`** (`paidia/element`, not `define.js`, which a page loads for every playground; the schema builders
-  are `schema` of `paidia/items`). The registry and the gate are the kernel's (`kernel/item-kinds.ts`:
-  `defineItemKind`, `siteItemView`; a module of its own, so `configure` does not carry it); the
-  call is in `packages/view/define-item-view.ts`; registering a kind hands the gate to the pane
-  (`siteItemGate`, held in `kernel/config.ts`) when a site registers a view, so a page that registers none
-  loads neither. The gate cannot live in a module of its own: the build copies a chunk under 1.1 kB into
-  each importer, and the pane and the registry must share one.
-  Refused with a `TypeError`: `text/html`, `application/vnd.playground.*`, a name that is not
-  `application/vnd.<package>.<name>+json`, no `schema`, a second view of a kind. `siteItemView`
-  gives a `structuredClone`, deep-frozen, only when the kind has a view, the playground's code and
+- **`defineItemView({ kind, schema, view })`** (`paidia/element`, not `define.js`, which a page
+  loads for every playground; the schema builders are `schema` of `paidia/items`). The call
+  (`packages/view/define-item-view.ts`) only keeps the spec in `siteSettings.views`, a raw store
+  in `kernel/config.ts` that `configure` also fills. Everything else is in one chunk,
+  `view/items/site.ts`, which the pane's host loads on the first non-text item of a page whose
+  `views` is not empty (`item.ts` holds the one check): the registry and its checks, the gate and
+  the host below. A page that registers none never loads it. Because the checks run when the first
+  item is drawn, a refused value (`text/html`, `application/vnd.playground.*`, a name that is not
+  `application/vnd.<package>.<name>+json`, no `schema`, no `view`, a second view of a kind) is a
+  console error, not a thrown `TypeError`, and the view is left out. The gate gives a
+  `structuredClone`, deep-frozen, only when the kind has a view, the playground's code and
   package are the site's own (`Model.foreign` is false) and the data passes the schema; else the
-  item is drawn the built-in way, with one console error per kind for a schema failure. A
+  item is drawn the built-in way, with one console error per kind for a schema failure; each
+  update is gated again, and an update that no longer fits is not shown to the view. A
   `<paidia-items>` follows the same rule and draws site views only for the output it follows.
 - **The host** is `div[slot=pg-site-N][data-pg-item]`, appended to the owning element's light DOM
   and slotted into the pane body (the existing `::slotted(:is(span, div)[slot])` rule gives it
@@ -7980,19 +7982,25 @@ lower a switch, reach a port or a frame, or be named by content (`docs/elements.
   `TypeError`, the item view says so in the console and the item is drawn the built-in way.
   `react-dom` is an optional peer. The registration and `Outlet` are in each wrapper's component;
   `itemView` and `controlView` are tree-shaken from a page that does not use them.
-- **`configure({ features })`.** An id with a dot (built-in names have none) to `{ when,
-  load }`. `when({ language, attributes })` decides per playground from plain data (a throw is
-  "no"); `load()` is a lazy import of a module whose default export, or `feature`, is a `Feature`
-  named the id (else the playground logs it and goes on). The facade merges them into the model's
-  loaders and loads them with `loadFeature`. `FeatureHost` is as D117 built it and stays marked
-  unstable. `configure` checks every value before it changes any.
+- **`configure({ features })`.** An id with a dot (built-in names have none; `paidia.` is the
+  framework's) to `{ when, load }`. `configure` only keeps the object in `siteSettings.features`;
+  a playground that finds any loads `core/site-features.ts`, which checks the ids and values (a
+  refused one is a console error and is left out), asks `when({ language, attributes })`, a
+  decision from plain data (a throw is "no"), and installs each feature that says yes with
+  `model.use`. `load()` is a lazy import of a module whose default export, or `feature`, is a
+  `Feature` named the id (else the playground logs it and goes on). The chunk is installed as one
+  more feature, so `ready` and the editor wait for it. `FeatureHost` is as D117 built it and stays
+  marked unstable. The playground option `attributes` became `element`, the element itself, read
+  by the chunk.
 - **`configure({ editorExtensions })`** (an array, or a lazy import of a module whose default
   export or `extensions` are them) and the playground's property of the same name (`api.ts`,
   `specs.ts`): the site's, then the playground's, appended after the editor's own so its keys and
-  marks keep precedence. The `basic` and `full` rungs only; the `plain` rung and a model with an
-  adapter ignore them. A failed load is a console error and the editor starts without them.
-  CodeMirror itself says when a value is not an extension; a bundler must give the site one copy
-  of `@codemirror/state` and `@codemirror/view`.
+  marks keep precedence. `configure` keeps the value in `siteSettings.editorExtensions`; the
+  editor module (`editor.ts`, `siteExtensions`) loads `core/editor-extensions.ts` only when one is
+  given. The `basic` and `full` rungs only; the `plain` rung and a model with an adapter ignore
+  them. A failed load, or a value that is neither an array nor a function, is a console error
+  and the editor starts without it. CodeMirror itself says when a value is not an extension; a
+  bundler must give the site one copy of `@codemirror/state` and `@codemirror/view`.
 - **Markdown `allow` and `defaults`** (the three plugins, one transform, `packages/markdown/fences.ts`).
   `allow` is a subset of `toolbar keymap live start disable` and adds to the default list (`id
   depends-on argv title label tabs editor` and the flags). `start` and `live` decide when a
@@ -8020,23 +8028,33 @@ lower a switch, reach a port or a frame, or be named by content (`docs/elements.
   place: the e2e shows the host, the context and the clean unmount; the in-place path is in the
   wrappers' code only.
 - **Sizes** (brotli, 2026-12-06; main `c0a025d2` and this change, the same tool,
-  `configurations`): the item-kind registry and the pane's gate are loaded only when a site
-  registers a view, so the pane (15.4 kB), `playground` (38.3 kB) and `highlight` (31.7 kB) are as
-  on main. `define` 8.4 to 8.6 kB (budget 8800: `configure`'s checks of `features` and
-  `editorExtensions`, and the `editorExtensions` property in the shells); `controls` 10.6 to
-  10.7 kB (11000); `index` 8.9 to 9.7 kB (9800: `defineItemView` and the registry live in
-  `paidia/element`); `items-api` 7.5 to 7.6 kB (the schema builders, a subset); new row `site-view`
-  0.4 kB, loaded with the first site view. Configurations, main to this change: upgrade before
-  any playground is near 19053 to 19414 B (ceiling 19900); below-fold 200711 to 201664;
-  upgrade 201946 to 202895; readonly-none 204138 to 205148; run 86083 to 87145; parts 87796 to
-  88859; plain 88212 to 89270; basic 188320 to 189290; full 202425 to 203434; headless 38763 to
-  39247; embed 193807 to 194860. Each is about 1 kB more (the shells and `configure`), within its
-  budget, which is unchanged. Wrappers' paidia bytes (budget 212500): react 202498 to 207796,
-  preact 203477 to 208957, vue 203378 to 207856, svelte 203217 to 207669, solid 202806 to
-  207322, angular 208344 to 211698: the consumer pages now draw an item view, so each carries its
-  `itemView`, the portal and `paidia/items`. A page that imports only `Playground` is held to
-  the old ceilings (components alone: react 1903, preact 1786, vue 2052, svelte 1823, solid 1788
-  B; main's module as a whole was 1943, 1991, 2232, 2513, 1954); with the views the modules are
-  2400, 2416, 2632, 2878 and 2400 B (ceilings 2600, 2600, 2800, 3000, 2600). The wrappers'
-  golden lists changed because the pages changed (`tests/golden/configurations/wrappers.json`,
-  rewritten with `UPDATE_GOLDEN=1` in Chromium).
+  `configurations`). The author's condition is no weight on a page that uses none of the seams and
+  budgets held; every budget is main's (`define` 8400, `controls` 10600, `index` 8900, `upgrade`
+  at parse 19400), and the only new rows are the lazy chunks: `site-view` (the registry, the gate
+  and the host; 1.1 kB), `site-features` (0.7 kB) and `editor-extensions` (0.3 kB). A page that
+  uses none loads none of them. Main to this change, per configuration: upgrade at parse 19053 to
+  19088 B; below-fold 200711 to 201103; upgrade 201946 to 202334; readonly-none 204138 to
+  204585; run 86083 to 86410; parts 87796 to 88123; plain 88212 to 88539; basic 188320 to
+  188731; full 202425 to 202872; headless 38763 to 38890; embed 193807 to 194351. That is
+  +35 B at parse, +127 B headless and +327 to +447 B elsewhere (embed +544 B), accepted by the
+  coordinator over the 150 B target; the wave-4 kernel trim takes it up. The pieces that stay
+  eager, by module: the `siteSettings` store and the two pushes in `configure` (about 40 to 50 B
+  each in `define`, `controls`, `highlight`); the `defineItemView` stub (about 30 B in `index`);
+  in `playground`, the `editorExtensions` property of the element (about 60 B), `Model.foreign`
+  with `siteOwner` in the pane and the items view (about 50 to 90 B), the `paidia.site` loader and
+  its one trigger line (about 100 B) and the argument passing to the lazy chunks (about 30 to
+  60 B, which keeps `kernel-*.js` out of the headless build); in `pane` and `item-host`, the one
+  check (`siteSettings.views.length`) and the branch to `site.ts` (about 50 B each); `editor.ts`
+  gives `siteExtensions` (about 80 B in the `basic` and `full` editors). Embed pays about 140 B
+  more than the others: its chunk table holds a name, a SHA-384 hash and a size per chunk, so
+  the three new chunks add entries to `embed.js` and to nothing else; its bundle holds one copy of
+  `siteSettings`, in the shared config chunk. `items-api` 7.5 to 7.6 kB (the schema builders, a
+  subset). Wrappers' paidia bytes (budget 212500): react 202498 to 208271, preact 203477 to 209425,
+  vue 203378 to 208667, svelte 203217 to 208475, solid 202806 to 208130, angular 208344 to
+  212047: the consumer pages now draw an item view, so each carries its `itemView`, the portal and
+  `paidia/items`. A page that imports only `Playground` is held to the old ceilings (components
+  alone: react 1907, preact 1779, vue 2048, svelte 1825, solid 1787 B; main's module as a whole
+  was 1943, 1991, 2232, 2513, 1954); with the views the modules are 2399, 2405, 2628, 2877 and
+  2394 B (ceilings 2600, 2600, 2800, 3000, 2600). The wrappers' golden lists changed because the
+  pages changed (`tests/golden/configurations/wrappers.json`, rewritten with `UPDATE_GOLDEN=1` in
+  Chromium).

@@ -208,7 +208,7 @@ defineItemView({
 });
 ```
 
-The kernel checks each item with the `schema` and freezes it before the view sees it; an item
+The framework checks each item with the `schema` and freezes it before the view sees it; an item
 from foreign code is never given to one. `configure({ features, editorExtensions })` adds a
 feature or CodeMirror extensions, and the Markdown plugins' `allow` and `defaults` say which
 fence options content may use (docs/fences.md). `paidia site --modules` and `paidia check --modules`
