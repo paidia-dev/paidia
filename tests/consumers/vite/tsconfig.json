@@ -12,6 +12,14 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["build.ts", "src/react", "src/preact", "src/solid", "src/vue", "src/server.ts"],
+  "include": [
+    "build.ts",
+    "src/react",
+    "src/preact",
+    "src/solid",
+    "src/vue",
+    "src/server.ts",
+    "src/ext"
+  ],
   "exclude": [".paidia", "dist"]
 }

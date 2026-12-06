@@ -1,0 +1,54 @@
+// A third party's extensions on a strict page, written against the npm package's public entries
+// only: its own control (with a view of its own), its own item view and its own feature
+// (docs/plan.md D124). No framework, no markup written as a string: the DOM is made with the
+// DOM's own calls.
+import { defineControl } from "paidia/controls";
+import { configure, defineItemView } from "paidia/element/define";
+import { schema } from "paidia/items";
+
+configure({
+  base: "/paidia/",
+  features: {
+    "acme.mark": {
+      when: (declarations) => declarations.attributes.has("data-acme-mark"),
+      load: () => import("./count.ts"),
+    },
+  },
+});
+
+defineControl({
+  name: "acme.shout",
+  state: (snapshot) => ({ label: "Shout", disabled: snapshot.state.running.length > 0 }),
+  press: (pg, event) => void pg.run("rich", { by: event as Event }),
+  view(host, control, context) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "acme-shout";
+    button.addEventListener("click", (event) => void control.press(event));
+    host.append(button);
+    const draw = () => {
+      const state = control.state(context.translator());
+      button.textContent = state.label ?? "";
+      button.disabled = state.disabled === true;
+    };
+    draw();
+    return { update: draw, destroy: () => button.remove() };
+  },
+});
+
+defineItemView({
+  kind: "application/vnd.echo.shout+json",
+  schema: schema.object({ text: schema.string() }),
+  view(host, item, ctx) {
+    const line = document.createElement("p");
+    line.className = "acme-item";
+    host.append(line);
+    const draw = (text: string) => {
+      line.textContent = `acme|${ctx.language}|${text}`;
+    };
+    draw(item.data.text);
+    return { update: (next) => draw(next.data.text), destroy: () => line.remove() };
+  },
+});
+
+document.documentElement.setAttribute("data-ready", "");

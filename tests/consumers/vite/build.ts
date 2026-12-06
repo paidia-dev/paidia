@@ -75,6 +75,7 @@ await build({
       input: {
         "react-client": join(import.meta.dirname, "src/react/client.ts"),
         "preact-client": join(import.meta.dirname, "src/preact/client.ts"),
+        "ext-client": join(import.meta.dirname, "src/ext/client.ts"),
       },
       output,
     },
@@ -158,6 +159,18 @@ for (const [name, body, client] of pages) {
   await mkdir(join(out, name), { recursive: true });
   await writeFile(join(out, name, "index.html"), page(`${name} wrappers`, body, client));
 }
+// A third party's extensions (tests/ext.spec.ts): plain HTML, one script, the same strict policy.
+const extBody = `<paidia-playground id="marked" language="echo" base="/paidia/" data-acme-mark><pre><code class="language-echo">echo "marked"</code></pre></paidia-playground>
+<paidia-control for="marked" name="acme.shout"></paidia-control>
+<paidia-output for="marked" output="rich"></paidia-output>
+<paidia-playground id="plain" language="echo" base="/paidia/"><pre><code class="language-echo">echo "plain"</code></pre></paidia-playground>
+<paidia-control for="plain" name="acme.shout"></paidia-control>
+<paidia-output for="plain" output="rich"></paidia-output>`;
+await mkdir(join(out, "ext"), { recursive: true });
+await writeFile(
+  join(out, "ext", "index.html"),
+  page("third-party extensions", extBody, "ext-client"),
+);
 await cp(playgrounds, join(out, "paidia"), { recursive: true });
 
 // Each wrapper's own module, as a site's production build keeps it: the wrapper bundled alone,

@@ -22,7 +22,9 @@
 #                           Svelte and Solid; packages.frameworks-vite-site) and tests/consumers/angular
 #                           (packages.angular-site: Angular's build, which prerenders), joined
 #                           in one directory; the locks are made like the Astro site's;
-#                           tests/frameworks.spec.ts runs them (E2E_FRAMEWORKS)
+#                           tests/frameworks.spec.ts runs them (E2E_FRAMEWORKS); the Vite site
+#                           also has /ext/, a third party's control, feature and item view on a
+#                           strict page (tests/ext.spec.ts, D124)
 #
 # To change a site's dependencies: link `nix build .#npm', `.#npm-protocol' and `.#npm-worker'
 # to .paidia, .paidia-protocol and .paidia-worker in tests/consumer (or tests/consumers/<name>)
@@ -177,7 +179,7 @@
       '';
 
       # Every wrapper's page in one directory, served by tests/frameworks.spec.ts (E2E_FRAMEWORKS):
-      # /react/, /preact/, /vue/, /svelte/, /solid/ and /angular/, with the playgrounds at /paidia/.
+      # /react/, /preact/, /vue/, /svelte/, /solid/, /angular/ and /ext/, with the playgrounds at /paidia/.
       packages.frameworks-site = pkgs.runCommand "frameworks-site" { } ''
         cp -r ${config.packages.frameworks-vite-site} $out
         chmod -R u+w $out
