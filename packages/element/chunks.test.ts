@@ -168,7 +168,7 @@ describe("tiny chunks", () => {
   const tiny = "esc-AbCdEf12.js";
   const helper = "function e(e){return e.replaceAll(`<`,`&lt;`)}export{e as t};";
 
-  it("merges a split under 1 kB with no import into each importer, under the importer's names", () => {
+  it("merges a split under 1.1 kB with no import into each importer, under the importer's names", () => {
     const d = dir();
     writeFileSync(join(d, tiny), helper);
     writeFileSync(join(d, "a.js"), `import{t as Pe}from"./${tiny}";export const x=Pe("<");`);

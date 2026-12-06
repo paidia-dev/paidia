@@ -76,7 +76,7 @@ export async function buildElement(out: string): Promise<void> {
     join(out, "playground.css"),
   );
   await copyFile(join(import.meta.dirname, "static.css"), join(out, "static.css"));
-  // A split under 1 kB costs a request and a table entry for less than a copy adds (D112).
+  // A split under 1.1 kB costs a request and a table entry for less than a copy adds (D112).
   inlineTinyChunks(out);
   guardDynamicImports(out);
   writeChunkTable(out);

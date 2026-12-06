@@ -5872,7 +5872,7 @@ facade and the CDN table read it as their packages land. A module's size is what
 the modules it needs (brotli, quality 11); its budget is 2 % above the size measured when the
 row last moved, rounded up to 100 B, and rises only with the reason in the commit. A chunk is
 loaded through `import()` behind the loader's hash guard (D88); the table stays under 40
-chunks, and a split under 1 kB with no dependency is merged.
+chunks, and a split under 1.1 kB with no dependency is merged (D117).
 
 **The view.** The base view is plain DOM: the layout, Run, Stop, Reset, Activate, Refresh, the
 indicator, the language and status, the tab row, one pane for text and ANSI, the live region,
@@ -6673,7 +6673,7 @@ manifest (`1`) and the default sandbox are unchanged.
   still load for `editor="none"` (D114, D118).
 - **Tiny chunks** (2026-12-06). The bundler split two helpers, `escapeHtml` and `applyChanges`
   (108 and 362 bytes), into chunks of their own. `inlineTinyChunks` (`packages/element/chunks.ts`)
-  merges a split under 1 kB that imports nothing into each importer as an immediate function
+  merges a split under 1.1 kB that imports nothing into each importer (D117 raised the limit from 1 kB) as an immediate function
   (no name can meet the importer's), before the guard and the table; the chunk and its table
   entry are gone from the lists. A chunk imported lazily or in a form it does not read stays.
 - **Rejected.** Precompiled grammars (D121). Making the model's `tokens()` asynchronous: it
@@ -7068,7 +7068,7 @@ or table of the default changes, and `checks.sandbox-default` passes without `--
   `define.js`); a unit test holds the same for the sources and keeps the validators together
   under 1.5 kB of brotli (823 B measured). Rows `sandbox-network` (800 B) and
   `sandbox-renderers` (100 B) in `modules.ts`; `define` falls from 8.0 to 7.6 kB (the network
-  policy code left it), and the `upgrade` row rises to 11.1 kB (the catalogue asks the registry).
+  policy code left it), and the `upgrade` row stays at 11.1 kB (the catalogue is handed the renderers check by the registry, `useRendererGate`, so a page that only upgrades blocks does not load the switch).
 - **Imports.** The kernel imports the registry and the lent host; the frame reads `networkOf`
   from `sandbox/network/policy.ts`; the build tools, `headers` and the tests read the Node-side
   files (a unit test lists the allowed importers). Biome's wall (D111) exempts `packages/sandbox`,
