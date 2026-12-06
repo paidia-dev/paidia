@@ -18,9 +18,7 @@
       "/paidia/cdn/element/messages-*.js",
       "/paidia/cdn/element/outputs-*.js",
       "/paidia/cdn/element/playground-*.js",
-      "/paidia/cdn/element/rolldown-runtime-*.js",
       "/paidia/cdn/element/shells-*.js",
-      "/paidia/cdn/element/text-*.js",
       "/paidia/cdn/embed.js"
     ],
     "active": [

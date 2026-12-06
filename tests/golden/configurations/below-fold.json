@@ -21,8 +21,6 @@
       "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
-      "/element/rolldown-runtime-*.js",
-      "/element/text-*.js",
       "/index.json",
       "/packages/echo.*/echo.tmLanguage.json",
       "/packages/echo.*/manifest.json"

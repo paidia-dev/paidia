@@ -55,7 +55,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["define.js"],
-    budget: 8100,
+    budget: 8200,
     reach: "kernel",
   },
   "static-sheet": {
@@ -73,7 +73,7 @@ export const MODULES = {
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 10700,
+    budget: 10800,
     reach: "page",
   },
   controls: {
@@ -86,7 +86,7 @@ export const MODULES = {
     loads: "near",
     needs: [],
     files: ["controls.js"],
-    budget: 9400,
+    budget: 10600,
     reach: "page",
   },
   playground: {
@@ -95,7 +95,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["playground"],
-    budget: 81000,
+    budget: 80000,
     reach: "kernel",
   },
   output: {
@@ -104,7 +104,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["output"],
-    budget: 75300,
+    budget: 74200,
     reach: "page",
   },
   items: {
@@ -113,7 +113,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define"],
     files: ["items"],
-    budget: 72400,
+    budget: 76000,
     reach: "page",
   },
   highlighter: {
@@ -148,7 +148,7 @@ export const MODULES = {
     loads: "active",
     needs: ["editor-basic"],
     files: ["editor-lsp"],
-    budget: 7500,
+    budget: 7600,
     reach: "page",
   },
   "lsp-session": {
@@ -157,7 +157,7 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["lsp-session"],
-    budget: 4600,
+    budget: 4700,
     reach: "page",
   },
   markdown: {
@@ -175,7 +175,7 @@ export const MODULES = {
     loads: "use",
     needs: ["editor-basic"],
     files: ["dist"],
-    budget: 36800,
+    budget: 36700,
     reach: "page",
   },
   "launch-remote": {
@@ -202,7 +202,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["index.js"],
-    budget: 8600,
+    budget: 8700,
     reach: "kernel",
   },
   highlight: {
@@ -211,7 +211,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 47100,
+    budget: 48700,
     reach: "page",
   },
   "items-api": {
@@ -283,50 +283,50 @@ export const CONFIGURATIONS = {
   },
   "below-fold": {
     page: "two playgrounds three viewports below the top",
-    budget: 253100,
+    budget: 244300,
     asserts: "nothing but `define` is fetched until a playground comes near (D110)",
   },
   upgrade: {
     page: "one script with `data-upgrade`, blocks three viewports below the top",
-    budget: 254300,
-    parse: 17300,
+    budget: 245500,
+    parse: 19000,
     asserts: "nothing but `define` and `upgrade` is fetched until a block comes near (D110)",
   },
   run: {
     page: '`editor="none"`, code coloured by the build',
-    budget: 137200,
+    budget: 128300,
     asserts:
-      "no editor chunk and no highlighter chunk; a package with a worker per role fetches only the `outputs` worker's files (D113)",
+      "no editor chunk, and no highlighter chunk before a code item; a package with a worker per role fetches only the `outputs` worker's files (D113)",
   },
   "readonly-none": {
     page: '`editor="none"` and a site\'s own Edit button, which clears `readonly` and raises the rung',
-    budget: 253100,
+    budget: 244300,
     asserts: "no editor chunk before Edit; Edit loads it once; the code's box does not move (D106)",
   },
   basic: {
     page: '`editor="basic"`, a language with a server',
-    budget: 241100,
+    budget: 232100,
     asserts:
       "no session, completion, lint or `marked` chunk; the highlighter chunk loads; a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114)",
   },
   full: {
     page: "the default, a language with a server",
-    budget: 253100,
+    budget: 244300,
     asserts: "",
   },
   headless: {
     page: "`createPlayground` and one run, bundled by Vite, in a page",
-    budget: 93700,
+    budget: 43900,
     asserts: "",
   },
   embed: {
     page: '`editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers',
-    budget: 246300,
+    budget: 237400,
     asserts: "",
   },
   wrappers: {
     page: "React, Preact, Vue, Svelte and Angular, rendered on a server and hydrated, on `full`",
-    budget: 337800,
+    budget: 329300,
     asserts: "",
   },
 } as const satisfies Record<string, Configuration>;

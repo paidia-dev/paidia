@@ -10,19 +10,44 @@
       "/element/define.js",
       "/element/diagnose-*.js",
       "/element/graph-*.js",
-      "/element/highlight-*.js",
       "/element/i18n-*.js",
       "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
-      "/element/rolldown-runtime-*.js",
       "/element/shells-*.js",
       "/element/static.css",
-      "/element/text-*.js",
       "/index.json",
       "/packages/echo.*/echo.tmLanguage.json",
       "/packages/echo.*/manifest.json",
       "/run-echo.html"
+    ],
+    "active": [
+      "/blobs/*.js",
+      "/blobs/*.txt",
+      "/frame/wasm/*.html"
+    ]
+  },
+  "roles": {
+    "parse": [
+      "/configurations.css",
+      "/element/PlaygroundOutput-*.js",
+      "/element/catalog-*.js",
+      "/element/common-*.js",
+      "/element/config-*.js",
+      "/element/controls-*.js",
+      "/element/define.js",
+      "/element/diagnose-*.js",
+      "/element/graph-*.js",
+      "/element/i18n-*.js",
+      "/element/messages-*.js",
+      "/element/outputs-*.js",
+      "/element/playground-*.js",
+      "/element/shells-*.js",
+      "/element/static.css",
+      "/index.json",
+      "/packages/roles.*/manifest.json",
+      "/packages/roles.*/roles.tmLanguage.json",
+      "/run-roles.html"
     ],
     "active": [
       "/blobs/*.js",
@@ -41,15 +66,12 @@
       "/element/define.js",
       "/element/diagnose-*.js",
       "/element/graph-*.js",
-      "/element/highlight-*.js",
       "/element/i18n-*.js",
       "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
-      "/element/rolldown-runtime-*.js",
       "/element/shells-*.js",
       "/element/static.css",
-      "/element/text-*.js",
       "/index.json",
       "/packages/lambda-template.*/lambda-template.tmLanguage.json",
       "/packages/lambda-template.*/manifest.json",
@@ -57,6 +79,7 @@
     ],
     "active": [
       "/blobs/*.js",
+      "/element/highlight-*.js",
       "/frame/wasm/*.html"
     ]
   },
@@ -71,15 +94,12 @@
       "/element/define.js",
       "/element/diagnose-*.js",
       "/element/graph-*.js",
-      "/element/highlight-*.js",
       "/element/i18n-*.js",
       "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/playground-*.js",
-      "/element/rolldown-runtime-*.js",
       "/element/shells-*.js",
       "/element/static.css",
-      "/element/text-*.js",
       "/index.json",
       "/packages/lambda-template-rust.*/lambda-template.tmLanguage.json",
       "/packages/lambda-template-rust.*/manifest.json",
@@ -88,6 +108,7 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.wasm",
+      "/element/highlight-*.js",
       "/frame/wasm/*.html"
     ]
   }

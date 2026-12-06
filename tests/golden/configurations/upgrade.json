@@ -23,8 +23,6 @@
       "/element/highlight-*.js",
       "/element/i18n-*.js",
       "/element/playground-*.js",
-      "/element/rolldown-runtime-*.js",
-      "/element/text-*.js",
       "/packages/echo.*/echo.tmLanguage.json",
       "/packages/echo.*/manifest.json"
     ],

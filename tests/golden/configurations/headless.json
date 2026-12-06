@@ -11,8 +11,6 @@
       "/headless/changes-*.js",
       "/headless/channel-*.js",
       "/headless/headless.js",
-      "/headless/highlight-*.js",
-      "/headless/lsp-session-*.js",
       "/headless/markup-*.js",
       "/index.json",
       "/packages/echo.*/echo.tmLanguage.json",
