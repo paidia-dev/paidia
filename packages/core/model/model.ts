@@ -108,7 +108,6 @@ import type {
   Live,
   LoadMode,
   CellsKeys,
-  MarksKeys,
   ModelSnapshot,
   Phase,
   PlaygroundEventMap,
@@ -120,7 +119,7 @@ import type {
 } from "./types.ts";
 
 /** What the core builds into the snapshot while cells and marks are still its own (D117). */
-type CoreSnapshot = ModelSnapshot & CellsKeys & MarksKeys;
+type CoreSnapshot = ModelSnapshot & CellsKeys;
 
 /** The built-in features a model may load by name: the facade passes them, `createModel()` has none (D117). */
 export type FeatureLoaders = {
@@ -240,9 +239,6 @@ export class Model extends EventTarget {
   readonly #controllers = new Map<string, AbortController>();
   readonly #follows = new Map<string, number>();
   #live: Live;
-  #marked: readonly CodeRange[] = [];
-  #linked: readonly CodeRange[] = [];
-  #hovered: CodeRange | undefined;
   // The editor.
   #host: HTMLElement | undefined;
   #editor: EditorAdapter | undefined;
@@ -702,8 +698,6 @@ export class Model extends EventTarget {
       outputs,
       progress,
       selection: this.selection,
-      marked: this.#marked,
-      linked: this.#linked,
       language: this.language,
       readOnly: this.#readOnly(),
       keymap: this.#options.keymap,
@@ -1924,18 +1918,6 @@ export class Model extends EventTarget {
 
   // ---- queries
 
-  get marked(): readonly CodeRange[] {
-    return this.#marked;
-  }
-
-  get linked(): readonly CodeRange[] {
-    return this.#linked;
-  }
-
-  get hovered(): CodeRange | undefined {
-    return this.#hovered;
-  }
-
   get firstLine(): number {
     return firstLineOf(this.#layout);
   }
@@ -1973,34 +1955,6 @@ export class Model extends EventTarget {
       .highlighterOf(l)
       .tokenize(l.grammar, this.code)
       .filter((t) => t.classes !== "" && t.to > t.from);
-  }
-
-  mark(ranges: readonly RangeInput[] | null, options: { scroll?: boolean } = {}): void {
-    const layout = this.#layout;
-    this.#marked = (ranges ?? []).map((r) => resolveRange(r, layout));
-    this.#editor?.mark(
-      this.#marked.map((r) => toDocumentRange(r, layout)),
-      options.scroll ?? false,
-    );
-    this.#fire("playground-link", {
-      ranges: this.#marked.length > 0 ? [...this.#marked] : null,
-      origin: "mark",
-    });
-    this.#touched();
-  }
-
-  link(ranges: readonly RangeInput[] | null, options: { scroll?: boolean } = {}): void {
-    const layout = this.#layout;
-    this.#linked = (ranges ?? []).map((r) => resolveRange(r, layout));
-    this.#editor?.link(
-      this.#linked.map((r) => toDocumentRange(r, layout)),
-      options.scroll ?? false,
-    );
-    this.#fire("playground-link", {
-      ranges: this.#linked.length > 0 ? [...this.#linked] : null,
-      origin: "hover",
-    });
-    this.#touched();
   }
 
   // ---- the editor
@@ -2165,10 +2119,7 @@ export class Model extends EventTarget {
             : "Nothing yet: the language server is not started.",
       onRun: (event) => void this.run(undefined, { by: event ?? "host" }).catch(() => {}),
       onHover: (position) => {
-        this.#hovered = position
-          ? toCode({ start: position, end: position }, this.#layout)
-          : undefined;
-        this.#touched();
+        for (const client of this.#clients) client.hover?.(position);
       },
       ...(options.start === "focus"
         ? {
@@ -2188,8 +2139,6 @@ export class Model extends EventTarget {
       return;
     }
     this.#editor = editor;
-    if (this.#marked.length > 0)
-      editor.mark(this.#marked.map((r) => toDocumentRange(r, this.#layout)));
     if (options.keymap) void editor.setKeymap(options.keymap);
     if (this.#focusQueued) {
       editor.focus(this.#focusQueued.at);

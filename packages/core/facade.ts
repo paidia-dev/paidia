@@ -15,6 +15,7 @@ import { type FeatureLoaders, Model } from "./model/model.ts";
 import type {} from "./features/lsp.ts";
 import type {} from "./features/share.ts";
 import type {} from "./features/examples.ts";
+import type { MarksApi } from "./features/marks.ts";
 import type {} from "./features/stored.ts";
 import type {
   CodeAction,
@@ -235,10 +236,14 @@ const LOADERS: FeatureLoaders = {
   storage: () => import("./features/stored.ts").then((m) => m.storage),
   share: () => import("./features/share.ts").then((m) => m.share),
   examples: () => import("./features/examples.ts").then((m) => m.examples),
+  marks: () => import("./features/marks.ts").then((m) => m.marks),
 };
 
 /** The snapshot keys of the features, empty until one is installed. */
 const EMPTY = {
+  marked: [],
+  linked: [],
+  hovered: undefined,
   diagnostics: [],
   capabilities: NO_CAPABILITIES,
 };
@@ -250,6 +255,7 @@ const EMPTY = {
 class PlaygroundFacade extends Model implements Playground {
   readonly #options: PlaygroundOptions;
   readonly #ready: Promise<void>;
+  #marks: MarksApi | undefined;
 
   constructor(options: PlaygroundOptions) {
     super(options, { loaders: LOADERS, empty: EMPTY });
@@ -257,6 +263,11 @@ class PlaygroundFacade extends Model implements Playground {
     // What the page's options declare loads with the playground, and the first run waits for it.
     if (this.#stores()) void this.loadFeature("storage").catch(() => {});
     if (options.share) void this.loadFeature("share").catch(() => {});
+    // A call before it is in waits for it; after, it is as synchronous as it always was.
+    this.loadFeature("marks").then(
+      (f) => (this.#marks = f),
+      () => {},
+    );
     this.#ready = Promise.all([super.ready, this.whenInstalled()]).then(() => undefined);
     // A rejection nobody reads is not an unhandled one: `ready` is what reports it.
     this.#ready.catch(() => {});
@@ -307,6 +318,25 @@ class PlaygroundFacade extends Model implements Playground {
 
   async examples() {
     return (await this.loadFeature("examples")).list();
+  }
+
+  // ---- marks
+  get marked(): readonly CodeRange[] {
+    return this.snapshot.marked;
+  }
+  get linked(): readonly CodeRange[] {
+    return this.snapshot.linked;
+  }
+  get hovered(): CodeRange | undefined {
+    return this.snapshot.hovered;
+  }
+  mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void {
+    if (this.#marks) this.#marks.mark(ranges, options);
+    else void this.loadFeature("marks").then((f) => f.mark(ranges, options));
+  }
+  link(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void {
+    if (this.#marks) this.#marks.link(ranges, options);
+    else void this.loadFeature("marks").then((f) => f.link(ranges, options));
   }
 
   // ---- lsp

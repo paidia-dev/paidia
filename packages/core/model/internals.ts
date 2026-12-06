@@ -8,6 +8,7 @@
  */
 
 import type { By, Connection, DocumentSync, EngineState, Why } from "../../kernel/index.ts";
+import type { Position } from "../../protocol/index.ts";
 import type { DocumentLayout } from "../code-range.ts";
 import type { EditorAdapter } from "../editor.ts";
 import type { Provenance } from "../storage.ts";
@@ -34,6 +35,8 @@ export interface EngineClient {
   dropped?(): void;
   /** The editor was made or dropped. */
   editor?(editor: EditorAdapter | undefined, conn: Connection | undefined): void;
+  /** The pointer is over this position of the document, or left the editor. Users: `marks`; expected second: the `lsp` feature's hover card (D85). */
+  hover?(position: Position | null): void;
   /** The editor's rung changed (D114). */
   rung?(rung: EditorRung, conn: Connection | undefined): void;
   /** Tells the server the document before a run; true when this client took it. */

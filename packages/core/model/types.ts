@@ -250,6 +250,8 @@ export interface CellsKeys {
 export interface MarksKeys {
   readonly marked: readonly CodeRange[];
   readonly linked: readonly CodeRange[];
+  /** The range the pointer is over in the editor. */
+  readonly hovered: CodeRange | undefined;
 }
 
 /**
