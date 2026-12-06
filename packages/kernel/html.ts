@@ -47,7 +47,7 @@ function typed(text: string): string {
     });
   } catch (cause) {
     throw new TypeError(
-      "Trusted Types refused the policy \"paidia\": the page's `trusted-types` directive must list it (paidia headers --trusted-types)",
+      'Trusted Types refused the policy "paidia": the page\'s `trusted-types` directive must list it (paidia headers --trusted-types)',
       { cause },
     );
   }

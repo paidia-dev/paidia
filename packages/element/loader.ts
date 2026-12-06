@@ -135,7 +135,9 @@ function scriptUrl(url: string): string {
       },
     });
   } catch (cause) {
-    throw new ChunkError("Trusted Types refused paidia-loader: list it in trusted-types", { cause });
+    throw new ChunkError("Trusted Types refused paidia-loader: list it in trusted-types", {
+      cause,
+    });
   }
   return slot[SCRIPT_URLS].createScriptURL(url);
 }

@@ -179,7 +179,10 @@ describe("the paidia command", () => {
     // A directory's rules are the frames', not the page's.
     const dir = await echoDirectory();
     expect(
-      await run(["headers", dir, "--base", "/p/", "--for", "nginx", "--trusted-types"], capture().io),
+      await run(
+        ["headers", dir, "--base", "/p/", "--for", "nginx", "--trusted-types"],
+        capture().io,
+      ),
     ).toBe(2);
   });
 

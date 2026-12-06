@@ -27,7 +27,8 @@ export interface SandboxBuild {
 /** The sandbox an `index.json` records: `network` sorted, `renderers`, `autorun` and `markup` only when set. */
 export function recordedSandbox(
   dir: string,
-): Required<Pick<SandboxBuild, "network">> & Pick<SandboxBuild, "renderers" | "autorun" | "markup"> {
+): Required<Pick<SandboxBuild, "network">> &
+  Pick<SandboxBuild, "renderers" | "autorun" | "markup"> {
   let index: {
     sandbox?: { network?: string[]; renderers?: Renderers; autorun?: "off"; markup?: "text" };
   };

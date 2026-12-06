@@ -57,7 +57,10 @@ test("markup: text shows a server's Markdown as text; the default makes elements
     const row = asText[name];
     expect(outcome).toBe("text");
     // Only paragraphs and line breaks, and the Markdown itself as the words.
-    expect(row?.elements.filter((e) => e !== "p" && e !== "br"), name).toEqual([]);
+    expect(
+      row?.elements.filter((e) => e !== "p" && e !== "br"),
+      name,
+    ).toEqual([]);
     expect(row?.words.replace(/\s+/g, " ").trim(), name).toBe(
       (ROWS[name] ?? "").replace(/\s+/g, " ").trim(),
     );

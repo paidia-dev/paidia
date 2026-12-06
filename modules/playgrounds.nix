@@ -353,7 +353,12 @@ let
                 packages = lib.attrValues languagePackages;
                 inherit (cfg) base precompress;
                 sandbox = {
-                  inherit (cfg.sandbox) network renderers autorun markup;
+                  inherit (cfg.sandbox)
+                    network
+                    renderers
+                    autorun
+                    markup
+                    ;
                 };
               };
               checks.playgrounds = checkPlaygrounds pkgs config.packages.playgrounds;

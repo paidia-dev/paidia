@@ -906,6 +906,4 @@ await rm(markupOut, { recursive: true, force: true });
 await mkdir(markupOut, { recursive: true });
 await assembleSite({ out: markupOut, frames, element, packages: dirs, markup: "text" });
 await writeFile(join(markupOut, "markup.html"), markupPage("/element/sandbox.js"));
-console.log(
-  `prepared ${out}, ${networkOut}, ${renderersOut}, ${autorunOut} and ${markupOut}`,
-);
+console.log(`prepared ${out}, ${networkOut}, ${renderersOut}, ${autorunOut} and ${markupOut}`);
