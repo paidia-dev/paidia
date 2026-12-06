@@ -60,6 +60,7 @@ describe("the built-in definitions", () => {
       "activate",
       "refresh",
       "keymap",
+      "diff",
       "examples",
       "edit",
     ]);
@@ -177,6 +178,15 @@ describe("the built-in definitions", () => {
     expect(stateOf("edit", snap({ readOnly: true }))).toEqual({ label: "Edit" });
   });
 
+  test("Pin stands for an output, is pressed while it is pinned, and presses toggle it", async () => {
+    expect(stateOf("diff", snap({ declared: [] })).hidden).toBe(true);
+    expect(stateOf("diff", snap({ output: "run" }))).toEqual({ label: "Pin", pressed: false });
+    expect(stateOf("diff", snap({ output: "run", pinned: ["run"] })).pressed).toBe(true);
+    const { pg, calls } = fakePlayground();
+    await control(pg, "diff", () => ({ output: "run" })).press();
+    expect(calls).toEqual([["pin", "run", true]]);
+  });
+
   test("the toolbar's default items never include Edit", async () => {
     const source = await import("node:fs").then((fs) =>
       fs.readFileSync(new URL("../../view/playground.ts", import.meta.url), "utf8"),
@@ -196,7 +206,6 @@ function fakePlayground(over: Record<string, unknown> = {}) {
     };
   const listeners = new Set<() => void>();
   const pg = {
-    snapshot: snap(),
     run: record("run", Promise.resolve({})),
     cancel: record("cancel"),
     reset: record("reset", Promise.resolve()),
@@ -204,11 +213,14 @@ function fakePlayground(over: Record<string, unknown> = {}) {
     update: record("update"),
     edit: record("edit"),
     setKeymap: record("setKeymap"),
+    pin: record("pin", Promise.resolve()),
     subscribe: (l: () => void) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
     ...over,
+    // A playground's snapshot also holds what the pinned outputs are.
+    snapshot: { pinned: {}, ...((over["snapshot"] as object | undefined) ?? snap()) },
   } as unknown as Playground;
   return { pg, calls, listeners };
 }

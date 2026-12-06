@@ -336,6 +336,9 @@ export class Model extends EventTarget {
         | "disable"
         | "keymap"
         | "live"
+        | "markers"
+        | "bands"
+        | "removed"
       >
     >,
   ): void {

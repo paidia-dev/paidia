@@ -67,13 +67,15 @@ import {
   drawSelection,
   EditorView,
   highlightActiveLine,
+  GutterMarker,
+  gutter,
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
   WidgetType,
 } from "@codemirror/view";
 import { Tag, tagHighlighter } from "@lezer/highlight";
-import type { Diagnostic, Position, Range } from "../protocol/index.ts";
+import type { Diagnostic, Marker, Position, Range, RemovedLine } from "../protocol/index.ts";
 import { checkChanges, diffText, type TextChange } from "./changes.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { ROLES } from "./highlight.ts";
@@ -429,6 +431,32 @@ ${ROLES.map((r) => `.pg-t-${r} { color: ${v(`token-${r}`)}; }`).join("\n")}
 .cm-editor .pg-prelude-line { opacity: 0.7; }
 .cm-editor .pg-marked { background: ${v("marked")}; border-radius: ${v("radius-small")}; }
 .cm-editor .pg-linked { background: ${v("linked")}; border-radius: ${v("radius-small")}; }
+/* The page's marks, bands and deleted lines (D90): the static view's classes, on the same tokens. */
+.cm-editor .pg-line-mark { background: ${v("mark")}; }
+.cm-editor .pg-line-ins { background: ${v("ins")}; }
+.cm-editor .pg-line-del { background: ${v("del")}; }
+.cm-editor .pg-word-mark { background: ${v("mark")}; border-radius: ${v("radius-small")}; }
+.cm-editor .pg-word-ins { background: ${v("ins")}; border-radius: ${v("radius-small")}; }
+.cm-editor .pg-word-del { background: ${v("del")}; border-radius: ${v("radius-small")}; }
+${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `.cm-editor .pg-band-${n} { background: ${v(`band-${n}`)}; }`).join("\n")}
+.cm-editor .pg-band { border-radius: ${v("radius-small")}; }
+.cm-editor .pg-marks-gutter { color: ${v("gutter")}; }
+.cm-editor .pg-marks-cell { display: inline-flex; gap: 0.25em; padding-inline-end: 0.25em;
+  font-size: ${v("font-size-ui")}; }
+.cm-editor .pg-marks-band { min-width: 1.2em; text-align: center; border-radius: ${v("radius-small")};
+  color: ${v("fg")}; }
+.cm-editor .pg-removed { cursor: default; }
+.cm-editor .pg-removed-line { padding-inline: ${v("editor-padding-inline")}; }
+.cm-editor .pg-removed del { text-decoration: line-through; }
+.cm-editor .pg-removed .pg-sign { user-select: none; padding-inline-end: 1ch; }
+@media (forced-colors: active) {
+  .cm-editor :is(.pg-line-mark, .pg-word-mark, .pg-band) { background: transparent;
+    outline: 1px solid Highlight; outline-offset: -1px; }
+  .cm-editor :is(.pg-line-ins, .pg-word-ins) { background: transparent;
+    outline: 1px solid LinkText; outline-offset: -1px; }
+  .cm-editor :is(.pg-line-del, .pg-word-del) { background: transparent;
+    outline: 1px dashed ActiveText; outline-offset: -1px; }
+  .cm-editor .pg-marks-band { outline: 1px solid CanvasText; background: transparent; } }
 .cm-editor .cm-lintRange-error, .cm-editor .cm-lintRange-warning,
 .cm-editor .cm-lintRange-info, .cm-editor .cm-lintRange-hint {
   background-image: none !important; text-decoration: underline wavy; text-underline-offset: 3px; }
@@ -551,6 +579,19 @@ export interface EditorOptions {
 
 export type Keymap = "default" | "vim";
 
+/**
+ * What an editor draws over the reader's code besides its text (docs/plan.md D90); positions
+ * count the reader's code. The marks follow the reader's edits.
+ */
+export interface EditorDecorations {
+  /** Lines (from 1) and words to mark: `markers`, matched against the code as it changes. */
+  readonly markers?: readonly Marker[];
+  /** Source ranges that parts of an output map to, with the number of their band (1 to 8). */
+  readonly bands?: readonly { readonly n: number; readonly range: Range }[];
+  /** Deleted lines of a `diff` fence, shown above the line they stood before, never in the code. */
+  readonly removed?: readonly RemovedLine[];
+}
+
 /** What `disable` may name (docs/plan.md D69). `semantic-tokens` keeps the grammar's colours. */
 export type EditorFeature =
   | "semantic-tokens"
@@ -651,6 +692,12 @@ export interface EditorAdapter {
   link(ranges: readonly Range[], scroll?: boolean): void;
   /** Marks ranges until the next call (none clears them), as `link` does but kept (D52). */
   mark(ranges: readonly Range[], scroll?: boolean): void;
+  /**
+   * Draws marks, bands and deleted lines over the code, in a gutter of their own (D90): each part
+   * given replaces what was drawn of its kind, the others stay as the reader's edits moved them;
+   * `null` takes them all away. An editor that draws none leaves this out (`plain`).
+   */
+  decorate?(decorations: EditorDecorations | null): void;
   /** The reader's code, without the prefix. */
   text(): string;
   /** The diagnostics the server gave last, mapped over edits since, in document positions. */
@@ -735,6 +782,7 @@ export function createEditor(options: EditorOptions): Editor {
   root.append(description, said, parent);
 
   const lsp = new Compartment();
+  const marking = new Compartment();
   const access = new Compartment();
   // What a language switch changes: CodeMirror's phrases and the field's name.
   const phrases = new Compartment();
@@ -856,6 +904,7 @@ export function createEditor(options: EditorOptions): Editor {
           options.onChange?.(code(u.state.doc), remote);
         }),
         lsp.of([]),
+        marking.of([]),
         keys.of([]),
         linked.field,
         marked.field,
@@ -926,6 +975,43 @@ export function createEditor(options: EditorOptions): Editor {
         set.of(marks),
         ...(scroll && first ? [EditorView.scrollIntoView(first.from, { y: "nearest" })] : []),
       ],
+    });
+  };
+
+  // The marks' module is a chunk of its own, fetched when something is to be drawn (D90).
+  let drawn: EditorDecorations | null = null;
+  let marksReady = false;
+  let marks: ReturnType<typeof import("./editor/markers.ts").createMarks> | undefined;
+  let gone = false;
+  const decorate = (decorations: EditorDecorations | null): void => {
+    drawn = decorations;
+    void import("./editor/markers.ts").then((m) => {
+      if (gone) return;
+      marks ??= m.createMarks({
+        StateEffect,
+        StateField,
+        Decoration,
+        EditorView,
+        GutterMarker,
+        gutter,
+        WidgetType,
+      });
+      if (!marksReady) {
+        marksReady = true;
+        view.dispatch({
+          effects: marking.reconfigure(
+            marks.marksExtension({
+              start: () => start,
+              words: () => ({
+                inserted: t("markInserted"),
+                deleted: t("markDeleted"),
+                marked: t("markMarked"),
+              }),
+            }),
+          ),
+        });
+      }
+      view.dispatch({ effects: marks.setMarks.of(drawn) });
     });
   };
 
@@ -1022,6 +1108,7 @@ export function createEditor(options: EditorOptions): Editor {
     get prefixLines() {
       return layout.usesLines + layout.setupLines + layout.preludeLines;
     },
+    decorate,
     link: (ranges, scroll = false) => setMarks(linked.set, ranges, scroll),
     mark: (ranges, scroll = false) => setMarks(marked.set, ranges, scroll),
     text: () => code(view.state.doc),
@@ -1053,6 +1140,7 @@ export function createEditor(options: EditorOptions): Editor {
     },
     setTranslator,
     destroy: () => {
+      gone = true;
       stopFollowing();
       stopParts();
       view.destroy();

@@ -54,6 +54,8 @@ export type ControlSnapshot = Pick<
   "phase" | "state" | "outputs" | "progress" | "usesError" | "readOnly" | "keymap" | "examples"
 > & {
   readonly language: ControlLanguage | undefined;
+  /** The outputs a reader pinned (D90). */
+  readonly pinned?: readonly string[] | undefined;
   readonly output?: string | undefined;
   /**
    * The view draws Run itself and names the site's remote in it (`configure({ sandbox: {
@@ -169,6 +171,7 @@ export function controlSnapshot(pg: Playground, view: ViewFacts = {}): ControlSn
       download: language.download,
       outputs: language.outputs,
     },
+    pinned: Object.keys(pg.snapshot.pinned),
     readOnly: view.readOnly ?? readOnly,
     keymap: view.keymap ?? keymap,
     examples: view.examples ?? examples,
