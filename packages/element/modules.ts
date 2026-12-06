@@ -55,7 +55,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["define.js"],
-    budget: 8500,
+    budget: 8200,
     reach: "kernel",
   },
   "static-sheet": {
@@ -73,7 +73,7 @@ export const MODULES = {
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 12000,
+    budget: 11100,
     reach: "page",
   },
   controls: {
@@ -86,7 +86,7 @@ export const MODULES = {
     loads: "near",
     needs: [],
     files: ["controls.js"],
-    budget: 10700,
+    budget: 10600,
     reach: "page",
   },
   playground: {
@@ -95,7 +95,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["playground"],
-    budget: 84000,
+    budget: 80200,
     reach: "kernel",
   },
   output: {
@@ -104,7 +104,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["output"],
-    budget: 78300,
+    budget: 74500,
     reach: "page",
   },
   items: {
@@ -113,7 +113,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define"],
     files: ["items"],
-    budget: 80000,
+    budget: 76200,
     reach: "page",
   },
   highlighter: {
@@ -128,7 +128,7 @@ export const MODULES = {
     loads: "mount",
     needs: ["playground"],
     files: ["highlight"],
-    budget: 17500,
+    budget: 17700,
     reach: "page",
   },
   "highlight-translate": {
@@ -147,7 +147,7 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground", "highlighter"],
     files: ["editor"],
-    budget: 106700,
+    budget: 103700,
     reach: "page",
   },
   "editor-lsp": {
@@ -166,7 +166,7 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["lsp-session"],
-    budget: 5100,
+    budget: 4700,
     reach: "page",
   },
   markdown: {
@@ -193,7 +193,7 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["launch-remote"],
-    budget: 2600,
+    budget: 2400,
     reach: "kernel",
   },
   dagre: {
@@ -211,7 +211,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["index.js"],
-    budget: 9200,
+    budget: 8700,
     reach: "kernel",
   },
   highlight: {
@@ -220,7 +220,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 33000,
+    budget: 32300,
     reach: "page",
   },
   "items-api": {

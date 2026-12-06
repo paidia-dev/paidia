@@ -14,7 +14,6 @@
       "/assets/rolldown-runtime-*.js",
       "/paidia/index.json",
       "/paidia/packages/echo.*/echo.tmLanguage.compiled.json",
-      "/paidia/packages/echo.*/echo.tmLanguage.json",
       "/paidia/packages/echo.*/manifest.json",
       "/react/"
     ],
@@ -41,7 +40,6 @@
       "/assets/rolldown-runtime-*.js",
       "/paidia/index.json",
       "/paidia/packages/echo.*/echo.tmLanguage.compiled.json",
-      "/paidia/packages/echo.*/echo.tmLanguage.json",
       "/paidia/packages/echo.*/manifest.json",
       "/preact/"
     ],
@@ -67,7 +65,6 @@
       "/assets/vue-client.js",
       "/paidia/index.json",
       "/paidia/packages/echo.*/echo.tmLanguage.compiled.json",
-      "/paidia/packages/echo.*/echo.tmLanguage.json",
       "/paidia/packages/echo.*/manifest.json",
       "/vue/"
     ],
@@ -93,7 +90,6 @@
       "/assets/svelte-client.js",
       "/paidia/index.json",
       "/paidia/packages/echo.*/echo.tmLanguage.compiled.json",
-      "/paidia/packages/echo.*/echo.tmLanguage.json",
       "/paidia/packages/echo.*/manifest.json",
       "/svelte/"
     ],
@@ -112,7 +108,6 @@
       "/angular/main-*.js",
       "/paidia/index.json",
       "/paidia/packages/echo.*/echo.tmLanguage.compiled.json",
-      "/paidia/packages/echo.*/echo.tmLanguage.json",
       "/paidia/packages/echo.*/manifest.json"
     ],
     "active": [

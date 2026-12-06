@@ -3,7 +3,6 @@
     "parse": [
       "/echo/cdn/index.json",
       "/echo/cdn/packages/echo.*/echo.tmLanguage.compiled.json",
-      "/echo/cdn/packages/echo.*/echo.tmLanguage.json",
       "/echo/cdn/packages/echo.*/manifest.json",
       "/paidia/cdn/element/PlaygroundOutput-*.js",
       "/paidia/cdn/element/catalog-*.js",

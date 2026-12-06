@@ -136,22 +136,23 @@ Regular expressions must work under Shiki's JavaScript engine. The kit checks ev
 tokenizes every example.
 
 **Compiled grammars.** A page translates each rule's Oniguruma pattern to JavaScript before it
-can colour anything, with a 17.8 kB translator. `assemble` does it once at build time, writes
-`<name>.compiled.json` beside the grammar and lists it as `grammar.compiled`; a page then reads
-it as data and downloads no translator. `assemble` keeps the file only where the tokens of your
-examples and sample files equal the translated grammar's. When it cannot, it prints a line and
-ships the grammar alone, which still works:
+can colour anything, with a 17.8 kB translator. `assemble` does it once at build time and writes
+`<name>.compiled.json`: the grammar with its patterns translated, listed as `grammar.compiled`.
+A page fetches that file in place of the grammar, as data, and downloads no translator.
+`assemble` keeps the file only where the tokens of your examples and sample files equal the
+translated grammar's. When it cannot, it prints a line and ships the grammar alone, which still
+works:
 
 ```
-my-language.tmLanguage.json: not compiled, shipped as source only: the end pattern "\\]\\1\\]" refers to the begin match, which the tokenizer fills in at run time
+my-language.tmLanguage.json: not compiled, shipped as source only: the pattern "(?:\\G|^)…" needs the translator's own RegExp (strategy: a \G inside an alternative, say), which is not data
 ```
 
-A rule whose `end` or `while` refers to what `begin` matched (`\1`, the closing bracket of a
-Lua long string, the closing tag of a here-document) cannot be compiled: use a fixed closing
-pattern where the language allows. `mkLanguage` compiles only when given
-`nodeModules = inputs.paidia.packages.${system}.node-modules` (Shiki is the one npm package the
-builder then imports; without it the derivation stays what it was and prints that it did not
-compile). `paidia check` fails a compiled form that is stale or differs.
+An `end` or `while` that refers to what `begin` matched (`\1`) compiles. A `\G` inside an
+alternative does not: put it first, or in a rule of its own, where the language allows.
+`mkLanguage` compiles only when given `nodeModules = inputs.paidia.packages.${system}.node-modules`
+(Shiki is the one npm package the builder then imports; without it the derivation stays what it
+was and prints that it did not compile). `paidia check` fails a compiled form that is stale or
+differs.
 
 ### Word characters
 

@@ -14,7 +14,7 @@
       "/headless/kernel-*.js",
       "/headless/markup-*.js",
       "/index.json",
-      "/packages/echo.*/echo.tmLanguage.json",
+      "/packages/echo.*/echo.tmLanguage.compiled.json",
       "/packages/echo.*/manifest.json"
     ]
   }
