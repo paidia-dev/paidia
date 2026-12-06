@@ -12,7 +12,14 @@
  * themed by the page's custom properties (`playground.css`); `part` names the pieces for
  * `::part()`.
  */
-import { type Activity, playgroundActivity, playgroundFailure } from "../core/controls/index.ts";
+import {
+  type Activity,
+  controlNamed,
+  LAZY_CONTROLS,
+  loadControl,
+  playgroundActivity,
+  playgroundFailure,
+} from "../core/controls/index.ts";
 import type { Token } from "../core/highlight.ts";
 import type { Keymap } from "../core/editor.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
@@ -47,6 +54,8 @@ export interface PlaygroundViewOptions {
   onUse?: ((id: string) => void) | undefined;
   /** Called with what the toolbar's indicator draws (after its delay), for a host's own states (D106). */
   onIndicator?: ((activity: Activity) => void) | undefined;
+  /** The playground's title: what Download names its file after (D91). */
+  title?: string | undefined;
   /** The controls are unavailable, as a disabled form control's are (D118). */
   disabled?: boolean | undefined;
   /** The element whose light DOM may hold a copy of an output the page wrote beside its code (D86). */
@@ -119,6 +128,7 @@ export function mountPlayground(
           keymap: options.keymap,
           examples: examples().length,
           readOnly: pg.readOnly,
+          title: options.title,
           notice: settings().sandbox.consent === "notice",
         }),
         before: (which) => {
@@ -133,6 +143,20 @@ export function mountPlayground(
       drawn.set(name, found);
     }
     return found;
+  }
+
+  /** A control that loads on demand is drawn once its chunk is in (D91). */
+  const asked = new Set<string>();
+  function loaded(name: string): boolean {
+    if (!LAZY_CONTROLS.includes(name) || controlNamed(name)) return true;
+    if (!asked.has(name)) {
+      asked.add(name);
+      void loadControl(name).then(
+        () => update(),
+        () => {},
+      );
+    }
+    return false;
   }
 
   // The code.
@@ -182,6 +206,27 @@ export function mountPlayground(
       };
     },
   );
+
+  // The fields of the selected output, when it asks the reader for input (D91): a chunk that fills
+  // the group once the feature holds values for the output.
+  const inputs = h("div", { class: "pg-input", part: "input", role: "group" });
+  let fieldsModule: typeof import("./input-fields.ts") | undefined;
+  function inputFields(id: string | undefined): Node | undefined {
+    const asks = id !== undefined && pg.snapshot.input[id] !== undefined;
+    if (!asks) {
+      fieldsModule?.fill(inputs, pg, undefined, t);
+      return undefined;
+    }
+    if (!fieldsModule) {
+      void import("./input-fields.ts").then((m) => {
+        fieldsModule = m;
+        if (!destroyed) update();
+      });
+      return undefined;
+    }
+    fieldsModule.fill(inputs, pg, id, t);
+    return inputs;
+  }
 
   // The selected output's pane.
   let pane: { id: string; view: Pane } | undefined;
@@ -341,7 +386,7 @@ export function mountPlayground(
         );
       }
       // A control that does not apply now is not in the DOM.
-      const names = toolbarItems().filter((name) => DRAWN.includes(name));
+      const names = toolbarItems().filter((name) => DRAWN.includes(name) && loaded(name));
       for (const [name, drawnControl] of drawn)
         if (!names.includes(name)) {
           drawnControl.destroy();
@@ -413,6 +458,7 @@ export function mountPlayground(
       editor,
       chain ? usesError : undefined,
       words ? failure : undefined,
+      bare ? undefined : inputFields(current()),
       ...(copyName ? [copyTabs, copyPane] : list.length > 0 ? [tablist, ...shown] : []),
     ]);
   }
@@ -496,6 +542,7 @@ export function mountPlayground(
       tabs.destroy();
       pane?.view.destroy();
       pane = undefined;
+      fieldsModule?.fill(inputs, pg, undefined, t);
       messages.destroy();
       container.replaceChildren();
     },

@@ -6,6 +6,7 @@
  */
 import type { EditorFeature, Keymap } from "../core/editor.ts";
 import { cellsOf } from "../core/cells.ts";
+import { pressControl } from "../core/controls/index.ts";
 import { createTranslator, type MessageOverrides, resolveLanguage } from "../core/i18n.ts";
 import {
   createPlayground,
@@ -133,6 +134,9 @@ class PaidiaPlaygroundImpl implements Implementation {
       else if (command === "--stop") model.stop();
       else if (command === "--reset") void model.reset().catch(() => {});
       else if (command === "--edit") model.edit();
+      else if (command === "--copy" || command === "--download")
+        // The reader's press (the event) copies or saves (D91).
+        void pressControl(model, command.slice(2), event, { title: this.#title() });
     });
     // A label of the element focuses its editor, as a label focuses a `<textarea>`: the click a
     // label sends to the element has the element itself as its first target.
@@ -210,6 +214,7 @@ class PaidiaPlaygroundImpl implements Implementation {
       ...(rung ? { editor: rung } : {}),
       ...(this.#attr("keymap") === "vim" ? { keymap: "vim" as Keymap } : {}),
       ...(this.#attr("label") ? { label: this.#attr("label") as string } : {}),
+      ...(this.#attr("argv") ? { argv: this.#attr("argv") as string } : {}),
       ...(disable.length > 0 ? { disable } : {}),
       ...(Number.isFinite(timeout) && timeout > 0 ? { runTimeout: timeout } : {}),
     };
@@ -430,6 +435,11 @@ class PaidiaPlaygroundImpl implements Implementation {
     this.#view = undefined;
   }
 
+  /** What Download names its file after: the element's `title`, else its `label`. */
+  #title(): string | undefined {
+    return this.#attr("title") || this.#attr("label") || undefined;
+  }
+
   /** What the view draws from the element's attributes and properties. */
   #viewOptions(): PlaygroundViewOptions {
     const host = this.#host;
@@ -441,6 +451,7 @@ class PaidiaPlaygroundImpl implements Implementation {
       tabs: this.#tabs,
       toolbar: this.#toolbar,
       keymap: this.#attr("keymap") === "vim" ? "vim" : undefined,
+      title: this.#title(),
       messages: this.#messages,
       host,
       disabled: this.#disabled,

@@ -228,7 +228,7 @@ export interface PlaygroundProps extends HostProps {
   tabs?: string;
   /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
   live?: string;
-  /** The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named). */
+  /** The toolbar's items, from `run stop reset activate edit examples keymap copy download`, separated by spaces (default `run stop reset`; `edit`, `activate`, `copy` and `download` only when named). */
   toolbar?: string;
   /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   readOnly?: boolean;
@@ -240,6 +240,8 @@ export interface PlaygroundProps extends HostProps {
   start?: string;
   /** The accessible name of the editor. */
   label?: string;
+  /** The command line the arguments field starts with, for an output that takes `argv`: words split at spaces, `'…'` and `"…"` for words with spaces. Read when the playground is made. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). */
+  argv?: string;
   /** The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92). */
   dependsOn?: string;
   /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`. */
@@ -298,6 +300,14 @@ export interface PlaygroundProps extends HostProps {
   activateIcon?: ComponentChildren;
   /** Slot `activate-label`. Replaces Activate's label. */
   activateLabel?: ComponentChildren;
+  /** Slot `copy-icon`. An icon before Copy's label. */
+  copyIcon?: ComponentChildren;
+  /** Slot `copy-label`. Replaces Copy's label. */
+  copyLabel?: ComponentChildren;
+  /** Slot `download-icon`. An icon before Download's label. */
+  downloadIcon?: ComponentChildren;
+  /** Slot `download-label`. Replaces Download's label. */
+  downloadLabel?: ComponentChildren;
   /** The code changed: the new text, then the event's detail. Called for every change but the wrapper's own writes (`value`). */
   onChange?: (value: string, detail: { changes: unknown[]; value: string; by: "reader" | "host" }) => void;
   /** The engine, server or editor changed state. */
@@ -314,10 +324,10 @@ export interface PlaygroundProps extends HostProps {
 
 const playgroundSpec = /* @__PURE__ */ expand({
   tag: "paidia-playground",
-  attributes: "name language base scope remote chrome tabs live toolbar readOnly editor keymap start label dependsOn disable share storage storageKey runTimeout precompute autorun attach unstyled load",
+  attributes: "name language base scope remote chrome tabs live toolbar readOnly editor keymap start label argv dependsOn disable share storage storageKey runTimeout precompute autorun attach unstyled load",
   booleans: "readOnly precompute autorun attach unstyled",
   properties: "setup prelude tests examples messages",
-  slots: "toolbarSlot runIcon runLabel stopIcon stopLabel resetIcon resetLabel editIcon editLabel activateIcon activateLabel",
+  slots: "toolbarSlot runIcon runLabel stopIcon stopLabel resetIcon resetLabel editIcon editLabel activateIcon activateLabel copyIcon copyLabel downloadIcon downloadLabel",
   events: "onChange onState onItems onDiagnostics onLink",
   value: true,
 });
@@ -331,7 +341,7 @@ export function Playground(
 export interface PlaygroundControlProps extends HostProps {
   /** The id of the `paidia-playground` to control. */
   htmlFor?: string;
-  /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`. */
+  /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `copy`, `download`) or one the site defined with `defineControl`. */
   name?: string;
   /** The output a control such as Run or Refresh is for; every output by default. */
   output?: string;

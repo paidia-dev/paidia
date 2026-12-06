@@ -109,7 +109,7 @@ export const API: ElementApi[] = [
       m(
         "toolbar",
         "string",
-        "The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named).",
+        "The toolbar's items, from `run stop reset activate edit examples keymap copy download`, separated by spaces (default `run stop reset`; `edit`, `activate`, `copy` and `download` only when named).",
       ),
       m(
         "readonly",
@@ -128,6 +128,11 @@ export const API: ElementApi[] = [
         "`edit` or `focus` starts the language server on the reader's first edit or focus, not only on Run.",
       ),
       m("label", "string", "The accessible name of the editor."),
+      m(
+        "argv",
+        "string",
+        "The command line the arguments field starts with, for an output that takes `argv`: words split at spaces, `'…'` and `\"…\"` for words with spaces. Read when the playground is made. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91).",
+      ),
       m(
         "depends-on",
         "string",
@@ -368,6 +373,22 @@ export const API: ElementApi[] = [
       m("edit-label", "", "Edit's label."),
       m("activate", "", "The Activate button, where the page names `activate` in `toolbar`."),
       m("activate-label", "", "Activate's label."),
+      m("copy", "", "The Copy button, where the page names `copy` in `toolbar`."),
+      m("copy-label", "", "Copy's label."),
+      m(
+        "download",
+        "",
+        "The Download button, where the page names `download` in `toolbar`: not drawn for a package from outside the site's sources.",
+      ),
+      m("download-label", "", "Download's label."),
+      m(
+        "input",
+        "",
+        "The fields below the code for the selected output, when it takes input or has options: standard input, arguments, one group of choices for each option.",
+      ),
+      m("stdin", "", "The standard input's text area."),
+      m("argv", "", "The command-line arguments' field."),
+      m("option", "", "The group of choices for one of the output's options."),
       m("examples", "", "The examples menu."),
       m("keymap", "", "The Vim keys checkbox and its label."),
       m("note", "", "A note in the toolbar (`JavaScript fallback`)."),
@@ -424,6 +445,10 @@ export const API: ElementApi[] = [
       m("edit-label", "", "Replaces Edit's label."),
       m("activate-icon", "", "An icon before Activate's label."),
       m("activate-label", "", "Replaces Activate's label."),
+      m("copy-icon", "", "An icon before Copy's label."),
+      m("copy-label", "", "Replaces Copy's label."),
+      m("download-icon", "", "An icon before Download's label."),
+      m("download-label", "", "Replaces Download's label."),
     ],
     commands: [
       m("--run", "", "Runs."),
@@ -431,19 +456,21 @@ export const API: ElementApi[] = [
       m("--stop", "", "Stops."),
       m("--reset", "", "Resets."),
       m("--edit", "", 'Makes the code editable; with `editor="none"`, loads the editor then.'),
+      m("--copy", "", "Copies the code to the clipboard."),
+      m("--download", "", "Saves the program as a ZIP file: the code and the project's files."),
     ],
   },
   {
     tag: "paidia-control",
     className: "PaidiaControl",
     summary:
-      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap or Refresh, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Copy or Download, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
     attributes: [
       m("for", "string", "The id of the `paidia-playground` to control."),
       m(
         "name",
         "string",
-        "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`.",
+        "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `copy`, `download`) or one the site defined with `defineControl`.",
       ),
       m(
         "output",

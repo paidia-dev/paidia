@@ -77,7 +77,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named)."
+              "description": "The toolbar's items, from `run stop reset activate edit examples keymap copy download`, separated by spaces (default `run stop reset`; `edit`, `activate`, `copy` and `download` only when named)."
             },
             {
               "name": "readonly",
@@ -113,6 +113,13 @@
                 "text": "string"
               },
               "description": "The accessible name of the editor."
+            },
+            {
+              "name": "argv",
+              "type": {
+                "text": "string"
+              },
+              "description": "The command line the arguments field starts with, for an output that takes `argv`: words split at spaces, `'…'` and `\"…\"` for words with spaces. Read when the playground is made. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91)."
             },
             {
               "name": "depends-on",
@@ -961,6 +968,38 @@
               "description": "Activate's label."
             },
             {
+              "name": "copy",
+              "description": "The Copy button, where the page names `copy` in `toolbar`."
+            },
+            {
+              "name": "copy-label",
+              "description": "Copy's label."
+            },
+            {
+              "name": "download",
+              "description": "The Download button, where the page names `download` in `toolbar`: not drawn for a package from outside the site's sources."
+            },
+            {
+              "name": "download-label",
+              "description": "Download's label."
+            },
+            {
+              "name": "input",
+              "description": "The fields below the code for the selected output, when it takes input or has options: standard input, arguments, one group of choices for each option."
+            },
+            {
+              "name": "stdin",
+              "description": "The standard input's text area."
+            },
+            {
+              "name": "argv",
+              "description": "The command-line arguments' field."
+            },
+            {
+              "name": "option",
+              "description": "The group of choices for one of the output's options."
+            },
+            {
               "name": "examples",
               "description": "The examples menu."
             },
@@ -1149,6 +1188,22 @@
             {
               "name": "activate-label",
               "description": "Replaces Activate's label."
+            },
+            {
+              "name": "copy-icon",
+              "description": "An icon before Copy's label."
+            },
+            {
+              "name": "copy-label",
+              "description": "Replaces Copy's label."
+            },
+            {
+              "name": "download-icon",
+              "description": "An icon before Download's label."
+            },
+            {
+              "name": "download-label",
+              "description": "Replaces Download's label."
             }
           ],
           "cssProperties": [
@@ -1617,7 +1672,7 @@
         {
           "kind": "class",
           "name": "PaidiaControl",
-          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap or Refresh, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Copy or Download, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
           "customElement": true,
           "tagName": "paidia-control",
           "superclass": {
@@ -1636,7 +1691,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`."
+              "description": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `copy`, `download`) or one the site defined with `defineControl`."
             },
             {
               "name": "output",

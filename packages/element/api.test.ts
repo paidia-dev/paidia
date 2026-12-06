@@ -18,7 +18,7 @@ describe("the elements' documented API", () => {
   }
 
   /** The buttons the view draws from a control (D118): each has a part, `<name>-label` and two slots. */
-  const BUTTONS = ["run", "stop", "reset", "activate", "refresh", "edit"];
+  const BUTTONS = ["run", "stop", "reset", "activate", "refresh", "edit", "copy", "download"];
   const viewFiles = () => [
     ...["packages/view", "packages/view/items"].flatMap((dir) =>
       readdirSync(join(root, dir))

@@ -76,7 +76,7 @@
             },
             {
               "name": "toolbar",
-              "description": "The toolbar's items, from `run stop reset activate edit examples keymap`, separated by spaces (default `run stop reset`; `edit` and `activate` only when named).",
+              "description": "The toolbar's items, from `run stop reset activate edit examples keymap copy download`, separated by spaces (default `run stop reset`; `edit`, `activate`, `copy` and `download` only when named).",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -116,6 +116,14 @@
             {
               "name": "label",
               "description": "The accessible name of the editor.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "argv",
+              "description": "The command line the arguments field starts with, for an output that takes `argv`: words split at spaces, `'…'` and `\"…\"` for words with spaces. Read when the playground is made. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91).",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -453,7 +461,7 @@
         },
         {
           "name": "paidia-control",
-          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap or Refresh, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Copy or Download, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
           "attributes": [
             {
               "name": "for",
@@ -465,7 +473,7 @@
             },
             {
               "name": "name",
-              "description": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`) or one the site defined with `defineControl`.",
+              "description": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `copy`, `download`) or one the site defined with `defineControl`.",
               "value": {
                 "kind": "plain",
                 "type": "string"

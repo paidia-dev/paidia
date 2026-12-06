@@ -21,6 +21,7 @@
     keymap,
     start,
     label,
+    argv,
     dependsOn,
     disable,
     share,
@@ -50,6 +51,10 @@
     editLabel,
     activateIcon,
     activateLabel,
+    copyIcon,
+    copyLabel,
+    downloadIcon,
+    downloadLabel,
     onchange,
     onstate,
     onitems,
@@ -65,9 +70,9 @@
   const firstLanguage = untrack(() => language);
   // What the element has been given: the first value is already its text.
   let applied: string | undefined = first;
-  const attrs = $derived({ name, language, base, scope, remote, chrome, tabs, live, toolbar, readonly: readonly ? true : undefined, editor, keymap, start, label, "depends-on": dependsOn, disable, share, storage, "storage-key": storageKey, "run-timeout": runTimeout, precompute: precompute ? true : undefined, autorun: autorun ? true : undefined, attach: attach ? true : undefined, unstyled: unstyled ? true : undefined, load });
+  const attrs = $derived({ name, language, base, scope, remote, chrome, tabs, live, toolbar, readonly: readonly ? true : undefined, editor, keymap, start, label, argv, "depends-on": dependsOn, disable, share, storage, "storage-key": storageKey, "run-timeout": runTimeout, precompute: precompute ? true : undefined, autorun: autorun ? true : undefined, attach: attach ? true : undefined, unstyled: unstyled ? true : undefined, load });
   const slotted = $derived(
-    Object.entries({ toolbar: toolbarSlot, "run-icon": runIcon, "run-label": runLabel, "stop-icon": stopIcon, "stop-label": stopLabel, "reset-icon": resetIcon, "reset-label": resetLabel, "edit-icon": editIcon, "edit-label": editLabel, "activate-icon": activateIcon, "activate-label": activateLabel }).filter(
+    Object.entries({ toolbar: toolbarSlot, "run-icon": runIcon, "run-label": runLabel, "stop-icon": stopIcon, "stop-label": stopLabel, "reset-icon": resetIcon, "reset-label": resetLabel, "edit-icon": editIcon, "edit-label": editLabel, "activate-icon": activateIcon, "activate-label": activateLabel, "copy-icon": copyIcon, "copy-label": copyLabel, "download-icon": downloadIcon, "download-label": downloadLabel }).filter(
       (entry): entry is [string, Snippet] => entry[1] !== undefined,
     ),
   );
