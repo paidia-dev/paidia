@@ -126,7 +126,7 @@
       checks.consumer = pkgs.runCommand "check-consumer" { } ''
         site=${config.packages.consumer-site}
         fail() { echo "consumer: $*" >&2; exit 1; }
-        grep -q 'class="pg' $site/index.html || fail "no playground shell in the island's page"
+        grep -q '<paidia-playground' $site/index.html || fail "no playground element in the island's page"
         grep -q 'island' $site/index.html || fail "the island's code is not in the page"
         grep -q '<paidia-playground' $site/fence/index.html || fail "the fence did not become <paidia-playground>"
         grep -q '<template data-outputs>' $site/fence/index.html || fail "the precompute fence got no outputs at build time"
@@ -185,17 +185,20 @@
       checks.frameworks = pkgs.runCommand "check-frameworks" { } ''
         site=${config.packages.frameworks-site}
         fail() { echo "frameworks: $*" >&2; exit 1; }
-        for page in react preact vue svelte angular; do
+        for page in react preact vue svelte solid angular; do
           html=$site/$page/index.html
           grep -q '<paidia-playground ' $html || fail "$page: no element in the server's HTML"
           grep -q 'language-echo' $html || fail "$page: the code is not in the server's HTML"
           grep -qi 'content-security-policy' $html || fail "$page: no policy"
           if grep -q ' style=' $html; then fail "$page: a style attribute, which the policy refuses"; fi
-          if grep -q '<script>' $html; then fail "$page: an inline script, which the policy refuses"; fi
-        done
-        # Angular binds the setup and the examples as properties; the others print templates.
-        for page in react preact vue svelte; do
-          grep -q '<template data-setup' $site/$page/index.html || fail "$page: the setup is not a template child"
+          # The setup and the examples are properties the wrapper sets, never markup of its own.
+          if grep -q '<template' $html; then fail "$page: a template child"; fi
+          if [ $page = solid ]; then
+            # Solid's server rendering leaves its hydration script to the page, admitted by hash.
+            grep -q "script-src 'self' 'sha256-" $html || fail "$page: the hydration script has no hash"
+          elif grep -q '<script>' $html; then
+            fail "$page: an inline script, which the policy refuses"
+          fi
         done
         [ -f $site/paidia/index.json ] || fail "no playgrounds directory"
         touch $out
