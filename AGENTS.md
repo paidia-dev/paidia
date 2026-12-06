@@ -70,9 +70,15 @@ Done (decisions in `docs/plan.md`, by number):
   (`modules.ts`, `checks.configurations`) and W1 (D110: load near the viewport, lean builds).
 - W2 (D111): the kernel behind its wall (`packages/kernel`, one entry), admission inside its
   connections, one HTML sink (`toNodes`).
-- Next: D108's work packages W3 to W27 in waves (`autorun` is W17), each under the number its
+- Wave 1 of D108: the highlighter on tokenizer primitives, `paidia/highlight` (D112); workers
+  by role, shared files once (D113); the editor ladder (`editor`: `none`, `basic`, `full`), the
+  session the only client, read-only in place (D114); D109's kernel rows: the reader's event,
+  provenance and admission, foreign engines on every page, package provenance, renderers
+  `built-in` by default (D115); headless controls, `paidia/controls` (D116).
+- Next: D108's work packages W8 to W27 in waves (`autorun` is W17), each under the number its
   table gives (reserved D90, D91, D94 to D102 keep their meaning; new ones take D110 to D125);
-  the message catalogues in 19 languages; a review panel before 1.0.0.
+  the message catalogues in 19 languages (shipped once an independent agent has checked them);
+  a review panel before 1.0.0.
 
 ## Hard rules
 
