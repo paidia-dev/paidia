@@ -5,6 +5,7 @@
  * server's session and what it draws; the attribute is live (a higher rung loads its chunk
  * then, a lower one keeps the text), and `readonly` changes the editor in place.
  */
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
 
@@ -34,6 +35,15 @@ async function open(page: Page, attributes: string): Promise<string[]> {
   return scripts;
 }
 
+/** WCAG 2.2 A and AA (axe-core, a test tool: no built file holds it): the playground has no violation. */
+const accessible = async (page: Page) => {
+  const { violations } = await new AxeBuilder({ page })
+    .include("#p")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
+};
+
 const fetched = (scripts: string[], name: string) => scripts.some((s) => s.includes(`/${name}-`));
 const text = (page: Page) =>
   page.evaluate(() => (document.getElementById("p") as { value?: string }).value);
@@ -45,6 +55,7 @@ test("editor=none keeps the page's code and downloads no editor, and the rung is
   // The page's code is shown by the element, as text, with no editor.
   await expect(page.locator("#p .pg-static")).toContainText("!wrong");
   await expect(page.locator("#p .cm-editor")).toHaveCount(0);
+  await test.step("none: no accessibility violation", () => accessible(page));
   await page.waitForTimeout(500);
   expect(fetched(scripts, "editor")).toBe(false);
   // Read-only is implied: nothing the reader does changes the code.
@@ -62,6 +73,7 @@ test("editor=none keeps the page's code and downloads no editor, and the rung is
   );
   await page.waitForTimeout(500);
   expect(fetched(scripts, "editor")).toBe(true);
+  await test.step("basic: no accessibility violation", () => accessible(page));
   expect(fetched(scripts, "editor-lsp")).toBe(false);
   expect(fetched(scripts, "lsp")).toBe(false);
   expect(fetched(scripts, "marked.esm")).toBe(false);
@@ -77,6 +89,7 @@ test("editor=none keeps the page's code and downloads no editor, and the rung is
   await expect(page.locator("#p .cm-lintRange-error")).toHaveCount(1);
   expect(fetched(scripts, "editor-lsp")).toBe(true);
   expect(fetched(scripts, "lsp")).toBe(true);
+  await test.step("full: no accessibility violation", () => accessible(page));
   expect(await text(page)).toBe(`${BODY} typed`);
 
   // Back to basic: the underlines go, the text and the editor stay.
@@ -200,6 +213,8 @@ test("editor=plain: the browser's own field, named, run by its key, Tab and Esca
     await expect(field).toHaveAccessibleName(/code/i);
     await expect(field).toHaveAccessibleDescription(/Escape/);
   });
+
+  await test.step("plain: no accessibility violation", () => accessible(page));
 
   await test.step("a click on the label focuses the field; typing is the reader's, and the field grows", async () => {
     await page.locator("#l").click();

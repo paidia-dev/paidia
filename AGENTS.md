@@ -108,6 +108,7 @@ Done (decisions in `docs/plan.md`, by number):
    - Dependencies of the permissive code: permissive only (MIT, BSD, Apache-2.0, ISC, Zlib,
      0BSD, BSL-1.0, Unicode-3.0, CC0-1.0, Unlicense); fonts also OFL-1.1, data also the W3C
      Document licence; a dev tool's data also CC-BY-4.0 if it is never shipped (`caniuse-lite`,
+     the author 2026-12-06), and a test tool also MPL-2.0 if it is never shipped (`axe-core`,
      the author 2026-12-06). A vendored file keeps its licence, noted in `REUSE.toml`. The
      remote may also take GPL-compatible dependencies. Anything else: ask first.
    - `LICENSES/` holds exactly the texts used; a contribution is under its directory's

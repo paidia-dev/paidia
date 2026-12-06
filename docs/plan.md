@@ -7921,4 +7921,12 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   reader's registry of presses, so no test can reach them alone. One (`upgrade()`'s early skip of
   code inside an element) is repeated by the check below it. The second layers stay, as defence
   in depth.
-
+- **axe-core, a test-only tool** (the author, 2026-12-06). `axe-core` and `@axe-core/playwright`
+  4.14.1 (MPL-2.0; released within the `.npmrc` `before=` exception) are dev dependencies. The
+  tests of the editor ladder (`tests/editor-rung.spec.ts`, in three browsers) run axe on the
+  playground at each rung (`none`, `plain`, `basic`, `full`) with the WCAG 2.2 A and AA tags,
+  and a violation fails the test. MPL-2.0 is file-level copyleft: it binds only a modified MPL
+  file, and none is modified, vendored or shipped. Nothing built holds axe: the element and
+  embed builds fail a chunk with a module of it (`packages/element/no-framework.ts`), and
+  `npm-check.ts` fails a file of the npm package that imports it. AGENTS.md rule 7 names the
+  licence. No file of theirs is in `REUSE.toml`.
