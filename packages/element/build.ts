@@ -21,11 +21,13 @@ import { noNodeEntry } from "./no-node-entry.ts";
 
 /**
  * The parse path's files, as groups of modules (paths below `packages/`):
- * - `playground`: the model and the view's base (the pane, the item frame, the linker, the
- *   indicator), with the frame protocol and the HTML sink the engines' frames use;
+ * - `playground`: the model and the playground view, with the frame protocol and the HTML sink
+ *   the engines' frames use;
+ * - `pane`: the pane's base (text and ANSI items, the item frame, the linker, the indicator),
+ *   which `<paidia-output>` and `<paidia-items>` load without the kernel;
  * - `outputs`: the protocol's output schemas;
- * - `snapshot`: the output snapshot, with the ANSI parser the pane draws with (not in `outputs`,
- *   which a static page fetches);
+ * - `snapshot`: the output snapshot, with the item validators (`protocol/items.ts`; `paidia/items` shares them) and the
+ *   ANSI parser (not in `outputs`, which a static page fetches);
  * - `catalog`: the catalogue, with the manifest's validators (a static page reads both).
  */
 const GROUP_PATHS = {
@@ -60,18 +62,20 @@ const GROUP_PATHS = {
     "core/facade.ts",
     "view/playground.ts",
     "element/playground.ts",
+    "frame/messages.ts",
+    "sandbox/frame/policy.ts",
+    "kernel/html.ts",
+  ],
+  pane: [
     "view/pane.ts",
     "view/item.ts",
     "view/linker.ts",
     "view/indicator.ts",
     "core/ansi.ts",
     "core/ranges.ts",
-    "frame/messages.ts",
-    "sandbox/frame/policy.ts",
-    "kernel/html.ts",
   ],
   outputs: ["protocol/schema.ts", "protocol/features.ts", "protocol/outputs.ts"],
-  snapshot: ["protocol/snapshot.ts", "protocol/ansi.ts"],
+  snapshot: ["protocol/snapshot.ts", "protocol/ansi.ts", "protocol/items.ts"],
   catalog: [
     "protocol/directory.ts",
     "kernel/frames.ts",

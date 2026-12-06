@@ -89,14 +89,24 @@ export const MODULES = {
     budget: 10500,
     reach: "page",
   },
+  pane: {
+    holds:
+      "the pane's base: text and ANSI items, the item frame and its links, the status indicator; what `<paidia-output>` and `<paidia-items>` draw with and `playground` shares, so neither carries the kernel (D126)",
+    by: ["`<paidia-playground>`", "`<paidia-output>`", "`<paidia-items>`"],
+    loads: "near",
+    needs: ["define", "controls"],
+    files: ["pane"],
+    budget: 15600,
+    reach: "page",
+  },
   playground: {
     holds:
       "the model, the engine, frames, the catalogue, the plain-DOM view of `<paidia-playground>` (toolbar, tabs, a pane with its text and ANSI items and its item frames, the live region)",
     by: ["`<paidia-playground>`"],
     loads: "near",
-    needs: ["define", "controls"],
+    needs: ["define", "controls", "pane"],
     files: ["playground"],
-    budget: 53300,
+    budget: 38100,
     reach: "kernel",
   },
   control: {
@@ -112,7 +122,7 @@ export const MODULES = {
     holds: "`<paidia-output>`'s view: the pane on its own, its toolbar with `controls`",
     by: ["`<paidia-output>`"],
     loads: "near",
-    needs: ["define", "controls", "playground"],
+    needs: ["define", "controls", "pane"],
     files: ["output"],
     budget: 1200,
     reach: "page",
@@ -222,9 +232,9 @@ export const MODULES = {
     holds: "`<paidia-items>`'s view: checked items, drawn as a pane draws them",
     by: ["`<paidia-items>`"],
     loads: "near",
-    needs: ["define", "playground"],
+    needs: ["define", "pane"],
     files: ["items"],
-    budget: 1600,
+    budget: 6200,
     reach: "page",
   },
   highlighter: {

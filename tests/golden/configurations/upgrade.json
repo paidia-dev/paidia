@@ -20,7 +20,7 @@
       "/element/editor-*.js",
       "/element/highlight-*.js",
       "/element/i18n-*.js",
-      "/element/items-*.js",
+      "/element/pane-*.js",
       "/element/playground-*.js",
       "/element/snapshot-*.js",
       "/packages/echo.*/echo.tmLanguage.compiled.json",

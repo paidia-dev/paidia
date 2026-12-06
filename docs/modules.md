@@ -17,9 +17,10 @@ a module only when something declares it, and only when its phase comes. Why and
 | `static-sheet` | the static view: the page's `<pre>` in the code's box, the toolbar's reserved row | the page's `<link>` | parse | – | 1.5 kB | data |
 | `upgrade` | `upgrade()`: plain code blocks wrapped as playgrounds | `data-upgrade` on the script, `upgrade()` | parse | `define` | 11.0 kB | page |
 | `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 10.5 kB | page |
-| `playground` | the model, the engine, frames, the catalogue, the plain-DOM view of `<paidia-playground>` (toolbar, tabs, a pane with its text and ANSI items and its item frames, the live region) | `<paidia-playground>` | near | `define`, `controls` | 53.3 kB | kernel |
+| `pane` | the pane's base: text and ANSI items, the item frame and its links, the status indicator; what `<paidia-output>` and `<paidia-items>` draw with and `playground` shares, so neither carries the kernel (D126) | `<paidia-playground>`, `<paidia-output>`, `<paidia-items>` | near | `define`, `controls` | 15.6 kB | page |
+| `playground` | the model, the engine, frames, the catalogue, the plain-DOM view of `<paidia-playground>` (toolbar, tabs, a pane with its text and ANSI items and its item frames, the live region) | `<paidia-playground>` | near | `define`, `controls`, `pane` | 38.1 kB | kernel |
 | `control` | `<paidia-control>`: one control drawn or wrapped, on `paidia/controls` | `<paidia-control>` | near | `define`, `controls`, `playground` | 1.8 kB | page |
-| `output` | `<paidia-output>`'s view: the pane on its own, its toolbar with `controls` | `<paidia-output>` | near | `define`, `controls`, `playground` | 1.2 kB | page |
+| `output` | `<paidia-output>`'s view: the pane on its own, its toolbar with `controls` | `<paidia-output>` | near | `define`, `controls`, `pane` | 1.2 kB | page |
 | `item-host` | what an item view is given (its catalogue, language, translator, linker, actions) and the loader of its chunk | an item of a kind the base pane does not draw | item | `playground` | 0.6 kB | page |
 | `view-code` | the view of a code item: highlighted spans, its mappings linked to the document | a code item | item | `playground`, `highlighter` | 1.3 kB | page |
 | `view-table` | the view of a table item | a table item | item | `playground` | 0.3 kB | page |
@@ -31,7 +32,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `view-frame` | the view of an item drawn by its renderer: the frame's host, `text/html`'s built-in renderer | `text/html`, a kind with a granted renderer, a kind with no view | item | `playground` | 2.2 kB | kernel |
 | `remote-notice` | the consent question for the site's remote, in the pane of the run that asked (D93) | a held-back press of Run (D93) | use | `playground` | 0.4 kB | page |
 | `pane-toolbar` | the toolbar of `<paidia-output controls>`: title, indicator, Run, Refresh, Stop | `controls` on `<paidia-output>` | use | `playground` | 0.5 kB | page |
-| `items` | `<paidia-items>`'s view: checked items, drawn as a pane draws them | `<paidia-items>` | near | `define`, `playground` | 1.6 kB | page |
+| `items` | `<paidia-items>`'s view: checked items, drawn as a pane draws them | `<paidia-items>` | near | `define`, `pane` | 6.2 kB | page |
 | `highlighter` | the highlighter (D112): Shiki's tokenizer primitives and JavaScript regex scanner, over a package's grammar, with its compiled patterns when it has them (D121) | the editor, uncoloured static code in a mounted view (`tokens()`), a code item, `paidia/highlight` | mount | `playground` | 17.7 kB | page |
 | `highlight-translate` | the translator (D121): Oniguruma patterns to JavaScript expressions, `oniguruma-to-es` | a package whose manifest lists no usable compiled grammar, `new Highlighter(grammars)` from `paidia/highlight`, given no `compiled` or `translate` | mount | `highlighter` | 18.3 kB | page |
 | `editor-basic` | CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours; read-only in place | `editor="basic"` or `"full"` (the default) on `<paidia-playground>` | edit | `playground`, `highlighter` | 104.2 kB | page |

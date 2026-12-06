@@ -65,7 +65,6 @@ cdn/element/host-HASH.js
 cdn/element/i18n-HASH.js
 cdn/element/index.js
 cdn/element/items-HASH.js
-cdn/element/items-HASH.js
 cdn/element/items.js
 cdn/element/launch-remote-HASH.js
 cdn/element/links-HASH.js
@@ -76,6 +75,7 @@ cdn/element/marks-HASH.js
 cdn/element/messages-HASH.js
 cdn/element/output-HASH.js
 cdn/element/outputs-HASH.js
+cdn/element/pane-HASH.js
 cdn/element/pane-toolbar-HASH.js
 cdn/element/playground-HASH.js
 cdn/element/playground.css

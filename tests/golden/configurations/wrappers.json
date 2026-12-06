@@ -2,12 +2,15 @@
   "react": {
     "parse": [
       "/assets/catalog-*.js",
+      "/assets/common-*.js",
       "/assets/controls-*.js",
       "/assets/define-*.js",
       "/assets/editor-*.js",
       "/assets/highlight-*.js",
       "/assets/messages-*.js",
       "/assets/output-*.js",
+      "/assets/outputs-*.js",
+      "/assets/pane-*.js",
       "/assets/pane-toolbar-*.js",
       "/assets/playground-*.js",
       "/assets/preload-helper-*.js",
@@ -29,12 +32,15 @@
   "preact": {
     "parse": [
       "/assets/catalog-*.js",
+      "/assets/common-*.js",
       "/assets/controls-*.js",
       "/assets/define-*.js",
       "/assets/editor-*.js",
       "/assets/highlight-*.js",
       "/assets/messages-*.js",
       "/assets/output-*.js",
+      "/assets/outputs-*.js",
+      "/assets/pane-*.js",
       "/assets/pane-toolbar-*.js",
       "/assets/playground-*.js",
       "/assets/preact-client.js",
@@ -56,12 +62,15 @@
   "vue": {
     "parse": [
       "/assets/catalog-*.js",
+      "/assets/common-*.js",
       "/assets/controls-*.js",
       "/assets/define-*.js",
       "/assets/editor-*.js",
       "/assets/highlight-*.js",
       "/assets/messages-*.js",
       "/assets/output-*.js",
+      "/assets/outputs-*.js",
+      "/assets/pane-*.js",
       "/assets/pane-toolbar-*.js",
       "/assets/playground-*.js",
       "/assets/preload-helper-*.js",
@@ -83,12 +92,15 @@
   "svelte": {
     "parse": [
       "/assets/catalog-*.js",
+      "/assets/common-*.js",
       "/assets/controls-*.js",
       "/assets/define-*.js",
       "/assets/editor-*.js",
       "/assets/highlight-*.js",
       "/assets/messages-*.js",
       "/assets/output-*.js",
+      "/assets/outputs-*.js",
+      "/assets/pane-*.js",
       "/assets/pane-toolbar-*.js",
       "/assets/playground-*.js",
       "/assets/preload-helper-*.js",

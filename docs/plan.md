@@ -7651,16 +7651,17 @@ question and each kind of item are views of `packages/view`.
   toolbar, `Uses` and `createPlayground`.
 - **Chunking** (`CHUNK_GROUPS` in `build.ts`, rolldown `codeSplitting.groups`): a module that
   several entries share becomes a file of its own, and each file costs a request at parse. So
-  four groups fix the files: `playground` (the model, the kernel, the pane, the item frame, the
-  linker, the indicator, ANSI and the HTML sink the kernel imports; the same file set as before
-  W9b), `outputs` (the item validators), `snapshot` and `catalog`. Groups use
-  `includeDependenciesRecursively: false` and `preserveEntrySignatures: "allow-extension"`.
-  What a view needs but the base does not (item hosts, views, notice, toolbar) stays out of
-  every static graph. Because the pane lives in `playground`, `output` and `items` need it.
-- **Measured** (brotli kB; main `7fff5bdf` in brackets): `playground` 52.2 (52.5), `upgrade` 10.8
-  (10.8), `output` 1.2 (73.3, with its own pane), `items` 1.6 (75.0), the views 0.3 to 2.9 each,
-  `item-host` 0.6, `remote-notice` 0.4, `pane-toolbar` 0.5. Configurations: `basic` 187.2
-  (215.9), `full` 201.3 (230.1), `readonly-none` 203.0 (231.7), `wrappers` 281.3 (315.1),
-  `headless` 38.35 (38.35); `run` 85.1 and `parts` 86.7 now count all four languages (the
-  carve-out is gone); `run` with text only is 66.1 (66.4 on main). The parse phase fetches
-  main's number of files in every configuration (`items-*` stands where `linker-*` stood).
+  five groups fix the files: `playground` (the model, the kernel, the playground view, the frame
+  protocol and the HTML sink the kernel imports), `pane` (the base pane: text and ANSI items,
+  the item frame, the linker, the indicator), `outputs` (the item schemas), `snapshot` (with the
+  item validators `paidia/items` shares) and `catalog`. `pane` stands where `linker` stood on
+  main, so every page keeps main's parse files, and `<paidia-output>` and `<paidia-items>` load
+  `pane` without the kernel. Groups use `includeDependenciesRecursively: false` and
+  `preserveEntrySignatures: "allow-extension"`. What a view needs but the base does not (item
+  hosts, views, notice, toolbar) stays out of every static graph.
+- **Measured** (brotli kB; main `7fff5bdf` in brackets): `playground` 37.3 (52.5 with the pane),
+  `pane` 15.3, `upgrade` 10.8 (10.8), `output` 1.1 on `pane` (73.3), `items` 6.0 on `pane`
+  (75.0), the views 0.3 to 2.9 each, `item-host` 0.5, `remote-notice` 0.4, `pane-toolbar` 0.5.
+  Configurations: `basic` 187.5 (215.9), `full` 201.7 (230.1), `readonly-none` 203.3
+  (231.7), `wrappers` 283.8 (315.1), `headless` 38.35 (38.35); `run` 85.4 and `parts` 87.1 now
+  count all four languages (the carve-out is gone); `run` with text only is 66.4 (66.4 on main).
