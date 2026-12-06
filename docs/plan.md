@@ -7613,3 +7613,79 @@ planned. The rule is `.claude/rules/tests.md`; the changes below apply it.
   reader's registry of presses, so no test can reach them alone. One (`upgrade()`'s early skip of
   code inside an element) is repeated by the check below it. The second layers stay, as defence
   in depth.
+
+### D127. Wrappers native to their frameworks (W9c, 2026-12-06)
+
+`paidia/solid` is a generated wrapper like the others (`packages/adapters/solid`), and every
+wrapper (React, Preact, Vue, Svelte, Solid, Angular) takes the same shape, printed from
+`packages/element/api.ts`:
+
+- **The code is bound both ways.** `value` and `defaultValue`, `onChange(value, detail)`
+  (Vue `v-model`, Svelte `bind:value`, Angular `[(value)]`). The static view (a `<pre><code>`)
+  is made once from the first value and never changes: the element reads a change of its light
+  DOM as the site's new text (D118). The wrapper writes `element.value` only when the prop
+  changed, with the first value seeded as already applied, and never over the reader's edits: an
+  echo of a text the element reported is ignored by the element (a window of 32 texts), so a page
+  that is slow to write the text back (the React page in the test waits 30 ms) loses nothing. The
+  page's own write is not reported as an edit (`detail.by === "host"`).
+- **State is `select()`.** `usePlaygroundState(model, pick)` (React, Preact, Vue),
+  `playgroundState(getter, pick).current` (Svelte, over `createSubscriber`), `playgroundSignal`
+  (Angular; Preact's in `paidia/preact/signals` over `@preact/signals-core`),
+  `createPlaygroundState(model, pick)` (Solid, an accessor). A component renders when its slice
+  changes, not for the code: the consumer pages count renders to prove it. Svelte's
+  `playgroundStore` is gone.
+- **Setup, prelude, tests and examples are properties**, not `<template>` children; **slots are
+  props, snippets or content**, each in a `<span slot>` (the element's sheet gives it
+  `display: contents`). A slot named like an attribute (`toolbar`) is `toolbarSlot` in React,
+  Preact, Solid and Svelte props; Vue keeps `#toolbar`, Angular `slot="toolbar"`.
+- **No HTML sink in a wrapper:** no `createStaticVNode`, `{@html}` or `dangerouslySetInnerHTML`;
+  the three sink exemptions in `biome.json` went. `StaticCode` takes `tokens`.
+- **Solid** is written with `Dynamic` and `createComponent`, no JSX, so tsc gives plain JavaScript
+  and a site needs no Solid compiler plugin for it. Solid 2 has no `prop:` or `on:`: properties
+  and listeners are set in `createEffect(compute, apply)` and `onSettled`. `createElementPlayground()`
+  returns `[model, ref]` (a tuple: a ref callback has to exist before the model does). A
+  server's HTML leaves the hydration runtime to the page, as an inline script: a strict policy
+  admits it by hash (`solidHydrationHash()` of the Astro integration stays for `@astrojs/solid-js`).
+- **Angular** is a standalone component per element on the element's selector, with
+  `template: "<ng-content />"`, signal `input()`s, `output()`s, and `value = model<string>()`
+  implementing `FormValueControl<string>` (a type-only import of `@angular/forms/signals`), so
+  `[(value)]` and `[formField]` both bind it, with no `ControlValueAccessor`. It works zoneless:
+  every state is a signal, properties are written in `afterRenderEffect` (browser only) and
+  attributes are host bindings (so a prerendered page has them). It is a component, not a
+  directive, because the template checker accepts a custom element's tag without
+  `CUSTOM_ELEMENTS_SCHEMA` only where a component matches it. Outputs are the events' names,
+  except `edited` for `playground-change` (an output `change` would collide with the DOM event),
+  and `touch` (focus left the element) for signal forms. The field's inputs use the names
+  `FormUiControl` gives them (`readonly`, `name`). The package is compiled by `ngc` in partial mode
+  (`tsconfig.npm-angular.json`): Angular's library format, linked by the site's build, because
+  compiling in the browser (JIT) needs `eval`, which a page's policy refuses.
+  `@angular/compiler-cli` is a dev dependency (MIT, 22.3.2, the version of `@angular/core`).
+  Peers: `@angular/core` and `@angular/forms` 22 or later (signal forms' `FormValueControl`),
+  `@preact/signals-core` 1.9 or later, all optional.
+- **Preact signals, found:** `signal(initial, { watched, unwatched })` of `@preact/signals-core`
+  calls `watched` when the first subscriber (an effect, or a component through
+  `@preact/signals`) reads it and `unwatched` when the last goes, so the model's `select()`
+  subscription exists only while the slice is read; a test holds this.
+- **Angular `[formField]`, found:** it binds any node whose directive has a `value` model (it
+  looks for the `FormValueControl` contract on the directives of the node), writes `readonly`,
+  `disabled` and `name` as inputs, and calls `touch`; the consumer page proves a field written by
+  the form shows in the editor and the reader's edits reach the field.
+
+**Measured** (2026-12-06, brotli of the scripts a page loads, Chromium; the pages are built in
+Vite's and Angular's development mode to see hydration warnings, as before, now also minified):
+`wrappers` React 290.1 kB, Preact 238.4, Vue 269.2, Svelte 255.3, Solid 282.6, Angular 324.2
+(with `@angular/forms/signals` for the form field, which is the page's, not the wrapper's); the
+ceiling is 324.6 kB (was 321.4; the previous measure, 315.1 kB, was unminified). Packed npm
+package 939,008 to 944,128 bytes.
+
+**Facts relied on** (checked 2026-12-06): Solid 2.0.4 `solid-js` and `@solidjs/web` (`Dynamic`,
+`createEffect(compute, apply)`, `onSettled`, `from`, `hydrate`, `generateHydrationScript`);
+Angular 22.3.2 (`input()`, `output()`, `model()`, `afterRenderEffect`, `FormValueControl`,
+`FormField` of `@angular/forms/signals`); Svelte 5.60 runes and `createSubscriber`; Vue 3.5
+`watchPostEffect` and `SlotsType`; React 19 and Preact 11 layout effects.
+
+**Deviations from the brief.** `createElementPlayground()` returns `[model, ref]`; Angular's
+`playground-change` output is `edited`; `@angular/core` 22 or later (signal forms), the earlier
+peer was 20; the page's Solid hydration needs the inline script and its hash; the consumer
+`wrappers` ceiling grew by 2.7 kB. `packages/solid` stays until W9b's merge (the element still
+draws its rich panes with it).

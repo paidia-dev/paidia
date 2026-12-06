@@ -1,5 +1,26 @@
 # Migrating
 
+## Wrappers native to their frameworks (D127)
+
+| Before | Now | `sed` |
+|---|---|---|
+| React, Preact: `code`, `defaultCode`, `onCodeChange(code)` | `value`, `defaultValue`, `onChange(value, detail)`; `detail.by` says who wrote (`reader`, `host`, …) and the page's own write is not reported | `code=` to `value=`, `defaultCode=` to `defaultValue=`, `onCodeChange` to `onChange` |
+| Vue: `v-model:code`, `@code-change` | `v-model` (`modelValue`), `defaultValue`, `@change(value, detail)` | `v-model:code` to `v-model` |
+| Svelte: `bind:code`, `defaultCode`, `oncodechange` | `bind:value`, `defaultValue`, `onchange(value, detail)` | `bind:code` to `bind:value` |
+| Angular: an attribute-only component with a `code` input | one standalone component per element: `[(value)]` (a `model()`) or `[formField]` of a signal form (`FormValueControl<string>`, no `ControlValueAccessor`), `(edited)` for the detail, `(touch)`, typed outputs; no zone.js; `@angular/core` and `@angular/forms` 22 or later | `[code]` to `[(value)]` |
+| `<template>` children of the element (setup, prelude, tests, examples) | props, set as properties of the element: `setup`, `prelude`, `tests`, `examples` | pass them as props |
+| A slot as a child with a `slot` attribute | a prop (`runIcon`, `stopLabel`; a slot named like an attribute, `toolbar`, is `toolbarSlot`), a Svelte snippet, a Vue named slot, an Angular `slot="…"` child; each is drawn in a `<span slot>` | rename the prop |
+| `StaticCode`'s `html` prop (`paidia/react/server`) | `tokens` (`{ from, to, classes }`, from `highlightRanges` or `Highlighter.tokenize`): spans, no HTML | pass tokens |
+| `playgroundStore(pg)` (Svelte) | `playgroundState(() => pg, (s) => s.phase).current`: a slice of `select()` | pass a pick |
+| `paidia/solid`: `Playground`, `PlaygroundOutput`, `PlaygroundItems` (Solid components that drew the views) | the same names, generated wrappers of the elements, and `PlaygroundControl`; `Playground` takes `value`, `defaultValue` and `onChange(value, detail)` | none |
+| `paidia/solid`: `createPlayground`, `trackPlayground`, `untracked` | `createModel` from `paidia/core`; `createPlaygroundState(model, pick)` is an accessor over a slice, and `const [model, ref] = createElementPlayground()` gives the model of an element (pass `ref` to `Playground`) | `createPlayground(` to `createModel(` |
+| `paidia/solid`: `configure` | `configure` from `paidia/element/define` | change the import |
+| `paidia/solid`: `createTranslator`, `registerLocale`, `createMessages`, `MessagesContext`, `useMessages`, `Catalogue`, `MessageKey`, `Translator` | `createTranslator`, `registerLocale` and the types from `paidia/i18n`; an element takes `messages`, so the context is gone | change the import |
+| `paidia/solid`: `failureText`, `formatBytes`, `formatSeconds`, `playgroundStatus` | `paidia/controls` | change the import |
+| `paidia/solid`: `addStyleSheet`, `setDefaultStyles`, `linkerFor`, the item components and the toolbar parts | `configure({ defaults })` and the element's parts and slots (D106); item views come with the rich views | none |
+| `paidia/solid`: the types `PlaygroundOptions`, `PlaygroundState`, `RunResult`, `Diagnostic`, … | `paidia/core` and `paidia/element`; `PlaygroundModel` and `PlaygroundSnapshot` also from `paidia/solid` | change the import |
+| `paidia/solid/playground.css` | `paidia/static.css` and the themes (`paidia/themes/*.css`) | change the import |
+
 ## The editor ladder, one language-server client, read-only in place (D114)
 
 | Before | Now | `sed` |

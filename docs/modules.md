@@ -75,4 +75,4 @@ script is within the ceiling below (brotli, every phase).
 | `full` | the default, a language with a server | 234.7 kB | – |
 | `headless` | `createModel` and one run, bundled by Vite, in a page | 39.2 kB | – |
 | `embed` | `editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers | 196.1 kB | – |
-| `wrappers` | React, Preact, Vue, Svelte and Angular, rendered on a server and hydrated, on `full` | 321.4 kB | – |
+| `wrappers` | React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full` | 324.6 kB | – |

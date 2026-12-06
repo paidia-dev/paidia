@@ -447,7 +447,7 @@ addStyleSheet(`
 The Solid front end draws in the page, not in a shadow root, so link or import
 `playground.css` as before (it is the same layered sheet) and style the classes as in any page:
 rules outside a layer beat it. The editor alone keeps a shadow root. `addStyleSheet()` and
-`setDefaultStyles()` are exported from `paidia/solid` (and `paidia/core`) and
+`setDefaultStyles()` are exported from `paidia/core` and
 reach that root. The editor's host element carries `part="editor"` and exports the editor's
 parts, so `.pg-editor::part(editor-content) { … }` works in the page. For `unstyled`, leave out
 `playground.css` and call `setDefaultStyles(false)`.

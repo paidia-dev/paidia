@@ -95,7 +95,7 @@ export interface PropertyProp {
 export interface EventProp {
   /** The DOM event: `playground-change`. */
   event: string;
-  /** The prop: `onCodeChange`. */
+  /** The prop: `onChange`. */
   prop: string;
   /** The event's `detail` as TypeScript. */
   detail: string;

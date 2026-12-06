@@ -223,36 +223,39 @@ peer dependency of `paidia`.
 | Framework | Install | Use |
 |---|---|---|
 | React 18, 19; Next.js, React Router | `npm i paidia react` | `import { Playground, PlaygroundOutput } from "paidia/react"` |
-| Preact 11 | `npm i paidia preact` | `import { Playground } from "paidia/preact"` |
-| Solid 2 | `npm i paidia solid-js` | `paidia/solid` (the components), or the bare elements with `import "paidia/types/solid"` |
+| Preact 11 | `npm i paidia preact` | `import { Playground } from "paidia/preact"`; signals: `paidia/preact/signals` (`@preact/signals-core`) |
+| Solid 2 | `npm i paidia solid-js @solidjs/web` | `import { Playground } from "paidia/solid"` |
 | Vue 3.5; Nuxt | `npm i paidia vue` | `import { Playground } from "paidia/vue"` |
 | Svelte 5; SvelteKit | `npm i paidia svelte` | `import { Playground } from "paidia/svelte"` (components as source: your build compiles them) |
-| Angular 20 and later | `npm i paidia @angular/core` | the bare elements with `CUSTOM_ELEMENTS_SCHEMA`; `import { playgroundSignal } from "paidia/angular"` |
+| Angular 22 and later | `npm i paidia @angular/core @angular/forms` | `import { Playground } from "paidia/angular"` (standalone, signals, no zone.js) |
 
 ```tsx
 import { Playground, PlaygroundOutput } from "paidia/react";
 
-<Playground id="p" language="python" code={code} onCodeChange={setCode} onItems={(d) => …} />
+<Playground id="p" language="python" value={code} onChange={setCode} onItems={(d) => …} />
 <PlaygroundOutput htmlFor="p" output="run" controls />
 ```
 
-A wrapper renders the element with its attributes and the code as a `<pre><code>` child, and
-`setup`, `prelude`, `tests` and `examples` as `<template>` children, so the server's HTML has them.
-It sets the properties that are not text (`messages`) and listens to the events in a layout effect,
-so it works while hydrating and before the element is defined; it loads the elements' definition
-in the browser, so a page need not import `paidia/element/define`. `code` with
-`onCodeChange` is controlled: the wrapper writes the element only when it differs, and a write of
-the page's own does not come back as an edit (`defaultCode` is the uncontrolled form). Handlers are
-`onCodeChange(code, detail)`, `onState`, `onItems`, `onDiagnostics`, `onLink`, `onBind` and `onRender`.
-A bundled page whose playgrounds directory is not beside the bundle calls
+A wrapper renders the element with its attributes and the code as a `<pre><code>` child (the static
+view, made once from the first value, so the server's HTML has it). It sets the properties that are
+not text (`messages`, `setup`, `prelude`, `tests`, `examples`) and listens to the events in an
+effect, so it works while hydrating and before the element is defined; it loads the elements'
+definition in the browser, so a page need not import `paidia/element/define`. `value` with
+`onChange` binds the code both ways: the wrapper writes the element only when the prop changed,
+a write of the page's own does not come back as an edit, and the reader's text stays (the element
+ignores an echo of a text it reported); `defaultValue` is the uncontrolled form. Handlers are
+`onChange(value, detail)`, `onState`, `onItems`, `onDiagnostics`, `onLink`, `onBind` and `onRender`,
+typed from the element's API. A named slot (`run-icon`) is a prop (`runIcon`, a node) drawn in a
+`<span slot>`. A bundled page whose playgrounds directory is not beside the bundle calls
 `configure({ base: "/paidia/" })` from `paidia/element/define` before any Run: the frame documents
 come from that directory, never from an element's `base`, which names packages only.
-`usePlaygroundState(model, pick?)` and `useElementPlayground(ref)` read the model. In a React Server
-Component, pass `<StaticCode language code html? />` from `paidia/react/server` as the
-children of `<Playground>`: the code reaches the page as HTML, none of it as JavaScript. A wrapper
-renders no `style` attribute, so a strict page policy holds.
+`usePlaygroundState(model, pick?)` and `useElementPlayground(ref)` read the model, and a component
+that reads one slice renders when the slice changes. In a React Server Component, pass
+`<StaticCode language code tokens? />` from `paidia/react/server` as the children of `<Playground>`:
+the code reaches the page as spans, none of it as JavaScript. A wrapper renders no `style`
+attribute and no HTML of its own, so a strict page policy holds.
 
-Vue and Svelte are the same wrapper in their own spelling (docs/plan.md D89). Props keep the
+The others are the same wrapper in their own spelling (docs/plan.md D89, D127). Props keep the
 attributes' names, camelCased (`readonly`, `storageKey`, `for`), as a template spells them.
 
 ```vue
@@ -262,7 +265,7 @@ import { Playground } from "paidia/vue";
 const code = ref('print("hi")');
 </script>
 <template>
-  <Playground language="python" v-model:code="code" @items="log" />
+  <Playground language="python" v-model="code" @items="log" />
 </template>
 ```
 
@@ -271,28 +274,33 @@ const code = ref('print("hi")');
   import { Playground } from "paidia/svelte";
   let code = $state('print("hi")');
 </script>
-<Playground language="python" bind:code onitems={(d) => log(d)} />
+<Playground language="python" bind:value={code} onitems={(d) => log(d)} />
 ```
 
-In Vue, `code` with `@code-change(code, detail)` is the same controlled form, `@state`, `@items`,
+In Vue, `v-model` with `@change(value, detail)` is the same binding, `@state`, `@items`,
 `@diagnostics`, `@link`, `@bind` and `@render` are the other events, the default slot is the static
-view, and `usePlaygroundState(model, pick?)` (a `ShallowRef`) and `useElementPlayground(ref)` read
-the model; a component exposes its `element`. In Svelte the handlers are the props `oncodechange(code,
-detail)`, `onstate`, `onitems`, `ondiagnostics`, `onlink`, `onbind` and `onrender`, `children` is the
-static view, `bind:element` is the custom element, and `playgroundState(() => model)` (a read in
-an effect or a template follows the snapshot), `elementPlayground(() => element)` and
-`playgroundStore(model)` (a `Readable`, for `$store`) read the model. The Svelte components ship as
-source, as Svelte libraries do; their types are in the package. Server rendering (Nuxt, SvelteKit)
-prints the element and its static view, and the client hydrates it with no warning.
+view, a named slot is `#run-icon`, and `usePlaygroundState(model, pick?)` (a `ShallowRef`) and
+`useElementPlayground(ref)` read the model; a component exposes its `element`. In Svelte the
+handlers are the props `onchange(value, detail)`, `onstate`, `onitems`, `ondiagnostics`, `onlink`,
+`onbind` and `onrender`, a slot is a snippet prop (`runIcon`), `bind:element` is the custom element,
+and `playgroundState(() => model, pick?)` (`.current` follows the slice in an effect or a template)
+and `elementPlayground(() => element)` read the model. The Svelte components ship as source, as
+Svelte libraries do; their types are in the package. Server rendering (Nuxt, SvelteKit) prints
+the element and its static view, and the client hydrates it with no warning.
 
-Angular uses the elements as they are, so there is no component: `[value]`, `[messages]` and
-`(playground-change)` bind on `<paidia-playground>` with `schemas: [CUSTOM_ELEMENTS_SCHEMA]`, and
-the static view is the element's child. `paidia/angular` has `playgroundSignal(source, pick?)`
-(a `Signal` of the snapshot or a part; `source` is the model, the element or a `viewChild()`'s
-`ElementRef`, in an injection context), `elementPlayground(source)`, `defineElements()` (call it
-from `afterNextRender`: the definition extends `HTMLElement`, which a server lacks) and the elements'
-types (`PaidiaPlaygroundElement`, `PaidiaPlaygroundEventMap`). It works zoneless or not and with
-Angular's prerendering and server rendering. Directives for template type checking are not built.
+In Solid, `createElementPlayground()` returns `[model, ref]` (give `ref` to `<Playground>`), and
+`createPlaygroundState(model, pick?)` is an accessor over a slice. The wrapper is written without
+JSX, so it needs no Solid compiler plugin; the page's own JSX does. Solid's server rendering leaves
+its hydration script to the page: a strict policy admits it by hash.
+
+Angular has a standalone component per element (`Playground`, `PlaygroundOutput`, …) with signal
+inputs and outputs: `[(value)]` binds the code, `[formField]` binds a field of a signal form
+(`FormValueControl<string>`; there is no `ControlValueAccessor`), `(edited)` carries the detail of a
+change, `(touch)` marks the field touched, and the static view and a slot (`slot="run-icon"`) are
+the element's children. `paidia/angular` also has `playgroundSignal(source, pick?)` (a `Signal` of
+the snapshot or a part, in an injection context), `elementPlayground(source)` and the elements'
+types. It needs no zone.js and works with Angular's prerendering and server rendering. The package
+is compiled in Angular's partial format, so your build links it.
 
 Editors: `paidia/html-custom-data.json` (VS Code: `"html.customData"`),
 `paidia/web-types.json` (JetBrains) and `paidia/custom-elements.json`.
@@ -392,7 +400,7 @@ Apache-2.0 and what a language's own build imports, and `@paidia/remote` (AGPL, 
 operators). `paidia` depends on the first two, which are the names to import. `packages.cdn` is the
 elements' files alone (`cdn/element/*`, which the package's exports point into), to self-host.
 Its exports: `paidia` (the framework-free model, an alias of `/core`); `paidia/solid`
-(`<Playground>`, a headless `createPlayground()`) and `/solid/playground.css`; `paidia/themes/<name>.css` (theme presets);
+(the wrapper) and `/preact/signals`; `paidia/themes/<name>.css` (theme presets);
 `paidia/astro` (the integration) and `/astro/Playground.astro`; `paidia/static` (`renderStatic`, `itemsToHtml`: a playground as HTML, no DOM); `paidia/remark`, `/rehype`, `/markdown-it` and `/vite` (Markdown and Vite plugins, docs/fences.md); `paidia/element` and `/element/define`;
 `paidia/loader` (`defineFrom()`: the elements from a CDN, each file checked by hash) and
 `/embed` (the one script for a page with no build);
