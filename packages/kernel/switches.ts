@@ -9,7 +9,13 @@
  * playground that carries the mark (D123), and answers nothing when the site turned it off.
  */
 import { PlaygroundError } from "../protocol/error.ts";
-import { type Autorun, PAGES, type PageHooks, type PageHost } from "../sandbox/index.ts";
+import {
+  type Autorun,
+  type MarkupText,
+  PAGES,
+  type PageHooks,
+  type PageHost,
+} from "../sandbox/index.ts";
 import { sandboxSettings } from "./config.ts";
 
 const none: PageHooks = {};
@@ -53,6 +59,13 @@ export async function rendererHooks(): Promise<PageHooks> {
 /** Whether the page lets a site package's own renderers run. */
 export async function rendererAllowed(id: string): Promise<boolean> {
   return (await rendererHooks()).renderer?.(id) === true;
+}
+
+/** The markup switch's way of showing Markdown as text, loaded once; none when the page's value is `"html"` (D122). */
+export async function markupText(): Promise<MarkupText | undefined> {
+  return sandboxSettings().markup === "html"
+    ? undefined
+    : (await load("markup", "text", () => PAGES.markup())).markup;
 }
 
 /** The autorun switch's rules, loaded once for a playground that carries the mark; none when the site's value is `"off"` (D123). */

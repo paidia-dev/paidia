@@ -14,9 +14,6 @@
  * - `policy.ts` (the frame's policy rules, where the switch changes them) and `expected.json`
  *   (the escape table of a page with this switch lowered).
  *
- * A switch whose rule is a few lines of the page's own code has no `page.ts` (`markup`, D122): it
- * loads nothing for either value.
- *
  * The set is closed: a switch from outside this directory is not a seam, and adding or
  * widening one needs the author's approval and a table (`.claude/rules/sandbox.md`).
  */
@@ -80,8 +77,17 @@ export interface Autorun {
   enlist(entry: AutorunEntry): () => void;
 }
 
+/** A server's Markdown shown as text (the markup switch's `"text"`, D122): the words, their nodes and their HTML. */
+export type MarkupText = (parts: readonly { readonly value: string }[]) => {
+  text: string;
+  nodes: DocumentFragment;
+  html: string;
+};
+
 /** What a switch's `page.ts` hands the kernel. */
 export interface PageHooks {
+  /** Shows Markdown as text (the markup switch's page chunk). */
+  markup?: MarkupText;
   /** Runs marked playgrounds when they come near. */
   autorun?: Autorun;
   /** Replaces how this page's worker frames are opened: `inner` is the default's way. */

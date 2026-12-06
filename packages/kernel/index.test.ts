@@ -17,6 +17,7 @@ const KERNEL_EXPORTS = [
   "diagnoseSandbox",
   "drawInFrame",
   "htmlOf",
+  "markupText",
   "open",
   "settings",
   "toNodes",

@@ -3,10 +3,10 @@
  * safe and as their HTML. Where there is a DOM the Markdown is rendered (`marked`, loaded on
  * first use) and made into nodes by the kernel's one HTML sink (`toNodes`); with none (Node,
  * a worker) the HTML is the escaped plain text, which is also safe, and there are no nodes.
- * With `sandbox.markup: "text"` (D122) nothing is rendered: the Markdown is shown as the text it
- * is, in paragraphs made of text nodes, and `marked` is never loaded.
+ * With `sandbox.markup: "text"` the switch's page chunk shows the Markdown as the text it is and
+ * `marked` is never loaded (D122).
  */
-import { htmlOf, settings, toNodes } from "../../kernel/index.ts";
+import { htmlOf, markupText, settings, toNodes } from "../../kernel/index.ts";
 import type { Markup } from "./shape.ts";
 
 const escapeHtml = (text: string) =>
@@ -17,20 +17,6 @@ const withoutFences = (text: string) => text.replace(/^\s*```.*$/gm, "").trim();
 
 const paragraphs = (parts: readonly Markup[]) =>
   parts.map((p) => `<p>${escapeHtml(p.value).replace(/\n/g, "<br>")}</p>`).join("\n");
-
-/** The Markdown as text: a paragraph of text nodes and line breaks for each part. */
-function textNodes(parts: readonly Markup[]): DocumentFragment {
-  const fragment = document.createDocumentFragment();
-  for (const part of parts) {
-    const paragraph = document.createElement("p");
-    part.value.split("\n").forEach((line, i) => {
-      if (i > 0) paragraph.append(document.createElement("br"));
-      paragraph.append(line);
-    });
-    fragment.append(paragraph);
-  }
-  return fragment;
-}
 
 /** What a reader gets: the text, the nodes to show (null without a DOM) and their HTML. */
 export interface Rendered {
@@ -44,13 +30,17 @@ export interface Rendered {
  * foreign package or answers about a foreign document, so its words are text (D115).
  */
 export async function render(parts: readonly Markup[], foreign = false): Promise<Rendered> {
-  if (typeof document === "undefined" || settings().sandbox.markup === "text") {
+  if (typeof document !== "undefined" && settings().sandbox.markup === "text") {
+    const text = await markupText();
+    if (text) return text(parts);
+  }
+  if (typeof document === "undefined") {
     return {
       text: parts
         .map((p) => withoutFences(p.value))
         .filter(Boolean)
         .join("\n\n"),
-      nodes: typeof document === "undefined" ? null : textNodes(parts),
+      nodes: null,
       html: paragraphs(parts),
     };
   }

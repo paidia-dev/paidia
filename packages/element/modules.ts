@@ -430,6 +430,16 @@ export const MODULES = {
     budget: 100,
     reach: "kernel",
   },
+  "sandbox-markup": {
+    holds:
+      "the `markup` switch's page side (D122): a server's Markdown shown as the text it is, in place of `marked`",
+    by: ['a Markdown answer, when `configure({ sandbox: { markup: "text" } })`'],
+    loads: "use",
+    needs: [],
+    files: ["sandbox-markup"],
+    budget: 400,
+    reach: "kernel",
+  },
   "sandbox-autorun": {
     holds:
       "the `autorun` switch's page side (D123): when a marked playground runs by itself, one at a time, and the kernel's admission for it",

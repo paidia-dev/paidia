@@ -7688,11 +7688,11 @@ goldens and escape table are unchanged (`checks.sandbox-default` without `--upda
   and later, Safari 26 (released 2025-09-15) and later (caniuse and MDN: baseline 2026 "newly
   available"). The tests skip, naming the reason, in a browser without `trustedTypes`; the three of
   this repository's pinned Playwright browsers have it.
-- **Deviations from the brief.** `markup` has no `page.ts`: its rule is thirty lines where the
-  Markdown is rendered, a chunk would cost a request and a kernel hook, and a default page reaches
-  no file of the switch either way (the sanitiser's file stays in the `playground` group, since
-  the frames' documents pass through it too, so `"text"` skips its use, not its download; the
-  Markdown renderer is never fetched). `checks.trusted-types` lives in `modules/dev/e2e.nix` beside the other browser
+- **Deviations from the brief.** `markup/page.ts` is the switch's guarded chunk (`sandbox-markup`,
+  loaded on the first Markdown answer of a `"text"` page, like `autorun/page.ts`); the default
+  page keeps only the branch that asks the kernel, and no default graph reaches the file. The
+  sanitiser's file stays in the `playground` group, since the frames' documents pass through it
+  too, so `"text"` skips its use, not its download; the Markdown renderer is never fetched. `checks.trusted-types` lives in `modules/dev/e2e.nix` beside the other browser
   checks. The `markup` build is served by the spec on a port of its own choice, so the ten e2e
   ports stay ten. The `paidia-loader` budget row moves from 1.5 to 1.6 kB.
 
