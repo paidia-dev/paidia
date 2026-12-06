@@ -7,7 +7,7 @@
 import { render } from "@solidjs/web";
 import { createSignal } from "solid-js";
 import type { MessageOverrides } from "../core/i18n.ts";
-import type { Playground as Model } from "../core/playground.ts";
+import type { Playground as Model } from "../core/facade.ts";
 import { refreshStyles } from "../core/styles.ts";
 import type { ItemsDetail, OutputSnapshot } from "../protocol/index.ts";
 import { trackPlayground } from "../solid/create-playground.ts";

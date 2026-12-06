@@ -47,7 +47,7 @@ export {
   type RunOptions,
   type Selection,
   type StorageOption,
-} from "./playground.ts";
+} from "./facade.ts";
 export { addStyleSheet, setDefaultStyles } from "./styles.ts";
 export {
   browserStorage,

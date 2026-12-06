@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createTranslator } from "../i18n.ts";
-import type { Playground } from "../playground.ts";
+import type { Playground } from "../facade.ts";
 import { outputActivity, playgroundActivity, playgroundFailure } from "./status.ts";
 
 const t = createTranslator("en");

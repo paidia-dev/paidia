@@ -4,7 +4,7 @@
  * `for`, an id in the view's own root. A `<paidia-playground>` announces its
  * model when it makes or drops one, and every view re-binds.
  */
-import type { Playground } from "../core/playground.ts";
+import type { Playground } from "../core/facade.ts";
 import { wake } from "./shell.ts";
 
 const models = new WeakMap<Element, Playground>();

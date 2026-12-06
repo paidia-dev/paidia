@@ -4,7 +4,7 @@
  * and highlight its code. Loads the manifest and grammar only, never an engine.
  */
 import { createEffect, createMemo, createSignal, untrack } from "solid-js";
-import type { Playground } from "../core/playground.ts";
+import type { Playground } from "../core/facade.ts";
 import type { CatalogEntry, CatalogView } from "../kernel/index.ts";
 
 const catalogIds = new WeakMap<CatalogView, number>();

@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { createTranslator, type MessageKey } from "../i18n.ts";
-import type { Playground } from "../playground.ts";
+import type { Playground } from "../facade.ts";
 import { english } from "../../protocol/messages.ts";
 import {
   BUILT_IN,

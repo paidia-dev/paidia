@@ -17,7 +17,7 @@
 import { createEffect, createMemo, For, onSettled } from "solid-js";
 import { isServer } from "@solidjs/web";
 import type { MessageOverrides } from "../core/i18n.ts";
-import type { Playground } from "../core/playground.ts";
+import type { Playground } from "../core/facade.ts";
 import { type CatalogView, catalog as catalogOf } from "../kernel/index.ts";
 import {
   applyItems,

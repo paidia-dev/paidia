@@ -4,7 +4,7 @@ import type { Item, Manifest, OutputDecl } from "../protocol/index.ts";
 import { PlaygroundError } from "../protocol/index.ts";
 import { Cells } from "./cells.ts";
 import type { EngineState } from "../kernel/engine.ts";
-import { createPlayground, type Playground, type PlaygroundOptions } from "./playground.ts";
+import { createPlayground, type Playground, type PlaygroundOptions } from "./facade.ts";
 import { Timeout } from "../kernel/rpc.ts";
 import type { Program, Storage } from "./storage.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";

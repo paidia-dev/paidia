@@ -1,50 +1,46 @@
 /**
- * The playground, with no framework (docs/plan.md D69): an `EventTarget`
- * that holds the reader's code, its hidden parts, each output's snapshot and
- * the state of the package, the engine and the language server. The three
- * elements and the Solid components are faces of this one object, and a host
- * with no editor and no DOM may use it alone.
+ * The model core (docs/plan.md D69, D117): an `EventTarget` that holds the reader's code, its
+ * hidden parts, each output's snapshot and the state of the package and the engine. What
+ * more a playground has (the language server, storage, share links, cells, marks, examples,
+ * the remote's state) is a feature (`../features/`), installed with `use()` or loaded by the
+ * facade (`../facade.ts`); a bundler that imports `createModel` holds the core and the
+ * features it names.
  *
  * - **Nothing starts by itself.** Only `activate()`, `run()`, `act()` and the
- *   reader's own actions start an engine. `hover()`, `inlayHints()`, `tokens()`
- *   and `diagnostics` answer from what runs.
+ *   reader's own actions start an engine.
  * - **Nothing hangs.** A method that needs the package waits for `ready` and
  *   rejects with its `PlaygroundError`; a wait for the engine or a restart is a
  *   named step with a deadline.
  * - **Positions are the reader's.** Every range that crosses this API is a
- *   `CodeRange` (./code-range.ts); items keep the package's document positions
+ *   `CodeRange` (../code-range.ts); items keep the package's document positions
  *   and a snapshot records `firstLine`.
  * - **Stale and live.** A snapshot is stale when the document it came from
  *   (setup, prelude and code, by `documentHash`; else its `code`) differs from
  *   the playground's. It is live when it is this playground's current snapshot
  *   of its output, from a run here, and not stale: only then do its buttons act.
- * - **What runs when** (`live`, protocol §5.1): `run` outputs on Run; `change`
+ * - **What runs when** (`live`, protocol section 5.1): `run` outputs on Run; `change`
  *   outputs 500 ms after the reader's edit while live; `demand` outputs once
  *   when they become live or the engine becomes ready while empty or stale.
  *
  * The editor loads on `attach()` (CodeMirror is a dynamic import, so a model
- * that never shows one never loads it). A `Launcher` (./sandbox.ts) is the one
+ * that never shows one never loads it). The kernel's connection (../../kernel) is the one
  * place workers start.
  */
 import {
   applyItems,
-  checkItem,
   type CodeRange,
   composeChain,
-  type Diagnostic as ProtocolDiagnostic,
   documentHash,
   isLocaleTag,
   type Item,
   type ItemsDetail,
   KINDS,
-  type Manifest,
   type OutputDecl,
   type OutputSnapshot,
   type OutputStatus,
   PlaygroundError,
   type Position,
   PROTOCOL_VERSION,
-  type Probe,
   type ProduceParams,
   type Range,
   type RangeInput,
@@ -53,27 +49,25 @@ import {
   type RunResult,
   usedDocuments,
   validateSnapshot,
-  type Fallback,
   type Role,
-} from "../protocol/index.ts";
-import { type Cell, CELL, type Cells, cellsOf, chainOf, type Use, usesOf } from "./cells.ts";
-import type { Prefix } from "./prefix.ts";
-import { applyTextChanges, diffText, type TextChange } from "./changes.ts";
+} from "../../protocol/index.ts";
+import { type Cell, CELL, type Cells, cellsOf, chainOf, type Use, usesOf } from "../cells.ts";
+import type { Prefix } from "../prefix.ts";
+import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import {
-  codeRangesOverlap,
   codeRangeOf,
   type DocumentLayout,
   firstLineOf,
   resolveRange,
   toCodeRange as toCode,
   toDocumentRange,
-} from "./code-range.ts";
-import type { EditorAdapter, EditorFactory, EditorFeature, Keymap } from "./editor.ts";
-import type { LspConnection, LspSession } from "./lsp-session.ts";
-import { type Capabilities, NO_CAPABILITIES } from "./queries/capabilities.ts";
-import { codeChanges } from "./queries/edits.ts";
-import { render } from "./queries/markup.ts";
-import type { Token } from "./highlight.ts";
+} from "../code-range.ts";
+import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
+import type { LspConnection, LspSession } from "../lsp-session.ts";
+import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
+import { codeChanges } from "../queries/edits.ts";
+import { render } from "../queries/markup.ts";
+import type { Token } from "../highlight.ts";
 import {
   type By,
   type CatalogView,
@@ -87,8 +81,8 @@ import {
   settings,
   type Why,
   type WhyDocument,
-} from "../kernel/index.ts";
-import { createStore, type Selection, type Store } from "./store.ts";
+} from "../../kernel/index.ts";
+import { createStore, type Selection, type Store } from "../store.ts";
 import {
   browserStorage,
   decodeProgram,
@@ -97,502 +91,32 @@ import {
   type Provenance,
   type Storage,
   webStorage,
-} from "./storage.ts";
-
-export type {
-  CodeRange,
-  RangeInput,
-  OutputSnapshot,
-  RunInfo,
-  RunResult,
-  ItemsDetail,
-  Selection,
-  Use,
-};
-export { PlaygroundError };
-
-/** How much editor a playground has (D114). */
-export type EditorRung = "none" | "basic" | "full";
-
-/** `live`: which `change` and `demand` outputs stay current (protocol §5.1). */
-export type Live = "shown" | "all" | "none" | readonly string[];
-
-/** Where edits are kept: a name, or a `Storage` of the host's own. */
-export type StorageOption = "none" | "local" | "session" | "indexeddb" | Storage;
-
-/** A diagnostic in the reader's terms: the range is a `CodeRange`. */
-export interface Diagnostic extends Omit<ProtocolDiagnostic, "range"> {
-  range: CodeRange;
-}
-
-export interface Hover {
-  /** The server's words as plain text, without code fences. */
-  text: string;
-  /** The same as HTML, made safe. */
-  html: string;
-  range?: CodeRange;
-}
-
-/** A completion the server offers at a place (D85). */
-export interface CompletionItem {
-  label: string;
-  /** LSP's `CompletionItemKind`. */
-  kind?: number;
-  detail?: string;
-  /** The server's documentation as plain text. */
-  documentation?: string;
-  insertText: string;
-  filterText?: string;
-  sortText?: string;
-  /** The text `insertText` replaces, when the server says (in the reader's code). */
-  range?: CodeRange;
-}
-
-export interface SignatureHelp {
-  signatures: {
-    label: string;
-    documentation?: string;
-    parameters: { label: string; documentation?: string }[];
-    activeParameter?: number;
-  }[];
-  activeSignature: number;
-  activeParameter: number;
-}
-
-/** A place the server points to: in this document (`own`, in code terms), or in another one it names. */
-export type CodeLocation =
-  | { own: true; uri: string; range: CodeRange }
-  | { own: false; uri: string; range: Range };
-
-export interface DocumentHighlight {
-  range: CodeRange;
-  kind: "text" | "read" | "write";
-}
-
-/** Lines in the reader's code, counted from 0. */
-export interface FoldingRange {
-  startLine: number;
-  endLine: number;
-  startCharacter?: number;
-  endCharacter?: number;
-  kind?: string;
-}
-
-/**
- * A fix the server offers, as the changes it makes to the reader's code. It
- * is for the code as it was when asked: `applyCodeAction` refuses it after
- * the code changed.
- */
-export interface CodeAction {
-  title: string;
-  kind?: string;
-  isPreferred?: boolean;
-  changes: readonly TextChange[];
-  /** The code the changes are against. */
-  readonly code: string;
-}
-
-export interface InlayHint {
-  /** In the reader's code. */
-  position: Position;
-  label: string;
-  /** 1: a type, 2: a parameter. */
-  kind?: number;
-  paddingLeft?: boolean;
-  paddingRight?: boolean;
-}
-
-export interface LanguageInfo {
-  id: string;
-  name: string;
-  aliases: readonly string[];
-  outputs: readonly OutputDecl[];
-  /** What the first Run downloads, in bytes. */
-  download: number;
-  license: string;
-}
-
-export interface PlaygroundState {
-  /** The manifest and the grammar. */
-  package: "loading" | "loaded" | "failed";
-  /** The editor is drawn. */
-  editor: "none" | "ready";
-  /** `starting`: the files are here and the workers start. */
-  engine: "idle" | "loading" | "starting" | "ready" | "restarting" | "failed";
-  /** `none`: the package has no language server. `starting`: workers run, `initialize` not yet answered. */
-  server: "none" | "off" | "starting" | "ready" | "failed";
-  /** While `engine` is `loading`. */
-  progress?: { loaded: number; total: number };
-  variant?: { runtime: "wasm" | "js"; fallback?: Fallback };
-  /** Output ids. */
-  running: readonly string[];
-  stale: readonly string[];
-  /** Why something is `failed`, or the engine restarted last. */
-  error?: PlaygroundError;
-  /** The site's remote, when this playground has one (D93). */
-  remote?: RemoteState;
-}
-
-/**
- * This playground and the remote the site operates (D93): where its code runs, and whether the
- * reader has agreed that it goes there. Present only when the playground has a remote.
- */
-export interface RemoteState {
-  /** Its name in `configure({ remotes })`. */
-  name: string;
-  /** The remote's host, which the consent notice names. */
-  host: string;
-  /**
-   * `unused`: the engine runs in the browser. `consent`: the next run sends the code to the
-   * remote and the reader has not agreed (`asks` counts the presses that were held back).
-   * `idle`: agreed, not connected. `connecting`, `queued` (`queued` places ahead),
-   * `connected`; `refused`: the remote said no or went away (`error` says why; `retrySeconds`
-   * when it asked to wait).
-   */
-  status: "unused" | "consent" | "idle" | "connecting" | "queued" | "connected" | "refused";
-  /** While `consent`: how many presses of Run were held back for the reader's agreement. */
-  asks?: number;
-  /** While `queued`. */
-  queued?: number;
-  /** While `refused` in maintenance or for room: when to try again, in seconds. */
-  retrySeconds?: number;
-}
-
-/** Where a playground is in its life (docs/plan.md D79). */
-export type Phase = "static" | "mounted" | "active" | "running" | "ended";
-
-/** When an attached host gets its editor (`attach()`). */
-export type LoadMode = "visible" | "idle" | "click" | "eager";
-
-/**
- * Everything a view draws, immutable: the same object until something changes
- * (`Object.is`), and every part that did not change keeps its identity.
- */
-export interface PlaygroundSnapshot {
-  /** Counts the changes of the snapshot. */
-  readonly version: number;
-  /**
-   * `static`: no editor yet. `mounted`: a host is attached. `active`: the
-   * engine is loading or ready. `running`: an output is being produced.
-   * `ended`: disposed, or the engine let go after being used.
-   */
-  readonly phase: Phase;
-  readonly code: string;
-  /** Who wrote the code (D105): the site, the reader, or a foreign source (a share link, another user). */
-  readonly provenance: Provenance;
-  readonly setup: string | undefined;
-  readonly prelude: string | undefined;
-  readonly tests: string | undefined;
-  /** The cells this one builds on that exist now (D92), in the order named. */
-  readonly uses: readonly Use[];
-  /** Why the cells it builds on cannot be joined (D92): a cycle, another language, a missing cell. */
-  readonly usesError: { code: string; message: string } | undefined;
-  readonly state: PlaygroundState;
-  /** One entry per declared output, and per output a snapshot was given for. */
-  readonly outputs: Readonly<Record<string, OutputSnapshot>>;
-  /** The step a running output reports, and when it began. */
-  readonly progress: Readonly<Record<string, { step?: string; since?: number }>>;
-  readonly diagnostics: readonly Diagnostic[];
-  /** What the language server answers now: every one false until it is ready (D85). */
-  readonly capabilities: Capabilities;
-  /** As of the last change: moving the caret alone does not notify. */
-  readonly selection: CodeRange;
-  readonly marked: readonly CodeRange[];
-  readonly linked: readonly CodeRange[];
-}
-
-/**
- * A run: awaitable (it settles with the `RunResult`, as `run()` always did),
- * and an async iterable over the batches of items as they stream.
- */
-export interface Run extends Promise<RunResult>, AsyncIterable<ItemsDetail> {
-  readonly id: string;
-  /** Ends this run; the promise settles with status `cancelled`. */
-  cancel(): void;
-}
-
-export interface RunOptions {
-  args?: unknown;
-  /**
-   * The reader's input text (D84), at most 1 MiB, for an output that `takes`
-   * `stdin`; ignored by an output that does not.
-   */
-  stdin?: string;
-  /**
-   * The program's arguments (D84), at most 64 of 4 KiB, for an output that
-   * `takes` `argv`; ignored by an output that does not.
-   */
-  argv?: readonly string[];
-  /**
-   * The reader's choices (D84): an option's id and one of its values' ids, for
-   * the outputs that declare that option; others are left out. A value the
-   * output does not declare fails the run with a `protocol` error.
-   */
-  options?: Readonly<Record<string, string>>;
-  /** For an output that `needs` a range (default: the editor's selection). */
-  range?: RangeInput;
-  /** The limit per step, in ms (default: each output's own). */
-  timeout?: number;
-  signal?: AbortSignal;
-  /**
-   * Who asks (D115): the event that caused the call (`run(output, { by: event })`), or `"host"`
-   * (default) for the site's own call. The kernel counts an event as the reader's only if it is a
-   * trusted click, Enter, Space or Mod+Enter keydown, or `command` from a trusted click, younger
-   * than 5 s, and used once; a foreign document runs only on a press of a control that names the
-   * act. `"reader"` and `remote: true` are gone (a `TypeError` says so).
-   */
-  by?: By;
-}
-
-export interface PlaygroundOptions {
-  /** A package id or alias. */
-  language: string;
-  /**
-   * The language the page shows its interface in, as the view resolved it (D81):
-   * given to the package's worker as LSP's `initialize.locale` (D84), by the
-   * playground that starts the worker. Default none.
-   */
-  locale?: string;
-  code?: string;
-  setup?: string;
-  prelude?: string;
-  /** Tests run after the code, for a check output. */
-  tests?: string;
-  /**
-   * This playground's name as a cell (D92): the other cells of its `cells` find it by this id.
-   * Names are plain words (`[A-Za-z][\w-]*`); the last playground to take a name holds it.
-   */
-  id?: string;
-  /**
-   * The cells whose documents come before this one's (D92): models, or ids looked up in `cells`.
-   * Running this cell runs their code first, in dependency order, each once, in the one document.
-   */
-  dependsOn?: readonly (Playground | string)[];
-  /** The cells that `id` and `dependsOn` ids belong to (default: the page's; the element passes its root's). */
-  cells?: Cells;
-  /** Where the built directory is (default: `defaultBase()`). */
-  base?: string;
-  /** Playgrounds share an engine only within a scope (D63). */
-  scope?: string;
-  /**
-   * Where this playground's code runs (D93): `"off"`, or the name of a remote in
-   * `configure({ remotes })`; absent, the site's `default` remote if it set one. Another
-   * string, a URL included, is the error `remote-unknown`.
-   */
-  remote?: string;
-  live?: Live;
-  /** This playground's name in share links: `#pg.<share>=…` fills it. Without it, none. */
-  share?: string;
-  storage?: StorageOption;
-  /** Default `<pathname><search>#<share or id>`, which only the element knows: required with `storage`. */
-  storageKey?: string;
-  /** What starts the engine besides Run (D61). */
-  start?: "run" | "edit" | "focus";
-  /** The reader cannot edit. Live: the editor keeps its selection, scroll and history. */
-  readOnly?: boolean;
-  /**
-   * How much editor the playground has (D114): `none` keeps the page's code as it is and
-   * downloads no editor (read-only is implied), `basic` is CodeMirror alone, `full` (the
-   * default) adds the language server's session and what it draws. Live (`update()`): raising
-   * the rung loads its chunk then, lowering it keeps the text.
-   */
-  editor?: EditorRung;
-  keymap?: Keymap;
-  label?: string;
-  disable?: readonly EditorFeature[];
-  /** A ceiling for a whole `run()`, in ms (default none). */
-  runTimeout?: number;
-  /**
-   * When `attach()` makes the editor (the elements pass what the page asks):
-   * `eager` at once (default), `visible` when the host is on screen, `idle`
-   * when the browser is, `click` on the first pointer or focus in the host.
-   * `focus()` and anything that needs the editor load it at once.
-   */
-  load?: LoadMode;
-}
-
-export interface PlaygroundEventMap {
-  "playground-state": CustomEvent<PlaygroundState>;
-  "playground-change": CustomEvent<{ changes: TextChange[]; code: string; by: "reader" | "host" }>;
-  "playground-items": CustomEvent<ItemsDetail>;
-  "playground-diagnostics": CustomEvent<{ diagnostics: Diagnostic[] }>;
-  "playground-link": CustomEvent<{ ranges: CodeRange[] | null; origin: "hover" | "mark" }>;
-}
-
-export interface Playground extends EventTarget {
-  readonly language: LanguageInfo | undefined;
-  /** The package is loaded; rejects with a `PlaygroundError`. */
-  readonly ready: Promise<void>;
-  readonly state: PlaygroundState;
-  /** Immutable; the same object until something changes. Also `getSnapshot()`. */
-  readonly snapshot: PlaygroundSnapshot;
-  readonly phase: Phase;
-  readonly load: LoadMode;
-  readonly outputs: readonly OutputDecl[];
-  /**
-   * The features the package's worker named at `initialize` (D84, `WORKER_FEATURES`);
-   * none until the server has started, and none for a package that names none.
-   */
-  readonly workerFeatures: readonly string[];
-  readonly diagnostics: readonly Diagnostic[];
-  readonly selection: CodeRange;
-  /** Set: the host's write, silent. */
-  code: string;
-  /**
-   * Who wrote the code (D105). Foreign code (a share link, another user's program, a
-   * collaborator's `applyChanges`) is foreign until `reset()` or the reader's edit; the
-   * site's `run()` of it fails with `foreign-code` until the reader has pressed Run on it.
-   */
-  readonly provenance: Provenance;
-  setup: string | undefined;
-  prelude: string | undefined;
-  tests: string | undefined;
-  /** The name this playground has as a cell (D92). */
-  readonly id: string | undefined;
-  /**
-   * The cells that this one builds on (D92): models, or ids looked up among the cells of its root.
-   * Their documents come before its own, in dependency order, each once; a change in one marks
-   * this one's outputs stale. A cycle, a dependency in another language or an id with no cell
-   * fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing`.
-   */
-  dependsOn: readonly (Playground | string)[];
-  /** The cells it builds on that exist now, as `snapshot.uses`. */
-  readonly uses: readonly Use[];
-  /** Which `change` and `demand` outputs stay current; setting it produces what became live. */
-  live: Live;
-  /** The catalogue this playground's package comes from: its renderers, frames and messages. */
-  readonly catalog: CatalogView;
-  applyChanges(changes: readonly TextChange[], options?: { as?: "host" | "reader" }): void;
-  /**
-   * Puts `text` in the editor as the site's own: its provenance is `page`, or `foreign` where the
-   * site says the text is not its own (a stranger's program it fetched). `code =` is `loadText(text)`.
-   */
-  loadText(text: string, options?: { provenance?: "page" | "foreign" }): void;
-  insertText(text: string, options?: { at?: "cursor" | "end" }): Promise<boolean>;
-  /** Starts the engine and the language server; no output. `by`: the press of an Activate control (D115). */
-  activate(options?: { by?: By }): Promise<void>;
-  run(outputs?: string | readonly string[], options?: RunOptions): Run;
-  /** An item's button (D115: `by` is the press that caused it; a foreign document needs a press on a control that names the act). */
-  act(
-    output: string,
-    item: string,
-    action: string,
-    args?: unknown,
-    options?: { by?: By },
-  ): Promise<RunResult>;
-  /**
-   * Registers an element that names the remote's host (D115): a press through it, connected,
-   * visible and showing the host, may send code to the site's remote; with `question`, it is the
-   * blocking question's button, the only agreement a foreign document takes. The function
-   * returned unregisters it. Nothing without a remote.
-   */
-  nameRemoteHost(element: Element, options?: { question?: boolean }): () => void;
-  /** Ends runs, keeps the engine. */
-  cancel(output?: string): void;
-  /** Ends runs and lets go of the engine. */
-  stop(): void;
-  reset(): Promise<void>;
-  /** Always answers: status `idle` before anything ran. */
-  output(id: string): OutputSnapshot;
-  /** The playground's own current snapshot of that output, when `snapshot` is it and not stale. */
-  isLive(snapshot: string | OutputSnapshot | ItemsDetail): boolean;
-  isStale(snapshot: OutputSnapshot | ItemsDetail): boolean;
-  seed(snapshots: OutputSnapshot | readonly OutputSnapshot[]): void;
-  hover(at: number | Position, options?: { part?: "setup" | "prelude" }): Promise<Hover | null>;
-  inlayHints(range?: RangeInput): Promise<InlayHint[]>;
-  /** What the server answers now. */
-  readonly capabilities: Capabilities;
-  /**
-   * The server's diagnostics for the document as it is now: once it publishes
-   * for this version, or one second after the last change from a server that
-   * gives no version.
-   */
-  diagnosticsSettled(): Promise<readonly Diagnostic[]>;
-  /** The queries below need the `full` editor rung and a server that answers; without, they give nothing (null, `[]`, `false`, 0). */
-  complete(at: number | Position): Promise<CompletionItem[]>;
-  signatureHelp(at: number | Position): Promise<SignatureHelp | null>;
-  definition(at: number | Position): Promise<CodeLocation[]>;
-  references(
-    at: number | Position,
-    options?: { includeDeclaration?: boolean },
-  ): Promise<CodeLocation[]>;
-  highlights(at: number | Position): Promise<DocumentHighlight[]>;
-  foldingRanges(): Promise<FoldingRange[]>;
-  codeActions(range: RangeInput, options?: { only?: readonly string[] }): Promise<CodeAction[]>;
-  /** Applies a fix as the reader's edit; false when the code changed since it was offered. */
-  applyCodeAction(action: CodeAction): Promise<boolean>;
-  /** Formats the code, or `range` of it, as the reader's edit; true when applied (or already formatted). */
-  format(options?: { range?: RangeInput }): Promise<boolean>;
-  /** Renames the symbol at `at`; the number of edits applied (0: refused). */
-  rename(at: number | Position, newName: string): Promise<number>;
-  tokens(): Token[];
-  mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
-  /** What hovering an output marks (an item's range); `null` clears. */
-  link(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
-  readonly marked: readonly CodeRange[];
-  readonly linked: readonly CodeRange[];
-  /** The place under the pointer in the editor, as an empty range. */
-  readonly hovered: CodeRange | undefined;
-  /** Lines of hidden code (setup, prelude, terminators) before the reader's code, as the package sees the document now. */
-  readonly firstLine: number;
-  /** An item's range (a place in the document the package saw) in code terms. */
-  toCodeRange(range: Range, options?: { firstLine?: number }): CodeRange;
-  /** The package's examples. */
-  examples(): Promise<{ name: string; code: string }[]>;
-  /** The editor goes into `host` (its shadow root); `defer` only says where, and it loads when first needed. */
-  attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory }): Promise<void>;
-  detach(): void;
-  focus(options?: FocusOptions & { at?: "start" | "end" }): void;
-  flush(): Promise<void>;
-  clearStored(): Promise<void>;
-  shareLink(): Promise<string>;
-  /** The step a running output reports and when it began, for a status line. */
-  progressOf(output: string): { step?: string; since?: number };
-  /** Switches the editor's key bindings. */
-  setKeymap(keymap: Keymap): void;
-  /** Switches to the program kept under `key`; where none is, to `fallback`, which is saved only once the reader edits it. */
-  openKey(key: string, fallback: string): Promise<void>;
-  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `storage`. */
-  update(
-    changes: Partial<
-      Pick<
-        PlaygroundOptions,
-        | "start"
-        | "label"
-        | "share"
-        | "storage"
-        | "storageKey"
-        | "runTimeout"
-        | "readOnly"
-        | "editor"
-        | "disable"
-        | "keymap"
-        | "live"
-      >
-    >,
-  ): void;
-  /** A view shows this output: it stays current while live (`live="shown"`). Returns the release. */
-  follow(output: string): () => void;
-  /**
-   * `listener` is called with nothing after a change, once per microtask at
-   * most. The function is the same for the model's life.
-   */
-  readonly subscribe: (listener: () => void) => () => void;
-  getSnapshot(): PlaygroundSnapshot;
-  /** One part of the snapshot, identical while that part does not change. */
-  select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T>;
-  dispose(): void;
-  addEventListener<K extends keyof PlaygroundEventMap>(
-    type: K,
-    listener: (event: PlaygroundEventMap[K]) => void,
-    options?: boolean | AddEventListenerOptions,
-  ): void;
-  addEventListener(
-    type: string,
-    listener: EventListenerOrEventListenerObject,
-    options?: boolean | AddEventListenerOptions,
-  ): void;
-}
+} from "../storage.ts";
+import type { Playground } from "../facade.ts";
+import type {
+  CodeAction,
+  CodeLocation,
+  CompletionItem,
+  Diagnostic,
+  DocumentHighlight,
+  EditorRung,
+  FoldingRange,
+  Hover,
+  InlayHint,
+  LanguageInfo,
+  Live,
+  LoadMode,
+  Phase,
+  PlaygroundEventMap,
+  PlaygroundOptions,
+  PlaygroundSnapshot,
+  PlaygroundState,
+  RemoteState,
+  Run,
+  RunOptions,
+  SignatureHelp,
+  StorageOption,
+} from "./types.ts";
 
 /** What a model keeps per output. */
 interface OutState {
@@ -673,7 +197,7 @@ function storageOf(option: StorageOption | undefined): Storage | undefined {
 /** When each model's composed text last changed, for the cells that build on it (D115). */
 const sinces = new WeakMap<object, () => number>();
 
-export class PlaygroundModel extends EventTarget implements Playground {
+export class Model extends EventTarget {
   readonly #options: PlaygroundOptions;
   readonly #catalog: CatalogView;
   readonly #id = ++nextId;
@@ -733,8 +257,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
   #adapter: EditorFactory | undefined;
   #editorMaking: Promise<void> | undefined;
   /** The highlighter's module: a chunk of its own, loaded by the first `tokens()` or editor (D112). */
-  #highlighting: Promise<typeof import("./highlight.ts")> | undefined;
-  #highlight: typeof import("./highlight.ts") | undefined;
+  #highlighting: Promise<typeof import("../highlight.ts")> | undefined;
+  #highlight: typeof import("../highlight.ts") | undefined;
   #offDiagnostics: (() => void) | undefined;
   #focusQueued: (FocusOptions & { at?: "start" | "end" }) | undefined;
   #nextBy: "host" | undefined;
@@ -1208,6 +732,10 @@ export class PlaygroundModel extends EventTarget implements Playground {
       selection: this.selection,
       marked: this.#marked,
       linked: this.#linked,
+      language: this.language,
+      readOnly: this.#readOnly(),
+      keymap: this.#options.keymap,
+      examples: this.#conn?.manifest.examples.length ?? 0,
     };
   }
 
@@ -1969,7 +1497,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
       "lsp-session",
       // `Connection.lsp` starts the server's worker with the session's own `initialize` (D113).
       async () => {
-        const { LspConnection } = await import("./lsp-session.ts");
+        const { LspConnection } = await import("../lsp-session.ts");
         return LspConnection.start(
           (params, timeoutMs) => l.lsp(params, why, { timeoutMs }),
           locale ? { locale } : {},
@@ -2065,7 +1593,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
     const editor = this.#editor;
     const session = this.#session;
     if (!editor || !session || this.#rung() !== "full") return;
-    const { sessionExtensions } = await import("./editor-lsp.ts");
+    const { sessionExtensions } = await import("../editor-lsp.ts");
     if (this.#editor !== editor || this.#session !== session || this.#rung() !== "full") return;
     editor.setServer((start, disable) => sessionExtensions(session, start, disable));
   }
@@ -3012,8 +2540,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
     return this.#editor;
   }
 
-  #loadHighlight(): Promise<typeof import("./highlight.ts")> {
-    this.#highlighting ??= import("./highlight.ts").then((m) => {
+  #loadHighlight(): Promise<typeof import("../highlight.ts")> {
+    this.#highlighting ??= import("../highlight.ts").then((m) => {
       this.#highlight = m;
       return m;
     });
@@ -3022,7 +2550,7 @@ export class PlaygroundModel extends EventTarget implements Playground {
 
   async #makeEditor(host: HTMLElement): Promise<void> {
     const [createEditor, highlight] = await Promise.all([
-      this.#adapter ?? import("./editor.ts").then((m) => m.createEditor),
+      this.#adapter ?? import("../editor.ts").then((m) => m.createEditor),
       this.#loadHighlight(),
       this.#ready,
       this.#loaded,
@@ -3151,8 +2679,8 @@ export class PlaygroundModel extends EventTarget implements Playground {
 }
 
 if (typeof Symbol.dispose === "symbol")
-  Object.defineProperty(PlaygroundModel.prototype, Symbol.dispose, {
-    value(this: PlaygroundModel) {
+  Object.defineProperty(Model.prototype, Symbol.dispose, {
+    value(this: Model) {
       this.dispose();
     },
     configurable: true,
@@ -3232,10 +2760,7 @@ function runHandle(
   return handle as Run;
 }
 
-/** Makes a playground. Nothing is fetched until it is asked for, apart from the package's manifest and grammar. */
-export function createPlayground(options: PlaygroundOptions): Playground {
-  return new PlaygroundModel(options);
+/** Makes the model core: no feature is installed (`use()` installs one, D117). */
+export function createModel(options: PlaygroundOptions): Model {
+  return new Model(options);
 }
-
-export type { Manifest, Probe };
-export { codeRangesOverlap, checkItem };

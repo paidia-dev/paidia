@@ -21,7 +21,7 @@ export type {
   PlaygroundState,
   RunOptions,
   StorageOption,
-} from "../core/playground.ts";
+} from "../core/facade.ts";
 export * from "./items.tsx";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
 export { linkerFor } from "./linker.ts";

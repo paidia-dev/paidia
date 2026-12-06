@@ -5,7 +5,7 @@
  * its own, for a site that wants it apart. `edit` is opt-in: no stock toolbar has it; a site
  * adds it by name, and it is hidden while the code is editable.
  */
-import type { Playground } from "../playground.ts";
+import type { Playground } from "../facade.ts";
 import type { Control, ControlSnapshot, ControlState } from "./control.ts";
 
 const LOADING = ["loading", "starting"];

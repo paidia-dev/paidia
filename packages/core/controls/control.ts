@@ -10,7 +10,7 @@
  */
 import type { Keymap } from "../editor.ts";
 import type { MessageKey, Translator } from "../i18n.ts";
-import type { Playground, PlaygroundSnapshot } from "../playground.ts";
+import type { Playground, PlaygroundSnapshot } from "../facade.ts";
 import { BUILT_IN } from "./builtin.ts";
 
 /** What a control shows now. Every field but `label` may be left out. */
