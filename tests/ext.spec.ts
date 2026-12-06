@@ -1,5 +1,6 @@
 // A third party's control, feature and item view on a strict page, built from the npm package's
-// public entries (tests/consumers/vite/src/ext; docs/plan.md D124).
+// public entries (tests/consumers/vite/src/ext; docs/plan.md D124), under Trusted Types enforced
+// with the framework's two policies only (D122): a violation is a console error, so it fails.
 import { expect, type Page, test } from "@playwright/test";
 import { FRAMEWORKS } from "./sites.ts";
 
@@ -58,4 +59,18 @@ test("a third party's control, feature and item view work on a strict page", {
   });
 
   expect(found, found.join("\n")).toEqual([]);
+
+  // The page does enforce: assigning markup to a sink throws (last, it is itself a violation).
+  expect(
+    await page.evaluate(() => {
+      // A browser without Trusted Types (Chromium 83, Firefox 148, Safari 26) has nothing to enforce.
+      if (!("trustedTypes" in window)) return "TypeError";
+      try {
+        document.createElement("div").innerHTML = "<b>x</b>";
+        return "assigned";
+      } catch (error) {
+        return (error as Error).name;
+      }
+    }),
+  ).toBe("TypeError");
 });

@@ -162,11 +162,14 @@ const hydrationHash = createHash("sha256")
   .update(/<script[^>]*>([\s\S]*)<\/script>/.exec(hydration)?.[1] ?? "")
   .digest("base64");
 
-const page = (title: string, body: string, client: string) => `<!doctype html>
+/** What the third party's page adds: Trusted Types enforced, with the framework's two policies only (D122). */
+const ENFORCED = "; require-trusted-types-for 'script'; trusted-types paidia paidia-loader";
+
+const page = (title: string, body: string, client: string, enforced = false) => `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="${client.startsWith("solid") ? policy.replace("script-src 'self'", `script-src 'self' 'sha256-${hydrationHash}'`) : policy}" />
+    <meta http-equiv="Content-Security-Policy" content="${(client.startsWith("solid") ? policy.replace("script-src 'self'", `script-src 'self' 'sha256-${hydrationHash}'`) : policy) + (enforced ? ENFORCED : "")}" />
     <title>${title}</title>
     ${client.startsWith("solid") ? hydration : ""}
   </head>
@@ -224,7 +227,7 @@ const extBody = `<paidia-playground id="marked" language="echo" base="/paidia/" 
 await mkdir(join(out, "ext"), { recursive: true });
 await writeFile(
   join(out, "ext", "index.html"),
-  page("third-party extensions", extBody, "ext-client"),
+  page("third-party extensions", extBody, "ext-client", true),
 );
 await cp(playgrounds, join(out, "paidia"), { recursive: true });
 
