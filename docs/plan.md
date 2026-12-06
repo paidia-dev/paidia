@@ -7061,9 +7061,16 @@ fetches. The protocol gains one optional manifest field; the manifest stays `1`.
   it needed are gone: a top-level await split the chunks of every importer, grew several rows, and
   duplicated `PlaygroundError` across chunks, so the remote's refusal no longer matched
   `instanceof` and the browser fallback failed.
-- **`Highlighter`'s constructor** takes `{ compiled?, translate? }` and refuses a grammar with
-  rules when it has neither. Build-time code that makes one
-  (`markdown/fences.ts`) passes the translator.
+- **`Highlighter`'s constructor.** The class of `core/highlight.ts`, which a page's chunks hold,
+  takes `{ compiled?, translate? }` and refuses a grammar with rules when it has neither. The
+  `Highlighter` of `paidia/highlight` (`element/highlight-build.ts`, the entry for a build or a
+  bundler, a file of its own beside the page's `highlight.js`) is a subclass that translates when
+  it is given neither, so `new Highlighter(grammars)` at build time is as it was (D112); the
+  translator is a static import of that entry, which a page never loads (its row,
+  `highlight-build`, counts it). The page reaches the translator through
+  `core/highlight-translate-lazy.ts`, a 62-byte re-export: a module that one entry imports
+  statically and the highlighter dynamically makes the bundler add a runtime chunk to every
+  page that highlights (measured: +158 B and one request). `markdown/fences.ts` passes the translator itself.
 - **Measured** (brotli, 2026-12-06). Highlighter chunk 33.6 kB before; now 17.3 kB on the compiled
   path and `highlight-translate` 17.8 kB (the whole of `oniguruma-to-es` and its two helpers),
   35.1 kB together. Rows against main, same tool: `upgrade` 10.6 to 10.7 kB, `playground` 78.4 to

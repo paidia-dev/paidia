@@ -95,7 +95,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["playground"],
-    budget: 80100,
+    budget: 80200,
     reach: "kernel",
   },
   output: {
@@ -104,7 +104,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["output"],
-    budget: 74300,
+    budget: 74500,
     reach: "page",
   },
   items: {
@@ -113,7 +113,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define"],
     files: ["items"],
-    budget: 76100,
+    budget: 76200,
     reach: "page",
   },
   highlighter: {
@@ -133,7 +133,10 @@ export const MODULES = {
   },
   "highlight-translate": {
     holds: "the translator (D121): Oniguruma patterns to JavaScript expressions, `oniguruma-to-es`",
-    by: ["a package whose manifest lists no usable compiled grammar"],
+    by: [
+      "a package whose manifest lists no usable compiled grammar",
+      "`new Highlighter(grammars)` from `paidia/highlight`, given no `compiled` or `translate`",
+    ],
     loads: "mount",
     needs: ["highlighter"],
     files: ["highlight-translate"],
@@ -147,7 +150,7 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground", "highlighter"],
     files: ["editor"],
-    budget: 103800,
+    budget: 103700,
     reach: "page",
   },
   "editor-lsp": {
@@ -215,12 +218,23 @@ export const MODULES = {
     reach: "kernel",
   },
   highlight: {
-    holds: "`paidia/highlight`: `highlight()` and the highlighter, no engine",
-    by: ["a bundler's `import` of `paidia/highlight`"],
+    holds:
+      "`highlight()` and `highlightRanges()` for a page (`highlight.js`): no engine, no translator",
+    by: ["a page's import of the element's `highlight.js`"],
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
     budget: 32200,
+    reach: "page",
+  },
+  "highlight-build": {
+    holds:
+      "`paidia/highlight`, for a build or a bundler: the same, and the `Highlighter` that colours code at build time, translating a grammar's patterns itself (D121)",
+    by: ["a bundler's `import` of `paidia/highlight`"],
+    loads: "parse",
+    needs: [],
+    files: ["highlight-build.js"],
+    budget: 50600,
     reach: "page",
   },
   "items-api": {

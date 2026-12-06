@@ -198,7 +198,7 @@ export class Highlighter {
 /** The translator, its own chunk (`highlight-translate`), loaded once and only for a grammar that needs it. */
 let translator: Promise<Translate> | undefined;
 function loadTranslator(): Promise<Translate> {
-  translator ??= import("./highlight-translate.ts").then((m) => m.translate);
+  translator ??= import("./highlight-translate-lazy.ts").then((m) => m.translate);
   return translator;
 }
 

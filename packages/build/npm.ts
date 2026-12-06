@@ -68,7 +68,7 @@ const exports = {
   "./locales/*": { types: "./locales/*.d.ts", default: "./locales/*.js" },
   "./element": element("index", "index"),
   "./element/define": element("define", "define"),
-  "./highlight": element("highlight", "highlight"),
+  "./highlight": element("highlight-build", "highlight-build"),
   "./items": element("items-api", "items"),
   "./controls": element("controls", "controls"),
   "./loader": element("loader", "loader"),
