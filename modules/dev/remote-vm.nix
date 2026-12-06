@@ -128,10 +128,15 @@
             "${pkgs.hello}"
             "${pkgs.writeText "listeners.js" ''
               // Listeners on the host a jail must not reach: an abstract Unix socket
-              // and a TCP port on every address.
+              // and a TCP port on every address. A client that drops its connection
+              // (a probe ended by its session) is ignored, so the listeners stay up.
               const net = require("node:net");
-              net.createServer((c) => c.end("reached")).listen("\0jail-test-abstract");
-              net.createServer((c) => c.end("reached")).listen(9999, "0.0.0.0");
+              const reply = (c) => {
+                c.on("error", () => {});
+                c.end("reached");
+              };
+              net.createServer(reply).listen("\0jail-test-abstract");
+              net.createServer(reply).listen(9999, "0.0.0.0");
             ''}"
             "${nodejs}/bin/node"
             "${config.packages.remote-kit}/bin/paidia"
