@@ -10,6 +10,7 @@
  * - its licences: no file of another part (the SPDX identifiers it holds),
  *   `reuse lint` on the unpacked directory,
  * - no `/nix/store` string in any file,
+ * - no import of Solid outside `adapters/solid/`, and none of the tests' `axe-core`,
  * - its size budget (`npm-budget.json`, bytes),
  * - a consumer: the packages installed into one `node_modules`, and every
  *   export resolved, and imported where Node can (the elements and the Solid
@@ -83,6 +84,20 @@ export function identifiers(text: string): string[] {
   return [...text.matchAll(new RegExp(`${tag}:[ \\t]*([^\\n*"'\`]+)`, "g"))].map((m) =>
     (m[1] ?? "").replace(/-->\s*$/, "").trim(),
   );
+}
+
+/**
+ * What a built file of the npm package must not name (docs/plan.md D127): Solid, outside the
+ * Solid wrapper's own folder, and the tests' accessibility checker, anywhere. Bundled chunks
+ * are held by the build's own plugin (`packages/element/no-framework.ts`); this reads the
+ * specifiers of the compiled files.
+ */
+export function forbiddenImports(file: string, text: string): string[] {
+  const names = /(?:from|import)\s*\(?\s*["'](solid-js|@solidjs\/[^"']*|axe-core|@axe-core\/[^"']*)/g;
+  const solidAllowed = file.startsWith("adapters/solid/");
+  return [...text.matchAll(names)]
+    .map((m) => m[1] ?? "")
+    .filter((name) => !(solidAllowed && /^(solid-js|@solidjs\/)/.test(name)));
 }
 
 /** The files an `exports` value names. */
@@ -201,6 +216,8 @@ if (import.meta.main) {
       if (!isText(f)) continue;
       const text = readFileSync(join(dir, f), "utf8");
       if (text.includes("/nix/store")) fail(id, `${f}: a /nix/store path`);
+      if (/\.(js|jsx)$/.test(f))
+        for (const name of forbiddenImports(f, text)) fail(id, `${f}: imports ${name}`);
       if (f.startsWith("LICENSES/") || /^LICENSE(-MIT|-APACHE)?$/.test(f)) continue;
       for (const found of identifiers(text))
         if (!allowed.has(found)) fail(id, `${f}: licence ${found}`);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { goldenList, identifiers, normalize, targets } from "./npm-check.ts";
+import { forbiddenImports, goldenList, identifiers, normalize, targets } from "./npm-check.ts";
 import { moduleExports, rewriteImports } from "./npm-common.ts";
 
 describe("rewriteImports", () => {
@@ -21,6 +21,19 @@ describe("rewriteImports", () => {
       'import x from "../protocol/sub/deep.js";',
     ])
       expect(rewriteImports(line)).toBe(line);
+  });
+});
+
+describe("forbiddenImports", () => {
+  it("lets only the Solid wrapper import Solid, and nothing import axe", () => {
+    const solid = 'import { createSignal } from "solid-js";\nimport("@solidjs/web");';
+    expect(forbiddenImports("adapters/solid/index.js", solid)).toEqual([]);
+    expect(forbiddenImports("cdn/element/chunk.js", solid)).toEqual(["solid-js", "@solidjs/web"]);
+    expect(forbiddenImports("core/a.js", 'export * from "@solidjs/web/x";')).toEqual([
+      "@solidjs/web/x",
+    ]);
+    expect(forbiddenImports("adapters/solid/a.js", 'import "axe-core";')).toEqual(["axe-core"]);
+    expect(forbiddenImports("core/a.js", 'import x from "../core/index.js";')).toEqual([]);
   });
 });
 
