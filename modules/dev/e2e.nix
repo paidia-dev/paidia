@@ -123,11 +123,12 @@
           help = "Playwright: Chromium runs every test, Firefox and WebKit the @cross-browser ones (a file or --project narrows them)";
           command = ''
             cd "$PRJ_ROOT"
-            : "''${PLAYGROUND_PACKAGES:=$(nix build --no-link --print-out-paths ".#e2e-packages")}"
+            # A build that fails stops the run: the specs that need it would otherwise skip.
+            [ -n "''${PLAYGROUND_PACKAGES:-}" ] || PLAYGROUND_PACKAGES=$(nix build --no-link --print-out-paths ".#e2e-packages") || exit 1
             export PLAYGROUND_PACKAGES
-            : "''${E2E_CONSUMER:=$(nix build --no-link --print-out-paths ".#consumer-site")}"
+            [ -n "''${E2E_CONSUMER:-}" ] || E2E_CONSUMER=$(nix build --no-link --print-out-paths ".#consumer-site") || exit 1
             export E2E_CONSUMER
-            : "''${E2E_FRAMEWORKS:=$(nix build --no-link --print-out-paths ".#frameworks-site")}"
+            [ -n "''${E2E_FRAMEWORKS:-}" ] || E2E_FRAMEWORKS=$(nix build --no-link --print-out-paths ".#frameworks-site") || exit 1
             export E2E_FRAMEWORKS
             # Seven free ports, so that runs in several workspaces never share servers.
             if [ -z "''${E2E_PORT:-}" ]; then
