@@ -20,7 +20,6 @@ import {
   control,
   controlNamed,
   type ControlViewHandle,
-  LAZY_CONTROLS,
   loadControl,
   playgroundActivity,
 } from "../core/controls/index.ts";
@@ -100,8 +99,8 @@ class ControlImpl implements Implementation {
     const target = this.#target();
     const name = this.#attr("name") ?? "";
     // A built-in control that loads on demand is drawn once its chunk is in (D91).
-    if (target && LAZY_CONTROLS.includes(name) && !controlNamed(name))
-      void loadControl(name).then(() => this.#rebind());
+    if (target && !controlNamed(name))
+      void loadControl(name).then((found) => found && this.#rebind());
     const wanted = target && name && controlNamed(name) ? target : undefined;
     if (wanted === this.#bound && name === this.#boundName) return;
     this.#clear();

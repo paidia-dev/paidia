@@ -985,7 +985,7 @@
             },
             {
               "name": "input",
-              "description": "The fields below the code for the selected output, when it takes input or has options: standard input, arguments, one group of choices for each option."
+              "description": "The fields below the code for the selected output, when it takes input or has options: standard input, arguments, one group of choices for each option. They appear when the manifest arrives, below the code, like the tabs row."
             },
             {
               "name": "stdin",

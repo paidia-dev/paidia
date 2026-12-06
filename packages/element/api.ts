@@ -384,7 +384,7 @@ export const API: ElementApi[] = [
       m(
         "input",
         "",
-        "The fields below the code for the selected output, when it takes input or has options: standard input, arguments, one group of choices for each option.",
+        "The fields below the code for the selected output, when it takes input or has options: standard input, arguments, one group of choices for each option. They appear when the manifest arrives, below the code, like the tabs row.",
       ),
       m("stdin", "", "The standard input's text area."),
       m("argv", "", "The command-line arguments' field."),

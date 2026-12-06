@@ -102,33 +102,32 @@ function build(
   return { nodes, update };
 }
 
-const mounted = new WeakMap<HTMLElement, { id: string; update(): void }>();
-
 /**
- * Fills `container` (the playground's `.pg-input`) with the fields of `output`, or empties it for
- * `undefined`; called at every update of the view, it makes the fields when the output changed and
- * reads the model again otherwise.
+ * The playground's fields: a function that, called at every update of the view with the selected
+ * output, gives the group (`.pg-input`, part `input`) filled with that output's fields, or nothing
+ * when it asks for none. It makes the fields when the output changed and reads the model again
+ * otherwise.
  */
-export function fill(
-  container: HTMLElement,
+export function mount(
   pg: Playground,
-  output: string | undefined,
   translator: () => Translator,
-): void {
-  const decl = pg.outputs.find((o) => o.id === output);
-  const was = mounted.get(container);
-  if (!decl || !output) {
-    if (was) container.replaceChildren();
-    mounted.delete(container);
-    return;
-  }
-  let now = was;
-  if (was?.id !== output) {
-    const made = build(pg, decl, translator);
-    container.replaceChildren(...made.nodes);
-    set(container, "aria-label", decl.title);
-    now = { id: output, update: made.update };
-    mounted.set(container, now);
-  }
-  now?.update();
+): (output: string | undefined) => HTMLElement | undefined {
+  const container = h("div", { class: "pg-input", part: "input", role: "group" });
+  let was: { id: string; update(): void } | undefined;
+  return (output) => {
+    const decl = pg.outputs.find((o) => o.id === output);
+    if (!decl) {
+      if (was) container.replaceChildren();
+      was = undefined;
+      return undefined;
+    }
+    if (was?.id !== decl.id) {
+      const made = build(pg, decl, translator);
+      container.replaceChildren(...made.nodes);
+      set(container, "aria-label", decl.title);
+      was = { id: decl.id, update: made.update };
+    }
+    was.update();
+    return container;
+  };
 }

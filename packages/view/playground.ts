@@ -15,7 +15,6 @@
 import {
   type Activity,
   controlNamed,
-  LAZY_CONTROLS,
   loadControl,
   playgroundActivity,
   playgroundFailure,
@@ -146,16 +145,9 @@ export function mountPlayground(
   }
 
   /** A control that loads on demand is drawn once its chunk is in (D91). */
-  const asked = new Set<string>();
-  function loaded(name: string): boolean {
-    if (!LAZY_CONTROLS.includes(name) || controlNamed(name)) return true;
-    if (!asked.has(name)) {
-      asked.add(name);
-      void loadControl(name).then(
-        () => update(),
-        () => {},
-      );
-    }
+  function ready(name: string): boolean {
+    if (controlNamed(name)) return true;
+    void loadControl(name).then(update, () => {});
     return false;
   }
 
@@ -207,26 +199,9 @@ export function mountPlayground(
     },
   );
 
-  // The fields of the selected output, when it asks the reader for input (D91): a chunk that fills
-  // the group once the feature holds values for the output.
-  const inputs = h("div", { class: "pg-input", part: "input", role: "group" });
-  let fieldsModule: typeof import("./input-fields.ts") | undefined;
-  function inputFields(id: string | undefined): Node | undefined {
-    const asks = id !== undefined && pg.snapshot.input[id] !== undefined;
-    if (!asks) {
-      fieldsModule?.fill(inputs, pg, undefined, t);
-      return undefined;
-    }
-    if (!fieldsModule) {
-      void import("./input-fields.ts").then((m) => {
-        fieldsModule = m;
-        if (!destroyed) update();
-      });
-      return undefined;
-    }
-    fieldsModule.fill(inputs, pg, id, t);
-    return inputs;
-  }
+  // The fields of the selected output, when it asks the reader for input (D91): a lazy chunk,
+  // fetched once an output asks.
+  let fields: ReturnType<typeof import("./input-fields.ts").mount> | undefined;
 
   // The selected output's pane.
   let pane: { id: string; view: Pane } | undefined;
@@ -386,7 +361,7 @@ export function mountPlayground(
         );
       }
       // A control that does not apply now is not in the DOM.
-      const names = toolbarItems().filter((name) => DRAWN.includes(name) && loaded(name));
+      const names = toolbarItems().filter((name) => DRAWN.includes(name) && ready(name));
       for (const [name, drawnControl] of drawn)
         if (!names.includes(name)) {
           drawnControl.destroy();
@@ -436,6 +411,12 @@ export function mountPlayground(
     const chain = pg.snapshot.usesError;
     if (chain) setText(usesError, chain.message);
     const id = current();
+    const asks = !bare && id !== undefined && pg.snapshot.input[id] !== undefined;
+    if (asks && !fields)
+      void import("./input-fields.ts").then((m) => {
+        fields = m.mount(pg, t);
+        update();
+      });
     const status = id === undefined ? undefined : pg.output(id).status;
     const says = status === "failed" || status === "timeout";
     const words = !bare && !says ? playgroundFailure(pg, tr) : undefined;
@@ -458,7 +439,7 @@ export function mountPlayground(
       editor,
       chain ? usesError : undefined,
       words ? failure : undefined,
-      bare ? undefined : inputFields(current()),
+      fields?.(asks ? id : undefined),
       ...(copyName ? [copyTabs, copyPane] : list.length > 0 ? [tablist, ...shown] : []),
     ]);
   }
@@ -542,7 +523,6 @@ export function mountPlayground(
       tabs.destroy();
       pane?.view.destroy();
       pane = undefined;
-      fieldsModule?.fill(inputs, pg, undefined, t);
       messages.destroy();
       container.replaceChildren();
     },
