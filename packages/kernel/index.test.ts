@@ -14,11 +14,15 @@ const KERNEL_EXPORTS = [
   "catalog",
   "configure",
   "defaultBase",
+  "defineItemKind",
   "diagnoseSandbox",
   "drawInFrame",
   "htmlOf",
   "open",
   "settings",
+  "siteEditorExtensions",
+  "siteFeatures",
+  "siteItemView",
   "toNodes",
 ];
 
