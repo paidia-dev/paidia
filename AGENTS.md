@@ -62,8 +62,8 @@ Done (decisions in `docs/plan.md`, by number):
   session the only client, read-only in place (D114); D109's kernel rows: the reader's event,
   provenance and admission, foreign engines on every page, package provenance, renderers
   `built-in` by default (D115); headless controls, `paidia/controls` (D116).
-- Next: D108's work packages W8 to W27 in waves (`autorun` is W17), each under the number its
-  table gives (reserved D90, D91, D94 to D102 keep their meaning; new ones take D110 to D127);
+- Next: D108's work packages W8 to W28 in waves (`autorun` is W17), each under the number its
+  table gives (reserved D90, D91, D94 to D102 keep their meaning; new ones take D110 to D128);
   the message catalogues in 19 languages (shipped once an independent agent has checked them);
   a review panel before 1.0.0.
 

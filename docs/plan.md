@@ -4216,9 +4216,9 @@ form and `paidia.custom`. Kept because the languages repository still uses them:
 `precompute` writes. `docs/migrating.md` has the rows.
 
 **Amended 2026-12-05 (D108, D109).** The rule "WP n records D(78 + n)" ends. D108 numbers the
-work packages of the modular architecture W0 to W27: the reserved numbers D90, D91 and D94 to
+work packages of the modular architecture W0 to W28: the reserved numbers D90, D91 and D94 to
 D102 keep their meaning, and the new packages take D110 to D125 (D126 and D127 since W9's
-split, 2026-12-06). A package's size rows are rows
+split, D128 for W28, 2026-12-06). A package's size rows are rows
 of `packages/element/modules.ts`. Open call 5 is reversed with the author's approval: the
 remote's consent defaults to `notice` (D109 row 22); `ask` and `site` stay.
 
@@ -6020,6 +6020,7 @@ next free number then.
 | 3 | W16, D122 | Trusted Types policies, `--trusted-types`, the `markup` switch |
 | 3 | W17, D123 | `autorun` |
 | 3 | W18, D124 | third-party seams: `defineItemView` (a view mounted into a host node, framework-neutral) and each wrapper's `itemView` and `controlView`, `configure({ features, editorExtensions })`, the Markdown plugins' `allow` and `defaults`, module reports |
+| 3 | W28, D128 | any site that produces HTML: `upgrade()` reads generators' blocks and observes on request, `paidia headers --for json`, `docs/sites.md`, one page under a real morph |
 | 4 | W19, D95 | follow, options, stepping, progress, tags, `inspect` |
 | 4 | W20, D96 | notes at build time, files, the hidden suffix |
 | 4 | W21, D97 | interactive input |
@@ -6107,14 +6108,16 @@ the helpers.
 | Solid | `createPlaygroundState(pg, pick)`: an accessor (`from()`) | as React | as React | `@solidjs/web`'s `renderToString`, `hydrate` | `<Portal mount>` |
 
 - **The bound value is `value`** (Vue's `v-model`), as each framework's form controls name
-  theirs and as Angular's `FormValueControl` requires; the element keeps `code`. One name per
-  framework: `code`, `defaultCode`, `onCodeChange`, `v-model:code` and `bind:code` go, each with
-  a row in `docs/migrating.md`.
-- **Writes.** The wrapper sets the element's `code` only when the framework's value becomes a
-  text the element did not report. An echo, also a late one, is never written back, so a
-  binding never moves the cursor, drops typed text or touches provenance; a site's write of
-  other text is the site's `code` (D115). `defaultValue` is read once. A value is never forced
-  back over the reader's edits, as the frameworks' own code-editor components do.
+  theirs and as Angular's `FormValueControl` requires. The element's own property is `value`
+  too: it is a form control (the next amendment). One name per framework: `code`,
+  `defaultCode`, `onCodeChange`, `v-model:code` and `bind:code` go, each with a row in
+  `docs/migrating.md`.
+- **Writes.** The wrapper writes the element's `value` when the framework's value changes. The
+  element ignores a text it reported itself, also a late one (the next amendment), so a binding
+  never moves the cursor, drops typed text or touches provenance. A site's write of other text
+  is the site's (D115). `defaultValue` is read once. A value is never forced back over the
+  reader's edits, as the frameworks' own code-editor components do. The wrapper renders the
+  element's children once, from the first value.
 - **Slots.** Each slot in `api.ts` becomes a prop, a named slot or a snippet, in the
   framework's name form (`run-icon` is `runIcon`). Its content goes into an element with that
   `slot` attribute, which the element's sheet shows with `display: contents` (`::slotted`), so it
@@ -6178,6 +6181,161 @@ the helpers.
   beside `FormValueControl`. `v-model:code` or `bind:code` beside `value`: two names for one
   thing. A root of its own for every view: the site's context would not reach it. A site's view
   inside the shadow root: the site's stylesheet would not reach it.
+
+**Amended 2026-12-06: any site that produces HTML** *(the author's decision)*. The author:
+"Paidia works well on any site that produces HTML, not only on sites built with a JavaScript
+framework. That includes server-rendered frameworks that patch or swap the page after it loads,
+documentation generators, and compile-to-WASM UI frameworks. Support comes from the element
+itself, the embed and `upgrade()`, plus documentation and recipes. Add no maintained packages in
+other languages' ecosystems." The conditions, in the author's words: "Nothing gets worse for the
+JavaScript and TypeScript frameworks under the current plan: no second code path, no weight on
+pages that do not use it, budgets held"; "Every guarantee is consistent with the native-idioms
+decision and the security rules. Rule 5 binds: markup and attributes never lower the sandbox";
+"Fewest tests: one test per guarantee, at the cheapest level that proves it."
+
+What these sites do (checked 2026-12-06):
+
+- **They swap or morph the page with the server's HTML.**
+  - htmx 4 has idiomorph built in, with `hx-preserve` and `hx-morph-skip`.
+  - Turbo 8's Drive replaces the body, and its refreshes morph with idiomorph. It shows
+    snapshots it made by cloning, and keeps elements marked `data-turbo-permanent`.
+  - Phoenix LiveView patches with morphdom (`phx-update="ignore"` opts out). Livewire morphs
+    (`wire:ignore`, `wire:replace`). Datastar morphs (`data-ignore-morph`).
+  - A morph walks the light DOM only. A moved custom element is disconnected and connected
+    again, unless it is moved with `moveBefore()`.
+- **They send forms.** The server framework's own forms, htmx, and LiveView's `phx-change` and
+  `phx-submit` read `FormData`, which holds a form-associated element's value under its `name`.
+  Alpine's `x-model` (under Livewire's `wire:model`) listens for `input` and reads `value`.
+- **Documentation generators print code blocks in their own shapes.**
+  - Hugo: `<code class="language-x" data-lang="x">`, with render hooks and attributes on fences.
+  - MkDocs: `<div class="language-x highlight">`.
+  - Sphinx: `<div class="highlight-x">` around Pygments' `<pre>`, with no `<code>`.
+  - Jekyll: `<div class="language-x highlighter-rouge">`. Zola: `data-lang`. mdBook:
+    `<code class="language-x">`. Pandoc: `class="sourceCode x"`.
+
+  Every Markdown generator passes raw HTML around a fence, some only with an option. Instant
+  navigation (MkDocs Material's `document$`) swaps the content without a reload.
+- **Compile-to-WASM UI frameworks** (Leptos, Dioxus, Yew, Blazor) and front ends in other
+  languages (Elm) set attributes, sometimes properties, and listen to DOM events by name.
+  Blazor maps a custom event with `Blazor.registerCustomEventType`. A value that crosses into
+  WASM is serialised, so it must be JSON.
+
+What the element does today:
+
+- **Already right.**
+  - The elements are native custom elements, so one inserted at any time upgrades itself.
+  - It never writes its light DOM or its attributes. The static view hides with `:state()`, and
+    the page's `<pre>` beside it with `:has()`.
+  - `connectedMoveCallback` keeps everything. Attributes are live.
+  - Events bubble, cross the shadow boundary, and have lowercase names.
+  - On disconnection the view goes at once; the engine goes after 30 s.
+- **Gaps.**
+  - The code is read from the light DOM once.
+  - A removal and reinsertion in one task rebuilds the editor.
+  - It is not a form control.
+  - `upgrade()` wraps the page's `<pre>`, which a morph undoes, and it runs once.
+
+Guaranteed, each with its one test:
+
+1. **The markup stays the server's.** The element never changes its light DOM, its attributes or
+   its siblings. Everything it draws is in its shadow root, which no morph walks.
+   - A morph with the same HTML changes nothing.
+   - A snapshot, clone or history restore holds the page's text, never the reader's. So the
+     reader's text cannot become page text (D115, D123).
+
+   Test (W9a): a browser step compares the light DOM before and after typing and running.
+2. **A move keeps the playground.** `moveBefore()` keeps everything, as now. A removal and
+   reinsertion in one task keeps the editor, its selection and undo. The engine's grace period
+   stays. Test (W9a): a browser step, three browsers.
+3. **The page's text is live.** After start, a change to the code in the light DOM is the site's
+   new text, as a write of `value`. That code is the element's `<pre><code>` and `<template>`
+   parts, or the `<pre>` it is attached to. The same text keeps the reader's edits.
+   - A morph to another program shows that program.
+   - A framework that renders the element's children (a server template, Leptos, Elm) binds the
+     code without setting a property.
+   - It never autoruns (D123).
+
+   Test (W9a): a browser step.
+4. **One echo rule, in the element.** The element ignores a write of a text it reported since
+   the site's last write, also a late one, whether it arrives as `value` or in the light DOM.
+   The wrappers rely on it. Test (W9a): a browser step.
+5. **A form control.** `<paidia-playground>` is form-associated.
+   - **Members:** `name`, `form`, `labels`, `value` (its text; the element's `code` becomes
+     `value`), and `defaultValue` (the page's text).
+   - **In a form:** it submits `value` under `name`. A form's reset is `reset()`. A disabled
+     fieldset makes it read-only. A back navigation that reloads the page restores the reader's
+     text, as a `<textarea>` does, with the reader's provenance. There is no restore when the
+     playground is read-only or `storage` is off, and restored text never autoruns.
+   - **Events:** it fires `input` when the reader changes the text and `change` when the reader
+     leaves it changed, both after `value` holds the new text. The editor's own `input` events
+     stop at the shadow root.
+   - **Before it loads:** when it has a `name`, the shell sets the form value from the page's
+     text, so a form sent before the playground loaded sends that text.
+
+   With no glue, it then works in a plain form post, htmx, LiveView's form events, Alpine's
+   `x-model`, Livewire's `wire:model`, Vue's `v-model` on the bare element, and a JavaScript
+   framework's form actions. Test (W9a): a browser step, three browsers.
+6. **Events any language can read.** Event names are lowercase ASCII with dashes. Every event
+   bubbles and crosses the shadow boundary. Every detail is JSON; `playground-change` carries
+   `{ changes, value, by }`. Test (W9a): a type-level check of `api.ts`, no browser.
+7. **`upgrade()` reads what generators print.**
+   - The language comes from `language-x`, `lang-x`, `highlight-x` (Sphinx), `sourceCode x`
+     (Pandoc), or `data-lang`/`data-language`, on the `<code>`, the `<pre>` or the generator's
+     wrapping block. The packages' aliases resolve the name.
+   - Pre-highlighted text is read as text.
+   - `upgrade({ observe: true, signal })` also upgrades blocks added later, as Stimulus and
+     Alpine do for their attributes. The embed's `data-upgrade` observes.
+   - The allowlist of D80 is unchanged.
+
+   Test (W28): a table-driven unit test, one fixture per generator.
+8. **A site's own server can send the headers.** `paidia headers --for json` prints the headers
+   as data (path, name, value), for a server framework's own CSP settings. Test (W28): a row in
+   the headers' table test.
+9. **It holds under a real morph.** A page is morphed with idiomorph, the algorithm in htmx 4
+   and Turbo 8. The same HTML keeps the reader's edits and focus, another program replaces the
+   text, and a clone starts from the page's text. Test (W28): one Chromium test.
+
+How each kind of site uses it, in `docs/sites.md` (new):
+
+- **Common to all:** the script tag. Content placement goes in markup; configuration goes only
+  in the site's own script, the embed's `data-*` included (rule 5). Forms, and events.
+- **Morphing and swapping frameworks:** a written element needs nothing. An `id` per playground
+  keeps two playgrounds apart under a morph. `upgrade()` does not belong on a page that morphs,
+  because the morph undoes the wrapping; write the element there.
+- **Documentation generators:** either write `<paidia-playground>` around the generator's fence
+  (every option, safe under a morph), or let `upgrade()` find the blocks (few options). Each
+  recipe gives the CSS that hides the generator's own chrome around the block.
+- **WASM and other-language front ends:** events from Blazor, Leptos, Dioxus, Yew and Elm.
+- **Servers:** the headers for Rails, Django, Phoenix, Laravel and ASP.NET Core, from
+  `--for json`.
+
+Each recipe names the version it was checked against, with the date. A site that can add no
+script uses the framed embed (W26). There is no package in another ecosystem: a recipe is text
+the site copies.
+
+Nothing gets worse for the JavaScript frameworks:
+
+- One element, one path.
+- The wrappers render the element's children once and bind through `value` (W9c), so the
+  light-DOM rule never sees their echoes.
+- The form value, the events and the echo rule cost the shell tens of bytes and the
+  implementation chunk a few hundred, within their budgets. The observer and the header format
+  load only where they are used.
+- Form association helps those frameworks too: a wrapper inside a React form action, a SvelteKit
+  form or a React Router form submits its value.
+
+Where it goes: W9a carries guarantees 1 to 6, since it rewrites the shell and the playground's
+implementation. W28 (D128, wave 3, after W9a to W9c) carries 7 to 9 and the docs.
+
+**Rejected.**
+- A package per ecosystem (a Sphinx extension, a Hugo module, a gem, a Hex package): the
+  author's decision. A recipe does the same and stays current with the docs.
+- A document-wide observer in the element: custom elements already upgrade wherever they
+  appear. Only `upgrade()`'s blocks need one, and only when asked.
+- Reflecting the reader's text to an attribute or the light DOM: a snapshot would turn it into
+  page text.
+- An `upgrade()` that adds an element beside the block instead of wrapping it: a morph removes
+  that element all the same.
 
 ### D109. The default sandbox, protection by protection (2026-12-05) *(approved by the author)*
 
