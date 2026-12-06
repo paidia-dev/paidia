@@ -148,7 +148,7 @@ export function svelteComponent(e: ElementModel): string {
 `
     : "";
   const view = withCode
-    ? `  {#if children}{@render children()}{:else if first !== undefined}<pre><code class={firstLanguage ? \`language-\${firstLanguage}\` : undefined}>{first}</code></pre>{/if}`
+    ? `  {#if children}{@render children()}{:else if first !== undefined}<pre><code class={firstLanguage ? \`language-\${firstLanguage}\` : undefined}>{first + "\\n"}</code></pre>{/if}`
     : "  {@render children?.()}";
   const replayable = e.events.filter(
     (v) => v.event === "playground-state" || v.event === "playground-diagnostics",

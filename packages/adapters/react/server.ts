@@ -58,6 +58,7 @@ export function StaticCode(props: StaticCodeProps): ReactElement {
       "code",
       { className: `language-${props.language}` },
       ...runs(props.code, props.tokens ?? []),
+      "\n",
     ),
   );
 }

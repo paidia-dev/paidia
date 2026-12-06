@@ -208,7 +208,7 @@ function host(spec: Spec, props: Record<string, any>): JSX.Element {
                 : make("pre", {
                     children: make("code", {
                       class: language() ? `language-${language()}` : undefined,
-                      children: first(),
+                      children: first() + "\n",
                     }),
                   })
           : undefined),

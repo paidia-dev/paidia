@@ -164,7 +164,7 @@ function useHost(
     const view = slots["default"]
       ? slots["default"]()
       : spec.value && first !== undefined
-        ? [h("pre", null, [h("code", language ? { class: `language-${language}` } : null, first)])]
+        ? [h("pre", null, [h("code", language ? { class: `language-${language}` } : null, first + "\n")])]
         : [];
     // A slot's content goes in an element of its own, which the element's sheet shows with `display: contents`.
     const named = spec.slots.flatMap((slot) => {

@@ -7,7 +7,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
 
-const AFTER = ["after-wrap", "after-attached", "after-classed", "after-bare"];
+const AFTER = ["after-wrap", "after-attached", "after-classed", "after-bare", "after-trail"];
 
 test.describe("with scripts off", () => {
   test.use({ javaScriptEnabled: false });
@@ -80,7 +80,7 @@ test("nothing moves from the static view to the live editor", { tag: "@cross-bro
 }) => {
   await watchPositions(page);
   await page.goto(`${FULL}/static.html`);
-  for (const id of ["wrap", "attached", "classed", "bare"])
+  for (const id of ["wrap", "attached", "classed", "bare", "trail"])
     await expect(page.locator(`#${id} .cm-editor`)).toBeVisible();
   await page.waitForTimeout(500);
   const seen = await page.evaluate(
@@ -107,6 +107,13 @@ test("the live editor shows each form's code, and a class names the language", a
       () => (document.getElementById("wrap") as never as { value: string }).value,
     ),
   ).toBe('echo "static one"\nShout');
+  // Code that ends with a line feed keeps its last, empty line: the element reads it exactly.
+  await expect(page.locator("#trail .cm-line")).toHaveCount(2);
+  expect(
+    await page.evaluate(
+      () => (document.getElementById("trail") as never as { value: string }).value,
+    ),
+  ).toBe('echo "trail"\n');
   await expect(page.locator("#attached .cm-content")).toContainText('echo "static two"');
   await expect(page.locator("#classed .cm-content")).toContainText('echo "static three"');
   await expect(page.locator("#classed .pg-language")).toHaveText("Echo");

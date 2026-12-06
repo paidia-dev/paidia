@@ -123,6 +123,6 @@
   {...attrs}
   {...rest}
 >
-  {#if children}{@render children()}{:else if first !== undefined}<pre><code class={firstLanguage ? `language-${firstLanguage}` : undefined}>{first}</code></pre>{/if}
+  {#if children}{@render children()}{:else if first !== undefined}<pre><code class={firstLanguage ? `language-${firstLanguage}` : undefined}>{first + "\n"}</code></pre>{/if}
   {#each slotted as [slot, snippet] (slot)}<span {slot}>{@render snippet()}</span>{/each}
 </paidia-playground>

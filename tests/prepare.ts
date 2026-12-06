@@ -643,6 +643,11 @@ await writeFile(
     '<pre><code>echo "static four"</code></pre>',
     "</paidia-playground>",
     '<p id="after-bare">after the bare one</p>',
+    // What a generator writes for the code "echo trail" and an empty line after it.
+    '<paidia-playground id="trail" language="echo" base="/" tabs="none">',
+    '<pre><code>echo "trail"\n\n</code></pre>',
+    "</paidia-playground>",
+    '<p id="after-trail">after the trailing line</p>',
     "</main></body>",
     "</html>",
     "",

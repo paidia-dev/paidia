@@ -5,7 +5,7 @@
  * before it does, and without it:
  *
  *   <paidia-playground language="python" id="area" markers="{2}">
- *     <pre class="pg-static"><code>…</code></pre>
+ *     <pre class="pg-static"><code>…</code></pre>   (the code, then one line feed)
  *     <template data-outputs>[…]</template>
  *     <div slot="output-run" class="pg-static-output">…</div>
  *   </paidia-playground>
@@ -136,7 +136,7 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
 
   return (
     `<paidia-playground${attrs}>` +
-    `<pre class="pg-static"><code>${codeHtml(input.code, { tokens, lines: marks.lines, words: marks.words })}</code></pre>` +
+    `<pre class="pg-static"><code>${codeHtml(`${input.code}\n`, { tokens, lines: marks.lines, words: marks.words })}</code></pre>` +
     templates +
     outputs +
     "</paidia-playground>"

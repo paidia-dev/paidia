@@ -175,7 +175,7 @@ function useHost(
               createElement(
                 "code",
                 props["language"] ? { ${fw === "react" ? "className" : "class"}: \`language-\${props["language"]}\` } : null,
-                value,
+                value + "\\n",
               ),
             )
           : null,

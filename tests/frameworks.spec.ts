@@ -57,6 +57,8 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
       // Solid adds its hydration keys (`_hk`) to each tag.
       expect(html).toMatch(/<pre[^>]*><code[^>]*class="language-echo"[^>]*>echo (&quot;|")/);
       expect(html).toContain(framework);
+      // The code ends with the one line feed a generator writes, which the element does not read.
+      if (framework !== "angular") expect(html).toMatch(/<code[^>]*>[^<]*\n<\/code><\/pre>/);
       expect(html).toMatch(/<span[^>]* slot="run-icon"/);
       expect(html).toContain("<paidia-output ");
       // The setup and the examples are properties the wrapper sets, never markup of its own.

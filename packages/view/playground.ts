@@ -278,7 +278,9 @@ export function mountPlayground(
       nodes.push(h("span", { class: token.classes }, code.slice(token.from, token.to)));
       at = token.to;
     }
-    if (at < code.length) nodes.push(document.createTextNode(code.slice(at)));
+    // A line feed after the code, which a `pre-wrap` box does not draw as a line: code ending in
+    // one keeps its last, empty line, as the editor shows it.
+    nodes.push(document.createTextNode(`${code.slice(at)}\n`));
     staticCode.replaceChildren(...nodes);
   }
 
