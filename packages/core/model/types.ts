@@ -184,6 +184,11 @@ export interface RemoteState {
   status: "unused" | "consent" | "idle" | "connecting" | "queued" | "connected" | "refused";
   /** While `consent`: how many presses of Run were held back for the reader's agreement. */
   asks?: number;
+  /**
+   * While `consent` and no worker that runs the outputs is on the remote (D125): the question
+   * is whether to send the code to it for checking as it is typed, and Run is not held.
+   */
+  check?: true;
   /** While `queued`. */
   queued?: number;
   /** While `refused` in maintenance or for room: when to try again, in seconds. */

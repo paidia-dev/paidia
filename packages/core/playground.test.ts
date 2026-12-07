@@ -1411,7 +1411,7 @@ describe("the model: cells that build on earlier cells (D92)", () => {
 });
 
 describe("the model: the remote's consent (D93)", () => {
-  const withRemote = async (options: Partial<PlaygroundOptions> = {}, workers = ["server"]) => {
+  const withRemote = async (options: Partial<PlaygroundOptions> = {}, workers = ["w"]) => {
     const r = rig(options);
     r.engine.remote = { name: "run", host: "run.example.org" };
     r.engine.remoteWorkers = workers;
@@ -1453,7 +1453,7 @@ describe("the model: the remote's consent (D93)", () => {
   it("asks for foreign text, and takes the agreement only from the question's own button, for that text", async () => {
     const r = rig();
     r.engine.remote = { name: "run", host: "run.example.org" };
-    r.engine.remoteWorkers = ["server"];
+    r.engine.remoteWorkers = ["w"];
     await r.pg.ready;
     r.pg.applyChanges([{ from: 0, to: 0, insert: "a" }]);
     expect(r.pg.provenance).toBe("foreign");

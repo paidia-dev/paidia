@@ -203,7 +203,7 @@ export const MODULES = {
   },
   "remote-notice": {
     holds: "the consent question for the site's remote, in the pane of the run that asked (D93)",
-    by: ["a held-back press of Run (D93)"],
+    by: ["a held-back press of Run (D93)", "only the language server on a remote (D125)"],
     loads: "use",
     needs: ["playground"],
     files: ["remote-notice"],

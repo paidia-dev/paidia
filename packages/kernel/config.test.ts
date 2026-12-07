@@ -334,7 +334,8 @@ describe("configure({ remotes }) (D93)", () => {
     [{ run: { url: "wss://run.example.org/", ticket: "x" } }, /ticket is a function/],
     [{ run: { url: "wss://run.example.org/", prefer: "both" } }, /prefer "both"/],
     [{ run: { url: "wss://run.example.org/", extra: 1 } }, /unknown key "extra"/],
-    [{ run: { url: "wss://run.example.org/", roles: "lsp" } }, /roles is a list/],
+    [{ run: { url: "wss://run.example.org/", roles: "lsp" } }, /roles "lsp" must be a list/],
+    [{ run: { url: "wss://run.example.org/", roles: ["lps"] } }, /roles \["lps"\] must be a list/],
     [{ run: { url: "wss://run.example.org/", limits: { memoryMiB: 4 } } }, /limits.memoryMiB is 4/],
     [
       { run: { url: "wss://run.example.org/", limits: { busyMs: 9000 } } },

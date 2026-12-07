@@ -102,6 +102,14 @@ export interface Messages {
   remoteSend: string;
   /** Button that declines to send the code. @max 14 */
   remoteCancel: string;
+  /** Accessible name of the box that asks before the code is sent to the site's server to be checked as the reader types. */
+  remoteCheckTitle: string;
+  /** The question before the code is sent to the site's server, as it is typed, for hints and errors: {host} is that server's address. */
+  remoteCheckConsent: string;
+  /** Button that agrees to send the code for checking: {host} is the server's address. @max 40 */
+  remoteCheckSend: string;
+  /** Button that declines, for now, to send the code for checking. @max 14 */
+  remoteCheckCancel: string;
   /** The server has no room yet: {host} is its address, {place} the number of runs ahead of this one plus one. */
   remoteQueued: string;
   /** The server is being maintained: {host} is its address, {seconds} the seconds to wait. */

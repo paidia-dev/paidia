@@ -45,16 +45,29 @@ export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
         )
       : undefined;
 
+  /** A worker that runs the outputs is on the remote (D125: with only the language server there, Run is not the question). */
+  const runs = (conn: Connection): boolean => {
+    const { workers } = conn.manifest;
+    const serving = workers.filter((w) => w.serves.includes("outputs"));
+    // A role no worker serves is answered by the first (D113).
+    return (serving.length > 0 ? serving : workers.slice(0, 1)).some((w) =>
+      conn.remoteWorkers.includes(w.id),
+    );
+  };
+
   /** The engine would start a worker on the remote, and the reader has not agreed (for this text, if it is foreign). */
-  const blocked = (conn: Connection | undefined): boolean =>
-    conn !== undefined && conn.remoteWorkers.length > 0 && !conn.consented;
+  const blocked = (conn: Connection | undefined, check = false): boolean =>
+    conn !== undefined && conn.remoteWorkers.length > 0 && !conn.consented && runs(conn) !== check;
 
   function stateOf(conn: Connection | undefined): RemoteState | undefined {
     const remote = conn?.remote;
     if (!conn || !remote) return undefined;
     const base = { name: remote.name, host: remote.host };
     if (conn.remoteWorkers.length === 0) return { ...base, status: "unused" };
-    if (!conn.consented) return { ...base, status: "consent", ...(asks > 0 ? { asks } : {}) };
+    if (!conn.consented)
+      return runs(conn)
+        ? { ...base, status: "consent", ...(asks > 0 ? { asks } : {}) }
+        : { ...base, status: "consent", check: true };
     const engine = conn.state;
     switch (engine.kind) {
       case "ready":
@@ -102,8 +115,8 @@ export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
     // The reader's agreement: only a press through an element that names the host carries it. A
     // press without it is held back, and the view asks. An output that follows the code never
     // starts a remote by itself: it waits for the reader's Run.
-    held(conn, kind, by) {
-      if (!blocked(conn)) return false;
+    held(conn, kind, by, check) {
+      if (!blocked(conn, check)) return false;
       if (kind === "auto") return true;
       if (kind === "host") return false;
       if (by !== "auto" && conn.allowRemote(by)) {

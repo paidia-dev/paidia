@@ -52,6 +52,8 @@ export function createPane(options: PaneOptions): Pane {
   let destroyed = false;
   /** How many held-back presses the reader has answered with Cancel. */
   let dismissed = 0;
+  /** The reader said "not now" to checking the code on the remote (D125). */
+  let notNow = false;
   let notice: RemoteNotice | undefined;
   let askedNotice = false;
 
@@ -113,11 +115,13 @@ export function createPane(options: PaneOptions): Pane {
       (m) => {
         if (destroyed || !askedNotice) return;
         notice = m.createRemoteNotice(pg, options.translator, () => {
-          dismissed = pg.state.remote?.asks ?? 0;
+          if (pg.state.remote?.check) notNow = true;
+          else dismissed = pg.state.remote?.asks ?? 0;
           update();
         });
         root.prepend(notice.node);
-        notice.focus();
+        // The question of a press takes focus; the one that only offers to check the code does not.
+        if (!pg.state.remote?.check) notice.focus();
       },
       () => {
         askedNotice = false;
@@ -136,7 +140,9 @@ export function createPane(options: PaneOptions): Pane {
     const triggers = decl?.triggers ?? [];
     const remote = pg.state.remote;
     question(
-      options.notice === true && remote?.status === "consent" && (remote.asks ?? 0) > dismissed,
+      options.notice === true &&
+        remote?.status === "consent" &&
+        (remote.check ? !notNow : (remote.asks ?? 0) > dismissed),
     );
     set(
       root,

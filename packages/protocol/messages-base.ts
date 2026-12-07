@@ -49,6 +49,11 @@ export const english: Messages = {
   remoteConsent: "Running this sends your code to {host}, which runs it for this site. Send it?",
   remoteSend: "Send and run",
   remoteCancel: "Cancel",
+  remoteCheckTitle: "Check the code on the site's server",
+  remoteCheckConsent:
+    "Checking your code as you type sends it to {host}, which does the checking for this site. Send it there?",
+  remoteCheckSend: "Check code on {host}",
+  remoteCheckCancel: "Not now",
   remoteQueued: "Waiting for room on {host}: place {place}…",
   remoteMaintenance: "{host} is down for maintenance. Try again in {seconds} s.",
 

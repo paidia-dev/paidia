@@ -66,7 +66,8 @@ export const run: Control = {
     // The framework-drawn Run names the site's remote until the reader has agreed to send code
     // there (D118): a press of it is that agreement (the view registers it, D115).
     const remote = s.state.remote;
-    const named = !own && runs && s.notice === true && remote?.status === "consent";
+    const named =
+      !own && runs && s.notice === true && remote?.status === "consent" && !remote.check;
     // A catalogue that drops {host} would make the button say less than what it agrees to: English.
     const asked = named && remote ? t("runOn", { host: remote.host }) : undefined;
     const label =

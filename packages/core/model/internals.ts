@@ -74,9 +74,15 @@ export interface EngineClient {
   /**
    * Whether a run or an output that follows the code waits (`true`): a press of the reader's
    * (`reader`), the site's call (`host`), or an output that follows the code (`auto`). `by` is
-   * the event that caused a press. Users: `remote`, `autorun`.
+   * the event that caused a press. `check` asks about the language server's worker on a
+   * remote, not Run's (D125). Users: `remote`, `autorun`.
    */
-  held?(conn: Connection, kind: "reader" | "host" | "auto", by: By | "auto"): boolean;
+  held?(
+    conn: Connection,
+    kind: "reader" | "host" | "auto",
+    by: By | "auto",
+    check?: boolean,
+  ): boolean;
   /** The pointer is over this position of the document, or left the editor. Users: `marks`; expected second: the `lsp` feature's hover card (D85). */
   hover?(position: Position | null): void;
   /** The editor's rung changed (D114). */

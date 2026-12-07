@@ -475,7 +475,11 @@ function checkedRemote(name: string, value: unknown): RemoteSettings {
   if (given["ticket"] !== undefined && typeof given["ticket"] !== "function")
     bad("ticket is a function that returns the ticket");
   const roles = given["roles"];
-  if (roles !== undefined && !Array.isArray(roles)) bad("roles is a list");
+  if (
+    roles !== undefined &&
+    !(Array.isArray(roles) && roles.every((r) => r === "outputs" || r === "lsp"))
+  )
+    bad(`roles ${JSON.stringify(roles)} must be a list of "outputs" and "lsp"`);
   const prefer = given["prefer"] ?? (roles === undefined ? "local" : "remote");
   if (prefer !== "local" && prefer !== "remote")
     bad(`prefer ${JSON.stringify(prefer)} must be "local" or "remote"`);

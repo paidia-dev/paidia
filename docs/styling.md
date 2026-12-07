@@ -624,6 +624,10 @@ The keys:
 | `remoteConsent` | `Running this sends your code to {host}, which runs it for this site. Send it?` | The question before the code is sent to the site's server: {host} is that server's address. |
 | `remoteSend` | `Send and run` | Button that agrees to send the code and runs it. |
 | `remoteCancel` | `Cancel` | Button that declines to send the code. |
+| `remoteCheckTitle` | `Check the code on the site's server` | Accessible name of the box that asks before the code is sent to the site's server to be checked as the reader types. |
+| `remoteCheckConsent` | `Checking your code as you type sends it to {host}, which does the checking for this site. Send it there?` | The question before the code is sent to the site's server, as it is typed, for hints and errors: {host} is that server's address. |
+| `remoteCheckSend` | `Check code on {host}` | Button that agrees to send the code for checking: {host} is the server's address. |
+| `remoteCheckCancel` | `Not now` | Button that declines, for now, to send the code for checking. |
 | `remoteQueued` | `Waiting for room on {host}: place {place}…` | The server has no room yet: {host} is its address, {place} the number of runs ahead of this one plus one. |
 | `remoteMaintenance` | `{host} is down for maintenance. Try again in {seconds} s.` | The server is being maintained: {host} is its address, {seconds} the seconds to wait. |
 | `running` | `Running` | The step a run is in when it has not named one. |

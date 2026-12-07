@@ -1173,9 +1173,14 @@ export class Model extends EventTarget {
   // ---- running
 
   /** A feature holds this run, or output that follows the code, back (the remote, until the reader agrees). */
-  #holds(conn: Connection, kind: "reader" | "host" | "auto", by: By | "auto"): boolean {
+  #holds(
+    conn: Connection,
+    kind: "reader" | "host" | "auto",
+    by: By | "auto",
+    check = false,
+  ): boolean {
     let held = false;
-    for (const client of this.#clients) if (client.held?.(conn, kind, by)) held = true;
+    for (const client of this.#clients) if (client.held?.(conn, kind, by, check)) held = true;
     // No feature to ask the reader: an output that follows the code never starts a remote.
     return (
       held || (kind === "auto" && conn.remoteWorkers.length > 0 && !this.#features.has("remote"))
@@ -1445,13 +1450,12 @@ export class Model extends EventTarget {
     this.#activated = true;
     this.#wantsServer();
     await this.#installed();
+    // A server on the site's remote starts with the press that agrees to check the code there (D125).
+    const by = options.by ?? "host";
+    const held = this.#conn;
+    if (held && this.#holds(held, held.reader(by) ? "reader" : "host", by, true)) return;
     const controller = new AbortController();
-    const l = await this.#engineReady(
-      START_STEP_MS,
-      controller.signal,
-      "lsp",
-      options.by ?? "host",
-    ).catch((e) => {
+    const l = await this.#engineReady(START_STEP_MS, controller.signal, "lsp", by).catch((e) => {
       throw asError(e);
     });
     await this.#needEditor().catch(() => undefined);
