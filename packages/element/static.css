@@ -80,6 +80,11 @@
     );
     font-size: var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em));
     line-height: var(--pg-line-height, var(--pgd-line-height, 1.5));
+    white-space: pre;
+  }
+  /* The rungs that wrap (`none`, `plain`) wrap; the editors that scroll (`basic`, `full`) do not. */
+  paidia-playground:is([editor="none"], [editor="plain"]):not(:state(mounted)) > pre,
+  pre:has(+ paidia-playground[attach]:is([editor="none"], [editor="plain"]):not(:state(mounted))) {
     white-space: pre-wrap;
   }
   paidia-playground:not(:state(mounted)) > pre > code {
@@ -179,6 +184,10 @@
     border-top: var(--_line);
     --_tabs: calc(1.5em + 3px);
     min-height: calc(var(--_tabs) + 1px + var(--pg-space-6, var(--pgd-space-6, 32px)));
+  }
+  /* A mounted playground shows one output's pane: the first copy; the others stay in the page. */
+  paidia-playground:not(:state(mounted)) > .pg-static-output ~ .pg-static-output {
+    display: none;
   }
   paidia-playground:not(:state(mounted)) > .pg-static-output::before {
     content: "";
