@@ -233,8 +233,11 @@ core/tokens-all.js
 core/tokens-marks.js
 core/tokens.js
 core/zip.js
+element/chunks.js
 element/custom-elements.json
 element/html-custom-data.json
+element/modules.js
+element/sizes.js
 element/static.css
 element/web-types.json
 frame/messages.js

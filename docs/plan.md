@@ -4800,7 +4800,9 @@ Part of D78.
   `./html-custom-data.json`, `./web-types.json`. `react` (>=18) and `preact` (>=11) are optional peers.
   The wrappers' `import("paidia/element/define")` is the package's own export, the one
   built copy in `cdn/element/` (D82); the compiled sources of the element that the compiler follows
-  from it are removed: only their declarations stay in `element/`. `npm-check` skips types-only exports when it loads them.
+  from it are removed: only their declarations stay in `element/`, except `modules.js`, `sizes.js` and `chunks.js`, which
+  `build/module-report.js` (`paidia check --modules`, D124) imports. `npm-check` skips types-only exports when it loads them, runs
+  `paidia --help` from the installed package and imports every file of `build/`.
 - **JSX and template types.** React (`declare module "react"`), Preact (`"preact"`) and Solid
   (`"@solidjs/web"`, checked: augmenting its `JSX.IntrinsicElements` works) are type-checked by
   `*.check.tsx` files with `@ts-expect-error` cases. Vue's `GlobalComponents` and Svelte's
