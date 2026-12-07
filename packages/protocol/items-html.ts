@@ -143,6 +143,12 @@ export interface ItemsHtmlOptions {
   words?: Partial<ItemWords>;
 }
 
+/**
+ * The content of a `<pre>`. The HTML parser drops a line feed right after `<pre>`, so text that
+ * starts with one gets one more: the item is as tall as the one the pane draws (D80).
+ */
+const preText = (html: string): string => (html.startsWith("\n") ? `\n${html}` : html);
+
 const SEVERITY = ["", "error", "warning", "info", "hint"] as const;
 const MAX_DEPTH = 64;
 
@@ -162,7 +168,7 @@ function itemHtml(item: Item, options: ItemsHtmlOptions): string {
   const words = { passed: "passed", failed: "failed", ...options.words };
   switch (item.kind) {
     case "text/plain":
-      return `<pre class="pg-item pg-item-text">${escapeText(String(item.data))}</pre>`;
+      return `<pre class="pg-item pg-item-text">${preText(escapeText(String(item.data)))}</pre>`;
     case "text/x-ansi": {
       const { stream, text } = item.data as KindData<"text/x-ansi">;
       const runs = parseAnsi(text)
@@ -172,7 +178,7 @@ function itemHtml(item: Item, options: ItemsHtmlOptions): string {
             : escapeText(r.text),
         )
         .join("");
-      return `<pre class="pg-item pg-item-ansi pg-${stream === "stderr" ? "stderr" : "stdout"}">${runs}</pre>`;
+      return `<pre class="pg-item pg-item-ansi pg-${stream === "stderr" ? "stderr" : "stdout"}">${preText(runs)}</pre>`;
     }
     case "application/vnd.playground.code+json": {
       const { language, text } = item.data as KindData<"application/vnd.playground.code+json">;
@@ -202,13 +208,13 @@ function itemHtml(item: Item, options: ItemsHtmlOptions): string {
       )
         .map(
           (v) =>
-            `<li class="${v.ok ? "pg-ok" : "pg-fail"}"><span class="pg-verdict" aria-hidden="true">${v.ok ? "✓" : "✗"}</span><span class="pg-sr">${escapeText(v.ok ? words.passed : words.failed)}</span> ${escapeText(v.name)}${v.message ? `<pre class="pg-verdict-message">${escapeText(v.message)}</pre>` : ""}</li>`,
+            `<li class="${v.ok ? "pg-ok" : "pg-fail"}"><span class="pg-verdict" aria-hidden="true">${v.ok ? "✓" : "✗"}</span><span class="pg-sr">${escapeText(v.ok ? words.passed : words.failed)}</span> ${escapeText(v.name)}${v.message ? `<pre class="pg-verdict-message">${preText(escapeText(v.message))}</pre>` : ""}</li>`,
         )
         .join("")}</ul>`;
     case "application/vnd.playground.tree+json":
       return `<ul class="pg-item pg-item-tree">${treeHtml(item.data as Tree, 0)}</ul>`;
     case "application/vnd.playground.graph+json":
-      return `<pre class="pg-item pg-item-text">${escapeText(itemsToText([item]))}</pre>`;
+      return `<pre class="pg-item pg-item-text">${preText(escapeText(itemsToText([item])))}</pre>`;
     default:
       // An image, HTML, or a package's own kind: a renderer frame draws it.
       return "";

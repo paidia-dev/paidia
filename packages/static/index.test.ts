@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { renderStatic } from "./index.ts";
+import { itemsToHtml, renderStatic } from "./index.ts";
 
 const snapshot = {
   snapshot: 1,
@@ -78,5 +78,21 @@ describe("a diff fence", () => {
     expect(html).toContain('<mark class="pg-word-mark">a</mark>');
     // The text of the code is the diff's, signs included: the element reads it back.
     expect(html.replace(/<[^>]*>/g, "")).toContain(code.replaceAll("&", "&amp;"));
+  });
+});
+
+describe("itemsToHtml", () => {
+  test("a <pre> whose text starts with a line feed gets one more, which the parser drops", () => {
+    const html = itemsToHtml([
+      { kind: "text/plain", data: "\nx" },
+      { kind: "text/x-ansi", data: { stream: "stdout", text: "\n" } },
+      {
+        kind: "application/vnd.playground.verdicts+json",
+        data: [{ name: "a", ok: false, message: "\nm" }],
+      },
+    ]);
+    expect(html).toContain('<pre class="pg-item pg-item-text">\n\nx</pre>');
+    expect(html).toContain('<pre class="pg-item pg-item-ansi pg-stdout">\n\n</pre>');
+    expect(html).toContain('<pre class="pg-verdict-message">\n\nm</pre>');
   });
 });
