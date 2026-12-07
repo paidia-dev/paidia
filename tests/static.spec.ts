@@ -310,7 +310,7 @@ test("a page under idiomorph keeps the reader's edits, takes the site's new text
 });
 
 /** The height of each playground of `static-height.html` at a viewport width, with scripts off and once mounted. */
-async function heights(browser: Browser, width: number) {
+async function heights(browser: Browser, width: number, path = "static-height.html") {
   const read = (page: Page) =>
     page.evaluate(() =>
       Object.fromEntries(
@@ -324,16 +324,16 @@ async function heights(browser: Browser, width: number) {
   const off = await browser.newContext({ javaScriptEnabled: false, viewport });
   const before = await (async () => {
     const page = await off.newPage();
-    await page.goto(`${FULL}/static-height.html`);
+    await page.goto(`${FULL}/${path}`);
     return read(page);
   })();
   await off.close();
   const on = await browser.newContext({ viewport });
   const page = await on.newPage();
-  await page.goto(`${FULL}/static-height.html`);
-  for (const id of ["long", "long-plain", "bar"])
-    await expect(page.locator(`#${id} .pg-run`)).toBeVisible();
-  for (const id of ["feed", "two"]) await expect(page.locator(`#${id} .pg-output`)).toBeVisible();
+  await page.goto(`${FULL}/${path}`);
+  await expect(page.locator("paidia-playground .pg-run").first()).toBeVisible();
+  for (const output of await page.locator("paidia-playground:has(> .pg-static-output)").all())
+    await expect(output.locator(".pg-output")).toBeVisible();
   await page.waitForTimeout(500);
   const after = await read(page);
   await on.close();
@@ -354,6 +354,13 @@ test.describe("a playground is as tall with scripts off as once mounted (D80)", 
   }, async ({ browser }) => {
     const { before, after } = await heights(browser, 800);
     same(before, after, ["long", "long-plain", "feed", "two", "bar"]);
+  });
+
+  test("a precomputed output under the site's own interface tokens", {
+    tag: "@cross-browser",
+  }, async ({ browser }) => {
+    const { before, after } = await heights(browser, 800, "static-tokens.html");
+    same(before, after, ["tok"]);
   });
 
   test("the toolbar in a narrow column", { tag: "@cross-browser" }, async ({ browser }) => {

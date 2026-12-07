@@ -543,6 +543,38 @@ await writeFile(
   ].join("\n"),
 );
 
+// A precomputed output under a site's own interface tokens (D80): another size, font, line height
+// and spacing than the defaults, on a page with its own body text size and line height.
+await writeFile(
+  join(out, "static-tokens.css"),
+  "body { margin: 0; font: 18px/1.6 Georgia, serif }\npaidia-playground { --pg-font: Georgia, serif; --pg-font-size-ui: 0.8em; --pg-space-3: 16px; --pg-space-6: 28px }\n",
+);
+await writeFile(
+  join(out, "static-tokens.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+    "<title>Playgrounds static tokens test</title>",
+    '<link rel="stylesheet" href="/static-tokens.css">',
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    renderStatic(
+      {
+        language: "echo",
+        code: 'echo "tokens"',
+        outputs: [outputRun([{ kind: "text/plain", data: "one line" }])],
+        attributes: { id: "tok" },
+      },
+      { base: "/" },
+    ),
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
 // Outputs computed at build time (D41), by the build step itself.
 await writeFile(
   join(out, "precomputed.html"),

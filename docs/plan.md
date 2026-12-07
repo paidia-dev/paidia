@@ -4333,7 +4333,13 @@ root having no slot.
   `configure({ defaults: { editor } })` sets the attribute too, or its static code does not know the
   rung; (2) a `<pre>` of an item whose text starts with a line feed gets one more (the parser drops the
   first), so an item that is only a line feed keeps its line; (3) only the first output's copy is
-  drawn (below, D86); (4) the default toolbar stays on one row in a narrow column (D106). Plain text and a
+  drawn (below, D86); (4) the default toolbar stays on one row in a narrow column (D106).
+  Round 2: the static tab row and pane read the loaded ones' tokens (a tab is `control-height`
+  tall, or its line plus its 2 px border if taller, in the interface font and size; the pane pads by
+  `space-3` and `pad`, at least `control-height + space-6`), and the code's padding and `pad` follow
+  `space-3` and `space-4` where the page sets only those. `tests/static.spec.ts` holds it on a page
+  with its own tokens. A tab line taller than `control-height` and an output shorter than the pane's
+  minimum differ by that excess. Plain text and a
   `<template data-code>` still have no static view.
 - **Not here.** Static outputs (`itemsToHtml`), `renderStatic` and the Markdown plugins; the
   attributes `markers`, `depends-on`, `argv` and `inputs` are carried to the element, which does not yet

@@ -14,10 +14,14 @@
   }
   paidia-playground:not(:state(mounted)),
   pre:has(+ paidia-playground[attach]:not(:state(mounted))) {
+    --_ctl: var(--pg-control-height, var(--pgd-control-height, 28px));
+    --_s3: var(--pg-space-3, var(--pgd-space-3, 12px));
+    --_px: var(--pg-pad, var(--pgd-pad, var(--pg-space-4, 16px)));
+    --_py: var(--pg-editor-padding-block, var(--pgd-editor-padding-block, var(--_s3)));
     --_bar: calc(
       2 *
       var(--pg-space-2, var(--pgd-space-2, 8px)) +
-      var(--pg-control-height, var(--pgd-control-height, 28px)) +
+      var(--_ctl) +
       var(--pg-border-width, var(--pgd-border-width, 1px))
     );
     --_line: var(--pg-border-width, var(--pgd-border-width, 1px)) solid
@@ -33,10 +37,11 @@
   @media (pointer: coarse) {
     paidia-playground:not(:state(mounted)),
     pre:has(+ paidia-playground[attach]:not(:state(mounted))) {
+      --_ctl: 44px;
       --_bar: calc(
         2 *
         var(--pg-space-2, var(--pgd-space-2, 8px)) +
-        44px +
+        var(--_ctl) +
         var(--pg-border-width, var(--pgd-border-width, 1px))
       );
     }
@@ -62,8 +67,7 @@
     min-width: 0;
     max-width: 100%;
     overflow-x: auto;
-    padding: var(--pg-editor-padding-block, var(--pgd-editor-padding-block, 12px))
-      var(--pg-pad, var(--pgd-pad, 16px));
+    padding: var(--_py) var(--_px);
     background: var(--_code-bg);
     font-family: var(
       --pg-font-mono,
@@ -90,20 +94,13 @@
   paidia-playground:not(:state(mounted)) > pre > code {
     font: inherit;
   }
-  /*
-   * A cell that builds on others (depends-on) gets a line above its code for the prelude's
-   * toggle once its dependencies resolve: keep one line free from the start, as the editor does,
-   * so nothing moves (D106). One line is `1lh` of the code.
-   */
+  /* A cell with depends-on keeps one line free for the prelude toggle, as the editor does (D106). */
   paidia-playground[depends-on]:not(:state(mounted)) > pre,
   pre:has(+ paidia-playground[attach][depends-on]:not(:state(mounted))) {
-    padding-top: calc(var(--pg-editor-padding-block, var(--pgd-editor-padding-block, 12px)) + 1lh);
+    padding-top: calc(var(--_py) + 1lh);
   }
   pre:has(+ paidia-playground[attach][depends-on]:not(:state(mounted)))::before {
-    margin-top: calc(
-      -1 *
-      (var(--pg-editor-padding-block, var(--pgd-editor-padding-block, 12px)) + 1lh)
-    );
+    margin-top: calc(-1 * (var(--_py) + 1lh));
   }
   /* An attached block carries the frame and the toolbar's place itself. */
   pre:has(+ paidia-playground[attach]:not(:state(mounted))) {
@@ -117,9 +114,7 @@
     display: block;
     box-sizing: border-box;
     height: var(--_bar);
-    margin: calc(-1 * var(--pg-editor-padding-block, var(--pgd-editor-padding-block, 12px)))
-      calc(-1 * var(--pg-pad, var(--pgd-pad, 16px)))
-      var(--pg-editor-padding-block, var(--pgd-editor-padding-block, 12px));
+    margin: calc(-1 * var(--_py)) calc(-1 * var(--_px)) var(--_py);
     border-bottom: var(--_line);
   }
   /* Marks (docs/fences.md) and precomputed outputs, as a build writes them. */
@@ -127,8 +122,8 @@
   .pg-static .pg-line-ins,
   .pg-static .pg-line-del {
     display: block;
-    margin-inline: calc(-1 * var(--pg-pad, var(--pgd-pad, 16px)));
-    padding-inline: var(--pg-pad, var(--pgd-pad, 16px));
+    margin-inline: calc(-1 * var(--_px));
+    padding-inline: var(--_px);
     text-decoration: none;
     background: var(--_mark, color-mix(in oklab, currentColor 10%, transparent));
   }
@@ -178,27 +173,29 @@
     opacity: 0.7;
     font-size: 0.85em;
   }
-  /* The copy of an output, where the pane will draw it: its tab row, then the pane's padding and items. */
+  /* The copy of an output: the tab row, then the pane, as `.pg-tabs` and `.pg-output` draw them. */
   paidia-playground:not(:state(mounted)) > .pg-static-output {
-    padding: var(--pg-space-3, var(--pgd-space-3, 12px)) var(--pg-pad, var(--pgd-pad, 16px));
+    padding: var(--_s3) var(--_px);
     border-top: var(--_line);
-    --_tabs: calc(1.5em + 3px);
-    min-height: calc(var(--_tabs) + 1px + var(--pg-space-6, var(--pgd-space-6, 32px)));
+    min-height: calc(var(--_ctl) + var(--pg-space-6, var(--pgd-space-6, 32px)));
   }
-  /* A mounted playground shows one output's pane: the first copy; the others stay in the page. */
+  /* One pane is shown: the first copy. */
   paidia-playground:not(:state(mounted)) > .pg-static-output ~ .pg-static-output {
     display: none;
   }
   paidia-playground:not(:state(mounted)) > .pg-static-output::before {
-    content: "";
+    content: "\200b";
     display: block;
-    height: var(--_tabs);
-    margin: calc(-1 * var(--pg-space-3, var(--pgd-space-3, 12px)))
-      calc(-1 * var(--pg-pad, var(--pgd-pad, 16px))) var(--pg-space-3, var(--pgd-space-3, 12px));
+    box-sizing: border-box;
+    min-height: var(--_ctl);
+    margin: calc(-1 * var(--_s3)) calc(-1 * var(--_px)) var(--_s3);
+    padding-bottom: var(--pg-border-width, var(--pgd-border-width, 1px));
     border-bottom: var(--_line);
+    font-family: var(--pg-font, inherit);
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui, 0.875em));
   }
   .pg-static-output .pg-item {
-    margin: 0 0 var(--pg-space-3, var(--pgd-space-3, 12px));
+    margin: 0 0 var(--_s3);
     font-family: var(--pg-font-mono, var(--pgd-font-mono, ui-monospace, monospace));
     font-size: var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em));
     line-height: var(--pg-line-height, var(--pgd-line-height, 1.5));
