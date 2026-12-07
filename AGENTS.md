@@ -29,44 +29,42 @@ test packages and the two templates.
 
 Done (decisions in `docs/plan.md`, by number):
 
-- The protocol, the sandbox (D5, D6), the core, the frame, the build tools, headers, the Solid
-  front end, the elements, the Astro integration, the npm package (`tests/consumer`, D35),
-  `lib.*` and `flakeModules.default`; browser tests in Chromium, and in Firefox and WebKit where the browser decides (`@cross-browser`, `.claude/rules/tests.md`).
-- The two templates (D32), the conformance kit and echo fixture, `packages.test-harness`.
-- Host features (D33 to D66; the list is in `docs/plan.md`): editor keys, touch, outputs linked
-  to the document, panes, build-time outputs, scopes, change outputs, chat items, a harness.
-- The pure-data layer (D67), the built directory and serving (D68), the front end on one model
-  and its three elements (D69; not done: lazy files, queries without a view),
-  the flake's partition and one engine vocabulary (D70).
-- Engines on a remote the site operates (D71): the wire, `stdioEndpoint()`, `packages/remote`
-  (AGPL-3.0-or-later), the jail, `nixosModules.default`, `checks.remote-vm`. The page's side
-  (D93): `configure({ remotes })`, the `remote` attribute, the reader's consent, lowered limits,
-  drain. Not built: native engines (S4).
+- The protocol, the sandbox (D5, D6), the core, the frame, the build tools, headers, the
+  elements, the Astro integration, the npm package (`tests/consumer`, D35), `lib.*`,
+  `flakeModules.default`, the two templates (D32), the conformance kit and echo fixture,
+  `packages.test-harness`; browser tests in Chromium, and in Firefox and WebKit where the
+  browser decides (`@cross-browser`, `.claude/rules/tests.md`).
+- Host features (D33 to D66, listed in `docs/plan.md`); the pure-data layer (D67), the built
+  directory and serving (D68), one model and its elements (D69; not done: lazy files, queries
+  without a view), the flake's partition and one engine vocabulary (D70).
+- Engines on a remote the site operates (D71: the wire, `stdioEndpoint()`, `packages/remote`,
+  AGPL-3.0-or-later, the jail, `nixosModules.default`, `checks.remote-vm`) and the page's side
+  (D93: `configure({ remotes })`, consent, lowered limits, drain). Not built: native engines (S4).
 - A language package depends on the protocol layer only (D77); a native default look, every
-  part restylable (D76); licences by part (D73). The languages and the demo site live in
+  part restylable (D76); licences by part, MIT OR Apache-2.0 (D73); the name Paidia (D104);
+  translator files and CLDR lookup (D103). The languages and the demo site live in
   `paidia-dev/languages` (D72); what couples the two is listed there.
 - The next API's waves 1 and 2 (D79 to D88): the model's snapshot, `select()`, the `Run`
   handle; the static view, `attach`, `upgrade()`; npm packages and CDN layout (not published);
   theme presets; negotiated features; the language-server session; fences and Markdown plugins;
   generated wrappers; the CDN embed and loader. Vue, Svelte, Angular wrappers (D89); cells on
   earlier cells (D92); the status indicator, nothing shifting the code, parts and slots (D106).
-- The name Paidia (D104); translator files and CLDR lookup (D103); MIT OR Apache-2.0 (D73).
 - Sandbox (D105, amended by D108 and D109, approved): provenance, foreign `run()` refused,
   `configure({ sandbox })` frozen, the frame's policy checked, escape tables, `network`,
-  `renderers`, `autorun`; containment fixes in built code (D51, D68, D88). Not built: `markup`
-  (W16), `frameSite`. D108's W0 and W1 (`modules.ts`, `checks.configurations`, D110: load near
+  `renderers`, `autorun`, `markup` (D122); containment fixes in built code (D51, D68, D88). Not
+  built: `frameSite`. D108's W0 and W1 (`modules.ts`, `checks.configurations`, D110: load near
   the viewport, lean builds); W2 (D111): the kernel behind its wall, admission inside its
   connections, one HTML sink.
-- Wave 1 of D108: the highlighter on tokenizer primitives, `paidia/highlight` (D112); workers
-  by role, shared files once (D113); the editor ladder (`editor`: `none`, `basic`, `full`), the
-  session the only client, read-only in place (D114); D109's kernel rows: the reader's event,
-  provenance and admission, foreign engines on every page, package provenance, renderers
-  `built-in` by default (D115); headless controls, `paidia/controls` (D116).
-- D94: format, rename, references, highlights, folding and code actions as keys and controls gated by the server's capabilities; the degradation note; `docs/browsers.md`.
+- Wave 1: the highlighter on tokenizer primitives, `paidia/highlight` (D112); workers by role
+  (D113); the editor ladder, the session the only client, read-only in place (D114); D109's
+  kernel rows (D115); headless controls, `paidia/controls` (D116).
 - Wave 2: `createModel()` and features (D117); plain-DOM views, `<paidia-control>`, the form
   control (D118, D126); switch directories (D119); `editor="plain"` (D120); precompiled grammars
   (D121); `autorun` (D123); wrappers native to each framework, none inside the framework (D127).
-- Next: W11 to W28; the catalogues in 19 languages (once checked); a review panel before 1.0.0.
+- Wave 3: marks, `diff` fences, bands, compare (D90); input fields on request, Copy, Download
+  (D91); format, rename and the other server requests, degradations (D94); Trusted Types and
+  `markup` (D122); a site's views, features, editor extensions (D124); `upgrade()` anywhere (D128).
+- Next: a size trim, W19 to W28, the checked catalogues (19 languages), a review panel before 1.0.0.
 
 ## Hard rules
 
