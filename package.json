@@ -61,6 +61,7 @@
     "@types/ws": "8.18.2",
     "@vitest/coverage-v8": "5.1.0",
     "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
     "fast-check": "4.10.2",
     "idiomorph": "0.8.0",
     "markdown-it": "14.3.3",

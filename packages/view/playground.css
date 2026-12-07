@@ -207,7 +207,7 @@
     /* tokens:end */
   }
 
-  /* required:begin */
+  /*! required:begin */
   .pg-sr {
     position: absolute;
     width: 1px;
@@ -224,7 +224,7 @@
   .pg-hold {
     visibility: hidden;
   }
-  /* required:end */
+  /*! required:end */
 
   /* The frame: one hairline, one radius, no shadow. Transparent: the page shows through. */
   .pg {

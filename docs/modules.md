@@ -14,7 +14,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | Module | Holds | Declared by | Loads | Needs | Size | Reach |
 |---|---|---|---|---|---|---|
 | `define` | the four elements as shells, `configure`, the style registry | the page's script | parse | – | 8.8 kB | kernel |
-| `static-sheet` | the static view: the page's `<pre>` in the code's box, the toolbar's reserved row | the page's `<link>` | parse | – | 1.7 kB | data |
+| `static-sheet` | the static view: the page's `<pre>` in the code's box, the toolbar's reserved row | the page's `<link>` | parse | – | 1.2 kB | data |
 | `upgrade` | `upgrade()`: plain code blocks, and generators' blocks, wrapped as playgrounds; the observer | `data-upgrade` on the script, `upgrade()` | parse | `define` | 9.8 kB | page |
 | `controls` | `paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a bundler's `import` of `paidia/controls` | near | – | 10.4 kB | page |
 | `pane` | the pane's base: text and ANSI items, the item frame and its links, the status indicator; what `<paidia-output>` and `<paidia-items>` draw with and `playground` shares, so neither carries the kernel (D126) | `<paidia-playground>`, `<paidia-output>`, `<paidia-items>` | near | `define`, `controls` | 13.8 kB | page |
@@ -79,7 +79,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `highlight` | `highlight()` and `highlightRanges()` for a page (`highlight.js`): no engine, no translator | a page's import of the element's `highlight.js` | parse | – | 30.4 kB | page |
 | `highlight-build` | `paidia/highlight`, for a build or a bundler: the same, and the `Highlighter` that colours code at build time, translating a grammar's patterns itself (D121) | a bundler's `import` of `paidia/highlight` | parse | – | 48.8 kB | page |
 | `items-api` | `paidia/items`: items checked and printed, no DOM | a bundler's `import` of `paidia/items` | parse | – | 7.8 kB | page |
-| `highlight-sheet` | the colours of `highlight()`'s HTML | the page's `<link>` | parse | – | 6.1 kB | data |
+| `highlight-sheet` | the colours of `highlight()`'s HTML | the page's `<link>` | parse | – | 3.8 kB | data |
 | `loader` | `defineFrom()`: the elements from a CDN, every file checked by hash (D88), its script elements typed by the `paidia-loader` Trusted Types policy (D122) | the page's script | parse | – | 1.6 kB | kernel |
 | `embed` | the one-script embed: the loader with the chunk table inside (D88), in `cdn/` | the page's script | parse | – | 8.7 kB | kernel |
 

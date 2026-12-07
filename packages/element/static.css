@@ -94,7 +94,11 @@
   paidia-playground:not(:state(mounted)) > pre > code {
     font: inherit;
   }
-  /* A cell with depends-on keeps one line free for the prelude toggle, as the editor does (D106). */
+  /*
+   * A cell that builds on others (depends-on) gets a line above its code for the prelude's
+   * toggle once its dependencies resolve: keep one line free from the start, as the editor does,
+   * so nothing moves (D106). One line is `1lh` of the code.
+   */
   paidia-playground[depends-on]:not(:state(mounted)) > pre,
   pre:has(+ paidia-playground[attach][depends-on]:not(:state(mounted))) {
     padding-top: calc(var(--_py) + 1lh);
@@ -173,13 +177,17 @@
     opacity: 0.7;
     font-size: 0.85em;
   }
-  /* The copy of an output: the tab row, then the pane, as `.pg-tabs` and `.pg-output` draw them. */
+  /*
+   * The copy of an output, where the pane will draw it: the tab row (a tab is `--_ctl` tall, or its
+   * line plus its 2 px border if that is taller; the row's other pixel is the pane's top line),
+   * then the pane's padding and items. Same tokens as `.pg-tabs` and `.pg-output` (D80).
+   */
   paidia-playground:not(:state(mounted)) > .pg-static-output {
     padding: var(--_s3) var(--_px);
     border-top: var(--_line);
     min-height: calc(var(--_ctl) + var(--pg-space-6, var(--pgd-space-6, 32px)));
   }
-  /* One pane is shown: the first copy. */
+  /* A mounted playground shows one output's pane: the first copy; the others stay in the page. */
   paidia-playground:not(:state(mounted)) > .pg-static-output ~ .pg-static-output {
     display: none;
   }
@@ -191,7 +199,7 @@
     margin: calc(-1 * var(--_s3)) calc(-1 * var(--_px)) var(--_s3);
     padding-bottom: var(--pg-border-width, var(--pgd-border-width, 1px));
     border-bottom: var(--_line);
-    font-family: var(--pg-font, inherit);
+    font-family: var(--pg-font, var(--pgd-font, inherit));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui, 0.875em));
   }
   .pg-static-output .pg-item {

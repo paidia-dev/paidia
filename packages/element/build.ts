@@ -13,11 +13,11 @@
  * wrapped in the loader's guard and `<out>/chunks.json` lists every module's
  * SHA-384 and static imports (chunks.ts, D88).
  */
-import { copyFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { build } from "vite";
 import { guardDynamicImports, inlineTinyChunks, writeChunkTable } from "./chunks.ts";
-import { minifyRawCss } from "./minify-css.ts";
+import { minifyCss, minifyRawCss } from "./sheets.ts";
 import { noNodeEntry } from "./no-node-entry.ts";
 import { noFramework } from "./no-framework.ts";
 
@@ -110,6 +110,8 @@ export async function buildElement(out: string): Promise<void> {
     build: {
       outDir: out,
       emptyOutDir: false,
+      // Vite's default CSS minifier is Lightning CSS (MPL-2.0); the repository uses esbuild (D130).
+      cssMinify: "esbuild",
       minify,
       target: "es2022",
       lib: {
@@ -155,11 +157,12 @@ export async function buildElement(out: string): Promise<void> {
       },
     },
   });
-  await copyFile(
-    join(import.meta.dirname, "..", "view", "playground.css"),
-    join(out, "playground.css"),
-  );
-  await copyFile(join(import.meta.dirname, "static.css"), join(out, "static.css"));
+  // The sheets are written in a readable source and shipped minified (D130), hashed after.
+  for (const [from, to] of [
+    [join(import.meta.dirname, "..", "view", "playground.css"), "playground.css"],
+    [join(import.meta.dirname, "static.css"), "static.css"],
+  ] as const)
+    await writeFile(join(out, to), await minifyCss(await readFile(from, "utf8")));
   // A split under 1.1 kB costs a request and a table entry for less than a copy adds (D112).
   inlineTinyChunks(out);
   guardDynamicImports(out);

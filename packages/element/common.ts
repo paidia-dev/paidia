@@ -10,7 +10,7 @@ import { adoptStyles, sheetOf } from "../core/styles.ts";
 import css from "../view/playground.css?raw";
 
 /** What function needs, from `playground.css`: it stays when a page drops the default look. */
-const body = css.slice(css.indexOf("/* required:begin */"), css.indexOf("/* required:end */"));
+const body = css.slice(css.indexOf("/*! required:begin */"), css.indexOf("/*! required:end */"));
 const required = `:host { display: block; }\n:host([hidden]) { display: none; }\n${body}`;
 /** `<paidia-control>` sits in a line of text, and goes when its control does not apply. */
 const inlineRequired = `:host { display: inline-block; }\n:host([hidden]), :host(:state(unavailable)) { display: none; }\n${body}`;

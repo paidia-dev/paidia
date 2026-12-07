@@ -6,9 +6,10 @@
  *
  *   node packages/themes/builder/build.ts <out>
  */
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { build } from "vite";
+import { minifyCss } from "../../element/sheets.ts";
 
 const here = import.meta.dirname;
 
@@ -56,12 +57,16 @@ export async function buildThemeBuilder(out: string): Promise<void> {
       outDir: out,
       emptyOutDir: false,
       minify: process.env["PG_NOMINIFY"] === undefined,
+      cssMinify: "esbuild",
       target: "es2022",
       lib: { entry: join(here, "builder.ts"), formats: ["es"], fileName: () => "builder.js" },
     },
   });
-  await copyFile(join(here, "builder.css"), join(out, "builder.css"));
-  await copyFile(join(here, "..", "..", "view", "playground.css"), join(out, "playground.css"));
+  for (const [from, to] of [
+    [join(here, "builder.css"), "builder.css"],
+    [join(here, "..", "..", "view", "playground.css"), "playground.css"],
+  ] as const)
+    await writeFile(join(out, to), await minifyCss(await readFile(from, "utf8")));
   await writeFile(join(out, "index.html"), PAGE);
 }
 

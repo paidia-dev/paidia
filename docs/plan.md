@@ -5963,9 +5963,8 @@ now a size container (`container-type: inline-size`). Under 18.5rem of content (
 20.5rem) Run hides its size (`.pg-size`; the button's name and tooltip keep it: a language with a
 longer name and size needed 284 px at 320), the language's name takes what is left (`flex: 1 1 0`,
 an ellipsis, so it never causes a wrap) and Run, Stop and Reset pad by `space-2`: the controls
-then need about 182 px, which a 240 px column has. The sheet grew by about 40 B brotli, so
-`highlight-sheet`'s budget rises from 5900 to 6100 B (the rule of `modules.ts`: 2 % above the
-measured size, rounded up to 100 B).
+then need about 182 px, which a 240 px column has. (The sheet's budget moved with
+the minifier below.)
 Wider columns, and toolbars with more controls than fit (a translation's longer words, `examples`,
 `keymap`), wrap as before, so no control is ever out of reach (`tests/i18n.spec.ts` holds that at
 420 px with the pseudo-locales). The static view reserves one row, so a custom toolbar that wraps
@@ -8501,3 +8500,20 @@ W11: Pin's press is in its own chunk (pattern 1); the compare branch of `output.
 moved (not measured, expected under 50 B). W18, the facade's argument passing to the lazy site
 chunks: about 30 to 60 B by D108's wave 3 note, kept because it holds `kernel-*.js` out of the
 headless build; not changed.
+
+**Amended 2026-12-07: the sheets the build writes are minified** (the author: idiomatic source
+first, no byte tricks). `playground.css` and `static.css` were copied as written, so a comment
+cost bytes and a budget pushed the source to be trimmed. Every shipped sheet now goes through one
+function, `minifyCss` (`packages/element/sheets.ts`), esbuild's CSS transform with
+`legalComments: "inline"`: the built directory's `playground.css` and `static.css`, the npm
+package's `static.css`, the theme builder's sheets and, through `minifyRawCss`, the sheets the
+elements embed as text. Comments and needless white space go; strings, `@layer` order and
+selectors (`:state()`, `:has()`) are the source's. The markers of the block `unstyled` keeps are
+`/*! required:begin */` and `/*! required:end */`, which esbuild keeps. esbuild (MIT) is a
+devDependency; Lightning CSS (Vite's default CSS minifier) is MPL-2.0, so `build.cssMinify` is
+`"esbuild"` where a Vite build could emit CSS. This replaces the hand-written minifier of D130,
+whose `;}` rewrite also changed a string. The comments cut for size are back in `static.css`.
+Measured (brotli, quality 11): `static.css` 8106 B raw, 1641 B before and 1169 B after, budget 1700
+to 1200 B; `playground.css` 30254 B raw, 5905 B before and 3681 B after, `highlight-sheet` budget
+6100 to 3800 B (the rule: 2 % above the measure, rounded up to 100 B). The generated theme sheets
+are copied as generated. Pages link the sheets, so no chunk table lists them.

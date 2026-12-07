@@ -64,7 +64,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["static.css"],
-    budget: 1700,
+    budget: 1200,
     reach: "data",
   },
   upgrade: {
@@ -707,7 +707,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["playground.css"],
-    budget: 6100,
+    budget: 3800,
     reach: "data",
   },
   loader: {

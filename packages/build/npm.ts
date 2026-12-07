@@ -27,6 +27,7 @@ import {
   walk,
   writeLicences,
 } from "./npm-common.ts";
+import { minifyCss } from "../element/sheets.ts";
 import { type Catalogue, checkCatalogue } from "../protocol/messages.ts";
 
 const [dir] = process.argv.slice(2);
@@ -188,7 +189,10 @@ for await (const file of walk(join(dir, "element")))
   if (/\.jsx?$/.test(file) && !buildTools.includes(file)) await rm(file);
 
 await writeFile(join(dir, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-await copyFile(join(root, "packages", "element", "static.css"), join(dir, "element", "static.css"));
+await writeFile(
+  join(dir, "element", "static.css"),
+  await minifyCss(await readFile(join(root, "packages", "element", "static.css"), "utf8")),
+);
 // The theme presets (packages/themes/generate.ts): `themes/<name>.css` and `themes/all.css`.
 await mkdir(join(dir, "themes"), { recursive: true });
 for (const file of await readdir(join(root, "packages", "themes", "css")))
