@@ -253,7 +253,7 @@ export type MessageOverrides = Partial<Omit<Catalogue, "$lang" | "@name" | "@dir
 export { english, isMetaKey };
 
 /** Every key of the English catalogue, in order. */
-export const messageKeys = Object.keys(english) as (keyof Messages)[];
+export const messageKeys = /* @__PURE__ */ Object.keys(english) as (keyof Messages)[];
 
 /** The `{name}`s a text uses, sorted and without repeats. */
 export function placeholdersOf(text: string): string[] {
@@ -263,9 +263,10 @@ export function placeholdersOf(text: string): string[] {
 }
 
 /** The plural families of the English catalogue: `graphLabel`, `preludeToggle`. */
-export const pluralKeys: readonly PluralKey[] = [
-  ...new Set(messageKeys.flatMap((k) => (k.endsWith("_one") ? [k.slice(0, -4)] : []))),
-] as PluralKey[];
+export const pluralKeys: readonly PluralKey[] = /* @__PURE__ */ (() =>
+  [
+    ...new Set(messageKeys.flatMap((k) => (k.endsWith("_one") ? [k.slice(0, -4)] : []))),
+  ] as PluralKey[])();
 
 /** The plural categories `Intl.PluralRules` can return. */
 export const pluralCategories = ["zero", "one", "two", "few", "many", "other"] as const;
