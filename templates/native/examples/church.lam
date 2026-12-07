@@ -1,0 +1,4 @@
+-- Church numerals: two applied to the identity is the identity.
+id = \x. x;
+two = \f. \x. f (f x);
+two id

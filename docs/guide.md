@@ -10,7 +10,7 @@ Three complete examples, two of them the same λ-calculus with five outputs. Cop
 |---|---|---|
 | `templates/typescript/` | about 500 lines of TypeScript on `serve()` | `modules/templates/lambda-template.nix` |
 | `templates/rust/` | about 900 lines of Rust and 20 of JavaScript, JSON-RPC by hand, with `cargo test` | `modules/templates/lambda-template-rust.nix` |
-| `templates/native/` | no server of your own: C, compiled and run natively on a remote (§7) | `modules/templates/native-template.nix` |
+| `templates/native/` | no server of your own: the λ-calculus as a native command-line tool, run on a remote (§7) | `modules/templates/native-template.nix` |
 
 The templates are 0BSD: a copy owes nothing, not even a notice. Set the copy's `license` (in
 `source.json`) to its own. A copy that imports `@paidia/worker` or
@@ -358,7 +358,7 @@ version control (Biome: `"!!.paidia"` in `files.includes`; `tsconfig.json`:
 Some toolchains cannot run in a browser or are too big to download: a prover with its libraries,
 a native compiler. A site that operates a remote (`docs/remote.md`) can run such a package's
 workers there. The page's code, the wire and the outputs are the same; the worker is a process in
-a jail. `templates/native/` is the example: C, compiled with nixpkgs' tinycc and run.
+a jail. `templates/native/` is the example: the λ-calculus as a command-line tool (`lambda check`, `lambda run`), the Rust template's crate built for the host. It stands for a compiler a site cannot port.
 
 A **native package** has no browser variant. Its worker declares `remote` and is started by a
 command the entry (`remote.json`, next to the built package) names; the package holds only the
@@ -372,13 +372,13 @@ packages.my-language = inputs.paidia.lib.mkLanguage pkgs {
   source = lib.importJSON ./playground/source.json;   # the worker: { "id": "exec", "serves": ["outputs"], "variants": [], "remote": {} }
   remote.exec = {
     exec = {
-      file = "main.c";                     # the code is saved as this, in the jail's working directory
+      file = "main.src";                     # the code is saved as this, in the jail's working directory
       steps = [
-        { name = "build"; argv = [ "${lib.getBin pkgs.tinycc}/bin/tcc" "-o" "main" "{file}" ]; diagnostics = true; }
-        { name = "run"; argv = [ "./main" ]; }
+        { name = "build"; argv = [ "${myTool}/bin/mytool" "check" "{file}" ]; diagnostics = true; }
+        { name = "run"; argv = [ "${myTool}/bin/mytool" "run" "{file}" ]; }
       ];
     };
-    closure = [ (lib.getBin pkgs.tinycc) ];   # what the jail may read, besides Node and the worker files
+    closure = [ myTool ];   # what the jail may read, besides Node and the worker files
     limits = { memoryMiB = 256; cpuSeconds = 20; };
     startMs = 5000;                           # patience for a cold start (a prover's libraries)
   };
@@ -388,7 +388,7 @@ checks.my-language-remote = inputs.paidia.lib.checkLanguageRemote pkgs config.pa
 
 - **`exec`** is `paidia worker exec`: each step is a command (an argument vector, no shell) run in
   the working directory with the code saved as `file`. An output named for a step runs the steps up
-  to it (a `build` output that shows the compiler's messages), any other runs all of them (`run`).
+  to it (a `build` output that shows the checker's messages), any other runs all of them (`run`).
   A step's output is shown as it comes; a step with `diagnostics` also has its `file:line:column:
   severity: message` lines drawn on the code; a step that fails stops the run. The last step gets
   the output's `argv` and the reader's `stdin` where the output `takes` them. Output past 256 KiB
@@ -406,8 +406,9 @@ checks.my-language-remote = inputs.paidia.lib.checkLanguageRemote pkgs config.pa
   with no browser variant runs only on a remote, so a site must configure one (D93).
 
 Your program runs as the worker's child, in the same jail, and cannot see the host, the network or
-another session (`docs/remote.md`, "What a jail cannot do"). Keep a compiler's own diagnostics in
-the shape `file:line:column: severity: message` where you can; the `diagnostics` flag reads that.
+another session (`docs/remote.md`, "What a jail cannot do"). Keep a tool's diagnostics in
+the shape `file:line:column: severity: message` where you can; the `diagnostics` flag reads that, with
+the column and the severity optional (`main.src:3: message` is an error).
 
 ## Browser tests of your package
 

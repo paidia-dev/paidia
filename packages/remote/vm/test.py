@@ -62,7 +62,7 @@ with subtest("a jail starts first: the unit's hardening leaves bubblewrap workin
 with subtest("the kit through nginx: the echo fixture, hosted"):
     client.succeed(f"{PLAYGROUNDS} check @echo@ @echoOptions@ --remote {URL} {SECRET}", timeout=1800)
 
-with subtest("the kit through nginx: the native template, a compiler and the program in the jail"):
+with subtest("the kit through nginx: the native template, a checker and a runner in the jail"):
     client.succeed(f"{PLAYGROUNDS} check @nativeTemplate@ --remote {URL} {SECRET}", timeout=1800)
 
 with subtest("a page of another origin is refused (4403); a listed one is let in"):

@@ -2,24 +2,22 @@
   "name": "native-template",
   "scopeName": "source.native-template",
   "patterns": [
-    { "match": "//.*$", "name": "comment.line.double-slash.c" },
-    { "begin": "/\\*", "end": "\\*/", "name": "comment.block.c" },
+    { "match": "--.*$", "name": "comment.line.double-dash.lambda" },
     {
-      "begin": "\"",
-      "end": "\"",
-      "name": "string.quoted.double.c",
-      "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.c" }]
-    },
-    { "match": "'(\\\\.|[^'\\\\])'", "name": "string.quoted.single.c" },
-    { "match": "^\\s*#\\s*[a-z]+", "name": "meta.preprocessor.c" },
-    {
-      "match": "\\b(if|else|for|while|do|switch|case|default|break|continue|return|goto|sizeof|struct|union|enum|typedef|static|extern|const|volatile)\\b",
-      "name": "keyword.control.c"
+      "match": "^\\s*([A-Za-z0-9_']+)\\s*(=)",
+      "captures": {
+        "1": { "name": "entity.name.function.lambda" },
+        "2": { "name": "keyword.operator.assignment.lambda" }
+      }
     },
     {
-      "match": "\\b(void|char|short|int|long|float|double|signed|unsigned)\\b",
-      "name": "storage.type.c"
+      "match": "([\\\\λ])\\s*([A-Za-z0-9_']+)\\s*(\\.)",
+      "captures": {
+        "1": { "name": "keyword.control.lambda" },
+        "2": { "name": "variable.parameter.lambda" },
+        "3": { "name": "punctuation.separator.lambda" }
+      }
     },
-    { "match": "\\b(0[xX][0-9a-fA-F]+|[0-9]+(\\.[0-9]+)?)\\b", "name": "constant.numeric.c" }
+    { "match": "[();]", "name": "punctuation.lambda" }
   ]
 }

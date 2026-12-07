@@ -114,7 +114,7 @@ loopback only and is for developing against the wire.
 ## Native engines
 
 An engine need not be a package's browser code run under Node. A package whose worker declares
-`remote` (docs/guide.md §7) brings a command of its own: a compiler and the reader's program
+`remote` (docs/guide.md §7) brings a command of its own: a compiler or interpreter and the reader's program
 (`paidia worker exec`), a language server (`paidia worker lsp`), or any program that speaks the
 protocol on stdio. `lib.mkLanguage`'s `remote` writes the entry, `lib.mkRemoteEngines` and `paidia
 engines --native <entries.json>` put it in the engines directory, and the jail binds the entry's
@@ -126,7 +126,7 @@ Nothing changes for the operator but what the closure holds, and what to expect 
   jail: the same empty network, the same seccomp filter, the same cgroup. A fork bomb, a memory
   hog or a busy loop ends the session with the same word (`processes`, `memory`, `time`); a
   program that prints without end is stopped by the worker at 256 KiB, the session lives.
-- **Size the limits for the toolchain.** A compiler needs memory and CPU a hosted worker does not:
+- **Size the limits for the toolchain.** A compiler or a prover needs memory and CPU a hosted worker does not:
   an entry's `limits` ask for what it needs (the operator's caps still win), `startMs` gives a cold
   start its own patience.
 - **Native code is why the jail matters.** Never run an engine without it: `--sandbox
@@ -253,7 +253,7 @@ A native engine joins them: `worker exec` runs the reader's code as a program, h
 worker's probes in program mode, so every attempt above is made by a child of the worker, and each
 must fail the same way. The memory, process and busy limits end that session with their words,
 a program that floods its output is cut by the worker with the session alive, and nothing is left
-afterwards. The native template (a real compiler and the compiled program) runs through nginx too.
+afterwards. The native template (the λ-calculus tool, a checker and a runner) runs through nginx too.
 
 The check uses the framework's echo fixture and test packages, not a language, so a language
 package's own checks decide that it runs hosted (`paidia check <dir> --engines`).

@@ -1,28 +1,35 @@
 {
   "id": "native-template",
-  "name": "C (native)",
+  "name": "λ-calculus (native)",
   "version": "1.0.0",
-  "description": "A small C playground: the code is compiled and run natively on a remote the site operates. The native template.",
+  "description": "The untyped λ-calculus as a command-line tool, run natively on a remote the site operates. The native template.",
   "aliases": [],
-  "extensions": [".c"],
-  "grammar": { "scopeName": "source.native-template", "path": "native-template.tmLanguage.json" },
+  "extensions": [".lam"],
+  "grammar": {
+    "scopeName": "source.native-template",
+    "path": "native-template.tmLanguage.json"
+  },
   "editor": {
-    "comments": { "line": "//", "block": ["/*", "*/"] },
-    "brackets": [["(", ")"], ["{", "}"], ["[", "]"]],
-    "indentUnit": "    "
+    "comments": {
+      "line": "--"
+    },
+    "brackets": [["(", ")"]],
+    "indentUnit": "  "
   },
   "workers": [
     {
       "id": "exec",
       "serves": ["outputs"],
       "variants": [],
-      "remote": { "startMs": 5000 }
+      "remote": {
+        "startMs": 5000
+      }
     }
   ],
   "outputs": [
     {
       "id": "run",
-      "title": "Output",
+      "title": "Normal form",
       "triggers": ["run"],
       "timeoutMs": 20000,
       "takes": ["stdin", "argv"],
@@ -30,16 +37,28 @@
     },
     {
       "id": "build",
-      "title": "Compiler",
+      "title": "Check",
       "triggers": ["demand"],
       "timeoutMs": 20000,
       "kinds": ["text/x-ansi", "text/plain", "application/vnd.playground.diagnostics+json"]
     }
   ],
   "examples": [
-    { "name": "Hello", "path": "examples/hello.c", "expected": "examples/hello.expected" },
-    { "name": "Squares", "path": "examples/squares.c", "expected": "examples/squares.expected" },
-    { "name": "A compile error", "path": "examples/error.c", "status": "error" }
+    {
+      "name": "Identity",
+      "path": "examples/identity.lam",
+      "expected": "examples/identity.expected"
+    },
+    {
+      "name": "Church numerals",
+      "path": "examples/church.lam",
+      "expected": "examples/church.expected"
+    },
+    {
+      "name": "A syntax error",
+      "path": "examples/error.lam",
+      "status": "error"
+    }
   ],
   "license": "0BSD"
 }

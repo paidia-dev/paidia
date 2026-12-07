@@ -7381,7 +7381,7 @@ templates/typescript/     the λ-calculus on serve(): the template for a server 
                           (package `lambda-template`); 0BSD (D73)
 templates/rust/           the same in Rust: the template for a server built to WebAssembly
                           (package `lambda-template-rust`); 0BSD (D73)
-templates/native/         a C playground over a native compiler, run on a remote (package
+templates/native/         the λ-calculus as a native command-line tool, run on a remote (package
                           `native-template`, D99); 0BSD (D73)
 tests/consumer/           an Astro site that installs the npm package, as a consumer would
 tests/consumers/vite/     React, Preact, Vue and Svelte pages rendered on a server and hydrated (D87, D89)
@@ -8670,10 +8670,9 @@ a remote the site operates, behind the same package protocol (D71, S4). Two work
   entries to the engines directory. A native language's derivation depends on the worker files
   (`remote-world`), unlike a browser package's (D77): the entry names them, and the hash says which
   build the page holds; `checks.language-inputs` does not list it.
-- **`templates/native`** (0BSD): a C playground over nixpkgs' tinycc (nine store paths), no browser
-  variant, one `exec` worker (`build`, then `run`), its compiler messages as diagnostics, `run`
-  taking `stdin` and `argv`. `checks.native-template-conformance` runs the kit through a loopback
-  remote.
+- **`templates/native`** (0BSD): the λ-calculus of the other two templates as a native command-line
+  tool, no browser variant, one `exec` worker (`build` is `lambda check`, `run` is `lambda run`; see the
+  amendment below).
 - **Containment.** A native engine runs only where every engine does: in the jail (bubblewrap's empty
   namespaces and `--disable-userns`, no capabilities, the supervisor's cgroup and limits, seccomp),
   with the closure its entry names mounted read-only and nothing else of the host. No engine is
@@ -8685,12 +8684,28 @@ a remote the site operates, behind the same package protocol (D71, S4). Two work
   files, the store, processes, writes, cgroup files, symlinks, 23 system calls, disk) with none
   escaping, the memory, fork and busy limits ending the session with 4507 and their words, a
   flooding program cut by the worker with the session alive, and nothing left afterwards; it also
-  runs the native template through nginx, a real compile and run in a real jail.
+  runs the native template through nginx, a real syntax check and run in a real jail.
 - **Not here:** Lean 4 and any real language (the languages repository: its `mkLanguage` call gives
   the toolchain's closure and, for a server, `lsp`; a package that needs a long start sets
   `startMs`); warm pools and resume (S5); a language server through the jail in the VM check (the
   bridge is tested against a fake server, its jail is the same as `exec`'s).
-- **Facts relied on (2026-12-07):** nixpkgs' tinycc compiles and runs under a clean environment with
-  the closure above (checked in the VM jail, its glibc and headers inside it); LSP names
+- **Facts relied on (2026-12-07):** a tool with a closure of its own runs under a clean environment in the VM jail; LSP names
   documents and places in `uri`, `rootUri`, `targetUri`, `scopeUri`, `oldUri`, `newUri` and a workspace edit's
   `changes` keys (LSP 3.17).
+
+**Amendment (2026-12-07): the native template is the λ-calculus as a command-line tool.** Ready-made
+playgrounds belong in the languages repository (D72); the framework keeps templates and fixtures. A
+template over a real language's interpreter would be a playground for that language, and one over a
+third-party toolchain would carry its licence (tinycc is LGPL; the templates are 0BSD). So
+`templates/native` runs the language of `templates/typescript` and `templates/rust`: the Rust template's
+crate gains a `[[bin]]`, `lambda` (`src/bin/lambda.rs`, built as `packages.lambda-template-rust-cli`),
+with two commands, `lambda check <file>` and `lambda run <file> [term…]` (the program applied to each
+argument term, then to standard input if there is any, as a tool takes its input). It prints errors and
+free variables as `file:line:col: error|warning: message`, as a compiler does, so the template shows what a
+site that wraps a compiler it cannot port writes: the two commands and the closure, nothing else. The three
+templates now share one language and the same examples and expected output (identical `.expected` files), so a
+reader can compare the three routes. `worker exec` shows a diagnostics step when it ends, its
+diagnostic lines drawn on the code and only the other lines as text, so a checker's warnings are not
+repeated in the output. The tool's closure is 7 store paths (50.1 MB; an interpreter such as Lua's was 44.1 MB);
+no third-party toolchain is shipped. The earlier version of this template over Lua and, before it, over tinycc
+is superseded.

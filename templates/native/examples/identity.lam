@@ -1,0 +1,3 @@
+-- The identity, applied to a free variable.
+id = \x. x;
+id y

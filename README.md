@@ -555,7 +555,7 @@ languages repository.
 ## Adding a language
 
 Read `docs/guide.md`, then copy a template: `templates/typescript/` or `templates/rust/` (the
-λ-calculus, a complete package each), or `templates/native/` (C, compiled and run natively on a
+λ-calculus, a complete package each), or `templates/native/` (the same language as a native tool, checked and run on a
 remote you operate). The guide names the ready-made package on each route (C
 by Emscripten, Rust by wasm-bindgen, GHC, JavaScript, OCaml), all in
 [`paidia-dev/languages`](https://github.com/paidia-dev/languages).

@@ -141,7 +141,7 @@
 
       hosted = self.lib.mkRemoteEngines pkgs [
         config.packages.echo
-        # The native template (D99): a compiler runs in the jail on the reader's code.
+        # The native template (D99): a native tool runs in the jail on the reader's code.
         config.packages.native-template
       ];
 
