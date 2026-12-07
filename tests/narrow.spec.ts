@@ -1,8 +1,8 @@
 /**
  * The playground on a phone's width (320 CSS px, the narrowest common
  * viewport), on a page with a viewport meta: nothing pushes the page
- * sideways, long code scrolls inside the editor, the toolbar and the tabs
- * wrap instead of squeezing their labels, every control is at least 24 px
+ * sideways, long code scrolls inside the editor, the default toolbar keeps one row (down to 240 px) and
+ * the toolbar otherwise and the tabs wrap instead of squeezing their labels, every control is at least 24 px
  * square (WCAG 2.2, 2.5.8) and 44 px tall with a coarse pointer, and code
  * is 16 px there (smaller text makes iOS zoom in on focus).
  */
@@ -73,6 +73,29 @@ test("fits a 320 px screen before and after a run, with every output open", {
     const name = (await control.textContent()) ?? "";
     expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(24);
     expect(box?.width ?? 0, name).toBeGreaterThanOrEqual(24);
+  }
+});
+
+test("the toolbar keeps its one row down to 240 px", { tag: "@cross-browser" }, async ({
+  page,
+}) => {
+  test.skip(!hasPackage("lambda-template"), NO_LAMBDA);
+  const toolbar = (id: string) =>
+    page
+      .locator(`#${id}`)
+      .evaluate(
+        (e) => e.shadowRoot?.querySelector(".pg-toolbar")?.getBoundingClientRect().height ?? 0,
+      );
+  await page.setViewportSize({ width: 800, height: 640 });
+  await page.goto(`${FULL}/narrow.html`);
+  await expect(page.locator("#lambda .pg-run")).toBeVisible();
+  const row = await toolbar("echo");
+  for (const width of [320, 280, 240]) {
+    await page.setViewportSize({ width, height: 640 });
+    for (const id of ["echo", "lambda", "checker"])
+      expect(await toolbar(id), `${id} at ${width}`).toBe(row);
+    expect(await overflow(page)).toBe(0);
+    for (const run of await page.locator(".pg-run").all()) expect(await lines(run)).toBe(1);
   }
 });
 

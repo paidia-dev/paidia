@@ -480,7 +480,8 @@ wrapper) and call `setDefaultStyles(false)`.
 ## Responsive
 
 A playground works at every width (docs/plan.md D34): the toolbar and the tabs wrap instead of
-squeezing their labels, long code and wide outputs scroll inside their own box, never the page,
+squeezing their labels (the default toolbar keeps one row down to 240 px: the language's name is cut
+first, Run drops its size), long code and wide outputs scroll inside their own box, never the page,
 controls are 44px with a coarse pointer, and code is at least 16px there. The default look has
 no rule that depends on the viewport's width; only `(pointer: coarse)` is queried. A playground
 sits in a column of any width, so if you add a rule that depends on width, query the

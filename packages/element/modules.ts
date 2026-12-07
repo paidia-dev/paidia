@@ -707,7 +707,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["playground.css"],
-    budget: 5900,
+    budget: 6100,
     reach: "data",
   },
   loader: {

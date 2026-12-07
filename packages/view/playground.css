@@ -14,7 +14,8 @@
  *
  * Spacing is a 4px scale; the toolbar's label, the line numbers and the output
  * text share one left edge (--pg-pad). Narrow screens: the toolbar and the tabs
- * wrap instead of squeezing their labels; long code and wide outputs scroll
+ * wrap instead of squeezing their labels (a column under 20.5rem keeps the default toolbar on one
+ * row); long code and wide outputs scroll
  * inside their own box. With a coarse pointer, controls are 44 px tall
  * (tests/narrow.spec.ts). Motion answers an action (a hover) and is off under
  * `prefers-reduced-motion`.
@@ -263,6 +264,7 @@
   /* Toolbars: the label quiet, the buttons quiet, Run the one primary action. */
   .pg-toolbar,
   .pg-pane-toolbar {
+    container-type: inline-size;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -311,6 +313,29 @@
     padding: 0 var(--pg-space-3, var(--pgd-space-3));
     white-space: nowrap;
     cursor: pointer;
+  }
+  /*
+   * A narrow column (D106): under 18.5rem of content the editor's toolbar keeps the one row the
+   * static view reserves, for the default controls with Stop shown. Run drops its size (its name
+   * and tooltip keep it), the language's name takes what is left and is cut, and the buttons pad
+   * less. Wider, or with more controls than fit, the toolbar wraps as before.
+   */
+  @container (max-width: 18.5rem) {
+    .pg-language {
+      flex: 1 1 0;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .pg-size {
+      display: none;
+    }
+    .pg-run,
+    .pg-reset,
+    .pg-stop {
+      padding-inline: var(--pg-space-2, var(--pgd-space-2));
+    }
   }
   .pg-reset:hover,
   .pg-stop:hover,

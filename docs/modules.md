@@ -79,7 +79,7 @@ a module only when something declares it, and only when its phase comes. Why and
 | `highlight` | `highlight()` and `highlightRanges()` for a page (`highlight.js`): no engine, no translator | a page's import of the element's `highlight.js` | parse | – | 30.4 kB | page |
 | `highlight-build` | `paidia/highlight`, for a build or a bundler: the same, and the `Highlighter` that colours code at build time, translating a grammar's patterns itself (D121) | a bundler's `import` of `paidia/highlight` | parse | – | 48.8 kB | page |
 | `items-api` | `paidia/items`: items checked and printed, no DOM | a bundler's `import` of `paidia/items` | parse | – | 7.8 kB | page |
-| `highlight-sheet` | the colours of `highlight()`'s HTML | the page's `<link>` | parse | – | 5.9 kB | data |
+| `highlight-sheet` | the colours of `highlight()`'s HTML | the page's `<link>` | parse | – | 6.1 kB | data |
 | `loader` | `defineFrom()`: the elements from a CDN, every file checked by hash (D88), its script elements typed by the `paidia-loader` Trusted Types policy (D122) | the page's script | parse | – | 1.6 kB | kernel |
 | `embed` | the one-script embed: the loader with the chunk table inside (D88), in `cdn/` | the page's script | parse | – | 8.7 kB | kernel |
 
