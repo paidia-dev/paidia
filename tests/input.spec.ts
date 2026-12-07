@@ -75,12 +75,14 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     const frame = () => {
       const root = document.querySelector("#p")?.shadowRoot;
       const code = root?.querySelector(".pg-editor, .pg-static");
-      if (code && !root?.querySelector(".pg-input")) {
+      // Until the fields and the editor are both there: the fields may be in the first render.
+      const settled = !!root?.querySelector(".pg-input") && !!root.querySelector(".pg-editor");
+      if (code) {
         const { top, left, width, height } = code.getBoundingClientRect();
         const box = [top, left, width, height].join();
         if (seen[seen.length - 1] !== box) seen.push(box);
       }
-      if (!root?.querySelector(".pg-input")) requestAnimationFrame(frame);
+      if (!settled) requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
   });
