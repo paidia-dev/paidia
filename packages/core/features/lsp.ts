@@ -200,9 +200,15 @@ export const lsp = /* @__PURE__ */ builtin<LspApi>("lsp", (host) => {
     const editor = core.editor();
     const current = session;
     if (!editor || !current || core.rung() !== "full") return;
-    const { sessionExtensions } = await import("../editor-lsp.ts");
+    const { capableDeps, sessionExtensions } = await import("../editor-lsp.ts");
+    // Highlights and folding are code only a server that offers them downloads (D130).
+    const caps = current.capabilities;
+    const some = caps.highlight || caps.folding ? await import("../editor/capable.ts") : undefined;
     if (core.editor() !== editor || session !== current || core.rung() !== "full") return;
-    editor.setServer((start, disable) => sessionExtensions(current, start, disable));
+    editor.setServer((start, disable) => [
+      sessionExtensions(current, start, disable),
+      some?.capable(caps, disable, capableDeps) ?? [],
+    ]);
   }
 
   /** Below the `full` rung nothing keeps a session, and the diagnostics it gave are gone. */
