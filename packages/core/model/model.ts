@@ -1274,7 +1274,20 @@ export class Model extends EventTarget {
 
   /** The workers' roles this playground needs: Run's, and the language server's when wanted. */
   #roles(): Role[] {
-    return this.#wantsServer() ? ["outputs", "lsp"] : ["outputs"];
+    const l = this.#conn;
+    return this.#wantsServer() && !(l && this.#serverHeld(l)) ? ["outputs", "lsp"] : ["outputs"];
+  }
+
+  /**
+   * The language server's worker is on the site's remote and the reader has not agreed (D125):
+   * nothing they type goes there, so the server starts with the press that agrees, and until
+   * then the editor has none (no diagnostics), while the other roles run.
+   */
+  #serverHeld(l: Connection): boolean {
+    return (
+      !l.consented &&
+      l.manifest.workers.some((w) => w.serves.includes("lsp") && l.remoteWorkers.includes(w.id))
+    );
   }
 
   /** The `full` rung (D114): the editor has the language server, and so does a model without one. */
@@ -1284,7 +1297,11 @@ export class Model extends EventTarget {
 
   /** Whether this playground has a language server: the `full` rung, and a worker that serves `lsp`. */
   #hasServer(l: Connection): boolean {
-    return this.#rung() === "full" && l.manifest.workers.some((w) => w.serves.includes("lsp"));
+    return (
+      this.#rung() === "full" &&
+      l.manifest.workers.some((w) => w.serves.includes("lsp")) &&
+      !this.#serverHeld(l)
+    );
   }
 
   /**

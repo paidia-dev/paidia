@@ -225,6 +225,7 @@ export class Registry {
                   name: remote.name,
                   host: remote.host,
                   prefer: remote.prefer,
+                  roles: remote.roles,
                   allowed: () => remoteAllowed(),
                   launcher: async () => {
                     // The remote holds a build, named by the hash of the manifest the page read.

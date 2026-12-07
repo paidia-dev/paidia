@@ -417,6 +417,13 @@ export interface RemoteConfig {
    * first, a browser variant if the remote refuses.
    */
   prefer?: "local" | "remote";
+  /**
+   * The roles of a package's workers this remote serves (D125): `["lsp"]` places the language
+   * server there and leaves Run's worker in the browser. The roles then go to the remote first
+   * (`prefer` defaults to `"remote"`); a worker that serves a role not listed stays where it was.
+   * Absent: every role, as `prefer` says.
+   */
+  roles?: ("outputs" | "lsp")[];
 }
 
 /** A remote as the core holds it, validated. */
@@ -429,6 +436,8 @@ export interface RemoteSettings {
   readonly ticket: (() => Promise<string>) | undefined;
   readonly limits: Readonly<PageLimits> | undefined;
   readonly prefer: "local" | "remote";
+  /** The roles it serves (D125); undefined: all. */
+  readonly roles: readonly ("outputs" | "lsp")[] | undefined;
 }
 
 const remotes = new Map<string, RemoteSettings>();
@@ -451,7 +460,7 @@ function checkedRemote(name: string, value: unknown): RemoteSettings {
     return bad(`expected an object, got ${JSON.stringify(value)}`);
   const given = value as Record<string, unknown>;
   for (const key of Object.keys(given))
-    if (!["url", "ticket", "limits", "prefer"].includes(key))
+    if (!["url", "ticket", "limits", "prefer", "roles"].includes(key))
       bad(`unknown key ${JSON.stringify(key)}`);
   let url: URL;
   try {
@@ -465,7 +474,9 @@ function checkedRemote(name: string, value: unknown): RemoteSettings {
     bad("url holds credentials, a query or a fragment: a ticket goes in the hello, never in a URL");
   if (given["ticket"] !== undefined && typeof given["ticket"] !== "function")
     bad("ticket is a function that returns the ticket");
-  const prefer = given["prefer"] ?? "local";
+  const roles = given["roles"];
+  if (roles !== undefined && !Array.isArray(roles)) bad("roles is a list");
+  const prefer = given["prefer"] ?? (roles === undefined ? "local" : "remote");
   if (prefer !== "local" && prefer !== "remote")
     bad(`prefer ${JSON.stringify(prefer)} must be "local" or "remote"`);
   let limits: PageLimits | undefined;
@@ -489,6 +500,7 @@ function checkedRemote(name: string, value: unknown): RemoteSettings {
     ticket: given["ticket"] as (() => Promise<string>) | undefined,
     limits: limits === undefined ? undefined : Object.freeze(limits),
     prefer: prefer as "local" | "remote",
+    roles: roles as ("outputs" | "lsp")[] | undefined,
   };
 }
 
@@ -515,6 +527,7 @@ function namedRemotes(
 const sameRemote = (a: RemoteSettings, b: RemoteSettings): boolean =>
   a.url === b.url &&
   a.prefer === b.prefer &&
+  `${a.roles}` === `${b.roles}` &&
   a.ticket === b.ticket &&
   JSON.stringify(a.limits) === JSON.stringify(b.limits);
 

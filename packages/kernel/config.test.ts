@@ -334,6 +334,7 @@ describe("configure({ remotes }) (D93)", () => {
     [{ run: { url: "wss://run.example.org/", ticket: "x" } }, /ticket is a function/],
     [{ run: { url: "wss://run.example.org/", prefer: "both" } }, /prefer "both"/],
     [{ run: { url: "wss://run.example.org/", extra: 1 } }, /unknown key "extra"/],
+    [{ run: { url: "wss://run.example.org/", roles: "lsp" } }, /roles is a list/],
     [{ run: { url: "wss://run.example.org/", limits: { memoryMiB: 4 } } }, /limits.memoryMiB is 4/],
     [
       { run: { url: "wss://run.example.org/", limits: { busyMs: 9000 } } },
@@ -380,6 +381,14 @@ describe("configure({ remotes }) (D93)", () => {
     expect(chooseRemote("local")).toMatchObject({ kind: "use", remote: { prefer: "remote" } });
     expect(chooseRemote("dev").kind).toBe("use");
     expect(chooseRemote("v6").kind).toBe("use");
+  });
+
+  it("roles name what a remote serves, and then it is preferred (D125)", () => {
+    configure({ remotes: { run: { url: "wss://run.example.org/", roles: ["lsp"] } } });
+    expect(chooseRemote("run")).toMatchObject({
+      kind: "use",
+      remote: { prefer: "remote", roles: ["lsp"] },
+    });
   });
 
   it('a playground names a remote, never a URL: "off" is none, a URL is unknown, no name is "default"', () => {

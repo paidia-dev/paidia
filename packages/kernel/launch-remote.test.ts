@@ -52,6 +52,7 @@ const remote = (over: Partial<RemoteSettings> = {}): RemoteSettings => ({
   ticket: undefined,
   limits: undefined,
   prefer: "local",
+  roles: undefined,
   ...over,
 });
 const build = "a".repeat(64);

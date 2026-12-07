@@ -101,6 +101,8 @@ export interface EngineRemote {
   host: string;
   /** `local` (default): the remote where no browser variant fits; `remote`: first. */
   prefer: "local" | "remote";
+  /** The roles the remote serves (D125); absent: all of them. */
+  roles?: readonly Role[] | undefined;
   /** The launcher of this package's workers on the remote, made on first use. */
   launcher(): Promise<Launcher>;
   /** Whether code may go to the remote now: the reader consented, or the site said it does for them. */
@@ -166,8 +168,12 @@ export class Engine {
   readonly #ran = new Set<number>();
   /** The remote's launcher, once a worker went there. */
   #remoteLauncher: Launcher | undefined;
-  /** Every worker goes to the remote: `prefer: "remote"`, or a package no browser variant runs on. */
-  #remoteAll: boolean;
+  /**
+   * Which workers (by index in the manifest) go to the remote though they have a browser variant:
+   * with `prefer: "remote"`, and once no browser variant runs here, every one whose roles the
+   * remote takes (D125). A refusal clears only the workers of the start it ended.
+   */
+  #away: boolean[];
   #router: Router | undefined;
   #client: Client | undefined;
   /** Each file fetched, by what is stored (D113): a file two workers list is one Blob. */
@@ -204,7 +210,7 @@ export class Engine {
   constructor(options: EngineOptions) {
     this.#options = options;
     this.manifest = options.manifest;
-    this.#remoteAll = options.remote?.prefer === "remote";
+    this.#away = this.#taken().map((taken) => taken && options.remote?.prefer === "remote");
     this.#variant = this.#choose(0);
     if (this.#variant > 0) {
       const probes = this.#variantsAt(0).flatMap((v) => v?.probes ?? []);
@@ -278,11 +284,20 @@ export class Engine {
   }
 
   /**
+   * Whether the remote takes each worker's roles (D125), in the manifest's order. A worker that
+   * also serves a role it does not take stays: that role would leave too.
+   */
+  #taken(): boolean[] {
+    const { roles = ROLES } = this.#options.remote ?? {};
+    return this.manifest.workers.map((w) => w.serves.every((r) => roles.includes(r)));
+  }
+
+  /**
    * Where each worker runs now, in the manifest's order: `true` on the remote. A worker with no
-   * variant always does; the others do while `#remoteAll` holds.
+   * variant always does; the others do while they are `#away`.
    */
   #placement(): boolean[] {
-    return this.manifest.workers.map((w) => w.variants.length === 0 || this.#remoteAll);
+    return this.manifest.workers.map((w, i) => w.variants.length === 0 || this.#away[i] === true);
   }
 
   /** The ids of the workers that run on the remote now, or would at the next start. */
@@ -391,22 +406,28 @@ export class Engine {
           });
         return;
       } catch (error) {
-        // A role that starts later fails on its own: what runs goes on.
-        if (!first) throw error;
         const reason = error instanceof Error ? error.message : String(error);
         if (error instanceof PlaygroundError && error.code.startsWith("remote-")) {
-          // The remote said no (maintenance, no room, a build it lacks) or went away. Where every
-          // worker has a browser variant, those take over for the rest of the page's life.
+          // The remote said no (maintenance, no room, a build it lacks) or went away. The workers
+          // of this start that have a browser variant fall back to it for the rest of the page's
+          // life, and no other worker moves (D93, D113, D125).
+          const away = wanted.filter((i) => this.#away[i]);
           const only = this.manifest.workers.some((w) => w.variants.length === 0);
-          if (error.code === "remote-consent" || !this.#remoteAll || only) return this.#fail(error);
-          this.#remoteAll = false;
+          if (error.code === "remote-consent" || away.length === 0 || only) {
+            if (first) return this.#fail(error);
+            throw error;
+          }
+          for (const i of away) this.#away[i] = false;
           this.#fallback = reason;
           this.#fallbackInfo = { kind: "refused", error };
           continue;
         }
+        // A role that starts later fails on its own: what runs goes on.
+        if (!first) throw error;
         if (this.#variant + 1 >= this.#count) {
-          // No browser variant runs here: the remote is on offer at the next press, which asks first.
-          if (this.#options.remote && !this.#remoteAll) this.#remoteAll = true;
+          // No browser variant runs here: the remote is on offer for the roles it takes at the next
+          // press, which asks first.
+          if (this.#options.remote) this.#away = this.#taken();
           return this.#fail(error);
         }
         // Unavailable here: the next variant, for the rest of the page's life.
@@ -571,7 +592,7 @@ export class Engine {
       if (!remote)
         throw new PlaygroundError(
           "remote-unavailable",
-          `the worker ${names} of ${this.manifest.name} runs only on a remote, and this playground uses none: name one with configure({ remotes }) and remote="<name>"`,
+          `${names} of ${this.manifest.name} runs only on a remote: name one with configure({ remotes }) and remote="<name>"`,
         );
       // Code goes to the remote only after the reader's consent (or the site's, `sandbox.consent`).
       if (!remote.allowed())
