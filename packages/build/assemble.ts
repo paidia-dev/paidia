@@ -28,6 +28,7 @@ import {
   formatIssues,
   type Manifest,
   manifestSchema,
+  type RemoteWorker,
   remoteWorkerSchema,
   sha256Hex,
   validate,
@@ -80,8 +81,18 @@ function gzipped(path: string, bytes: Uint8Array): Uint8Array | undefined {
   return stream.byteLength <= bytes.byteLength * (1 - MIN_SAVING) ? stream : undefined;
 }
 
+/**
+ * A worker of the source. Its `remote` may leave out `build`: the hash of the entry
+ * the worker runs by on the remote, which a package whose entry names store paths
+ * (D74: none may be in the package) gets from `options.native` (D99).
+ */
+type SourceWorker = Omit<Manifest["workers"][number], "variants" | "remote"> & {
+  variants: SourceVariant[];
+  remote?: { build?: string; startMs?: number };
+};
+
 export type ManifestSource = Omit<Manifest, "manifest" | "workers"> & {
-  workers: (Omit<Manifest["workers"][number], "variants"> & { variants: SourceVariant[] })[];
+  workers: SourceWorker[];
 };
 
 /** The paths a spec entry names: itself, or what its `*` matches (at least one file). */
@@ -149,13 +160,25 @@ async function compileGrammarStep(
 export async function assemble(
   dir: string,
   source: ManifestSource,
-  options: { partBytes?: number; compile?: boolean } = {},
+  options: {
+    partBytes?: number;
+    compile?: boolean;
+    /** The entries of the workers that declare `remote`, by worker id: their hashes become `remote.build`. */
+    native?: Record<string, RemoteWorker>;
+  } = {},
 ): Promise<Manifest> {
   const partBytes = options.partBytes ?? PART_BYTES;
   const compiled =
     options.compile === false || source.grammar.compiled
       ? source.grammar.compiled
       : await compileGrammarStep(dir, source);
+  const remoteDecl = async (id: string, remote: NonNullable<SourceWorker["remote"]>) => {
+    const entry = options.native?.[id];
+    const build = entry ? await workerBuild(entry) : remote.build;
+    if (build === undefined)
+      throw new Error(`worker ${id} declares remote without a build and has no native entry`);
+    return { ...remote, build };
+  };
   // A file two variants share is read once: splitting removes it.
   const entries = new Map<string, Promise<FileEntry>>();
   const entry = (path: string) => {
@@ -244,8 +267,9 @@ export async function assemble(
         }
       : {}),
     workers: await Promise.all(
-      source.workers.map(async (w) => ({
+      source.workers.map(async ({ remote, ...w }) => ({
         ...w,
+        ...(remote ? { remote: await remoteDecl(w.id, remote) } : {}),
         variants: await Promise.all(
           w.variants.map(async (v) => ({
             ...v,
@@ -297,10 +321,12 @@ if (import.meta.main) {
   const args = process.argv.slice(2);
   let partBytes: number | undefined;
   let compile = true;
+  let nativeFile: string | undefined;
   while (args[0]?.startsWith("--")) {
     const flag = args.shift();
     if (flag === "--part-bytes") partBytes = parseSize(args.shift() ?? "");
     else if (flag === "--no-compile") compile = false;
+    else if (flag === "--native") nativeFile = args.shift();
     else {
       console.error(`unknown option ${flag}`);
       process.exit(2);
@@ -309,10 +335,17 @@ if (import.meta.main) {
   const [dir, sourceFile] = args;
   if (!dir || !sourceFile) {
     console.error(
-      "usage: assemble.ts [--part-bytes <size>] [--no-compile] <package-dir> <source.json>",
+      "usage: assemble.ts [--part-bytes <size>] [--no-compile] [--native <entries.json>] <package-dir> <source.json>",
     );
     process.exit(2);
   }
   const source = JSON.parse(await readFile(sourceFile, "utf8")) as ManifestSource;
-  await assemble(dir, source, { compile, ...(partBytes === undefined ? {} : { partBytes }) });
+  const native = nativeFile
+    ? (JSON.parse(await readFile(nativeFile, "utf8")) as Record<string, RemoteWorker>)
+    : undefined;
+  await assemble(dir, source, {
+    compile,
+    ...(partBytes === undefined ? {} : { partBytes }),
+    ...(native ? { native } : {}),
+  });
 }

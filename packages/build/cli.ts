@@ -16,16 +16,26 @@
  *       (`--secret-file <file>`: its ticket secret, hex); `--engines <dir>`
  *       starts a remote of its own on loopback over a directory of engines
  *       (`paidia engines`) and runs them through it (docs/plan.md D71).
- *   paidia engines <package-dir> <engines-dir> [--node <path>] [--cli <path>] [--closure <file>]
+ *   paidia engines <package-dir> <engines-dir> [--node <path>] [--cli <path>] [--closure <file>] [--native <file>]
  *       Writes `<engines-dir>/<id>.<build>/`: the package and its `remote.json`,
  *       what a remote serves. A hosted worker runs `worker world` through
  *       `--node` and `--cli` (default: this process's); `--cli` may be
  *       packages/conformance/world-cli.ts, which holds the world alone. A jail
  *       binds `--closure`, a file of store paths one to a line (what
- *       `closureInfo` writes), read-only.
+ *       `closureInfo` writes), read-only. `--native` is a JSON file of the entries
+ *       of the workers that declare `remote` (their command, closure and
+ *       limits, by worker id), whose hashes the manifest lists (D99).
  *   paidia worker world <package-dir> <worker>
  *       The worker's browser variant under Node, JSON-RPC with LSP framing on
  *       stdin and stdout: what a remote starts for a hosted worker.
+ *   paidia worker exec <package-dir> <worker> --file <name> --step <name>=<json argv>…
+ *                      [--diagnostics <step>…] [--max-output <bytes>]
+ *       A worker that runs the document natively, on a remote (D99): each step is a
+ *       command run in the jail's working directory with the document saved as
+ *       `<name>`; its output becomes items (native-exec.ts).
+ *   paidia worker lsp <package-dir> <worker> [--root <dir>] -- <server command…>
+ *       A native language server behind the wire (D99): the host's documents become
+ *       files in the working directory and their URIs are rewritten (native-lsp.ts).
  *   paidia precompute <site-dir> <playgrounds-dir>
  *       Fills each `<paidia-playground precompute>` of a built site.
  *   paidia headers <dir> --base <base> --for cloudflare|netlify|nginx|caddy|json
@@ -114,6 +124,7 @@ import {
   formatIssues,
   type Manifest,
   manifestSchema,
+  type RemoteWorker,
   signRemoteToken,
   validate,
 } from "../protocol/index.ts";
@@ -157,8 +168,10 @@ export interface Io {
 
 const USAGE = `usage: paidia <command> …
   check <package-dir> [options.json] [--update <examples-dir>] [--remote <url> [--secret-file <file>] | --engines <dir>]
-  engines <package-dir> <engines-dir> [--node <path>] [--cli <path>] [--closure <file>]
+  engines <package-dir> <engines-dir> [--node <path>] [--cli <path>] [--closure <file>] [--native <file>]
   worker world <package-dir> <worker>
+  worker exec <package-dir> <worker> --file <name> --step <name>=<json argv>… [--diagnostics <step>…] [--max-output <bytes>]
+  worker lsp <package-dir> <worker> [--root <dir>] -- <server command…>
   exercises <package-dir> <dir> [--output <id>] [--mode tests|gaps]
   precompute <site-dir> <playgrounds-dir>
   headers <dir> --base <base> --for cloudflare|netlify|nginx|caddy|json [--frame-ancestors <sources>] [--x-frame-options keep|detach]
@@ -375,6 +388,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             node: { type: "string" },
             cli: { type: "string" },
             closure: { type: "string" },
+            native: { type: "string" },
           },
         });
         const [dir, engines] = positionals;
@@ -382,6 +396,14 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           return usage("engines needs a package directory and an engines directory");
         const made = await writeEngine(dir, engines, {
           hosted: [values.node ?? process.execPath, values.cli ?? fileURLToPath(import.meta.url)],
+          ...(values.native
+            ? {
+                native: JSON.parse(await readFile(values.native, "utf8")) as Record<
+                  string,
+                  RemoteWorker
+                >,
+              }
+            : {}),
           ...(values.closure
             ? {
                 closure: (await readFile(values.closure, "utf8"))
@@ -395,6 +417,9 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       }
       case "worker": {
         const [kind, dir, worker] = rest;
+        // The native workers run on a remote (D99): loaded when asked for, like the world's imports above.
+        if (kind === "exec") return (await import("./native-exec.ts")).runExec(rest.slice(1));
+        if (kind === "lsp") return (await import("./native-lsp.ts")).runLsp(rest.slice(1));
         if (kind !== "world") return usage(`unknown worker command ${kind ?? ""}`.trim());
         if (!dir || !worker) return usage("worker world needs a package directory and a worker");
         return runWorld(dir, worker, {

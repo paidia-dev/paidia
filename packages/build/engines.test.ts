@@ -2,7 +2,7 @@ import { cp, mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { remoteSpecSchema, sha256Hex, validate } from "../protocol/index.ts";
+import { remoteSpecSchema, sha256Hex, validate, workerBuild } from "../protocol/index.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { writeEngine } from "./engines.ts";
 
@@ -46,5 +46,26 @@ describe("writeEngine", () => {
     await expect(
       writeEngine(dir, await mkdtemp(join(tmpdir(), "engines-out-")), { hosted: ["n"] }),
     ).rejects.toThrow(/needs an entry/);
+  });
+
+  it("writes the entry of a worker that declares remote, the hash the manifest lists coming from it", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "engines-"));
+    await cp(echo, dir, { recursive: true });
+    const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
+    const entry = {
+      command: ["/bin/run", "{engine}"],
+      closure: ["/store/x"],
+      limits: { memoryMiB: 256 },
+    };
+    // No build in the source: it holds no store path (D74), the entry's hash comes from the builder.
+    (source.workers[0] as ManifestSource["workers"][number]).remote = { startMs: 5000 };
+    const manifest = await assemble(dir, source, { native: { server: entry } });
+    expect(manifest.workers[0]?.remote).toEqual({ build: await workerBuild(entry), startMs: 5000 });
+    const out = await mkdtemp(join(tmpdir(), "engines-out-"));
+    const made = await writeEngine(dir, out, { hosted: ["n"], native: { server: entry } });
+    const spec = JSON.parse(await readFile(join(made.dir, "remote.json"), "utf8"));
+    expect(spec.workers.server).toEqual(entry);
+    // Without the entry the builder cannot say what the worker runs by.
+    await expect(assemble(dir, source)).rejects.toThrow(/no native entry/);
   });
 });
