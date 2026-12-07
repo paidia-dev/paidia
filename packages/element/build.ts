@@ -17,6 +17,7 @@ import { copyFile } from "node:fs/promises";
 import { join } from "node:path";
 import { build } from "vite";
 import { guardDynamicImports, inlineTinyChunks, writeChunkTable } from "./chunks.ts";
+import { minifyRawCss } from "./minify-css.ts";
 import { noNodeEntry } from "./no-node-entry.ts";
 import { noFramework } from "./no-framework.ts";
 
@@ -97,7 +98,7 @@ export async function buildElement(out: string): Promise<void> {
   await build({
     configFile: false,
     logLevel: "warn",
-    plugins: [noNodeEntry, noFramework],
+    plugins: [noNodeEntry, noFramework, ...(minify ? [minifyRawCss] : [])],
     // Module paths in the bundle stay under node_modules, never the store path it links to (D74).
     resolve: { preserveSymlinks: true },
     // The element's files sit in `element/` of the built directory: its packages are one level up.
