@@ -20,7 +20,6 @@
  */
 import {
   type Catalogue,
-  checkCatalogue,
   directoryIndex,
   formatIssues,
   type Manifest,
@@ -299,7 +298,8 @@ export class Catalog {
     const text = new TextDecoder().decode(bytes).trim();
     const match = /^export default ([\s\S]*?);?$/.exec(text);
     const catalogue = JSON.parse(match?.[1] ?? "null") as Catalogue;
-    const problems = checkCatalogue(catalogue);
+    // The check holds the whole English catalogue: a page in another language loads it (D130).
+    const problems = (await import("../protocol/messages.ts")).checkCatalogue(catalogue);
     if (problems.length > 0)
       throw new PlaygroundError("package-invalid", `${entry.path}: ${problems.join("; ")}`, {
         url: url.href,

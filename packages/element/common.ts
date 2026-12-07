@@ -5,7 +5,7 @@
  * for CSS (`:state(name)`).
  */
 import type { MessageOverrides } from "../core/i18n.ts";
-import { isMetaKey } from "../protocol/messages.ts";
+import { isMetaKey } from "../protocol/messages-base.ts";
 import { adoptStyles, sheetOf } from "../core/styles.ts";
 import css from "../view/playground.css?raw";
 

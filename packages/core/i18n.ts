@@ -12,13 +12,8 @@
  * `zh-Hant`, `zh-TW`, `zh`; then English, key by key. Catalogues are page-wide and
  * shared by copies of the library.
  */
-import {
-  type Catalogue,
-  english,
-  type MessageKey,
-  type MessageOverrides,
-  type Messages,
-} from "../protocol/messages.ts";
+import { english } from "../protocol/messages-base.ts";
+import type { Catalogue, MessageKey, MessageOverrides, Messages } from "../protocol/messages.ts";
 
 import { settings } from "../kernel/index.ts";
 

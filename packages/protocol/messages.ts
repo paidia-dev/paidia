@@ -17,7 +17,11 @@
  * `packages/core/locales-gen.ts`). `@max N` in a note is the longest a translation
  * may be, in characters: the room the control has. A key without it may be about
  * twice as long as the English text.
+ *
+ * The English catalogue is in `messages-base.ts`, so that a page's first paint loads it without
+ * the checks below (D130).
  */
+import { english, isMetaKey } from "./messages-base.ts";
 
 /** The English catalogue's shape. Each key's comment is the note for translators. */
 export interface Messages {
@@ -246,111 +250,7 @@ export type Catalogue = Partial<Messages> &
 /** What a translator of one element may override: texts only. */
 export type MessageOverrides = Partial<Omit<Catalogue, "$lang" | "@name" | "@dir">>;
 
-/** A catalogue's metadata keys: `$lang`, `@name`, `@dir`. */
-export const isMetaKey = (key: string): boolean => key.startsWith("$") || key.startsWith("@");
-
-/** The English catalogue: the one that is always there. */
-export const english: Messages = {
-  run: "Run",
-  activate: "Activate",
-  runOn: "Run on {host}",
-  downloadSize: "({size})",
-  downloadWords: "{action}: downloads {name}, {size}",
-  loadingLanguage: "Loading {name}…",
-  stop: "Stop",
-  reset: "Reset",
-  edit: "Edit",
-  examples: "Examples",
-  vimKeys: "Vim keys",
-  pin: "Pin",
-  format: "Format",
-  rename: "Rename",
-  codeActions: "Code actions",
-  copy: "Copy",
-  download: "Download",
-  inputStdin: "Input",
-  inputArgv: "Arguments",
-  jsFallback: "JavaScript fallback",
-  missingFeatures: "This browser lacks {features}",
-  degraded: "In this browser {name} runs without {features}.",
-  outputsLabel: "Outputs",
-  exampleN: "Example {n}",
-
-  theLanguage: "the language",
-  packageNotLoaded: "The package did not load.",
-  downloading: "Downloading {name}…",
-  downloadingPercent: "Downloading {name}… {percent}",
-  starting: "Starting {name}…",
-  restarting: "Restarting {name}…",
-  engineFailed: "The engine could not start.",
-  serverStarting: "Starting the language server…",
-  serverFailed: "The language server failed.",
-  remoteTitle: "Run on the site's server",
-  remoteConsent: "Running this sends your code to {host}, which runs it for this site. Send it?",
-  remoteSend: "Send and run",
-  remoteCancel: "Cancel",
-  remoteQueued: "Waiting for room on {host}: place {place}…",
-  remoteMaintenance: "{host} is down for maintenance. Try again in {seconds} s.",
-
-  running: "Running",
-  progress: "{what}…",
-  progressTime: "{what}… {time}",
-  timedOut: "Stopped: it took too long. The engine was restarted.",
-  timedOutOver: "Stopped: it took too long (over {time}). The engine was restarted.",
-  timedOutStep: "Stopped: {step} took too long. The engine was restarted.",
-  timedOutStepOver: "Stopped: {step} took too long (over {time}). The engine was restarted.",
-  couldNotRun: "Could not run.",
-  couldNotRunWhy: "Could not run: {message}",
-  stopped: "Stopped.",
-  srRunning: "Running…",
-  srTimedOut: "Stopped: it ran too long.",
-  srError: "Finished with an error.",
-  srFinished: "Finished.",
-
-  refresh: "Refresh",
-  pressRun: "Press Run.",
-  layingOutGraph: "Laying out the graph…",
-  downloadSvg: "Download SVG",
-  graphLabel_one: "A graph of {count} node",
-  graphLabel_other: "A graph of {count} nodes",
-  passed: "Passed:",
-  failed: "Failed:",
-  prelude: "prelude",
-  needsRenderer: "This output needs a renderer the page does not have ({kind}).",
-  couldNotDraw: "This output could not be drawn: {message}",
-  compareNone: "No differences.",
-  compareWaiting: "Nothing to compare yet: run both outputs, or pin a result and run again.",
-  comparePinned: "Pinned",
-
-  editorLabel: "Code",
-  preludeToggle_one: "Prelude ({count} line)",
-  preludeToggle_other: "Prelude ({count} lines)",
-  markInserted: "inserted",
-  markDeleted: "deleted",
-  markMarked: "marked",
-  uses: "Uses:",
-  keysIndent: "Tab indents; Escape, then Tab, leaves the editor.",
-  keysType: "{mod}+I reads the type at the cursor.",
-  keysRun: "{mod}+Enter runs the code.",
-  modControl: "Control",
-  modCommand: "Command",
-  nothingYet: "Nothing yet: the language server is not running.",
-  phraseControlCharacter: "Control character",
-  phraseCompletions: "Completions",
-  phraseSelectionDeleted: "Selection deleted",
-  phraseClose: "close",
-  phraseRenameTo: "New name",
-  phraseReferences: "References",
-  phraseNoReferences: "No references found",
-  phraseCodeActions: "Code actions",
-  phraseNoCodeActions: "No code actions here",
-
-  sizeB: "{n} B",
-  sizeKB: "{n} kB",
-  sizeMB: "{n} MB",
-  durationSeconds: "{s} s",
-  durationMinutes: "{m} min {s} s",
-};
+export { english, isMetaKey };
 
 /** Every key of the English catalogue, in order. */
 export const messageKeys = Object.keys(english) as (keyof Messages)[];

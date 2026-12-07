@@ -27,6 +27,7 @@ import { noFramework } from "./no-framework.ts";
  *   the engines' frames use;
  * - `pane`: the pane's base (text and ANSI items, the item frame, the linker, the indicator),
  *   which `<paidia-output>` and `<paidia-items>` load without the kernel;
+ * - `i18n`: the translator, with the English texts a first paint shows;
  * - `outputs`: the protocol's output schemas;
  * - `snapshot`: the output snapshot, with the item validators (`protocol/items.ts`; `paidia/items` shares them) and the
  *   ANSI parser (not in `outputs`, which a static page fetches);
@@ -76,6 +77,9 @@ const GROUP_PATHS = {
     "core/ansi.ts",
     "core/ranges.ts",
   ],
+  // The translator and the texts of the first paint, one file (D130): `messages.ts`, with the whole
+  // English catalogue and the checks, loads only for a language other than English.
+  i18n: ["core/i18n.ts", "protocol/messages-base.ts"],
   outputs: ["protocol/schema.ts", "protocol/features.ts", "protocol/outputs.ts"],
   snapshot: ["protocol/snapshot.ts", "protocol/ansi.ts", "protocol/items.ts"],
   catalog: [
