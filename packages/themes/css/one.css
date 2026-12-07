@@ -14,9 +14,18 @@
     --pgt-fg: light-dark(#383a42, #abb2bf);
     --pgt-surface: light-dark(#eeeeef, #30343c);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
-    --pgt-muted: light-dark(color-mix(in oklab, currentColor 74%, transparent), color-mix(in oklab, currentColor 86%, transparent));
-    --pgt-gutter: light-dark(color-mix(in oklab, currentColor 74%, transparent), color-mix(in oklab, currentColor 86%, transparent));
-    --pgt-token-comment: light-dark(color-mix(in oklab, currentColor 74%, transparent), color-mix(in oklab, currentColor 86%, transparent));
+    --pgt-muted: light-dark(
+      color-mix(in oklab, currentColor 74%, transparent),
+      color-mix(in oklab, currentColor 86%, transparent)
+    );
+    --pgt-gutter: light-dark(
+      color-mix(in oklab, currentColor 74%, transparent),
+      color-mix(in oklab, currentColor 86%, transparent)
+    );
+    --pgt-token-comment: light-dark(
+      color-mix(in oklab, currentColor 74%, transparent),
+      color-mix(in oklab, currentColor 86%, transparent)
+    );
     --pgt-ansi-0: light-dark(#4f5158, #9ba2ae);
     --pgt-ansi-7: light-dark(#67696f, #9aa1ad);
     --pgt-ansi-8: light-dark(#68696f, #9aa1ad);
@@ -28,6 +37,7 @@
     --pgt-ansi-14: light-dark(#186488, #67b5c1);
     --pgt-ansi-15: light-dark(#5f6067, #9aa1ad);
     --pgt-radius: 4px;
-    --pgt-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    --pgt-font-mono:
+      ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
   }
 }
