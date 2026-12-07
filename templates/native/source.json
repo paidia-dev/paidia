@@ -1,0 +1,45 @@
+{
+  "id": "native-template",
+  "name": "C (native)",
+  "version": "1.0.0",
+  "description": "A small C playground: the code is compiled and run natively on a remote the site operates. The native template.",
+  "aliases": [],
+  "extensions": [".c"],
+  "grammar": { "scopeName": "source.native-template", "path": "native-template.tmLanguage.json" },
+  "editor": {
+    "comments": { "line": "//", "block": ["/*", "*/"] },
+    "brackets": [["(", ")"], ["{", "}"], ["[", "]"]],
+    "indentUnit": "    "
+  },
+  "workers": [
+    {
+      "id": "exec",
+      "serves": ["outputs"],
+      "variants": [],
+      "remote": { "startMs": 5000 }
+    }
+  ],
+  "outputs": [
+    {
+      "id": "run",
+      "title": "Output",
+      "triggers": ["run"],
+      "timeoutMs": 20000,
+      "takes": ["stdin", "argv"],
+      "kinds": ["text/x-ansi", "text/plain", "application/vnd.playground.diagnostics+json"]
+    },
+    {
+      "id": "build",
+      "title": "Compiler",
+      "triggers": ["demand"],
+      "timeoutMs": 20000,
+      "kinds": ["text/x-ansi", "text/plain", "application/vnd.playground.diagnostics+json"]
+    }
+  ],
+  "examples": [
+    { "name": "Hello", "path": "examples/hello.c", "expected": "examples/hello.expected" },
+    { "name": "Squares", "path": "examples/squares.c", "expected": "examples/squares.expected" },
+    { "name": "A compile error", "path": "examples/error.c", "status": "error" }
+  ],
+  "license": "0BSD"
+}

@@ -10,6 +10,8 @@
 #                             imports, without npm packages. A hosted worker's
 #                             command is `node <this>/…/world-cli.ts worker world …`,
 #                             so a jail's closure holds this and Node, not the build tools.
+#                             A native worker's is `node <this>/…/native-cli.ts worker exec|lsp …`
+#                             (D99).
 #   flake.nixosModules.default    `services.paidia-remote` (_remote/service.nix)
 #
 # A root module (nixpkgs and flake-parts only): the NixOS module and the packages
@@ -42,6 +44,11 @@ let
     ../packages/conformance/node-host.ts
     ../packages/conformance/node-worker.ts
     ../packages/conformance/findings.ts
+    # The native workers (`worker exec`, `worker lsp`, D99): the protocol layer and the worker library.
+    ../packages/worker/index.ts
+    ../packages/build/native-cli.ts
+    ../packages/build/native-exec.ts
+    ../packages/build/native-lsp.ts
   ];
 in
 {

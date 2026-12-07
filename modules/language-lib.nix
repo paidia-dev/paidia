@@ -1,7 +1,7 @@
 # The functions that make and check a language package, for this flake and
 # for any other (docs/plan.md D19, docs/protocol.md):
 #
-#   lib.mkLanguage pkgs { id, src, source, partBytes ? null, nodeModules ? null }
+#   lib.mkLanguage pkgs { id, src, source, partBytes ? null, nodeModules ? null, remote ? { } }
 #       A package directory: `src' (any derivation or path holding the
 #       workers' files, the grammar and the examples) with `manifest.json'
 #       written from `source' (the manifest without hashes and sizes;
@@ -15,6 +15,18 @@
 #       Shiki is the one npm package it then imports); without it the package ships
 #       its grammar alone, and a derivation depends on the protocol layer and the
 #       builder only (D77).
+#   `remote' (D99, for mkLanguage): the workers that run natively on a remote the site
+#       operates, an attribute set by worker id: each is `{ exec = { file, steps,
+#       maxOutput? }; }` (the reader's code saved as `file`, each step a command whose
+#       output becomes items: `paidia worker exec`), `{ lsp = [ command… ]; }` (a native
+#       language server behind the wire: `paidia worker lsp`) or `{ command = [ … ]; }`
+#       (a program that speaks the protocol on stdio itself), with `closure` (the
+#       packages the jail may read besides Node and the framework's worker files),
+#       `env`, `limits`, `warm` and `startMs`. A step is `{ name, argv, diagnostics? }`.
+#       The worker is declared in `source' with `remote = { }`; its entry (command and
+#       closure: store paths, so never in the package, D74) goes to `passthru.native`,
+#       a file beside the package that `assemble' hashes into the manifest's
+#       `remote.build'. `mkRemoteEngines' and `checkLanguageRemote' pass it on.
 #   lib.mkLanguageNpm pkgs { package, name ? "@paidia/lang-<id>", version ? <the manifest's> }
 #       A language's built package directory as an npm package (D88): `package.json`
 #       (name, version and licence from the manifest), a README, and `cdn/`, a
@@ -146,6 +158,94 @@ let
     )) withoutTests;
   };
 
+  # The entries of the workers that run natively (`remote' of mkLanguage, D99), by worker
+  # id, as `paidia engines --native' and `assemble --native' read them: the command (its
+  # first words are Node and the framework's worker files, then the program's own
+  # arguments), the closure a jail may read and the rest. `{engine}' in an argument stands
+  # for the build's directory.
+  nativeEntries =
+    pkgs: id: remote:
+    withSystem pkgs.stdenv.hostPlatform.system (
+      { config, ... }:
+      let
+        node = pkgs.nodejs_24;
+        cli = "${config.packages.remote-world}/packages/build/native-cli.ts";
+        step = s: "${s.name}=${builtins.toJSON s.argv}";
+        entry =
+          worker: w:
+          let
+            command =
+              if w ? exec then
+                [
+                  "${node}/bin/node"
+                  cli
+                  "worker"
+                  "exec"
+                  "{engine}"
+                  worker
+                  "--file"
+                  w.exec.file
+                ]
+                ++ lib.concatMap (s: [
+                  "--step"
+                  (step s)
+                ]) w.exec.steps
+                ++ lib.concatMap (s: [
+                  "--diagnostics"
+                  s.name
+                ]) (lib.filter (s: s.diagnostics or false) w.exec.steps)
+                ++ lib.optionals (w.exec ? maxOutput) [
+                  "--max-output"
+                  (toString w.exec.maxOutput)
+                ]
+              else if w ? lsp then
+                [
+                  "${node}/bin/node"
+                  cli
+                  "worker"
+                  "lsp"
+                  "{engine}"
+                  worker
+                  "--"
+                ]
+                ++ w.lsp
+              else
+                w.command;
+            closure = pkgs.closureInfo {
+              rootPaths = [
+                node
+                config.packages.remote-world
+              ]
+              ++ (w.closure or [ ]);
+            };
+            plain = {
+              inherit command;
+            }
+            // lib.optionalAttrs (w ? env) { inherit (w) env; }
+            // lib.optionalAttrs (w ? limits) { inherit (w) limits; }
+            // lib.optionalAttrs (w ? warm) { inherit (w) warm; };
+          in
+          {
+            inherit plain closure;
+          };
+        entries = lib.mapAttrs entry remote;
+      in
+      pkgs.runCommand "playground-${id}-native" { nativeBuildInputs = [ pkgs.jq ]; } ''
+        echo '{}' > entries.json
+        ${lib.concatStringsSep "\n" (
+          lib.mapAttrsToList (worker: e: ''
+            jq --arg id ${lib.escapeShellArg worker} \
+               --argjson entry ${lib.escapeShellArg (builtins.toJSON e.plain)} \
+               --rawfile paths ${e.closure}/store-paths \
+               '.[$id] = ($entry + {closure: ($paths | split("\n") | map(select(. != "")))})' \
+               entries.json > next.json
+            mv next.json entries.json
+          '') entries
+        )}
+        cp entries.json $out
+      ''
+    );
+
   mkLanguage =
     pkgs:
     {
@@ -156,14 +256,37 @@ let
       partBytes ? null,
       # `packages.node-modules' of this flake: lets `assemble' compile the grammar (D121).
       nodeModules ? null,
+      # The workers that run natively on a remote (see the header, D99); none by default.
+      remote ? { },
     }:
+    let
+      native = nativeEntries pkgs id remote;
+      # A worker that runs natively declares it in the manifest (its entry's hash is added
+      # by `assemble'); one with no browser variant runs nowhere else.
+      declared = source // {
+        workers = map (
+          w:
+          if remote ? ${w.id} then
+            w
+            // {
+              remote =
+                (w.remote or { })
+                // lib.optionalAttrs (remote.${w.id} ? startMs) { inherit (remote.${w.id}) startMs; };
+            }
+          else
+            w
+        ) source.workers;
+      };
+    in
     pkgs.runCommand "playground-${id}"
       {
         nativeBuildInputs = [ pkgs.nodejs_24 ];
         # A package directory is static files: a store path in one fails the build (D74).
         allowedReferences = [ ];
-        sourceJson = builtins.toJSON (source // { inherit id; });
+        sourceJson = builtins.toJSON (declared // { inherit id; });
         passAsFile = [ "sourceJson" ];
+        # The entries hold store paths: beside the package, never in it.
+        passthru = lib.optionalAttrs (remote != { }) { inherit native; };
       }
       ''
         cp -r ${src} $out
@@ -181,7 +304,7 @@ let
         }
         node $builder/packages/build/assemble.ts ${
           lib.optionalString (partBytes != null) "--part-bytes ${toString partBytes}"
-        } $out $sourceJsonPath
+        } ${lib.optionalString (remote != { }) "--native ${native}"} $out $sourceJsonPath
       '';
 
   # What `lib.mkLanguageNpm' runs: the site builder, the headers it imports and the protocol layer.
@@ -251,7 +374,9 @@ let
           chmod -R u+w kit
           ln -s ${config.packages.node-modules}/node_modules kit/node_modules
           cli=$PWD/kit/packages/build/cli.ts
-          node $cli engines ${package} engines --node ${pkgs.nodejs_24}/bin/node --cli $cli
+          node $cli engines ${package} engines --node ${pkgs.nodejs_24}/bin/node --cli $cli ${
+            lib.optionalString (package ? native) "--native ${package.native}"
+          }
           node $cli check ${package} $optionsJsonPath --engines engines
           touch $out
         ''
@@ -281,7 +406,9 @@ let
         ${lib.concatMapStringsSep "\n" (package: ''
           ${config.packages.remote-kit}/bin/paidia engines ${package} $out \
             --node ${node}/bin/node --cli ${world}/packages/conformance/world-cli.ts \
-            --closure ${closure}/store-paths
+            --closure ${closure}/store-paths ${
+              lib.optionalString (package ? native) "--native ${package.native}"
+            }
         '') packages}
       ''
     );
