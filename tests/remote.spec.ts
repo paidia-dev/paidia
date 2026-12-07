@@ -32,6 +32,16 @@ test.beforeAll(async () => {
   await cp(join(fixture, "server.js"), join(dir, "server.js"));
   await cp(join(fixture, "data"), join(dir, "data"), { recursive: true });
   await writeEngine(dir, engines, { hosted: [process.execPath, cli] });
+  // The `roles` package too: its language server runs here for the split placement (D125).
+  const roles = (await readdir(packages)).find((name) => name.startsWith("roles."));
+  if (!roles) throw new Error(`no roles package in ${packages}`);
+  const rolesDir = join(engines, "roles-package");
+  await cp(join(packages, roles), rolesDir, { recursive: true });
+  const source = join(root, "tests", "packages", "roles");
+  for (const file of ["outputs.js", "lsp.js", "shared"])
+    await cp(join(source, file), join(rolesDir, file), { recursive: true });
+  await writeEngine(rolesDir, engines, { hosted: [process.execPath, cli] });
+  await rm(rolesDir, { recursive: true, force: true });
   server = await startEngineServer({ engines: [engines], origins: [NONE] });
 });
 
@@ -170,4 +180,26 @@ test("a remote in maintenance is refused, and the playground runs in the browser
   await a.locator(".pg-remote-send").click();
   await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
   expect(sockets).toHaveLength(1);
+});
+
+test("a role on the remote: the language server waits for the reader, then runs there; Run stays in the browser", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const sockets = await open(page);
+  const d = page.locator("#d");
+  await expect(d.locator(".cm-content")).toBeVisible();
+  // Typing sends nothing: no socket, no diagnostics, and the playground is not in an error state.
+  await d.locator(".cm-content").click();
+  await page.keyboard.type("x");
+  await page.waitForTimeout(500);
+  expect(sockets).toEqual([]);
+  await expect(d.locator(".cm-lintRange-error")).toHaveCount(0);
+  // The reader's press asks first, as for any remote, and agreeing starts the server there.
+  await d.locator(".pg-run").click();
+  await d.locator(".pg-remote-send").click();
+  await expect(d.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+  await expect(d.locator(".cm-lintRange-error")).toHaveCount(1);
+  // One socket, the server's: the outputs worker ran in the page.
+  expect(sockets).toHaveLength(1);
+  expect(server.sessions()).toBe(1);
 });

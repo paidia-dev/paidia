@@ -246,7 +246,11 @@ await writeFile(
     'import { configure } from "/element/define.js";',
     "const test = window.__remoteTest;",
     "configure({",
-    '  remotes: { run: { url: test.url, ticket: () => window.__remoteTicket(), prefer: "remote" } },',
+    "  remotes: {",
+    '    run: { url: test.url, ticket: () => window.__remoteTicket(), prefer: "remote" },',
+    // One role on the remote (D125): the language server there, Run's worker in the page.
+    '    split: { url: test.url, ticket: () => window.__remoteTicket(), roles: ["lsp"] },',
+    "  },",
     '  sandbox: { consent: test.consent ?? "ask" },',
     "});",
     "",
@@ -269,6 +273,10 @@ await writeFile(
     "</paidia-playground>",
     '<paidia-playground id="c" language="echo" base="/">',
     '  echo "c"',
+    "</paidia-playground>",
+    // The `roles` package's language server on the remote, its outputs worker in the page (D125).
+    '<paidia-playground id="d" language="roles" base="/" remote="split">',
+    "  !one",
     "</paidia-playground>",
     // Two controls for `a`: the framework's own Run, and a site's button inside the element (D118).
     '<paidia-control id="drawn" for="a" name="run"></paidia-control>',
