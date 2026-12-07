@@ -154,20 +154,24 @@ const server = () => import("./server.ts");
 const LAZY: Readonly<Record<string, () => Promise<{ controls: Record<string, Control> }>>> = {
   copy: () => import("./copy.ts"),
   download: () => import("./download.ts"),
-  diff: () => import("../features/diff.ts"),
+  diff: () => import("./pin.ts"),
   format: server,
   rename: server,
   "code-actions": server,
 };
 
 /** Whether a built-in control has the name, loaded or not: the names a view draws itself, and the names a site cannot take. */
-export const isBuiltIn = (name: string): boolean => Object.hasOwn(LAZY, name) || BUILT_IN.some((c) => c.name === name);
+export const isBuiltIn = (name: string): boolean =>
+  Object.hasOwn(LAZY, name) || BUILT_IN.some((c) => c.name === name);
 
 /** The definition by name, loading a lazy built-in one first; undefined for a name nothing defines. */
 export async function loadControl(name: string): Promise<Control | undefined> {
   const known = registry.get(name);
   if (known || !Object.hasOwn(LAZY, name)) return known;
-  registry.set(name, (await (LAZY[name] as () => ReturnType<(typeof LAZY)[string]>)()).controls[name] as Control);
+  registry.set(
+    name,
+    (await (LAZY[name] as () => ReturnType<(typeof LAZY)[string]>)()).controls[name] as Control,
+  );
   return registry.get(name);
 }
 

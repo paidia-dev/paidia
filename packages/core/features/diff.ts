@@ -7,7 +7,6 @@ import { itemsToText } from "../../protocol/items.ts";
 import { type LineDiff, diffText } from "../diff.ts";
 import { builtin } from "../model/internals.ts";
 import type { DiffKeys, OutputSnapshot } from "../model/types.ts";
-import type { Control } from "../controls/control.ts";
 
 /** What `loadFeature("diff")` gives, and the facade's `diff()` and `pin()` call. */
 export interface DiffApi {
@@ -38,23 +37,3 @@ export const diff = /* @__PURE__ */ builtin<DiffApi>("diff", (host) => {
     },
   };
 });
-
-/**
- * The Pin control (the toolbar's `diff`): the toggle that pins an output's result, to compare later
- * ones with it. Without an output, the first one. It loads with the feature: the press needs it.
- */
-export const pinControl: Control = {
-  name: "diff",
-  messages: ["pin"],
-  state(s, t) {
-    const output = s.output ?? s.language?.outputs[0]?.id;
-    if (output === undefined) return { label: "", hidden: true };
-    return { label: t("pin"), pressed: s.pinned?.includes(output) === true };
-  },
-  async press(pg, _event, s) {
-    const output = s.output ?? s.language?.outputs[0]?.id;
-    if (output !== undefined) await pg.pin(output, s.pinned?.includes(output) !== true);
-  },
-};
-
-export const controls = { diff: pinControl };
