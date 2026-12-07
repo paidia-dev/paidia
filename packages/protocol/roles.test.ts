@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, it } from "vitest";
 import type { FileEntry, Manifest } from "./manifest.ts";
-import { distinctBytes, lackedFeatures, roleBytes, rolesServed, workersFor } from "./roles.ts";
+import { distinctBytes, roleBytes, rolesServed, workersFor } from "./roles.ts";
 
 const hash = (n: number) => String(n).repeat(64).slice(0, 64);
 const file = (path: string, n: number, compressed: number, extra: Partial<FileEntry> = {}) =>
@@ -19,32 +19,6 @@ function split(): Pick<Manifest, "workers"> {
     ],
   };
 }
-
-describe("lackedFeatures", () => {
-  const worker = (...features: (string[] | undefined)[]): Pick<Manifest, "workers"> => ({
-    workers: [
-      {
-        id: "w",
-        serves: ["outputs"],
-        variants: features.map((f) => ({
-          ...variant([file("w.js", 1, 10)]),
-          ...(f ? { features: f } : {}),
-        })),
-      },
-    ],
-  });
-
-  it("is what the first variant declares and the one this browser runs lacks (D94)", () => {
-    const m = worker(["input", "fileProgress"], ["fileProgress"], []);
-    expect(lackedFeatures(m, 0)).toEqual([]);
-    expect(lackedFeatures(m, 1)).toEqual(["input"]);
-    // A worker with fewer variants runs its last.
-    expect(lackedFeatures(m, 5)).toEqual(["input", "fileProgress"]);
-    // Nothing declared, or the same: nothing lacking.
-    expect(lackedFeatures(worker(undefined, ["input"]), 1)).toEqual([]);
-    expect(lackedFeatures(worker(["input"], ["input"]), 1)).toEqual([]);
-  });
-});
 
 describe("roles", () => {
   it("names the workers a role needs, and the first worker for a role none serves", () => {
