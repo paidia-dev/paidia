@@ -54,7 +54,7 @@ describe("parseDiagnostics", () => {
     const text = "int main() {\n  oops;\n}\n";
     expect(
       parseDiagnostics(
-        "./main.c:2:3: error: 'oops' undeclared\nother.h:1:1: error: elsewhere\nmain.c:1: warning: whole line\nplain text\n",
+        "./main.c:2:3: error: 'oops' undeclared\nluac: main.c:2: bare message\nother.h:1:1: error: elsewhere\nmain.c:1: warning: whole line\nplain text\n",
         "main.c",
         text,
       ),
@@ -63,6 +63,12 @@ describe("parseDiagnostics", () => {
         range: { start: { line: 1, character: 2 }, end: { line: 1, character: 3 } },
         severity: 1,
         message: "'oops' undeclared",
+        source: "exec",
+      },
+      {
+        range: { start: { line: 1, character: 0 }, end: { line: 1, character: 7 } },
+        severity: 1,
+        message: "bare message",
         source: "exec",
       },
       {

@@ -14,7 +14,7 @@
  * step's name runs the steps up to that one, any other output runs them all.
  * A step that exits non-zero ends the run with status `error`. The output of
  * a step is a text item per stream; a step marked `--diagnostics` also has its
- * `file:line:column: severity: message` lines (the shape compilers share) shown
+ * `file:line:column: severity: message` lines (the shape compilers share; the column and the severity may be left out, an error then) shown
  * as diagnostics on the document. The last step gets the output's `argv` and
  * the reader's `stdin` where the output takes them.
  *
@@ -110,8 +110,10 @@ export function parseExecArgs(args: string[]): { dir: string; worker: string; co
   };
 }
 
+// An optional `prog: ` prefix, the file, the line, an optional column, an optional severity
+// (an error without one), the message: `main.c:2:3: error: …`, `luac: main.lua:1: …`.
 const GNU =
-  /^([^\s:][^:]*):(\d+):(?:(\d+):)?\s*(fatal error|error|warning|note|info|hint):\s*(.*)$/;
+  /^(?:[\w.-]+:\s+)?([^\s:][^:]*):(\d+):(?:(\d+):)?\s*(?:(fatal error|error|warning|note|info|hint):\s*)?(.*)$/;
 const SEVERITY = { "fatal error": 1, error: 1, warning: 2, note: 3, info: 3, hint: 4 } as const;
 
 /**
@@ -134,7 +136,7 @@ export function parseDiagnostics(output: string, file: string, text: string): Di
         start: { line: row, character: at ?? 0 },
         end: { line: row, character: at === undefined ? end : at + 1 },
       },
-      severity: SEVERITY[m[4] as keyof typeof SEVERITY],
+      severity: m[4] === undefined ? 1 : SEVERITY[m[4] as keyof typeof SEVERITY],
       message: (m[5] as string).trim(),
       source: "exec",
     });
