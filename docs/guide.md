@@ -4,12 +4,13 @@ How to make a language playable: an editor with diagnostics, hover and completio
 button, and any other outputs, in any page that uses these playgrounds. The protocol is
 `docs/protocol.md`; this guide is the route through it.
 
-Two complete examples, the same λ-calculus with five outputs. Copy one to start:
+Three complete examples, two of them the same λ-calculus with five outputs. Copy one to start:
 
 | Template | Server | Build |
 |---|---|---|
 | `templates/typescript/` | about 500 lines of TypeScript on `serve()` | `modules/templates/lambda-template.nix` |
 | `templates/rust/` | about 900 lines of Rust and 20 of JavaScript, JSON-RPC by hand, with `cargo test` | `modules/templates/lambda-template-rust.nix` |
+| `templates/native/` | no server of your own: C, compiled and run natively on a remote (§7) | `modules/templates/native-template.nix` |
 
 The templates are 0BSD: a copy owes nothing, not even a notice. Set the copy's `license` (in
 `source.json`) to its own. A copy that imports `@paidia/worker` or
@@ -351,6 +352,62 @@ file. To refresh the lock, link `nix build
 not source: put `.paidia` in the ignore lists of the site's linters, formatters and
 version control (Biome: `"!!.paidia"` in `files.includes`; `tsconfig.json`:
 `"exclude": [".paidia"]`).
+
+## 7. A toolchain that runs on a remote
+
+Some toolchains cannot run in a browser or are too big to download: a prover with its libraries,
+a native compiler. A site that operates a remote (`docs/remote.md`) can run such a package's
+workers there. The page's code, the wire and the outputs are the same; the worker is a process in
+a jail. `templates/native/` is the example: C, compiled with nixpkgs' tinycc and run.
+
+A **native package** has no browser variant. Its worker declares `remote` and is started by a
+command the entry (`remote.json`, next to the built package) names; the package holds only the
+entry's hash, because an entry names store paths and a package may not (D74). `lib.mkLanguage`'s
+`remote` writes both:
+
+```nix
+packages.my-language = inputs.paidia.lib.mkLanguage pkgs {
+  id = "my-language";
+  src = ./playground;                      # source.json, grammar, examples
+  source = lib.importJSON ./playground/source.json;   # the worker: { "id": "exec", "serves": ["outputs"], "variants": [], "remote": {} }
+  remote.exec = {
+    exec = {
+      file = "main.c";                     # the code is saved as this, in the jail's working directory
+      steps = [
+        { name = "build"; argv = [ "${lib.getBin pkgs.tinycc}/bin/tcc" "-o" "main" "{file}" ]; diagnostics = true; }
+        { name = "run"; argv = [ "./main" ]; }
+      ];
+    };
+    closure = [ (lib.getBin pkgs.tinycc) ];   # what the jail may read, besides Node and the worker files
+    limits = { memoryMiB = 256; cpuSeconds = 20; };
+    startMs = 5000;                           # patience for a cold start (a prover's libraries)
+  };
+};
+checks.my-language-remote = inputs.paidia.lib.checkLanguageRemote pkgs config.packages.my-language { };
+```
+
+- **`exec`** is `paidia worker exec`: each step is a command (an argument vector, no shell) run in
+  the working directory with the code saved as `file`. An output named for a step runs the steps up
+  to it (a `build` output that shows the compiler's messages), any other runs all of them (`run`).
+  A step's output is shown as it comes; a step with `diagnostics` also has its `file:line:column:
+  severity: message` lines drawn on the code; a step that fails stops the run. The last step gets
+  the output's `argv` and the reader's `stdin` where the output `takes` them. Output past 256 KiB
+  stops the step.
+- **`lsp = [ command… ]`** instead of `exec` is `paidia worker lsp`: a bridge to a native language
+  server, for hover, completion and diagnostics. It saves each open document as a file in the
+  working directory (a server that reads imports from disk finds them) and rewrites the URIs
+  of documents and places. A package with both a runner and a server has two workers, `serves: ["lsp"]` and
+  `serves: ["outputs"]`.
+- **`command = [ … ]`** is any program that speaks the protocol on stdio (protocol §3.2).
+- **`closure`** lists the packages the jail may read, read-only; nothing else of the host is
+  there. The jail has no network, and its limits are the operator's (`limits` asks for less).
+- `paidia check <dir> --engines <dir>` and `checkLanguageRemote` run the kit through a loopback remote
+  over the engine (`paidia engines <dir> <engines> --native <entries.json>` writes it). A package
+  with no browser variant runs only on a remote, so a site must configure one (D93).
+
+Your program runs as the worker's child, in the same jail, and cannot see the host, the network or
+another session (`docs/remote.md`, "What a jail cannot do"). Keep a compiler's own diagnostics in
+the shape `file:line:column: severity: message` where you can; the `diagnostics` flag reads that.
 
 ## Browser tests of your package
 

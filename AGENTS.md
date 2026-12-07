@@ -39,7 +39,7 @@ Done (decisions in `docs/plan.md`, by number):
   without a view), the flake's partition and one engine vocabulary (D70).
 - Engines on a remote the site operates (D71: the wire, `stdioEndpoint()`, `packages/remote`,
   AGPL-3.0-or-later, the jail, `nixosModules.default`, `checks.remote-vm`) and the page's side
-  (D93: `configure({ remotes })`, consent, lowered limits, drain). Not built: native engines (S4).
+  (D93: `configure({ remotes })`, consent, lowered limits, drain). Native engines (D99).
 - A language package depends on the protocol layer only (D77); a native default look, every
   part restylable (D76); licences by part, MIT OR Apache-2.0 (D73); the name Paidia (D104);
   translator files and CLDR lookup (D103). The languages and the demo site live in
@@ -145,7 +145,7 @@ depends on (D72 lists it) needs that repository's lock moved.
 | `packages/worker/` | `serve()` and `stdioEndpoint()`, for workers written in TypeScript. MIT OR Apache-2.0 (D73) |
 | `packages/themes/` | the twelve theme presets (`presets.ts`, `theme.ts`, `values.ts`), the generated `css/` and the builder page (`builder/`) |
 | `packages/remote/` | the remote's supervisor: the wire on Node with `ws`, admission, limits, the jail (`bubblewrap.ts`, `cgroup.ts`, `jail/seccomp-gen.c`), `unsafeProcess`; `vm/` is the VM check's own tools. AGPL-3.0-or-later (D71) |
-| `packages/build/` | `sandbox-record` (the sandbox a directory was built for, read by the integrations), `assemble` (a package's manifest; with `packages/protocol`, all a language package depends on, D77), `site` (a playgrounds directory, also from npm language packages), `npm-language` (a language as an npm package, D88), `verify` (a built site), `grammar-compile` (a grammar's compiled form, written by `assemble`; imports Shiki, D121), `npm`, `npm-scoped` (the npm packages, D82: the full one and the scoped protocol, worker and remote), `npm-check` (golden lists in `npm-golden/`, `npm-budget.json`), `release-notes` (from `changes/`), `precompute`, `engines` (an engines directory), `module-report` (the modules a playground loads and their sizes: `--modules` of `paidia site` and `paidia check`, D124), `cli` (the `paidia` command) |
+| `packages/build/` | `sandbox-record` (the sandbox a directory was built for, read by the integrations), `assemble` (a package's manifest; with `packages/protocol`, all a language package depends on, D77), `site` (a playgrounds directory, also from npm language packages), `npm-language` (a language as an npm package, D88), `verify` (a built site), `grammar-compile` (a grammar's compiled form, written by `assemble`; imports Shiki, D121), `native-exec`, `native-lsp`, `native-cli` (`worker exec` and `worker lsp`: native workers that run in a remote's jail, D99; imports only `protocol` and `worker`), `npm`, `npm-scoped` (the npm packages, D82: the full one and the scoped protocol, worker and remote), `npm-check` (golden lists in `npm-golden/`, `npm-budget.json`), `release-notes` (from `changes/`), `precompute`, `engines` (an engines directory), `module-report` (the modules a playground loads and their sizes: `--modules` of `paidia site` and `paidia check`, D124), `cli` (the `paidia` command) |
 | `packages/headers/` | headers as data (`headers.json`), rendered for `_headers`, nginx and Caddy (`none`: a host with no headers, D75); `cdnAdditions`, a page's policy for files from a CDN (D88) |
 | `packages/serve/` | `serveDirectory`: a built directory served with its headers (D68) |
 | `packages/conformance/` | the conformance kit and its echo fixture; `token-equality.ts`, the highlighter against the full Shiki one (D112), and which grammars compile (D121); `world-host` (`worker world`) and `remote-host` (a worker through a remote) |
@@ -154,7 +154,7 @@ depends on (D72 lists it) needs that repository's lock moved.
 | `changes/`, `.github/workflows/release.yml` | change fragments for the release notes; the release workflow (written, never run, D82) |
 | `biome-plugins/` | Biome GritQL rules: no literal text in the view (D81) |
 | `docs/` | `plan.md`, `protocol.md`, `fences.md` (the fence notation), `guide.md` (adding a language), `elements.md`, `styling.md`, `modules.md` and `sizes.md` (generated), `migrating.md`, `hosts.md` (serving a built directory), `sites.md` (any site that produces HTML), `remote.md` (engines on a server), `logo/` (the marks, and `make.py`, which writes them) |
-| `templates/typescript/`, `templates/rust/` | the λ-calculus: complete packages (`lambda-template`, `lambda-template-rust`), the templates for new languages. 0BSD (D73) |
+| `templates/typescript/`, `templates/rust/`, `templates/native/` | the λ-calculus: complete packages (`lambda-template`, `lambda-template-rust`), and a C playground whose compiler runs on a remote (`native-template`, D99); the templates for new languages. 0BSD (D73) |
 | `changes/` | one fragment per visible change, `changes/<slug>.md` (`changes/README.md`); the release folds them into the notes |
 | `LICENSES/`, `REUSE.toml`, `CONTRIBUTING.md` | the licence texts, the licence of each path, how to contribute (D73) |
 
@@ -175,7 +175,7 @@ them.
 | `node packages/protocol/write-schemas.ts` | regenerate `schemas/` after a protocol change |
 | `node packages/adapters/gen/write.ts --write` | regenerate everything printed from `packages/element/api.ts` and `modules.ts` after changing them (docs, manifests, wrappers, types) |
 | `node packages/element/sizes.ts <element-dir> [--write\|--check]` | the size report (brotli): each module, and each tested configuration by phase, with the change against `docs/sizes.md`; `--write` records it there, when a change lands on main; `--check` fails for a built file no row of `modules.ts` claims and for a row with no built file, never for a size (D131) |
-| `paidia check <dir>` | check a built language package (`--modules`: the modules a playground of it loads, with sizes) (also `exercises`, `precompute`, `compose`, `engines`, `worker world`, `headers`, `frames`, `site`, `verify`, `serve`, `theme`: `packages/build/cli.ts`); `--engines <dir>` or `--remote <url>` runs it through a remote |
+| `paidia check <dir>` | check a built language package (`--modules`: the modules a playground of it loads, with sizes) (also `exercises`, `precompute`, `compose`, `engines`, `worker world`, `worker exec`, `worker lsp`, `headers`, `frames`, `site`, `verify`, `serve`, `theme`: `packages/build/cli.ts`); `--engines <dir>` or `--remote <url>` runs it through a remote |
 | `paidia remote status\|drain\|resume [--socket <path>]` | talks to a running remote's control socket (D93): drain refuses new sessions with 4503 while running ones finish |
 | `paidia serve [<dir>] --engines <dir> --sandbox bubblewrap\|unsafe-process` | the built directory with its headers and a remote's engines on one port, or the remote alone with no `<dir>` (`--origin`, `--listen`, `--seccomp`, `--limits-file`; it prints its ticket secret once; only `unsafe-process` is loopback-only). The engine server is AGPL and not in the npm package |
 | `node packages/remote/cli.ts <engines-dir> --unsafe-process` | the same remote on its own, for harnesses |

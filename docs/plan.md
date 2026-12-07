@@ -3437,7 +3437,7 @@ the plan) holds; the author answered the open questions on 2026-12-04.
 | S1 | `workers[].remote`; the wire; `stdioEndpoint()`; `worker world`; `packages/remote` with `unsafeProcess`; the kit's `--engines` and `--remote` | done |
 | S2 | the page: placement per worker, consent, the error codes, the `remote` attribute, Solid, wire `.2` (D93); not built from the first plan: `connection`, `index.json` and `headers.json` entries, `verifySite` | done 2026-12-05 |
 | S3 | the jail, every limit, `nixosModules.default`, `docs/remote.md`, `checks.remote-vm` | done 2026-12-04 |
-| S4 | native workers (`worker exec`, `worker lsp`), Lean 4, `templates/native` | not built |
+| S4 | native workers (`worker exec`, `worker lsp`), `templates/native`, `mkLanguage`'s `remote` (D99); Lean 4 is the languages repository's | done 2026-12-07 |
 | S5 | resume, warm pools, tickets in the page, gVisor, an OCI image, `verify --online` | not built |
 
 **S1: what was built, and the choices made.**
@@ -3676,7 +3676,7 @@ with what you think is best", 2026-12-04). Four licences by part, marked the REU
 | Part | Licence |
 |---|---|
 | `packages/protocol` (types, validators, items, snapshots, Markdown, ANSI, `composeDocument`, the remote wire types and the token signer), `packages/worker` (`serve()`, `stdioEndpoint()`), `schemas/`, `locales/` (the message catalogues, D103; the author, 2026-12-05) | `MIT OR Apache-2.0` |
-| `templates/typescript`, `templates/rust`, `packages/conformance/fixtures/echo` | `0BSD` |
+| `templates/typescript`, `templates/rust`, `templates/native`, `packages/conformance/fixtures/echo` | `0BSD` |
 | `packages/remote` | `AGPL-3.0-or-later` |
 | the documentation: `README.md`, `CONTRIBUTING.md`, `llms.txt`, `docs/*.md` | `MIT OR Apache-2.0` |
 | everything else (core, frame, front ends, build, tests, the logo, the Nix library) | `GPL-3.0-or-later` (until the amendment of 2026-12-05, below: `MIT OR Apache-2.0`) |
@@ -7381,6 +7381,8 @@ templates/typescript/     the λ-calculus on serve(): the template for a server 
                           (package `lambda-template`); 0BSD (D73)
 templates/rust/           the same in Rust: the template for a server built to WebAssembly
                           (package `lambda-template-rust`); 0BSD (D73)
+templates/native/         a C playground over a native compiler, run on a remote (package
+                          `native-template`, D99); 0BSD (D73)
 tests/consumer/           an Astro site that installs the npm package, as a consumer would
 tests/consumers/vite/     React, Preact, Vue and Svelte pages rendered on a server and hydrated (D87, D89)
 tests/consumers/angular/  an Angular page prerendered by Angular's build and hydrated (D89)
@@ -7447,7 +7449,7 @@ package. It appends its rules to the output's `_headers` instead of `public/_hea
 11. **The logic packages, from deduxit:** ordinary, linear and modal logic, λ-terms and calculi
     given as rule files. Done 2026-12-02 (D37).
 12. **Engines on a remote** (D71): the wire and hosted workers (S1) done 2026-12-04; the jail (S3)
-    2026-12-04; the page, native engines and the rest follow.
+    2026-12-04; the page 2026-12-05; native engines 2026-12-07 (D99).
 13. **The API overhaul:** the pure-data layer (D67), the built directory and serving (D68), the
     front end on one model (D69), the flake's partition (D70). Done 2026-12-04; D69's workers by
     role, lazy files and queries without a view are not built.
@@ -8601,3 +8603,94 @@ with it.
 `echo` the report's total and the bytes counted from the test server's log are the same number,
 66,661 B. Two built files can share a name once the hash is left out (`controls-*.js`): the report
 counts the ones that the phase's other files import.
+
+### D99. Engines that run steps natively on a remote (W23, 2026-12-07)
+
+A language whose toolchain is a program (a compiler, an interpreter, a language server) runs on
+a remote the site operates, behind the same package protocol (D71, S4). Two workers do it, and
+`lib.mkLanguage` writes them into a package.
+
+- **`paidia worker exec <package-dir> <worker> --file <name> --step <name>=<argv>…`**
+  (`packages/build/native-exec.ts`). A step is a command: the document is saved as `<name>` in the
+  jail's working directory (`PLAYGROUND_WORK`), each step runs there in turn, and the package's own
+  outputs (its manifest) are served: an output whose id is a step's name runs the steps up to that
+  one, any other output runs them all. A step's output is a `text/x-ansi` item per stream, sent
+  again as it grows (at most every 50 ms); a step marked `--diagnostics` also has its
+  `file:line:column: severity: message` lines shown as diagnostics on the document (the form
+  compilers share; a line that names another file is not shown). A step that exits non-zero or ends
+  on a signal stops the run with status `error`; the last step gets the output's `argv` and `stdin`.
+  Output over 256 KiB (`--max-output`) stops the step; the host's cancel and time limit end the
+  program and its process group. Commands are data: `{file}` in an argument is the document's name,
+  nothing names a language. Why steps and not a shell string: an argument vector has no quoting
+  to get wrong, and the package states each command where it is read.
+- **`paidia worker lsp <package-dir> <worker> [--root <dir>] -- <server command…>`**
+  (`native-lsp.ts`). A bridge, not a server: the host's JSON-RPC (LSP framing) goes to the
+  native server's stdin and back. The host's names (`playground:///<id>/main.ext`) become files:
+  the bridge keeps each open document as a file under the working directory (didOpen, didChange
+  with the protocol layer's `applyChanges`, didClose) and rewrites these URI fields of LSP
+  (`uri`, `rootUri`, `targetUri`, `scopeUri`, `oldUri`, `newUri`, the keys of a workspace edit's
+  `changes`) in both directions. Text that contains the prefix is never rewritten; a name that
+  would leave the directory (`..`, an encoded `..`) refuses the message and ends the worker;
+  `processId` is sent as null, since the host's pid means nothing in the jail. Why by field, not
+  by prefix over the whole message: a program's own text may hold `playground:///`.
+  - *A place outside the working directory* that the server names (a library's source, say) reaches
+    the page as one constant, `playground://outside/`, in each of those fields, so none of them
+    holds a path of the remote. Dot segments, encoded ones too, are resolved before the test; a
+    URI that is not a `file:` one is outside. No document has that name (a document's URI has an
+    empty authority), so the page takes it for another document: it opens nothing there and
+    refuses an edit that touches it. Why one name: a hash, a counter or the file's name tells two
+    such places apart, which the page does not need. Why not leave the place out: a rename that
+    reaches outside would look complete, and the page would apply half of it.
+  - *Limits.* A URI that is not the host's, `playground://outside/` too, ends the worker when the
+    page sends it back (`codeAction/resolve` returns the server's own object). Everything outside
+    those fields passes as it is and can still name a path of the remote: a server's free text (a
+    hover, a message); LSP's other URIs (`CodeDescription.href`, `DocumentLink.target`,
+    `RelativePattern.baseUri`, `NotebookCell.document`, the keys of `relatedDocuments`); a URI
+    under another name in `data` or in a command's arguments. The page reads none of these URIs
+    today.
+  - *Before a package ships a native language server* it decides on those URIs and adds the
+    bridge's row to the VM check (`checks.remote-vm`), which has none.
+  - Facts (2026-12-11): an LSP `DocumentUri` is a string that parses as a URI, and each side may
+    encode it its own way (LSP 3.18); its metamodel types no URI but those fields and the five
+    members named above; no standard names a place outside the workspace, and
+    `vscode-languageclient` and jupyter-lsp pass such a URI on unchanged; Node's `fileURLToPath`
+    resolves encoded dot segments, rejects encoded slashes and leaves the containment test to its
+    caller.
+- **`native-cli.ts`** runs both as a program with nothing else behind it, so that a jail's closure
+  holds this file, the protocol layer and the worker library, not the build tools. `packages.remote-world`
+  carries it with the hosted world; the `paidia` command (`worker exec`, `worker lsp`) loads them
+  on demand. Neither imports the remote (AGPL); both are in the permissive part.
+- **`mkLanguage`'s `remote`**: an attribute set by worker id, `{ exec = { file, steps, maxOutput? };
+  closure; env; limits; warm; startMs; }`, or `lsp = [ command… ]`, or `command = [ … ]` for a
+  program that speaks the protocol itself. The package declares the worker with `remote` and no
+  variants; the entry (command and closure: store paths) never enters the package (D74), it is
+  `passthru.native`, a file beside it, and `assemble --native` hashes it into the manifest's
+  `remote.build` (a source's `remote` may leave `build` out; the builder fills it, and fails if it has
+  neither). `paidia engines --native`, `lib.mkRemoteEngines` and `lib.checkLanguageRemote` pass the
+  entries to the engines directory. A native language's derivation depends on the worker files
+  (`remote-world`), unlike a browser package's (D77): the entry names them, and the hash says which
+  build the page holds; `checks.language-inputs` does not list it.
+- **`templates/native`** (0BSD): a C playground over nixpkgs' tinycc (nine store paths), no browser
+  variant, one `exec` worker (`build`, then `run`), its compiler messages as diagnostics, `run`
+  taking `stdin` and `argv`. `checks.native-template-conformance` runs the kit through a loopback
+  remote.
+- **Containment.** A native engine runs only where every engine does: in the jail (bubblewrap's empty
+  namespaces and `--disable-userns`, no capabilities, the supervisor's cgroup and limits, seccomp),
+  with the closure its entry names mounted read-only and nothing else of the host. No engine is
+  reachable beyond loopback without the jail: `unsafeProcess` stays loopback-only, needs the ticket
+  secret and checks `Host` (D71). The reader's program is a child of the worker, in the same jail:
+  its limits are the jail's (memory, processes, CPU, output, `busyMs`). `checks.remote-vm` runs a
+  native engine whose program is the hostile worker's own probes (`hostile.cjs program`, the same
+  list: identity, environment, file descriptors, network, DNS, abstract and Unix sockets, host
+  files, the store, processes, writes, cgroup files, symlinks, 23 system calls, disk) with none
+  escaping, the memory, fork and busy limits ending the session with 4507 and their words, a
+  flooding program cut by the worker with the session alive, and nothing left afterwards; it also
+  runs the native template through nginx, a real compile and run in a real jail.
+- **Not here:** Lean 4 and any real language (the languages repository: its `mkLanguage` call gives
+  the toolchain's closure and, for a server, `lsp`; a package that needs a long start sets
+  `startMs`); warm pools and resume (S5); a language server through the jail in the VM check (the
+  bridge is tested against a fake server, its jail is the same as `exec`'s).
+- **Facts relied on (2026-12-07):** nixpkgs' tinycc compiles and runs under a clean environment with
+  the closure above (checked in the VM jail, its glibc and headers inside it); LSP names
+  documents and places in `uri`, `rootUri`, `targetUri`, `scopeUri`, `oldUri`, `newUri` and a workspace edit's
+  `changes` keys (LSP 3.17).

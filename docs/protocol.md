@@ -207,7 +207,7 @@ configuration, never the package. A worker runs there in one of two ways:
 | Way | The manifest says | The remote runs |
 |---|---|---|
 | hosted | nothing: the worker has variants | the first variant whose `probes` the remote's Node.js passes, in the conformance kit's world: the package's files are read from disk, `fetch` answers only them, no `process`, no network. `paidia worker world <package-dir> <worker>` |
-| native | `remote` | the program named by the worker's entry in `remote.json` |
+| native | `remote` | the program named by the worker's entry in `remote.json`: any program that speaks this protocol on stdio, or one of the two the `paidia` command brings (below) |
 
 Either way the remote starts one process per connection, and the worker is that process:
 
@@ -224,6 +224,21 @@ Either way the remote starts one process per connection, and the worker is that 
   status 3 says "nothing here can run this worker" (`worker world` gives it when no variant's
   probes pass), and the remote reports it as 4404.
 - **Fresh state** per run stays the worker's duty, as in a browser (§4.4).
+
+**Ready-made native workers.** For a toolchain that is a program, the entry's command is one of
+these (`packages/build/native-cli.ts`, `docs/guide.md` §7); neither adds a method to the protocol:
+
+- `paidia worker exec <package-dir> <worker> --file <name> --step <name>=<argv>…` saves the
+  document as `<name>` in the working directory and runs the steps as commands, one after the
+  other. It serves the package's own outputs: an output named for a step runs the steps up to it,
+  any other runs all. A step's output is an item per stream (`text/x-ansi`), a step marked
+  `--diagnostics` also gives its `file:line:column: severity: message` lines as diagnostics, a step
+  that fails stops the run with status `error`.
+- `paidia worker lsp <package-dir> <worker> -- <server command…>` is a bridge to a native language
+  server: it keeps each open document as a file in the working directory and rewrites the URIs of
+  documents and places (`playground:///…` to `file:///…` and back; docs/plan.md D99 lists the
+  fields). In them, a place outside that directory comes back as `playground://outside/`, never as
+  its path.
 
 ## 4. The connection
 

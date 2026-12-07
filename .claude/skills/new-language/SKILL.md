@@ -42,6 +42,9 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
    - `templates/rust/` for a server in Rust, and the pattern for any language that compiles
      to WebAssembly. Replace `src/lambda.rs`; keep `src/server.rs` (JSON-RPC by hand) and
      `glue.js`. Copy `modules/templates/lambda-template-rust.nix` for the build.
+   - `templates/native/` for a toolchain that cannot run in a browser: its compiler or
+     interpreter runs on a remote the site operates (`worker exec`; `docs/guide.md` §7). Copy
+     `modules/templates/native-template.nix` and change the steps and the closure.
    - `languages/logic/` in `paidia-dev/languages` is a larger example of the first: a
      server in TypeScript on an existing library built to WebAssembly (deduxit), with sessions
      behind `ref` and `actions`, and one build for five packages that differ by `config.json`.
