@@ -64,7 +64,8 @@ Done (decisions in `docs/plan.md`, by number):
 - Wave 3: marks, `diff` fences, bands, compare (D90); input fields on request, Copy, Download
   (D91); format, rename and the other server requests, degradations (D94); Trusted Types and
   `markup` (D122); a site's views, features, editor extensions (D124); `upgrade()` anywhere (D128).
-- Next: a size trim, W19 to W28, the checked catalogues (19 languages), a review panel before 1.0.0.
+- The size trim (D130): controls, highlights and folding load by name or by capability.
+- Next: W19 to W28, the checked catalogues (19 languages), a review panel before 1.0.0.
 
 ## Hard rules
 
