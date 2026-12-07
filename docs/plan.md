@@ -6521,6 +6521,12 @@ implementation. W28 (D128, wave 3, after W9a to W9c) carries 7 to 9 and the docs
 - An `upgrade()` that adds an element beside the block instead of wrapping it: a morph removes
   that element all the same.
 
+**Amended 2026-12-07: the size trim between waves 3 and 4** (D130). The trim ran after wave 3
+and before wave 4. It changed no API and no behaviour; it moved weight off the pages that use
+none of wave 3's features, by the patterns D130 states as rules, and it lowered every module row
+and configuration budget to its measured size plus 2 %. Two configurations are not at main's
+size (D130 names the pieces).
+
 ### D109. The default sandbox, protection by protection (2026-12-05) *(approved by the author)*
 
 What a page gets with `sandbox` unset, decided one protection at a time by the author's rule: a
@@ -8334,3 +8340,105 @@ lower a switch, reach a port or a frame, or be named by content (`docs/elements.
   2412, 2632, 2878, 2401 and 1509), held by ceilings of their own (2600, 2600, 2800, 3000, 2600); a
   page that imports only `Playground` is held to main's ceilings (components alone: react 1906,
   preact 1780, vue 2050, svelte 1825, solid 1799 B).
+
+### D130. The size trim (2026-12-07)
+
+Wave 3 added weight to every page, used or not. The trim takes it off the pages that use none of
+it, with no change to the documented API, a behaviour, the default sandbox's goldens or the
+number of files a page fetches (fewer is fine). Sizes are brotli bytes of the files a page
+fetches, from `configurations` in Chromium (lambda-template; the echo package is 1.8 kB less on
+the editor pages).
+
+| configuration | main | wave 3 | round 1 | trimmed |
+|---|---|---|---|---|
+| below-fold | 200859 | 204969 | 201592 | 201545 |
+| upgrade (parse) | 202095 (19203) | 206576 (20034) | 203200 (18143) | 203153 (18134) |
+| run | 86231 | 88700 | 85792 | 85641 |
+| parts | 87938 | 90456 | 87543 | 87390 |
+| plain | 88356 | 90825 | 87923 | 87766 |
+| basic | 188465 | 191664 | 188598 | 188539 |
+| readonly-none | 204287 | 208526 | 205141 | 205093 |
+| full | 202580 | 206770 | 203390 | 203344 |
+| headless | 38763 | 39462 | 37634 | 37634 |
+| embed | 193952 | 198363 | 195477 | 195431 |
+| wrappers, react (paidia's bytes) | 202631 | 208149 | 205672 | 205099 |
+
+Run, parts, plain and headless are under main. Basic is at main's size (+74). The pages that load
+the full editor are 600 to 1000 B over main (full +764, readonly-none +806, below-fold +686,
+upgrade +1058), embed 1479 B and the wrappers 2.5 kB (see below).
+
+**Patterns, as rules for later packages.**
+
+1. **A lazy feature's texts and controls travel with its chunk.** The registry (`LAZY` in
+   `core/controls/control.ts`) holds a name and a loader, never a definition. Format, Rename and
+   Code actions (`controls/server.ts`) and Pin (`controls/pin.ts`) left `BUILT_IN` and the drawn
+   table of `packages/view/controls.ts`; `isBuiltIn` answers for a name that has a loader.
+2. **A model hook that serves one feature moves behind the feature.** `lackedFeatures`
+   (the degradations check) left `protocol/roles.ts` for `features/degradations.ts`; the
+   English catalogue's checks (`checkCatalogue`, the placeholders, the plural families) load with
+   the translator's file, the one case that needs them (`kernel/catalog.ts`).
+3. **What a server may not offer is a chunk of its own, gated by the capabilities.** Highlights and
+   folding (`core/editor/capable.ts`) load with the `full` editor only when the server's
+   capabilities include one of them. The chunk imports no CodeMirror and none of the session's
+   modules: its caller hands them in (`Deps`), so the build splits off no chunk that the editor's
+   chunks and this one would share.
+4. **A shared chunk is split only if the parse-phase file count stays as on main.** A module
+   reached by lazy entries goes to a shared chunk, which adds a file per phase; a lazy chunk that
+   is handed what it needs adds none. The English texts are in `protocol/messages-base.ts`
+   (with `isMetaKey`), read by `core/i18n.ts`; `messages.ts` re-exports them and adds the checks.
+   Its `messageKeys` and `pluralKeys` are annotated pure, so a bundler that cannot see the
+   package's side-effect flags keeps nothing of it.
+5. **Defaults ship minified.** `minifyRawCss` (`packages/element/minify-css.ts`) minifies each
+   `?raw` sheet in the build: the default sheet, the static sheet and the editor's.
+6. **A toolbar whose controls are all lazy keeps its line.** `.pg-hold` (a blank, inert button in the
+   default sheet's required block) stays in the toolbar until the first control has loaded, so
+   the code does not move (D106). The buttons of Format, Rename, Code actions and Pin carry the
+   class of any other control and their `part` (`button[part="format"]`); the classes `pg-diff`,
+   `pg-format`, `pg-rename` and `pg-code-actions` are gone (they were never on main).
+
+**Measured and rejected.**
+
+- The English texts out of the first paint (a lazy `messages` chunk
+read by `t()` after load) save about 274 B on `run` but need a shared chunk, one more file at
+parse, or a changed `checkCatalogue`; an extra file per phase is not allowed, so they stay.
+- Copy of an output's text, which D91 leaves out for this very reason (its `itemsToText` would load with the control and, in a consumer's bundler, into every page). Built and measured: the snapshot chunk costs one file on every wrappers page, where the bundler no longer merges it with the English texts, and no way to reach it through a chunk that eager code does not share was found. The control copies the code only, as D91 says.
+- Code actions behind the server's capability, as highlights and folding are. The keys of definition, format, rename, references and code actions (`actions.ts`, 2.2 kB rendered, with `panel.ts` 0.5 kB) can move into the `capable` chunk if the build is handed CodeMirror, the session's modules and the lazy `refactor.ts`; it was built and measured. Every test server offers one of those requests, so the chunk loads on every `full` page: one file more in the active phase and no bytes saved. A gate on code actions alone moves one key. Left as it is.
+
+**What remains, and why.** Over main on the pages with the full editor: the D94 editor-lsp pieces
+(`actions.ts`, `panel.ts`), the CodeMirror fold code that stays in the editor chunk, wave 3's
+editor CSS, the language-server session's queries, the D128 upgrade observer and language
+detection, and the small per-hook costs in `playground.ts` (one hook is 30 to 100 B). Embed pays
+about 150 B more than the others in its chunk table (a name, a hash and a size per chunk) and
+carries wave 3's loader. The wrappers' pages are 2.5 kB over main in paidia's bytes (react 202631 to 205099), against `full`'s +764. By file, react, brotli bytes, main to now: `playground` +1297, `editor` +799, `pane` +663, `editor-lsp` and `lsp` +560, `catalog` +243, `output` +205, `define` +185, the wrapper's module +535 (2481 B against 1946; preact, vue, svelte and solid +480 to +560), `i18n` and `messages` +1188 and `common` -3102 (the English texts left it). The element pages show the same files at about +1.4 kB in all (`playground` +1101, `editor` +656, `lsp` +240, `pane` +202). What the wrapper pages pay beyond them: the wrapper's module (about 500 B, the generated components with `Outlet`, the controls' slots, the portals; D127), `pane` (+460), `editor-lsp` (+320), `output` (+205) and `define` (+185). Those four are the consumer bundler's merging of chunks, not a module's. Cuts, estimated: a shared table for the slot props of the generated components, 100 to 150 B per framework; `Outlet` loaded with the first view, about 100 B; neither was done, since each changes generated code that the framework tests pin.
+
+**Angular.** Its page is 5.3 kB over react's (paidia 210943 against 205672). About 0.9 kB is
+the wrapper's module (1.6 kB against 2.5 kB, react's carries the views and portals); the other
+4.4 kB is in the element's own files. esbuild takes each file of `cdn/element/` as one opaque
+module, so it does not merge them the way Vite's build does (no module is in two chunks, checked
+in its `stats.json`); the likeliest cost is compression across smaller chunks, and a second
+re-minification of already minified code. Not measured further and not fixed: a fix would change
+the element's chunk layout for one consumer.
+
+**The largest modules on each path** (rendered bytes before compression) and the cuts, estimated
+and not implemented (cut, brotli bytes, cost, risk):
+
+- `run` and `plain`: `core/model/model.ts` 53.7 kB, `kernel/engine.ts` 22.0 kB,
+  `element/playground.ts` 21.3 kB, `view/playground.css` 20.5 kB, `view/playground.ts` 12.3 kB.
+  `plain` adds the field's chunk.
+- `basic` and `full`: `@codemirror/view` 309.8 kB, `@codemirror/state` 84.0 kB,
+  `@shikijs/vscode-textmate` 81.8 kB, `model.ts` 53.7 kB, `@codemirror/autocomplete` 52.6 kB.
+- `headless`: `model.ts`, `engine.ts`, the changes and channel chunks (68.7 kB and 18.4 kB raw).
+
+| cut | bytes | cost | risk |
+|---|---|---|---|
+| default sheet split by part (toolbar and tabs, items, editor), the editor's part loaded with it | 500 to 800 on run and plain | medium: three sheets, the order of the cascade | layout shift (D106) |
+| model hooks of `stored`, `share`, `marks` and `examples` that are still in `model.ts`, behind their features | 600 to 1000 on every page | high: the model's tests and the features' order | wave 4's kernel trim covers the same ground |
+| the `autocomplete` and `lint` packages' unused exports (the build's own selection of CodeMirror's modules) | 1500 to 2500 on basic and full | high: a patched or vendored CodeMirror | breaks on an update |
+| the highlighter's `vscode-textmate` in a precompiled-only build | 4000 on pages whose grammar is compiled | high: a second engine (D121) | a second regex semantics |
+| `engine.ts` split by role (the remote's socket, the worker's launcher) | 300 to 600 on run | medium | the D113 file count |
+| embed's chunk table without the sizes | about 100 on embed | low: the loader checks the size | a weaker check of a chunk |
+
+W11: Pin's press is in its own chunk (pattern 1); the compare branch of `output.js` was not
+moved (not measured, expected under 50 B). W18, the facade's argument passing to the lazy site
+chunks: about 30 to 60 B by D108's wave 3 note, kept because it holds `kernel-*.js` out of the
+headless build; not changed.
