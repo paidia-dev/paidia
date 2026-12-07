@@ -19,6 +19,7 @@ json-schemas.js
 jsonrpc.js
 manifest.js
 markdown.js
+messages-base.js
 messages.js
 outputs.js
 package.json

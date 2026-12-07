@@ -61,6 +61,7 @@ build/verify.js
 cdn/element/argv-HASH.js
 cdn/element/autorun-HASH.js
 cdn/element/bands-HASH.js
+cdn/element/capable-HASH.js
 cdn/element/catalog-HASH.js
 cdn/element/cells-HASH.js
 cdn/element/chunks.json
@@ -111,6 +112,7 @@ cdn/element/output-HASH.js
 cdn/element/outputs-HASH.js
 cdn/element/pane-HASH.js
 cdn/element/pane-toolbar-HASH.js
+cdn/element/pin-HASH.js
 cdn/element/plain-HASH.js
 cdn/element/playground-HASH.js
 cdn/element/playground.css
@@ -121,6 +123,7 @@ cdn/element/sandbox-autorun-HASH.js
 cdn/element/sandbox-markup-HASH.js
 cdn/element/sandbox-network-HASH.js
 cdn/element/sandbox-renderers-HASH.js
+cdn/element/server-HASH.js
 cdn/element/share-HASH.js
 cdn/element/shells-HASH.js
 cdn/element/site-HASH.js
@@ -164,7 +167,9 @@ core/controls/copy.js
 core/controls/download.js
 core/controls/hold.js
 core/controls/index.js
+core/controls/pin.js
 core/controls/press.js
+core/controls/server.js
 core/controls/status.js
 core/dedent.js
 core/diff.js
@@ -172,6 +177,7 @@ core/editor-extensions.js
 core/editor-lsp.js
 core/editor.js
 core/editor/actions.js
+core/editor/capable.js
 core/editor/completion.js
 core/editor/folding.js
 core/editor/highlights.js
@@ -233,8 +239,11 @@ core/tokens-all.js
 core/tokens-marks.js
 core/tokens.js
 core/zip.js
+element/chunks.js
 element/custom-elements.json
 element/html-custom-data.json
+element/modules.js
+element/sizes.js
 element/static.css
 element/web-types.json
 frame/messages.js

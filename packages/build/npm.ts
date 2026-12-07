@@ -181,8 +181,11 @@ await rm(join(dir, "worker"), { recursive: true, force: true });
 await rewriteTree(dir, (path) => path === join(dir, "cdn"));
 // The compiler also wrote the element's sources that it followed from the wrappers' import of
 // `paidia/element/define`: only their declarations belong in `element/` (the built
-// copy is `cdn/element/`, D82).
-for await (const file of walk(join(dir, "element"))) if (/\.jsx?$/.test(file)) await rm(file);
+// copy is `cdn/element/`, D82). Three stay as JavaScript: `build/module-report.js` imports them
+// (the module table and the size measure over a built `cdn/element/`, D124).
+const buildTools = ["modules.js", "sizes.js", "chunks.js"].map((f) => join(dir, "element", f));
+for await (const file of walk(join(dir, "element")))
+  if (/\.jsx?$/.test(file) && !buildTools.includes(file)) await rm(file);
 
 await writeFile(join(dir, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 await copyFile(join(root, "packages", "element", "static.css"), join(dir, "element", "static.css"));

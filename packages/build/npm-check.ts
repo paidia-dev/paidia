@@ -15,6 +15,8 @@
  * - a consumer: the packages installed into one `node_modules`, and every
  *   export resolved, and imported where Node can (the elements and the Solid
  *   components need a browser or a JSX plugin),
+ * - the installed `paidia` command: `paidia --help` runs, and every file of `build/` imports
+ *   (a file that reaches one the package lacks fails with `ERR_MODULE_NOT_FOUND`),
  * - the built kernel's browser entry (`kernel/index.js`): the same exports as its source.
  *
  *   node packages/build/npm-check.ts <tarballs-dir> <node_modules> [--update]
@@ -313,6 +315,28 @@ console.log(steps.length + " exports resolve");
   const imports = run("node", ["check.mjs"], consumer);
   if (!imports.ok) fail("consumer", imports.output);
   else console.log(`consumer: ${imports.output.trim()}`);
+
+  // The installed command and every module it ships under `build/`: each import must resolve
+  // inside the package (or its dependencies), not in the source tree.
+  const mainDir = join(installed, names.main);
+  const help = run("node", [join(mainDir, "build", "cli.js"), "--help"], consumer);
+  if (!help.ok) fail("main", `paidia --help:\n${help.output}`);
+  for (const f of readdirSync(join(mainDir, "build")).filter((name) => name.endsWith(".js"))) {
+    const load = run(
+      "node",
+      [
+        "--input-type=module",
+        "-e",
+        `await import(${JSON.stringify(pathToFileURL(join(mainDir, "build", f)).href)})`,
+      ],
+      consumer,
+    );
+    if (!load.ok)
+      fail(
+        "main",
+        `build/${f} does not import:\n${load.output.split("\n").slice(0, 6).join("\n")}`,
+      );
+  }
 
   // The built kernel's browser entry exports what its source does (D111; the list is held by
   // packages/kernel/index.test.ts).
