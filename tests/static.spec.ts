@@ -4,7 +4,7 @@
  * moves nothing when the toolbar and the editor mount. `upgrade()` and
  * `data-upgrade` wrap plain blocks and take only what the allowlist (D80) allows from them.
  */
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
 
 const AFTER = ["after-wrap", "after-attached", "after-classed", "after-bare", "after-trail"];
@@ -307,4 +307,59 @@ test("a page under idiomorph keeps the reader's edits, takes the site's new text
   const late = page.locator("paidia-playground", { has: page.locator("#late") });
   await expect(late.locator(".cm-content")).toContainText('echo "late"');
   expect(await page.locator("paidia-playground").count()).toBe(3);
+});
+
+/** The height of each playground of `static-height.html` at a viewport width, with scripts off and once mounted. */
+async function heights(browser: Browser, width: number) {
+  const read = (page: Page) =>
+    page.evaluate(() =>
+      Object.fromEntries(
+        [...document.querySelectorAll("paidia-playground")].map((e) => [
+          e.id,
+          e.getBoundingClientRect().height,
+        ]),
+      ),
+    );
+  const viewport = { width, height: 800 };
+  const off = await browser.newContext({ javaScriptEnabled: false, viewport });
+  const before = await (async () => {
+    const page = await off.newPage();
+    await page.goto(`${FULL}/static-height.html`);
+    return read(page);
+  })();
+  await off.close();
+  const on = await browser.newContext({ viewport });
+  const page = await on.newPage();
+  await page.goto(`${FULL}/static-height.html`);
+  for (const id of ["long", "long-plain", "bar"])
+    await expect(page.locator(`#${id} .pg-run`)).toBeVisible();
+  for (const id of ["feed", "two"]) await expect(page.locator(`#${id} .pg-output`)).toBeVisible();
+  await page.waitForTimeout(500);
+  const after = await read(page);
+  await on.close();
+  return { before, after };
+}
+
+test.describe("a playground is as tall with scripts off as once mounted (D80)", () => {
+  const same = (before: Record<string, number>, after: Record<string, number>, ids: string[]) => {
+    for (const id of ids)
+      expect(
+        Math.abs((before[id] as number) - (after[id] as number)),
+        `${id}: ${before[id]} then ${after[id]}`,
+      ).toBeLessThanOrEqual(1);
+  };
+
+  test("code wider than the box, an item that is a line feed, two outputs", {
+    tag: "@cross-browser",
+  }, async ({ browser }) => {
+    const { before, after } = await heights(browser, 800);
+    same(before, after, ["long", "long-plain", "feed", "two", "bar"]);
+  });
+
+  test("the toolbar in a narrow column", { tag: "@cross-browser" }, async ({ browser }) => {
+    for (const width of [300, 240]) {
+      const { before, after } = await heights(browser, width);
+      same(before, after, ["long", "long-plain", "bar"]);
+    }
+  });
 });

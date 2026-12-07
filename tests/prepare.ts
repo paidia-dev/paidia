@@ -482,6 +482,67 @@ await writeFile(
   ].join("\n"),
 );
 
+// Heights with scripts off against heights once mounted (D80, D106): a code line wider than the
+// box, an item that is only a line feed, two precomputed outputs, and a toolbar in a narrow column.
+const outputRun = (items: unknown[]) => ({
+  snapshot: 1,
+  output: "run",
+  language: "echo",
+  status: "ok",
+  items,
+});
+await writeFile(
+  join(out, "static-height.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+    "<title>Playgrounds static height test</title>",
+    "<style>body { margin: 0 }</style>",
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    `<paidia-playground id="long" language="echo" base="/" tabs="none"><pre><code>echo "${"wide ".repeat(60)}"\n</code></pre></paidia-playground>`,
+    `<paidia-playground id="long-plain" editor="plain" language="echo" base="/" tabs="none"><pre><code>echo "${"wide ".repeat(60)}"\n</code></pre></paidia-playground>`,
+    renderStatic(
+      {
+        language: "echo",
+        code: 'echo "feed"',
+        outputs: [
+          outputRun([
+            { kind: "text/x-ansi", data: { stream: "stdout", text: "Hello" } },
+            { kind: "text/x-ansi", data: { stream: "stdout", text: "\n" } },
+          ]),
+        ],
+        attributes: { id: "feed" },
+      },
+      { base: "/" },
+    ),
+    renderStatic(
+      {
+        language: "echo",
+        code: 'echo "two"',
+        outputs: [
+          outputRun([{ kind: "text/plain", data: "first output" }]),
+          {
+            snapshot: 1,
+            output: "lines",
+            language: "echo",
+            status: "ok",
+            items: [{ kind: "text/plain", data: "second output" }],
+          },
+        ],
+        attributes: { id: "two" },
+      },
+      { base: "/" },
+    ),
+    '<paidia-playground id="bar" language="echo" base="/" tabs="none"><pre><code>echo "bar"</code></pre></paidia-playground>',
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
 // Outputs computed at build time (D41), by the build step itself.
 await writeFile(
   join(out, "precomputed.html"),
