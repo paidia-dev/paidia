@@ -21,6 +21,7 @@ export {
   controlNames,
   controlSnapshot,
   defineControl,
+  isBuiltIn,
   loadControl,
   pressControl,
   type ViewFacts,

@@ -17,3 +17,5 @@ export const copy: Control = {
     if (isPress(event) && pg.code !== "") await navigator.clipboard.writeText(pg.code);
   },
 };
+
+export const controls = { copy };

@@ -6,7 +6,7 @@
  */
 import type { EditorFeature, Keymap } from "../core/editor.ts";
 import { cellsOf } from "../core/cells.ts";
-import { pressControl } from "../core/controls/index.ts";
+import { isBuiltIn, pressControl } from "../core/controls/index.ts";
 import { createTranslator, type MessageOverrides, resolveLanguage } from "../core/i18n.ts";
 import {
   createPlayground,
@@ -21,7 +21,6 @@ import type { Storage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { settings } from "../kernel/index.ts";
 import { documentHash, type Marker } from "../protocol/index.ts";
-import { DRAWN } from "../view/controls.ts";
 import {
   mountPlayground,
   type PlaygroundView,
@@ -76,9 +75,6 @@ function liveOf(value: string | null): Live {
 
 /** How many texts the element reported a site may still send back: an echo of one is ignored (D118). */
 const ECHO_WINDOW = 32;
-
-/** What the toolbar draws when the page names no item. */
-const TOOLBAR_NAMES: readonly string[] = DRAWN;
 
 class PaidiaPlaygroundImpl implements Implementation {
   readonly #host: HTMLElement;
@@ -657,7 +653,7 @@ class PaidiaPlaygroundImpl implements Implementation {
         this.#redraw();
         return;
       case "toolbar": {
-        const list = words(value).filter((w) => TOOLBAR_NAMES.includes(w));
+        const list = words(value).filter((w) => isBuiltIn(w));
         this.#toolbar = value === null || list.length === 0 ? undefined : list;
         this.#redraw();
         return;

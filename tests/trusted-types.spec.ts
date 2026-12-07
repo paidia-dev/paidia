@@ -219,7 +219,7 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
     await expect(r.locator(".cm-editor")).toBeVisible();
     await r.locator(".cm-content").click();
     for (const name of ["format", "rename", "code-actions"])
-      await expect(r.locator(`button.pg-${name}`)).toBeEnabled({ timeout: 15000 });
+      await expect(r.locator(`button[part=${name}]`)).toBeEnabled({ timeout: 15000 });
     await page.keyboard.press("ControlOrMeta+Home");
     for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
     await page.keyboard.press("F2");
@@ -234,7 +234,7 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
     await page.keyboard.press("Control+.");
     await expect(r.locator(".pg-list li")).toHaveText(["Replace TODO with DONE"]);
     await page.keyboard.press("Enter");
-    await r.locator("button.pg-format").click();
+    await r.locator("button[part='format']").click();
   });
 
   expect(await reported(page), "violations").toEqual([]);

@@ -219,6 +219,10 @@
   ::slotted(:is(span, div)[slot]) {
     display: contents;
   }
+  /* The blank button that keeps the toolbar's line while its controls load (D106, D130). */
+  .pg-hold {
+    visibility: hidden;
+  }
   /* required:end */
 
   /* The frame: one hairline, one radius, no shadow. Transparent: the page shows through. */

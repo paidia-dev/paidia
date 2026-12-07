@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 import { createTranslator, type MessageKey } from "../i18n.ts";
 import type { Playground } from "../facade.ts";
 import { english } from "../../protocol/messages.ts";
@@ -15,6 +15,11 @@ import {
 } from "./index.ts";
 
 const t = createTranslator("en");
+/** The built-in controls that load on demand, the ones Copy and Download are with (D91, D94, D130). */
+const LAZY = ["diff", "format", "rename", "code-actions"];
+beforeAll(async () => {
+  for (const name of LAZY) await loadControl(name);
+});
 type State = ControlSnapshot["state"];
 
 /** A snapshot by hand: a package that runs, loaded and idle, unless the test says otherwise. */
@@ -63,14 +68,13 @@ describe("the built-in definitions", () => {
       "activate",
       "refresh",
       "keymap",
-      "diff",
       "examples",
       "edit",
-      "format",
-      "rename",
-      "code-actions",
     ]);
-    for (const c of BUILT_IN) {
+    for (const c of [
+      ...BUILT_IN,
+      ...LAZY.map((n) => controlNamed(n) as NonNullable<ReturnType<typeof controlNamed>>),
+    ]) {
       expect(c.name).not.toContain(".");
       for (const key of c.messages ?? []) expect(english).toHaveProperty(key as MessageKey);
     }
@@ -79,6 +83,7 @@ describe("the built-in definitions", () => {
   test("state is pure: the same input, the same answer", () => {
     const s = snap();
     for (const c of BUILT_IN) expect(c.state(s, t)).toEqual(c.state(s, t));
+    for (const name of LAZY) expect(stateOf(name, s)).toEqual(stateOf(name, s));
   });
 
   test("Run shows its label and the download until the engine has loaded", () => {

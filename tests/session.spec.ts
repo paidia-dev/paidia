@@ -123,7 +123,7 @@ test("the server's format, highlights, folding, references, rename and code acti
   await r.locator(".cm-content").click();
   // The controls wait for the server, then open.
   for (const name of ["format", "rename", "code-actions"])
-    await expect(r.locator(`button.pg-${name}`)).toBeEnabled({ timeout: 15000 });
+    await expect(r.locator(`button[part=${name}]`)).toBeEnabled({ timeout: 15000 });
 
   // Highlights: with the cursor on `foo` in `let foo`, the write and the read are marked.
   await page.keyboard.press("ControlOrMeta+Home");
@@ -171,13 +171,13 @@ test("the server's format, highlights, folding, references, rename and code acti
   await expect.poll(value).toContain("DONE later");
 
   // Format, by its control: the trailing spaces go. The control is the reader's press, a server's edit, not typing.
-  await r.locator("button.pg-format").click();
+  await r.locator("button[part='format']").click();
   await expect.poll(value).toMatch(/^let bar = 1\n/);
 
   // Read-only: the controls refuse.
   await r.evaluate((el) => el.setAttribute("readonly", ""));
   for (const name of ["format", "rename", "code-actions"])
-    await expect(r.locator(`button.pg-${name}`)).toBeDisabled();
+    await expect(r.locator(`button[part=${name}]`)).toBeDisabled();
 });
 
 test("a control the server cannot answer is not there, and the toolbar keeps its line with every control declared (D94, D106)", async ({
@@ -202,15 +202,16 @@ test("a control the server cannot answer is not there, and the toolbar keeps its
   // The servers start when the reader first focuses the code (`start="focus"`).
   await e.locator(".cm-content").click();
   await page.locator("#r .cm-content").click();
-  await expect(page.locator("#r").locator("button.pg-format")).toBeEnabled({ timeout: 15000 });
+  await expect(page.locator("#r").locator("button[part='format']")).toBeEnabled({ timeout: 15000 });
   // The echo package's server offers none of them: the buttons are gone once it has answered, Run stays.
   await expect(e.locator(".pg-run")).toBeVisible();
   for (const name of ["format", "rename", "code-actions"])
-    await expect(e.locator(`button.pg-${name}`)).toHaveCount(0, { timeout: 15000 });
+    await expect(e.locator(`button[part=${name}]`)).toHaveCount(0, { timeout: 15000 });
   const bars = await page.evaluate(
     () => (window as unknown as { __bars: Record<string, number[]> }).__bars,
   );
-  for (const id of ["r", "e"]) expect(new Set(bars[id]).size, id).toBe(1);
+  for (const id of ["r", "e"])
+    expect(new Set(bars[id]).size, id + JSON.stringify([...new Set(bars[id])])).toBe(1);
 });
 
 test("a browser that runs the fallback variant is told what it lacks, once, below the code (D94)", async ({

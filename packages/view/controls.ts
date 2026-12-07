@@ -55,29 +55,7 @@ const CLASS: Record<string, string> = {
   stop: "pg-stop",
   reset: "pg-reset",
   edit: "pg-reset pg-edit",
-  diff: "pg-reset pg-diff",
-  format: "pg-reset pg-format",
-  rename: "pg-reset pg-rename",
-  "code-actions": "pg-reset pg-code-actions",
 };
-
-/** The names `drawControl` draws. */
-export const DRAWN = [
-  "run",
-  "stop",
-  "reset",
-  "activate",
-  "refresh",
-  "keymap",
-  "diff",
-  "examples",
-  "edit",
-  "format",
-  "rename",
-  "code-actions",
-  "copy",
-  "download",
-];
 
 export function drawControl(
   name: string,

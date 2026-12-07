@@ -56,3 +56,5 @@ export const download: Control = {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   },
 };
+
+export const controls = { download };

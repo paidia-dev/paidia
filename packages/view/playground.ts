@@ -15,6 +15,7 @@
 import {
   type Activity,
   controlNamed,
+  isBuiltIn,
   loadControl,
   playgroundActivity,
   playgroundFailure,
@@ -24,7 +25,7 @@ import type { Keymap } from "../core/editor.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { Playground } from "../core/facade.ts";
 import { settings } from "../kernel/index.ts";
-import { DRAWN, type DrawnControl, drawControl, type ExampleEntry } from "./controls.ts";
+import { type DrawnControl, drawControl, type ExampleEntry } from "./controls.ts";
 import { type Entry, h, keyedList, set, setText } from "./dom.ts";
 import { createIndicator } from "./indicator.ts";
 import { createViewMessages } from "./messages.ts";
@@ -221,6 +222,15 @@ export function mountPlayground(
   }
   const runOutputs = () => pg.outputs.filter((o) => o.triggers.includes("run"));
   const loading = () => ["loading", "starting"].includes(pg.state.engine);
+  /** An inert button the size of a control, in the toolbar until the first control has loaded: the code does not move (D106). */
+  const hold = h("button", {
+    type: "button",
+    class: "pg-reset pg-hold",
+    disabled: "",
+    tabindex: "-1",
+    "aria-hidden": "true",
+  });
+  hold.textContent = "\u00a0";
   const toolbarItems = (): readonly string[] => options.toolbar ?? DEFAULT_TOOLBAR;
   function examples(): readonly ExampleEntry[] {
     return options.examples ?? packageExamples;
@@ -364,7 +374,13 @@ export function mountPlayground(
         );
       }
       // A control that does not apply now is not in the DOM.
-      const names = toolbarItems().filter((name) => DRAWN.includes(name) && ready(name));
+      let pending = false;
+      const names = toolbarItems().filter((name) => {
+        if (!isBuiltIn(name)) return false;
+        const here = ready(name);
+        pending ||= !here;
+        return here;
+      });
       for (const [name, drawnControl] of drawn)
         if (!names.includes(name)) {
           drawnControl.destroy();
@@ -372,6 +388,9 @@ export function mountPlayground(
           drawn.delete(name);
         }
       for (const name of names) control(name).update();
+      if (pending && names.every((name) => control(name).hidden))
+        toolbar.insertBefore(hold, toolbarSlot);
+      else hold.remove();
       for (const name of names) {
         const node = control(name).node;
         const inputs = [node, ...node.querySelectorAll("button, select, input")].filter((el) =>

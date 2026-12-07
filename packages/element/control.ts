@@ -19,6 +19,7 @@ import {
   type BoundControl,
   control,
   controlNamed,
+  isBuiltIn,
   type ControlViewHandle,
   loadControl,
   playgroundActivity,
@@ -27,7 +28,7 @@ import type { MessageOverrides } from "../core/i18n.ts";
 import type { Playground as Model } from "../core/facade.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { settings } from "../kernel/index.ts";
-import { type DrawnControl, drawControl, DRAWN } from "../view/controls.ts";
+import { type DrawnControl, drawControl } from "../view/controls.ts";
 import { h } from "../view/dom.ts";
 import { createViewMessages } from "../view/messages.ts";
 import { modelOf, resolveTarget, watchModels } from "./bind.ts";
@@ -126,7 +127,7 @@ class ControlImpl implements Implementation {
     };
     this.#control = control(wanted, name, facts);
     const definition = controlNamed(name);
-    if (definition?.view && !DRAWN.includes(name)) {
+    if (definition?.view && !isBuiltIn(name)) {
       // A third party's control: its view gets an element of its own in the light DOM.
       let node = this.#host.querySelector(":scope > [data-pg-view]");
       if (!(node instanceof HTMLElement)) {

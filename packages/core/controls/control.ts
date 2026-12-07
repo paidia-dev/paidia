@@ -143,25 +143,31 @@ export interface ViewFacts {
   readonly notice?: boolean | undefined;
 }
 
-/** Built-in names are taken; the built-in definitions are data (`builtin.ts`). */
+/** The built-in definitions are data (`builtin.ts`). */
 const registry = new Map<string, Control>(BUILT_IN.map((c) => [c.name, c]));
-const reserved = new Set(registry.keys());
 
 /**
  * Built-in controls that load when first needed (D91): a page that draws none pays for their
  * names. `loadControl` fetches one, and the registry has it from then on.
  */
-const LAZY: Readonly<Record<string, () => Promise<Control>>> = {
-  copy: () => import("./copy.ts").then((m) => m.copy),
-  download: () => import("./download.ts").then((m) => m.download),
+const server = () => import("./server.ts");
+const LAZY: Readonly<Record<string, () => Promise<{ controls: Record<string, Control> }>>> = {
+  copy: () => import("./copy.ts"),
+  download: () => import("./download.ts"),
+  diff: () => import("../features/diff.ts"),
+  format: server,
+  rename: server,
+  "code-actions": server,
 };
+
+/** Whether a built-in control has the name, loaded or not: the names a view draws itself, and the names a site cannot take. */
+export const isBuiltIn = (name: string): boolean => Object.hasOwn(LAZY, name) || BUILT_IN.some((c) => c.name === name);
 
 /** The definition by name, loading a lazy built-in one first; undefined for a name nothing defines. */
 export async function loadControl(name: string): Promise<Control | undefined> {
   const known = registry.get(name);
-  const load = LAZY[name];
-  if (known || !load) return known;
-  registry.set(name, await load());
+  if (known || !Object.hasOwn(LAZY, name)) return known;
+  registry.set(name, (await (LAZY[name] as () => ReturnType<(typeof LAZY)[string]>)()).controls[name] as Control);
   return registry.get(name);
 }
 
@@ -173,7 +179,7 @@ export function defineControl(control: Control): void {
   const { name } = control;
   if (!/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/.test(name))
     throw new TypeError(`A control's name has a dot, like "acme.submit": "${name}"`);
-  if (reserved.has(name) || registry.has(name))
+  if (isBuiltIn(name) || registry.has(name))
     throw new TypeError(`A control named "${name}" exists`);
   registry.set(name, control);
 }
