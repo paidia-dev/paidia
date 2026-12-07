@@ -1393,7 +1393,8 @@ The playground's layout is this repository's (`playground.css`, the editor's own
 it must work at every width. Checked at 320 CSS px, the narrowest common phone, in three
 browsers (`tests/narrow.spec.ts`, on a page with a viewport meta).
 
-- **Wrap, never squeeze.** The toolbar and the tabs wrap; a button's label stays on one line.
+- **Wrap, never squeeze.** The toolbar and the tabs wrap; a button's label stays on one line. (The
+  default toolbar keeps one row down to 240 px since 2026-12-07, D106.)
 - **Scroll inside, never the page.** Long code scrolls inside the editor (no line wrapping,
   so indentation stays readable); tables and `pre` outputs scroll in their own box; SVG scales
   to the width, and a graph shrinks to three quarters of its size at most, then scrolls.
@@ -4323,8 +4324,17 @@ root having no slot.
   0.001: the code text starts a few pixels further right where the gutter is. Not covered: the
   tabs row, which appears when the package's outputs are known (use `tabs="none"` or reserve
   it), and the input fields (D91), which a page gets only with `inputs` and which then appear below
-  the code the same way; a toolbar that wraps on a narrow screen; code that the editor wraps differently from the
-  static `pre-wrap`. `upgrade()` itself adds the toolbar's height when it runs.
+  the code the same way. `upgrade()` itself adds the toolbar's height when it runs.
+- **Height, amended 2026-12-07.** Four places made a playground taller with scripts off than once
+  mounted; each is fixed and held by `tests/static.spec.ts` (heights within 1 px, three browsers):
+  (1) the static code wraps only where the loaded editor does: `white-space: pre` (a line wider
+  than the box scrolls inside it, as CodeMirror's does) except for `editor="none"` and
+  `editor="plain"`, which wrap (`pre-wrap`) in both views; a site that sets the rung only through
+  `configure({ defaults: { editor } })` sets the attribute too, or its static code does not know the
+  rung; (2) a `<pre>` of an item whose text starts with a line feed gets one more (the parser drops the
+  first), so an item that is only a line feed keeps its line; (3) only the first output's copy is
+  drawn (below, D86); (4) the default toolbar stays on one row in a narrow column (D106). Plain text and a
+  `<template data-code>` still have no static view.
 - **Not here.** Static outputs (`itemsToHtml`), `renderStatic` and the Markdown plugins; the
   attributes `markers`, `depends-on`, `argv` and `inputs` are carried to the element, which does not yet
   read them (`depends-on` is read since D92).
@@ -4723,6 +4733,13 @@ the Markdown processors that write it. Part of D78.
   the text; a word mark is the word; the HTML's text is the code under any marks); escape tests
   of `itemsToHtml` in Vitest and in three browsers (`tests/static.spec.ts`); the three pipelines
   on one fixture; `renderStatic`'s allowlist.
+
+**Amended 2026-12-07 (D80's height rule).** A loaded playground shows one pane, so with scripts off
+`static.css` draws only the first `.pg-static-output` of an element (`~` hides the later ones until
+`:state(mounted)`): the first is the copy the pane slots while the package loads and, after it,
+the first tab's. The others stay in the document (a crawler reads them, and the pane slots each
+when its tab is selected) and in the `data-outputs` template. A reader with scripts off sees one
+output. `itemsToHtml` writes a line feed more after `<pre>` when an item's text starts with one.
 
 ### D87. Generators, and the React and Preact wrappers (2026-12-05)
 
@@ -5915,7 +5932,7 @@ reserved height) and D81 (the toolbar's items, the status words).
   | Running line in the output | moved the items below it | the indicator (and the pane's own toolbar indicator) |
   | The static `<pre>` replaced by the editor | no vertical shift | already measured (D80); the same test checks the toolbar offset of the static and the mounted view are equal |
   | Run's label ("Run (2.8 MB)", then "Run") and Stop appearing | the size text stays through loading and starting and leaves when the engine is ready, so the width changes inside the toolbar's line, never its height on one line; status words are not in the button (the ring has them) | left; a site that wants fixed widths hides `run-size` (`::part(run-size)`) |
-  | The toolbar wrapping on a narrow screen when the sized label gets shorter | the toolbar may lose a row | not fixed: it depends on the page's width and the language; hiding `run-size` makes the label constant |
+  | The toolbar wrapping on a narrow screen when the sized label gets shorter | the toolbar may lose a row | fixed 2026-12-07 for the default toolbar (below) |
   | Gutter with the first diagnostics | none: line numbers are always there, diagnostics are underlines | none needed |
   | The line-number gutter growing a digit (9 to 10 lines) | the code starts a few pixels to the right | inherent to line numbers, not a shift of the box |
   | The input fields appearing below the code when the manifest arrives, only with `inputs` (D91) | below the code only, as the tabs row | below the code, not the code (`input.spec.ts` watches the code's box); a playground without `inputs` never has them, so its height is unchanged; a page that asks reserves the room |
@@ -5931,6 +5948,25 @@ reserved height) and D81 (the toolbar's items, the status words).
 - **Not done:** the translations (D103 holds the rule that a catalogue's new key falls back to
   English); a determinate arc while a single file downloads (the host reports whole files, so a
   one-file package jumps from 0 to 100%).
+
+**Amended 2026-12-07: the default toolbar is one row down to 240 px.** With the default controls
+(language, indicator, Run with its size, Reset) the toolbar wrapped in a column under about 280 px
+(the row needs about 230 px of content with a short language name), sooner with a longer name or
+with Stop shown; the playground grew by a row the static view does not reserve. The toolbar is
+now a size container (`container-type: inline-size`). Under 18.5rem of content (a column under
+20.5rem) Run hides its size (`.pg-size`; the button's name and tooltip keep it: a language with a
+longer name and size needed 284 px at 320), the language's name takes what is left (`flex: 1 1 0`,
+an ellipsis, so it never causes a wrap) and Run, Stop and Reset pad by `space-2`: the controls
+then need about 182 px, which a 240 px column has. The sheet grew by about 40 B brotli, so
+`highlight-sheet`'s budget rises from 5900 to 6100 B (the rule of `modules.ts`: 2 % above the
+measured size, rounded up to 100 B).
+Wider columns, and toolbars with more controls than fit (a translation's longer words, `examples`,
+`keymap`), wrap as before, so no control is ever out of reach (`tests/i18n.spec.ts` holds that at
+420 px with the pseudo-locales). The static view reserves one row, so a custom toolbar that wraps
+shifts the code by its extra rows; only the default toolbar is held. Tested in three browsers
+(`tests/narrow.spec.ts`, `tests/static.spec.ts`); no API changed. Not chosen: an overflow menu (a
+control and a chunk) or a scrolling toolbar (controls out of reach; the i18n test showed it);
+labels as icons (Run has none by default). The tabs and the pane's toolbar still wrap.
 
 ### D107. Pay for what you use (2026-12-05) *(the author's request)*
 
@@ -7884,6 +7920,23 @@ goldens and escape table are unchanged (`checks.sandbox-default` without `--upda
   too, so `"text"` skips its use, not its download; the Markdown renderer is never fetched. `checks.trusted-types` lives in `modules/dev/e2e.nix` beside the other browser
   checks. The `markup` build is served by the spec on a port of its own choice, so the ten e2e
   ports stay ten. The `paidia-loader` budget row moves from 1.5 to 1.6 kB.
+
+**Amended 2026-12-07: what each framework needs under `require-trusted-types-for 'script'`**
+(sources read in this repository's lockfile versions). The framework's own wrappers draw only the
+custom elements and set no `innerHTML` (`rg innerHTML packages/adapters` finds none), so a wrapper
+adds no violation in any framework. The page's own code in the framework is the page's:
+
+| Framework | What the page's own components do | What the page needs |
+|---|---|---|
+| Solid 2.0.4 | its compiled templates parse their static markup with `innerHTML` on a `<template>` (`template()` in `@solidjs/web`) | create a policy and call `setTrustedTypesPolicy(policy)` from `@solidjs/web` before the first render, and list its name after `paidia-loader`; without it a Solid island throws |
+| Vue 3.5.47 | static markup and `v-html` go through a policy it makes itself | list `vue` |
+| Svelte 5.60.2 | templates and `{@html}` go through a policy it makes itself | list `svelte-trusted-html` |
+| Angular 22.3.2 | templates and bindings go through policies it makes itself | list `angular` and `angular#unsafe-bypass` |
+| React 19.3.1, Preact 11.3.0 | no policy; `innerHTML` only for `dangerouslySetInnerHTML` (React also for a `<script>` resource it creates) | pass `TrustedHTML` there, or list a policy of the page's own |
+
+A framework's policy passes every string (`createHTML: (html) => html`); it narrows nothing, so
+the page's own `trusted-types` list, not the name, decides who may make markup. Guidance for sites
+is in `docs/sandbox.md` ("Trusted Types").
 
 ### D123. Autorun (W17, 2026-12-06)
 

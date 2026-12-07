@@ -268,6 +268,13 @@ An inline frame (`frames: "inline"`, or `"auto"` on another origin) inherits the
 and a worker cannot start under it, so the run fails with the browser's refusal: serve the frame
 documents (`paidia frames`, `configure({ frames })`). A page that enforces Trusted Types serves its frames.
 
+A framework's own code under enforcement needs its policy listed (the wrappers need none; they set
+no `innerHTML`): Solid has no policy of its own, so a site calls `setTrustedTypesPolicy(policy)` from
+`@solidjs/web` before the first render and lists the policy's name; Vue lists `vue`, Svelte
+`svelte-trusted-html`, Angular `angular` and `angular#unsafe-bypass`; React and Preact need a policy
+only for `dangerouslySetInnerHTML` (checked 2026-12-07 against Solid 2.0.4, Vue 3.5.47,
+Svelte 5.60.2, Angular 22.3.2, React 19.3.1, Preact 11.3.0; docs/plan.md D122).
+
 Browser support, checked 2026-12-06: Chromium 83 and later, Firefox 148 (released 2026-02-24) and
 later, Safari 26 (2025-09-15) and later. A browser without them runs the page as one that does
 not enforce them: the policies are not made.
