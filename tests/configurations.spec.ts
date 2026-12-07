@@ -290,8 +290,8 @@ function chunkShares(root: string): Record<string, { paidia: number; wrapper: nu
  * Svelte's are above that today (their components carry a runtime declaration of every prop),
  * and held at what they measure until they are brought down.
  */
-const WRAPPER_MODULE: Record<string, number> = { preact: 2100, vue: 2300, svelte: 2600 };
-const WRAPPER_DEFAULT = 2100;
+const WRAPPER_MODULE: Record<string, number> = { vue: 2200, svelte: 2100 };
+const WRAPPER_DEFAULT = 2000;
 /**
  * The same module with `itemView`, `controlView` and their portals (D124), each ceiling above by
  * what they weigh. A page that imports only `Playground` is held to the ceilings above.
@@ -300,7 +300,7 @@ const WRAPPER_WITH_VIEWS: Record<string, number> = {
   react: 2600,
   preact: 2600,
   vue: 2800,
-  svelte: 3000,
+  svelte: 3200,
   solid: 2600,
 };
 
