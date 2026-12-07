@@ -188,7 +188,8 @@ and the page is told which: close code 4507 with the word `memory`, `cpu`, `proc
 
 A page may also place only some roles of a package on this remote (`roles: ["lsp"]` in the
 page's `configure({ remotes })`, `docs/sandbox.md`): the remote sees one hello per worker, as
-always, so nothing on this side changes.
+always, so nothing on this side changes. A worker for the language server connects when the reader
+agrees to send their code there for checking, which can be before they run anything.
 
 A page (wire `paidia-remote.2`; in `configure({ remotes: { run: { limits } } })`, keys `memoryMiB`, `cpuSeconds`, `wallSeconds`, `idleSeconds`) may lower a jail's memory, CPU seconds, wall clock and idle
 time, never raise one, and never below the operator's floor. Each limit is

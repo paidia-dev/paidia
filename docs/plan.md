@@ -5316,7 +5316,9 @@ supervisor's half (floors, maintenance, the control socket) are in D71's remote 
   unloads (`pagehide` closes the sockets for the back/forward cache; the next press connects
   again without asking). The notice is in the output pane of the run that asked, never above the code (D106: nothing
   that appears or leaves above the code moves it); it names the host, moves focus to its button,
-  and closes on Escape or Cancel. The e2e holds that the code's box does not move.
+  and closes on Escape or Cancel. The e2e holds that the code's box does not move. (D125: where
+  only the language server is on the remote, the question is its own, to check the code, and Run is
+  not held.)
 - **Placement is per worker** (`Engine.#placement`): a worker without a browser variant is on the
   remote, the others by `prefer`. The download counts the workers that run here. A remote that
   refuses or goes away (maintenance, full, a build it lacks, a closed socket) falls back to the
@@ -8728,23 +8730,33 @@ unchanged: the remote sees one hello per worker as before.
   starts, the remote is on offer only for the workers whose roles it takes (all without `roles`):
   with `["lsp"]` the reader sees that failure and is never asked to send a run there. A late role (the language
   server after Run's worker) now falls back on its own too; before, only the first start did.
-- **Consent comes first, whatever the role (D93, D109 row 22, D115, unchanged).** A worker on the
-  remote starts only after the reader agrees; the engine's check is the same. The model starts the
-  language server's role only when that check passes (`#serverHeld`): until the reader agrees, the
-  roles that run in the browser start without it, nothing the reader types is sent, the playground
-  has no server (`state.server` is `none`, no diagnostics, hover or completion) and no error, and
-  the press that agrees (the first press of Run, which asks as for any remote: the notice, and
-  `Run on host` under `notice`) connects it. The host's `activate()` gets `remote-consent`, as its
-  `run()` does. No D109 row, no switch and no consent text changed.
+- **Consent comes first, whatever the role (D93, D109 row 22, D115), and it names what it does.**
+  A worker on the remote starts only after the reader agrees; the engine's check is the same. The
+  model starts the language server's role only when that check passes (`#serverHeld`): until the
+  reader agrees, the roles that run in the browser start without it, nothing the reader types is
+  sent, and the playground has no server (`state.server` is `none`: no diagnostics, hover or
+  completion) and no error. When no worker that runs the outputs is on the remote, Run is the plain
+  Run (no "Run on host", no held press), and the question is its own: `state.remote.check`, a notice
+  in the output pane (it does not take focus, and sits below the code, D106) saying that checking
+  as the reader types sends the code to the host, with "Check code on host" and "Not now". Only a
+  press through that notice agrees (D115, `pg.activate({ by: event })`, held for any other reader's
+  press), and connects the server; "Not now" keeps `server: none`. Where a worker that runs the
+  outputs is on the remote, D93's notice is unchanged. The host's `activate()` gets `remote-consent`,
+  as its `run()` does. The notice's texts, four for a run and four for checking alone, are keys of
+  the one English catalogue (`protocol/messages-base.ts`), written out in `view/remote-notice.ts`.
+  No D109 row, switch or consent default changed.
+- **Role names are strict.** `roles` accepts only `outputs` and `lsp` (D113) and `configure()`
+  throws on anything else, as it does for every other key (D105).
 - **Size.** A page that sets no `remotes` fetches nothing more, and no configuration's file
   list changed, but the code is eager, not in the remote's chunk: placement must be known before
   the first worker starts and `configure()` must throw at the call. The pieces: the `roles` key
   and its default in `configure()`'s validation (about 50 B), the engine's per-worker flags and
   the fallback of a late role (about 85 B), and the model's check that holds the server's role
   until the reader agrees (about 40 B). Measured 2026-12-07 against the commit before, with
-  `configurations` in Chromium (total brotli bytes): run +163, parts +165, plain +162, basic
+  `configurations` in Chromium (total brotli bytes, before the notice's keys moved): run +163, parts +165, plain +162, basic
   +122, full +117, headless +128, embed +103, wrappers +11; the first three are about 15 B over
-  the 150 B a page that uses none of a package may cost, and no budget moved. `launch-remote`
+  the 150 B a page that uses none of a package may cost, and no budget moved. A trim after the
+  integration moves the model's check into the lazy `remote` feature. `launch-remote`
   is unchanged.
 - **Tests.** Unit: the config's `roles`, the engine's placement, the consent wait and each
   fallback (`kernel/engine.test.ts`). `tests/remote.spec.ts`: the `roles` package with `lsp` on
