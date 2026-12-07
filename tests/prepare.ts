@@ -547,7 +547,7 @@ await writeFile(
 // and spacing than the defaults, on a page with its own body text size and line height.
 await writeFile(
   join(out, "static-tokens.css"),
-  "body { margin: 0; font: 18px/1.6 Georgia, serif }\npaidia-playground { --pg-font: Georgia, serif; --pg-font-size-ui: 0.8em; --pg-space-3: 16px; --pg-space-6: 28px }\n",
+  "body { margin: 0; font: 18px/1.6 Georgia, serif }\npaidia-playground { --pg-font: Georgia, serif; --pg-font-size-ui: 0.8em; --pg-space-3: 16px; --pg-space-6: 28px; --pg-line-height: 1.8 }\n#tok13 { --pg-line-height: 1.3 }\n#tok12 { --pg-line-height: 1.2 }\n#tok20 { --pg-line-height: 2 }\n",
 );
 await writeFile(
   join(out, "static-tokens.html"),
@@ -568,6 +568,26 @@ await writeFile(
         attributes: { id: "tok" },
       },
       { base: "/" },
+    ),
+    renderStatic(
+      {
+        language: "echo",
+        code: 'echo "tokens"\necho "two lines"',
+        outputs: [outputRun([{ kind: "text/plain", data: "one line" }])],
+        attributes: { id: "tok13" },
+      },
+      { base: "/" },
+    ),
+    ...["tok12", "tok20"].map((id) =>
+      renderStatic(
+        {
+          language: "echo",
+          code: 'echo "tokens"\necho "two lines"\necho "three lines"',
+          outputs: [outputRun([{ kind: "text/plain", data: "one line" }])],
+          attributes: { id },
+        },
+        { base: "/" },
+      ),
     ),
     "</main></body>",
     "</html>",

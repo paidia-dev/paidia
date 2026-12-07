@@ -360,7 +360,7 @@ test.describe("a playground is as tall with scripts off as once mounted (D80)", 
     tag: "@cross-browser",
   }, async ({ browser }) => {
     const { before, after } = await heights(browser, 800, "static-tokens.html");
-    same(before, after, ["tok"]);
+    same(before, after, ["tok", "tok13", "tok12", "tok20"]);
   });
 
   test("the toolbar in a narrow column", { tag: "@cross-browser" }, async ({ browser }) => {
