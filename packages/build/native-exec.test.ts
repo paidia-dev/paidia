@@ -54,7 +54,7 @@ describe("parseDiagnostics", () => {
     const text = "int main() {\n  oops;\n}\n";
     expect(
       parseDiagnostics(
-        "./main.c:2:3: error: 'oops' undeclared\nluac: main.c:2: bare message\nother.h:1:1: error: elsewhere\nmain.c:1: warning: whole line\nplain text\n",
+        "./main.c:2:3: error: 'oops' undeclared\ntool: main.c:2: bare message\nother.h:1:1: error: elsewhere\nmain.c:1: warning: whole line\nplain text\n",
         "main.c",
         text,
       ),
@@ -174,6 +174,8 @@ describe("worker exec", () => {
     w.produce(2);
     expect((await w.answer(2))["result"]).toEqual({ status: "error" });
     expect(w.items().some((i) => i["id"] === "run-stdout")).toBe(false);
+    // A diagnostic is drawn on the code, not repeated as text.
+    expect(w.items().some((i) => i["id"] === "build-stderr")).toBe(false);
     const diagnostics = w
       .items()
       .find((i) => i["kind"] === "application/vnd.playground.diagnostics+json");

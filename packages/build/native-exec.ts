@@ -13,9 +13,10 @@
  * The package's own outputs (its manifest) are served; an output whose id is a
  * step's name runs the steps up to that one, any other output runs them all.
  * A step that exits non-zero ends the run with status `error`. The output of
- * a step is a text item per stream; a step marked `--diagnostics` also has its
- * `file:line:column: severity: message` lines (the shape compilers share; the column and the severity may be left out, an error then) shown
- * as diagnostics on the document. The last step gets the output's `argv` and
+ * a step is a text item per stream, shown as it comes; a step marked
+ * `--diagnostics` is shown when it ends, its `file:line:column: severity: message`
+ * lines (the shape compilers share; the column and the severity may be left out,
+ * an error then) as diagnostics on the document and the other lines as text. The last step gets the output's `argv` and
  * the reader's `stdin` where the output takes them.
  *
  * Commands are data: nothing here names a language. Imports only the protocol
@@ -111,10 +112,26 @@ export function parseExecArgs(args: string[]): { dir: string; worker: string; co
 }
 
 // An optional `prog: ` prefix, the file, the line, an optional column, an optional severity
-// (an error without one), the message: `main.c:2:3: error: …`, `luac: main.lua:1: …`.
+// (an error without one), the message: `main.c:2:3: error: …`, `tool: main.c:1: …`.
 const GNU =
   /^(?:[\w.-]+:\s+)?([^\s:][^:]*):(\d+):(?:(\d+):)?\s*(?:(fatal error|error|warning|note|info|hint):\s*)?(.*)$/;
 const SEVERITY = { "fatal error": 1, error: 1, warning: 2, note: 3, info: 3, hint: 4 } as const;
+
+/** The match of a line that is a diagnostic on `file`, if it is one. */
+function diagnosticLine(line: string, file: string): RegExpExecArray | undefined {
+  const m = GNU.exec(line.replace(/\r$/, ""));
+  if (!m) return undefined;
+  const name = (m[1] as string).replace(/^(\.\/)+/, "");
+  return name === file || name.endsWith(`/${file}`) ? m : undefined;
+}
+
+/** The output without the lines that are diagnostics on `file`: what is left to show as text. */
+export function withoutDiagnostics(output: string, file: string): string {
+  return output
+    .split("\n")
+    .filter((line) => !diagnosticLine(line, file))
+    .join("\n");
+}
 
 /**
  * The diagnostics in a program's output: the `file:line:column: severity:
@@ -124,10 +141,8 @@ export function parseDiagnostics(output: string, file: string, text: string): Di
   const lines = text.split("\n");
   const found: Diagnostic[] = [];
   for (const line of output.split("\n")) {
-    const m = GNU.exec(line.replace(/\r$/, ""));
+    const m = diagnosticLine(line, file);
     if (!m) continue;
-    const name = (m[1] as string).replace(/^(\.\/)+/, "");
-    if (name !== file && !name.endsWith(`/${file}`)) continue;
     const row = Math.max(0, Number(m[2]) - 1);
     const at = m[3] === undefined ? undefined : Math.max(0, Number(m[3]) - 1);
     const end = lines[row]?.length ?? 0;
@@ -230,17 +245,21 @@ export async function execServer(dir: string, workerId: string, config: ExecConf
       let flushed = 0;
       const flush = (force: boolean) => {
         const now = Date.now();
-        if (!force && now - flushed < FLUSH_MS) return;
+        // A step with diagnostics shows them as diagnostics, and the rest of its output when it ends.
+        if (!force && (step.diagnostics || now - flushed < FLUSH_MS)) return;
         flushed = now;
         for (const stream of ["stdout", "stderr"] as const) {
-          if (shown[stream] === sent[stream] || shown[stream] === "") continue;
+          const text = step.diagnostics
+            ? withoutDiagnostics(shown[stream], config.file)
+            : shown[stream];
+          if (text === sent[stream] || text.trim() === "") continue;
           const first = sent[stream] === "";
-          sent[stream] = shown[stream];
+          sent[stream] = text;
           const item: Item = {
             id: `${step.name}-${stream}`,
             ...(first ? {} : { op: "replace" as const }),
             kind: "text/x-ansi",
-            data: { stream, text: shown[stream] },
+            data: { stream, text },
           };
           ctx.emit([item]);
         }
