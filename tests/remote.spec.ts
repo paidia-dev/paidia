@@ -182,24 +182,43 @@ test("a remote in maintenance is refused, and the playground runs in the browser
   expect(sockets).toHaveLength(1);
 });
 
-test("a role on the remote: the language server waits for the reader, then runs there; Run stays in the browser", {
+test("a role on the remote: Run stays local, and the reader's own question connects the language server", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   const sockets = await open(page);
   const d = page.locator("#d");
-  await expect(d.locator(".cm-content")).toBeVisible();
-  // Typing sends nothing: no socket, no diagnostics, and the playground is not in an error state.
+  const host = new URL(server.url).host;
+  // The question is its own, in words that say what it does, and Run is the plain Run.
+  const notice = d.locator(".pg-remote");
+  await expect(notice).toContainText("Checking your code as you type");
+  await expect(notice.locator(".pg-remote-send")).toHaveText(`Check code on ${host}`);
+  await expect(d.locator(".pg-run")).toHaveText(/^Run( \(.*\))?$/);
+  // Typing sends nothing, and "Not now" keeps the playground without a server.
   await d.locator(".cm-content").click();
   await page.keyboard.type("x");
-  await page.waitForTimeout(500);
+  await notice.locator(".pg-remote-cancel").click();
+  await expect(notice).toHaveCount(0);
+  expect(sockets).toEqual([]);
+  // Run alone runs in the page, opens no socket and asks nothing.
+  await d.locator(".pg-run").click();
+  await expect(d.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+  await expect(notice).toHaveCount(0);
   expect(sockets).toEqual([]);
   await expect(d.locator(".cm-lintRange-error")).toHaveCount(0);
-  // The reader's press asks first, as for any remote, and agreeing starts the server there.
-  await d.locator(".pg-run").click();
+});
+
+test("a role on the remote: pressing the check button opens one socket, and its diagnostics arrive", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const sockets = await open(page);
+  const d = page.locator("#d");
   await d.locator(".pg-remote-send").click();
-  await expect(d.locator(".pg-output")).toHaveAttribute("data-status", "ok");
   await expect(d.locator(".cm-lintRange-error")).toHaveCount(1);
-  // One socket, the server's: the outputs worker ran in the page.
+  await expect(d.locator(".pg-remote")).toHaveCount(0);
   expect(sockets).toHaveLength(1);
   expect(server.sessions()).toBe(1);
+  // Run is local: no second socket.
+  await d.locator(".pg-run").click();
+  await expect(d.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+  expect(sockets).toHaveLength(1);
 });
