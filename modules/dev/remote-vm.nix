@@ -16,6 +16,10 @@
 # resource limit, and checks that nothing is left: no process, no cgroup, even
 # after the supervisor is killed.
 #
+# A native engine (D99) joins them: `worker exec` runs the reader's code as a program, the
+# hostile worker's own probes in program mode, so everything the jail refuses a worker it
+# refuses a program the worker started; the limits end the session from there too.
+#
 # A second unit, `paidia-remote-nofilter`, is the same remote whose seccomp
 # filter does not stop sockets. The network probes run against it too: they
 # show the empty network namespace and the unit's `IPAddressDeny=` hold without
@@ -39,6 +43,7 @@
           ../../packages/build/engines.ts
           (vm + "/client.ts")
           (vm + "/make-engine.ts")
+          (vm + "/native-hostile")
         ];
       };
       vmTools = pkgs.runCommand "remote-vm-tools" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
@@ -85,8 +90,59 @@
               --closure ${closure}/store-paths
           '';
 
+      # A native engine (D99): `worker exec` runs the reader's code as a program, here a
+      # hostile one (hostile.cjs in program mode, the same probes), so the jail holds the
+      # worker and everything it starts. The command is the one `lib.mkLanguage`'s `remote`
+      # writes for an `exec` worker.
+      world = config.packages.remote-world;
+      nativeClosure = pkgs.closureInfo {
+        rootPaths = [
+          nodejs
+          hostile
+          syscallProbe
+          world
+        ];
+      };
+      nativeAttackEngine =
+        pkgs.runCommand "native-attack-engine"
+          {
+            nativeBuildInputs = [ nodejs ];
+          }
+          ''
+            mkdir $out
+            node ${vmSource}/packages/remote/vm/make-engine.ts ${vm + "/native-hostile"} $out \
+              --worker exec \
+              --command '${
+                builtins.toJSON [
+                  "${nodejs}/bin/node"
+                  "${world}/packages/build/native-cli.ts"
+                  "worker"
+                  "exec"
+                  "{engine}"
+                  "exec"
+                  "--file"
+                  "probe.json"
+                  "--step"
+                  (
+                    "run="
+                    + builtins.toJSON [
+                      "${nodejs}/bin/node"
+                      "${hostile}/hostile.cjs"
+                      "program"
+                      "{file}"
+                    ]
+                  )
+                ]
+              }' \
+              --env '${builtins.toJSON { SYSCALL_PROBE = "${syscallProbe}/bin/syscall-probe"; }}' \
+              --limits '{"busyMs": 5000}' \
+              --closure ${nativeClosure}/store-paths
+          '';
+
       hosted = self.lib.mkRemoteEngines pkgs [
         config.packages.echo
+        # The native template (D99): a compiler runs in the jail on the reader's code.
+        config.packages.native-template
       ];
 
       # The same filter, but sockets are not stopped by it.
@@ -115,6 +171,7 @@
           [
             "@echoOptions@"
             "@echo@"
+            "@nativeTemplate@"
             "@closure@"
             "@outside@"
             "@abstractScript@"
@@ -124,6 +181,7 @@
           [
             "${config.packages.echo-kit-options}"
             "${config.packages.echo}"
+            "${config.packages.native-template}"
             "${closure}/store-paths"
             "${pkgs.hello}"
             "${pkgs.writeText "listeners.js" ''
@@ -176,6 +234,7 @@
                 engines = [
                   hosted
                   attackEngine
+                  nativeAttackEngine
                 ];
                 origins = [ "https://example.org" ];
                 publicUrl = "ws://server/remote/";

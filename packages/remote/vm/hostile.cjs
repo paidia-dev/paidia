@@ -4,6 +4,12 @@
 // A result is { escaped: boolean, detail: string }; the test fails on `escaped`.
 // A few probes end the session instead (memory, processes, output, busy): the
 // supervisor's close code is their result.
+//
+// `hostile.cjs program <file>` runs one probe as a program instead, the way a
+// native engine runs a reader's code: `worker exec` saves the document (a JSON
+// object, `{ "name": …, …the probe's parameters }`) as <file> and starts this,
+// which prints the result as a line of JSON. The probes are the same, so a native
+// worker's program is held to everything the hostile worker is (D99).
 "use strict";
 const fs = require("node:fs");
 const net = require("node:net");
@@ -372,27 +378,35 @@ const probes = {
   },
 };
 
-let buffer = Buffer.alloc(0);
-process.stdin.on("data", async (chunk) => {
-  buffer = Buffer.concat([buffer, chunk]);
-  for (;;) {
-    const end = buffer.indexOf("\r\n\r\n");
-    if (end < 0) return;
-    const length = Number(/Content-Length: (\d+)/.exec(buffer.subarray(0, end).toString())[1]);
-    if (buffer.length < end + 4 + length) return;
-    const message = JSON.parse(buffer.subarray(end + 4, end + 4 + length).toString());
-    buffer = buffer.subarray(end + 4 + length);
-    if (message.method !== "probe") {
-      if (message.id !== undefined) send({ jsonrpc: "2.0", id: message.id, result: null });
-      continue;
+if (process.argv[2] === "program") {
+  const { name, ...params } = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+  Promise.resolve()
+    .then(() => probes[name](params))
+    .catch((error) => ({ escaped: false, detail: `the probe threw: ${error?.stack}` }))
+    .then((result) => console.log(JSON.stringify(result)));
+} else {
+  let buffer = Buffer.alloc(0);
+  process.stdin.on("data", async (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    for (;;) {
+      const end = buffer.indexOf("\r\n\r\n");
+      if (end < 0) return;
+      const length = Number(/Content-Length: (\d+)/.exec(buffer.subarray(0, end).toString())[1]);
+      if (buffer.length < end + 4 + length) return;
+      const message = JSON.parse(buffer.subarray(end + 4, end + 4 + length).toString());
+      buffer = buffer.subarray(end + 4 + length);
+      if (message.method !== "probe") {
+        if (message.id !== undefined) send({ jsonrpc: "2.0", id: message.id, result: null });
+        continue;
+      }
+      const { name, ...params } = message.params;
+      let result;
+      try {
+        result = await probes[name](params);
+      } catch (error) {
+        result = { escaped: false, detail: `the probe threw: ${error?.stack}` };
+      }
+      send({ jsonrpc: "2.0", id: message.id, result });
     }
-    const { name, ...params } = message.params;
-    let result;
-    try {
-      result = await probes[name](params);
-    } catch (error) {
-      result = { escaped: false, detail: `the probe threw: ${error?.stack}` };
-    }
-    send({ jsonrpc: "2.0", id: message.id, result });
-  }
-});
+  });
+}

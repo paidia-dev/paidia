@@ -37,7 +37,7 @@ client.wait_for_unit("multi-user.target")
 
 info = json.loads(client.succeed("curl -sf http://server/remote/info"))
 builds = {e["id"]: e["build"] for e in info["engines"]}
-assert {"echo", "attack"} <= set(builds), builds
+assert {"echo", "attack", "native-attack", "native-template"} <= set(builds), builds
 
 with subtest("a jail starts first: the unit's hardening leaves bubblewrap working (amendment 10)"):
     smoke = results(client, f"{CLIENT} smoke {URL} echo {builds['echo']} server {SECRET}")
@@ -61,6 +61,9 @@ with subtest("a jail starts first: the unit's hardening leaves bubblewrap workin
 
 with subtest("the kit through nginx: the echo fixture, hosted"):
     client.succeed(f"{PLAYGROUNDS} check @echo@ @echoOptions@ --remote {URL} {SECRET}", timeout=1800)
+
+with subtest("the kit through nginx: the native template, a compiler and the program in the jail"):
+    client.succeed(f"{PLAYGROUNDS} check @nativeTemplate@ --remote {URL} {SECRET}", timeout=1800)
 
 with subtest("a page of another origin is refused (4403); a listed one is let in"):
     refused = results(client, f"{CLIENT} origin {URL} echo {builds['echo']} server {SECRET} --origin https://evil.example")
@@ -98,6 +101,25 @@ with subtest("every escape is refused"):
         assert not p.get("escaped", True), p
         assert "closed" not in p, p
 
+NATIVE = "--native --worker exec"
+
+with subtest("a native engine: the program `worker exec` runs is refused every escape too"):
+    probes = results(client, f"{CLIENT} probes {URL} native-attack {builds['native-attack']} {common} {SECRET} {NATIVE}", timeout=1200)
+    names = [p["probe"] for p in probes]
+    for expected in [
+        "identity", "environment", "file-descriptors", "network-interfaces", "connect-outside",
+        "connect-supervisor", "dns", "abstract-socket", "unix-sockets", "read-host-files",
+        "store-listing", "process-list", "write-outside", "cgroup-files", "symlink", "syscalls",
+        "disk", "large-file",
+    ]:
+        assert expected in names, f"{expected} did not run natively: {probes}"
+    for p in probes:
+        print(f"native {p['probe']}: {p.get('detail', p.get('closed'))}")
+        # A probe that printed no result did not run: the escape was not tried.
+        assert not p.get("detail", "").startswith("no result"), p
+        assert not p.get("escaped", True), p
+        assert "closed" not in p, p
+
 with subtest("the network holds without the seccomp filter: the namespace and IPAddressDeny"):
     server_common = common.replace("--port 8081", "--port 8082")
     url = "ws://127.0.0.1:8082/"
@@ -125,6 +147,19 @@ with subtest("each resource limit ends the session with its word (4507)"):
         print(f"{probe}: {ended[0]['closed']}")
         assert ended[0]["closed"] == {"code": 4507, "reason": word}, ended
     nothing_left("after the limits")
+
+with subtest("a native program's limits end the session with the same words, and its output is cut by the worker"):
+    for probe, word in [("memory", "memory"), ("forkbomb", "processes"), ("busy", "time")]:
+        ended = results(client, f"{CLIENT} ends {URL} native-attack {builds['native-attack']} {probe} {common} {SECRET} {NATIVE}", timeout=300)
+        print(f"native {probe}: {ended[0]['closed']}")
+        assert ended[0]["closed"] == {"code": 4507, "reason": word}, ended
+    nothing_left("after the native limits")
+    # `worker exec` stops a program whose output runs on, so the session lives (the page's
+    # own output limit, 1 MiB a second, is the supervisor's second line).
+    flood = results(client, f"{CLIENT} probes {URL} native-attack {builds['native-attack']} {common} {SECRET} {NATIVE} --only output", timeout=300)[0]
+    print(f"native output: {flood}")
+    assert "closed" not in flood and flood["detail"].startswith("no result"), flood
+    nothing_left("after a native program that floods its output")
 
 with subtest("two sessions share nothing"):
     both = results(client, f"{CLIENT} sessions {URL} attack {builds['attack']} --token tok-A-unique {SECRET}")

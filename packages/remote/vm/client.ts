@@ -21,6 +21,10 @@
  *       n sessions hold their jails; one more is told its place, then admitted
  *       when one leaves
  *
+ * `probes` and `ends` take `--native` (with `--worker exec`): the probe is the code of a native
+ * engine, run as a program by `worker exec` in the same jail (D99); its result is the
+ * program's last line of output.
+ *
  * flags: --secret-file <file> (ticket secret, hex), --audience <url>, --origin <o>
  */
 import { readFileSync } from "node:fs";
@@ -47,6 +51,7 @@ const { positionals, values } = parseArgs({
     seconds: { type: "string" },
     worker: { type: "string" },
     limits: { type: "string" },
+    native: { type: "boolean" },
   },
 });
 const [command, url = "", pkg = "", build = ""] = positionals;
@@ -77,7 +82,7 @@ interface Frame {
   session?: string;
   queued?: number;
   limits?: Record<string, number>;
-  result?: { escaped?: boolean; detail?: string };
+  result?: { escaped?: boolean; detail?: string; raw?: string; status?: string };
 }
 
 /** A frame; a close here is a test that failed. */
@@ -175,6 +180,10 @@ class Session {
     return this.next((f) => f.id === id, ms);
   }
 
+  notify(method: string, params: object) {
+    this.ws.send(JSON.stringify({ jsonrpc: "2.0", method, params }));
+  }
+
   close() {
     this.ws.close(1000);
   }
@@ -192,6 +201,59 @@ async function open(
   await session.hello(worker, await ticket());
   const welcome = await session.welcome();
   return isClose(welcome) ? { session, refused: welcome } : { session };
+}
+
+/**
+ * One probe on an open session: the hostile worker's own method, or with `--native` the
+ * probe as the document of a native engine's `worker exec`, whose output is the result.
+ */
+async function probe(
+  session: Session,
+  name: string,
+  extra: object,
+  ms: number,
+): Promise<Frame | Close> {
+  if (!values.native) return session.request("probe", { name, ...extra }, ms);
+  const uri = "playground:///native/probe.json";
+  const started = await session.request("initialize", {
+    processId: null,
+    rootUri: null,
+    capabilities: {},
+  });
+  if (isClose(started)) return started;
+  session.notify("textDocument/didOpen", {
+    textDocument: { uri, languageId: "json", version: 1, text: JSON.stringify({ name, ...extra }) },
+  });
+  const answer = await session.request(
+    "playground/produce",
+    { output: "run", trigger: "run", textDocument: { uri } },
+    ms,
+  );
+  if (isClose(answer)) return answer;
+  // The program's output: the text items of its stdout (a later one replaces an earlier one).
+  let text = "";
+  for (const frame of session.frames) {
+    const message = JSON.parse(frame) as {
+      method?: string;
+      params?: { items?: { id?: string; data?: { text?: string } }[] };
+    };
+    if (message.method === "playground/items")
+      for (const item of message.params?.items ?? [])
+        if (item.id === "run-stdout") text = item.data?.text ?? "";
+  }
+  const line = text.trim().split("\n").at(-1) ?? "";
+  try {
+    return { result: JSON.parse(line) };
+  } catch {
+    // Not a result: the program was stopped or printed something else.
+    return {
+      result: {
+        escaped: false,
+        detail: `no result: ${text.length} bytes of output`,
+        raw: text.slice(-200),
+      },
+    };
+  }
 }
 
 const params = () => ({
@@ -269,7 +331,7 @@ switch (command) {
         out({ probe: name, closed: refused });
         continue;
       }
-      const answer = await session.request("probe", { name, ...params() }, 90_000);
+      const answer = await probe(session, name, params(), 90_000);
       out(isClose(answer) ? { probe: name, closed: answer } : { probe: name, ...answer.result });
       session.close();
       await session.closed;
@@ -283,7 +345,7 @@ switch (command) {
       out({ probe: name, closed: refused });
       break;
     }
-    const answer = await session.request("probe", { name, ...params() }, 120_000);
+    const answer = await probe(session, name, params(), 120_000);
     out({ probe: name, closed: isClose(answer) ? answer : await closeAfter(session, answer) });
     break;
   }

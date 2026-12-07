@@ -1,0 +1,21 @@
+{
+  "id": "native-attack",
+  "name": "Native attack",
+  "version": "1.0.0",
+  "description": "The remote VM test's native package: its code is a hostile program that `worker exec` runs in a jail.",
+  "aliases": [],
+  "editor": { "wordChars": "-" },
+  "extensions": [".json"],
+  "grammar": { "scopeName": "source.native-attack", "path": "native-attack.tmLanguage.json" },
+  "workers": [{ "id": "exec", "serves": ["outputs"], "variants": [] }],
+  "outputs": [
+    {
+      "id": "run",
+      "title": "Output",
+      "triggers": ["run"],
+      "kinds": ["text/x-ansi", "text/plain"]
+    }
+  ],
+  "examples": [],
+  "license": "AGPL-3.0-or-later"
+}
