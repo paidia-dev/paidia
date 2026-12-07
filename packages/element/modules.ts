@@ -74,7 +74,7 @@ export const MODULES = {
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 11700,
+    budget: 9800,
     reach: "page",
   },
   controls: {
@@ -87,7 +87,7 @@ export const MODULES = {
     loads: "near",
     needs: [],
     files: ["controls.js"],
-    budget: 11400,
+    budget: 10400,
     reach: "page",
   },
   pane: {
@@ -97,7 +97,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["pane"],
-    budget: 15900,
+    budget: 13800,
     reach: "page",
   },
   playground: {
@@ -107,7 +107,7 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls", "pane"],
     files: ["playground"],
-    budget: 39800,
+    budget: 39700,
     reach: "kernel",
   },
   control: {
@@ -263,6 +263,16 @@ export const MODULES = {
     budget: 17700,
     reach: "page",
   },
+  "catalogue-check": {
+    holds:
+      "the English catalogue's checks of a translator's file (D103, D130): `checkCatalogue`, the placeholders and plural families of every key",
+    by: ["a page in a language other than English: the file the loader fetched is checked"],
+    loads: "use",
+    needs: ["playground"],
+    files: ["messages"],
+    budget: 900,
+    reach: "page",
+  },
   "highlight-translate": {
     holds: "the translator (D121): Oniguruma patterns to JavaScript expressions, `oniguruma-to-es`",
     by: [
@@ -292,7 +302,7 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground", "highlighter"],
     files: ["editor"],
-    budget: 105100,
+    budget: 104900,
     reach: "page",
   },
   "editor-lsp": {
@@ -302,7 +312,17 @@ export const MODULES = {
     loads: "active",
     needs: ["editor-basic", "lsp"],
     files: ["editor-lsp"],
-    budget: 8400,
+    budget: 8000,
+    reach: "page",
+  },
+  "editor-capable": {
+    holds:
+      "what only some servers offer (D94, D130): document highlights, and folding by the server's ranges",
+    by: ['`editor="full"` and a server that offers `documentHighlight` or `foldingRange`'],
+    loads: "active",
+    needs: ["editor-lsp"],
+    files: ["capable"],
+    budget: 1100,
     reach: "page",
   },
   "editor-refactor": {
@@ -321,11 +341,13 @@ export const MODULES = {
   degradations: {
     holds:
       "the `degradations` feature (D94): the features the package's first variant declares that the fallback this browser runs lacks",
-    by: ["a playground whose chosen variant lacks features the first one declares"],
+    by: [
+      "a playground on a fallback variant (the feature says what the variant lacks of the first's)",
+    ],
     loads: "active",
     needs: ["playground"],
     files: ["degradations"],
-    budget: 300,
+    budget: 400,
     reach: "page",
   },
   lsp: {
@@ -374,7 +396,7 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["bands"],
-    budget: 1500,
+    budget: 1200,
     reach: "page",
   },
   "marks-sheet": {
@@ -383,7 +405,7 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["marks-sheet"],
-    budget: 1300,
+    budget: 900,
     reach: "page",
   },
   "diff-host": {
@@ -421,7 +443,7 @@ export const MODULES = {
     loads: "use",
     needs: ["playground", "diff"],
     files: ["compare"],
-    budget: 2200,
+    budget: 1900,
     reach: "page",
   },
   cells: {
@@ -492,7 +514,7 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["copy"],
-    budget: 300,
+    budget: 400,
     reach: "page",
   },
   "control-download": {
@@ -502,6 +524,27 @@ export const MODULES = {
     needs: ["playground"],
     files: ["download"],
     budget: 1500,
+    reach: "page",
+  },
+  "control-pin": {
+    holds: "the Pin control (D90, D130): the result an output has now, to compare later ones with",
+    by: ['`diff` in a toolbar, `<paidia-control name="diff">`'],
+    loads: "use",
+    needs: ["playground"],
+    files: ["pin"],
+    budget: 200,
+    reach: "page",
+  },
+  "control-server": {
+    holds:
+      "the Format, Rename and Code actions controls (D94, D130): shown by what the server offers",
+    by: [
+      '`format`, `rename` or `code-actions` in a toolbar, `<paidia-control name="format">`, `command="--format"`',
+    ],
+    loads: "use",
+    needs: ["playground"],
+    files: ["server"],
+    budget: 300,
     reach: "page",
   },
   examples: {
@@ -636,7 +679,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 32400,
+    budget: 30400,
     reach: "page",
   },
   "highlight-build": {
@@ -646,7 +689,7 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight-build.js"],
-    budget: 50700,
+    budget: 48800,
     reach: "page",
   },
   "items-api": {
