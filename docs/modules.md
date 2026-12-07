@@ -101,14 +101,14 @@ script is within the ceiling below (brotli, every phase).
 | Configuration | Page | Script | Also asserts |
 |---|---|---|---|
 | `static` | a playground's `<pre>` and `static.css`, no script | 0.0 kB | no script is requested |
-| `below-fold` | two playgrounds three viewports below the top | 209.1 kB | nothing but `define` is fetched until a playground comes near (D110) |
-| `upgrade` | one script with `data-upgrade`, blocks three viewports below the top | 210.8 kB, 20.5 kB before a playground is near | nothing but `define` and `upgrade` is fetched until a block comes near (D110) |
-| `run` | `editor="none"`, code coloured by the build | 90.5 kB | no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no item view, notice or toolbar chunk (D118, D126); a package with a worker per role fetches only the `outputs` worker's files (D113) |
-| `parts` | `run` and a `<paidia-control name="run">` beside the playground | 92.3 kB | the control's chunk is the one file more than `run` fetches (D118) |
-| `readonly-none` | `editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung | 212.7 kB | no editor chunk before Edit; Edit loads it once; the code's box does not move (D106) |
-| `plain` | `editor="plain"`, code coloured by the build | 92.7 kB | the field's chunk, no CodeMirror chunk and no highlighter chunk; the code's box does not move (D120) |
-| `basic` | `editor="basic"`, a language with a server | 195.5 kB | no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114) |
-| `full` | the default, a language with a server | 211.0 kB | – |
-| `headless` | `createModel` and one run, bundled by Vite, in a page | 40.3 kB | – |
-| `embed` | `editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers | 202.4 kB | – |
-| `wrappers` | React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full`; the budget is paidia's bytes (the element's files and the wrapper's module), not the framework's or the page's | 217.9 kB | – |
+| `below-fold` | two playgrounds three viewports below the top | 205.6 kB | nothing but `define` is fetched until a playground comes near (D110) |
+| `upgrade` | one script with `data-upgrade`, blocks three viewports below the top | 207.2 kB, 18.6 kB before a playground is near | nothing but `define` and `upgrade` is fetched until a block comes near (D110) |
+| `run` | `editor="none"`, code coloured by the build | 87.5 kB | no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no item view, notice or toolbar chunk (D118, D126); a package with a worker per role fetches only the `outputs` worker's files (D113) |
+| `parts` | `run` and a `<paidia-control name="run">` beside the playground | 89.2 kB | the control's chunk is the one file more than `run` fetches (D118) |
+| `readonly-none` | `editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung | 209.2 kB | no editor chunk before Edit; Edit loads it once; the code's box does not move (D106) |
+| `plain` | `editor="plain"`, code coloured by the build | 89.6 kB | the field's chunk, no CodeMirror chunk and no highlighter chunk; the code's box does not move (D120) |
+| `basic` | `editor="basic"`, a language with a server | 192.3 kB | no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114) |
+| `full` | the default, a language with a server | 207.4 kB | – |
+| `headless` | `createModel` and one run, bundled by Vite, in a page | 38.4 kB | – |
+| `embed` | `editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers | 199.3 kB | – |
+| `wrappers` | React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full`; the budget is paidia's bytes (the element's files and the wrapper's module), not the framework's or the page's | 215.0 kB | – |

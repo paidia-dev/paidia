@@ -5,7 +5,6 @@
       "/element/catalog-*.js",
       "/element/config-*.js",
       "/element/define.js",
-      "/element/messages-*.js",
       "/element/outputs-*.js",
       "/element/shells-*.js",
       "/element/static.css",

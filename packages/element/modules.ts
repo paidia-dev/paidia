@@ -762,61 +762,61 @@ export const CONFIGURATIONS = {
   },
   "below-fold": {
     page: "two playgrounds three viewports below the top",
-    budget: 209100,
+    budget: 205600,
     asserts: "nothing but `define` is fetched until a playground comes near (D110)",
   },
   upgrade: {
     page: "one script with `data-upgrade`, blocks three viewports below the top",
-    budget: 210800,
-    parse: 20500,
+    budget: 207200,
+    parse: 18600,
     asserts: "nothing but `define` and `upgrade` is fetched until a block comes near (D110)",
   },
   run: {
     page: '`editor="none"`, code coloured by the build',
-    budget: 90500,
+    budget: 87500,
     asserts:
       "no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no item view, notice or toolbar chunk (D118, D126); a package with a worker per role fetches only the `outputs` worker's files (D113)",
   },
   parts: {
     page: '`run` and a `<paidia-control name="run">` beside the playground',
-    budget: 92300,
+    budget: 89200,
     asserts: "the control's chunk is the one file more than `run` fetches (D118)",
   },
   "readonly-none": {
     page: '`editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung',
-    budget: 212700,
+    budget: 209200,
     asserts: "no editor chunk before Edit; Edit loads it once; the code's box does not move (D106)",
   },
   plain: {
     page: '`editor="plain"`, code coloured by the build',
-    budget: 92700,
+    budget: 89600,
     asserts:
       "the field's chunk, no CodeMirror chunk and no highlighter chunk; the code's box does not move (D120)",
   },
   basic: {
     page: '`editor="basic"`, a language with a server',
-    budget: 195500,
+    budget: 192300,
     asserts:
       "no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114)",
   },
   full: {
     page: "the default, a language with a server",
-    budget: 211000,
+    budget: 207400,
     asserts: "",
   },
   headless: {
     page: "`createModel` and one run, bundled by Vite, in a page",
-    budget: 40300,
+    budget: 38400,
     asserts: "",
   },
   embed: {
     page: '`editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers',
-    budget: 202400,
+    budget: 199300,
     asserts: "",
   },
   wrappers: {
     page: "React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full`; the budget is paidia's bytes (the element's files and the wrapper's module), not the framework's or the page's",
-    budget: 217900,
+    budget: 215000,
     asserts: "",
   },
 } as const satisfies Record<string, Configuration>;
