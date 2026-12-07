@@ -392,6 +392,12 @@ export const EDITOR_REQUIRED_CSS = `
  * the default look. CodeMirror's base theme is not in a layer, so the rules
  * that must outrank it are not either: they are `.cm-editor .cm-x`, the
  * specificity of its own, and a sheet a page adds comes later and wins ties.
+ *
+ * The geometry is tokens, so that a page can match a static code block line for line (D65). The
+ * current line's number is in full colour: a tint mixed from a faded colour would fade with it.
+ * A coarse pointer gets 16 px at least: iOS zooms in on focus into text under that. Tooltips
+ * (hover, diagnostics, completion) are on the page's tokens, so that a host can match its own
+ * (D66). The sheet holds no comments: it is shipped as it is written.
  */
 export const EDITOR_CSS = `
 @layer paidia {
@@ -405,7 +411,6 @@ ${ROLES.map((r) => `.pg-t-${r} { color: ${v(`token-${r}`)}; }`).join("\n")}
 }
 .cm-editor { color: ${v("fg")}; background: ${v("editor-bg")};
   border: ${v("editor-border")}; border-radius: ${v("editor-radius")}; }
-/* The editor's geometry as tokens, so that a page can match a static code block line for line (D65). */
 .cm-editor .cm-scroller { font-family: ${v("font-mono")}; font-size: ${v("font-size-code")};
   line-height: ${v("line-height")}; }
 .cm-editor .cm-content { padding-block: ${v("editor-padding-block")}; caret-color: currentColor; }
@@ -413,10 +418,8 @@ ${ROLES.map((r) => `.pg-t-${r} { color: ${v(`token-${r}`)}; }`).join("\n")}
 .cm-editor .cm-gutters { display: ${v("editor-gutters")}; background: transparent; border: none;
   color: inherit; }
 .cm-editor .cm-gutter .cm-gutterElement { padding: 0 0 0 ${v("pad")}; min-width: 0; }
-/* The current line's number is in full colour: a tint mixed from a faded colour would fade with it. */
 .cm-editor .cm-gutter .cm-gutterElement:not(.cm-activeLineGutter) { color: ${v("gutter")}; }
 @media (pointer: coarse) {
-  /* iOS zooms in on focus into text under 16 px. */
   .cm-editor .cm-scroller { font-size: max(16px, ${v("font-size-code")}); } }
 .cm-editor.cm-focused { outline: 2px solid ${v("focus")}; outline-offset: -2px; }
 .cm-editor .cm-activeLine, .cm-editor .cm-activeLineGutter { background: ${v("active-line")}; }
@@ -450,7 +453,6 @@ ${ROLES.map((r) => `.pg-t-${r} { color: ${v(`token-${r}`)}; }`).join("\n")}
 .cm-editor .cm-lintRange-warning { text-decoration-color: ${v("warning")}; }
 .cm-editor .cm-lintRange-info, .cm-editor .cm-lintRange-hint {
   text-decoration-color: ${v("info")}; }
-/* Tooltips (hover, diagnostics, completion) on the page's tokens, so a host can match its own (D66). */
 .cm-editor .cm-tooltip { color: ${v("tooltip-fg")}; background: ${v("tooltip-bg")};
   border: ${v("tooltip-border")}; border-radius: ${v("tooltip-radius")};
   font-size: ${v("font-size-ui")}; overflow: hidden; }

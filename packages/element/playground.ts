@@ -136,11 +136,8 @@ class PaidiaPlaygroundImpl implements Implementation {
       else if (command === "--stop") model.stop();
       else if (command === "--reset") void model.reset().catch(() => {});
       else if (command === "--edit") model.edit();
-      else if (command === "--format") void model.format().catch(() => {});
-      else if (command === "--rename") void model.command("rename").catch(() => {});
-      else if (command === "--code-actions") void model.command("code-actions").catch(() => {});
-      else if (command === "--copy" || command === "--download")
-        // The reader's press (the event) copies or saves (D91).
+      else if (/^--(format|rename|code-actions|copy|download)$/.test(command))
+        // The reader's press (the event) formats, asks the server, copies or saves (D91, D94).
         void pressControl(model, command.slice(2), event, { title: this.#title() });
     });
     // A label of the element focuses its editor, as a label focuses a `<textarea>`: the click a
