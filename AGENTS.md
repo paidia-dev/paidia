@@ -39,7 +39,7 @@ Done (decisions in `docs/plan.md`, by number):
   without a view), the flake's partition and one engine vocabulary (D70).
 - Engines on a remote the site operates (D71: the wire, `stdioEndpoint()`, `packages/remote`,
   AGPL-3.0-or-later, the jail, `nixosModules.default`, `checks.remote-vm`) and the page's side
-  (D93: `configure({ remotes })`, consent, lowered limits, drain). Native engines (D99).
+  (D93: `configure({ remotes })`, consent, lowered limits, drain; one role, D125). Native engines (D99).
 - A language package depends on the protocol layer only (D77); a native default look, every
   part restylable (D76); licences by part, MIT OR Apache-2.0 (D73); the name Paidia (D104);
   translator files and CLDR lookup (D103). The languages and the demo site live in

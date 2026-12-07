@@ -313,6 +313,16 @@ toolbar's indicator says so ("Waiting for room on *host*: place 2…"); a refusa
 included, puts it in its problem state with the same words, and writes them once below the code
 (docs/styling.md, "The toolbar").
 
+**One role on the remote (D125).** `roles` on a remote places the workers of those roles there and
+leaves the others in the browser: `run: { url, roles: ["lsp"] }` puts a package's language server
+on the remote while Run's worker stays in the page, and `roles: ["outputs"]` the reverse (the
+roles go to the remote first, so `prefer` defaults to `"remote"`). A worker that serves a role you
+did not list stays where it was, so a package whose one worker serves both cannot be split.
+Consent is unchanged and comes first for every role: the reader's first press of Run asks, and
+until they agree the language server is not started, nothing the reader typed leaves the page,
+and the editor has no diagnostics or hover. A remote that goes away moves only the roles it served
+to the browser's variants.
+
 ## Planned, not built yet
 
 The design is in docs/plan.md D105, amended by D109.

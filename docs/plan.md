@@ -8709,3 +8709,46 @@ diagnostic lines drawn on the code and only the other lines as text, so a checke
 repeated in the output. The tool's closure is 7 store paths (50.1 MB; an interpreter such as Lua's was 44.1 MB);
 no third-party toolchain is shipped. The earlier version of this template over Lua and, before it, over tinycc
 is superseded.
+
+### D125. A role placed on a remote (W24, 2026-12-07)
+
+A site places one role of a package's workers on a remote and leaves the others in the browser,
+or the reverse (D93's placement, per worker, by D113's roles). Wire, jail and protocol are
+unchanged: the remote sees one hello per worker as before.
+
+- **The call.** `configure({ remotes: { run: { url, roles: ["lsp"] } } })`; `roles` is a list of
+  `outputs` and `lsp`, `configure()` only (never an attribute, a fence, a manifest or the URL,
+  D105), frozen with the remote. Given, `prefer` defaults to `"remote"`: the roles go to the
+  remote first. A worker that serves a role not listed stays where it was, so a package whose one
+  worker serves both roles is not split. Absent, every role goes, as `prefer` says.
+- **Placement is per worker.** `Engine` keeps, per worker, whether it goes to the remote though
+  it has a browser variant (`#away`), instead of one flag. A refusal or a dropped socket
+  (D93's cases) removes only the workers of the start it ended, for the rest of the page's life,
+  and the state keeps `ready`: the other roles stay where they are. When no browser variant
+  starts, the remote is on offer only for the workers whose roles it takes (all without `roles`):
+  with `["lsp"]` the reader sees that failure and is never asked to send a run there. A late role (the language
+  server after Run's worker) now falls back on its own too; before, only the first start did.
+- **Consent comes first, whatever the role (D93, D109 row 22, D115, unchanged).** A worker on the
+  remote starts only after the reader agrees; the engine's check is the same. The model starts the
+  language server's role only when that check passes (`#serverHeld`): until the reader agrees, the
+  roles that run in the browser start without it, nothing the reader types is sent, the playground
+  has no server (`state.server` is `none`, no diagnostics, hover or completion) and no error, and
+  the press that agrees (the first press of Run, which asks as for any remote: the notice, and
+  `Run on host` under `notice`) connects it. The host's `activate()` gets `remote-consent`, as its
+  `run()` does. No D109 row, no switch and no consent text changed.
+- **Size.** A page that sets no `remotes` fetches nothing more, and no configuration's file
+  list changed, but the code is eager, not in the remote's chunk: placement must be known before
+  the first worker starts and `configure()` must throw at the call. The pieces: the `roles` key
+  and its default in `configure()`'s validation (about 50 B), the engine's per-worker flags and
+  the fallback of a late role (about 85 B), and the model's check that holds the server's role
+  until the reader agrees (about 40 B). Measured 2026-12-07 against the commit before, with
+  `configurations` in Chromium (total brotli bytes): run +163, parts +165, plain +162, basic
+  +122, full +117, headless +128, embed +103, wrappers +11; the first three are about 15 B over
+  the 150 B a page that uses none of a package may cost, and no budget moved. `launch-remote`
+  is unchanged.
+- **Tests.** Unit: the config's `roles`, the engine's placement, the consent wait and each
+  fallback (`kernel/engine.test.ts`). `tests/remote.spec.ts`: the `roles` package with `lsp` on
+  the loopback remote and its outputs worker in the page, in three browsers: no socket and no
+  diagnostics before the reader agrees, one socket after, the diagnostics from the remote.
+- **For the languages.** Nothing to change: a package with a worker per role (a `serves` list of
+  one) can be split; one whose worker serves both cannot, and `roles` then leaves it where it is.

@@ -186,6 +186,10 @@ and the page is told which: close code 4507 with the word `memory`, `cpu`, `proc
 
 ### What a page may ask for
 
+A page may also place only some roles of a package on this remote (`roles: ["lsp"]` in the
+page's `configure({ remotes })`, `docs/sandbox.md`): the remote sees one hello per worker, as
+always, so nothing on this side changes.
+
 A page (wire `paidia-remote.2`; in `configure({ remotes: { run: { limits } } })`, keys `memoryMiB`, `cpuSeconds`, `wallSeconds`, `idleSeconds`) may lower a jail's memory, CPU seconds, wall clock and idle
 time, never raise one, and never below the operator's floor. Each limit is
 `max(floor, min(page, engine, cap))`: the page's request, what the engine asks for (else the
