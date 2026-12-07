@@ -10,6 +10,9 @@
 #                                        crates.NOTICE.txt (their licence texts)
 #   packages.lambda-template-rust-worker server.js (wasm-bindgen's glue, then glue.js)
 #                                        and lambda_bg.wasm
+#   packages.lambda-template-rust-cli    `bin/lambda`, the same crate as a native command-line tool
+#                                        (src/bin/lambda.rs: `lambda check|run <file>`), the tool of
+#                                        the native template (modules/templates/native-template.nix)
 #   checks.lambda-template-rust-tests    `cargo test`, natively
 #   checks.lambda-template-rust-conformance
 #                                        the conformance kit on the package
@@ -91,6 +94,18 @@ in
         }
       );
 
+      # The crate's command-line tool, for the host: a checker and a runner, with
+      # the shape of any compiler's messages (the native template runs it, D99).
+      cli = craneLib.buildPackage (
+        common
+        // {
+          pname = "lambda-cli";
+          cargoArtifacts = craneLib.buildDepsOnly common;
+          cargoExtraArgs = "--bin lambda";
+          doCheck = false;
+        }
+      );
+
       worker =
         pkgs.runCommand "lambda-template-rust-worker"
           {
@@ -127,6 +142,7 @@ in
         inherit lambda-template-rust;
         lambda-template-rust-wasm = wasm;
         lambda-template-rust-worker = worker;
+        lambda-template-rust-cli = cli;
       };
       checks = {
         lambda-template-rust-tests = craneLib.cargoTest (
