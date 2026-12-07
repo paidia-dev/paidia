@@ -592,7 +592,7 @@ export class Engine {
       if (!remote)
         throw new PlaygroundError(
           "remote-unavailable",
-          `${names} of ${this.manifest.name} runs only on a remote: name one with configure({ remotes }) and remote="<name>"`,
+          `the worker ${names} of ${this.manifest.name} runs only on a remote, and this playground uses none: name one with configure({ remotes }) and remote="<name>"`,
         );
       // Code goes to the remote only after the reader's consent (or the site's, `sandbox.consent`).
       if (!remote.allowed())

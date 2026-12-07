@@ -335,6 +335,8 @@ describe("configure({ remotes }) (D93)", () => {
     [{ run: { url: "wss://run.example.org/", prefer: "both" } }, /prefer "both"/],
     [{ run: { url: "wss://run.example.org/", extra: 1 } }, /unknown key "extra"/],
     [{ run: { url: "wss://run.example.org/", roles: "lsp" } }, /roles "lsp" must be a list/],
+    [{ run: { url: "wss://run.example.org/", roles: [] } }, /roles \[\] must be a list/],
+    [{ run: { url: "wss://run.example.org/", roles: ["lsp", "lsp"] } }, /must be a list/],
     [{ run: { url: "wss://run.example.org/", roles: ["lps"] } }, /roles \["lps"\] must be a list/],
     [{ run: { url: "wss://run.example.org/", limits: { memoryMiB: 4 } } }, /limits.memoryMiB is 4/],
     [
@@ -385,11 +387,12 @@ describe("configure({ remotes }) (D93)", () => {
   });
 
   it("roles name what a remote serves, and then it is preferred (D125)", () => {
-    configure({ remotes: { run: { url: "wss://run.example.org/", roles: ["lsp"] } } });
-    expect(chooseRemote("run")).toMatchObject({
-      kind: "use",
-      remote: { prefer: "remote", roles: ["lsp"] },
-    });
+    const roles: ("outputs" | "lsp")[] = ["lsp"];
+    configure({ remotes: { run: { url: "wss://run.example.org/", roles } } });
+    roles.push("outputs");
+    const chosen = chooseRemote("run");
+    expect(chosen).toMatchObject({ kind: "use", remote: { prefer: "remote", roles: ["lsp"] } });
+    expect(chosen.kind === "use" && Object.isFrozen(chosen.remote.roles)).toBe(true);
   });
 
   it('a playground names a remote, never a URL: "off" is none, a URL is unknown, no name is "default"', () => {

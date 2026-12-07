@@ -474,12 +474,18 @@ function checkedRemote(name: string, value: unknown): RemoteSettings {
     bad("url holds credentials, a query or a fragment: a ticket goes in the hello, never in a URL");
   if (given["ticket"] !== undefined && typeof given["ticket"] !== "function")
     bad("ticket is a function that returns the ticket");
-  const roles = given["roles"];
+  // The site keeps its own list: this copy is what is checked and kept.
+  const roles = Array.isArray(given["roles"]) ? Object.freeze([...given["roles"]]) : given["roles"];
   if (
     roles !== undefined &&
-    !(Array.isArray(roles) && roles.every((r) => r === "outputs" || r === "lsp"))
+    !(
+      Array.isArray(roles) &&
+      roles.length > 0 &&
+      new Set(roles).size === roles.length &&
+      roles.every((r) => r === "outputs" || r === "lsp")
+    )
   )
-    bad(`roles ${JSON.stringify(roles)} must be a list of "outputs" and "lsp"`);
+    bad(`roles ${JSON.stringify(roles)} must be a list of "outputs" and "lsp", each once`);
   const prefer = given["prefer"] ?? (roles === undefined ? "local" : "remote");
   if (prefer !== "local" && prefer !== "remote")
     bad(`prefer ${JSON.stringify(prefer)} must be "local" or "remote"`);
@@ -504,7 +510,7 @@ function checkedRemote(name: string, value: unknown): RemoteSettings {
     ticket: given["ticket"] as (() => Promise<string>) | undefined,
     limits: limits === undefined ? undefined : Object.freeze(limits),
     prefer: prefer as "local" | "remote",
-    roles: roles as ("outputs" | "lsp")[] | undefined,
+    roles: roles as readonly ("outputs" | "lsp")[] | undefined,
   };
 }
 
@@ -531,7 +537,7 @@ function namedRemotes(
 const sameRemote = (a: RemoteSettings, b: RemoteSettings): boolean =>
   a.url === b.url &&
   a.prefer === b.prefer &&
-  `${a.roles}` === `${b.roles}` &&
+  JSON.stringify(a.roles) === JSON.stringify(b.roles) &&
   a.ticket === b.ticket &&
   JSON.stringify(a.limits) === JSON.stringify(b.limits);
 
