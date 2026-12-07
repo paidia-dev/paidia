@@ -8243,7 +8243,7 @@ lower a switch, reach a port or a frame, or be named by content (`docs/elements.
   and `controlView` find it through the host's parent and draw the component through the owner's
   portal: React and Preact `createPortal` in an `Outlet` child (core Preact's, no compat), Vue
   `<Teleport>`, Svelte `mount` with `context: new Map(getAllContexts())` (props as getters over
-  `createSubscriber`), Solid `<Portal mount>` over a views signal, Angular `createComponent` with
+  `createSubscriber`), Solid a root under the component's owner (`getOwner`, `runWithOwner`, `createRoot`, `insert`; no `For`, which would load Solid's list runtime on every page), Angular `createComponent` with
   `hostElement`, the app's `EnvironmentInjector` and the owner's injector, attached to the
   `ApplicationRef`. React, Preact, Vue and Solid give a host no wrapper owns a root of their own
   (no contexts). Svelte mounts without contexts. Angular has no injector to give: it throws a
@@ -8323,11 +8323,12 @@ lower a switch, reach a port or a frame, or be named by content (`docs/elements.
   `site-views`) so that no chunk is shared with the measured page, and `configurations` never loads
   them (`tests/frameworks.spec.ts` drives them). Paidia bytes, main to this change: react
   202498 to 203009, preact 203477 to 204093, vue 203378 to 203721, svelte 203217 to 203525,
-  solid 202806 to 203154, angular 208344 to 208749 (the largest, 4 kB under the ceiling); in
+  solid 202806 to 203158, angular 208344 to 208797 (the largest, 3.7 kB under the ceiling); in
   all, with the framework and the page: react 262686 to 263295, preact 210977 to 211559, vue
-  241984 to 242356, svelte 227843 to 228240, solid 255530 to 257756, angular 296038 to 296446.
-  The golden file list equals main's. A wrapper's module as a whole grew with `itemView`,
-  `controlView` and the portals (1943, 1991, 2232, 2513, 1954 and 1425 B for angular to 2399,
-  2414, 2630, 2875, 2397 and 1511), held by ceilings of their own (2600, 2600, 2800, 3000, 2600); a
-  page that imports only `Playground` is held to main's ceilings (components alone: react 1901,
-  preact 1784, vue 2050, svelte 1824, solid 1785 B).
+  241984 to 242356, svelte 227843 to 228242, solid 255530 to 255828, angular 296038 to 296402:
+  each total grows within 100 B of the wrapper's own bytes; what remains is the shared chunks'
+  reshuffle (`config`, `outputs`). The golden file list equals main's. A wrapper's module as a whole grew with `itemView`,
+  `controlView` and the portals (1943, 1991, 2232, 2513, 1954 and 1425 B for angular to 2402,
+  2412, 2632, 2878, 2401 and 1509), held by ceilings of their own (2600, 2600, 2800, 3000, 2600); a
+  page that imports only `Playground` is held to main's ceilings (components alone: react 1906,
+  preact 1780, vue 2050, svelte 1825, solid 1799 B).

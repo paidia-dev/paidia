@@ -3,12 +3,12 @@
  * The owners of a view's host (docs/plan.md D124). A view a site registers (an item view, a
  * control's view) draws into a host element the framework makes in the light DOM of the element's
  * own wrapper. `itemView(Component)` and `controlView(Component)` mount the component there
- * through `<Portal mount>`, rendered by the wrapper component that owns the element, so the
- * app's contexts reach it.
+ * into the host, in a root under the wrapper component that owns the element, so the app's
+ * contexts reach it.
  */
 import type { JSX } from "@solidjs/web";
 
-/** A view an owner draws: its host, and the portal's content. */
+/** A view an owner draws: its host, and what is drawn into it (inserted in a root of the owner). */
 export interface Entry {
   readonly host: Element;
   render(): JSX.Element;

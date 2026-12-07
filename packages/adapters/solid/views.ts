@@ -11,13 +11,13 @@
  *
  * The component gets the props `item` and `ctx` (controls: `control`, `context` and `version`),
  * as getters over a signal, so an update changes what it reads in place. It is rendered through
- * `<Portal mount>` by the wrapper component that owns the element, into the host the framework
+ * a root under the wrapper component that owns the element, into the host the framework
  * made in the element's light DOM: the app's contexts reach it and the site's stylesheet styles
  * it. A host no wrapper owns (a bare `<paidia-output>`) gets a root of its own. The component is
  * disposed when the view is destroyed. The item is frozen and checked by its schema first.
  */
 import { createComponent, createSignal, type Component } from "solid-js";
-import { Portal, render, type JSX } from "@solidjs/web";
+import { render, type JSX } from "@solidjs/web";
 import type { Item } from "../../element/generated/elements.ts";
 import { ownerOf } from "./portals.ts";
 
@@ -39,7 +39,7 @@ export interface ControlViewProps<Control = unknown, Context = unknown> {
   version: number;
 }
 
-/** Mounts `component` into `host`: through the owner's portal, else a root of its own. */
+/** Mounts `component` into `host`: through the owner, else a root of its own. */
 function mount<Props extends object>(
   host: HTMLElement,
   component: Component<Props>,
@@ -57,7 +57,7 @@ function mount<Props extends object>(
   const set = (next: Props) => void setState({ props: next });
   const owner = ownerOf(host.parentElement);
   if (owner) {
-    owner.add({ host, render: () => createComponent(Portal, { mount: host, children: draw() }) });
+    owner.add({ host, render: draw });
     return { set, destroy: () => owner.remove(host) };
   }
   const dispose = render(draw, host);
