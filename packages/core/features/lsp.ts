@@ -21,7 +21,7 @@ import {
   toDocumentRange,
 } from "../code-range.ts";
 import type { TextChange } from "../changes.ts";
-import { LspConnection, type LspSession } from "../lsp-session.ts";
+import { LspConnection, type LspLink, type LspSession } from "../lsp-session.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
 import type { EditorAdapter } from "../editor.ts";
 import { builtin, reachesRemote } from "../model/internals.ts";
@@ -93,18 +93,25 @@ export const lsp = /* @__PURE__ */ builtin<LspApi>("lsp", (host) => {
 
   // ---- the session
 
+  /** This playground's connection, as a session speaks through it. */
+  function linkOf(l: Connection): LspLink {
+    const why = core.why("auto");
+    return {
+      call: l.call,
+      on: l.on,
+      initialize: (params, timeoutMs) => l.initialize(params, why, { timeoutMs }),
+      sync: (message) => core.sync(l, message),
+    };
+  }
+
   /** The language-server session's connection (D85): one per engine, shared by its playgrounds. */
   function lspConnection(l: Connection): Promise<LspConnection> {
-    const why = core.why("auto");
+    const link = linkOf(l);
     const locale = core.options.locale;
     const started = l.shared(
       "lsp-session",
-      // `Connection.lsp` starts the server's worker with the session's own `initialize` (D113).
-      () =>
-        LspConnection.start(
-          (params, timeoutMs) => l.lsp(params, why, { timeoutMs }),
-          locale ? { locale } : {},
-        ),
+      // `Connection.initialize` starts the server's worker with the session's own parameters (D113).
+      () => LspConnection.start(link, locale ? { locale } : {}),
       (connection) => void connection.then((c) => c.close()).catch(() => {}),
     );
     // The server is initialized, for what asks next (the model's `initialize` for a run).
@@ -149,9 +156,9 @@ export const lsp = /* @__PURE__ */ builtin<LspApi>("lsp", (host) => {
       core.closeHeadless();
       const opened = connection.open(
         core.uri(),
-        l.manifest.languageId ?? l.manifest.id,
+        l.package.manifest.languageId ?? l.package.manifest.id,
         core.document().text,
-        (message) => core.sync(l, message),
+        linkOf(l),
       );
       session = opened;
       opened.applier = (edits) => applyServerEdits(edits);

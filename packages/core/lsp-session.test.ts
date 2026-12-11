@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { hostNegotiation, KINDS, PROTOCOL_VERSION } from "../protocol/index.ts";
-import { type Channel, initializeOver } from "../kernel/node.ts";
+import { type Channel, linkOver, pair } from "../kernel/node.ts";
 import { fake, type Handler, echoServer } from "./lsp-fake.ts";
 import { LspConnection, type LspSession } from "./lsp-session.ts";
 import { HOST_FEATURES_NAMED } from "../kernel/index.ts";
@@ -11,7 +11,7 @@ const cleanups: (() => Promise<void> | void)[] = [];
 async function echoConnection(): Promise<LspConnection> {
   const server = await echoServer();
   cleanups.push(() => server.terminate());
-  return LspConnection.start(initializeOver(server.channel));
+  return LspConnection.start(linkOver(server.channel));
 }
 afterEach(async () => {
   for (const c of cleanups.splice(0)) await c();
@@ -88,7 +88,7 @@ describe("the session's initialize (D84)", () => {
       subscribe: (h) => server.channel.subscribe(h),
       unsubscribe: (h) => server.channel.unsubscribe(h),
     };
-    (await LspConnection.start(initializeOver(channel), options)).close();
+    (await LspConnection.start(linkOver(channel), options)).close();
     const init = sent
       .map((t) => JSON.parse(t) as { method?: string; params: Record<string, unknown> })
       .find((m) => m.method === "initialize");
@@ -141,7 +141,7 @@ describe("the session's document", () => {
       ],
     ] as const) {
       const server = fake({ textDocumentSync: kind });
-      const connection = await LspConnection.start(initializeOver(server.channel));
+      const connection = await LspConnection.start(linkOver(server.channel));
       const session = connection.open(URI, "toy", "abcd");
       session.update("abxd");
       session.update("abXd");
@@ -169,11 +169,7 @@ describe("the session's document", () => {
       { textDocumentSync: 1, hoverProvider: true },
       { "textDocument/hover": () => null },
     );
-    const session = (await LspConnection.start(initializeOver(server.channel))).open(
-      URI,
-      "toy",
-      "a",
-    );
+    const session = (await LspConnection.start(linkOver(server.channel))).open(URI, "toy", "a");
     session.update("ab");
     await session.hover({ line: 0, character: 0 });
     expect(server.seen.at(-1)?.method).toBe("textDocument/didChange");
@@ -184,11 +180,7 @@ describe("the session's document", () => {
 
   it("settles at once for the version a server publishes, and ignores a version it has not been sent", async () => {
     const server = fake({ textDocumentSync: 1 });
-    const session = (await LspConnection.start(initializeOver(server.channel))).open(
-      URI,
-      "toy",
-      "a",
-    );
+    const session = (await LspConnection.start(linkOver(server.channel))).open(URI, "toy", "a");
     session.update("b");
     const waiting = session.diagnosticsSettled();
     server.push({
@@ -223,11 +215,7 @@ describe("the session's document", () => {
 
   it("answers diagnosticsSettled with an abort", async () => {
     const server = fake({ textDocumentSync: 1 });
-    const session = (await LspConnection.start(initializeOver(server.channel))).open(
-      URI,
-      "toy",
-      "a",
-    );
+    const session = (await LspConnection.start(linkOver(server.channel))).open(URI, "toy", "a");
     const controller = new AbortController();
     const waiting = session.diagnosticsSettled({ signal: controller.signal });
     controller.abort(new Error("stop"));
@@ -257,7 +245,7 @@ describe("the session's queries, with a server written for the test", () => {
     over: Record<string, unknown> = {},
   ): Promise<LspSession> {
     const server = fake({ ...caps, ...over }, handlers);
-    return (await LspConnection.start(initializeOver(server.channel))).open(URI, "toy", text);
+    return (await LspConnection.start(linkOver(server.channel))).open(URI, "toy", text);
   }
 
   it("reduces and validates what the server says", async () => {
@@ -389,7 +377,7 @@ describe("the session's queries, with a server written for the test", () => {
 
   it("answers the server's own requests: harmless ones yes, edits to this document only", async () => {
     const server = fake(caps);
-    const connection = await LspConnection.start(initializeOver(server.channel));
+    const connection = await LspConnection.start(linkOver(server.channel));
     const session = connection.open(URI, "toy", "let x = 1");
     const applied: unknown[] = [];
     session.applier = (edits) => {
@@ -417,5 +405,92 @@ describe("the session's queries, with a server written for the test", () => {
       { applied: false },
     ]);
     expect(applied).toHaveLength(1);
+  });
+
+  it("answers the server's own requests whether a document is open or not, while a playground that spoke to it is there (D133)", async () => {
+    const server = fake(caps);
+    const engine = linkOver(server.channel);
+    /** A playground's connection to the engine: its own handlers, gone when it closes. */
+    const playground = () => {
+      const offs: (() => void)[] = [];
+      const on: typeof engine.on = (row, handler) => {
+        const off = engine.on(row, handler);
+        offs.push(off);
+        return off;
+      };
+      return {
+        link: { ...engine, on },
+        close: () => {
+          for (const off of offs.splice(0)) off();
+        },
+      };
+    };
+    const [a, b] = [playground(), playground()];
+    const connection = await LspConnection.start(a.link);
+    let n = 0;
+    const ask = (method: string, params?: object) =>
+      server.push({ id: `srv-${++n}`, method, ...(params ? { params } : {}) });
+    const asked = () =>
+      settle().then(() =>
+        server.responses.splice(0).map((r) => [r.id, "result" in r ? r.result : r]),
+      );
+    // No document open yet.
+    ask("workspace/configuration", { items: [{}] });
+    ask("client/registerCapability", { registrations: [] });
+    ask("window/showMessageRequest", { type: 3, message: "?" });
+    expect(await asked()).toEqual([
+      ["srv-1", [null]],
+      ["srv-2", null],
+      ["srv-3", null],
+    ]);
+    // The playground that started the session goes; the other one's document closes.
+    const first = connection.open(URI, "toy", "a", a.link);
+    const second = connection.open("playground:///t/other.toy", "toy", "b", b.link);
+    first.close();
+    a.close();
+    second.close();
+    ask("workspace/configuration", { items: [{}, {}] });
+    ask("window/workDoneProgress/create", { token: 1 });
+    ask("workspace/workspaceFolders");
+    ask("workspace/applyEdit", { edit: { changes: { [URI]: [] } } });
+    expect(await asked()).toEqual([
+      ["srv-4", [null, null]],
+      ["srv-5", null],
+      ["srv-6", null],
+      ["srv-7", { applied: false, failureReason: "only this document may be edited" }],
+    ]);
+    connection.close();
+    engine.close();
+  });
+
+  it("answers a server that asks before it answers initialize at once, and is not held (D133)", async () => {
+    const [page, worker] = pair();
+    const early: unknown[] = [];
+    worker.subscribe((text) => {
+      const m = JSON.parse(text) as { id?: unknown; method?: string; error?: unknown };
+      if (m.method === "initialize") {
+        // It answers initialize only once its own request is answered.
+        const answer = () =>
+          worker.send(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { capabilities: {} } }));
+        const heard = (reply: string) => {
+          early.push(JSON.parse(reply));
+          worker.unsubscribe(heard);
+          answer();
+        };
+        worker.subscribe(heard);
+        worker.send(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: "early",
+            method: "window/showMessageRequest",
+            params: { type: 3, message: "?" },
+          }),
+        );
+      }
+    });
+    const link = linkOver(page);
+    await LspConnection.start(link, { timeoutMs: 1000 });
+    expect(early).toEqual([expect.objectContaining({ jsonrpc: "2.0", id: "early" })]);
+    link.close();
   });
 });

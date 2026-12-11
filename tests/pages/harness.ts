@@ -18,10 +18,18 @@ import type { FrameKind } from "../../packages/sandbox/frame/policy.ts";
 import { connectSrc } from "../../packages/sandbox/network/policy.ts";
 import { browserStorage } from "../../packages/core/storage.ts";
 import { createPlayground } from "../../packages/core/facade.ts";
-import { configure, open, type Why } from "../../packages/kernel/index.ts";
+import {
+  type CallOptions,
+  type Calls,
+  configure,
+  open,
+  type Why,
+} from "../../packages/kernel/index.ts";
 import {
   formatIssues,
   type Item,
+  METHOD,
+  type Method,
   manifestSchema,
   type Policy,
   validate,
@@ -235,12 +243,19 @@ const harness = {
     });
     editors.set(id, editor);
     await engine.activate();
-    // The page's own `initialize` on the engine's channel (a model goes through `Connection.lsp`).
-    const connection = await LspConnection.start(async (params, timeoutMs) => {
-      const link = new Client(engine.channel);
-      const result = await link.request("initialize", params, { timeoutMs }).result;
-      link.notify("initialized", {});
-      return { result, link };
+    // The session on the engine, by the rows, as a model's connection speaks for its document.
+    const owner = { uri };
+    const synced = {
+      [METHOD.didOpen.name]: METHOD.didOpen,
+      [METHOD.didChange.name]: METHOD.didChange,
+      [METHOD.didClose.name]: METHOD.didClose,
+    };
+    const connection = await LspConnection.start({
+      call: ((row: Method, params: unknown, { signal, timeoutMs }: CallOptions = {}) =>
+        engine.call(row, params, { signal, timeoutMs, owner })) as Calls["call"],
+      on: (row, handler) => engine.serve(row, handler, owner),
+      initialize: (params, timeoutMs) => engine.initialize(params, timeoutMs),
+      sync: ({ method, params }) => engine.sync(synced[method] as Method, params),
     });
     const opened = connection.open(uri, id, text);
     session = opened;
@@ -305,9 +320,10 @@ const harness = {
       },
       why,
     );
-    const produced = await conn.produce(
+    const produced = await conn.call(
+      METHOD.produce,
       { output: "run", textDocument: { uri: conn.uri }, trigger: "run" },
-      why,
+      { why },
     );
     const pg = createPlayground({ language: id, code });
     const ran = await pg.run("run");

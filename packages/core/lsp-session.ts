@@ -4,34 +4,43 @@
  * client of it, not its owner, so every query works with no editor and no
  * element.
  *
- * - `LspConnection`: one per engine connection. `initialize` (with the host's
- *   features and the page's locale, D84) and `initialized`, the server's capabilities, `publishDiagnostics` routed to the document it
- *   names, and the answers to the server's own requests (progress, configuration,
- *   registration, `workspace/applyEdit` for this host's documents only).
+ * - `LspConnection`: one per engine. `initialize` (with the host's features and the page's
+ *   locale, D84), the server's capabilities, and the answers to the server's own requests
+ *   (progress, configuration, registration, `workspace/applyEdit`, which edits the documents
+ *   open on it only) through each connection it speaks through, whether a document is open or
+ *   not.
  * - `LspSession`: one per document. `didOpen` when it is made, `didChange` (full
  *   or ranged, as the server asks) once the text settles or a query needs it,
- *   `didClose` when closed; its diagnostics with the version they are for, and
- *   the queries (`hover`, `completion`, `signatureHelp`, `definition`,
+ *   `didClose` when closed; its diagnostics with the version they are for, the edits the
+ *   server applies to it, and the queries (`hover`, `completion`, `signatureHelp`, `definition`,
  *   `references`, `highlights`, `foldingRanges`, `inlayHints`, `codeActions`,
  *   `format`, `rename`, `semanticTokens`), each asking only what the server
  *   offers, each timed.
  *
- * No CodeMirror and no DOM: it runs under Node, in a worker and on a page. On a page it
- * speaks through the kernel's connection (D111): `initialize` through `Connection.lsp`, the
- * queries through its link (a closed list), each document's sync through its own
- * playground's `Connection.sync`. Under Node, a JSON-RPC client on a channel does all three
- * (`kernel/node.ts`'s `initializeOver`). After a restart the engine replays `initialize` and
- * the open documents from what passed through its channel, so the session sends nothing
+ * No CodeMirror and no DOM: it runs under Node, in a worker and on a page. It speaks by the rows
+ * of the protocol's table (D133) through an `LspLink`: on a page the document's own connection
+ * to the kernel (D111), under Node a peer on a channel (`kernel/node.ts`'s `linkOver`). After a
+ * restart the engine replays `initialize` and the open documents, so the session sends nothing
  * again. Answers are validated (`queries/shape.ts`) before they leave.
  */
-import { ErrorCodes, isLocaleTag, KINDS, PROTOCOL_VERSION } from "../protocol/index.ts";
-import type { Position, Range } from "../protocol/index.ts";
+import {
+  type Deferred,
+  ErrorCodes,
+  isLocaleTag,
+  KINDS,
+  METHOD,
+  type PageRequest,
+  type Position,
+  PROTOCOL_VERSION,
+  type Range,
+} from "../protocol/index.ts";
+import { unknown } from "../protocol/schema.ts";
 import { offsetAt } from "../protocol/text.ts";
 import {
+  type Calls,
+  type Disposer,
   type DocumentSync,
   HOST_FEATURES_NAMED,
-  type QueryMethod,
-  type QueryNotification,
   RpcError,
 } from "../kernel/index.ts";
 import { diffText } from "./changes.ts";
@@ -146,27 +155,16 @@ function clientCapabilities(): Obj {
   };
 }
 
-/** What the session needs of a server: its queries, its own messages, and (under Node) document sync. */
-export interface LspLink {
-  request<T = unknown>(
-    method: QueryMethod,
-    params?: unknown,
-    options?: { timeoutMs?: number },
-  ): { readonly result: Promise<T>; cancel(): void };
-  notify(method: QueryNotification | DocumentSync["method"], params?: unknown): void;
-  onNotification(method: string, handler: (params: unknown) => void): () => void;
-  onRequest(method: string, handler: (params: unknown) => unknown): void;
-  close(reason?: string): void;
+/** What a session needs of a server: its queries, its own messages, its start and the document's sync. */
+export interface LspLink extends Pick<Calls, "call" | "on"> {
+  /** Sends `initialize` with `params`, then `initialized`; the server may take `timeoutMs` to answer. */
+  initialize(
+    params: Readonly<Record<string, unknown>>,
+    timeoutMs: number,
+  ): Promise<{ readonly capabilities?: Readonly<Record<string, unknown>> | undefined }>;
+  /** Tells the server the document's text. */
+  sync(message: DocumentSync): void;
 }
-
-/**
- * Sends `initialize` with `params`, then `initialized`; gives the server's answer and the link
- * its queries go through. `timeoutMs` is how long the server may take to answer.
- */
-export type Initialize = (
-  params: Record<string, unknown>,
-  timeoutMs: number,
-) => Promise<{ result: unknown; link: LspLink }>;
 
 export interface ConnectionOptions {
   /** How long a request may take before it fails with `Timeout` (default 30 s). */
@@ -180,50 +178,60 @@ export interface ConnectionOptions {
   locale?: string;
 }
 
+/** The answer to an edit of a document this host does not hold. */
+const notHeld = { applied: false, failureReason: "only this document may be edited" } as const;
+
+/**
+ * Serves the server's own requests on `link`: those about no document with the answers of a client
+ * that has nothing to give (none needs the reader, and none may do more than it says), and
+ * `applyEdit` by `edit`, which applies to the documents open on the server only.
+ */
+function serveServer(
+  link: LspLink,
+  edit: (asked: unknown) => { applied: boolean; failureReason?: string },
+): readonly Disposer[] {
+  const nothing = () => null;
+  return [
+    link.on(METHOD.createProgress, nothing),
+    link.on(METHOD.registerCapability, nothing),
+    link.on(METHOD.unregisterCapability, nothing),
+    link.on(METHOD.showMessageRequest, nothing),
+    link.on(METHOD.workspaceFolders, nothing),
+    link.on(METHOD.configuration, ({ items }) => items.map(nothing)),
+    link.on(METHOD.applyEdit, (p) => edit(p.edit)),
+  ];
+}
+
 /** The server's connection, once initialized. */
 export class LspConnection {
-  readonly link: LspLink;
   readonly capabilities: Capabilities;
   /** The server's own capabilities object, for what `Capabilities` does not say. */
-  readonly server: Obj;
+  readonly server: Readonly<Obj>;
   readonly timeoutMs: number;
+  /** The link it was started through. */
+  readonly #link: LspLink;
   readonly #sessions = new Map<string, LspSession>();
+  /**
+   * What it serves of the server's own requests, once for each connection it speaks through (known
+   * by its `on`), from `initialize` until `close()`: whether a document is open or not.
+   */
+  readonly #serving = new Map<LspLink["on"], readonly Disposer[]>();
   #closed = false;
 
-  private constructor(link: LspLink, server: Obj, timeoutMs: number) {
-    this.link = link;
-    const client = link;
+  private constructor(link: LspLink, server: Readonly<Obj>, timeoutMs: number) {
+    this.#link = link;
     this.server = server;
     this.capabilities = capabilitiesOf(server);
     this.timeoutMs = timeoutMs;
-    client.onNotification("textDocument/publishDiagnostics", (params) => {
-      const p = obj(params);
-      const uri = typeof p?.["uri"] === "string" ? p["uri"] : undefined;
-      const session = uri === undefined ? undefined : this.#sessions.get(uri);
-      if (!p || !session) return;
-      const version = typeof p["version"] === "number" ? p["version"] : undefined;
-      session.received(shape.diagnostics(p["diagnostics"]), version);
-    });
-    // The server's requests: none of these needs the reader, and none may do more than it says.
-    client.onRequest("window/workDoneProgress/create", () => null);
-    client.onRequest("client/registerCapability", () => null);
-    client.onRequest("client/unregisterCapability", () => null);
-    client.onRequest("window/showMessageRequest", () => null);
-    client.onRequest("workspace/workspaceFolders", () => null);
-    client.onRequest("workspace/configuration", (params) => {
-      const items = obj(params)?.["items"];
-      return Array.isArray(items) ? items.map(() => null) : [];
-    });
-    client.onRequest("workspace/applyEdit", (params) => this.#applyEdit(params));
   }
 
-  /** Initializes a server with this host's capabilities (`initialize` gives its answer and link). */
-  static async start(
-    initialize: Initialize,
-    options: ConnectionOptions = {},
-  ): Promise<LspConnection> {
+  /** Initializes the server behind `link` with this host's capabilities. */
+  static async start(link: LspLink, options: ConnectionOptions = {}): Promise<LspConnection> {
     const timeoutMs = options.timeoutMs ?? 30_000;
-    const { result, link } = await initialize(
+    // Served before `initialize`: a server may ask as soon as it has answered.
+    let made: LspConnection | undefined;
+    const serving = serveServer(link, (edit) => made?.applyEdit(edit) ?? notHeld);
+    const answer = link.initialize(
       {
         processId: null,
         rootUri: null,
@@ -235,29 +243,30 @@ export class LspConnection {
       },
       Math.max(timeoutMs, 120_000),
     );
-    return new LspConnection(link, obj(obj(result)?.["capabilities"]) ?? {}, timeoutMs);
+    let capabilities: Readonly<Obj>;
+    try {
+      ({ capabilities = {} } = await answer);
+    } catch (error) {
+      for (const off of serving) off();
+      throw error;
+    }
+    made = new LspConnection(link, capabilities, timeoutMs);
+    made.#serving.set(link.on, serving);
+    return made;
   }
 
   /**
-   * Opens `uri` with `text` and returns its session. `sync` sends the document's `didOpen`,
-   * `didChange` and `didClose` (on a page: its playground's admitted `Connection.sync`);
-   * by default they go through the link, as under Node.
+   * Opens `uri` with `text` and returns its session, which speaks through `link`: on a page its own
+   * playground's connection, by default the link the server was started through.
    */
-  open(
-    uri: string,
-    languageId: string,
-    text: string,
-    sync?: (message: DocumentSync) => void,
-  ): LspSession {
-    const old = this.#sessions.get(uri);
-    if (old) old.close();
-    const session = new LspSession(
-      this,
-      uri,
-      languageId,
-      text,
-      sync ?? ((message) => this.link.notify(message.method, message.params)),
-    );
+  open(uri: string, languageId: string, text: string, link: LspLink = this.#link): LspSession {
+    if (!this.#serving.has(link.on))
+      this.#serving.set(
+        link.on,
+        serveServer(link, (edit) => this.applyEdit(edit)),
+      );
+    this.#sessions.get(uri)?.close();
+    const session = new LspSession(this, uri, languageId, text, link);
     this.#sessions.set(uri, session);
     return session;
   }
@@ -267,14 +276,14 @@ export class LspConnection {
     if (this.#sessions.get(session.uri) === session) this.#sessions.delete(session.uri);
   }
 
-  #applyEdit(params: unknown): { applied: boolean; failureReason?: string } {
-    const edit = shape.workspaceEdit(obj(params)?.["edit"]);
+  /** @internal The server's `workspace/applyEdit`, whichever session's link it came through. */
+  applyEdit(asked: unknown): { applied: boolean; failureReason?: string } {
+    const edit = shape.workspaceEdit(asked);
     if (!edit || edit.unsupported) return { applied: false, failureReason: "unsupported edit" };
     const uris = Object.keys(edit.changes);
     const sessions = uris.map((u) => this.#sessions.get(u));
     // Edits apply to this host's documents only; anything else is refused whole.
-    if (uris.length === 0 || sessions.some((s) => !s?.applier))
-      return { applied: false, failureReason: "only this document may be edited" };
+    if (uris.length === 0 || sessions.some((s) => !s?.applier)) return notHeld;
     for (const [i, uri] of uris.entries())
       if (!(sessions[i] as LspSession).applier?.(edit.changes[uri] as shape.TextEdit[]))
         return { applied: false };
@@ -285,12 +294,13 @@ export class LspConnection {
     return this.#closed;
   }
 
-  /** Rejects what waits and sends nothing more (the engine stopped). */
+  /** Nothing more is sent or served (the engine stopped). */
   close(): void {
     this.#closed = true;
     for (const s of [...this.#sessions.values()]) s.detach();
     this.#sessions.clear();
-    this.link.close("the language server connection closed");
+    for (const off of [...this.#serving.values()].flat()) off();
+    this.#serving.clear();
   }
 }
 
@@ -309,7 +319,9 @@ export class LspSession {
   readonly uri: string;
   readonly languageId: string;
   readonly #connection: LspConnection;
-  readonly #sync: (message: DocumentSync) => void;
+  readonly #link: LspLink;
+  /** What it serves of the server's messages: its diagnostics, until `detach()`. */
+  readonly #serves: readonly Disposer[];
   #text: string;
   #sent: string;
   #version = 1;
@@ -330,15 +342,20 @@ export class LspSession {
     uri: string,
     languageId: string,
     text: string,
-    sync: (message: DocumentSync) => void,
+    link: LspLink,
   ) {
     this.#connection = connection;
-    this.#sync = sync;
+    this.#link = link;
     this.uri = uri;
     this.languageId = languageId;
     this.#text = text;
     this.#sent = text;
-    sync({
+    this.#serves = [
+      link.on(METHOD.diagnostics, (p) => {
+        if (p.uri === uri) this.#received(shape.diagnostics(p.diagnostics), p.version ?? undefined);
+      }),
+    ];
+    link.sync({
       method: "textDocument/didOpen",
       params: { textDocument: { uri, languageId, version: 1, text } },
     });
@@ -420,15 +437,14 @@ export class LspSession {
     this.#version++;
     this.#sent = after;
     this.#sentAt = Date.now();
-    this.#sync({
+    this.#link.sync({
       method: "textDocument/didChange",
       params: { textDocument: { uri: this.uri, version: this.#version }, contentChanges: content },
     });
     for (const listener of [...this.#sentListeners]) listener(this.#version, after);
   }
 
-  /** @internal The server's diagnostics, from the connection. */
-  received(items: shape.DiagnosticAnswer[], version: number | undefined): void {
+  #received(items: shape.DiagnosticAnswer[], version: number | undefined): void {
     if (this.#closed || (version !== undefined && version > this.#version)) return;
     this.#diagnostics = { items, version };
     for (const listener of [...this.#diagnosticListeners]) listener(this.#diagnostics);
@@ -468,16 +484,23 @@ export class LspSession {
     });
   }
 
+  /** The server's answer to one request, as it came. */
+  async #answer<P>(row: PageRequest<P, Deferred, "none">, params: P): Promise<unknown> {
+    const { timeoutMs } = this.#connection;
+    const read = (await this.#link.call(row, params, { timeoutMs })).validate(unknown());
+    return read.ok ? read.value : undefined;
+  }
+
   /** Sends a request about this document, after the server has its text. */
-  async #ask(method: QueryMethod, params: Obj, capable: boolean): Promise<unknown> {
+  async #ask<P extends { textDocument: { uri: string } }>(
+    row: PageRequest<P, Deferred, "none">,
+    params: Omit<P, "textDocument">,
+    capable: boolean,
+  ): Promise<unknown> {
     if (this.#closed || this.#connection.closed || !capable) return undefined;
     this.flush();
     try {
-      return await this.#connection.link.request(
-        method,
-        { textDocument: { uri: this.uri }, ...params },
-        { timeoutMs: this.#connection.timeoutMs },
-      ).result;
+      return await this.#answer(row, { textDocument: { uri: this.uri }, ...params } as P);
     } catch (error) {
       // The document moved on, or the server gave up on it: nothing to say, not a failure.
       if (
@@ -495,9 +518,7 @@ export class LspSession {
   }
 
   async hover(at: Position): Promise<shape.HoverAnswer | null> {
-    return shape.hover(
-      await this.#ask("textDocument/hover", { position: at }, this.capabilities.hover),
-    );
+    return shape.hover(await this.#ask(METHOD.hover, { position: at }, this.capabilities.hover));
   }
 
   async completion(
@@ -505,7 +526,7 @@ export class LspSession {
     context: { triggerCharacter?: string; explicit?: boolean } = {},
   ): Promise<shape.CompletionAnswer> {
     const raw = await this.#ask(
-      "textDocument/completion",
+      METHOD.completion,
       {
         position: at,
         context:
@@ -537,7 +558,7 @@ export class LspSession {
     context: { triggerCharacter?: string; retrigger?: boolean } = {},
   ): Promise<shape.SignatureAnswer | null> {
     const raw = await this.#ask(
-      "textDocument/signatureHelp",
+      METHOD.signatureHelp,
       {
         position: at,
         context: {
@@ -555,14 +576,14 @@ export class LspSession {
 
   async definition(at: Position): Promise<shape.Location[]> {
     return shape.locations(
-      await this.#ask("textDocument/definition", { position: at }, this.capabilities.definition),
+      await this.#ask(METHOD.definition, { position: at }, this.capabilities.definition),
     );
   }
 
   async references(at: Position, includeDeclaration = true): Promise<shape.Location[]> {
     return shape.locations(
       await this.#ask(
-        "textDocument/references",
+        METHOD.references,
         { position: at, context: { includeDeclaration } },
         this.capabilities.references,
       ),
@@ -571,18 +592,12 @@ export class LspSession {
 
   async highlights(at: Position): Promise<shape.Highlight[]> {
     return shape.highlights(
-      await this.#ask(
-        "textDocument/documentHighlight",
-        { position: at },
-        this.capabilities.highlight,
-      ),
+      await this.#ask(METHOD.documentHighlight, { position: at }, this.capabilities.highlight),
     );
   }
 
   async foldingRanges(): Promise<shape.FoldingRange[]> {
-    return shape.foldingRanges(
-      await this.#ask("textDocument/foldingRange", {}, this.capabilities.folding),
-    );
+    return shape.foldingRanges(await this.#ask(METHOD.foldingRange, {}, this.capabilities.folding));
   }
 
   /** The hints over `range` (all the document by default), and the version they are for. */
@@ -593,7 +608,7 @@ export class LspSession {
       end: positionOf(this.#sent, this.#sent.length),
     };
     const raw = await this.#ask(
-      "textDocument/inlayHint",
+      METHOD.inlayHint,
       { range: range ?? whole },
       this.capabilities.inlayHints,
     );
@@ -606,7 +621,7 @@ export class LspSession {
   ): Promise<shape.CodeAction[]> {
     const here = this.#diagnostics.items.filter((d) => overlaps(d.range, range));
     const raw = await this.#ask(
-      "textDocument/codeAction",
+      METHOD.codeAction,
       {
         range,
         context: {
@@ -623,9 +638,10 @@ export class LspSession {
       actions.map(async (a) => {
         if (!a.needsResolve || !resolvable) return a;
         const resolved = shape.codeActions([
-          await this.#connection.link
-            .request("codeAction/resolve", a.raw, { timeoutMs: this.#connection.timeoutMs })
-            .result.catch(() => undefined),
+          // The server's own action, sent back whole.
+          await this.#answer(METHOD.codeActionResolve, a.raw as { title: string }).catch(
+            () => undefined,
+          ),
         ])[0];
         return resolved ? { ...resolved, needsResolve: false } : a;
       }),
@@ -639,8 +655,8 @@ export class LspSession {
     const caps = this.capabilities;
     const options = { tabSize: 2, insertSpaces: true };
     const raw = range
-      ? await this.#ask("textDocument/rangeFormatting", { range, options }, caps.rangeFormat)
-      : await this.#ask("textDocument/formatting", { options }, caps.format);
+      ? await this.#ask(METHOD.rangeFormatting, { range, options }, caps.rangeFormat)
+      : await this.#ask(METHOD.formatting, { options }, caps.format);
     if (raw === undefined || raw === null) return null;
     return { edits: shape.textEdits(raw), version };
   }
@@ -653,9 +669,7 @@ export class LspSession {
     this.flush();
     if (!this.capabilities.rename) return null;
     if (obj(this.#connection.server["renameProvider"])?.["prepareProvider"] !== true) return {};
-    return shape.prepareRename(
-      await this.#ask("textDocument/prepareRename", { position: at }, true),
-    );
+    return shape.prepareRename(await this.#ask(METHOD.prepareRename, { position: at }, true));
   }
 
   /** The edit that renames the symbol at `at`; null when the server refuses or there is no symbol. */
@@ -666,11 +680,7 @@ export class LspSession {
     this.flush();
     const version = this.#version;
     if ((await this.prepareRename(at)) === null) return null;
-    const raw = await this.#ask(
-      "textDocument/rename",
-      { position: at, newName },
-      this.capabilities.rename,
-    );
+    const raw = await this.#ask(METHOD.rename, { position: at, newName }, this.capabilities.rename);
     const edit = shape.workspaceEdit(raw);
     return edit ? { edit, version } : null;
   }
@@ -682,11 +692,7 @@ export class LspSession {
     const provider = obj(this.#connection.server["semanticTokensProvider"]);
     const legend = obj(provider?.["legend"])?.["tokenTypes"];
     if (!Array.isArray(legend)) return null;
-    const raw = await this.#ask(
-      "textDocument/semanticTokens/full",
-      {},
-      this.capabilities.semanticTokens,
-    );
+    const raw = await this.#ask(METHOD.semanticTokens, {}, this.capabilities.semanticTokens);
     if (raw === undefined || raw === null) return null;
     return { tokens: shape.semanticTokens(raw, legend.map(String)), version };
   }
@@ -712,6 +718,7 @@ export class LspSession {
     this.#closed = true;
     clearTimeout(this.#timer);
     this.#timer = undefined;
+    for (const off of this.#serves) off();
   }
 
   /** Tells the server the document is closed. */
@@ -720,7 +727,10 @@ export class LspSession {
     this.detach();
     this.#connection.forget(this);
     if (!this.#connection.closed)
-      this.#sync({ method: "textDocument/didClose", params: { textDocument: { uri: this.uri } } });
+      this.#link.sync({
+        method: "textDocument/didClose",
+        params: { textDocument: { uri: this.uri } },
+      });
   }
 }
 

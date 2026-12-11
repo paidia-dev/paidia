@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Admission } from "./admit.ts";
-import { initializeOver, NODE_ENTRY, pair, readerToken } from "./node.ts";
+import { linkOver, NODE_ENTRY, pair, readerToken } from "./node.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -15,7 +15,7 @@ describe("the kernel's Node entry (D111)", () => {
     expect(NODE_ENTRY).toBe("paidia-kernel-node-entry");
   });
 
-  it("initializes a server on a channel: initialize, then initialized, and the client as the link", async () => {
+  it("initializes a server on a channel: initialize, then initialized", async () => {
     const [page, server] = pair();
     const seen: string[] = [];
     server.subscribe((text) => {
@@ -24,8 +24,8 @@ describe("the kernel's Node entry (D111)", () => {
       if (m.method === "initialize")
         server.send(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { capabilities: {} } }));
     });
-    const { result, link } = await initializeOver(page)({ processId: null }, 1000);
-    expect(result).toEqual({ capabilities: {} });
+    const link = linkOver(page);
+    expect(await link.initialize({ processId: null }, 1000)).toEqual({ capabilities: {} });
     expect(seen).toEqual(["initialize", "initialized"]);
     link.close();
   });
