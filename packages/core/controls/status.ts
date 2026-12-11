@@ -32,7 +32,9 @@ export function playgroundStatus(pg: Playground, t: Translator = pageLanguage())
   const remote = state.remote;
   if (remote?.status === "queued")
     return t("remoteQueued", { host: remote.host, place: t.number((remote.queued ?? 0) + 1) });
-  if (remote?.status === "refused" && remote.retrySeconds !== undefined)
+  // Not when all it refused is a server that another playground of the engine wants.
+  const failed = state.engine === "failed" || state.server === "failed";
+  if (failed && remote?.status === "refused" && remote.retrySeconds !== undefined)
     return t("remoteMaintenance", { host: remote.host, seconds: t.number(remote.retrySeconds) });
   switch (state.engine) {
     case "loading":

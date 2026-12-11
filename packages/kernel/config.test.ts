@@ -395,6 +395,54 @@ describe("configure({ remotes }) (D93)", () => {
     expect(chosen.kind === "use" && Object.isFrozen(chosen.remote.roles)).toBe(true);
   });
 
+  it("reads each setting of a remote once: a getter cannot hand in a list that was not checked", () => {
+    const live = ["lsp"];
+    const answers: unknown[] = [["lsp"], live, live, live];
+    const remote = {
+      url: "wss://run.example.org/",
+      get roles() {
+        return answers.shift();
+      },
+    };
+    configure({ remotes: { run: remote as never } });
+    expect(answers).toHaveLength(3);
+    live.push("anything");
+    const chosen = chooseRemote("run");
+    expect(chosen).toMatchObject({ kind: "use", remote: { roles: ["lsp"] } });
+    expect(chosen.kind === "use" && Object.isFrozen(chosen.remote.roles)).toBe(true);
+  });
+
+  it("reads a remote's settings wherever the object holds them, each once", () => {
+    const reads: string[] = [];
+    const read = <T>(name: string, value: T): T => {
+      reads.push(name);
+      return value;
+    };
+    const ticket = async () => "t";
+    class SiteRemote {
+      get url() {
+        return read("url", "wss://run.example.org/");
+      }
+      get ticket() {
+        return read("ticket", ticket);
+      }
+      get limits() {
+        return read("limits", { wallSeconds: 5 });
+      }
+      get prefer() {
+        return read("prefer", "local" as const);
+      }
+      get roles() {
+        return read("roles", ["lsp" as const]);
+      }
+    }
+    configure({ remotes: { run: new SiteRemote() } });
+    expect(reads.toSorted()).toEqual(["limits", "prefer", "roles", "ticket", "url"]);
+    expect(chooseRemote("run")).toMatchObject({
+      remote: { ticket, limits: { wallSeconds: 5 }, prefer: "local", roles: ["lsp"] },
+    });
+  });
+
   it('a playground names a remote, never a URL: "off" is none, a URL is unknown, no name is "default"', () => {
     expect(chooseRemote("off")).toEqual({ kind: "none" });
     expect(chooseRemote("wss://run.example.org/")).toEqual({

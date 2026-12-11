@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { assemble, type ManifestSource } from "../../build/assemble.ts";
 import { startNodeWorker } from "../../conformance/node-host.ts";
 import { Engine, type Launched, type Launcher } from "../../testing/node.ts";
-import type { Manifest, Variant } from "../../protocol/index.ts";
+import type { Manifest, PlaygroundError, Variant } from "../../protocol/index.ts";
 import { fakeLanguage } from "../kernel-fake.ts";
 
 const fixture = join(import.meta.dirname, "..", "..", "conformance", "fixtures", "echo");
@@ -35,21 +35,81 @@ function launcherFor(dir: string): Launcher {
         files: Object.keys(files).map((path) => ({ path })),
       } as unknown as Variant;
       const worker = startNodeWorker(dir, variant);
+      let stopped = false;
       return {
         channel: worker.channel,
         ready: worker.ready,
-        onFailed: (handler) => void worker.exited.then(() => handler("the worker ended")),
+        onFailed: (handler) =>
+          void worker.exited.then(() => {
+            if (!stopped) handler("the worker ended");
+          }),
         refused: worker.refused,
-        stop: () => void worker.terminate(),
+        stop: () => {
+          stopped = true;
+          void worker.terminate();
+        },
       };
     },
     close: () => {},
   };
 }
 
-/** The package as the registry gives it, over an engine that starts its workers in Node. */
-export async function echoLanguage(): Promise<unknown> {
-  const { dir, manifest } = await echoPackage();
+/** A site's remote, as a test sets it while the model lives. */
+export interface TestRemote {
+  /** Whether the reader agreed to send code there. */
+  agreed: boolean;
+  /** Why it refuses every worker; unset, it runs the echo worker. */
+  refuses?: PlaygroundError | undefined;
+  /** How many workers it was asked to start. Counted by the rig, from 0. */
+  asked?: number;
+  /** Restarts the engine's workers, as it does when one of them fails. Set by the rig. */
+  restart?: (reason: string) => Promise<void>;
+}
+
+const remoteFor = (
+  server: TestRemote,
+  dir: string,
+  variant: Variant,
+): NonNullable<ConstructorParameters<typeof Engine>[0]["remote"]> => ({
+  name: "run",
+  host: "run.example.org",
+  prefer: "remote",
+  roles: ["lsp"],
+  allowed: () => server.agreed,
+  launcher: async () => ({
+    start: (id): Launched => {
+      server.asked = (server.asked ?? 0) + 1;
+      if (server.refuses) {
+        const ready = Promise.reject(server.refuses);
+        ready.catch(() => {});
+        const channel = { send: () => {}, subscribe: () => {}, unsubscribe: () => {} };
+        return { channel, ready, onFailed: () => {}, refused: [], stop: () => {} };
+      }
+      const files = Object.fromEntries(variant.files.map((f) => [f.path, new Blob()]));
+      return launcherFor(dir).start(id, variant.entry, variant.module ?? false, files);
+    },
+    close: () => {},
+  }),
+});
+
+/**
+ * The package as the registry gives it, over an engine that starts its workers in Node. With
+ * `server`, the language server is a second worker with no browser variant (D99), and runs on
+ * that remote (D125).
+ */
+export async function echoLanguage(server?: TestRemote): Promise<unknown> {
+  const { dir, manifest: whole } = await echoPackage();
+  const manifest: Manifest = server
+    ? {
+        ...whole,
+        workers: [
+          ...whole.workers.map((w) => ({ ...w, serves: ["outputs" as const] })),
+          { id: "native", serves: ["lsp"], variants: [] },
+        ],
+      }
+    : whole;
+  const [variant] = whole.workers[0]?.variants ?? [];
+  const remote = server && variant && remoteFor(server, dir, variant);
   const base = pathToFileURL(`${dir}/`);
   const engine = new Engine({
     manifest,
@@ -57,6 +117,11 @@ export async function echoLanguage(): Promise<unknown> {
     launch: async () => launcherFor(dir),
     fetch: async (url) => new Response(await readFile(fileURLToPath(url))),
     missing: () => [],
+    ...(remote ? { remote } : {}),
   });
-  return fakeLanguage({ manifest, engine });
+  if (server) {
+    server.asked = 0;
+    server.restart = (reason) => engine.restart(reason);
+  }
+  return fakeLanguage({ manifest, engine, ...(remote ? { remoteAllowed: remote.allowed } : {}) });
 }

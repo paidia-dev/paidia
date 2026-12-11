@@ -105,6 +105,7 @@ import {
   type ComposedDocument,
   type EngineClient,
   type Internals,
+  reachesRemote,
   type StoredSource,
 } from "./internals.ts";
 import type {} from "../features/input.ts";
@@ -1184,7 +1185,7 @@ export class Model extends EventTarget {
     for (const client of this.#clients) if (client.held?.(conn, kind, by, check)) held = true;
     // No feature to ask the reader: an output that follows the code never starts a remote.
     return (
-      held || (kind === "auto" && conn.remoteWorkers.length > 0 && !this.#features.has("remote"))
+      held || (kind === "auto" && reachesRemote(conn, "outputs") && !this.#features.has("remote"))
     );
   }
 
@@ -1207,7 +1208,7 @@ export class Model extends EventTarget {
       if (refused) throw refused;
     }
     // Without the feature that asks the reader, nothing is sent to a remote.
-    if (l.remoteWorkers.length > 0 && !this.#features.has("remote"))
+    if (reachesRemote(l, "outputs") && !this.#features.has("remote"))
       throw new PlaygroundError(
         "remote-consent",
         `${l.manifest.name} runs on the site's remote, and this model has no \`remote\` feature to ask the reader`,
@@ -1285,15 +1286,13 @@ export class Model extends EventTarget {
   }
 
   /**
-   * The language server's worker is on the site's remote and the reader has not agreed (D125):
-   * nothing they type goes there, so the server starts with the press that agrees, and until
-   * then the editor has none (no diagnostics), while the other roles run.
+   * The language server's worker is on the site's remote and the reader has not agreed, or no
+   * feature can ask them (D125): nothing they type goes there, so the server starts with the
+   * press that agrees, and until then the editor has none (no diagnostics), while the other
+   * roles run.
    */
   #serverHeld(l: Connection): boolean {
-    return (
-      !l.consented &&
-      l.manifest.workers.some((w) => w.serves.includes("lsp") && l.remoteWorkers.includes(w.id))
-    );
+    return reachesRemote(l, "lsp") && !(l.consented && this.#features.has("remote"));
   }
 
   /** The `full` rung (D114): the editor has the language server, and so does a model without one. */
@@ -1358,7 +1357,9 @@ export class Model extends EventTarget {
             },
           },
           why,
-          { roles: this.#roles() },
+          // What a run needs. A language server that did not start (its remote refused) is no
+          // part of it, and one that did is told with the others.
+          { roles: ["outputs"] },
         )
         .then(({ link }) => link.close());
       made.catch(() => l.unshare("lsp-initialized", made));

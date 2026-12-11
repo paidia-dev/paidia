@@ -49,16 +49,23 @@ describe("the toolbar's activity", () => {
     );
     expect(queued.kind).toBe("busy");
     expect(queued.text).toContain("run.example.org");
-    const refused = fake({
-      state: {
-        engine: "failed",
-        error: { message: "run.example.org is down for maintenance" },
-        remote: { ...remote, status: "refused", retrySeconds: 90 },
-      },
-    });
-    const activity = playgroundActivity(refused, 0, t);
-    expect(activity.kind).toBe("failed");
-    expect(activity.text).toBe(playgroundFailure(refused, t));
+    const refused = (state: Record<string, unknown>) =>
+      fake({
+        state: {
+          ...state,
+          error: { message: "run.example.org is down for maintenance" },
+          remote: { ...remote, status: "refused", retrySeconds: 90 },
+        },
+      });
+    // The whole engine, or the language server alone while Run works here (D125).
+    for (const state of [{ engine: "failed" }, { server: "failed" }]) {
+      const activity = playgroundActivity(refused(state), 0, t);
+      expect(activity.kind).toBe("failed");
+      expect(activity.text).toContain("run.example.org");
+      expect(activity.text).toBe(playgroundFailure(refused(state), t));
+    }
+    // A server that only another playground of the engine uses is no problem of this one.
+    expect(playgroundActivity(refused({ server: "none" }), 0, t).kind).toBe("none");
   });
 
   test("a download of a known size has a fraction and a percentage in its words", () => {

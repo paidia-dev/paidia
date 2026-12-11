@@ -996,7 +996,7 @@ describe("engine: workers on the remote (D93)", () => {
     expect(log).toContain("start server wasm/server.js wasm/server.js");
   });
 
-  it("fails, with the remote's own error, when a worker has nowhere else to run", async () => {
+  it("fails a worker with nowhere else to run alone, with the remote's own error, at each ask", async () => {
     const { launch } = launcher(() => ({ name: "toy" }));
     const refusal = new PlaygroundError("remote-refused", "the remote run.example.org is full");
     const { remote } = remoteOf({ fails: refusal });
@@ -1008,8 +1008,9 @@ describe("engine: workers on the remote (D93)", () => {
       missing: () => [],
       remote,
     });
-    await expect(engine.activate()).rejects.toMatchObject({ code: "remote-refused" });
-    expect(engine.state.kind).toBe("failed");
+    // Run needs both workers: the one that runs here does not make it whole.
+    for (const _press of [1, 2]) await expect(engine.activate(["outputs"])).rejects.toBe(refusal);
+    expect(engine.state.kind).toBe("ready");
   });
 
   it("tells a queue position while a worker waits for room", () => {
@@ -1268,10 +1269,13 @@ describe("a role placed on a remote (D125)", () => {
       },
     ],
   });
-  /** One worker per role, as a package with a separate language server has. */
-  const split = (): Manifest => ({
+  /** One worker per role, as a package with a separate language server has; `native` (D99): it has no browser variant. */
+  const split = (native = false): Manifest => ({
     ...manifest(),
-    workers: [worker("out", ["outputs"], "out.js"), worker("lsp", ["lsp"], "lsp.js")],
+    workers: [
+      worker("out", ["outputs"], "out.js"),
+      { ...worker("lsp", ["lsp"], "lsp.js"), ...(native ? { variants: [] } : {}) },
+    ],
   });
   const fetchRole = async (url: URL) => {
     const body = FILES_BY_ROLE[url.pathname.replace(/^\//, "")];
@@ -1299,8 +1303,9 @@ describe("a role placed on a remote (D125)", () => {
     over: {
       roles?: ("outputs" | "lsp")[] | undefined;
       prefer?: "local" | "remote";
-      fails?: Error;
+      fails?: Error | undefined;
       broken?: string[];
+      native?: boolean;
     } = {},
   ) {
     const here = launcher(() => ({ name: "toy" }), over.broken);
@@ -1317,7 +1322,7 @@ describe("a role placed on a remote (D125)", () => {
       close: () => {},
     };
     const engine = new Engine({
-      manifest: split(),
+      manifest: split(over.native),
       base,
       launch: here.launch,
       fetch: fetchRole,
@@ -1402,6 +1407,56 @@ describe("a role placed on a remote (D125)", () => {
     await engine.activate(["outputs"]);
     expect(engine.remoteWorkers).toEqual([]);
     expect(engine.state).toMatchObject({ kind: "ready", fallbackInfo: { kind: "refused" } });
+  });
+
+  it("runs what it can here when the remote refuses a start, and fails the rest alone", async () => {
+    const refusal = new PlaygroundError("remote-refused", "full");
+    const over: Parameters<typeof rig>[0] = { roles: undefined, native: true, fails: refusal };
+    const started = (log: string[]) => log.filter((l) => l.startsWith("start"));
+    // Run's worker alone: the language server has no variant, and is not asked about.
+    const run = rig(over);
+    run.state.agreed = true;
+    await run.engine.activate(["outputs"]);
+    expect(started(run.log)).toEqual(["start out out.js out.js"]);
+    expect(run.engine.remoteWorkers).toEqual(["lsp"]);
+    // Both in one start, as a press that agrees makes: Run's worker runs, the server's start fails.
+    const both = rig(over);
+    both.state.agreed = true;
+    await expect(both.engine.activate(["outputs", "lsp"])).rejects.toBe(refusal);
+    expect(both.engine.state).toMatchObject({ kind: "ready", fallbackInfo: { error: refusal } });
+    expect(both.engine.failure).toBe(refusal);
+    expect(started(both.log)).toEqual(["start out out.js out.js"]);
+    // The server is asked of the remote again, and only it.
+    over.fails = undefined;
+    await both.engine.activate(["outputs", "lsp"]);
+    expect(both.away).toEqual(["out", "lsp", "lsp"]);
+    expect(both.engine.failure).toBeUndefined();
+    // Nothing of the engine runs: it failed.
+    const alone = rig({ ...over, fails: refusal });
+    alone.state.agreed = true;
+    await expect(alone.engine.activate(["lsp"])).rejects.toBe(refusal);
+    expect(alone.engine.state.kind).toBe("failed");
+    // Run's worker starts later: the engine is ready, and the server is refused still.
+    await alone.engine.activate(["outputs"]);
+    expect(alone.engine.state.kind).toBe("ready");
+    expect(alone.engine.failure).toBe(refusal);
+  });
+
+  it("fails whole when the remote refuses a restart, and forgets the refusal once a restart succeeds", async () => {
+    const refusal = new PlaygroundError("remote-refused", "full");
+    const over: Parameters<typeof rig>[0] = { prefer: "local", roles: undefined, native: true };
+    const { engine, state, away } = rig(over);
+    state.agreed = true;
+    await engine.activate(["outputs", "lsp"]);
+    over.fails = refusal;
+    await engine.restart("a worker failed");
+    expect(engine.state.kind).toBe("failed");
+    expect(engine.failure).toBe(refusal);
+    over.fails = undefined;
+    await engine.restart("a run after a failure");
+    expect(engine.state.kind).toBe("ready");
+    expect(away).toEqual(["lsp", "lsp", "lsp"]);
+    expect(engine.failure).toBeUndefined();
   });
 
   it("keeps a role the remote does not take in the browser when it does not start there", async () => {

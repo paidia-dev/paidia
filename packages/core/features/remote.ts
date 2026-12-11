@@ -6,13 +6,15 @@
  * the reader agrees, and the elements that name the remote's host (a press through one, connected,
  * visible and showing the host, is that agreement).
  *
- * Without it the model refuses to start a worker on a remote at all (`remote-consent`), so a
- * bundle of `createModel()` that leaves it out never sends code anywhere. The facade loads it
- * when a playground names a remote or its package has a worker that runs on one.
+ * Without it the model starts no worker on a remote, so a bundle of `createModel()` that leaves it
+ * out never sends code anywhere: where Run's worker is there, a run and `activate()` reject with
+ * `remote-consent`; where only the language server is, Run works in the browser and the playground
+ * has no server and no error (D125). The facade loads it when a playground names a remote or its
+ * package has a worker that runs on one.
  */
 import { type Connection, settings } from "../../kernel/index.ts";
 import { PlaygroundError } from "../../protocol/index.ts";
-import { builtin } from "../model/internals.ts";
+import { builtin, reachesRemote } from "../model/internals.ts";
 import type { RemoteState } from "../model/types.ts";
 
 /** What `loadFeature("remote")` gives, and the facade's `nameRemoteHost()` calls. */
@@ -45,19 +47,34 @@ export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
         )
       : undefined;
 
-  /** A worker that runs the outputs is on the remote (D125: with only the language server there, Run is not the question). */
-  const runs = (conn: Connection): boolean => {
-    const { workers } = conn.manifest;
-    const serving = workers.filter((w) => w.serves.includes("outputs"));
-    // A role no worker serves is answered by the first (D113).
-    return (serving.length > 0 ? serving : workers.slice(0, 1)).some((w) =>
-      conn.remoteWorkers.includes(w.id),
-    );
-  };
+  /** Run goes to the remote: with only the language server there, Run is not the question (D125). */
+  const runs = (conn: Connection): boolean => reachesRemote(conn, "outputs");
 
-  /** The engine would start a worker on the remote, and the reader has not agreed (for this text, if it is foreign). */
+  /**
+   * The reader has not agreed to send the code (for this text, if it is foreign), and Run would
+   * send it; with `check`, only the language server would.
+   */
   const blocked = (conn: Connection | undefined, check = false): boolean =>
-    conn !== undefined && conn.remoteWorkers.length > 0 && !conn.consented && runs(conn) !== check;
+    conn !== undefined &&
+    !conn.consented &&
+    (check ? !runs(conn) && reachesRemote(conn, "lsp") : runs(conn));
+
+  /** The remote's refusal, if that is what the engine failed with last. */
+  function refusal(
+    conn: Connection,
+    base: Pick<RemoteState, "name" | "host">,
+  ): RemoteState | undefined {
+    const failure: unknown = conn.failure;
+    if (!(failure instanceof PlaygroundError && failure.code.startsWith("remote-")))
+      return undefined;
+    return {
+      ...base,
+      status: "refused",
+      ...("retrySeconds" in failure && typeof failure.retrySeconds === "number"
+        ? { retrySeconds: failure.retrySeconds }
+        : {}),
+    };
+  }
 
   function stateOf(conn: Connection | undefined): RemoteState | undefined {
     const remote = conn?.remote;
@@ -70,8 +87,9 @@ export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
         : { ...base, status: "consent", check: true };
     const engine = conn.state;
     switch (engine.kind) {
+      // Ready, and the remote refused a worker that runs only there: the rest runs here (D125).
       case "ready":
-        return { ...base, status: "connected" };
+        return refusal(conn, base) ?? { ...base, status: "connected" };
       case "loading":
       case "restarting":
         return { ...base, status: "connecting" };
@@ -79,18 +97,8 @@ export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
         return engine.queued !== undefined && engine.queued > 0
           ? { ...base, status: "queued", queued: engine.queued }
           : { ...base, status: "connecting" };
-      case "failed": {
-        const failure: unknown = conn.failure;
-        return failure instanceof PlaygroundError && failure.code.startsWith("remote-")
-          ? {
-              ...base,
-              status: "refused",
-              ...("retrySeconds" in failure && typeof failure.retrySeconds === "number"
-                ? { retrySeconds: failure.retrySeconds }
-                : {}),
-            }
-          : { ...base, status: "idle" };
-      }
+      case "failed":
+        return refusal(conn, base) ?? { ...base, status: "idle" };
       default:
         return { ...base, status: "idle" };
     }

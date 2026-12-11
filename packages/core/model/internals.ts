@@ -15,7 +15,12 @@ import type {
   EngineState,
   Why,
 } from "../../kernel/index.ts";
-import type { PlaygroundError, Position } from "../../protocol/index.ts";
+import {
+  type PlaygroundError,
+  type Position,
+  type Role,
+  workersFor,
+} from "../../protocol/index.ts";
 import type { DocumentLayout } from "../code-range.ts";
 import type { EditorAdapter } from "../editor.ts";
 import type { Prefix } from "../../data/prefix.ts";
@@ -28,6 +33,21 @@ import type {
   RemoteState,
   RunOptions,
 } from "./types.ts";
+
+/**
+ * Whether `role` needs a worker that runs on the site's remote now, or would at the next start
+ * (docs/plan.md D93, D125): starting the role then sends the code there. A connection may hold
+ * the language server there and run the outputs here, or the reverse.
+ */
+export function reachesRemote(
+  conn: Pick<Connection, "manifest" | "remoteWorkers">,
+  role: Role,
+): boolean {
+  const { workers } = conn.manifest;
+  return workersFor(conn.manifest, [role]).some((i) =>
+    conn.remoteWorkers.includes((workers[i] as (typeof workers)[number]).id),
+  );
+}
 
 /** The document as the package sees it: the cells it builds on, setup, prelude and code. */
 export interface ComposedDocument {

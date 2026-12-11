@@ -11,7 +11,9 @@ import type { CellsKeys, LspKeys, PlaygroundOptions } from "../model/types.ts";
 import type { Feature } from "../model/feature.ts";
 import { cells } from "./cells.ts";
 import { lsp } from "./lsp.ts";
-import { echoLanguage } from "./node-rig.ts";
+import { echoLanguage, type TestRemote } from "./node-rig.ts";
+import { remote } from "./remote.ts";
+import { PlaygroundError } from "../../protocol/index.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../../kernel/registry.ts", () => ({
@@ -24,9 +26,9 @@ afterEach(() => {
 });
 
 let scopes = 0;
-function echoModel(options: Omit<PlaygroundOptions, "language">): Model {
+function echoModel(options: Omit<PlaygroundOptions, "language">, server?: TestRemote): Model {
   const scope = `engine-${++scopes}`;
-  const language = echoLanguage();
+  const language = echoLanguage(server);
   fakes.set(
     scope,
     fakeRegistry(() => language),
@@ -47,6 +49,68 @@ describe("the lsp feature over a real worker", () => {
     model.loadText("fine\n!wrong");
     await server.diagnosticsSettled();
     expect((model.snapshot as unknown as LspKeys).diagnostics.length).toBeGreaterThan(0);
+  }, 30000);
+});
+
+describe("a language server on the site's remote, Run in the browser (D125)", () => {
+  const refuses = new PlaygroundError("remote-refused", "the remote is in maintenance");
+
+  it("runs where no feature asks the reader, with no server, also where the site agrees for them", async () => {
+    for (const agreed of [false, true]) {
+      const model = echoModel({ code: 'echo "here"' }, { agreed, refuses });
+      model.use(lsp);
+      await model.activate();
+      const { outputs } = await model.run("run");
+      expect(outputs["run"]).toMatchObject({ status: "ok" });
+      expect(model.snapshot.state).toMatchObject({ engine: "ready", server: "none" });
+    }
+  }, 30000);
+
+  it("starts for the host what runs here, and leaves the server to the reader's agreement", async () => {
+    const server: TestRemote = { agreed: false };
+    const model = echoModel({ code: 'echo "here"' }, server);
+    model.use(remote);
+    model.use(lsp);
+    await model.activate();
+    expect(model.snapshot.state).toMatchObject({
+      engine: "ready",
+      server: "none",
+      remote: { status: "consent", check: true },
+    });
+    expect(model.snapshot.state.error).toBeUndefined();
+    expect(server.asked).toBe(0);
+  }, 30000);
+
+  it("runs, and says the server failed, when the remote refuses it", async () => {
+    const model = echoModel({ code: 'echo "here"' }, { agreed: true, refuses });
+    model.use(remote);
+    model.use(lsp);
+    await model.activate();
+    const { outputs } = await model.run("run");
+    expect(outputs["run"]).toMatchObject({ status: "ok" });
+    expect(model.snapshot.state).toMatchObject({
+      engine: "ready",
+      server: "failed",
+      error: { code: "remote-refused" },
+      remote: { status: "refused" },
+    });
+  }, 30000);
+
+  it("is connected again once a restart succeeds after one that the remote refused", async () => {
+    const server: TestRemote = { agreed: true };
+    const model = echoModel({ code: 'echo "here"' }, server);
+    model.use(remote);
+    model.use(lsp);
+    await model.activate();
+    const state = (expected: object) =>
+      vi.waitFor(() => expect(model.snapshot.state).toMatchObject(expected), { timeout: 10000 });
+    await state({ engine: "ready", server: "ready", remote: { status: "connected" } });
+    server.refuses = refuses;
+    await server.restart?.("a worker failed");
+    await state({ engine: "failed", server: "failed", remote: { status: "refused" } });
+    server.refuses = undefined;
+    await server.restart?.("a run after a failure");
+    await state({ engine: "ready", remote: { status: "connected" } });
   }, 30000);
 });
 

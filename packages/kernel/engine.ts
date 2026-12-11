@@ -12,9 +12,9 @@
  *   that starts later joins the router (`Router.join`): it is initialized with the page's
  *   `initialize` and sent the open documents, and the engine's state stays `ready`.
  * - **Placement (D93).** Each worker runs in the sandbox or on the site's
- *   remote, by the worker: one with no variant runs only on the remote; with
- *   `prefer: "remote"` every worker tries it first and a browser variant takes
- *   over if the remote refuses; with `prefer: "local"` a package no browser
+ *   remote, by the worker: one with no variant runs only on the remote, and fails
+ *   alone if it refuses; with `prefer: "remote"` every worker tries it first and a
+ *   browser variant takes over if the remote refuses; with `prefer: "local"` a package no browser
  *   variant runs on is offered the remote at the next start. A worker goes to the
  *   remote only when `allowed()` says the reader (or the site) consented.
  * - **Connection.** `channel` is one JSON-RPC connection over the workers
@@ -194,8 +194,10 @@ export class Engine {
   /** The id of the `initialize` request, to know its answer (D84). */
   #initializeId: Id | undefined;
   #workerFeatures: string[] = [];
-  /** What made the engine fail last, as thrown: a `PlaygroundError` where the cause was known. */
+  /** What made the engine fail last, as thrown. */
   #failure: unknown;
+  /** Why each worker that runs only on the remote was refused there, until it runs. */
+  readonly #refusals = new Map<number, PlaygroundError>();
   readonly #documents = new Map<string, { languageId: string; version: number; text: string }>();
   /** The editor's requests in flight, answered with an error if the workers restart. */
   readonly #pending = new Set<Id>();
@@ -341,9 +343,13 @@ export class Engine {
     };
   }
 
-  /** Why the engine failed, as the error it threw. */
+  /**
+   * Why the engine failed, as the error it threw; while it is ready, why the remote refused the
+   * workers that run only there.
+   */
   get failure(): unknown {
-    return this.#failure;
+    if (this.#state.kind === "failed") return this.#failure;
+    return this.#refusals.values().next().value;
   }
 
   /**
@@ -382,11 +388,15 @@ export class Engine {
 
   async #activate(roles: readonly Role[]): Promise<void> {
     await this.#restarting;
+    /** The workers of this start that run only on the remote, once it refused them. */
+    let refused: { workers: number[]; error: PlaygroundError } | undefined;
     for (;;) {
       // Nothing of this engine runs yet: a first start, with a state of its own and a variant to fall back from.
       const first = !this.#started;
       const placement = this.#placement();
-      const wanted = workersFor(this.manifest, roles).filter((i) => !this.#ran.has(i));
+      const wanted = workersFor(this.manifest, roles).filter(
+        (i) => !this.#ran.has(i) && !refused?.workers.includes(i),
+      );
       if (wanted.length === 0 && !first) return;
       // A file that does not come is no reason for another variant: that is for a worker that will not start.
       const files = await this.#fetch(this.#variant, placement, wanted, first).catch(
@@ -398,28 +408,29 @@ export class Engine {
       try {
         if (first) this.#set({ kind: "starting" });
         await this.#start(files, placement, wanted);
-        if (first)
-          this.#set({
-            kind: "ready",
-            variant: this.#variant,
-            ...this.#fallbackFields(),
-          });
-        return;
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
-        if (error instanceof PlaygroundError && error.code.startsWith("remote-")) {
-          // The remote said no (maintenance, no room, a build it lacks) or went away. The workers
-          // of this start that have a browser variant fall back to it for the rest of the page's
-          // life, and no other worker moves (D93, D113, D125).
-          const away = wanted.filter((i) => this.#away[i]);
-          const only = this.manifest.workers.some((w) => w.variants.length === 0);
-          if (error.code === "remote-consent" || away.length === 0 || only) {
+        if (
+          error instanceof PlaygroundError &&
+          error.code.startsWith("remote-") &&
+          wanted.some((i) => placement[i])
+        ) {
+          // The remote said no (maintenance, no room, a build it lacks) or went away. Of this
+          // start's workers, those with a browser variant run here, for the rest of the page's life,
+          // and one that has none fails alone; no worker of another start moves (D93, D113, D125).
+          const here = wanted.filter((i) => this.manifest.workers[i]?.variants.length);
+          const only = wanted.filter((i) => !here.includes(i));
+          if (error.code !== "remote-consent") for (const i of only) this.#refusals.set(i, error);
+          if (error.code === "remote-consent" || here.length === 0) {
             if (first) return this.#fail(error);
             throw error;
           }
-          for (const i of away) this.#away[i] = false;
-          this.#fallback = reason;
-          this.#fallbackInfo = { kind: "refused", error };
+          if (only.length > 0) refused = { workers: only, error };
+          if (here.some((i) => placement[i])) {
+            for (const i of here) this.#away[i] = false;
+            this.#fallback = reason;
+            this.#fallbackInfo = { kind: "refused", error };
+          }
           continue;
         }
         // A role that starts later fails on its own: what runs goes on.
@@ -440,7 +451,11 @@ export class Engine {
               : new PlaygroundError("worker-failed", reason, {}, { cause: error }),
         };
         this.#variant = this.#choose(this.#variant + 1);
+        continue;
       }
+      if (first) this.#set({ kind: "ready", variant: this.#variant, ...this.#fallbackFields() });
+      if (refused) throw refused.error;
+      return;
     }
   }
 
@@ -640,7 +655,10 @@ export class Engine {
       l.onFailed((message) => void this.restart(`a worker failed: ${message}`));
     if (this.#router) await this.#join(wanted);
     else this.#connect();
-    for (const i of wanted) this.#ran.add(i);
+    for (const i of wanted) {
+      this.#ran.add(i);
+      this.#refusals.delete(i);
+    }
     this.#started = true;
   }
 
@@ -872,6 +890,7 @@ export class Engine {
       });
     } catch (error) {
       for (const l of this.#launched) l?.stop();
+      this.#failure = error;
       this.#set({ kind: "failed", reason: error instanceof Error ? error.message : String(error) });
     }
   }
@@ -1010,6 +1029,7 @@ export class Engine {
     for (const l of this.#launched) l?.stop();
     this.#launched = [];
     this.#ran.clear();
+    this.#refusals.clear();
     this.#router?.close();
     this.#client?.close();
     this.#closeLauncher();

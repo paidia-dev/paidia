@@ -458,24 +458,31 @@ function checkedRemote(name: string, value: unknown): RemoteSettings {
     );
   if (typeof value !== "object" || value === null || Array.isArray(value))
     return bad(`expected an object, got ${JSON.stringify(value)}`);
-  const given = value as Record<string, unknown>;
-  for (const key of Object.keys(given))
+  for (const key of Object.keys(value))
     if (!["url", "ticket", "limits", "prefer", "roles"].includes(key))
       bad(`unknown key ${JSON.stringify(key)}`);
+  // Each setting is read once, also from a prototype: what is checked below is what is kept.
+  const {
+    url: address,
+    ticket,
+    limits: lower,
+    prefer: first,
+    roles: listed,
+  } = value as Record<string, unknown>;
   let url: URL;
   try {
-    url = new URL(String(given["url"]));
+    url = new URL(String(address));
   } catch {
-    return bad(`url ${JSON.stringify(given["url"])} is not a URL`);
+    return bad(`url ${JSON.stringify(address)} is not a URL`);
   }
   if (url.protocol !== "wss:" && !(url.protocol === "ws:" && LOOPBACK.test(url.hostname)))
     bad(`url must be wss://, or ws:// to a loopback host: ${url.protocol}//${url.host}`);
   if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "")
     bad("url holds credentials, a query or a fragment: a ticket goes in the hello, never in a URL");
-  if (given["ticket"] !== undefined && typeof given["ticket"] !== "function")
+  if (ticket !== undefined && typeof ticket !== "function")
     bad("ticket is a function that returns the ticket");
   // The site keeps its own list: this copy is what is checked and kept.
-  const roles = Array.isArray(given["roles"]) ? Object.freeze([...given["roles"]]) : given["roles"];
+  const roles = Array.isArray(listed) ? Object.freeze([...listed]) : listed;
   if (
     roles !== undefined &&
     !(
@@ -486,16 +493,15 @@ function checkedRemote(name: string, value: unknown): RemoteSettings {
     )
   )
     bad(`roles ${JSON.stringify(roles)} must be a list of "outputs" and "lsp", each once`);
-  const prefer = given["prefer"] ?? (roles === undefined ? "local" : "remote");
+  const prefer = first ?? (roles === undefined ? "local" : "remote");
   if (prefer !== "local" && prefer !== "remote")
     bad(`prefer ${JSON.stringify(prefer)} must be "local" or "remote"`);
   let limits: PageLimits | undefined;
-  if (given["limits"] !== undefined) {
-    const raw = given["limits"];
-    if (typeof raw !== "object" || raw === null || Array.isArray(raw))
+  if (lower !== undefined) {
+    if (typeof lower !== "object" || lower === null || Array.isArray(lower))
       return bad("limits is an object");
     limits = {};
-    for (const [key, amount] of Object.entries(raw as Record<string, unknown>)) {
+    for (const [key, amount] of Object.entries(lower as Record<string, unknown>)) {
       const least = (LIMIT_MINIMUM as Record<string, number>)[key];
       if (least === undefined) bad(`limits.${key} is not a limit a page may ask for`);
       if (!Number.isInteger(amount) || (amount as number) < (least as number))
@@ -507,7 +513,7 @@ function checkedRemote(name: string, value: unknown): RemoteSettings {
     name,
     url: url.href,
     host: url.host,
-    ticket: given["ticket"] as (() => Promise<string>) | undefined,
+    ticket: ticket as (() => Promise<string>) | undefined,
     limits: limits === undefined ? undefined : Object.freeze(limits),
     prefer: prefer as "local" | "remote",
     roles: roles as readonly ("outputs" | "lsp")[] | undefined,
