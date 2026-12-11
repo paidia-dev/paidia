@@ -15,16 +15,16 @@ with the elements inside; the `configurations` test prints its bytes.
 | Configuration | parse | near | active | edit | total |
 |---|---:|---:|---:|---:|---:|
 | `static` | 0 | – | – | – | 0 |
-| `below-fold` | 8712 | 179451 | 14819 | – | 202982 |
-| `upgrade` | 18258 | 171510 | 14819 | – | 204587 |
-| `run` | 68102 | – | 0 | – | 68102 |
-| `parts` | 69850 | – | 0 | – | 69850 |
-| `readonly-none` | 69850 | – | 0 | 134880 | 204730 |
-| `plain` | 70226 | – | 0 | – | 70226 |
-| `basic` | 188163 | – | 0 | – | 188163 |
-| `full` | 188163 | – | 14819 | – | 202982 |
+| `below-fold` | 8709 | 179734 | 15132 | – | 203575 |
+| `upgrade` | 18289 | 171761 | 15132 | – | 205182 |
+| `run` | 68315 | – | 0 | – | 68315 |
+| `parts` | 70067 | – | 0 | – | 70067 |
+| `readonly-none` | 70067 | – | 0 | 135260 | 205327 |
+| `plain` | 70433 | – | 0 | – | 70433 |
+| `basic` | 188443 | – | 0 | – | 188443 |
+| `full` | 188443 | – | 15132 | – | 203575 |
 | `headless` | – | – | – | – | – |
-| `embed` | 196858 | – | 0 | – | 196858 |
+| `embed` | 197109 | – | 0 | – | 197109 |
 | `wrappers` | – | – | – | – | – |
 
 ## Modules
@@ -33,52 +33,52 @@ What each module of [`modules.md`](modules.md#every-module) adds to the modules 
 
 | Module | bytes |
 |---|---:|
-| `define` | 8712 |
+| `define` | 8709 |
 | `static-sheet` | 1169 |
-| `upgrade` | 9546 |
-| `controls` | 10343 |
-| `pane` | 13568 |
-| `playground` | 40182 |
-| `control` | 1748 |
-| `output` | 1301 |
+| `upgrade` | 9580 |
+| `controls` | 10501 |
+| `pane` | 13613 |
+| `playground` | 40192 |
+| `control` | 1752 |
+| `output` | 1302 |
 | `item-host` | 592 |
-| `view-code` | 1207 |
-| `view-table` | 228 |
-| `view-tree` | 708 |
-| `view-diagnostics` | 771 |
-| `view-verdicts` | 330 |
-| `view-graph` | 2827 |
-| `view-svg` | 817 |
-| `view-frame` | 2089 |
+| `view-code` | 1205 |
+| `view-table` | 232 |
+| `view-tree` | 712 |
+| `view-diagnostics` | 775 |
+| `view-verdicts` | 333 |
+| `view-graph` | 2826 |
+| `view-svg` | 820 |
+| `view-frame` | 2094 |
 | `site-view` | 1084 |
-| `remote-notice` | 456 |
-| `pane-toolbar` | 477 |
-| `items` | 6212 |
-| `highlighter` | 17270 |
-| `catalogue-check` | 840 |
+| `remote-notice` | 460 |
+| `pane-toolbar` | 474 |
+| `items` | 6207 |
+| `highlighter` | 17384 |
+| `catalogue-check` | 973 |
 | `highlight-translate` | 17869 |
-| `editor-plain` | 2124 |
-| `editor-basic` | 102791 |
-| `editor-lsp` | 7804 |
+| `editor-plain` | 2118 |
+| `editor-basic` | 102744 |
+| `editor-lsp` | 7776 |
 | `editor-capable` | 1007 |
-| `editor-refactor` | 1426 |
-| `degradations` | 314 |
-| `lsp` | 7015 |
+| `editor-refactor` | 1427 |
+| `degradations` | 313 |
+| `lsp` | 7356 |
 | `site-features` | 691 |
 | `editor-extensions` | 277 |
-| `marks` | 2593 |
-| `bands` | 1137 |
+| `marks` | 2583 |
+| `bands` | 1134 |
 | `marks-sheet` | 853 |
 | `diff-host` | 334 |
-| `editor-markers` | 2774 |
-| `diff` | 923 |
-| `compare` | 1804 |
-| `cells` | 698 |
-| `remote` | 917 |
-| `autorun` | 795 |
-| `input` | 1031 |
-| `argv` | 346 |
-| `input-fields` | 1066 |
+| `editor-markers` | 2773 |
+| `diff` | 922 |
+| `compare` | 1805 |
+| `cells` | 696 |
+| `remote` | 911 |
+| `autorun` | 794 |
+| `input` | 1032 |
+| `argv` | 350 |
+| `input-fields` | 1073 |
 | `control-copy` | 245 |
 | `control-download` | 1442 |
 | `control-pin` | 195 |
@@ -86,19 +86,19 @@ What each module of [`modules.md`](modules.md#every-module) adds to the modules 
 | `examples` | 291 |
 | `storage-codec` | 1529 |
 | `stored` | 863 |
-| `share` | 494 |
+| `share` | 488 |
 | `markdown` | 10556 |
-| `editor-vim` | 35967 |
-| `launch-remote` | 2272 |
+| `editor-vim` | 35935 |
+| `launch-remote` | 2281 |
 | `sandbox-network` | 475 |
 | `sandbox-renderers` | 97 |
 | `sandbox-markup` | 273 |
 | `sandbox-autorun` | 479 |
 | `dagre` | 14217 |
-| `index` | 9203 |
-| `highlight` | 29939 |
-| `highlight-build` | 47947 |
-| `items-api` | 7569 |
+| `index` | 9197 |
+| `highlight` | 30085 |
+| `highlight-build` | 48125 |
+| `items-api` | 7609 |
 | `highlight-sheet` | 3681 |
 | `loader` | 1508 |
-| `embed` | 8695 |
+| `embed` | 8666 |

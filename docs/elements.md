@@ -137,6 +137,10 @@ array or a lazy import of a module whose default export or `extensions` are them
 keys and marks keep their precedence. A bundler must give the site and Paidia one copy of
 `@codemirror/state` and `@codemirror/view`; a failed load leaves the editor without them.
 
+**Words:** `registerMessages` of `paidia/i18n` takes the texts of your controls, features and views,
+by language; their `t` and `ctx.translator` say them in the page's language
+([styling.md](styling.md#strings-and-languages)).
+
 **Markdown:** which fence options content may use, and the defaults for all, are the plugins'
 `allow` and `defaults` ([fences.md](fences.md)).
 

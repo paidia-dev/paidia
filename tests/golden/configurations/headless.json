@@ -9,7 +9,9 @@
       "/headless.html",
       "/headless/changes-*.js",
       "/headless/channel-*.js",
+      "/headless/compiled-grammar-*.js",
       "/headless/headless.js",
+      "/headless/schema-*.js",
       "/index.json",
       "/packages/echo.*/manifest.json"
     ]
