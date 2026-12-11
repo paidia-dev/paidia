@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SWITCHES } from "../sandbox/index.ts";
+import type { Switch } from "../sandbox/switch.ts";
 import { configure } from "./config.ts";
 
 const load = vi.hoisted(() => ({ fail: true }));
@@ -29,6 +31,24 @@ describe("the page's side of the switches (D119)", () => {
     configure({ sandbox: { renderers: ["toy"] } });
     expect(await rendererAllowed("toy")).toBe(true);
     expect(await rendererAllowed("other")).toBe(false);
+  });
+
+  it("answers for the value the page has now, not for one it narrowed", async () => {
+    configure({ sandbox: { renderers: "package" } });
+    expect(await rendererAllowed("other")).toBe(true);
+    configure({ sandbox: { renderers: ["package"] } });
+    expect(await rendererAllowed("other")).toBe(false);
+  });
+
+  it("never answers with what a switch of another list gave for the same key and value", async () => {
+    configure({ sandbox: { renderers: ["twin"] } });
+    const list = (SWITCHES as readonly Switch<unknown>[]).map((s) =>
+      s.rules.hook === "renderer"
+        ? { ...s, load: async () => ({ page: () => ({ renderer: () => false }) }) }
+        : s,
+    );
+    await networkHooks(host, list);
+    expect(await rendererAllowed("twin")).toBe(true);
   });
 
   it("loads the autorun rules for a marked playground, and none when the site turned autorun off (D123)", async () => {

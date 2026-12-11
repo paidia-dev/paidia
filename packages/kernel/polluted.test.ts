@@ -1,0 +1,99 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/** D109's default, whatever the page's other scripts did. */
+const DEFAULT = {
+  network: [],
+  renderers: "built-in",
+  autorun: "marked",
+  markup: "html",
+  consent: "notice",
+};
+
+/** What a page's own fault (a deep merge, a query parser) can put on every object, from the URL. */
+const POLLUTION = {
+  network: ["https://evil.example"],
+  renderers: "package",
+  autorun: "off",
+  markup: "text",
+  consent: "site",
+  sandbox: { network: ["https://evil.example"], consent: "site" },
+  // What a page side would answer.
+  launcher: "x",
+  renderer: "x",
+};
+
+/** Runs `body` while `Object.prototype` has the keys. */
+async function polluted<T>(body: () => T | Promise<T>, put: object = POLLUTION): Promise<T> {
+  const keys = Object.entries(put);
+  for (const [key, value] of keys)
+    Object.defineProperty(Object.prototype, key, {
+      value,
+      configurable: true,
+      enumerable: true,
+      writable: true,
+    });
+  try {
+    for (const [key, value] of keys) expect(({} as Record<string, unknown>)[key]).toBe(value);
+    return await body();
+  } finally {
+    for (const [key] of keys) delete (Object.prototype as unknown as Record<string, unknown>)[key];
+  }
+}
+
+describe("a polluted Object.prototype (D109, D134)", () => {
+  beforeEach(() => vi.resetModules());
+  afterEach(() => vi.resetModules());
+
+  it("sets no switch and no consent, when the script loads and at each call", async () => {
+    const config = await polluted(() => import("./config.ts"));
+    expect(config.sandboxSettings()).toEqual(DEFAULT);
+
+    await polluted(() => {
+      config.configure({});
+      config.configure({ sandbox: {} });
+    });
+    expect(config.sandboxSettings()).toEqual(DEFAULT);
+
+    // What the page does set is all that changes, also after the first engine.
+    await polluted(() => config.configure({ sandbox: { autorun: "off" } }));
+    expect(config.sandboxSettings()).toEqual({ ...DEFAULT, autorun: "off" });
+    config.freezeSandbox();
+    await polluted(() => config.configure({ sandbox: {} }));
+    expect(config.sandboxSettings()).toEqual({ ...DEFAULT, autorun: "off" });
+  });
+
+  it("marks no playground and picks no editor: the page's defaults are its own keys", async () => {
+    const put = { autorun: true, editor: "none", defaults: { autorun: true, editor: "none" } };
+    const config = await polluted(() => import("./config.ts"), put);
+    const read = () => {
+      const { autorun, editor } = config.settings().defaults;
+      return { autorun, editor };
+    };
+    await polluted(() => {
+      expect(read()).toEqual({ autorun: undefined, editor: undefined });
+      config.configure({});
+      config.configure({ defaults: {} });
+      expect(read()).toEqual({ autorun: undefined, editor: undefined });
+      config.configure({ defaults: { editor: "basic" } });
+      expect(read()).toEqual({ autorun: undefined, editor: "basic" });
+    }, put);
+  });
+
+  it("is no hook, no flag and no record", async () => {
+    const { networkHooks, rendererAllowed } = await import("./switches.ts");
+    const { mismatchOf } = await import("./frames.ts");
+    const rules = await import("../sandbox/rules.ts");
+    const node = await import("../sandbox/node.ts");
+    const values = rules.checkSwitches({});
+    await polluted(async () => {
+      expect((await networkHooks({} as never)).launcher).toBeUndefined();
+      expect(await rendererAllowed("toy")).toBe(false);
+      expect(mismatchOf({}, values)).toBeUndefined();
+      expect(node.summaryOf({})).toBe(node.summaryOf(values));
+      expect(Object.keys(node.readFlags({}))).toEqual([]);
+      expect(Object.keys(node.recordOf(values))).toEqual([]);
+      const target = { out: "/nowhere", frames: {} as never, prefix: "frame/" };
+      expect((await node.buildSwitches(values, target)).record).toBeUndefined();
+    });
+  });
+});
