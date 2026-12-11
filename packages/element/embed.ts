@@ -8,7 +8,7 @@
  *
  * The page's `integrity` checks this file. It holds the SHA-384 of every module
  * of the elements, of the frame documents, the theme sheets and the message
- * catalogues of its release (`chunks.ts`' table, written in by the build), so one
+ * catalogues of its release (`chunks.json`, written in by `embed-build.ts`), so one
  * hash pins all of them: the loader (`loader.ts`) loads each module as a script
  * with its `integrity`, leaves first, and an inline frame's document is fetched
  * with `integrity` too. `data-sources` pins the index of the language packages the

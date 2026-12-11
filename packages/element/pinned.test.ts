@@ -1,10 +1,19 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "vite";
 import { afterAll, describe, expect, test } from "vitest";
+import { buildElement } from "./build.ts";
 import { type ChunkTable, GUARD, sri } from "./chunks.ts";
 import { checkPinned, pinned } from "./pinned.ts";
 
@@ -201,4 +210,16 @@ describe("the check of the files on disk", () => {
     for (const name of strays)
       expect(() => checkPinned(dir)).toThrow(`${name} is not in the chunk table`);
   });
+});
+
+test("the elements' build preloads nothing: a preload would answer the checked load unchecked", async () => {
+  const dir = join(root, "element");
+  await buildElement(dir);
+  const scripts = readdirSync(dir).filter((name) => name.endsWith(".js"));
+  expect(scripts).toContain("define.js");
+  // The loader alone names it: it refuses a page's preload without the table's hash.
+  const preloads = scripts.filter((name) =>
+    /modulepreload|__vitePreload/.test(readFileSync(join(dir, name), "utf8")),
+  );
+  expect(preloads).toEqual(["loader.js"]);
 });

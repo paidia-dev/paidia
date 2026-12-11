@@ -8,8 +8,8 @@
  *
  * It writes `cdn/frames/<policy>/<hash>.html` (the frame documents, for a site
  * to copy and for an inline frame to fetch), completes `cdn/element/chunks.json`
- * with those and the theme sheets and catalogues (each SHA-384), and writes
- * `cdn/embed.js`: `embed.ts` with that table inside.
+ * with those and the theme sheets and catalogues (each SHA-384), checks the directory against
+ * it (`pinned.ts`), and writes `cdn/embed.js`: `embed.ts` with that table inside.
  */
 import {
   copyFileSync,
@@ -24,6 +24,7 @@ import { build } from "vite";
 import { noNodeEntry } from "./no-node-entry.ts";
 import { noFramework } from "./no-framework.ts";
 import { type Asset, type ChunkTable, sri } from "./chunks.ts";
+import { checkPinned } from "./pinned.ts";
 
 /** The files of `dir` with `extension`, as table entries (paths relative to `cdn/element/`). */
 function assets(
@@ -70,6 +71,7 @@ export async function buildEmbed(pkg: string, frames: string): Promise<ChunkTabl
   const locales = assets(join(pkg, "locales"), ".js", "../../locales");
   if (Object.keys(locales).length > 0) table.locales = locales;
   writeFileSync(join(element, "chunks.json"), `${JSON.stringify(table, null, 1)}\n`);
+  checkPinned(element);
 
   const result = await build({
     configFile: false,

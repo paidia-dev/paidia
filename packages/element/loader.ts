@@ -14,7 +14,7 @@
  * first and each awaited, stopping at the first refusal, and only then `import()`,
  * which the module map answers without a second fetch. The editor and the other
  * lazy chunks are loaded the same way when they are first needed: the build wraps
- * their `import()` in a guard (`chunks.ts`) that this loader installs. Nothing runs
+ * their `import()` in a guard (`pinned.ts`) that this loader installs. Nothing runs
  * from a file whose bytes differ from the table's.
  *
  * `chunks.json` may also list the frame documents, the theme sheets and the
@@ -28,7 +28,7 @@
  * - the guard refuses a lazy import of a URL no table lists, unless it is on the page's
  *   own origin; the checks sit on a global slot, one map for every copy of the loader;
  * - the directory is the URL `chunks.json` came from after redirects, and `define.js`
- *   must have run from that directory (`paidiaModuleUrl`, `chunks.ts`), else its lazy
+ *   must have run from that directory (`paidiaModuleUrl`, `pinned.ts`), else its lazy
  *   imports would resolve where no table looks;
  * - a `<link rel="modulepreload">` of a listed chunk without the table's `integrity` stops
  *   the load. The loader writes no preload itself.
@@ -80,7 +80,7 @@ export interface DefineModule {
   }): void;
   addStyleSheet(sheet: string | CSSStyleSheet): () => void;
   setDefaultStyles(on: boolean): void;
-  /** `import.meta.url` of `define.js`, added by the build (`chunks.ts`). */
+  /** `import.meta.url` of `define.js`, added by the build (`pinned.ts`). */
   paidiaModuleUrl?: string;
 }
 

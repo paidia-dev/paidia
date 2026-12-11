@@ -5,8 +5,8 @@
  *   sheets (`playground.css` colours `highlight()`'s HTML, D65; `static.css` is the static view's,
  *   D80);
  * - the modules those load with `import()`, and what several of them share, as chunks beside them;
- * - `chunks.json`, every script's SHA-384 and static imports (D88), written last, when each lazy
- *   `import()` is wrapped in the loader's guard (chunks.ts).
+ * - `chunks.json`, every script's SHA-384 and static imports, by which the loader checks each file
+ *   before it runs (D88): `pinned.ts`. The last step reads the directory back and checks it.
  *
  * `<graph>`, if given, is a JSON file for the tools: which modules the bundler put in which file
  * (`Graph` in chunks.ts). It goes in no package and no built directory.
@@ -14,17 +14,11 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join, relative } from "node:path";
 import { build, type Plugin } from "vite";
-import {
-  type BuiltFile,
-  chunkName,
-  type Graph,
-  guardDynamicImports,
-  inlineTinyChunks,
-  writeChunkTable,
-} from "./chunks.ts";
+import { type BuiltFile, chunkName, type Graph } from "./chunks.ts";
 import { MODULES, type ModuleSpec } from "./modules.ts";
 import { noFramework } from "./no-framework.ts";
 import { noNodeEntry } from "./no-node-entry.ts";
+import { checkPinned, pinned } from "./pinned.ts";
 import { minifyCss, minifyRawCss } from "./sheets.ts";
 
 const PACKAGES = join(import.meta.dirname, "..");
@@ -156,7 +150,13 @@ export async function buildElement(out: string): Promise<Graph> {
   await build({
     configFile: false,
     logLevel: "warn",
-    plugins: [noNodeEntry, noFramework, account(graph), ...(minify ? [minifyRawCss] : [])],
+    plugins: [
+      noNodeEntry,
+      noFramework,
+      pinned(),
+      account(graph),
+      ...(minify ? [minifyRawCss] : []),
+    ],
     // Module paths in the bundle stay under node_modules, never the store path it links to (D74).
     resolve: { preserveSymlinks: true },
     // The element's files sit in `element/` of the built directory: its packages are one level up.
@@ -211,13 +211,10 @@ export async function buildElement(out: string): Promise<Graph> {
       },
     },
   });
-  // The sheets are written in a readable source and shipped minified (D130), hashed after.
+  // The sheets are written in a readable source and shipped minified (D130).
   for (const { file, source } of FILES.filter(({ file }) => file.endsWith(".css")))
     await writeFile(join(out, file), await minifyCss(await readFile(source, "utf8")));
-  // A split under 1.1 kB costs a request and a table entry for less than a copy adds (D112).
-  inlineTinyChunks(out);
-  guardDynamicImports(out);
-  writeChunkTable(out);
+  checkPinned(out);
   return graph;
 }
 
