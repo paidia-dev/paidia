@@ -35,6 +35,10 @@ The dendritic pattern: flake-parts, one module per concern, in two parts.
   `paidia-dev/languages` (D72); a module here builds the templates, or a fixture.
 - **Checks** are named after what they check (`unit`, `typecheck`, `lint`, `claude-hooks`).
   Every check runs in `nix flake check`.
+- **Every output is proved by a check.** `nix flake check` only evaluates `packages` and
+  calls nothing in `lib`. `checks.packages` builds every package, so a package needs no check of
+  its own to be built. A new `lib` function, or a new form of one, gets a check that calls it: in the
+  module of what uses it, else in `modules/dev/language-functions.nix`.
 - **Nix sees only what jj has snapshotted.** A hook snapshots before each `nix` command; if
   a new file is missing from a build, run `jj st`.
 - **No import from derivation.** A crate's dependencies are vendored from a lock file in the

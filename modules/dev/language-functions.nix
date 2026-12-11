@@ -1,0 +1,164 @@
+# The functions and forms of `flake.lib' that no package of this repository uses, so that
+# they are run here and not first in a language's own repository (docs/plan.md D72):
+#
+#   checks.native-forms         `mkLanguage's `remote' in its `command' and `lsp' forms (D99), as
+#                               one package with a runner and a language server, through a
+#                               loopback remote (lib.checkLanguageRemote); the `exec' form is
+#                               checks.native-template-conformance. Both forms start the same
+#                               program, written on `@paidia/worker' from the node_modules that
+#                               `lib.npmWorkerOverrides' gives (D82), as a language's own would be.
+#   checks.template-exercises   `lib.checkExercises' on the TypeScript template: its examples as
+#                               cells, and one exercise without tests (`mode = "gaps"')
+#   checks.language-module      the module of `lib.mkLanguageModule', imported by a site
+#                               (lib.checkFlakeModule)
+{ config, lib, ... }:
+let
+  flakeLib = config.flake.lib;
+  native = ../../templates/native;
+in
+{
+  perSystem =
+    { config, pkgs, ... }:
+    let
+      version = "0.0.0";
+      scoped = {
+        "@paidia/protocol" = "*";
+        "@paidia/worker" = "*";
+      };
+      package = {
+        name = "native-forms";
+        inherit version;
+        dependencies = scoped;
+      };
+      packageLock = {
+        inherit (package) name version;
+        lockfileVersion = 3;
+        requires = true;
+        packages = {
+          "" = package;
+        }
+        // lib.mapAttrs' (name: _: lib.nameValuePair "node_modules/${name}" { inherit version; }) scoped;
+      };
+      overrides = flakeLib.npmWorkerOverrides pkgs;
+      nodeModules = pkgs.importNpmLock.buildNodeModules {
+        inherit package packageLock;
+        nodejs = pkgs.nodejs_24;
+        derivationArgs = {
+          npmDeps = pkgs.importNpmLock {
+            inherit package packageLock;
+            inherit (overrides) packageSourceOverrides;
+          };
+          inherit (overrides) env;
+        };
+      };
+      program = pkgs.writeTextDir "server.mjs" ''
+        import { serve, stdioEndpoint } from "@paidia/worker";
+        serve(
+          {
+            name: "native-forms",
+            outputs: [{ id: "run", title: "Output", triggers: ["run"], kinds: ["text/plain"] }],
+            hover: (document) => `''${new URL(document.uri).protocol} ''${document.text.length} characters`,
+            produce: { run: ({ document }) => ({ status: "ok", items: [{ kind: "text/plain", data: document.text }] }) },
+          },
+          stdioEndpoint(),
+        );
+      '';
+      server = pkgs.runCommand "native-forms-server" { } ''
+        cp -r ${program} $out
+        chmod u+w $out
+        ln -s ${nodeModules}/node_modules $out/node_modules
+      '';
+      command = [
+        "${pkgs.nodejs_24}/bin/node"
+        "${server}/server.mjs"
+      ];
+      closure = [ server ];
+      grammar = "native-template.tmLanguage.json";
+      example = "examples/identity.lam";
+      native-forms = flakeLib.mkLanguage pkgs {
+        id = "native-forms";
+        src = lib.fileset.toSource {
+          root = native;
+          fileset = lib.fileset.unions [
+            (native + "/${grammar}")
+            (native + "/${example}")
+          ];
+        };
+        source = {
+          name = "Native forms";
+          version = "1.0.0";
+          aliases = [ ];
+          extensions = [ ".lam" ];
+          grammar = {
+            scopeName = "source.native-template";
+            path = grammar;
+          };
+          workers = [
+            {
+              id = "runner";
+              serves = [ "outputs" ];
+              variants = [ ];
+            }
+            {
+              id = "server";
+              serves = [ "lsp" ];
+              variants = [ ];
+            }
+          ];
+          outputs = [
+            {
+              id = "run";
+              title = "Output";
+              triggers = [ "run" ];
+              kinds = [ "text/plain" ];
+            }
+          ];
+          # The runner prints the code back.
+          examples = [
+            {
+              name = "Identity";
+              path = example;
+              expected = example;
+            }
+          ];
+          license = "0BSD";
+        };
+        remote = {
+          runner = { inherit command closure; };
+          server = {
+            lsp = command;
+            inherit closure;
+          };
+        };
+      };
+      examples = ../../templates/typescript/examples;
+    in
+    {
+      checks.native-forms = flakeLib.checkLanguageRemote pkgs native-forms {
+        # The bridge of the `lsp' form names a document to the server as a file.
+        hover = {
+          text = "abc";
+          line = 0;
+          character = 1;
+          contains = "file: 3 characters";
+        };
+      };
+      checks.language-module = flakeLib.checkFlakeModule pkgs {
+        id = "echo";
+        module = flakeLib.mkLanguageModule {
+          id = "echo";
+          package = config.packages.echo;
+        };
+      };
+      checks.template-exercises = flakeLib.checkExercises pkgs {
+        package = config.packages.lambda-template;
+        mode = "gaps";
+        src = pkgs.runCommand "template-exercises" { } ''
+          mkdir -p $out/gap
+          cp ${examples}/church.lam ${examples}/identity.lam $out
+          cp ${examples}/identity.lam $out/gap/template.lam
+          cp ${examples}/church.lam $out/gap/solution.lam
+        '';
+      };
+    };
+}

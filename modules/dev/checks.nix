@@ -14,6 +14,8 @@
 #               not move; its log holds the bytes of each page's script
 #   lint        biome lint, from biome.json
 #   deadnix     no unused nix bindings or arguments
+#   packages    every package of the flake builds: `nix flake check' only evaluates
+#               `packages'
 #   doc-paths   every path in backticks in AGENTS.md, README.md, CONTRIBUTING.md,
 #               docs/*.md and .claude/rules/*.md is a tracked one, or is in the
 #               list of packages/build/doc-paths.ts (D144)
@@ -112,6 +114,8 @@ in
     in
     {
       checks = {
+        packages = pkgs.linkFarm "packages" config.packages;
+
         unit = config.npmTask {
           name = "unit";
           script = ''

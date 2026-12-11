@@ -75,7 +75,7 @@
 # grammar under Shiki's JavaScript regex engine, as pages do, so it runs with
 # this flake's node_modules beside it.
 #
-#   packages.echo-npm         the echo fixture through `lib.mkLanguageNpm`, also a check
+#   packages.echo-npm         the echo fixture through `lib.mkLanguageNpm`
 #   checks.echo-conformance   the kit on its own hand-written fixture
 #   checks.echo-remote-conformance   the same, through a loopback remote
 { lib, withSystem, ... }:
@@ -309,7 +309,7 @@ let
       '';
 
   # What `lib.mkLanguageNpm' runs: the site builder, and what it imports: the headers, the
-  # sandbox's switches, the pure data and the protocol layer (checks.echo-npm builds with it).
+  # sandbox's switches, the pure data and the protocol layer (packages.echo-npm builds with it).
   npmLanguageTools = lib.fileset.toSource {
     root = ../.;
     fileset = lib.fileset.difference (lib.fileset.unions [
@@ -553,8 +553,6 @@ in
       # The kit options for the echo fixture (packages.echo, modules/dev/playgrounds.nix).
       packages.echo-kit-options = pkgs.writeText "echo-kit-options.json" (builtins.toJSON echoOptions);
 
-      # A package alone is evaluated, not built, by `nix flake check'.
-      checks.echo-npm = config.packages.echo-npm;
       checks.echo-conformance = checkLanguage pkgs echo echoOptions;
       checks.echo-remote-conformance = checkLanguageRemote pkgs echo echoOptions;
     };
