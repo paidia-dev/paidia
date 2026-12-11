@@ -37,7 +37,8 @@ A change adds no new case.
   out, never build it from strings.
 - **Import what you use.** Nothing is handed in as a parameter to keep it out of a chunk. No
   constant or function is copied across a layer with a test that the copies are equal.
-- **Import a chunk of the framework only as the value of a `load` property**, with a literal path.
+- **Import a chunk of the framework only as the value of a `load` property**, with a literal path
+  (`biome-plugins/import-in-load.grit`). Add no file to its exemptions in `biome.json` (D135).
 - **Types are true at run time:** no cast that makes a partial object look whole, no optional
   member that is always there, no member for one caller.
 - **Errors at the call:** a wrong argument to a public function throws a `TypeError` there that

@@ -56,7 +56,7 @@ A change to one of these updates every place that lists it. `rg` finds the rest.
 | A change anyone using the package sees | `changes/<slug>.md` (`changes/README.md`), and `docs/migrating.md` for a rename or removal |
 | Commands, layout, tools | AGENTS.md's tables, README ("Development"), `modules/dev/devshell.nix`'s menu |
 | The kernel's browser entry (`packages/kernel/index.ts`) | its list in `packages/kernel/index.test.ts`, `docs/decisions/D111.md`, `.claude/rules/typescript.md` (the wall) |
-| A chunk or entry of the elements added, split or moved | its row in `packages/element/modules.ts`, the printed files (below: `docs/modules.md`, the golden lists of the configurations that fetch it); quote the size change that `sizes.ts` prints (who writes `docs/sizes.md`, and when: D131) |
+| A module of the elements that an `import()` loads, or an entry, added, split or moved | its row in `packages/element/modules.ts` (its `entry` and its `needs`, which decide its files, D135), the printed files (below: `docs/modules.md`, the golden lists of the configurations that fetch it); quote the size change that `sizes.ts` prints (who writes `docs/sizes.md`, and when: D131) |
 
 ## Printed files
 

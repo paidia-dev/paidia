@@ -74,7 +74,9 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   catalogue of its release. Modules load as `<script type="module" integrity crossorigin>`,
   leaves first, each awaited, stopping at the first refusal, then `import()`; a lazy chunk goes
   through the same guard before its `import()`, and the guard refuses a URL no table lists
-  unless it is on the page's origin. Nothing preloads a chunk without the table's `integrity`
+  unless it is on the page's origin. `packages/element/pinned.ts` puts the guard there, writes the
+  table and, as the build's last step, reads the files back (D135): never edit a built script after
+  it. Nothing preloads a chunk without the table's `integrity`
   (the module map would answer the checked load with it). An inline frame's document is fetched with
   `integrity`. Data (index, manifest, grammar, workers' files) is checked by the hashes each
   file above it holds. `embed.js` names no language.
