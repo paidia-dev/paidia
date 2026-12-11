@@ -41,22 +41,23 @@ export class SnapshotState {
 /** What the core builds into the snapshot while cells and marks are still its own (D117). */
 export type CoreSnapshot = ModelSnapshot;
 
+/**
+ * The language server as the engine has it now: what its session says while the engine is ready,
+ * and while a restart brings the engine back, `starting`.
+ */
+function serverNow(me: Parts): PlaygroundState["server"] {
+  const l = me.session.conn;
+  if (!l) return "off";
+  if (!hasLanguageServer(me, l)) return "none";
+  if (l.state.kind === "failed") return "failed";
+  if (l.state.kind === "ready" || me.session.serverState === "off") return me.session.serverState;
+  return "starting";
+}
+
 function computeState(me: Parts): PlaygroundState {
   const l = me.session.conn;
   const engine = l?.state;
-  const hasServer = l ? hasLanguageServer(me, l) : true;
   const kind = engine?.kind ?? "idle";
-  const server: PlaygroundState["server"] = !l
-    ? "off"
-    : !hasServer
-      ? "none"
-      : kind === "failed"
-        ? "failed"
-        : kind === "ready"
-          ? me.session.serverState
-          : me.session.serverState === "starting" && kind === "restarting"
-            ? "starting"
-            : "off";
   const staleIds = [...me.outputs.outs.keys()].filter((id) => isStaleOut(me, id));
   const owned = [...me.hosts.clients].map((c) => c.state?.(l));
   const error =
@@ -73,7 +74,7 @@ function computeState(me: Parts): PlaygroundState {
     package: me.session.packageError ? "failed" : l ? "loaded" : "loading",
     editor: me.attach.editor ? "ready" : "none",
     engine: kind,
-    server,
+    server: serverNow(me),
     ...(engine?.kind === "loading"
       ? { progress: { loaded: engine.loaded, total: engine.total } }
       : {}),

@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineState } from "../../kernel/engine.ts";
 import type { Item, Manifest } from "../../protocol/index.ts";
+import { lsp } from "../features/lsp.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "./model.ts";
 import type { PlaygroundOptions } from "./types.ts";
@@ -109,5 +110,37 @@ describe("a run's signal", () => {
     // The caller's own, and none of the hundred runs'.
     expect(aborts).toHaveBeenCalledOnce();
     aborts.mockRestore();
+  });
+});
+
+describe("the language server through a restart of the engine", () => {
+  it("is starting while the engine restarts, and then what the restart made of it", async () => {
+    const { model, engine } = rig();
+    model.use(lsp);
+    await model.activate();
+    const server = () => model.snapshot.state.server;
+    expect(server()).toBe("ready");
+    engine.set({ kind: "restarting", reason: "a worker failed" });
+    expect(server()).toBe("starting");
+    // The engine replays `initialize` and the documents itself: the session goes on as it is.
+    engine.set({ kind: "ready", variant: 0 });
+    expect(server()).toBe("ready");
+    engine.set({ kind: "restarting", reason: "a worker failed" });
+    // The remote has no room yet for the worker that restarts.
+    engine.set({ kind: "starting", queued: 1 });
+    expect(server()).toBe("starting");
+    engine.set({ kind: "failed", reason: "no room" });
+    expect(server()).toBe("failed");
+    engine.set({ kind: "restarting", reason: "a run after a failure" });
+    engine.set({ kind: "ready", variant: 0 });
+    expect(server()).toBe("ready");
+  });
+
+  it("is off before and after one where nothing asks for a server", async () => {
+    const { model, engine } = rig();
+    await model.run("run");
+    engine.set({ kind: "restarting", reason: "a worker failed" });
+    engine.set({ kind: "ready", variant: 0 });
+    expect(model.snapshot.state.server).toBe("off");
   });
 });

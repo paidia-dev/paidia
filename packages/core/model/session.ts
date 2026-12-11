@@ -45,6 +45,11 @@ export class SessionState {
   serverWanted = false;
   /** `activate()` was called: the model's queries need the server. */
   activated = false;
+  /**
+   * What the language server's session says of itself, from the first ask until the connection goes.
+   * A restart of the engine changes nothing here: the engine replays `initialize` and the open
+   * documents, and the state shows the server `starting` until it is back (`serverNow`, `./state.ts`).
+   */
   serverState: "off" | "starting" | "ready" | "failed" = "off";
   /** The document with no session (below the `full` rung): its version, and the text the worker last heard. */
   headless: { version: number; text: string } | undefined;
@@ -142,6 +147,7 @@ export async function placed(me: Parts): Promise<Connection> {
 /** The engine's connection is gone: a new activation makes a new one. */
 function dropConnection(me: Parts): void {
   me.session.headless = undefined;
+  me.session.serverState = "off";
   for (const client of me.hosts.clients) client.dropped?.();
 }
 
@@ -149,16 +155,12 @@ function engineChanged(me: Parts, conn: Connection, s: EngineState): void {
   if (me.disposed) return;
   if (s.kind === "restarting") me.session.engineError = asError(new Error(s.reason));
   if (s.kind === "failed") me.session.engineError = asError(conn.failure ?? new Error(s.reason));
-  if (s.kind === "ready" || s.kind === "idle") {
-    if (s.kind === "idle") me.session.engineError = undefined;
+  if (s.kind === "idle") {
+    me.session.engineError = undefined;
+    // The engine stopped: the connection is gone, a new activation makes a new one.
+    dropConnection(me);
   }
-  if (s.kind !== "ready") {
-    me.session.serverState = s.kind === "restarting" ? "starting" : "off";
-    if (s.kind === "idle") {
-      // The engine stopped: the connection is gone, a new activation makes a new one.
-      dropConnection(me);
-    }
-  } else {
+  if (s.kind === "ready") {
     void connect(me, conn).catch(() => {});
     queueMicrotask(() => produceDue(me));
   }
