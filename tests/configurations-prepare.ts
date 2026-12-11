@@ -20,6 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "vite";
 import { assemble, type ManifestSource } from "../packages/build/assemble.ts";
+import { hasSideEffects } from "../packages/element/side-effects.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { buildElement } from "../packages/element/build.ts";
 import { buildFrames } from "../packages/frame/build.ts";
@@ -232,8 +233,12 @@ await build({
       formats: ["es"],
       fileName: () => "headless.js",
     },
-    // A site's app build removes whitespace; library mode alone would keep it.
-    rollupOptions: { output: { chunkFileNames: "[name]-[hash].js", minify: true } },
+    rollupOptions: {
+      // It reads the sources: what the package's `sideEffects` says of them, a site's build knows.
+      treeshake: { moduleSideEffects: hasSideEffects },
+      // A site's app build removes whitespace; library mode alone would keep it.
+      output: { chunkFileNames: "[name]-[hash].js", minify: true },
+    },
   },
 });
 await writeFile(

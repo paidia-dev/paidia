@@ -27,6 +27,7 @@ import {
   walk,
   writeLicences,
 } from "./npm-common.ts";
+import { SIDE_EFFECTS } from "../element/side-effects.ts";
 import { minifyCss } from "../element/sheets.ts";
 import { type Catalogue, checkCatalogue } from "../data/messages.ts";
 
@@ -152,7 +153,7 @@ const manifest = {
   type: "module",
   engines: { node: ">=22.12" },
   customElements: "./element/custom-elements.json",
-  sideEffects: ["*.css", "./cdn/element/define.js", "./cdn/embed.js"],
+  sideEffects: SIDE_EFFECTS,
   bin: { paidia: "./build/cli.js" },
   exports,
   peerDependencies: {
