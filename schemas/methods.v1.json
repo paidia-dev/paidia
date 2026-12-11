@@ -1,0 +1,1800 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paidia.invalid/schemas/methods.v1.json",
+  "type": "object",
+  "properties": {
+    "initialize": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "locale": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,4}$",
+              "maxLength": 35
+            },
+            "capabilities": {
+              "type": "object",
+              "properties": {
+                "experimental": {
+                  "type": "object",
+                  "properties": {
+                    "playground": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "const": 1
+                        },
+                        "kinds": {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "text/plain",
+                                  "text/x-ansi",
+                                  "application/vnd.playground.code+json",
+                                  "application/vnd.playground.tree+json",
+                                  "application/vnd.playground.graph+json",
+                                  "application/vnd.playground.table+json",
+                                  "application/vnd.playground.diagnostics+json",
+                                  "application/vnd.playground.verdicts+json",
+                                  "image/svg+xml",
+                                  "text/html"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^application\\/vnd\\.[a-z][a-z0-9-]*\\.[a-z][a-z0-9.-]*\\+json$",
+                                "maxLength": 128
+                              }
+                            ]
+                          }
+                        },
+                        "features": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z][A-Za-z0-9]{0,31}$"
+                          },
+                          "maxItems": 64
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "kinds"
+                      ]
+                    }
+                  },
+                  "required": []
+                }
+              },
+              "required": []
+            }
+          },
+          "required": []
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "capabilities": {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          },
+          "required": []
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "initialized": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      },
+      "required": [
+        "params"
+      ]
+    },
+    "shutdown": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "not": {}
+        },
+        "result": {
+          "const": null
+        }
+      },
+      "required": [
+        "result"
+      ]
+    },
+    "exit": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "not": {}
+        }
+      },
+      "required": []
+    },
+    "$/cancelRequest": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string",
+                  "maxLength": 256
+                }
+              ]
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      },
+      "required": [
+        "params"
+      ]
+    },
+    "textDocument/didOpen": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                },
+                "languageId": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "uri",
+                "languageId",
+                "version",
+                "text"
+              ]
+            }
+          },
+          "required": [
+            "textDocument"
+          ]
+        }
+      },
+      "required": [
+        "params"
+      ]
+    },
+    "textDocument/didChange": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                },
+                "version": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "uri",
+                "version"
+              ]
+            },
+            "contentChanges": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "range": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "object",
+                        "properties": {
+                          "line": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "character": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "line",
+                          "character"
+                        ]
+                      },
+                      "end": {
+                        "type": "object",
+                        "properties": {
+                          "line": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "character": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "line",
+                          "character"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          "required": [
+            "textDocument",
+            "contentChanges"
+          ]
+        }
+      },
+      "required": [
+        "params"
+      ]
+    },
+    "textDocument/didClose": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            }
+          },
+          "required": [
+            "textDocument"
+          ]
+        }
+      },
+      "required": [
+        "params"
+      ]
+    },
+    "playground/reset": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "not": {}
+        },
+        "result": {
+          "const": null
+        }
+      },
+      "required": [
+        "result"
+      ]
+    },
+    "playground/release": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "refs": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 256
+              }
+            }
+          },
+          "required": [
+            "refs"
+          ]
+        }
+      },
+      "required": [
+        "params"
+      ]
+    },
+    "textDocument/hover": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "position": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "character": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "line",
+                "character"
+              ]
+            }
+          },
+          "required": [
+            "textDocument",
+            "position"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/completion": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "position": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "character": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "line",
+                "character"
+              ]
+            },
+            "context": {
+              "type": "object",
+              "properties": {
+                "triggerKind": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "triggerCharacter": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "triggerKind"
+              ]
+            }
+          },
+          "required": [
+            "textDocument",
+            "position"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "completionItem/resolve": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "label"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/signatureHelp": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "position": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "character": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "line",
+                "character"
+              ]
+            },
+            "context": {
+              "type": "object",
+              "properties": {
+                "triggerKind": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "triggerCharacter": {
+                  "type": "string"
+                },
+                "isRetrigger": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "triggerKind",
+                "isRetrigger"
+              ]
+            }
+          },
+          "required": [
+            "textDocument",
+            "position"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/definition": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "position": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "character": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "line",
+                "character"
+              ]
+            }
+          },
+          "required": [
+            "textDocument",
+            "position"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/declaration": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "position": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "character": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "line",
+                "character"
+              ]
+            }
+          },
+          "required": [
+            "textDocument",
+            "position"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/typeDefinition": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "position": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "character": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "line",
+                "character"
+              ]
+            }
+          },
+          "required": [
+            "textDocument",
+            "position"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/implementation": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "position": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "character": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "line",
+                "character"
+              ]
+            }
+          },
+          "required": [
+            "textDocument",
+            "position"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/references": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "position": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "character": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "line",
+                "character"
+              ]
+            },
+            "context": {
+              "type": "object",
+              "properties": {
+                "includeDeclaration": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "includeDeclaration"
+              ]
+            }
+          },
+          "required": [
+            "textDocument",
+            "position",
+            "context"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/documentHighlight": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "position": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "character": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "line",
+                "character"
+              ]
+            }
+          },
+          "required": [
+            "textDocument",
+            "position"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/foldingRange": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            }
+          },
+          "required": [
+            "textDocument"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/inlayHint": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "range": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "object",
+                  "properties": {
+                    "line": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "character": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "line",
+                    "character"
+                  ]
+                },
+                "end": {
+                  "type": "object",
+                  "properties": {
+                    "line": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "character": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "line",
+                    "character"
+                  ]
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ]
+            }
+          },
+          "required": [
+            "textDocument",
+            "range"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/semanticTokens/full": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            }
+          },
+          "required": [
+            "textDocument"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/codeAction": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "range": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "object",
+                  "properties": {
+                    "line": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "character": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "line",
+                    "character"
+                  ]
+                },
+                "end": {
+                  "type": "object",
+                  "properties": {
+                    "line": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "character": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "line",
+                    "character"
+                  ]
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ]
+            },
+            "context": {
+              "type": "object",
+              "properties": {
+                "diagnostics": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "range": {
+                        "type": "object",
+                        "properties": {
+                          "start": {
+                            "type": "object",
+                            "properties": {
+                              "line": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "character": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "line",
+                              "character"
+                            ]
+                          },
+                          "end": {
+                            "type": "object",
+                            "properties": {
+                              "line": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "character": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "line",
+                              "character"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "start",
+                          "end"
+                        ]
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "range",
+                      "message"
+                    ]
+                  }
+                },
+                "only": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "diagnostics"
+              ]
+            }
+          },
+          "required": [
+            "textDocument",
+            "range",
+            "context"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "codeAction/resolve": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/formatting": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "options": {
+              "type": "object",
+              "properties": {
+                "tabSize": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "insertSpaces": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "tabSize",
+                "insertSpaces"
+              ]
+            }
+          },
+          "required": [
+            "textDocument",
+            "options"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/rangeFormatting": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "range": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "object",
+                  "properties": {
+                    "line": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "character": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "line",
+                    "character"
+                  ]
+                },
+                "end": {
+                  "type": "object",
+                  "properties": {
+                    "line": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "character": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "line",
+                    "character"
+                  ]
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ]
+            },
+            "options": {
+              "type": "object",
+              "properties": {
+                "tabSize": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "insertSpaces": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "tabSize",
+                "insertSpaces"
+              ]
+            }
+          },
+          "required": [
+            "textDocument",
+            "range",
+            "options"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/prepareRename": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "position": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "character": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "line",
+                "character"
+              ]
+            }
+          },
+          "required": [
+            "textDocument",
+            "position"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/rename": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "required": [
+                "uri"
+              ]
+            },
+            "position": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "character": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "line",
+                "character"
+              ]
+            },
+            "newName": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "textDocument",
+            "position",
+            "newName"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "textDocument/publishDiagnostics": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "uri": {
+              "type": "string"
+            },
+            "version": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "const": null
+                }
+              ]
+            },
+            "diagnostics": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {}
+                },
+                {
+                  "const": null
+                }
+              ]
+            }
+          },
+          "required": [
+            "uri",
+            "diagnostics"
+          ]
+        }
+      },
+      "required": [
+        "params"
+      ]
+    },
+    "window/workDoneProgress/create": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "token": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "token"
+          ]
+        },
+        "result": {
+          "const": null
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "client/registerCapability": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "registrations": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          "required": [
+            "registrations"
+          ]
+        },
+        "result": {
+          "const": null
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "client/unregisterCapability": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "unregisterations": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          "required": [
+            "unregisterations"
+          ]
+        },
+        "result": {
+          "const": null
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "window/showMessageRequest": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "integer"
+            },
+            "message": {
+              "type": "string"
+            },
+            "actions": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {}
+                },
+                {
+                  "const": null
+                }
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "message"
+          ]
+        },
+        "result": {
+          "anyOf": [
+            {
+              "const": null
+            },
+            {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "workspace/workspaceFolders": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "anyOf": [
+            {
+              "const": null
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "required": []
+            }
+          ]
+        },
+        "result": {
+          "anyOf": [
+            {
+              "const": null
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "uri": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uri",
+                  "name"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "result"
+      ]
+    },
+    "workspace/configuration": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          "required": [
+            "items"
+          ]
+        },
+        "result": {
+          "type": "array",
+          "items": {}
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "workspace/applyEdit": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "edit": {
+              "type": "object",
+              "properties": {
+                "changes": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    {
+                      "const": null
+                    }
+                  ]
+                },
+                "documentChanges": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {}
+                    },
+                    {
+                      "const": null
+                    }
+                  ]
+                }
+              },
+              "required": []
+            }
+          },
+          "required": [
+            "edit"
+          ]
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "applied": {
+              "type": "boolean"
+            },
+            "failureReason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "applied"
+          ]
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    }
+  },
+  "required": [
+    "initialize",
+    "initialized",
+    "shutdown",
+    "exit",
+    "$/cancelRequest",
+    "textDocument/didOpen",
+    "textDocument/didChange",
+    "textDocument/didClose",
+    "playground/reset",
+    "playground/release",
+    "textDocument/hover",
+    "textDocument/completion",
+    "completionItem/resolve",
+    "textDocument/signatureHelp",
+    "textDocument/definition",
+    "textDocument/declaration",
+    "textDocument/typeDefinition",
+    "textDocument/implementation",
+    "textDocument/references",
+    "textDocument/documentHighlight",
+    "textDocument/foldingRange",
+    "textDocument/inlayHint",
+    "textDocument/semanticTokens/full",
+    "textDocument/codeAction",
+    "codeAction/resolve",
+    "textDocument/formatting",
+    "textDocument/rangeFormatting",
+    "textDocument/prepareRename",
+    "textDocument/rename",
+    "textDocument/publishDiagnostics",
+    "window/workDoneProgress/create",
+    "client/registerCapability",
+    "client/unregisterCapability",
+    "window/showMessageRequest",
+    "workspace/workspaceFolders",
+    "workspace/configuration",
+    "workspace/applyEdit"
+  ],
+  "$defs": {
+    "Tree": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "range": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "character": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "line",
+                "character"
+              ]
+            },
+            "end": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "character": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "line",
+                "character"
+              ]
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ]
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Tree"
+          }
+        }
+      },
+      "required": [
+        "label"
+      ]
+    }
+  }
+}

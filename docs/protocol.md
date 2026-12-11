@@ -256,6 +256,43 @@ role of the worker a method concerns (§3): `lsp` for the language server, every
 connection's own. A method that needs a feature is sent only once the side named it (§4.1).
 
 <!-- lsp-methods:begin -->
+| Method | Sent by | Kind | Worker | Feature |
+|---|---|---|---|---|
+| `initialize` | host | request | every worker | none |
+| `initialized` | host | notification | every worker | none |
+| `shutdown` | host | request | every worker | none |
+| `exit` | host | notification | every worker | none |
+| `$/cancelRequest` | host | notification | every worker | none |
+| `textDocument/didOpen` | host | notification | every worker | none |
+| `textDocument/didChange` | host | notification | every worker | none |
+| `textDocument/didClose` | host | notification | every worker | none |
+| `textDocument/hover` | host | request | `lsp` | none |
+| `textDocument/completion` | host | request | `lsp` | none |
+| `completionItem/resolve` | host | request | `lsp` | none |
+| `textDocument/signatureHelp` | host | request | `lsp` | none |
+| `textDocument/definition` | host | request | `lsp` | none |
+| `textDocument/declaration` | host | request | `lsp` | none |
+| `textDocument/typeDefinition` | host | request | `lsp` | none |
+| `textDocument/implementation` | host | request | `lsp` | none |
+| `textDocument/references` | host | request | `lsp` | none |
+| `textDocument/documentHighlight` | host | request | `lsp` | none |
+| `textDocument/foldingRange` | host | request | `lsp` | none |
+| `textDocument/inlayHint` | host | request | `lsp` | none |
+| `textDocument/semanticTokens/full` | host | request | `lsp` | none |
+| `textDocument/codeAction` | host | request | `lsp` | none |
+| `codeAction/resolve` | host | request | `lsp` | none |
+| `textDocument/formatting` | host | request | `lsp` | none |
+| `textDocument/rangeFormatting` | host | request | `lsp` | none |
+| `textDocument/prepareRename` | host | request | `lsp` | none |
+| `textDocument/rename` | host | request | `lsp` | none |
+| `textDocument/publishDiagnostics` | worker | notification | `lsp` | none |
+| `window/workDoneProgress/create` | worker | request | `lsp` | none |
+| `client/registerCapability` | worker | request | `lsp` | none |
+| `client/unregisterCapability` | worker | request | `lsp` | none |
+| `window/showMessageRequest` | worker | request | `lsp` | none |
+| `workspace/workspaceFolders` | worker | request | `lsp` | none |
+| `workspace/configuration` | worker | request | `lsp` | none |
+| `workspace/applyEdit` | worker | request | `lsp` | none |
 <!-- lsp-methods:end -->
 
 ### 4.1 Initialisation
@@ -457,6 +494,14 @@ The methods of outputs, printed from `packages/protocol/methods.ts` (each has it
 `methods.v1.json`):
 
 <!-- output-methods:begin -->
+| Method | Sent by | Kind | Worker | Feature |
+|---|---|---|---|---|
+| `playground/produce` | host | request | `outputs` | none |
+| `playground/action` | host | request | `outputs` | none |
+| `playground/reset` | host | request | `outputs` | none |
+| `playground/release` | host | notification | `outputs` | none |
+| `playground/items` | worker | notification | `outputs` | none |
+| `playground/progress` | worker | notification | `outputs` | none |
 <!-- output-methods:end -->
 
 **`playground/produce`** (request, host → worker)
