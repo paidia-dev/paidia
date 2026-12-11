@@ -53,6 +53,8 @@ build/engines.js
 build/grammar-compile.js
 build/index.js
 build/module-report.js
+build/native-exec.js
+build/native-lsp.js
 build/precompute.js
 build/remote-control.js
 build/sandbox-record.js

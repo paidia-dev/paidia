@@ -29,7 +29,7 @@ What each weighs: [`sizes.md`](sizes.md).
 | `view-svg` | the view of an SVG item: an `<img>` from a `blob:` URL, themed | an SVG item | item | `playground` | page |
 | `view-frame` | the view of an item drawn by its renderer: the frame's host, `text/html`'s built-in renderer | `text/html`, a kind with a granted renderer, a kind with no view | item | `playground` | kernel |
 | `site-view` | the views the site wrote (D124): the registry and its checks, the gate (schema, frozen copy, foreign items refused), the host in the element's light DOM, the narrow context, the guard around the view's calls | an item drawn on a page that called `defineItemView` | item | `playground` | page |
-| `remote-notice` | the consent question for the site's remote, in the pane of the run that asked (D93) | a held-back press of Run (D93) | use | `playground` | page |
+| `remote-notice` | the consent question for the site's remote, in the pane of the run that asked (D93) | a held-back press of Run (D93), only the language server on a remote (D125) | use | `playground` | page |
 | `pane-toolbar` | the toolbar of `<paidia-output controls>`: title, indicator, Run, Refresh, Stop | `controls` on `<paidia-output>` | use | `playground` | page |
 | `items` | `<paidia-items>`'s view: checked items, drawn as a pane draws them | `<paidia-items>` | near | `define`, `pane` | page |
 | `highlighter` | the highlighter (D112): Shiki's tokenizer primitives and JavaScript regex scanner, over a package's grammar, with its compiled patterns when it has them (D121) | the editor, uncoloured static code in a mounted view (`tokens()`), a code item, `paidia/highlight` | mount | `playground` | page |

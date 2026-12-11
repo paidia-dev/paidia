@@ -211,6 +211,26 @@ msgstr "Send and run"
 msgid "remoteCancel"
 msgstr "Cancel"
 
+#. Accessible name of the box that asks before the code is sent to the site's server to be checked as the reader types.
+#, max-length:70
+msgid "remoteCheckTitle"
+msgstr "Check the code on the site's server"
+
+#. The question before the code is sent to the site's server, as it is typed, for hints and errors: {host} is that server's address.
+#, max-length:210, placeholders:"{host}", python-brace-format
+msgid "remoteCheckConsent"
+msgstr "Checking your code as you type sends it to {host}, which does the checking for this site. Send it there?"
+
+#. Button that agrees to send the code for checking: {host} is the server's address.
+#, max-length:40, placeholders:"{host}", python-brace-format
+msgid "remoteCheckSend"
+msgstr "Check code on {host}"
+
+#. Button that declines, for now, to send the code for checking.
+#, max-length:14
+msgid "remoteCheckCancel"
+msgstr "Not now"
+
 #. The server has no room yet: {host} is its address, {place} the number of runs ahead of this one plus one.
 #, max-length:85, placeholders:"{host}":"{place}", python-brace-format
 msgid "remoteQueued"

@@ -239,6 +239,30 @@
     "placeholders": [],
     "flags": "max-length:14"
   },
+  "remoteCheckTitle": {
+    "note": "Accessible name of the box that asks before the code is sent to the site's server to be checked as the reader types.",
+    "max": 70,
+    "placeholders": [],
+    "flags": "max-length:70"
+  },
+  "remoteCheckConsent": {
+    "note": "The question before the code is sent to the site's server, as it is typed, for hints and errors: {host} is that server's address.",
+    "max": 210,
+    "placeholders": ["host"],
+    "flags": "max-length:210, placeholders:\"{host}\""
+  },
+  "remoteCheckSend": {
+    "note": "Button that agrees to send the code for checking: {host} is the server's address.",
+    "max": 40,
+    "placeholders": ["host"],
+    "flags": "max-length:40, placeholders:\"{host}\""
+  },
+  "remoteCheckCancel": {
+    "note": "Button that declines, for now, to send the code for checking.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
   "remoteQueued": {
     "note": "The server has no room yet: {host} is its address, {place} the number of runs ahead of this one plus one.",
     "max": 85,
