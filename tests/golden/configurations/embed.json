@@ -12,7 +12,7 @@
       "/paidia/cdn/element/highlight-*.js",
       "/paidia/cdn/element/kernel.catalog-*.js",
       "/paidia/cdn/element/kernel.config-*.js",
-      "/paidia/cdn/element/kernel.diagnose-*.js",
+      "/paidia/cdn/element/kernel.diagnosis-*.js",
       "/paidia/cdn/element/pane-*.js",
       "/paidia/cdn/element/playground-*.js",
       "/paidia/cdn/element/protocol.outputs-*.js",
@@ -26,6 +26,7 @@
     "active": [
       "/echo/cdn/blobs/*.js",
       "/echo/cdn/blobs/*.txt",
+      "/paidia/cdn/element/html-*.js",
       "/paidia/cdn/frames/wasm/*.html"
     ]
   }

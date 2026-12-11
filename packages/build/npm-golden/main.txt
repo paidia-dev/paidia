@@ -82,6 +82,7 @@ cdn/element/data.fence-HASH.js
 cdn/element/data.svg-HASH.js
 cdn/element/define.js
 cdn/element/degradations-HASH.js
+cdn/element/diagnose-HASH.js
 cdn/element/diff-HASH.js
 cdn/element/diff-host-HASH.js
 cdn/element/download-HASH.js
@@ -96,6 +97,7 @@ cdn/element/highlight-build.js
 cdn/element/highlight-translate-lazy-HASH.js
 cdn/element/highlight.js
 cdn/element/host-HASH.js
+cdn/element/html-HASH.js
 cdn/element/index.js
 cdn/element/input-HASH.js
 cdn/element/input-fields-HASH.js
@@ -103,7 +105,7 @@ cdn/element/items-HASH.js
 cdn/element/items.js
 cdn/element/kernel.catalog-HASH.js
 cdn/element/kernel.config-HASH.js
-cdn/element/kernel.diagnose-HASH.js
+cdn/element/kernel.diagnosis-HASH.js
 cdn/element/launch-remote-HASH.js
 cdn/element/loader.js
 cdn/element/lsp-HASH.js
@@ -279,6 +281,7 @@ kernel/channel.js
 kernel/config.js
 kernel/connection.js
 kernel/diagnose.js
+kernel/diagnosis.js
 kernel/engine.js
 kernel/frames.js
 kernel/frozen.js
@@ -297,6 +300,7 @@ kernel/render-host.js
 kernel/router.js
 kernel/rpc.js
 kernel/sandbox.js
+kernel/sink.js
 kernel/switches.js
 locales/en.js
 markdown/fences.js

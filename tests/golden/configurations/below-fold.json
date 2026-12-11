@@ -14,7 +14,7 @@
       "/element/element.common-*.js",
       "/element/highlight-*.js",
       "/element/kernel.catalog-*.js",
-      "/element/kernel.diagnose-*.js",
+      "/element/kernel.diagnosis-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
       "/element/protocol.outputs-*.js",

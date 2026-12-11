@@ -10,6 +10,7 @@
       "/headless/changes-*.js",
       "/headless/channel-*.js",
       "/headless/error-*.js",
+      "/headless/freeze-*.js",
       "/headless/headless.js",
       "/headless/prefix-*.js",
       "/headless/schema-*.js",
