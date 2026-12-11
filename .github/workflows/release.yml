@@ -4,7 +4,7 @@
 # "require two-factor authentication and disallow tokens".
 #
 # Starts on a tag the author pushes:
-#   v<version>        the framework train: paidia, @paidia/remote
+#   v<version>        the framework train: paidia, @paidia/data, @paidia/remote
 #   protocol-v<version>   the protocol train: @paidia/protocol, /worker
 # A version with a prerelease part (1.0.0-rc.1) goes under the `next` dist-tag,
 # a plain one under `latest`. Each package is staged (`npm stage publish`): the
@@ -78,7 +78,7 @@ jobs:
           if [ "$TRAIN" = protocol ]; then
             files="tarballs/paidia-protocol-*.tgz tarballs/paidia-worker-*.tgz"
           else
-            files="tarballs/paidia-[0-9]*.tgz tarballs/paidia-remote-*.tgz"
+            files="tarballs/paidia-[0-9]*.tgz tarballs/paidia-data-*.tgz tarballs/paidia-remote-*.tgz"
           fi
           for f in $files; do
             npm stage publish "$f" --tag "$DIST_TAG" --access public

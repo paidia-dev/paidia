@@ -15,6 +15,8 @@
  * - a consumer: the packages installed into one `node_modules`, and every
  *   export resolved, and imported where Node can (the elements and the Solid
  *   components need a browser or a JSX plugin),
+ * - a program that depends on `@paidia/data` alone: npm installs it and
+ *   `@paidia/protocol`, and nothing else,
  * - the installed `paidia` command: `paidia --help` runs, and every file of `build/` imports
  *   (a file that reaches one the package lacks fails with `ERR_MODULE_NOT_FOUND`),
  * - the built kernel's browser entry (`kernel/index.js`): the same exports as its source.
@@ -57,9 +59,10 @@ export const browserOnly: Partial<Record<PackageId, string[]>> = {
   ],
 };
 
-/** The dependencies each package may have (the protocol layer's have none). */
+/** The dependencies each package may have (the protocol has none). */
 const allowedDependencies: Record<PackageId, (name: string) => boolean> = {
   protocol: () => false,
+  data: (n) => n === names.protocol,
   worker: (n) => n === names.protocol,
   remote: (n) => n === names.protocol || n === "ws" || n === "@types/ws",
   main: (n) => n !== names.remote,
@@ -163,12 +166,15 @@ if (import.meta.main) {
     symlinkSync(join(modules, entry), join(installed, entry));
   }
 
+  const tarballOf = (id: PackageId) =>
+    readdirSync(tarballs).find(
+      (f) =>
+        f.endsWith(".tgz") &&
+        f.replace(/-\d.*$/, "") === names[id].replace("@", "").replace("/", "-"),
+    );
   const manifests: Partial<Record<PackageId, Manifest>> = {};
   for (const id of ids) {
-    const prefix = names[id].replace("@", "").replace("/", "-");
-    const file = readdirSync(tarballs).find(
-      (f) => f.endsWith(".tgz") && f.replace(/-\d.*$/, "") === prefix,
-    );
+    const file = tarballOf(id);
     if (!file) {
       fail(id, "no tarball");
       continue;
@@ -315,6 +321,41 @@ console.log(steps.length + " exports resolve");
   const imports = run("node", ["check.mjs"], consumer);
   if (!imports.ok) fail("consumer", imports.output);
   else console.log(`consumer: ${imports.output.trim()}`);
+
+  // A program that reads the pure data alone installs no editor. npm takes both packages from
+  // their tarballs, so it needs no registry.
+  const program = join(work, "program");
+  mkdirSync(program);
+  const tarball = (id: PackageId) => `file:${join(tarballs, tarballOf(id) ?? "")}`;
+  writeFileSync(
+    join(program, "package.json"),
+    JSON.stringify({
+      name: "program",
+      private: true,
+      dependencies: { [names.data]: tarball("data") },
+      overrides: { [names.protocol]: tarball("protocol") },
+    }),
+  );
+  const install = run("npm", ["install", "--offline", "--ignore-scripts", "--no-audit"], program);
+  if (!install.ok) fail("data", `npm install:\n${install.output}`);
+  const modulesOf = run("npm", ["ls", "--all", "--parseable"], program)
+    .output.trim()
+    .split("\n")
+    .flatMap((path) => path.split("/node_modules/").slice(1))
+    .sort();
+  if (modulesOf.join() !== [names.data, names.protocol].join())
+    fail("data", `a program of ${names.data} installs ${modulesOf}`);
+  const reads = run(
+    "node",
+    [
+      "--input-type=module",
+      "-e",
+      `import { checkCatalogue, validateSnapshot } from ${JSON.stringify(names.data)};
+if (checkCatalogue({ $lang: "en", none: "x" }).length !== 1 || typeof validateSnapshot !== "function") process.exit(1);`,
+    ],
+    program,
+  );
+  if (!reads.ok) fail("data", `a program of ${names.data}:\n${reads.output}`);
 
   // The installed command and every module it ships under `build/`: each import must resolve
   // inside the package (or its dependencies), not in the source tree.

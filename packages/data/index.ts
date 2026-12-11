@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * `paidia/data` (docs/plan.md D132): pure data over the protocol, with no DOM and no engine:
+ * `paidia/data`, and `@paidia/data` for a program that needs no more of the framework
+ * (docs/plan.md D132, D135): pure data over the protocol, with no DOM and no engine:
  * the fence notation, the snapshot of an output, items as Markdown and as HTML, the document
  * composed of hidden parts and of earlier cells, and the message catalogue. Imports only
  * `packages/protocol`.

@@ -1,15 +1,16 @@
 /**
  * Finishes one of the scoped npm packages (docs/plan.md D82) from a directory
  * that `tsc` filled (`tsconfig.npm-workers.json` for the protocol and the
- * worker, `tsconfig.npm-remote.json` for the remote): copies that package's
+ * worker, `tsconfig.npm-data.json` for the pure data, `tsconfig.npm-remote.json`
+ * for the remote): copies that package's
  * compiled files, writes its `package.json`, README, licence texts and
  * `REUSE.toml`, and turns relative imports of the protocol layer into its
  * package name.
  *
- *   node packages/build/npm-scoped.ts protocol|worker|remote <tsc-dir> <out-dir>
+ *   node packages/build/npm-scoped.ts protocol|data|worker|remote <tsc-dir> <out-dir>
  *
- * `@paidia/protocol` and `/worker` are MIT OR Apache-2.0 and import
- * nothing else of this repository; the worker depends on the protocol,
+ * `@paidia/protocol`, `/data` and `/worker` are MIT OR Apache-2.0; the data and
+ * the worker depend on the protocol alone,
  * the protocol on nothing. `@paidia/remote` is AGPL-3.0-or-later,
  * for operators; no site-facing package depends on it.
  */
@@ -28,13 +29,18 @@ import {
 } from "./npm-common.ts";
 
 const [which, tscDir, out] = process.argv.slice(2);
-if ((which !== "protocol" && which !== "worker" && which !== "remote") || !tscDir || !out) {
-  console.error("usage: npm-scoped.ts protocol|worker|remote <tsc-dir> <out-dir>");
+if (
+  (which !== "protocol" && which !== "data" && which !== "worker" && which !== "remote") ||
+  !tscDir ||
+  !out
+) {
+  console.error("usage: npm-scoped.ts protocol|data|worker|remote <tsc-dir> <out-dir>");
   process.exit(2);
 }
-const id: PackageId = which;
+const id: Exclude<PackageId, "main"> = which;
 const repo = await readRepo();
-const version = id === "remote" ? repo.paidia.version : repo.paidia.protocolVersion;
+const version =
+  id === "data" || id === "remote" ? repo.paidia.version : repo.paidia.protocolVersion;
 
 await rm(out, { recursive: true, force: true });
 await cp(join(tscDir, id), out, { recursive: true });
@@ -63,6 +69,15 @@ const manifests = {
       ...moduleExports(modules),
       "./schemas/*": "./schemas/*",
     },
+  },
+  data: {
+    ...common,
+    description:
+      "Paidia's pure data, with no DOM and no engine: the fence notation, output snapshots, items as Markdown and HTML, and the message catalogue with its checks",
+    keywords: ["playground", "markdown", "snapshot", "i18n", "paidia"],
+    sideEffects: false,
+    exports: { ".": { types: "./index.d.ts", default: "./index.js" } },
+    dependencies: { [names.protocol]: protocolRange(repo) },
   },
   worker: {
     ...common,
@@ -108,8 +123,18 @@ The package protocol of [Paidia](https://github.com/paidia-dev/paidia):
 the manifest, JSON-RPC, the \`playground/*\` methods and the items they give, as TypeScript types
 and as validators of untrusted data. It imports nothing and depends on nothing. A language
 package's own build installs it, and so does a program that reads a package or its items; output
-snapshots, the fence notation and items as Markdown are \`paidia/data\`. Each module is a subpath
+snapshots, the fence notation and items as Markdown are \`@paidia/data\`. Each module is a subpath
 (\`@paidia/protocol/text\`); \`schemas/*.json\` are the JSON Schemas.
+
+MIT OR Apache-2.0 (\`LICENSES/\`).
+`,
+  data: `# @paidia/data
+
+Pure data of [Paidia](https://github.com/paidia-dev/paidia), with no DOM, no editor and no engine:
+the fence notation, the snapshot of an output, items as Markdown and as HTML, the document composed
+of hidden parts and earlier cells, and the message catalogue with its checks. For a program that
+reads a stored snapshot or checks a catalogue, and needs no more of the framework. A site that
+installs \`paidia\` has the same names as \`paidia/data\`. Depends on \`@paidia/protocol\`.
 
 MIT OR Apache-2.0 (\`LICENSES/\`).
 `,

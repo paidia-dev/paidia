@@ -454,9 +454,11 @@ follow what is linked through `playground-link` (D52).
 ### In an npm build (the wrappers, Astro)
 
 `packages.npm` is the npm package `paidia`; `packages.npm-tarballs` holds it and its
-three companions as `npm pack` tarballs (D82): `@paidia/protocol` (the package
+four companions as `npm pack` tarballs (D82): `@paidia/protocol` (the package
 protocol's types and validators) and `@paidia/worker` (`serve()`), both MIT OR
-Apache-2.0 and what a language's own build imports, and `@paidia/remote` (AGPL, for
+Apache-2.0 and what a language's own build imports; `@paidia/data` (MIT OR Apache-2.0: the
+names of `paidia/data`, for a program that reads snapshots or checks a catalogue and needs no
+more of the framework); and `@paidia/remote` (AGPL, for
 operators). `paidia` depends on the first two, which are the names to import. `packages.cdn` is the
 elements' files alone (`cdn/element/*`, which the package's exports point into), to self-host.
 Its exports: `paidia` (the framework-free model, an alias of `/core`); `paidia/solid`
@@ -643,8 +645,8 @@ SPDX header or `REUSE.toml` says which; the texts are in `LICENSES/`):
 
 The theme presets' palettes follow public colour schemes under the MIT licence, whose notice
 stays in `REUSE.toml`. A copy of a template owes nothing at all, but a copy that depends on the
-protocol package takes its licence for that dependency. The `paidia` npm package, `@paidia/protocol`
-and `@paidia/worker` are MIT OR Apache-2.0 (D82). See `CONTRIBUTING.md` to contribute.
+protocol package takes its licence for that dependency. The `paidia` npm package, `@paidia/protocol`,
+`@paidia/data` and `@paidia/worker` are MIT OR Apache-2.0 (D82). See `CONTRIBUTING.md` to contribute.
 
 `packages/remote`, the supervisor that runs a site's engines on a machine the site operates, is
 AGPL-3.0-or-later (`packages/remote/LICENSE`): a network service owes its source to its

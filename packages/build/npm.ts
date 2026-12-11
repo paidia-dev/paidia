@@ -269,7 +269,7 @@ source), \`/solid\` and \`/angular\` (components, partially compiled) (the wrapp
 hooks, composables, runes or signals over the model; the framework is an optional peer), \`/types/solid\`, \`/types/vue\` and \`/types/svelte\` (types of the bare
 elements), and \`/custom-elements.json\`, \`/html-custom-data.json\` and \`/web-types.json\` (editor data).
 The protocol layer and the worker library are the packages \`@paidia/protocol\` and
-\`@paidia/worker\`. The elements' built files are one copy, in \`cdn/element/\`
+\`@paidia/worker\`; \`@paidia/data\` is \`paidia/data\` by itself, for a program that needs no more. The elements' built files are one copy, in \`cdn/element/\`
 (the exports point into it; a CDN serves it from there), with \`chunks.json\`, the hash of each
 file; \`cdn/embed.js\` and \`cdn/frames/\` (the frame documents) sit beside it. The \`paidia\` command
 (\`check\`, \`exercises\`, \`precompute\`, \`compose\`, \`headers\`, \`frames\`, \`verify\`, \`serve\`, \`theme\`) is its bin.
@@ -279,6 +279,6 @@ Built from https://github.com/paidia-dev/paidia, whose README says how to use it
 ## Licence
 
 MIT OR Apache-2.0, at your option (\`LICENSE-MIT\`, \`LICENSE-APACHE\`; the texts are also in
-\`LICENSES/\`). \`@paidia/protocol\` and \`@paidia/worker\` are the same.
+\`LICENSES/\`). \`@paidia/protocol\`, \`@paidia/data\` and \`@paidia/worker\` are the same.
 `,
 );

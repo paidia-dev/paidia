@@ -1,6 +1,6 @@
 # The npm packages (docs/plan.md D35, D82): the framework compiled for a site's
-# own npm build, and the protocol layer, the worker library and the remote
-# as packages of their own. A site installs `paidia' from the store
+# own npm build, and the protocol layer, the pure data, the worker library and the
+# remote as packages of their own. A site installs `paidia' from the store
 # through nixpkgs' importNpmLock (`packageSourceOverrides'); the registry gets
 # the tarballs.
 #
@@ -11,9 +11,11 @@
 #                           into `cdn/element/' (the one physical copy; the
 #                           exports point into it) with their types from
 #                           tsconfig.npm-element.json in `element/', package.json
-#                           from packages/build/npm.ts. It depends on the two
-#                           scoped packages below
+#                           from packages/build/npm.ts. It depends on the protocol
+#                           and the worker packages below
 #   packages.npm-protocol   `@paidia/protocol' (MIT OR Apache-2.0)
+#   packages.npm-data       `@paidia/data' (MIT OR Apache-2.0), for a program that reads
+#                           snapshots or checks a catalogue; `paidia/data' has the same names
 #   packages.npm-worker     `@paidia/worker' (MIT OR Apache-2.0)
 #   packages.npm-remote     `@paidia/remote' (AGPL-3.0-or-later), for
 #                           operators; nothing a site installs depends on it
@@ -86,6 +88,11 @@
       scopedSources = {
         protocol = layerSources;
         worker = layerSources;
+        data = lib.fileset.unions [
+          layerSources
+          (lib.fileset.difference ../packages/data tests)
+          ../tsconfig.npm-data.json
+        ];
         remote = lib.fileset.unions [
           layerSources
           (lib.fileset.difference ../packages/remote (
@@ -126,6 +133,7 @@
       packages = {
         npm = config.packages.npm;
         npm-protocol = config.packages.npm-protocol;
+        npm-data = config.packages.npm-data;
         npm-worker = config.packages.npm-worker;
         npm-remote = config.packages.npm-remote;
       };
@@ -145,6 +153,7 @@
         };
 
         npm-protocol = scoped "protocol" "tsconfig.npm-workers.json";
+        npm-data = scoped "data" "tsconfig.npm-data.json";
         npm-worker = scoped "worker" "tsconfig.npm-workers.json";
         npm-remote = scoped "remote" "tsconfig.npm-remote.json";
 

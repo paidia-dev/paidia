@@ -4,7 +4,7 @@
  * rewrite of relative imports of the protocol layer into the scoped packages'
  * names, and the `REUSE.toml` and licence texts each package carries.
  *
- * Two version trains (D82): `paidia` and `@paidia/remote`
+ * Two version trains (D82): `paidia`, `@paidia/data` and `@paidia/remote`
  * share `paidia.version` of the root `package.json` (its own `version` is
  * internal); `@paidia/protocol` and `@paidia/worker` share
  * `paidia.protocolVersion`
@@ -33,6 +33,7 @@ export async function readRepo(): Promise<Repo> {
 export const names = {
   main: "paidia",
   protocol: "@paidia/protocol",
+  data: "@paidia/data",
   worker: "@paidia/worker",
   remote: "@paidia/remote",
 } as const;
@@ -48,6 +49,7 @@ export const licenses: Record<PackageId, { expression: string; texts: string[] }
     texts: ["MIT", "Apache-2.0"],
   },
   protocol: { expression: permissive, texts: ["MIT", "Apache-2.0"] },
+  data: { expression: permissive, texts: ["MIT", "Apache-2.0"] },
   worker: { expression: permissive, texts: ["MIT", "Apache-2.0"] },
   remote: { expression: "AGPL-3.0-or-later", texts: ["AGPL-3.0-or-later"] },
 };

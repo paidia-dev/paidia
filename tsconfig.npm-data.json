@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.npm.json",
+  "include": ["packages/protocol", "packages/data"]
+}
