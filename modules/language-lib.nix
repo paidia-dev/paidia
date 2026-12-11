@@ -61,8 +61,8 @@
 #
 #   lib.checkExercises pkgs { package, src, output ? "check", mode ? "tests" }
 #       A derivation that runs a site's cells and exercises under `src' on
-#       `package' in every worker variant and fails if one does not behave
-#       (packages/conformance/exercises.ts, docs/plan.md D60, D67, docs/guide.md).
+#       `package' in every worker variant and fails if one does not behave, or if
+#       none ran (packages/conformance/exercises.ts, docs/plan.md D60, D67, docs/guide.md).
 #       `output' is the output that answers an exercise's tests; `mode' is
 #       "tests" (the template fails every check, the solution passes them) or
 #       "gaps" (no tests file: the template runs, the solution runs clean).

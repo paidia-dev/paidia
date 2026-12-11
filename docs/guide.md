@@ -495,7 +495,10 @@ hand.
 
 Without Nix: `paidia exercises <package-dir> <dir> [--output <id>] [--mode tests|gaps]`
 (or `node packages/conformance/exercises.ts …`, and `paidia/exercises` from the npm
-package). It names each failing cell or exercise and why, and exits 1.
+package). It names each failing cell or exercise and why, and exits 1. A run in which no cell and no
+exercise ran fails too. A site's cells and exercises in a native language have no check yet:
+`paidia check <package-dir> --engines <dir>` (or `--remote <url>`) runs only the package's own
+examples through a remote.
 
 ## Checklist
 

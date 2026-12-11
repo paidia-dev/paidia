@@ -1,7 +1,7 @@
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
 import type { Item } from "../protocol/index.ts";
 import {
@@ -180,6 +180,66 @@ describe("gap exercises, and the document an exercise is run on (D67)", () => {
     expect(report(await checkExercises(plain, src, { mode: "gaps", patienceMs: 5000 }))).toMatch(
       /FAIL server:js: exercise a: template/,
     );
+  });
+});
+
+describe("a package with a worker that does not run here", () => {
+  const native = { build: "0".repeat(64), startMs: 5000 };
+
+  /** The package in `from` (its source edited), assembled in a directory of its own. */
+  async function assembled(from: string, edit: (s: ManifestSource) => ManifestSource) {
+    const dir = await mkdtemp(join(tmpdir(), "exercises-"));
+    await cp(join(import.meta.dirname, from), dir, { recursive: true });
+    const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
+    await assemble(dir, edit(source));
+    return dir;
+  }
+
+  it("fails when Run's runs on a remote only (D99), and names the way there", async () => {
+    const dir = await assembled("../../templates/native", (s) => ({
+      ...s,
+      workers: s.workers.map((w) => ({ ...w, remote: native })),
+    }));
+    expect(report(await checkExercises(dir, join(dir, "examples")))).toMatch(
+      /^FAIL variants: no cell or exercise ran: .*--engines <dir>.*--remote <url>/,
+    );
+  });
+
+  it("fails when this Node.js skips every variant, and names the missing probe, no remote", async () => {
+    const dir = await assembled("fixtures/echo", (s) => ({
+      ...s,
+      workers: s.workers.map((w) => ({
+        ...w,
+        variants: w.variants.slice(0, 1).map((v) => ({ ...v, probes: ["jspi" as const] })),
+      })),
+    }));
+    const src = await mkdtemp(join(tmpdir(), "exercise-src-"));
+    await writeFile(join(src, "a.echo"), "hello");
+    // Whether Node.js has JSPI depends on its version: here it has not.
+    vi.stubGlobal("WebAssembly", {});
+    const found = report(await checkExercises(dir, src)).split("\n");
+    vi.unstubAllGlobals();
+    expect(found).toEqual([
+      "FAIL variants: no cell or exercise ran: every browser variant needs a feature this Node.js lacks (jspi)",
+      "ok   variant server:js: skipped: this Node.js lacks jspi",
+    ]);
+  });
+
+  it("runs the cells when only the language server's runs on a remote", {
+    timeout: 30_000,
+  }, async () => {
+    const dir = await assembled("fixtures/echo", (s) => ({
+      ...s,
+      workers: [
+        ...s.workers.map((w) => ({ ...w, serves: ["outputs" as const] })),
+        { id: "native", serves: ["lsp"], variants: [], remote: native },
+      ],
+    }));
+    const src = await mkdtemp(join(tmpdir(), "exercise-src-"));
+    await writeFile(join(src, "a.echo"), "hello");
+    expect(await checkExercises(dir, src, { patienceMs: 5000 })).toEqual([
+      { check: "server:js: cell a.echo", ok: true },
+    ]);
   });
 });
 

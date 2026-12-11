@@ -346,7 +346,7 @@ class Session {
  * Every cell and exercise under `src` on the package in `dir`, in each worker
  * variant (variant i of every worker, the last if a worker has fewer, as the
  * conformance kit chooses). A variant the running Node.js lacks a probe for is
- * skipped, with a note.
+ * skipped, with a note; a package none of whose variants runs here is a failed check.
  */
 export async function checkExercises(
   dir: string,
@@ -393,9 +393,16 @@ export async function checkExercises(
   // What each cell lists in its `depends-on` file (D92).
   const listed = new Map<string, string[]>();
   for (const cell of found.cells) listed.set(cell, await dependsListed(src, `${cell}.depends-on`));
-  const count = Math.max(...manifest.workers.map((w) => w.variants.length));
+  // A worker with no browser variant runs on a remote only (D99), where this harness starts none.
+  const local = manifest.workers.filter((w) => w.variants.length > 0);
+  const count = local.some((w) => w.serves.includes("outputs"))
+    ? Math.max(...local.map((w) => w.variants.length))
+    : 0;
+  let ran = false;
+  /** The features this Node.js lacks, of the variants it skipped. */
+  const lacking = new Set<string>();
   for (let i = 0; i < count; i++) {
-    const chosen = manifest.workers.map((w) => ({
+    const chosen = local.map((w) => ({
       id: w.id,
       serves: w.serves,
       variant: w.variants[Math.min(i, w.variants.length - 1)] as Variant,
@@ -404,6 +411,7 @@ export async function checkExercises(
     const missing = chosen.flatMap((c) => (c.variant.probes ?? []).filter((p) => !hasProbe(p)));
     if (missing.length > 0) {
       note(`variant ${label}`, true, `skipped: this Node.js lacks ${missing.join(", ")}`);
+      for (const probe of missing) lacking.add(probe);
       continue;
     }
     let session: Session;
@@ -417,6 +425,7 @@ export async function checkExercises(
       check: string,
       run: () => Promise<string | undefined>,
     ): Promise<void> => {
+      ran = true;
       try {
         const why = await run();
         note(check, why === undefined, why);
@@ -517,6 +526,14 @@ export async function checkExercises(
       await session.close();
     }
   }
+  if (!ran && findings.every((f) => f.ok))
+    note(
+      "variants",
+      false,
+      lacking.size > 0
+        ? `no cell or exercise ran: every browser variant needs a feature this Node.js lacks (${[...lacking].join(", ")})`
+        : "no cell or exercise ran: Run's worker has no browser variant. `paidia check <package-dir> --engines <dir>` or `--remote <url>` checks the package's own examples through a remote",
+    );
   return findings;
 }
 
