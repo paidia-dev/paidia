@@ -9,7 +9,7 @@ import { PlaygroundError } from "../../protocol/index.ts";
 import type { EditorAdapter, EditorFactory } from "../editor.ts";
 import type { Highlighter, Token } from "../highlight.ts";
 import { codeChanged, editorPrefix, localChange } from "./document.ts";
-import { installed } from "./model.ts";
+import { installed } from "./hosts.ts";
 import type { Parts } from "./parts.ts";
 import { asError, connect, syncHeadless } from "./session.ts";
 import { refresh, touched } from "./state.ts";

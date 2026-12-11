@@ -22,8 +22,8 @@ import {
 } from "../../protocol/index.ts";
 import { composedDocument, makeWhy, trust } from "./document.ts";
 import { editorRung, needEditor } from "./editor-attach.ts";
+import { installed } from "./hosts.ts";
 import { reachesRemote } from "./internals.ts";
-import { installed } from "./model.ts";
 import { produceDue } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { refresh } from "./state.ts";
