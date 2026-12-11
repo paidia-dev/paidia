@@ -353,11 +353,22 @@ test("several data-sources are merged, each pinned by its own hash", async ({ pa
   await expect(page.locator("#b .pg-output tr").nth(5)).toBeVisible({ timeout: 20_000 });
 });
 
+/** A file that `define.js` imports, from the table, and its hash. */
+function firstImport(): { name: string; hash: string } {
+  const { chunks } = JSON.parse(read("paidia/cdn/element/chunks.json").toString()) as {
+    chunks: Record<string, { hash: string; imports: string[] }>;
+  };
+  const name = chunks["define.js"]?.imports[0] ?? "";
+  return { name, hash: chunks[name]?.hash ?? "" };
+}
+
 test("a tampered chunk of the first graph runs nothing and defines nothing", async ({ page }) => {
-  tampered.set("/element/shells-", PAYLOAD);
+  tampered.set(`/element/${firstImport().name}`, PAYLOAD);
   await page.goto(register("tamper-chunk", { language: "echo" }));
   await page.waitForTimeout(1500);
-  expect(await page.evaluate(() => customElements.get("paidia-playground"))).toBeUndefined();
+  expect(await page.evaluate(() => customElements.get("paidia-playground") === undefined)).toBe(
+    true,
+  );
   expect(await pwned(page)).toBeUndefined();
 });
 
@@ -623,12 +634,6 @@ for (const [what, frames] of Object.entries({
     expect(hits).toEqual([]);
   });
 
-/** The name of a chunk of the table, by its stem (`shells`, `upgrade`). */
-const chunk = (stem: string) =>
-  Object.keys(
-    (JSON.parse(read("paidia/cdn/element/chunks.json").toString()) as { chunks: object }).chunks,
-  ).find((name) => name.startsWith(`${stem}-`)) ?? "";
-
 test("the guard refuses a lazy import of a URL no table lists, unless it is the page's own", async ({
   page,
 }) => {
@@ -751,18 +756,21 @@ test("a modulepreload of a chunk without the table's integrity stops the load", 
   page,
 }) => {
   const messages = logged(page);
-  tampered.set(`/element/${chunk("shells")}`, PAYLOAD);
+  const { name } = firstImport();
+  tampered.set(`/element/${name}`, PAYLOAD);
   await page.goto(
     pageOf(
       "preloaded",
       embedTag(`data-sources="${CDN}/echo/cdn/ ${indexIntegrity("echo")}"`),
-      `<link rel="modulepreload" crossorigin="anonymous" href="${CDN}/paidia/cdn/element/${chunk("shells")}">`,
+      `<link rel="modulepreload" crossorigin="anonymous" href="${CDN}/paidia/cdn/element/${name}">`,
     ),
   );
   await expect
     .poll(() => messages.some((m) => /preloaded without its integrity/.test(m)))
     .toBe(true);
-  expect(await page.evaluate(() => customElements.get("paidia-playground"))).toBeUndefined();
+  expect(await page.evaluate(() => customElements.get("paidia-playground") === undefined)).toBe(
+    true,
+  );
   expect(await pwned(page)).toBeUndefined();
 });
 
@@ -770,10 +778,7 @@ test("measure: a modulepreload without integrity answers a later script that has
   page,
   browserName,
 }) => {
-  const table = JSON.parse(read("paidia/cdn/element/chunks.json").toString()) as {
-    chunks: Record<string, { hash: string }>;
-  };
-  const name = chunk("shells");
+  const { name, hash } = firstImport();
   const url = `${CDN}/paidia/cdn/element/${name}`;
   tampered.set(`/element/${name}`, PAYLOAD);
   pages.set("/measure-preload", {
@@ -798,7 +803,7 @@ test("measure: a modulepreload without integrity answers a later script that has
         script.onerror = () => resolve("refused");
         document.head.append(script);
       }),
-    { url, hash: table.chunks[name]?.hash ?? "" },
+    { url, hash },
   );
   // Measured 2026-12-05: Chromium and Firefox answer the checked script from the module map,
   // integrity unread, and run the changed bytes; WebKit refuses it. Hence the loader's refusal.
