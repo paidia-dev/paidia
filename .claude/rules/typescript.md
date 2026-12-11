@@ -58,11 +58,15 @@ A change adds no new case.
   properties. Node runs the files directly (type stripping), so imports name the `.ts` file.
   Decorators are only in `packages/adapters/angular`, which `tsconfig.angular.json` covers
   (`experimentalDecorators`; the root config leaves it out) and `ngc` compiles (D127).
-- **A file in `packages/protocol` or `packages/worker` starts with the
-  SPDX header of an MIT OR Apache-2.0 file (copy one) and imports nothing from another package
-  of the repository (`worker` may import `protocol`): Biome's `noRestrictedImports` fails on
-  it (`docs/plan.md` D77).
-- **No framework in the framework** (`packages/protocol`, `kernel`, `core`, `frame`, `worker`,
+- **A file in `packages/protocol`, `packages/data` or `packages/worker`** starts with the SPDX
+  header of an MIT OR Apache-2.0 file (copy one). `protocol` imports nothing from another package
+  of the repository, `data` and `worker` only `protocol`: Biome's `noRestrictedImports` fails
+  anything else (`docs/plan.md` D77, D132). It also keeps `packages/sandbox` to `protocol` and
+  `packages/frame` to `protocol` and the sandbox's policies, and refuses a path with `..` after
+  another segment in all of these and in the kernel (D132). `data` takes no DOM node; `svg.ts` is
+  the one exception (D132). Import a name from its module (`packages/data/chain.ts`), not from
+  `packages/data/index.ts`, the entry of the npm package.
+- **No framework in the framework** (`packages/protocol`, `data`, `kernel`, `core`, `frame`, `worker`,
   `conformance`, `build`, `view`, `element`: all plain DOM and plain TypeScript). A site's framework
   (React, Preact, Vue, Svelte, Solid, Angular) lives only in `packages/adapters/<name>` (the Solid
   wrapper is `packages/adapters/solid`, `paidia/solid`), and each adapter has a Biome
@@ -82,7 +86,7 @@ A change adds no new case.
   site may replace takes the host-mount shape `view(host, x, ctx) -> { update, destroy }`. No
   `style` attribute (the CSP) and no framework import (Biome fails it).
 - **No literal text in the view** (`packages/element`, `packages/view`): every word a reader or
-  a screen reader meets is a key of `Messages` (`packages/protocol/messages.ts`, with a note for
+  a screen reader meets is a key of `Messages` (`packages/data/messages.ts`, with a note for
   translators) said through the translator: `t("run")`. A Biome plugin
   (`biome-plugins/`) fails literal JSX text and literal `aria-label`, `title`, `placeholder` and
   `alt` (in a wrapper's JSX). A new key goes in `Messages` and `english`; `strings-gen.ts --write`

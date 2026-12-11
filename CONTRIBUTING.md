@@ -17,10 +17,10 @@ file's SPDX header say which; the texts are in `LICENSES/`):
 Inbound is outbound: you license your contribution under the same terms as the files it
 joins, and nothing more is asked of you. There is no contributor agreement.
 
-`packages/protocol` and `packages/worker` import nothing from another package of this
-repository (`packages/worker` may import `packages/protocol`): the scoped npm packages stand
-alone; `lint` fails otherwise. Do not copy code from elsewhere into the repository unless it
-is yours or under a licence that allows it, and say so in `REUSE.toml`.
+`packages/protocol` imports nothing from another package of this repository; `packages/data` and
+`packages/worker` import only `packages/protocol`. The scoped npm packages stand alone; `lint`
+fails otherwise. Do not copy code from elsewhere into the repository unless it is yours or under a
+licence that allows it, and say so in `REUSE.toml`.
 
 ## Sign off
 

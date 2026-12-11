@@ -79,12 +79,13 @@ Next: W19 to W22 and W25 to W27 (D108's table of packages defines them), the che
    - **MIT OR Apache-2.0** everywhere, **AGPL-3.0-or-later** for `packages/remote` (its own
      `LICENSE`, an SPDX header in each file; keep it out of the `paidia` npm package),
      **0BSD** for `templates/` and `packages/conformance/fixtures/echo`. A new file in
-     `packages/protocol`, `packages/worker`, the wrappers, generated files and the templates
-     copies the SPDX header of its neighbours; a GPL header outside the remote fails
-     `checks.license-headers`.
+     `packages/protocol`, `packages/data`, `packages/worker`, the wrappers, generated files and
+     the templates copies the SPDX header of its neighbours; a GPL header outside the remote
+     fails `checks.license-headers`.
    - Import boundaries (architecture, not licence): `packages/protocol` imports nothing else
-     of this repository, `packages/worker` only `protocol` (D77); the wrappers import the
-     elements by package name only (D87). Biome's `noRestrictedImports` enforces them.
+     of this repository, `packages/data` and `packages/worker` only `protocol` (D77, D132); the
+     wrappers import the elements by package name only (D87). Biome's `noRestrictedImports`
+     enforces them.
    - Dependencies of the permissive code: permissive only (MIT, BSD, Apache-2.0, ISC, Zlib,
      0BSD, BSL-1.0, Unicode-3.0, CC0-1.0, Unlicense); fonts also OFL-1.1, data also the W3C
      Document licence; a dev tool's data also CC-BY-4.0 if it is never shipped (`caniuse-lite`,
@@ -113,7 +114,8 @@ no other.
 |---|---|
 | `flake.nix`, `modules/` | the Nix flake, one concern per module; `modules/templates/` and `modules/dev/` are the partition `full` (D70, `.claude/rules/nix.md`) |
 | `nix/inputs/` | the partition's inputs and their lock (D70) |
-| `packages/protocol/` | the manifest, JSON-RPC and `playground/*`: types and validators; the pure-data layer (D67, D77) |
+| `packages/protocol/` | the manifest, JSON-RPC, `playground/*` and the items: types and validators; what a language package depends on (D77) |
+| `packages/data/` | pure data over the protocol: the fence notation, snapshots, items as Markdown and HTML, the composed document, the message catalogue (D67, D132) |
 | `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only its `index.ts` (D111) |
 | `packages/sandbox/` | the default sandbox (`frame/`) and a directory per switch that changes it (D119) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |

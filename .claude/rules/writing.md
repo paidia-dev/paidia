@@ -68,8 +68,9 @@ running the command again.
 - From `packages/element/api.ts` and `modules.ts`: `docs/elements.md`, `docs/modules.md`, in
   `packages/element` the files `custom-elements.json`, `html-custom-data.json`, `web-types.json` and
   `generated/`, and each wrapper's `generated/` (`packages/adapters`).
-- From `packages/protocol`: `schemas/`; and from its `messages.ts`: `locales/en.json`, `en.notes.json`,
-  `en.po` and the table of strings in `docs/styling.md`.
+- From `packages/protocol`: `schemas/`.
+- From `packages/data/messages.ts`: `locales/en.json`, `en.notes.json`, `en.po` and the table of
+  strings in `docs/styling.md`.
 - From the tokens and the presets: `packages/themes/css/`, and between their markers the defaults
   in `packages/view/playground.css` and `marks.css` and the table of tokens in `docs/styling.md`.
 - From a build: `tests/golden/configurations/`, `packages/build/npm-golden/`,

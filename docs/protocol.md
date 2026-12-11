@@ -50,7 +50,7 @@ A host may show a size before it has the manifest; one built before `roles` has 
 not part of a package): an object from a language tag (`de`, `pt-BR`) to `{ path, hash }`, where
 `path` is relative to `index.json` (`messages/de.js`) and `hash` the sha256 of that file. The
 file is `export default` followed by one JSON object and `;`: a flat record from a key to a
-text, with `$lang` its language and optionally `@name` and `@dir` (`Messages` in `packages/protocol/messages.ts`; a key it lacks is
+text, with `$lang` its language and optionally `@name` and `@dir` (`Messages` in `packages/data/messages.ts`; a key it lacks is
 English). The host reads the file as text, checks the hash, parses the JSON and never runs it.
 A package is not involved: the host's words are the site's, a package's titles its manifest's.
 
@@ -312,7 +312,7 @@ incremental. Many documents may be open at once: they are separate playgrounds, 
 your worker. `languageId` is the manifest's `languageId`, or else its `id`.
 
 **What the document holds.** The host this repository builds composes a playground's document
-from its parts, and the same function (`composeDocument` in `packages/protocol`, the
+from its parts, and the same function (`composeDocument` in `packages/data`, the
 `paidia compose` command) serves the editor, the build-time step, the conformance kit and
 the exercises harness, so their line numbers agree:
 
@@ -568,9 +568,9 @@ search. The items' ops are applied first. Then:
 | diagnostics | `line:col severity: message`, from 1, severity `error`, `warning`, `info` or `hint` |
 | SVG, HTML, a kind of your own | nothing |
 
-Text and ANSI carry their own line breaks; every other form is whole lines. `itemsToMarkdown`
-(Markdown for a host's own document), `validateItems`, `validateSnapshot` and `toStorable` are
-in the same layer.
+Text and ANSI carry their own line breaks; every other form is whole lines. `validateItems` is in
+the same package. `itemsToMarkdown` (Markdown for a host's own document), `validateSnapshot` and
+`toStorable` are in `packages/data` (`paidia/data`).
 
 ### 5.4 Renderers of your own
 
