@@ -56,13 +56,13 @@ A change to one of these updates every place that lists it. `rg` finds the rest.
 | A change anyone using the package sees | `changes/<slug>.md` (`changes/README.md`), and `docs/migrating.md` for a rename or removal |
 | Commands, layout, tools | AGENTS.md's tables, README ("Development"), `modules/dev/devshell.nix`'s menu |
 | The kernel's browser entry (`packages/kernel/index.ts`) | its list in `packages/kernel/index.test.ts`, `docs/decisions/D111.md`, `.claude/rules/typescript.md` (the wall) |
-| A chunk or entry of the elements added, split or moved | its row in `packages/element/modules.ts`, the printed files (below: `docs/modules.md`, the golden lists of the configurations that fetch it); quote the size change that `sizes.ts` prints (`docs/sizes.md` itself is written when the change lands on main, D131) |
+| A chunk or entry of the elements added, split or moved | its row in `packages/element/modules.ts`, the printed files (below: `docs/modules.md`, the golden lists of the configurations that fetch it); quote the size change that `sizes.ts` prints (who writes `docs/sizes.md`, and when: D131) |
 
 ## Printed files
 
 A command writes these from the code or from other texts (AGENTS.md, "Commands"). Change the
 source and run the command. Never edit or merge one by hand: a conflict in one is resolved by
-running the command again.
+running the command again. They go in a commit of their own (AGENTS.md rule 1).
 
 - From the decisions' first lines: `docs/plan.md`.
 - From `packages/element/api.ts` and `modules.ts`: `docs/elements.md`, `docs/modules.md`, in
@@ -74,7 +74,7 @@ running the command again.
 - From the tokens and the presets: `packages/themes/css/`, and between their markers the defaults
   in `packages/view/playground.css` and `marks.css` and the table of tokens in `docs/styling.md`.
 - From a build: `tests/golden/configurations/`, `packages/build/npm-golden/`,
-  `packages/build/npm-budget.json`, and `docs/sizes.md` (written when a change lands on main, D131).
+  `packages/build/npm-budget.json`, and `docs/sizes.md` (who writes it, and when: D131).
 - `docs/logo/`, from its `make.py`.
 
 The sandbox's goldens and escape tables are not among them (`.claude/rules/sandbox.md`).

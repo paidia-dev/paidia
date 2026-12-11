@@ -7,7 +7,7 @@
  *   node packages/element/sizes.ts <dir>            print the report, each number with its
  *                                                   change against `docs/sizes.md`
  *   node packages/element/sizes.ts <dir> --write    print it, then record it in `docs/sizes.md`
- *                                                   (when a change lands on main); refused while
+ *                                                   (D131 says who does, and when); refused while
  *                                                   a golden list names a file that was not built
  *   node packages/element/sizes.ts <dir> --check    print it, then fail when a built file belongs
  *                                                   to no module or a row names a file that was

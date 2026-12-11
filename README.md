@@ -621,8 +621,9 @@ A language package depends on this repository's protocol layer (`packages/protoc
 or the stylesheet leaves its derivation, and its entry in a binary cache, as it was.
 A language's workers are built in a `node_modules` that holds only `@paidia/protocol`
 and `@paidia/worker` (`lib.npmWorkerOverrides`); `lib.checkLanguageInputs`
-fails a build that reaches further, and `checks.language-inputs` runs it on the templates
-(docs/plan.md D77).
+fails a build that reaches further, and `checks.language-inputs` runs it on two of the three templates
+(docs/plan.md D77). The third, `templates/native/`, runs on a remote only, and its derivation also
+names the worker files the remote starts (D99).
 
 Version control is Jujutsu. Every decision, with its reasons, is a file in `docs/decisions/`;
 `docs/plan.md` lists them. `AGENTS.md` is for coding agents.

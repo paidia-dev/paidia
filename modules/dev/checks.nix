@@ -24,10 +24,12 @@
 #               worker library (MIT OR Apache-2.0) and of the 0BSD set on every
 #               source file of each, and no GPL
 #               header on any file outside packages/remote
-#   language-inputs   a package from `lib.mkLanguage' (the echo fixture, the two
-#               templates) and the scoped npm packages depend on no framework file
-#               but the protocol layer, the worker library and the builder
-#               (D77): evaluation and a read of derivation files, no build
+#   language-inputs   a package from `lib.mkLanguage' (the echo fixture, the TypeScript
+#               and the Rust template) and the scoped npm packages depend on no framework
+#               file but the protocol layer, the worker library and the builder
+#               (D77): evaluation and a read of derivation files, no build. The native
+#               template is left out: it runs on a remote only, and its derivation also
+#               names the worker files that remote starts (D99)
 #   remote-license   the AGPL's SPDX header on every file of packages/remote,
 #               and its LICENSE
 #

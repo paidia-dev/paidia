@@ -569,8 +569,8 @@ three entries name the language: its tag, its name in itself, its direction.
 who reads it), the longest a text may be, the `{names}` it must keep and the same as Weblate flags;
 `locales/en.po` is the same as monolingual gettext (`#.` notes, `#,` flags, plural families as
 `msgid_plural`), for a tool that prefers it. Weblate reads these (JSON as `i18next v4`, or PO);
-it commits back as pull requests. A locale ships when a reader whose language it is has approved
-it. A translation is contributed under MIT OR Apache-2.0, the licence of `locales/`. Check one with `checkCatalogue()` and `catalogueWarnings()` from `paidia/data`: the first
+it commits back as pull requests. A locale ships once someone other than
+its translator, a person or an agent, has checked it (docs/plan.md D103). A translation is contributed under MIT OR Apache-2.0, the licence of `locales/`. Check one with `checkCatalogue()` and `catalogueWarnings()` from `paidia/data`: the first
 names an unknown key, placeholders that differ from English's, markup, a text over its limit, and a
 plural family without every category its language uses (`new Intl.PluralRules(tag).resolvedOptions().pluralCategories`;
 Arabic has six); a missing key and a text equal to English's are warnings, never a reason to refuse a

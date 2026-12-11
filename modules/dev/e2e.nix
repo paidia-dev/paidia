@@ -1,6 +1,6 @@
-# The browser tests (tests/*.spec.ts, on the echo fixture, the test packages
-# and the λ-calculus templates) in Chromium (every test) and Firefox and WebKit (the tests tagged `@cross-browser`) from nixpkgs
-# (playwright.nix):
+# The browser tests (tests/*.spec.ts, on the echo fixture, the test packages and the
+# TypeScript and Rust templates; the native one runs on a remote only, D99) in Chromium (every
+# test) and Firefox and WebKit (the tests tagged `@cross-browser`) from nixpkgs (playwright.nix):
 #
 #   checks.e2e         tests/prepare.ts builds the frames, the test packages,
 #                      the built template packages and the harness page;

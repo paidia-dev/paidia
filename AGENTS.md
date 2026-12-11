@@ -37,8 +37,12 @@ and not built:
 - for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image,
   `verify --online` (D71); the jail's check of a native language server (D99).
 
-Next: W19 to W22 and W25 to W27 (D108's table of packages defines them), the checked catalogues
-(19 languages), a review panel before 1.0.0.
+Next, D133 to D143 (the decision's file comes with the work): a table of the protocol's methods,
+the engine in several files; switches as objects; one bundler plugin for the chunks; every validator
+on `schema.ts`; the model split by concern, one feature host; `extend()` and editor parts per rung;
+attributes as a table; view parts that redraw only for their own state; the engine's code loaded at
+the first admitted start; the CLI as a table; behaviour lost to size restored. Then W19 to W22 and
+W25 to W27 (D108's table), the checked catalogues (19 languages), a review panel before 1.0.0.
 
 ## Hard rules
 
@@ -46,8 +50,9 @@ Next: W19 to W22 and W25 to W27 (D108's table of packages defines them), the che
    subject is lower case after the colon and says what holds now, as in
    `kernel: roles are checked in full`. One theme per commit, and `nix fmt` before each. A fix
    to an earlier commit of the same work is folded into it (`jj absorb`, or
-   `jj squash --into <change>`): no commit only formats, or only repairs the one before. Never
-   `jj new -m`. A machine-wide hook signs commits.
+   `jj squash --into <change>`): no commit only formats, or only repairs the one before. Printed
+   files go alone in the last one, `gen: regenerate printed files` (`.claude/rules/writing.md`).
+   Never `jj new -m`. A machine-wide hook signs commits.
 2. **Never push, move a bookmark, publish or deploy** unless the author asks in this
    session. The remote is `git@github.com:paidia-dev/paidia.git`.
 3. **This repository is public.** A tracked file or commit message may name the author's
@@ -82,10 +87,6 @@ Next: W19 to W22 and W25 to W27 (D108's table of packages defines them), the che
      `packages/protocol`, `packages/data`, `packages/worker`, the wrappers, generated files and
      the templates copies the SPDX header of its neighbours; a GPL header outside the remote
      fails `checks.license-headers`.
-   - Import boundaries (architecture, not licence): `packages/protocol` imports nothing else
-     of this repository, `packages/data` and `packages/worker` only `protocol` (D77, D132); the
-     wrappers import the elements by package name only (D87). Biome's `noRestrictedImports`
-     enforces them.
    - Dependencies of the permissive code: permissive only (MIT, BSD, Apache-2.0, ISC, Zlib,
      0BSD, BSL-1.0, Unicode-3.0, CC0-1.0, Unlicense); fonts also OFL-1.1, data also the W3C
      Document licence; a dev tool's data also CC-BY-4.0 if it is never shipped (`caniuse-lite`,
@@ -140,7 +141,7 @@ no other.
 | `docs/decisions/` | a file per decision, and `background.md`, the first plan's other parts (D144) |
 | `changes/` | a fragment per visible change, for the release notes (D82) |
 | `.github/workflows/` | the release workflow, never run (D82) |
-| `biome-plugins/` | the repository's own lint rules, in GritQL (D81, D111) |
+| `biome-plugins/` | the repository's own lint rules, in GritQL, and the test of what a package may import (D81, D111, D132) |
 | `LICENSES/`, `REUSE.toml`, `CONTRIBUTING.md` | the licence texts, the licence of each path, how to contribute (D73) |
 
 ## Commands
@@ -159,8 +160,8 @@ them.
 | `node packages/themes/generate.ts --write` | regenerate `packages/themes/css/` after a token or preset change (a test holds them equal; `node packages/core/tokens-gen.ts --write` does the defaults in the view's sheets and the table in `docs/styling.md`) |
 | `node packages/protocol/write-schemas.ts` | regenerate `schemas/` after a protocol change |
 | `node packages/adapters/gen/write.ts --write` | regenerate what is printed from `packages/element/api.ts` and `modules.ts` (docs, manifests, wrappers, types) and from the first lines of `docs/decisions/` (`docs/plan.md`), after changing one |
-| `node packages/element/sizes.ts <element-dir> [--write\|--check]` | the size report (brotli): each module, and each tested configuration by phase, with the change against `docs/sizes.md`; `--write` records it there, when a change lands on main; `--check` fails for a built file no row of `modules.ts` claims and for a row with no built file, never for a size (D131) |
-| `paidia check <dir>` | check a built language package (`--modules`: the modules a playground of it loads, with sizes) (also `exercises`, `precompute`, `compose`, `engines`, `worker world`, `worker exec`, `worker lsp`, `headers`, `frames`, `site`, `verify`, `serve`, `theme`: `packages/build/cli.ts`); `--engines <dir>` or `--remote <url>` runs it through a remote |
+| `node packages/element/sizes.ts <element-dir> [--write\|--check]` | the size report, with each change against `docs/sizes.md`; the file's header has the rest (D131) |
+| `paidia check <dir>` | check a built language package; `--engines <dir>` or `--remote <url>` runs it through a remote. The command's other subcommands and options are in the header of `packages/build/cli.ts` |
 | `paidia remote status\|drain\|resume [--socket <path>]` | talks to a running remote's control socket (D93): drain refuses new sessions with 4503 while running ones finish |
 | `paidia serve [<dir>] --engines <dir> --sandbox bubblewrap\|unsafe-process` | the built directory with its headers and a remote's engines on one port, or the remote alone with no `<dir>` (`--origin`, `--listen`, `--seccomp`, `--limits-file`; it prints its ticket secret once; only `unsafe-process` is loopback-only). The engine server is AGPL and not in the npm package |
 | `node packages/remote/cli.ts <engines-dir> --unsafe-process` | the same remote on its own, for harnesses |
@@ -175,10 +176,5 @@ them.
 
 ## Conventions
 
-- TypeScript is strict and erasable; tests sit beside the code (`.claude/rules/typescript.md`).
-- Validate untrusted data with `packages/protocol/schema.ts`, never zod.
-- npm only updates `package-lock.json`; Nix installs `node_modules`. New packages must be at
-  least 14 days old (`.npmrc`). Exception (the author, 2026-12-03): until 2027-01-15 any version
-  released before 2027 may be taken whatever its age (`before=` in the `.npmrc` files); on or
-  after 2027-01-15, the `before=` lines, the dev shell's reminder and these notes go.
-- Every Nix module opens with a header comment (`.claude/rules/nix.md`).
+Each area's are in `.claude/rules/`: `typescript.md` (code, tests beside it, the age a new npm
+package must have), `nix.md`, `protocol.md`, `sandbox.md`, `tests.md`.

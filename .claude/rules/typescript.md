@@ -3,6 +3,7 @@ paths:
   - "packages/**"
   - "tests/**"
   - "*.ts"
+  - "package.json"
 ---
 
 # TypeScript
