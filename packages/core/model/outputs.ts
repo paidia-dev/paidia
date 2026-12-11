@@ -24,17 +24,10 @@ import {
 } from "../../protocol/index.ts";
 import { codeRangeOf, resolveRange, toDocumentRange } from "../code-range.ts";
 import { composedDocument, contributed, documentLayout, makeWhy } from "./document.ts";
+import { asError } from "./errors.ts";
 import { installed } from "./hosts.ts";
 import type { Parts } from "./parts.ts";
-import {
-  asError,
-  connect,
-  engineReady,
-  holds,
-  placed,
-  START_STEP_MS,
-  syncHeadless,
-} from "./session.ts";
+import { connect, engineReady, holds, placed, START_STEP_MS, syncHeadless } from "./session.ts";
 import { fire, touched } from "./state.ts";
 import type { Live, PlaygroundOptions, Run, RunOptions } from "./types.ts";
 

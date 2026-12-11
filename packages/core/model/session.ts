@@ -22,6 +22,7 @@ import {
 } from "../../protocol/index.ts";
 import { composedDocument, makeWhy, trust } from "./document.ts";
 import { editorRung, needEditor } from "./editor-attach.ts";
+import { asError } from "./errors.ts";
 import { installed } from "./hosts.ts";
 import { reachesRemote } from "./internals.ts";
 import { produceDue } from "./outputs.ts";
@@ -51,16 +52,6 @@ export class SessionState {
 
 /** The limit for a step of starting the engine, which each progress report starts again. */
 export const START_STEP_MS = 60_000;
-
-export function asError(error: unknown): PlaygroundError {
-  if (error instanceof PlaygroundError) return error;
-  return new PlaygroundError(
-    "worker-failed",
-    error instanceof Error ? error.message : String(error),
-    {},
-    { cause: error },
-  );
-}
 
 // ---- the package and the engine
 

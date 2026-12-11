@@ -24,6 +24,7 @@ import {
   trust,
 } from "./document.ts";
 import { editorRung, readOnly } from "./editor-attach.ts";
+import { asError } from "./errors.ts";
 import type { Feature, FeatureApis, FeatureHost, Link, Slice } from "./feature.ts";
 import {
   BUILTIN,
@@ -36,7 +37,6 @@ import type { FeatureLoaders } from "./model.ts";
 import { scheduleLive } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import {
-  asError,
   closeHeadless,
   hasLanguageServer,
   placed,

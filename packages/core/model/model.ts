@@ -68,6 +68,7 @@ import {
   rungChanged,
   tokens,
 } from "./editor-attach.ts";
+import { asError } from "./errors.ts";
 import type { Feature, FeatureApis } from "./feature.ts";
 import { HostsState, installed, loadFeature, use } from "./hosts.ts";
 import type { BuiltinFeature } from "./internals.ts";
@@ -83,7 +84,7 @@ import {
   snapshotOf,
 } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
-import { activate, asError, connectEngine, language, SessionState } from "./session.ts";
+import { activate, connectEngine, language, SessionState } from "./session.ts";
 import { trackSince } from "./since.ts";
 import {
   buildSnapshot,
