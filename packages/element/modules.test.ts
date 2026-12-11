@@ -4,7 +4,14 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { chunkName, sharedNames } from "./chunks.ts";
 import { CONFIGURATIONS, MODULES, type ModuleSpec } from "./modules.ts";
-import { configurationSizes, measure, problems, sizesMarkdown, sizesText } from "./sizes.ts";
+import {
+  configurationSizes,
+  measure,
+  problems,
+  sizesMarkdown,
+  sizesText,
+  unborneNeeds,
+} from "./sizes.ts";
 
 const modules = MODULES as Record<string, ModuleSpec>;
 const packages = join(import.meta.dirname, "..");
@@ -118,6 +125,41 @@ describe("sizes of a built directory", () => {
       "moved: no built file for view/moved.ts",
       "core.common-AAAAAAAA.js: no row of modules.ts reaches it",
       "stray-DDDDDDDD.js: no row of modules.ts reaches it",
+    ]);
+  });
+
+  test("a need that neither the build nor a tested page bears out is a problem, by its row", () => {
+    const file = (modules: string[], imports: string[], lazy: string[] = []) => ({
+      modules,
+      entries: modules,
+      imports,
+      lazy,
+    });
+    const shells = ["shells-AAAAAAAA.js"];
+    const lazy = {
+      "define.js": file(["element/define.ts"], shells),
+      "shells-AAAAAAAA.js": file(["element/shells.ts"], [], ["one-BBBBBBBB.js", "two-CCCCCCCC.js"]),
+      "one-BBBBBBBB.js": file(["element/one.ts"], shells),
+      "two-CCCCCCCC.js": file(["element/two.ts"], shells),
+    };
+    // `define` loads both; `one` and `two` come side by side, so `two` needing `one` is believed.
+    const rows = {
+      define: row("element/define.ts", [], "define.js"),
+      one: row("element/one.ts", ["define"]),
+      two: row("element/two.ts", ["define", "one"]),
+    };
+    const start = ["/element/define.js", "/element/shells-*.js"];
+    const side = { parse: [...start, "/element/one-*.js", "/element/two-*.js"] };
+    const unborne =
+      "two needs one: neither file imports the other, and no tested page fetches one in an earlier phase";
+    expect(unborneNeeds(lazy, { side }, rows)).toEqual([unborne]);
+    // A page with `one` first bears it out; one with `two` alone refutes it.
+    const first = { parse: start, active: ["/element/one-*.js"], use: ["/element/two-*.js"] };
+    expect(unborneNeeds(lazy, { side, first }, rows)).toEqual([]);
+    const alone = { parse: [...start, "/element/two-*.js"] };
+    expect(unborneNeeds(lazy, { side, alone }, rows)).toEqual([
+      "two needs one: alone fetches two and has not fetched one",
+      unborne,
     ]);
   });
 

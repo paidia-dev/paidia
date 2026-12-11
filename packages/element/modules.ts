@@ -7,7 +7,9 @@
  *   rows (`chunks.ts`' `chunkName`);
  * - `sizes.ts`, which reports each module's size and each tested page's (`docs/sizes.md`);
  *   with `--check` (`checks.element-size`) it fails for a module of the source that an
- *   `import()` loads and no row names, and for a row with no built file;
+ *   `import()` loads and no row names, for a row with no built file, and for a need of a module a
+ *   tested page fetches that neither the build nor the pages' golden lists bear out
+ *   (`unborneNeeds`); the needs of a module no tested page fetches are not judged;
  * - `tests/configurations.spec.ts` (`checks.configurations`), which runs the pages of
  *   `CONFIGURATIONS`;
  * - `packages/build/module-report.ts`, the `--modules` report of a package;
@@ -42,7 +44,8 @@ export interface ModuleSpec {
   loads: Phase;
   /**
    * Modules loaded before it, on every page: what it shares with them stays in their files, and
-   * their files do not count in its size.
+   * their files do not count in its size. `sizes.ts --check` holds those of a module a tested page
+   * fetches against the build and the pages (`unborneNeeds`); the others are written by hand.
    */
   needs: readonly string[];
   /**

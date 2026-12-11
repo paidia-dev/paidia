@@ -50,7 +50,10 @@ function pathOf(id: string): string {
 const entryOf = (id: string): string =>
   /^node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(pathOf(id))?.[1] ?? pathOf(id);
 
-type Chunk = Pick<Rolldown.OutputChunk, "fileName" | "facadeModuleId" | "moduleIds" | "imports">;
+type Chunk = Pick<
+  Rolldown.OutputChunk,
+  "fileName" | "facadeModuleId" | "moduleIds" | "imports" | "dynamicImports"
+>;
 
 /** What the bundler put in each of `chunks`. */
 function graphOf(
@@ -63,12 +66,13 @@ function graphOf(
       .flatMap((id) => getModuleInfo(id)?.dynamicallyImportedIds ?? []),
   );
   return Object.fromEntries(
-    chunks.map(({ fileName, facadeModuleId, moduleIds, imports }) => [
+    chunks.map(({ fileName, facadeModuleId, moduleIds, imports, dynamicImports }) => [
       fileName,
       {
         modules: moduleIds.map(pathOf),
         entries: moduleIds.filter((id) => id === facadeModuleId || lazy.has(id)).map(entryOf),
         imports,
+        lazy: dynamicImports,
       },
     ]),
   );
@@ -97,6 +101,7 @@ const account = (graph: Record<string, BuiltFile>): Plugin => ({
       facadeModuleId: chunk.facadeModuleId,
       moduleIds: chunk.moduleIds,
       imports: importsOf(chunk.code),
+      dynamicImports: chunk.dynamicImports,
     }));
     Object.assign(graph, graphOf(this, shipped));
   },

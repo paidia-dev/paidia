@@ -6,8 +6,10 @@
 #               biome.json lets a package import (biome-plugins/imports.test.ts)
 #   typecheck   tsc --noEmit: strict TypeScript over the repository
 #   element-size   every module of the elements that an `import()' loads named by
-#               a row of packages/element/modules.ts, and every row built; its
-#               log holds the sizes (brotli), which fail nothing (D131)
+#               a row of packages/element/modules.ts, every row built, and the
+#               needs of each module a tested page fetches borne out by the
+#               build and the golden lists of those pages; its log holds the
+#               sizes (brotli), which fail nothing (D131)
 #   configurations   the tested configurations (docs/plan.md D108) in Chromium,
 #               Firefox and WebKit: each page works, the files it fetches in each
 #               phase equal tests/golden/configurations/, the code's box does

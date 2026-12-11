@@ -49,6 +49,8 @@ export interface BuiltFile {
   entries: string[];
   /** The files it imports statically. */
   imports: string[];
+  /** The files it imports with `import()`. */
+  lazy?: string[];
 }
 
 /** The bundler's account of a build, by file. For the tools: it is in no built directory. */

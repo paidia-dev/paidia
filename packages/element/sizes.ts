@@ -11,8 +11,11 @@
  *                                                   a golden list names a file that was not built
  *   node packages/element/sizes.ts <dir> --check <graph>   print it, then fail when a module that
  *                                                   an `import()` loads has no row or a row no
- *                                                   built file; `<graph>` is the bundler's account
- *                                                   of the build (`build.ts <dir> <graph>`)
+ *                                                   built file, or for a need of a module a
+ *                                                   tested page fetches that the build and the
+ *                                                   tested pages do not bear out; `<graph>` is
+ *                                                   the bundler's account of the build
+ *                                                   (`build.ts <dir> <graph>`)
  *
  * `<dir>` is the `cdn/element` that `build.ts` and then `embed-build.ts` write, with the theme
  * presets in `themes/` beside `cdn/`: `embed.js` lists them. `checks.element-size` has the
@@ -136,8 +139,101 @@ export function problems(
   return found;
 }
 
-/** The paths a tested page fetched, by phase: one package's lists of a golden file. */
+/** The paths a tested page fetched, by phase in the order they came: one package's lists of a golden file. */
 export type Fetched = Readonly<Record<string, readonly string[]>>;
+
+/**
+ * The needs of `modules` that the build and the tested pages do not bear out (D108, D135). A need
+ * says that what it names has loaded whenever the module comes, and the build puts what the two
+ * share in the need's files. It is borne out when the need's own files import the module's (by
+ * `import()`, then at any depth; its own files are those its needs do not load, as `measure`
+ * counts them), when the module's file imports all the need brings, or when a
+ * tested page fetches the need in an earlier phase than the module. A tested page that fetches the
+ * module and has not fetched the need by then refutes it. A module comes with its file; a need has
+ * come with its file, or, for an export no page fetches (`controls.js`), with the files that file
+ * imports. A module that no tested page fetches is not judged. A page's phases count in the order
+ * its list has them: Run may come before Edit.
+ */
+export function unborneNeeds(
+  graph: Graph,
+  pages: Readonly<Record<string, Fetched>>,
+  modules: Record<string, ModuleSpec> = ALL,
+): string[] {
+  const built = Object.keys(graph);
+  const fileAt = new Map(
+    built.flatMap((file) =>
+      servedAt(file).map((path): [string, string] => [normalisePath(path), file]),
+    ),
+  );
+  const seen = Object.entries(pages).map(([page, phases]) => {
+    const at = new Map<string, number>();
+    Object.values(phases).forEach((paths, when) => {
+      for (const path of paths) {
+        const file = fileAt.get(path);
+        if (file !== undefined && !at.has(file)) at.set(file, when);
+      }
+    });
+    return { page, at };
+  });
+  const anywhere = new Set(seen.flatMap(({ at }) => [...at.keys()]));
+  const brings = ({ file }: ModuleSpec, own: string): string[] =>
+    anywhere.has(own) || file === undefined
+      ? [own]
+      : [...closure(own, graph)].filter((each) => each !== own);
+  /** The phase by which a page has all of `files`, or -1. */
+  const comes = (at: ReadonlyMap<string, number>, files: readonly string[]): number =>
+    files.length > 0 && files.every((file) => at.has(file))
+      ? Math.max(...files.map((file) => at.get(file) as number))
+      : -1;
+  const reaches = (from: string, to: string, done = new Set<string>()): boolean => {
+    if (from === to) return true;
+    if (done.has(from)) return false;
+    done.add(from);
+    const { imports = [], lazy = [] } = graph[from] ?? {};
+    return [...imports, ...lazy].some((next) => reaches(next, to, done));
+  };
+  /**
+   * Whether the files `name` loads beyond its needs import `to` with `import()`, then at any depth
+   * through files its needs do not load.
+   */
+  const loads = (name: string, file: string, to: string): boolean => {
+    const before = new Set<string>();
+    for (const need of needsOf(name, modules)) {
+      const theirs = fileOf(modules[need] as ModuleSpec, built);
+      if (theirs !== undefined) closure(theirs, graph, before);
+    }
+    const mine = [...closure(file, graph)].filter((each) => !before.has(each));
+    const done = new Set([...before, ...mine]);
+    return mine.some((each) => (graph[each]?.lazy ?? []).some((next) => reaches(next, to, done)));
+  };
+  const found: string[] = [];
+  for (const [name, spec] of Object.entries(modules)) {
+    const own = fileOf(spec, built);
+    if (own === undefined) continue;
+    if (!anywhere.has(own)) continue;
+    const statically = closure(own, graph);
+    for (const need of spec.needs) {
+      const needs = modules[need] as ModuleSpec;
+      const needed = fileOf(needs, built);
+      if (needed === undefined) continue;
+      const theirs = brings(needs, needed);
+      let borne = loads(need, needed, own) || theirs.every((file) => statically.has(file));
+      for (const { page, at } of seen) {
+        const when = comes(at, [own]);
+        if (when < 0) continue;
+        const before = comes(at, theirs);
+        if (before < 0 || before > when)
+          found.push(`${name} needs ${need}: ${page} fetches ${name} and has not fetched ${need}`);
+        else if (before < when) borne = true;
+      }
+      if (!borne)
+        found.push(
+          `${name} needs ${need}: neither file imports the other, and no tested page fetches ${need} in an earlier phase`,
+        );
+    }
+  }
+  return found;
+}
 
 /** The script of the directory that a page fetches. */
 export interface PageSizes {
@@ -317,7 +413,15 @@ if (import.meta.main) {
     writeFileSync(record, sizesMarkdown(report, configurations));
   }
   if (graph) {
-    const found = problems(report, JSON.parse(readFileSync(graph, "utf8")) as Graph);
+    const built = JSON.parse(readFileSync(graph, "utf8")) as Graph;
+    const pages = Object.fromEntries(
+      Object.keys(CONFIGURATIONS).flatMap((name) =>
+        Object.entries(
+          JSON.parse(readFileSync(join(golden, `${name}.json`), "utf8")) as Record<string, Fetched>,
+        ).map(([language, fetched]): [string, Fetched] => [`${name}, ${language}`, fetched]),
+      ),
+    );
+    const found = [...problems(report, built), ...unborneNeeds(built, pages)];
     if (found.length > 0) {
       console.error(found.join("\n"));
       process.exit(1);
