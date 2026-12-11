@@ -128,6 +128,18 @@ export const MODULES = {
     entry: "element/playground.ts",
     reach: "kernel",
   },
+  html: {
+    holds:
+      "the one HTML sink (D111, D134): a server's Markdown as safe nodes, and an inline frame's document; the `paidia` Trusted Types policy",
+    by: [
+      "a hover, completion or signature help in Markdown",
+      "a sandbox frame with no served document",
+    ],
+    loads: "use",
+    needs: ["playground"],
+    entry: "kernel/html.ts",
+    reach: "kernel",
+  },
   diagnose: {
     holds:
       "why a sandbox frame never spoke: the frame document, fetched by the page, and the error that names the cause (D69, D134)",

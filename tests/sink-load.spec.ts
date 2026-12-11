@@ -6,7 +6,8 @@
  * frame that fails still says so with a frame's code.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { ROWS } from "./markup-rows.ts";
+import { FULL, NONE } from "./sites.ts";
 
 /** The parts the page has requested, in order. */
 function partsOf(page: Page): string[] {
@@ -17,6 +18,88 @@ function partsOf(page: Page): string[] {
   });
   return asked;
 }
+
+test("a server's Markdown loads the sink, and without it the words are text", {
+  tag: "@cross-browser",
+}, async ({ page, browserName }) => {
+  const asked = partsOf(page);
+  const names = Object.keys(ROWS);
+  const hover = async (name: string) => {
+    const row = page.locator(`#row${names.indexOf(name)}`);
+    await row.locator(".pg-run").click();
+    await expect(row.locator(".pg-output")).toContainText("from roles");
+    return row.evaluate(async (el) => {
+      type Hovers = { hover(at: number): Promise<{ text: string; html: string } | null> };
+      const { text = "", html = "" } = (await (el as unknown as Hovers).hover(1)) ?? {};
+      const parsed = new DOMParser().parseFromString(html, "text/html").body;
+      const elements = [...parsed.querySelectorAll("*")].map((e) => e.localName);
+      return { text, elements, words: parsed.textContent };
+    });
+  };
+  await page.goto(`${FULL}/markup.html`);
+  await page.locator("#row0 .pg-run").click();
+  await expect(page.locator("#row0 .pg-output")).toContainText("from roles");
+  expect(asked).toEqual([]);
+  expect((await hover("bold and emphasis")).elements).toEqual(["p", "strong", "em"]);
+  expect(asked).toEqual(["html"]);
+
+  await page.route("**/element/html-*", (route) => route.abort());
+  await page.reload();
+  for (const name of ["bold and emphasis", "an image with a handler"]) {
+    const words = ROWS[name] as string;
+    expect(await hover(name), name).toEqual({ text: words, elements: ["p"], words });
+  }
+
+  // What the reader sees; resting the pointer is reliable in one browser.
+  if (browserName !== "chromium") return;
+  const row = page.locator(`#row${names.indexOf("an image with a handler")}`);
+  await row
+    .locator(".cm-line")
+    .first()
+    .hover({ position: { x: 20, y: 8 } });
+  const tooltip = row.locator(".cm-lsp-documentation");
+  await expect(tooltip).toHaveText(ROWS["an image with a handler"] as string);
+  await expect(tooltip.locator(":not(p)")).toHaveCount(0);
+});
+
+test("an inline frame loads the sink, and without it has no document and starts nothing", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const { frames } = (await (await page.request.get(`${NONE}/index.json`)).json()) as {
+    frames: Record<string, string>;
+  };
+  const script = `
+    import { configure } from "/element/define.js";
+    const frames = ${JSON.stringify(frames)};
+    const frameDocument = async (kind) => (await fetch("/" + frames[kind])).text();
+    configure({ base: "/", frames: "inline", frameDocument });
+    document.body.innerHTML = '<paidia-playground id="p" language="echo">echo "hi"</paidia-playground>';
+  `;
+  await page.route("**/inline.js", (route) =>
+    route.fulfill({ contentType: "text/javascript", body: script }),
+  );
+  await page.route("**/inline.html", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<!doctype html><title>inline</title><body><script type="module" src="/inline.js"></script>',
+    }),
+  );
+  const asked = partsOf(page);
+  const p = page.locator("#p");
+  await page.goto(`${NONE}/inline.html`);
+  await p.locator(".pg-run").click();
+  await expect(p.locator(".pg-output")).toContainText('hello, echo "hi"');
+  expect(asked).toEqual(["html"]);
+
+  await page.route("**/element/html-*", (route) => route.abort());
+  await page.reload();
+  await p.locator(".pg-run").click();
+  const indicator = p.locator(".pg-indicator");
+  await expect(indicator).toHaveAttribute("data-state", "failed", { timeout: 15_000 });
+  // The load's own error, which each browser words.
+  await expect(indicator).toHaveAttribute("title", /module/i);
+  await expect(page.locator("iframe")).toHaveCount(0);
+});
 
 test("a frame that fails is diagnosed by a part loaded then, and without it the error says that the cause is not known", {
   tag: "@cross-browser",

@@ -16,13 +16,12 @@ const KERNEL_EXPORTS = [
   "defaultBase",
   "diagnoseSandbox",
   "drawInFrame",
-  "htmlOf",
+  "htmlSink",
   "markupText",
   "open",
   "serve",
   "settings",
   "siteSettings",
-  "toNodes",
 ];
 
 describe("the kernel's browser entry (D111)", () => {
@@ -55,6 +54,21 @@ describe("the kernel's browser entry (D111)", () => {
     expect(error).toBeInstanceOf(kernel.PlaygroundError);
     expect(error.code).toBe("frame-silent");
     expect(error.message).toMatch(/a\.html never spoke, and why is not known: .*did not load/);
+  });
+
+  it("says that an output is not drawn when its frame has no document", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const missing = new Error("no index");
+    kernel.drawInFrame({
+      container: {} as HTMLElement,
+      catalog: { rendererFrameSource: () => Promise.reject(missing) },
+      module: "built-in",
+      data: "",
+    });
+    await vi.waitFor(() =>
+      expect(said).toHaveBeenCalledWith(expect.stringContaining("is not drawn"), missing),
+    );
+    said.mockRestore();
   });
 
   it("lets a query through request() only from its closed list", () => {

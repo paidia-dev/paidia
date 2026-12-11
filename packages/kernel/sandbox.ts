@@ -13,7 +13,7 @@ import { PlaygroundError } from "../protocol/error.ts";
 import { is } from "../protocol/schema.ts";
 import { type Channel, Listeners } from "./channel.ts";
 import { diagnoseSandbox } from "./diagnosis.ts";
-import { setFrameDocument } from "./html.ts";
+import { sink } from "./sink.ts";
 
 export interface Launched {
   channel: Channel;
@@ -115,7 +115,7 @@ async function openFrameOnce(
   iframe.tabIndex = -1;
   iframe.hidden = true;
   if ("url" in source) iframe.src = source.url;
-  else setFrameDocument(iframe, source.srcdoc);
+  else (await sink.load()).setFrameDocument(iframe, source.srcdoc);
   const parent = options.parent ?? document.body;
 
   const port = await new Promise<MessagePort>((resolve, reject) => {

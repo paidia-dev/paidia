@@ -22,6 +22,7 @@ const KINDS = {
   "the editor": "editor",
   "an item view": "view-table",
   "the diagnosis of a frame": "diagnose",
+  "the HTML sink": "html",
 };
 
 const TYPES: Record<string, string> = {
@@ -92,7 +93,10 @@ test.afterAll(() => {
   servers = [];
 });
 
-/** Opens the page, which asks for a diagnosis: a marked playground that keeps its edits, whose `Lines` output is a table. */
+/**
+ * Opens the page, which asks for a diagnosis: a marked playground that keeps its edits, in an
+ * inline frame, whose `Lines` output is a table.
+ */
 async function open(page: Page, names: string[], loader: boolean): Promise<void> {
   tampered = names;
   requested = [];
@@ -106,12 +110,15 @@ async function open(page: Page, names: string[], loader: boolean): Promise<void>
     : [
         `import { configure } from "${element}define.js";`,
         `import { diagnoseSandbox } from "${element}index.js";`,
+        `const { frames } = await (await fetch("${element}chunks.json")).json();`,
+        `const text = async (kind) => (await fetch(new URL(frames[kind].path, "${element}"))).text();`,
+        "configure({ frameDocument: text });",
       ];
   html = [
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>tampered</title>',
     '<script type="module">',
     ...configure,
-    `configure({ base: "${CDN}/echo/cdn/", integrity: "${sri("echo/cdn/index.json", "sha256")}", frames: "/paidia/cdn/frames/" });`,
+    `configure({ base: "${CDN}/echo/cdn/", integrity: "${sri("echo/cdn/index.json", "sha256")}", frames: "inline" });`,
     'await diagnoseSandbox("/no-frame");',
     "</script></head><body><main>",
     '<paidia-playground id="p" language="echo" autorun storage="local">echo "hi"</paidia-playground>',

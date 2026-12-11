@@ -25,7 +25,7 @@ import {
 } from "../protocol/schema.ts";
 import { tokenAt } from "../data/svg.ts";
 import type { CatalogView } from "./catalog.ts";
-import { setFrameDocument } from "./html.ts";
+import { sink } from "./sink.ts";
 
 const height = object(
   { type: literal("height"), value: number({ minimum: 0, maximum: 4000 }) },
@@ -102,14 +102,19 @@ export function drawInFrame(options: {
   let drawn: Drawing | undefined;
   let closed = false;
   let latest: Links = { linked: [], marked: [] };
-  void catalog.rendererFrameSource().then((frame) => {
+  const ready = async () => {
+    const frame = await catalog.rendererFrameSource();
+    const fill = await documentOf(frame);
     if (closed) return;
     drawn = renderInFrame({
       ...rest,
-      frame,
+      fill,
       module: module === "built-in" ? htmlRenderer() : module,
     });
     drawn.links(latest);
+  };
+  ready().catch((error: unknown) => {
+    console.error("an output is not drawn, since its frame has no document:", error);
   });
   return {
     close: () => {
@@ -123,11 +128,23 @@ export function drawInFrame(options: {
   };
 }
 
+/** Gives a renderer frame its document: served at a URL, or inline text (docs/plan.md D88). */
+async function documentOf(
+  frame: { url: string } | { srcdoc: string },
+): Promise<(iframe: HTMLIFrameElement) => void> {
+  if ("url" in frame)
+    return (iframe) => {
+      iframe.src = frame.url;
+    };
+  const { setFrameDocument } = await sink.load();
+  return (iframe) => setFrameDocument(iframe, frame.srcdoc);
+}
+
 /** Draws one item in a renderer frame appended to `container`, on the frame document given. */
 function renderInFrame(options: {
   container: HTMLElement;
-  /** The renderer frame's document: served at a URL, or inline text (docs/plan.md D88). */
-  frame: { url: string } | { srcdoc: string };
+  /** Gives the frame its document (`documentOf`). */
+  fill: (iframe: HTMLIFrameElement) => void;
   module: Blob;
   data: unknown;
   onAction?: (id: string, args?: unknown) => void;
@@ -141,8 +158,7 @@ function renderInFrame(options: {
   iframe.setAttribute("sandbox", "allow-scripts");
   iframe.setAttribute("title", options.title ?? "Output");
   iframe.className = "pg-render-frame";
-  if ("url" in options.frame) iframe.src = options.frame.url;
-  else setFrameDocument(iframe, options.frame.srcdoc);
+  options.fill(iframe);
   let port: MessagePort | undefined;
   let latest: Links = { linked: [], marked: [] };
   let window0 = 0;
