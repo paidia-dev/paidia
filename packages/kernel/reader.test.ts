@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { eventOf, inspect, nameHost, PRESS_MS, startReader } from "./reader.ts";
 
 // There is no document here: the browser specs (tests/reader-action.spec.ts) hold the forgeries
@@ -33,5 +33,48 @@ describe("the reader's event, outside a browser", () => {
 
   it("allows an event 5 s", () => {
     expect(PRESS_MS).toBe(5000);
+  });
+});
+
+describe("one kernel for a page (D135)", () => {
+  it("marks the page with its copy, and a second copy does not start", async () => {
+    const addEventListener = vi.fn();
+    vi.stubGlobal("document", { addEventListener });
+    const key = Symbol.for("paidia.kernel");
+
+    // A start that fails leaves no marker, so the next call is not taken for a second copy.
+    addEventListener.mockImplementationOnce(() => {
+      throw new Error("no listener");
+    });
+    expect(() => startReader()).toThrow("no listener");
+    expect(key in globalThis).toBe(false);
+    addEventListener.mockClear();
+
+    startReader();
+    startReader();
+    expect(addEventListener).toHaveBeenCalledTimes(2);
+
+    const marker = Object.getOwnPropertyDescriptor(globalThis, key);
+    expect(marker).toEqual({
+      value: { version: "unbuilt", tree: "packages/" },
+      writable: false,
+      enumerable: false,
+      configurable: false,
+    });
+    expect(Object.isFrozen(marker?.value)).toBe(true);
+
+    vi.resetModules();
+    const second = await import("./reader.ts");
+    for (let call = 0; call < 2; call++)
+      expect(() => second.startReader()).toThrow(
+        expect.objectContaining({
+          code: "two-copies",
+          message: expect.stringMatching(
+            /unbuilt from packages\/ runs on this page, and a second copy/,
+          ),
+        }),
+      );
+    expect(addEventListener).toHaveBeenCalledTimes(2);
+    expect(second.inspect(new Event("click"))).toBe("the reader's action is not started");
   });
 });

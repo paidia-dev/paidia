@@ -36,6 +36,12 @@ The npm package `paidia` holds the framework twice. Use one of the two on a page
 - **Never load `dist/` from a CDN.** It has no table of hashes, so nothing checks its files, and a browser
   cannot find the packages it imports by name. `cdn/` holds everything, and the loader checks each
   file before it runs.
+- **Not both on one page.** The second copy does not start: its `configure()` and its playgrounds fail
+  with the error `two-copies`. The exception is a wrapper (`paidia/react`, …) beside the script tag: it uses the elements
+  the page has, and the console says once that its own copy is not used. Such a page calls
+  `configure()` from the script's address (`import { configure } from "/paidia/element/define.js"`).
+  A test that loads the modules anew in the same DOM environment (`vi.resetModules()`, say) gets `two-copies` too,
+  at the second `configure()`: give each start an environment of its own.
 - **A bundled site keeps its playgrounds directory** (frames, packages) on its own origin, at `/paidia/` or
   where `configure({ base })` says.
 

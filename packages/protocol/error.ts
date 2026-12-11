@@ -23,6 +23,7 @@ export const ERROR_CODES = [
   "foreign-code",
   "sandbox-frozen",
   "sandbox-mismatch",
+  "two-copies",
   "dependency-cycle",
   "dependency-language",
   "dependency-missing",

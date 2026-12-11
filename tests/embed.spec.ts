@@ -670,13 +670,14 @@ for (const tamper of [false, true])
     if (tamper) tampered.set("/alias/cdn/element/upgrade-", PAYLOAD);
     const chunks = sri(read("paidia/cdn/element/chunks.json"));
     // embed.js's copy of the loader installs the guard; the site's copy loads the same files
-    // under another URL and asks for a chunk the first copy's table never listed.
+    // under another URL and asks for a chunk the first copy's table never listed. That copy's kernel
+    // does not start beside the first (D135); its files are still the guard's to check.
     scripts.set(
       "/second.js",
       [
         'import { defineFrom } from "/loader.js";',
-        `const second = await defineFrom("${CDN}/alias/cdn/element/", { integrity: "${chunks}" });`,
-        'const index = await second.entry("index.js");',
+        `await defineFrom("${CDN}/alias/cdn/element/", { integrity: "${chunks}" }).catch((error) => console.log(error.code));`,
+        `const index = await import("${CDN}/alias/cdn/element/index.js");`,
         'try { await index.upgrade("pre > code.language-echo", { known: () => true }); console.log("site: upgraded"); }',
         'catch (error) { console.error("site: " + error.message); }',
       ].join("\n"),
@@ -689,6 +690,7 @@ for (const tamper of [false, true])
       ),
     );
     await expect.poll(() => messages.some((m) => m.startsWith("site: "))).toBe(true);
+    expect(messages).toContain("two-copies");
     if (tamper) {
       expect(messages.join("\n")).toMatch(/site: .*upgrade-\S+ was refused/);
       expect(await pwned(page)).toBeUndefined();
@@ -720,6 +722,32 @@ test("a second defineFrom() of the same define.js after a run sets the value in 
   );
   expect(outcome).toBe("loaded");
   expect(messages.filter((m) => m.startsWith("site: "))).toEqual([]);
+});
+
+test("entry() loads a file of the table checked, and refuses a changed one", async ({ page }) => {
+  tampered.set("/element/highlight.js", PAYLOAD);
+  await page.goto(siteScript("entry", "echo"));
+  const found = await page.evaluate(
+    async ([elements, integrity]) => {
+      const { defineFrom } = await import("/loader.js" as string);
+      const loaded = await defineFrom(elements, { integrity });
+      const outcome = (file: string) =>
+        loaded.entry(file).then(
+          (module: object) => Object.keys(module),
+          (error: Error) => error.message,
+        );
+      return {
+        index: await outcome("index.js"),
+        changed: await outcome("highlight.js"),
+        unknown: await outcome("nothing.js"),
+      };
+    },
+    [`${CDN}/paidia/cdn/element/`, sri(read("paidia/cdn/element/chunks.json"))] as const,
+  );
+  expect(found.index).toContain("upgrade");
+  expect(found.changed).toMatch(/highlight\.js was refused/);
+  expect(found.unknown).toMatch(/nothing\.js is not in the chunk table/);
+  expect(await pwned(page)).toBeUndefined();
 });
 
 test("a base that redirects is loaded from where it leads, every lazy chunk checked", async ({

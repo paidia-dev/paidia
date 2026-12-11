@@ -18,6 +18,7 @@ import { basename, isAbsolute, join, relative } from "node:path";
 import { build, type Plugin, type Rolldown } from "vite";
 import { hasSideEffects } from "./side-effects.ts";
 import { type BuiltFile, chunkName, type Graph, sharedName, sharedNames } from "./chunks.ts";
+import { constantsOf } from "./constants.ts";
 import { groupsOf } from "./groups.ts";
 import { MODULES, type ModuleSpec } from "./modules.ts";
 import { unnamed } from "./named.ts";
@@ -124,8 +125,7 @@ async function bundle(output?: Output): Promise<Graph> {
     ],
     // Module paths in the bundle stay under node_modules, never the store path it links to (D74).
     resolve: { preserveSymlinks: true },
-    // The element's files sit in `element/` of the built directory: its packages are one level up.
-    define: { __PAIDIA_BUILT__: "true" },
+    define: constantsOf("cdn"),
     build: {
       ...(output ? { outDir: output.dir, emptyOutDir: false } : { write: false }),
       // Vite's default CSS minifier is Lightning CSS (MPL-2.0); the repository uses esbuild (D130).

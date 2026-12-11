@@ -17,8 +17,32 @@
  * (`names()`).
  *
  * Nothing here runs when the module is imported (the build drops modules without side
- * effects): `startReader()` installs the listener and takes the getters.
+ * effects): `startReader()` installs the listener and takes the getters. It refuses to start a
+ * second kernel on the page (D135): each would have settings of its own, so one that a site set
+ * through the first would not hold for what the second runs.
  */
+import { PlaygroundError } from "../protocol/error.ts";
+import { own } from "../protocol/freeze.ts";
+
+/** Constants of the build (`element/constants.ts`). */
+declare const __PAIDIA_BUILT__: boolean | undefined;
+declare const __PAIDIA_VERSION__: string | undefined;
+
+/** Where the kernel of a page leaves which copy of the framework it is of. */
+const KERNEL = Symbol.for("paidia.kernel");
+
+/** A copy of the framework: its version, and the directory of the npm package it is from. */
+interface Copy {
+  readonly version: string;
+  readonly tree: string;
+}
+
+const copy = (): Copy =>
+  Object.freeze({
+    version: typeof __PAIDIA_VERSION__ === "undefined" ? "unbuilt" : __PAIDIA_VERSION__,
+    tree:
+      typeof __PAIDIA_BUILT__ === "undefined" ? "packages/" : __PAIDIA_BUILT__ ? "cdn/" : "dist/",
+  });
 
 /** How old an event may be, in ms. */
 export const PRESS_MS = 5000;
@@ -155,11 +179,22 @@ function onDispatch(event: Event): void {
 /**
  * Installs the capture listener and takes the platform's getters, once. Called by `configure`
  * and `open`, before a page's own scripts can have changed the prototypes in a way that outlives
- * the first use (a site that does so first is the site's own script, D109 row 6).
+ * the first use (a site that does so first is the site's own script, D109 row 6). Throws
+ * `two-copies` if another copy's kernel started on this page.
+ *
+ * Nothing on `Object.prototype` changes or stops the start: the marker's descriptor and the
+ * listeners' options inherit nothing. The marker comes last, so a start that failed
+ * can be tried again: a listener that is there already is not added twice.
  */
 export function startReader(): void {
   if (started || typeof document === "undefined") return;
-  started = true;
+  const first = (globalThis as { [KERNEL]?: Copy })[KERNEL];
+  const mine = copy();
+  if (first !== undefined)
+    throw new PlaygroundError(
+      "two-copies",
+      `Paidia ${first.version} from ${first.tree} runs on this page, and a second copy (${mine.version} from ${mine.tree}) does not start. Load it once: in one bundle, or by script tags from one address, not both`,
+    );
   const key = typeof KeyboardEvent === "undefined" ? undefined : KeyboardEvent.prototype;
   const command =
     typeof (globalThis as { CommandEvent?: { prototype: object } }).CommandEvent === "undefined"
@@ -177,7 +212,13 @@ export function startReader(): void {
     command: accessor(command, "command"),
   };
   for (const type of ["click", "keydown"] as const)
-    document.addEventListener(type, onDispatch, { capture: true });
+    document.addEventListener(type, onDispatch, own({ capture: true }));
+  Object.defineProperty(
+    globalThis,
+    KERNEL,
+    own({ value: mine, writable: false, enumerable: false, configurable: false }),
+  );
+  started = true;
 }
 
 /** `by` as an event: a framework's synthetic event is read through its `nativeEvent`. */

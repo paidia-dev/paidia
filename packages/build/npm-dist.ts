@@ -21,6 +21,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { build, type Plugin } from "vite";
+import { constantsOf } from "../element/constants.ts";
 import { noFramework } from "../element/no-framework.ts";
 import { nodeEntryForNode } from "../element/no-node-entry.ts";
 import { minifyRawCss } from "../element/sheets.ts";
@@ -60,8 +61,7 @@ export async function buildDist(pkg: string): Promise<void> {
     logLevel: "warn",
     plugins: [scoped, minifyRawCss, nodeEntryForNode, noFramework],
     resolve: { preserveSymlinks: true },
-    // Not a built directory: the default base is `/paidia/`, wherever the site's bundler puts its chunks.
-    define: { __PAIDIA_BUILT__: "false" },
+    define: constantsOf("dist"),
     build: {
       // A library for Node and the browser: Vite rewrites no URL, worker or `import()` of it.
       ssr: true,

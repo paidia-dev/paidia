@@ -7,6 +7,7 @@
 | `paidia/element`, `/element/define`, `/highlight`, `/items`, `/controls` and `/loader` were the built files of `cdn/element/`, with a CodeMirror and a kernel inside | the modules of `dist/`, with CodeMirror and the other packages imported by name; the site's bundler makes the chunks. The names are the same | none: build the site again |
 | a file of the package by its path: `node_modules/paidia/testing/serve.js`, `node_modules/paidia/conformance/exercises.js`, `node_modules/paidia/build/cli.js` | below `dist/`: `node_modules/paidia/dist/testing/serve.js`; use an export or the command `paidia` where there is one | `s#node_modules/paidia/(testing\|conformance\|build\|core)/#node_modules/paidia/dist/\1/#` (with `-E`) |
 | the default playgrounds directory of elements in a site's bundle was the directory above the bundle's chunk | `/paidia/`, as for `paidia` | none: if yours is elsewhere, `configure({ base: "/…/" })` before any Run |
+| two copies of Paidia on a page (a script tag for `define.js`, and a bundle that imports `paidia`) each had settings of their own | the second one's `configure()` and playgrounds fail with `PlaygroundError` code `two-copies`; a wrapper from npm beside the script tag works | none: load one of them. With a script tag, import `configure` from the script's own address |
 | an export of the elements as the address of a file that a page loads as it is (`import.meta.resolve("paidia/element")`) | `paidia/cdn/element/index.js`, by the export `./cdn/*` | none |
 
 ## Wrappers native to their frameworks (D127)

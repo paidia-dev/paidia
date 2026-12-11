@@ -29,14 +29,10 @@ const pin = (letter: string) => `sha384-${letter.repeat(64)}`;
 async function polluted<T>(body: () => T | Promise<T>, put: object = POLLUTION): Promise<T> {
   const keys = Object.entries(put);
   for (const [key, value] of keys)
-    Object.defineProperty(Object.prototype, key, {
-      value,
-      configurable: true,
-      enumerable: true,
-      writable: true,
-    });
+    (Object.prototype as unknown as Record<string, unknown>)[key] = value;
   try {
-    for (const [key, value] of keys) expect(({} as Record<string, unknown>)[key]).toBe(value);
+    const lacking = keys.filter(([key, value]) => (({}) as Record<string, unknown>)[key] !== value);
+    if (lacking.length > 0) throw new Error(`Object.prototype lacks ${lacking}`);
     return await body();
   } finally {
     for (const [key] of keys) delete (Object.prototype as unknown as Record<string, unknown>)[key];
@@ -182,6 +178,34 @@ describe("a polluted Object.prototype (D109, D134)", () => {
     );
     vi.unstubAllGlobals();
     expect(fetched).toEqual([{ integrity: pin("o") }]);
+  });
+
+  it.each<[key: string, value: unknown]>([
+    ["configurable", "1"],
+    ["writable", "1"],
+    ["get", () => "x"],
+    ["set", () => {}],
+    ["signal", "1"],
+  ])("leaves the kernel's marker as it is, and the start: %s (D135)", async (key, value) => {
+    // A key of its own for each case: the marker stays on the page for good.
+    const marker = Symbol("a kernel's marker");
+    const named = vi.spyOn(Symbol, "for").mockImplementation(() => marker);
+    const { startReader } = await import("./reader.ts");
+    vi.resetModules();
+    const second = await import("./reader.ts");
+    named.mockRestore();
+    vi.stubGlobal("document", new EventTarget());
+    await polluted(() => startReader(), { [key]: value });
+
+    expect(Reflect.deleteProperty(globalThis, marker)).toBe(false);
+    expect(Object.getOwnPropertyDescriptor(globalThis, marker)).toEqual({
+      value: { version: "unbuilt", tree: "packages/" },
+      writable: false,
+      enumerable: false,
+      configurable: false,
+    });
+    expect(() => second.startReader()).toThrow(expect.objectContaining({ code: "two-copies" }));
+    vi.unstubAllGlobals();
   });
 
   it("is no hook, no flag and no record", async () => {
