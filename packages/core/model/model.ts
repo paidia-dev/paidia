@@ -35,7 +35,7 @@
  */
 
 import type { CodeRange, ItemsDetail, OutputSnapshot, RunResult } from "../../data/snapshot.ts";
-import { type By, type CatalogView, catalog, settings } from "../../kernel/index.ts";
+import { type By, type CatalogView, catalog } from "../../kernel/index.ts";
 import type { OutputDecl, Range } from "../../protocol/index.ts";
 import { CELL, type Cell, cellsOf } from "../cells.ts";
 import type { TextChange } from "../changes.ts";
@@ -115,9 +115,6 @@ export type FeatureLoaders = {
   ) => Promise<BuiltinFeature<FeatureApis[N]>>;
 };
 
-/** How long after a dependency's last change an editor that shows it is updated; a run waits for it. */
-const _USES_QUIET_MS = 300;
-
 let nextId = 0;
 
 export class Model extends EventTarget {
@@ -125,7 +122,6 @@ export class Model extends EventTarget {
 
   constructor(options: PlaygroundOptions, facade?: { loaders: FeatureLoaders; empty: object }) {
     super();
-    const _set = settings();
     const me: Parts = {
       model: this,
       options,
