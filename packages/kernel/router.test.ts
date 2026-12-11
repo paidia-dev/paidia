@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import {
+  ErrorCodes,
+  MAX_MESSAGE_LENGTH,
+  type Message,
+  notification,
+  request,
+  success,
+} from "../protocol/index.ts";
 import { type Channel, Listeners, pair } from "./channel.ts";
+import type { Speaker } from "./peer.ts";
 import { Router } from "./router.ts";
 
 /** A router over two workers, each as the far end of a channel pair. */
@@ -51,6 +60,53 @@ describe("the router", () => {
     ]);
   });
 
+  it("reads each worker's answer to initialize by its row, and says who spoke and whether it is ready (D133)", async () => {
+    const answers = [null, 5, "x", [], { capabilities: 5 }, { capabilities: null }];
+    for (const wrong of answers)
+      for (const at of ["lsp", "out"] as const) {
+        const { router, lsp, out, heard, say, tick } = setup();
+        router.post(request(1, "initialize", {}));
+        await tick();
+        const other = at === "lsp" ? out : lsp;
+        say(at === "lsp" ? lsp : out, { jsonrpc: "2.0", id: 1, result: wrong });
+        say(other, { jsonrpc: "2.0", id: 1, result: { capabilities: {} } });
+        await tick();
+        expect(heard).toEqual([
+          {
+            jsonrpc: "2.0",
+            id: 1,
+            error: {
+              code: ErrorCodes.InternalError,
+              message: expect.stringMatching(/^\w+: initialize: the worker answered with /),
+            },
+          },
+        ]);
+        // The one that answered well may speak; the other may not yet.
+        const from: (Speaker | undefined)[] = [];
+        router.onMessage = (_, speaker) => from.push(speaker);
+        say(lsp, notification("textDocument/publishDiagnostics"));
+        say(out, notification("playground/items"));
+        await tick();
+        expect(from).toEqual([
+          { serves: ["lsp"], initialized: at !== "lsp" },
+          { serves: ["outputs"], initialized: at !== "out" },
+        ]);
+      }
+  });
+
+  it("hands a string client every message, one too deep for JSON without what it carried", async () => {
+    const { router, lsp, heard, tick } = setup();
+    const deep = "[".repeat(1e5) + "]".repeat(1e5);
+    router.post(request(1, "textDocument/hover"));
+    lsp.send(`{"jsonrpc":"2.0","method":"x","params":{"deep":${deep}}}`);
+    lsp.send(`{"jsonrpc":"2.0","id":1,"result":${deep}}`);
+    await tick();
+    expect(heard).toEqual([
+      { jsonrpc: "2.0", method: "x" },
+      { jsonrpc: "2.0", id: 1, error: expect.objectContaining({ code: ErrorCodes.InternalError }) },
+    ]);
+  });
+
   it("sends playground methods to the outputs worker and the rest to the lsp worker", async () => {
     const { router, lsp, out, seen, tick } = setup();
     const toLsp = seen(lsp);
@@ -82,9 +138,39 @@ describe("the router", () => {
     await tick();
     const ids = heard.map((m) => m["id"]);
     expect(new Set(ids).size).toBe(2);
+    // The worker that cancels its own request is heard under the router's id.
+    say(out, { jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 1 } });
+    await tick();
+    expect(heard.at(-1)).toEqual({
+      jsonrpc: "2.0",
+      method: "$/cancelRequest",
+      params: { id: ids[1] },
+    });
     router.send(JSON.stringify({ jsonrpc: "2.0", id: ids[0], result: [] }));
     await tick();
     expect(toLsp).toEqual([{ jsonrpc: "2.0", id: 1, result: [] }]);
+  });
+
+  it("parses a worker's message once and hands the object on; an answer reaches a lone worker", async () => {
+    const [host, worker] = pair();
+    const router = new Router([{ id: "w", serves: ["lsp", "outputs"], channel: host }]);
+    const got: Message[] = [];
+    router.onMessage = (message) => got.push(message);
+    const answers: string[] = [];
+    worker.subscribe((text) => answers.push(text));
+    const parse = vi.spyOn(JSON, "parse");
+    try {
+      worker.send(JSON.stringify(request(1, "workspace/configuration", { items: [{}] })));
+      worker.send("x".repeat(MAX_MESSAGE_LENGTH + 1));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(parse).toHaveBeenCalledTimes(1);
+    } finally {
+      parse.mockRestore();
+    }
+    expect(got).toEqual([request("router:1", "workspace/configuration", { items: [{}] })]);
+    router.post(success("router:1", [null]));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(answers).toEqual([JSON.stringify(success(1, [null]))]);
   });
 });
 
@@ -207,6 +293,21 @@ describe("listeners", () => {
         id: 2,
         result: { capabilities: { hoverProvider: true } },
       });
+    });
+
+    it("does not join with an answer that does not fit (D133)", async () => {
+      const [outHost] = pair();
+      const [lspHost, lsp] = pair();
+      const router = new Router([{ id: "outputs", serves: ["outputs"], channel: outHost }]);
+      const joining = { id: "lsp", serves: ["lsp" as const], channel: lspHost };
+      router.add(joining);
+      lsp.subscribe((m) => {
+        const { id } = JSON.parse(m) as { id: string };
+        lsp.send(JSON.stringify(success(id, { capabilities: 5 })));
+      });
+      await expect(router.join(joining, {}, 1000)).rejects.toThrow(
+        /lsp refused initialize: .*the worker answered with \{"capabilities":5\}/,
+      );
     });
 
     it("can be dropped when it fails to join", async () => {

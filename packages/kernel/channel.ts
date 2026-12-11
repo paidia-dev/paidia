@@ -1,3 +1,5 @@
+import { ErrorCodes, failure, type Message } from "../protocol/index.ts";
+
 /**
  * A channel carries JSON-RPC messages as strings, one per call, both ways,
  * so that the session, the core's own client and the router plug into one another
@@ -7,6 +9,22 @@ export interface Channel {
   send(message: string): void;
   subscribe(handler: (message: string) => void): void;
   unsubscribe(handler: (message: string) => void): void;
+}
+
+/**
+ * A message as text. One nested deeper than the runtime can write keeps its place without what it
+ * carried: a request or a notification has no parameters, and an answer is an error.
+ */
+export function textOf(message: Message): string {
+  try {
+    return JSON.stringify(message);
+  } catch {
+    return JSON.stringify(
+      "method" in message
+        ? { ...message, params: undefined }
+        : failure(message.id, ErrorCodes.InternalError, "the answer is nested too deep"),
+    );
+  }
 }
 
 /** Two channels joined back to back, for tests and for in-page servers. */
@@ -34,6 +52,9 @@ export function pair(): [Channel, Channel] {
 /** A set of handlers, the subscribe side of a channel. */
 export class Listeners {
   #handlers = new Set<(message: string) => void>();
+  get size(): number {
+    return this.#handlers.size;
+  }
   add = (handler: (message: string) => void): void => {
     this.#handlers.add(handler);
   };

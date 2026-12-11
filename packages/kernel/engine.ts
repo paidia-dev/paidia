@@ -47,7 +47,9 @@ import {
   isResponse,
   type Item,
   type Manifest,
+  METHOD,
   METHODS,
+  notification,
   type ActionParams,
   PlaygroundError,
   type ProduceParams,
@@ -683,17 +685,13 @@ export class Engine {
         await router.join(worker, this.#initialize, RESTART_TIMEOUT_MS);
         for (const [uri, doc] of this.#documents)
           router.sendTo(
-            worker,
-            JSON.stringify({
-              jsonrpc: "2.0",
-              method: "textDocument/didOpen",
-              params: {
-                textDocument: {
-                  uri,
-                  languageId: doc.languageId,
-                  version: doc.version,
-                  text: doc.text,
-                },
+            [worker],
+            notification(METHOD.didOpen.name, {
+              textDocument: {
+                uri,
+                languageId: doc.languageId,
+                version: doc.version,
+                text: doc.text,
               },
             }),
           );
