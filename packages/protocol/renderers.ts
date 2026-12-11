@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Which packages' own renderers may run (docs/plan.md D109 row 12), in a module of its own: the
- * page's `configure` compares it with what a build recorded, and must not load the validators.
+ * renderers switch's rules import it, and they are in the page's first script, which must not load
+ * the schemas and validators of this package.
  */
 
 /**
