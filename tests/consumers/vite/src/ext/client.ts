@@ -1,11 +1,18 @@
 // A third party's extensions on a strict page, written against the npm package's public entries
 // only: its own control (with a view of its own), its own item view and its own feature
-// (docs/plan.md D124). No framework, no markup written as a string: the DOM is made with the
-// DOM's own calls.
+// (docs/plan.md D124), and its own words in two languages (D136). No framework, no markup written
+// as a string: the DOM is made with the DOM's own calls.
 import { defineControl } from "paidia/controls";
 import { defineItemView } from "paidia/element";
 import { configure } from "paidia/element/define";
+import { registerMessages } from "paidia/i18n";
 import { schema } from "paidia/items";
+
+const words = registerMessages(
+  "acme",
+  { shout: "Shout" },
+  { tag: "de", texts: { shout: "Rufen" } },
+);
 
 configure({
   base: "/paidia/",
@@ -19,7 +26,10 @@ configure({
 
 defineControl({
   name: "acme.shout",
-  state: (snapshot) => ({ label: "Shout", disabled: snapshot.state.running.length > 0 }),
+  state: (snapshot, t) => ({
+    label: t(words.key("shout")),
+    disabled: snapshot.state.running.length > 0,
+  }),
   press: (pg, event) => void pg.run("rich", { by: event as Event }),
   view(host, control, context) {
     const button = document.createElement("button");

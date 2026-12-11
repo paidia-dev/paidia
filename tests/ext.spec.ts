@@ -1,5 +1,5 @@
-// A third party's control, feature and item view on a strict page, built from the npm package's
-// public entries (tests/consumers/vite/src/ext; docs/plan.md D124), under Trusted Types enforced
+// A third party's control, feature, item view and words on a strict page, built from the npm package's
+// public entries (tests/consumers/vite/src/ext; docs/plan.md D124, D136), under Trusted Types enforced
 // with the framework's two policies only (D122): a violation is a console error, so it fails.
 import { expect, type Page, test } from "@playwright/test";
 import { FRAMEWORKS } from "./sites.ts";
@@ -20,7 +20,7 @@ const problems = (page: Page) => {
   return found;
 };
 
-test("a third party's control, feature and item view work on a strict page", {
+test("a third party's control, feature, item view and words work on a strict page", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   const found = problems(page);
@@ -36,6 +36,15 @@ test("a third party's control, feature and item view work on a strict page", {
     expect(
       await control.evaluate((el) => el.shadowRoot?.querySelector(".acme-shout") ?? null),
     ).toBe(null);
+  });
+
+  await test.step("the control says the site's own words, in the page's language", async () => {
+    const html = page.locator("html");
+    const button = page.locator("paidia-control[for=marked] button");
+    await html.evaluate((el) => el.setAttribute("lang", "de"));
+    await expect(button).toHaveText("Rufen");
+    await html.evaluate((el) => el.setAttribute("lang", "en"));
+    await expect(button).toHaveText("Shout");
   });
 
   await test.step("its press runs the output, and the item view draws the item in the light DOM", async () => {
