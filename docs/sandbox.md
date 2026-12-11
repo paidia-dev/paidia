@@ -103,7 +103,8 @@ otherwise lower its own sandbox. The call is validated (a bad value or an unknow
 and frozen when the first engine starts: a later call may only make a switch stricter (a
 shorter `network` list, fewer `renderers`, `consent: "ask"`, `autorun: "off"`, `markup: "text"`; the build must have been given
 the stricter value too, else the next engine is a `sandbox-mismatch`), and any other change
-throws `sandbox-frozen`. Where packages and frames come from freezes with it: `sources`, `base`, `frames`,
+throws `sandbox-frozen`. A shorter `network` applies from the next engine (one that runs keeps its
+frame's list until it stops); the others from the next time they are asked. Where packages and frames come from freezes with it: `sources`, `base`, `frames`,
 `frameDocument` and `integrity` (repeating a value passes). `configure` copies its argument,
 and the settings the page reads back are frozen snapshots, never the live values. A directory
 `sources` lists is matched by its resolved URL, never by prefix, and fetched with that source's

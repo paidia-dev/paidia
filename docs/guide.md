@@ -94,7 +94,9 @@ templates import by path.
   method, with its capability in `capabilities`.
 - A produce function gets the `document`, the `trigger`, `range`, `context`, `args` and
   `firstLine`, streams with `emit(items)`, announces steps with `step(name)`, and sees a cancel
-  on `signal`. It returns a status, or a status and items.
+  on `signal`. It returns a status, or a status and items. Each `emit` is one message: past 1000 a second
+  for a run they wait, and past 16 MiB waiting the run fails (`docs/protocol.md` §4.5). Emit
+  lines in batches, not one by one.
 
 **In another language**, write a function `handle(message: string)` and a JavaScript
 glue of a few lines:
