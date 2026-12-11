@@ -155,23 +155,63 @@ export interface OpenOptions {
   follows?: Connection;
 }
 
-/** A page's handle on a package's engine. */
-export interface Connection extends Calls, Handshake {
-  readonly manifest: Manifest;
-  /** The package as the catalogue knows it. */
-  readonly package: Readonly<CatalogEntry>;
-  /** This connection's document. */
-  readonly uri: string;
-  readonly state: EngineState;
-  /** Why the engine failed, when its state is `failed`. */
-  readonly failure: unknown;
+/** The package behind a connection: its entry in the catalogue, and what the reader downloads of it. */
+export interface PackageFacts extends Readonly<CatalogEntry> {
+  /** The variant the reader would get, and its size in bytes with every role's workers. */
   readonly download: Readonly<{ variant: number; runtime: string; bytes: number }>;
   /** What the reader downloads for these roles, a file two workers list counted once (D113). */
   downloadOf(roles: readonly Role[]): Readonly<{ variant: number; runtime: string; bytes: number }>;
+}
+
+/** The site's remote as a page may know it: its name in `configure({ remotes })` and its host. */
+export type RemoteFacts = Readonly<{ name: string; host: string }>;
+
+/** A page's handle on a package's engine. */
+export interface Connection extends Calls, Handshake {
+  readonly package: PackageFacts;
+  /** The reader's admission of this document (D115). `start`, `sync`, `initialize` and `call` ask it themselves. */
+  readonly admission: {
+    /** A run's admission, alone: refused with `foreign-code`; the reader's press is recorded as consent. */
+    admit(why: Why): void;
+    /** Whether `by` is the reader's press: a trusted, recent event nothing else used; kept for this document's line. */
+    reader(by: By): boolean;
+    /** The reader typed in the editor, from `before` to `after`: after their first press on a foreign document the new text carries the admission. */
+    carry(before: string, after: string): void;
+    /** A change that is not the reader's typing: a foreign document's admission stops following its text. */
+    dropCarry(): void;
+  };
+  /** The site's remote, and the reader's agreement to send code there (D93, D115). */
+  readonly remote: {
+    /** The remote this engine may use, if there is one. */
+    readonly facts: RemoteFacts | undefined;
+    /** The workers that would run there now. */
+    readonly workers: readonly string[];
+    /** Whether the code may go there now (the site's `consent: "site"`, or an agreement below). */
+    readonly consented: boolean;
+    /**
+     * The reader pressed something that agrees to send code there: true (and the agreement kept)
+     * only if `by` is their press through a registered element that names the host, connected,
+     * visible and showing it when pressed; for a foreign document only through the blocking
+     * question's own button, and for that text alone. Nothing else agrees.
+     */
+    allow(by: By): boolean;
+    /**
+     * Registers an element that names the remote's host: a press through it, connected, visible
+     * and with the host in its text, may send without the blocking question; with `question`, it
+     * is that question's button, the only agreement a foreign document takes. The function
+     * returned unregisters it. Nothing without a remote.
+     */
+    names(element: Element, options?: { question?: boolean }): Disposer;
+  };
+  readonly manifest: Manifest;
+  /** This connection's document. */
+  readonly uri: string;
+  readonly state: EngineState;
+  /** Why the engine failed, when its state is `failed`; while it is ready, why the remote refused the workers that run only there. */
+  readonly failure: unknown;
+  readonly download: PackageFacts["download"];
+  downloadOf: PackageFacts["downloadOf"];
   readonly negotiated: Readonly<{ host: readonly string[]; worker: readonly string[] }>;
-  /** The site's remote this engine may use (D93): its name and host. */
-  readonly remote: Readonly<{ name: string; host: string }> | undefined;
-  /** The workers that would run on the remote now. */
   readonly remoteWorkers: readonly string[];
   /** How many playgrounds hold this engine. */
   readonly holders: number;
@@ -184,7 +224,6 @@ export interface Connection extends Calls, Handshake {
   onState(handler: (state: EngineState) => void): () => void;
   /** The autorun switch's rules, loaded now; none when the site turned autorun off (D123). The page's `autorun` feature asks for them. */
   autorun(): Promise<Autorun | undefined>;
-  /** A run's admission (D115), alone: refused with `foreign-code`; the reader's press is recorded as consent. */
   admit(why: Why): void;
   /**
    * Starts the workers for a run, an item's action (the `outputs` role) or the language server
@@ -196,11 +235,8 @@ export interface Connection extends Calls, Handshake {
     why: Why,
     options?: { roles?: readonly Role[] },
   ): Promise<void>;
-  /** Whether `by` is the reader's press (D115): a trusted, recent event nothing else used; kept for this document's line. */
   reader(by: By): boolean;
-  /** The reader typed in the editor, from `before` to `after`: after their first press on a foreign document the new text carries the admission. */
   carry(before: string, after: string): void;
-  /** A change that is not the reader's typing: a foreign document's admission stops following its text. */
   dropCarry(): void;
   /** Sends this connection's document to the workers; nothing once the connection is closed. */
   sync(message: DocumentSync, why: Why): void;
@@ -234,21 +270,8 @@ export interface Connection extends Calls, Handshake {
   shared<T>(key: string, make: () => T, close?: (value: T) => void): T;
   /** Forgets what `shared` kept under `key`, if it is still `value`. */
   unshare(key: string, value: unknown): void;
-  /**
-   * The reader pressed something that agrees to send code to the site's remote (D93, D115): true
-   * (and the agreement kept) only if `by` is their press through a registered element that names
-   * the host, connected, visible and showing it when pressed; for a foreign document only through
-   * the blocking question's own button, and for that text alone. Nothing else agrees.
-   */
   allowRemote(by: By): boolean;
-  /** Whether the code may go to the remote now (the site's `consent: "site"`, or an agreement above). */
   readonly consented: boolean;
-  /**
-   * Registers an element that names the remote's host (D115): a press through it, connected,
-   * visible and with the host in its text, may send without the blocking question; with
-   * `question`, it is that question's button, the only agreement a foreign document takes. The
-   * function returned unregisters it. Nothing without a remote.
-   */
   names(element: Element, options?: { question?: boolean }): () => void;
   /** Forgets every session in the workers. */
   reset(): Promise<void>;
@@ -456,6 +479,12 @@ interface Line {
 
 const lines = new WeakMap<Connection, Line>();
 
+/** What the reader's agreement to a remote is kept under: for a foreign document its text and context alone (D115); for another, nothing, and it holds for the engine. */
+const consentKey = (why: Why | undefined): string | undefined => {
+  const d = why?.document;
+  return d?.provenance === "foreign" ? admissionKey(d.text, contextOf(d)) : undefined;
+};
+
 /** Foreign code runs in an engine of its own, at the default sandbox, on every page (D109 row 7, D115). */
 const ownEngine = (trust: Provenance | undefined) => trust === "foreign";
 
@@ -492,7 +521,7 @@ function connect(
   /** What this connection serves, taken back when it closes. */
   const serves = new Set<Disposer>();
   const link = queryLink(l.engine);
-  const entry: Readonly<CatalogEntry> = Object.freeze({
+  const facts: PackageFacts = Object.freeze({
     manifest: l.manifest,
     build: l.build,
     base: l.base,
@@ -501,6 +530,51 @@ function connect(
     index: l.index,
     root: l.root,
     provenance: l.provenance,
+    get download() {
+      return Object.freeze({ ...l.engine.download });
+    },
+    downloadOf: (roles: readonly Role[]) => Object.freeze({ ...l.engine.downloadOf(roles) }),
+  });
+
+  const admitting: Connection["admission"] = Object.freeze({
+    admit: (why: Why) => {
+      noted(why);
+      admission.admit("run", why);
+    },
+    reader: (by: By) => admission.reader(by),
+    carry: (before: string, after: string) => admission.carry(before, after),
+    dropCarry: () => admission.dropCarry(),
+  });
+
+  const remote: Connection["remote"] = Object.freeze({
+    get facts() {
+      const r = l.engine.remote;
+      return r ? Object.freeze({ name: r.name, host: r.host }) : undefined;
+    },
+    get workers() {
+      return Object.freeze([...l.engine.remoteWorkers]);
+    },
+    get consented() {
+      return l.remoteAllowed(consentKey(lastWhy));
+    },
+    allow: (by: By) => {
+      const press = admission.press(by);
+      const host = l.engine.remote?.host;
+      if (!press || host === undefined) return false;
+      const key = consentKey(lastWhy);
+      if (key !== undefined) {
+        if (!press.asked.has(host)) return false;
+        l.allowRemote(key);
+      } else {
+        if (!press.hosts.has(host)) return false;
+        l.allowRemote();
+      }
+      return true;
+    },
+    names: (element: Element, o: { question?: boolean } = {}) => {
+      const host = l.engine.remote?.host;
+      return host === undefined ? () => {} : nameHost(element, host, o.question === true);
+    },
   });
 
   /** Starts the `roles`' workers: a role this connection started and the engine still runs needs no second call; one being started is waited for, not asked for again. */
@@ -637,8 +711,10 @@ function connect(
     tell,
     on,
     initialize,
+    package: facts,
+    admission: admitting,
+    remote,
     manifest: l.manifest,
-    package: entry,
     uri,
     foreign,
     get state() {
@@ -648,19 +724,15 @@ function connect(
       return l.engine.failure;
     },
     get download() {
-      return Object.freeze({ ...l.engine.download });
+      return facts.download;
     },
-    downloadOf: (roles) => Object.freeze({ ...l.engine.downloadOf(roles) }),
+    downloadOf: facts.downloadOf,
     get negotiated() {
       const n = l.engine.negotiated;
       return Object.freeze({ host: [...n.host], worker: [...n.worker] });
     },
-    get remote() {
-      const r = l.engine.remote;
-      return r ? Object.freeze({ name: r.name, host: r.host }) : undefined;
-    },
     get remoteWorkers() {
-      return Object.freeze([...l.engine.remoteWorkers]);
+      return remote.workers;
     },
     get holders() {
       return holder.holders(id);
@@ -668,38 +740,13 @@ function connect(
     packageProvenance: foreignPackage ? "foreign" : "site",
     suits: (trust) => foreignPackage || ownEngine(trust) === foreign,
     get consented() {
-      const d = lastWhy?.document;
-      return l.remoteAllowed(
-        d?.provenance === "foreign" ? admissionKey(d.text, contextOf(d)) : undefined,
-      );
+      return remote.consented;
     },
-    names: (element, o = {}) => {
-      const host = l.engine.remote?.host;
-      return host === undefined ? () => {} : nameHost(element, host, o.question === true);
-    },
-    allowRemote: (by) => {
-      const press = admission.press(by);
-      const host = l.engine.remote?.host;
-      if (!press || host === undefined) return false;
-      const d = lastWhy?.document;
-      if (d?.provenance === "foreign") {
-        if (!press.asked.has(host)) return false;
-        l.allowRemote(admissionKey(d.text, contextOf(d)));
-      } else {
-        if (!press.hosts.has(host)) return false;
-        l.allowRemote();
-      }
-      return true;
-    },
+    names: remote.names,
+    allowRemote: remote.allow,
     onState: (handler) => l.engine.onState(handler),
     autorun: () => autorunGate(),
-    admit: (why) => {
-      noted(why);
-      admission.admit("run", why);
-    },
-    reader: (by) => admission.reader(by),
-    carry: (before, after) => admission.carry(before, after),
-    dropCarry: () => admission.dropCarry(),
+    ...admitting,
     start: async (role, why, options = {}) => {
       noted(why);
       admission.admit(role === "lsp" ? "check" : "run", why);

@@ -77,7 +77,7 @@ export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
   }
 
   function stateOf(conn: Connection | undefined): RemoteState | undefined {
-    const remote = conn?.remote;
+    const remote = conn?.remote.facts;
     if (!conn || !remote) return undefined;
     const base = { name: remote.name, host: remote.host };
     if (conn.remoteWorkers.length === 0) return { ...base, status: "unused" };
@@ -117,7 +117,7 @@ export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
       if (!blocked(conn)) return undefined;
       return new PlaygroundError(
         "remote-consent",
-        `running ${conn.manifest.name} sends the code to ${conn.remote?.host ?? "the site's remote"}: the reader has to agree first, with a press on a control that names the host`,
+        `running ${conn.manifest.name} sends the code to ${conn.remote.facts?.host ?? "the site's remote"}: the reader has to agree first, with a press on a control that names the host`,
       );
     },
     // The reader's agreement: only a press through an element that names the host carries it. A

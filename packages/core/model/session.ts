@@ -111,7 +111,7 @@ function connectionOptions(me: Parts): { remote?: string } | undefined {
 function bind(me: Parts, conn: Connection): void {
   me.session.conn = conn;
   // A package with a worker on the site's remote needs the feature that asks the reader first.
-  if (conn.remote !== undefined && me.hosts.loaders && !me.hosts.features.has("remote"))
+  if (conn.remote.facts !== undefined && me.hosts.loaders && !me.hosts.features.has("remote"))
     void me.model.loadFeature("remote").catch(() => undefined);
   // An output that asks the reader for input up front gets its fields' feature (D91).
   if (
