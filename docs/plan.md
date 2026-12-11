@@ -142,4 +142,5 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D129](decisions/D129.md). The fewest tests that prove every feature (2026-12-06)
 - [D130](decisions/D130.md). The size trim (2026-12-07)
 - [D131](decisions/D131.md). Seams before features, rules for code, and size as a report (2026-12-11)
+- [D132](decisions/D132.md). `packages/data`: the protocol package holds the protocol, pure data is a layer of its own (2026-12-11)
 - [D144](decisions/D144.md). A decision is a file, and the documents name real files (2026-12-11)
