@@ -22,7 +22,8 @@ import {
 } from "../../protocol/index.ts";
 import { composedDocument, makeWhy, trust } from "./document.ts";
 import { reachesRemote } from "./internals.ts";
-import { editorRung, installed, needEditor, produceDue } from "./model.ts";
+import { editorRung, installed, needEditor } from "./model.ts";
+import { produceDue } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { refresh } from "./state.ts";
 import type { LanguageInfo } from "./types.ts";

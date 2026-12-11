@@ -1,0 +1,647 @@
+/**
+ * The model's outputs (docs/plan.md D84, D137): a run and its handle, what produces an output
+ * and when (`live`, protocol section 5.1), each output's snapshot, staleness, actions.
+ */
+
+import {
+  type ItemsDetail,
+  type OutputSnapshot,
+  type OutputStatus,
+  type RangeInput,
+  type RunInfo,
+  type RunResult,
+  validateSnapshot,
+} from "../../data/snapshot.ts";
+import type { By, Connection, RunLimits } from "../../kernel/index.ts";
+import {
+  applyItems,
+  type Item,
+  type OutputDecl,
+  PlaygroundError,
+  type ProduceParams,
+  type Range,
+  releasedRefs,
+} from "../../protocol/index.ts";
+import { codeRangeOf, resolveRange, toDocumentRange } from "../code-range.ts";
+import { composedDocument, contributed, documentLayout, makeWhy } from "./document.ts";
+import { installed } from "./model.ts";
+import type { Parts } from "./parts.ts";
+import {
+  asError,
+  connect,
+  engineReady,
+  holds,
+  placed,
+  START_STEP_MS,
+  syncHeadless,
+} from "./session.ts";
+import { fire, touched } from "./state.ts";
+import type { Live, PlaygroundOptions, Run, RunOptions } from "./types.ts";
+
+/** A model's outputs: each one's snapshot, the runs under way, what follows the code. */
+export class OutputsState {
+  readonly outs = new Map<string, OutState>();
+  readonly controllers = new Map<string, AbortController>();
+  readonly follows = new Map<string, number>();
+  live: Live;
+  // Timers.
+  changeTimer: ReturnType<typeof setTimeout> | undefined;
+  running = new Set<string>();
+  serial = 0;
+  readonly autoTried = new Map<string, string>();
+
+  constructor(options: PlaygroundOptions) {
+    this.live = options.live ?? "shown";
+  }
+}
+
+/** What a model keeps per output. */
+interface OutState {
+  items: Item[];
+  status: OutputStatus;
+  error?: { code: string; message: string; step?: string; ms?: number };
+  run?: RunInfo;
+  code?: string;
+  firstLine?: number;
+  documentHash?: string;
+  /** The items came from `seed()`: their `ref`s belong to another session. */
+  seeded: boolean;
+  /** The step a worker announced, while running. */
+  step?: string;
+  startedAt?: number;
+}
+
+const DEBOUNCE_MS = 500;
+
+let nextRun = 0;
+
+/** The parts of a `PlaygroundError` an output's snapshot keeps. */
+function errorOf(error: unknown): NonNullable<OutState["error"]> {
+  const e = asError(error);
+  return {
+    code: e.code,
+    message: e.message,
+    ...(e.step === undefined ? {} : { step: e.step }),
+    ...(e.ms === undefined ? {} : { ms: e.ms }),
+  };
+}
+
+/** The run inputs an output declares, from what the caller gave (D84); the rest are left out. */
+function inputsOf(
+  decl: OutputDecl,
+  given: RunOptions,
+): Pick<ProduceParams, "stdin" | "argv" | "options"> {
+  const options = Object.fromEntries(
+    Object.entries(given.options ?? {}).filter(([id]) => decl.options?.some((o) => o.id === id)),
+  );
+  return {
+    ...(given.stdin !== undefined && decl.takes?.includes("stdin") ? { stdin: given.stdin } : {}),
+    ...(given.argv !== undefined && decl.takes?.includes("argv") ? { argv: [...given.argv] } : {}),
+    ...(Object.keys(options).length > 0 ? { options } : {}),
+  };
+}
+
+/**
+ * Gives a run's promise its handle: `id`, `cancel()`, and an async iterator
+ * over the `playground-items` batches of that run. Batches are kept from the
+ * start, so an iteration that begins late still sees them; once the run has
+ * settled and nobody iterates, only each output's last one is kept.
+ */
+function runHandle(
+  pg: EventTarget,
+  id: string,
+  result: Promise<RunResult>,
+  cancel: () => void,
+): Run {
+  const batches: ItemsDetail[] = [];
+  let iterated = false;
+  let settled = false;
+  let failure: { error: unknown } | undefined;
+  let wake: (() => void) | undefined;
+  const heard = (event: Event) => {
+    const detail = (event as CustomEvent<ItemsDetail>).detail;
+    if (detail.run?.id !== id) return;
+    batches.push(detail);
+    wake?.();
+  };
+  pg.addEventListener("playground-items", heard);
+  const done = (error?: { error: unknown }) => {
+    settled = true;
+    failure = error;
+    pg.removeEventListener("playground-items", heard);
+    if (!iterated) {
+      const last = new Map<string, ItemsDetail>();
+      for (const b of batches) last.set(b.output, b);
+      batches.splice(0, batches.length, ...last.values());
+    }
+    wake?.();
+  };
+  result.then(
+    () => done(),
+    (error: unknown) => done({ error }),
+  );
+  const handle = Object.assign(result, {
+    id,
+    cancel,
+    [Symbol.asyncIterator](): AsyncIterator<ItemsDetail> {
+      iterated = true;
+      return {
+        async next(): Promise<IteratorResult<ItemsDetail>> {
+          for (;;) {
+            const batch = batches.shift();
+            if (batch) return { value: batch, done: false };
+            if (settled) {
+              if (failure) {
+                const { error } = failure;
+                failure = undefined;
+                throw error;
+              }
+              return { value: undefined, done: true };
+            }
+            await new Promise<void>((resolve) => {
+              wake = resolve;
+            });
+            wake = undefined;
+          }
+        },
+        async return(): Promise<IteratorResult<ItemsDetail>> {
+          batches.length = 0;
+          return { value: undefined, done: true };
+        },
+      };
+    },
+  });
+  return handle as Run;
+}
+
+export function scheduleLive(me: Parts): void {
+  const l = me.session.conn;
+  if (l?.state.kind !== "ready") return;
+  clearTimeout(me.outputs.changeTimer);
+  me.outputs.changeTimer = setTimeout(() => {
+    const due = l.manifest.outputs.filter(
+      (o) => o.triggers.includes("change") && isLiveOutput(me, o.id),
+    );
+    for (const o of due) void produce(me, o.id, "auto", "change").catch(() => {});
+  }, DEBOUNCE_MS);
+}
+
+export function follow(me: Parts, output: string): () => void {
+  me.outputs.follows.set(output, (me.outputs.follows.get(output) ?? 0) + 1);
+  queueMicrotask(() => produceDue(me));
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    const left = (me.outputs.follows.get(output) ?? 1) - 1;
+    if (left > 0) me.outputs.follows.set(output, left);
+    else me.outputs.follows.delete(output);
+  };
+}
+
+function isLiveOutput(me: Parts, id: string): boolean {
+  if (me.outputs.follows.has(id)) return true;
+  const live = me.outputs.live;
+  if (live === "all") return true;
+  if (live === "none" || live === "shown") return false;
+  return live.includes(id);
+}
+
+/** Produces the live `change` and `demand` outputs that are empty or stale, once the engine is ready. */
+export function produceDue(me: Parts): void {
+  const l = me.session.conn;
+  if (!l || me.disposed || l.state.kind !== "ready") return;
+  for (const o of l.manifest.outputs) {
+    if (!o.triggers.includes("change") && !o.triggers.includes("demand")) continue;
+    if (!isLiveOutput(me, o.id) || me.outputs.running.has(o.id)) continue;
+    if (me.outputs.autoTried.get(o.id) === composedDocument(me).hash && !isStaleOut(me, o.id))
+      continue;
+    const out = me.outputs.outs.get(o.id);
+    const empty = !out || (out.items.length === 0 && out.status === "idle");
+    if (!empty && !isStaleOut(me, o.id)) continue;
+    me.outputs.autoTried.set(o.id, composedDocument(me).hash);
+    void produce(me, o.id, "auto", o.triggers.includes("change") ? "change" : "demand").catch(
+      () => {},
+    );
+  }
+}
+
+function staleness(me: Parts, out: OutState | undefined): boolean {
+  if (!out) return false;
+  if (out.documentHash !== undefined) return out.documentHash !== composedDocument(me).hash;
+  return out.code !== undefined && out.code !== me.model.code;
+}
+
+export function isStaleOut(me: Parts, id: string): boolean {
+  const o = me.outputs.outs.get(id);
+  if (!o || (o.items.length === 0 && o.status === "idle")) return false;
+  return staleness(me, o);
+}
+
+export function snapshotOf(me: Parts, id: string): OutputSnapshot {
+  const o = me.outputs.outs.get(id);
+  return {
+    snapshot: 1,
+    output: id,
+    language: me.session.conn?.manifest.id ?? me.options.language,
+    items: o ? [...o.items] : [],
+    status: o?.status ?? "idle",
+    ...(o?.code === undefined ? {} : { code: o.code }),
+    ...(o?.firstLine === undefined ? {} : { firstLine: o.firstLine }),
+    ...(o?.documentHash === undefined ? {} : { documentHash: o.documentHash }),
+    ...(o?.error === undefined ? {} : { error: o.error }),
+  };
+}
+
+export function isStale(me: Parts, snapshot: OutputSnapshot | ItemsDetail): boolean {
+  if (snapshot.items.length === 0 && snapshot.status === "idle") return false;
+  if (snapshot.documentHash !== undefined)
+    return snapshot.documentHash !== composedDocument(me).hash;
+  return snapshot.code !== undefined && snapshot.code !== me.model.code;
+}
+
+export function isLive(me: Parts, snapshot: string | OutputSnapshot | ItemsDetail): boolean {
+  if (typeof snapshot === "string") {
+    const o = me.outputs.outs.get(snapshot);
+    return !!o?.run && !o.seeded && !staleness(me, o);
+  }
+  if (!("run" in snapshot) || !snapshot.run) return false;
+  const o = me.outputs.outs.get(snapshot.output);
+  return !!o && !o.seeded && o.run?.id === snapshot.run.id && !staleness(me, o);
+}
+
+function emit(me: Parts, id: string, final: boolean): void {
+  const o = me.outputs.outs.get(id);
+  if (!o?.run) return;
+  fire(me, "playground-items", {
+    ...snapshotOf(me, id),
+    run: o.run,
+    final,
+  } satisfies ItemsDetail);
+}
+
+/** Shows items for an output: `replace` them, or apply them as ops. */
+function show(me: Parts, id: string, next: Item[], replace: boolean): void {
+  const o = me.outputs.outs.get(id) as OutState;
+  const before = o.items;
+  const after = replace ? next : applyItems(before, next);
+  me.session.conn?.release(releasedRefs(o.seeded ? [] : before, after));
+  o.items = after;
+}
+
+export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[]): void {
+  const list = Array.isArray(given) ? given : [given];
+  void me.session.ready.then(
+    () => {
+      const manifest = (me.session.conn as Connection).manifest;
+      for (const value of list) {
+        const checked = validateSnapshot(value);
+        const snapshot = checked.snapshot;
+        if (!snapshot) continue;
+        let id = snapshot.output;
+        if (manifest.retired?.includes(id)) continue;
+        if (!manifest.outputs.some((o) => o.id === id)) {
+          const renamed = manifest.outputs.find((o) => o.replaces?.includes(id));
+          if (!renamed) continue;
+          id = renamed.id;
+        }
+        if (me.outputs.running.has(id)) continue;
+        me.outputs.outs.set(id, {
+          items: snapshot.items.filter((i) => i.op !== "clear"),
+          status: snapshot.status === "running" ? "idle" : snapshot.status,
+          ...(snapshot.error ? { error: snapshot.error } : {}),
+          ...(snapshot.code === undefined ? {} : { code: snapshot.code }),
+          ...(snapshot.firstLine === undefined ? {} : { firstLine: snapshot.firstLine }),
+          ...(snapshot.documentHash === undefined ? {} : { documentHash: snapshot.documentHash }),
+          seeded: true,
+        });
+      }
+      touched(me);
+    },
+    () => {},
+  );
+}
+
+export function run(
+  me: Parts,
+  outputs?: string | readonly string[],
+  options: RunOptions = {},
+): Run {
+  // The old flags are gone: say so, rather than run as the site's own call (D115).
+  if ((options as { by?: unknown }).by === "reader")
+    throw new TypeError(
+      'run(output, { by: "reader" }) is gone: pass the event that caused the call, run(output, { by: event }); a script has no reader\'s action to pass',
+    );
+  if ((options as { remote?: unknown }).remote !== undefined)
+    throw new TypeError(
+      "run(output, { remote }) is gone: the reader agrees to send code to the remote with a press on a control that names its host (pg.nameRemoteHost)",
+    );
+  const run: RunInfo = {
+    id: `run-${++nextRun}`,
+    by: "host",
+    trigger: "run",
+  };
+  const serial = ++me.outputs.serial;
+  const own = new AbortController();
+  const signal = options.signal ? AbortSignal.any([options.signal, own.signal]) : own.signal;
+  const result = runMany(me, run, outputs, { ...options, signal }, serial);
+  return runHandle(me.model, run.id, result, () =>
+    own.abort(new DOMException("cancelled", "AbortError")),
+  );
+}
+
+async function runMany(
+  me: Parts,
+  run: RunInfo,
+  wanted: string | readonly string[] | undefined,
+  options: RunOptions,
+  serial: number,
+): Promise<RunResult> {
+  await me.session.ready.catch((e) => {
+    throw asError(e);
+  });
+  // The code to run is what a link or the store put in the editor, if either did (D105).
+  await me.document.loaded;
+  await installed(me);
+  const conn = me.session.placing ? await placed(me) : (me.session.conn as Connection);
+  // Foreign code waits for the reader's own Run (D105): the kernel refuses, before anything starts.
+  const by = options.by ?? "host";
+  conn.admit(makeWhy(me, by));
+  run.by = conn.reader(by) ? "reader" : "host";
+  // The reader's agreement to send the code to the site's remote (D93, D115): only a press through
+  // an element that names its host carries it. A press without it is held back, and the view asks.
+  if (holds(me, conn, run.by, by)) return { run, outputs: {} };
+  const manifest = (me.session.conn as Connection).manifest;
+  const ids =
+    wanted === undefined
+      ? manifest.outputs.filter((o) => o.triggers.includes("run")).map((o) => o.id)
+      : typeof wanted === "string"
+        ? [wanted]
+        : [...wanted];
+  for (const id of ids)
+    if (!manifest.outputs.some((o) => o.id === id))
+      throw new RangeError(`the package has no output "${id}"`);
+  const result: RunResult = { run, outputs: {} };
+  if (wanted === undefined && ids.length === 0) {
+    // A package that only checks: Run starts its language server.
+    await me.model.activate();
+    return result;
+  }
+  const first = manifest.outputs.find((o) => o.id === ids[0]);
+  run.trigger = first ? ownTrigger(first) : "run";
+  const ceiling = new AbortController();
+  const timer =
+    me.options.runTimeout === undefined
+      ? undefined
+      : setTimeout(
+          () =>
+            ceiling.abort(
+              new PlaygroundError(
+                "timeout",
+                `the run took longer than ${me.options.runTimeout} ms`,
+                { step: "the whole run", ms: me.options.runTimeout as number },
+              ),
+            ),
+          me.options.runTimeout,
+        );
+  try {
+    for (const id of ids) {
+      if ((serial !== me.outputs.serial && wanted === undefined) || options.signal?.aborted) {
+        result.outputs[id] = { ...snapshotOf(me, id), status: "cancelled" };
+        continue;
+      }
+      result.outputs[id] = await produce(me, id, by, undefined, { options, run, ceiling });
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+  return result;
+}
+
+function ownTrigger(o: OutputDecl): "run" | "change" | "demand" {
+  return o.triggers.includes("run") ? "run" : o.triggers.includes("demand") ? "demand" : "change";
+}
+
+/**
+ * Produces one output and settles with its snapshot, after the final event.
+ * An older run of the same output is cancelled and resolves `cancelled`.
+ */
+async function produce(
+  me: Parts,
+  id: string,
+  by: By | "auto",
+  trigger?: "run" | "change" | "demand",
+  extra: {
+    options?: RunOptions;
+    run?: RunInfo;
+    ceiling?: AbortController;
+    action?: { id: string; item: string; args?: unknown };
+  } = {},
+): Promise<OutputSnapshot> {
+  await me.session.ready.catch((e) => {
+    throw asError(e);
+  });
+  const l = me.session.conn as Connection;
+  const decl = l.manifest.outputs.find((o) => o.id === id) as OutputDecl;
+  // An output that follows the code never starts a remote by itself (D93): it waits for the reader's Run.
+  if (by === "auto" && holds(me, l, "auto", "auto")) return snapshotOf(me, id);
+  const kind = trigger ?? ownTrigger(decl);
+  // The cells it builds on must join into one document (D92).
+  const joined = contributed(me).error;
+  if (joined) throw joined;
+  const info: RunInfo = extra.run ?? {
+    id: `run-${++nextRun}`,
+    by: by === "auto" ? "auto" : l.reader(by) ? "reader" : "host",
+    trigger: kind,
+    ...(extra.action ? { action: { id: extra.action.id, item: extra.action.item } } : {}),
+  };
+  if (extra.action && !info.action) info.action = { id: extra.action.id, item: extra.action.item };
+  const options = extra.options ?? {};
+  me.outputs.controllers.get(id)?.abort(new DOMException("superseded", "AbortError"));
+  const controller = new AbortController();
+  me.outputs.controllers.set(id, controller);
+  const external = [options.signal, extra.ceiling?.signal].filter(
+    (s): s is AbortSignal => s !== undefined,
+  );
+  const forward = (s: AbortSignal) => () => controller.abort(s.reason);
+  for (const s of external) {
+    if (s.aborted) controller.abort(s.reason);
+    else s.addEventListener("abort", forward(s), { once: true });
+  }
+  const fresh = !extra.action;
+  const doc = composedDocument(me);
+  const state: OutState = me.outputs.outs.get(id) ?? { items: [], status: "idle", seeded: false };
+  me.outputs.outs.set(id, state);
+  state.run = info;
+  state.status = "running";
+  delete state.error;
+  delete state.step;
+  state.startedAt = Date.now();
+  state.code = me.model.code;
+  state.firstLine = doc.firstLine;
+  state.documentHash = doc.hash;
+  if (fresh && kind !== "change") {
+    show(me, id, [], true);
+    state.seeded = false;
+  }
+  me.outputs.running.add(id);
+  touched(me);
+  emit(me, id, false);
+
+  const finish = (status: OutputStatus, error?: unknown): OutputSnapshot => {
+    if (me.outputs.controllers.get(id) === controller) me.outputs.controllers.delete(id);
+    me.outputs.running.delete(id);
+    state.status = status;
+    delete state.step;
+    if (error !== undefined) state.error = errorOf(error);
+    touched(me);
+    emit(me, id, true);
+    return snapshotOf(me, id);
+  };
+  const limit = options.timeout ?? undefined;
+  try {
+    const conn = await engineReady(
+      me,
+      limit ?? START_STEP_MS,
+      controller.signal,
+      extra.action ? "action" : "run",
+      by,
+    );
+    if (controller.signal.aborted)
+      throw controller.signal.reason ?? new DOMException("", "AbortError");
+    // A dependency changed a moment ago: the editor holds its text, and the server reads the
+    // document from the editor, so the editor takes the new text in place before this run starts (D92).
+    for (const client of me.hosts.clients) client.beforeRun?.();
+    await me.attach.editorMaking?.catch(() => {});
+    await installed(me);
+    await connect(me, conn);
+    await syncHeadless(me);
+    if (controller.signal.aborted)
+      throw controller.signal.reason ?? new DOMException("", "AbortError");
+    const limits: RunLimits = {
+      ...(limit === undefined ? {} : { timeoutMs: limit }),
+      onStep: (step) => {
+        state.step = step;
+        touched(me);
+      },
+    };
+    const stream = (streamed: Item[]) => {
+      if (me.outputs.controllers.get(id) !== controller) return;
+      show(me, id, streamed, false);
+      touched(me);
+      emit(me, id, false);
+    };
+    const selection = me.attach.editor?.selection();
+    const firstLine = doc.firstLine;
+    const range = decl.needs ? needsRange(me, options.range, selection, decl) : undefined;
+    // The kernel admits the produce (D105) and makes a worker's timeout the error `timeout`.
+    const why = makeWhy(me, by);
+    const result = extra.action
+      ? await conn.action(
+          {
+            output: id,
+            textDocument: { uri: conn.uri },
+            item: extra.action.item,
+            action: extra.action.id,
+            ...(extra.action.args === undefined ? {} : { args: extra.action.args }),
+          },
+          why,
+          stream,
+          controller.signal,
+          limits,
+        )
+      : await conn.produce(
+          {
+            output: id,
+            textDocument: { uri: conn.uri },
+            trigger: kind,
+            ...(range ? { range } : {}),
+            ...(me.document.tests
+              ? { context: [{ name: "tests", text: me.document.tests, role: "tests" as const }] }
+              : {}),
+            ...(options.args === undefined ? {} : { args: options.args }),
+            ...(firstLine > 0 ? { firstLine } : {}),
+            ...inputsOf(decl, runInputs(me, id, options)),
+          },
+          why,
+          stream,
+          controller.signal,
+          limits,
+        );
+    if (controller.signal.aborted)
+      throw controller.signal.reason ?? new DOMException("", "AbortError");
+    show(me, id, result.items ?? [], kind === "change" && !extra.action);
+    return finish(result.status);
+  } catch (error) {
+    if (me.outputs.controllers.get(id) !== controller) {
+      // A later run took its place: it owns the output now.
+      return { ...snapshotOf(me, id), status: "cancelled" };
+    }
+    if (controller.signal.aborted && controller.signal.reason instanceof PlaygroundError)
+      return finish("timeout", controller.signal.reason);
+    if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError"))
+      return finish("cancelled");
+    if (error instanceof PlaygroundError && error.code === "timeout")
+      return finish("timeout", error);
+    return finish("failed", error);
+  } finally {
+    for (const s of external) s.removeEventListener("abort", forward(s));
+  }
+}
+
+/** What the run of `id` asks for up front: the call's own, over what the features supply (D91). */
+function runInputs(me: Parts, id: string, given: RunOptions): RunOptions {
+  let inputs = given;
+  for (const client of me.hosts.clients) inputs = client.inputs?.(id, inputs) ?? inputs;
+  return inputs;
+}
+
+/** The range an output that `needs` one gets: the host's, else the editor's selection. */
+function needsRange(
+  me: Parts,
+  given: RangeInput | undefined,
+  selection: { from: number; to: number } | undefined,
+  decl: OutputDecl,
+): Range | undefined {
+  const layout = documentLayout(me);
+  const code =
+    given !== undefined
+      ? resolveRange(given, layout)
+      : selection
+        ? codeRangeOf(layout.code, selection.from, selection.to)
+        : undefined;
+  if (!code) return undefined;
+  const doc = toDocumentRange(code, layout);
+  // `position` is the cursor: an empty range at the selection's head.
+  return decl.needs === "position" ? { start: doc.end, end: doc.end } : doc;
+}
+
+export function act(
+  me: Parts,
+  output: string,
+  item: string,
+  action: string,
+  args?: unknown,
+  options: { by?: By } = {},
+): Promise<RunResult> {
+  const by = options.by ?? "host";
+  const o = me.outputs.outs.get(output);
+  if (!o || o.seeded || !o.run || staleness(me, o))
+    return Promise.reject(
+      new PlaygroundError(
+        "cancelled",
+        `the output "${output}" is not live: its buttons belong to another run or to older code`,
+        { output },
+      ),
+    );
+  const run: RunInfo = {
+    id: `run-${++nextRun}`,
+    by: me.session.conn?.reader(by) ? "reader" : "host",
+    trigger: "demand",
+    action: { id: action, item },
+  };
+  return produce(me, output, by, "demand", {
+    run,
+    action: { id: action, item, ...(args === undefined ? {} : { args }) },
+  }).then((snapshot) => ({ run, outputs: { [output]: snapshot } }));
+}
