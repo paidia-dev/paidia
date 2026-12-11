@@ -21,6 +21,7 @@ const KINDS = {
   "a feature": "stored",
   "the editor": "editor",
   "an item view": "view-table",
+  "the diagnosis of a frame": "diagnose",
 };
 
 const TYPES: Record<string, string> = {
@@ -91,7 +92,7 @@ test.afterAll(() => {
   servers = [];
 });
 
-/** Opens the page: a marked playground that keeps its edits, whose `Lines` output is a table. */
+/** Opens the page, which asks for a diagnosis: a marked playground that keeps its edits, whose `Lines` output is a table. */
 async function open(page: Page, names: string[], loader: boolean): Promise<void> {
   tampered = names;
   requested = [];
@@ -99,14 +100,19 @@ async function open(page: Page, names: string[], loader: boolean): Promise<void>
   const configure = loader
     ? [
         'import { defineFrom } from "/paidia/cdn/element/loader.js";',
-        `const { configure } = await defineFrom("${element}", { integrity: "${sri("paidia/cdn/element/chunks.json", "sha384")}" });`,
+        `const { configure, entry } = await defineFrom("${element}", { integrity: "${sri("paidia/cdn/element/chunks.json", "sha384")}" });`,
+        'const { diagnoseSandbox } = await entry("index.js");',
       ]
-    : [`import { configure } from "${element}define.js";`];
+    : [
+        `import { configure } from "${element}define.js";`,
+        `import { diagnoseSandbox } from "${element}index.js";`,
+      ];
   html = [
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>tampered</title>',
     '<script type="module">',
     ...configure,
     `configure({ base: "${CDN}/echo/cdn/", integrity: "${sri("echo/cdn/index.json", "sha256")}", frames: "/paidia/cdn/frames/" });`,
+    'await diagnoseSandbox("/no-frame");',
     "</script></head><body><main>",
     '<paidia-playground id="p" language="echo" autorun storage="local">echo "hi"</paidia-playground>',
     "</main></body></html>",

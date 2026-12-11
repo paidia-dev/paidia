@@ -128,6 +128,15 @@ export const MODULES = {
     entry: "element/playground.ts",
     reach: "kernel",
   },
+  diagnose: {
+    holds:
+      "why a sandbox frame never spoke: the frame document, fetched by the page, and the error that names the cause (D69, D134)",
+    by: ["a sandbox frame that fails", "`diagnoseSandbox()`"],
+    loads: "use",
+    needs: ["define"],
+    entry: "kernel/diagnose.ts",
+    reach: "kernel",
+  },
   control: {
     holds: "`<paidia-control>`: one control drawn or wrapped, on `paidia/controls`",
     by: ["`<paidia-control>`"],

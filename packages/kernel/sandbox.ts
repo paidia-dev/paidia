@@ -12,7 +12,7 @@ import { expectedPolicy, type FrameKind, policyMatches } from "../sandbox/frame/
 import { PlaygroundError } from "../protocol/error.ts";
 import { is } from "../protocol/schema.ts";
 import { type Channel, Listeners } from "./channel.ts";
-import { diagnoseSandbox } from "./diagnose.ts";
+import { diagnoseSandbox } from "./diagnosis.ts";
 import { setFrameDocument } from "./html.ts";
 
 export interface Launched {
@@ -90,9 +90,9 @@ export async function openFrame(
     return await openFrameOnce({ url }, options);
   } catch (error) {
     if (!(error instanceof FrameError)) throw error;
-    const diagnosis = await diagnoseSandbox(url);
-    console.error(diagnosis.message);
-    throw diagnosis;
+    const failure = await diagnoseSandbox(url);
+    console.error(failure.message);
+    throw failure;
   }
 }
 

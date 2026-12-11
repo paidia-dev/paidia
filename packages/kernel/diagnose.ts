@@ -1,7 +1,6 @@
 /**
  * A frame that never spoke, diagnosed (docs/plan.md D69): the page fetches the frame document
- * itself and names the cause. On its own so that a page's entry can offer it without the
- * frame host.
+ * itself and names the cause. A chunk of its own, loaded when a frame fails.
  */
 import { PlaygroundError } from "../protocol/error.ts";
 

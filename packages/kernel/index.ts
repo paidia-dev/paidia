@@ -50,7 +50,7 @@ export {
   type QueryNotification,
 } from "./connection.ts";
 export type { Autorun, AutorunEntry, AutorunFacts } from "../sandbox/switch.ts";
-export { diagnoseSandbox } from "./diagnose.ts";
+export { diagnoseSandbox } from "./diagnosis.ts";
 export type { EngineState, RunLimits } from "./engine.ts";
 export type { GrammarSource } from "./grammar.ts";
 export { htmlOf, toNodes } from "./html.ts";

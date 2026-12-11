@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as kernel from "./index.ts";
 
 /**
@@ -44,6 +44,17 @@ describe("the kernel's browser entry (D111)", () => {
     const next = kernel.settings().messages;
     expect(next.at(-1)).toMatchObject({ $lang: "de", run: "Los" });
     expect(Object.isFrozen(next.at(-1))).toBe(true);
+  });
+
+  it("answers a diagnosis also when its chunk is refused", async () => {
+    vi.doMock("./diagnose.ts", () => {
+      throw new Error("refused");
+    });
+    const error = await kernel.diagnoseSandbox("https://site.example/frame/wasm/a.html");
+    vi.doUnmock("./diagnose.ts");
+    expect(error).toBeInstanceOf(kernel.PlaygroundError);
+    expect(error.code).toBe("frame-silent");
+    expect(error.message).toMatch(/a\.html never spoke, and why is not known: .*did not load/);
   });
 
   it("lets a query through request() only from its closed list", () => {
