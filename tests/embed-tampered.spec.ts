@@ -4,7 +4,8 @@
  * changed file runs, so the page does ask for each and the change is one that shows.
  *
  * `embed.spec.ts` has the same for a chunk of the first graph and for the playground itself, and
- * the refusals that are not about a file's bytes. Run with it, by `checks.embed` (`embed`).
+ * the refusals that are not about a file's bytes; here, a chunk that `index.js` and the playground
+ * share stands for the chunks the first scripts import. Run with it, by `checks.embed` (`embed`).
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -20,10 +21,15 @@ const KINDS = {
   "a switch's page side": "sandbox-autorun",
   "a feature": "stored",
   "the editor": "editor",
+  "a part of the editor": "editor-lsp",
   "an item view": "view-table",
+  "what every item view is given": "host",
   "the diagnosis of a frame": "diagnose",
   "the HTML sink": "html",
 };
+
+/** A chunk that `index.js` and the playground import statically: refused, it stops both. */
+const SHARED = "kernel.diagnosis";
 
 const TYPES: Record<string, string> = {
   ".js": "text/javascript",
@@ -97,7 +103,7 @@ test.afterAll(() => {
  * Opens the page, which asks for a diagnosis: a marked playground that keeps its edits, in an
  * inline frame, whose `Lines` output is a table.
  */
-async function open(page: Page, names: string[], loader: boolean): Promise<void> {
+async function open(page: Page, names: string[], loader: boolean, runs = true): Promise<void> {
   tampered = names;
   requested = [];
   const element = `${CDN}/paidia/cdn/element/`;
@@ -125,13 +131,13 @@ async function open(page: Page, names: string[], loader: boolean): Promise<void>
     "</main></body></html>",
   ].join("\n");
   await page.goto(SITE);
-  await page.locator("#p .pg-tab", { hasText: "Lines" }).click();
+  if (runs) await page.locator("#p .pg-tab", { hasText: "Lines" }).click();
 }
 
 const ran = (page: Page) => page.evaluate(() => (globalThis as { ran?: string[] }).ran ?? []);
 
 test("without the loader, the page runs a changed chunk of every kind", async ({ page }) => {
-  const names = Object.values(KINDS);
+  const names = [...Object.values(KINDS), SHARED];
   await open(page, names, false);
   await expect.poll(async () => (await ran(page)).sort()).toEqual([...names].sort());
 });
@@ -145,3 +151,13 @@ for (const [kind, name] of Object.entries(KINDS))
     expect(await ran(page)).toEqual([]);
     await expect(page.locator("#p")).toContainText('echo "hi"');
   });
+
+test("with the loader, nothing of a changed chunk that the first scripts share runs", async ({
+  page,
+}) => {
+  await open(page, [SHARED], true, false);
+  await expect.poll(() => requested).toContain(SHARED);
+  await page.waitForTimeout(500);
+  expect(await ran(page)).toEqual([]);
+  await expect(page.locator("#p")).toContainText('echo "hi"');
+});
