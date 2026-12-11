@@ -62,6 +62,7 @@ const element = (types: string, js: string) => ({
 const exports = {
   ".": "./core/index.js",
   "./core": "./core/index.js",
+  "./data": "./data/index.js",
   "./i18n": "./core/i18n.js",
   "./locales/*": { types: "./locales/*.d.ts", default: "./locales/*.js" },
   "./element": element("index", "index"),
@@ -256,7 +257,7 @@ await writeFile(
   `# paidia
 
 The framework of in-browser code playgrounds, for a site's own build. Exports:
-\`paidia\` and \`/core\` (the framework-free model), \`/i18n\` and
+\`paidia\` and \`/core\` (the framework-free model), \`/data\` (pure data, no DOM: the fence notation, output snapshots, items as Markdown and HTML, the message catalogue and its checks), \`/i18n\` and
 \`/locales/<language>\` (message catalogues), \`/themes/<name>.css\` (theme presets), \`/element\` and
 \`/element/define\`, \`/loader\` (\`defineFrom()\`: the elements from a CDN, every file checked by hash), \`/embed\` (the one script for a page with no build), \`/static.css\` (the static view's sheet), \`/highlight\`, \`/items\`, \`/controls\` (what the toolbar's buttons show and do, as data), \`/astro\` (the Astro integration) and \`/astro/Playground.astro\`, \`/static\` (a playground as HTML, no DOM), \`/remark\`, \`/rehype\`, \`/markdown-it\` and \`/vite\` (the Markdown plugins and the Vite plugin), \`/headers\` (headers as data), \`/serve\` (a built
 directory's server), \`/build\` (the build and the site verifier), \`/precompute\` (outputs

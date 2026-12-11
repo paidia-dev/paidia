@@ -56,7 +56,7 @@ const manifests = {
   protocol: {
     ...common,
     description:
-      "The Paidia package protocol: the manifest, JSON-RPC and playground/* methods as types and validators, and the pure-data layer (items, snapshots, Markdown, ANSI)",
+      "The Paidia package protocol: the manifest, JSON-RPC, the playground/* methods and the items they give, as types and validators",
     keywords: ["playground", "lsp", "json-rpc", "protocol", "paidia"],
     sideEffects: false,
     exports: {
@@ -105,10 +105,10 @@ const readmes = {
   protocol: `# @paidia/protocol
 
 The package protocol of [Paidia](https://github.com/paidia-dev/paidia):
-the manifest, JSON-RPC and the \`playground/*\` methods as TypeScript types and as validators of
-untrusted data, and the pure-data layer (items, snapshots, Markdown, ANSI). It imports nothing
-and depends on nothing. \`@paidia/protocol\` is the package a language package's own
-build and a program that reads items or snapshots install. Each module is a subpath
+the manifest, JSON-RPC, the \`playground/*\` methods and the items they give, as TypeScript types
+and as validators of untrusted data. It imports nothing and depends on nothing. A language
+package's own build installs it, and so does a program that reads a package or its items; output
+snapshots, the fence notation and items as Markdown are \`paidia/data\`. Each module is a subpath
 (\`@paidia/protocol/text\`); \`schemas/*.json\` are the JSON Schemas.
 
 MIT OR Apache-2.0 (\`LICENSES/\`).

@@ -464,8 +464,9 @@ Its exports: `paidia` (the framework-free model, an alias of `/core`); `paidia/s
 `paidia/astro` (the integration) and `/astro/Playground.astro`; `paidia/static` (`renderStatic`, `itemsToHtml`: a playground as HTML, no DOM); `paidia/remark`, `/rehype`, `/markdown-it` and `/vite` (Markdown and Vite plugins, docs/fences.md); `paidia/element` and `/element/define`;
 `paidia/loader` (`defineFrom()`: the elements from a CDN, each file checked by hash) and
 `/embed` (the one script for a page with no build);
-`paidia/highlight`; `paidia/items` (also the `schema` builders for `defineItemView`); `paidia/controls`; `paidia/core` and
-`/protocol`; `paidia/i18n` (`registerLocale`, `createTranslator`) and
+`paidia/highlight`; `paidia/items` (also the `schema` builders for `defineItemView`); `paidia/controls`; `paidia/core`;
+`paidia/data` (pure data, no DOM: the fence notation, output snapshots, items as Markdown and HTML,
+the message catalogue and its checks; docs/plan.md D132); `paidia/i18n` (`registerLocale`, `createTranslator`) and
 `paidia/locales/<language>` (a message catalogue to register); `paidia/headers`; `paidia/serve` (`serveDirectory`, a built
 directory with its headers); `paidia/build` (`assembleSite`, `verifySite`),
 `/precompute` and `/exercises`; `@paidia/worker` (`serve()`, for a language's worker);

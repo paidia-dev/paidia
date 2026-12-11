@@ -2,8 +2,8 @@
 
 How a fenced code block says it is a playground, and what a Markdown plugin writes for it. One
 notation serves every pipeline, so a plugin in any language can follow it. The reference
-implementation is `parseFence`, `printFence` and `resolveMarkers` in `@paidia/protocol`
-(`packages/protocol/fence.ts`).
+implementation is `parseFence`, `printFence` and `resolveMarkers` in `paidia/data`
+(`packages/data/fence.ts`).
 
 ````md
 ```python playground id=area title="Area" {2} ins={3} "math" precompute

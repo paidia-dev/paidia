@@ -17,12 +17,19 @@ import { createHash } from "node:crypto";
 import vue from "@vitejs/plugin-vue";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { build } from "vite";
+import { type Catalogue, checkCatalogue } from "paidia/data";
+import en from "paidia/locales/en";
 import { App as PreactApp } from "./src/preact/App.ts";
 import { App as SolidApp } from "./src/solid/App.ts";
 import { App as ReactApp } from "./src/react/App.ts";
 import { App as PreactViewsApp } from "./src/preact/ViewsApp.ts";
 import { App as SolidViewsApp } from "./src/solid/ViewsApp.ts";
 import { App as ReactViewsApp } from "./src/react/ViewsApp.ts";
+
+// The pure data and a catalogue's declared type resolve in a site's type check and in Node (D132).
+const catalogue: Catalogue = en;
+const problems = checkCatalogue(catalogue);
+if (problems.length > 0) throw new Error(`paidia/locales/en: ${problems.join("; ")}`);
 
 const [out] = process.argv.slice(2);
 const playgrounds = process.env["PLAYGROUNDS_DIR"];
