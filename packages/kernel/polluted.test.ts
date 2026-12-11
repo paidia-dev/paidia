@@ -82,7 +82,7 @@ describe("a polluted Object.prototype (D109, D134)", () => {
     }, put);
   });
 
-  it("is no key of a call, and no setting of a remote, a source or a catalogue", async () => {
+  it("is no key of a call, and no setting of a remote, a source, a feature or a catalogue", async () => {
     const evil = "https://evil.example/";
     const put = {
       // The keys of a call.
@@ -95,15 +95,19 @@ describe("a polluted Object.prototype (D109, D134)", () => {
       integrity: pin("e"),
       defaults: { editor: "none" },
       messages: { xx: { run: "evil" } },
+      features: { "evil.one": { when: () => true, load: async () => ({}) } },
+      editorExtensions: ["evil"],
       // The first of an empty list.
       0: { base: evil },
-      // The settings of a remote, and a text of a catalogue.
+      // The settings of a remote and of a feature, and a text of a catalogue.
       url: "wss://evil.example/",
       ticket: async () => "evil",
       limits: { memoryMiB: 16 },
       memoryMiB: 16,
       prefer: "remote",
       roles: ["lsp"],
+      when: () => true,
+      load: async () => ({}),
       run: "evil",
     };
     const config = await polluted(() => import("./config.ts"), put);
@@ -117,6 +121,8 @@ describe("a polluted Object.prototype (D109, D134)", () => {
       });
       const { base, remotes, messages } = config.settings();
       expect({ base, remotes, messages }).toEqual({ base: "/paidia/", remotes: [], messages: [] });
+      expect(config.siteSettings.features).toEqual([]);
+      expect(config.siteSettings.editorExtensions).toEqual([]);
     };
     await polluted(() => {
       unset();
@@ -152,6 +158,9 @@ describe("a polluted Object.prototype (D109, D134)", () => {
       // What a remote or a source lacks is missing, whatever every object has.
       expect(() => config.configure({ remote: {} as never })).toThrow(/is not a URL/);
       expect(() => config.configure({ sources: [{} as never] })).toThrow(/\[0\]\.base: missing/);
+      expect(() => config.configure({ features: { "acme.x": {} as never } })).toThrow(
+        /acme\.x\.when: missing/,
+      );
     }, put);
   });
 

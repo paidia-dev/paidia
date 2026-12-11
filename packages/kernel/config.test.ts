@@ -18,6 +18,7 @@ import {
   type SandboxOptions,
   sandboxSettings,
   settings,
+  siteSettings,
 } from "./config.ts";
 import { webStorage } from "../core/storage.ts";
 
@@ -81,6 +82,9 @@ describe("the keys of configure (D134)", () => {
     },
   );
 
+  const when = () => true;
+  const load = async () => ({});
+  const feature = { when, load };
   class Settings {
     get base() {
       return "/x/";
@@ -116,6 +120,13 @@ describe("the keys of configure (D134)", () => {
     ],
     [{ messages: { de: { run: 1 } } }, "configure({ messages }).de.run: expected a string"],
     [{ messages: { de: new Settings() } }, "configure({ messages }).de: expected a plain object"],
+    [{ features: "acme.x" }, "configure({ features }): expected an object"],
+    [{ features: { grader: feature } }, 'configure({ features }): "grader" needs a dot'],
+    [{ features: { "paidia.x": feature } }, 'configure({ features }): "paidia.x" needs a dot'],
+    [{ features: { "acme.x": { load } } }, "configure({ features }).acme.x.when: missing"],
+    [{ features: { "acme.x": { when, load: 1 } } }, "acme.x.load: expected a function"],
+    [{ features: { "acme.x": { when, load, wen: 1 } } }, 'acme.x: unknown key "wen"'],
+    [{ editorExtensions: {} }, "configure({ editorExtensions }): expected an array of CodeMirror"],
     [new Settings(), "configure(): expected a plain object"],
     [[], "configure(): expected a plain object"],
     [undefined, "configure(): expected a plain object"],
@@ -123,10 +134,39 @@ describe("the keys of configure (D134)", () => {
     const wrong = given as Parameters<typeof configure>[0];
     const all = Array.isArray(given) || given === undefined || given instanceof Settings;
     const call = () => configure(all ? wrong : { messages: { fr: {} }, ...wrong });
-    const before = settings();
+    const before = [settings(), siteSettings.features, siteSettings.editorExtensions];
     expect(call).toThrow(TypeError);
     expect(call).toThrow(message);
-    expect(settings()).toEqual(before);
+    expect([settings(), siteSettings.features, siteSettings.editorExtensions]).toEqual(before);
+  });
+
+  it("keep the site's features and editor extensions as checked, frozen copies", () => {
+    const before = siteSettings.features.length;
+    const extension = new Settings();
+    const list = [extension];
+    configure({ features: { "acme.kept": feature }, editorExtensions: list });
+    list.push(extension);
+    expect(siteSettings.features.slice(before)).toEqual([{ id: "acme.kept", when, load }]);
+    // What the list holds stays the site's own object, and is not frozen.
+    expect(siteSettings.editorExtensions.at(-1)).toEqual([extension]);
+    expect(Object.isFrozen(extension)).toBe(false);
+    for (const kept of [siteSettings.features, siteSettings.editorExtensions])
+      expect([Object.isFrozen(kept), Object.isFrozen(kept.at(-1))]).toEqual([true, true]);
+  });
+
+  it("take the same feature again as a repeat, and refuse another under its id", () => {
+    configure({ features: { "acme.again": feature } });
+    const { length } = siteSettings.features;
+    configure({ features: { "acme.again": { when, load }, "acme.new": feature } });
+    expect(siteSettings.features.slice(length).map(({ id }) => id)).toEqual(["acme.new"]);
+    for (const other of [
+      { when, load: async () => ({}) },
+      { when: () => true, load },
+    ])
+      expect(() => configure({ features: { "acme.other": feature, "acme.again": other } })).toThrow(
+        'configure({ features }): "acme.again" is registered already',
+      );
+    expect(siteSettings.features).toHaveLength(length + 1);
   });
 
   it("take a URL as its text", () => {

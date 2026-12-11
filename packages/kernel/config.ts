@@ -48,29 +48,6 @@ import {
 import { startReader } from "./reader.ts";
 
 /**
- * What a site adds besides settings (D124), raw: `configure` only keeps what it was given, and the
- * chunks that use it (`core/site-features.ts`, `core/editor-extensions.ts`, `view/items/site.ts`)
- * check it when a page first needs it, so a page that adds nothing loads none of that code.
- */
-export interface SiteSettings {
-  /** Each `configure({ features })` object, in order. */
-  readonly features: unknown[];
-  /** Each `configure({ editorExtensions })` value, in order. */
-  readonly editorExtensions: unknown[];
-  /** Each `defineItemView` spec, in order. */
-  readonly views: unknown[];
-}
-export const siteSettings: SiteSettings = {
-  get features() {
-    return now.features;
-  },
-  get editorExtensions() {
-    return now.editorExtensions;
-  },
-  views: [],
-};
-
-/**
  * Where playgrounds are served when nothing says (D69): beside the element's
  * module in a built directory (the build defines `__PAIDIA_BUILT__`), else
  * `/paidia/`; `configure({ base })` sets it for a page.
@@ -96,6 +73,33 @@ export interface SiteFeatureOptions {
   when(declarations: FeatureDeclarations): boolean;
   load(): Promise<unknown>;
 }
+
+/** A site feature as the kernel holds it, checked and frozen. */
+export interface SiteFeature extends Readonly<SiteFeatureOptions> {
+  readonly id: string;
+}
+
+/**
+ * What a site adds besides settings (D124). `configure` has checked the features and the
+ * extensions; an item view's spec is checked when a page first needs it (`view/items/site.ts`).
+ */
+export interface SiteSettings {
+  /** The features of every `configure({ features })`, in order; no id is there twice. */
+  readonly features: readonly SiteFeature[];
+  /** Each `configure({ editorExtensions })` value, in order. What a list holds is CodeMirror's to check. */
+  readonly editorExtensions: readonly EditorExtensionsSource[];
+  /** Each `defineItemView` spec, in order. */
+  readonly views: unknown[];
+}
+export const siteSettings: SiteSettings = {
+  get features() {
+    return now.features;
+  },
+  get editorExtensions() {
+    return now.editorExtensions;
+  },
+  views: [],
+};
 
 /** The frame documents a page may ask for: the worker policies, and the renderer frame (D13). */
 export type { FrameKind };
@@ -269,8 +273,8 @@ interface State {
   readonly defaults: Readonly<Defaults>;
   /** The catalogues in the order given. The translation module registers the ones it has not seen. */
   readonly messages: readonly Readonly<Catalogue>[];
-  readonly features: unknown[];
-  readonly editorExtensions: unknown[];
+  readonly features: readonly SiteFeature[];
+  readonly editorExtensions: readonly EditorExtensionsSource[];
 }
 
 let now: State = Object.freeze({
@@ -283,8 +287,8 @@ let now: State = Object.freeze({
   integrity: undefined,
   defaults: Object.freeze(ownCopy({})),
   messages: Object.freeze([]),
-  features: [],
-  editorExtensions: [],
+  features: Object.freeze([]),
+  editorExtensions: Object.freeze([]),
 });
 let frozen = false;
 
@@ -506,6 +510,30 @@ const frameDocumentSchema = freeze(
 );
 const messagesSchema = freeze(record(record(string())));
 
+/** An id with a dot, so no built-in's is taken; `paidia.` is the framework's. */
+const FEATURE_ID = /^(?!paidia\.)[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/;
+const featuresSchema = freeze(
+  refine(
+    record(
+      closed({
+        when: func<SiteFeatureOptions["when"]>("a function: when(declarations), true or false"),
+        load: func<SiteFeatureOptions["load"]>("a function: a lazy import of the feature"),
+      }),
+    ),
+    (features) => {
+      const bad = Object.keys(features).find((id) => !FEATURE_ID.test(id));
+      return bad === undefined
+        ? undefined
+        : `${JSON.stringify(bad)} needs a dot, like "acme.grader": built-in names have none`;
+    },
+  ),
+);
+const editorExtensionsSchema = freeze(
+  func<() => Promise<unknown>>(
+    "an array of CodeMirror extensions, or a function that imports a module of them",
+  ),
+);
+
 /** One key of `configure`. */
 interface Section<T> {
   /**
@@ -598,12 +626,25 @@ export const SECTIONS: Readonly<Record<keyof ConfigureOptions, Section<unknown>>
     return { messages: Object.freeze([...next.messages, ...catalogues]) };
   }),
   features: section(
-    (raw) => raw,
-    (given, next) => ({ features: [...next.features, given] }),
+    (raw, path, before) =>
+      Object.entries(plain(featuresSchema)(raw, path)).flatMap(([id, { when, load }]) => {
+        const known = before.features.find((feature) => feature.id === id);
+        if (known === undefined) return [Object.freeze({ id, when, load })];
+        // The same functions are a repeat, as of any other setting.
+        if (known.when === when && known.load === load) return [];
+        throw new TypeError(
+          `${path}: ${JSON.stringify(id)} is registered already, with other functions (a module that runs twice makes new ones)`,
+        );
+      }),
+    (features, next) => ({ features: Object.freeze([...next.features, ...features]) }),
   ),
   editorExtensions: section(
-    (raw) => raw,
-    (given, next) => ({ editorExtensions: [...next.editorExtensions, given] }),
+    (raw, path) => {
+      // Only the list is copied and frozen: what it holds is CodeMirror's own.
+      if (Array.isArray(raw)) return Object.freeze(Array.from<unknown>(raw));
+      return checked(editorExtensionsSchema, raw, path);
+    },
+    (given, next) => ({ editorExtensions: Object.freeze([...next.editorExtensions, given]) }),
   ),
 });
 
