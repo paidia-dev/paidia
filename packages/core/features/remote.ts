@@ -56,7 +56,7 @@ export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
    */
   const blocked = (conn: Connection | undefined, check = false): boolean =>
     conn !== undefined &&
-    !conn.consented &&
+    !conn.remote.consented &&
     (check ? !runs(conn) && reachesRemote(conn, "lsp") : runs(conn));
 
   /** The remote's refusal, if that is what the engine failed with last. */
@@ -80,8 +80,8 @@ export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
     const remote = conn?.remote.facts;
     if (!conn || !remote) return undefined;
     const base = { name: remote.name, host: remote.host };
-    if (conn.remoteWorkers.length === 0) return { ...base, status: "unused" };
-    if (!conn.consented)
+    if (conn.remote.workers.length === 0) return { ...base, status: "unused" };
+    if (!conn.remote.consented)
       return runs(conn)
         ? { ...base, status: "consent", ...(asks > 0 ? { asks } : {}) }
         : { ...base, status: "consent", check: true };
@@ -117,7 +117,7 @@ export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
       if (!blocked(conn)) return undefined;
       return new PlaygroundError(
         "remote-consent",
-        `running ${conn.manifest.name} sends the code to ${conn.remote.facts?.host ?? "the site's remote"}: the reader has to agree first, with a press on a control that names the host`,
+        `running ${conn.package.manifest.name} sends the code to ${conn.remote.facts?.host ?? "the site's remote"}: the reader has to agree first, with a press on a control that names the host`,
       );
     },
     // The reader's agreement: only a press through an element that names the host carries it. A
@@ -127,7 +127,7 @@ export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
       if (!blocked(conn, check)) return false;
       if (kind === "auto") return true;
       if (kind === "host") return false;
-      if (by !== "auto" && conn.allowRemote(by)) {
+      if (by !== "auto" && conn.remote.allow(by)) {
         core.refresh();
         return false;
       }
@@ -139,7 +139,7 @@ export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
     bind(conn) {
       for (const entry of named) {
         entry.off?.();
-        entry.off = conn.names(entry.element, { question: entry.question });
+        entry.off = conn.remote.names(entry.element, { question: entry.question });
       }
     },
   });
@@ -154,7 +154,7 @@ export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
       const entry = {
         element,
         question: options.question === true,
-        off: core.connection()?.names(element, { question: options.question === true }),
+        off: core.connection()?.remote.names(element, { question: options.question === true }),
       };
       named.add(entry);
       return () => {

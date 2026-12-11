@@ -36,7 +36,7 @@ export const autorun = /* @__PURE__ */ builtin<AutorunApi>("autorun", (host) => 
     hash: documentHash(host.model.code),
     originalHash: mark.hash,
     provenances: core.provenances(),
-    remote: ((conn ?? core.connection())?.remoteWorkers.length ?? 0) > 0,
+    remote: ((conn ?? core.connection())?.remote.workers.length ?? 0) > 0,
   });
 
   void core.autorun().then(

@@ -82,7 +82,7 @@ export const storage = /* @__PURE__ */ builtin<StorageApi>("storage", (host) => 
     const key = options.storageKey;
     if (!store || !key || !pending) return;
     pending = false;
-    const language = core.connection()?.manifest.id ?? options.language;
+    const language = core.connection()?.package.manifest.id ?? options.language;
     await store
       .save(key, {
         language,

@@ -42,7 +42,7 @@ export const degradations = /* @__PURE__ */ builtin<DegradationsApi>("degradatio
   const slice = host.slice<DegradationsKeys>({ degraded: [] });
   const read = (): void => {
     const conn = core.connection();
-    const lacks = conn ? lackedFeatures(conn.manifest, conn.download.variant) : [];
+    const lacks = conn ? lackedFeatures(conn.package.manifest, conn.package.download.variant) : [];
     const now = slice.get().degraded;
     if (lacks.length !== now.length || lacks.some((f, i) => f !== now[i])) {
       slice.set({ degraded: lacks });

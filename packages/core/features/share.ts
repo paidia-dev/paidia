@@ -50,7 +50,7 @@ export const share = /* @__PURE__ */ builtin<ShareApi>("share", (host) => {
       if (!name) throw new Error("shareLink() needs the share option: a name for the link");
       await core.ready.catch(() => {});
       const program: Program = {
-        language: core.connection()?.manifest.id ?? options.language,
+        language: core.connection()?.package.manifest.id ?? options.language,
         files: [{ name: "main", text: model.code }],
         // JSON drops it when there is none.
         input: model.installed("input")?.carried(),
