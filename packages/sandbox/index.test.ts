@@ -1,7 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { brotliCompressSync, constants } from "node:zlib";
 import { dirname, join, relative, resolve } from "node:path";
-import { build } from "vite";
 import { describe, expect, it } from "vitest";
 import { PAGES } from "./index.ts";
 import { validateAutorun } from "./autorun/validate.ts";
@@ -71,30 +69,6 @@ describe("the switches as directories (D119)", () => {
       for (const file of reached)
         expect(["sandbox/index.ts", "sandbox/switch.ts"], entry).toContain(file);
     }
-  });
-
-  it("keeps the validators together under 1.5 kB of brotli", async () => {
-    const out = (await build({
-      configFile: false,
-      logLevel: "silent",
-      build: {
-        write: false,
-        minify: true,
-        target: "es2022",
-        lib: {
-          entry: {
-            v: join(import.meta.dirname, "validators-entry.ts"),
-          },
-          formats: ["es"],
-        },
-      },
-    })) as { output: { code: string }[] }[];
-    const code = out[0]?.output[0]?.code ?? "";
-    const bytes = brotliCompressSync(code, {
-      params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
-    }).length;
-    expect(bytes).toBeGreaterThan(300);
-    expect(bytes).toBeLessThan(1500);
   });
 
   it("throws at the call, synchronously, with what is wrong", () => {

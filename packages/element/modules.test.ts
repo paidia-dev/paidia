@@ -3,17 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { CONFIGURATIONS, MODULES, type ModuleSpec } from "./modules.ts";
-import { ceiling, measure, problems } from "./sizes.ts";
+import { configurationSizes, measure, problems, sizesMarkdown, sizesText } from "./sizes.ts";
 
 const modules = MODULES as Record<string, ModuleSpec>;
 const golden = join(import.meta.dirname, "..", "..", "tests", "golden", "configurations");
 
 describe("the table of modules (docs/plan.md D108)", () => {
-  test("a built-in module's name has no dot, and it names its files, a budget and a declaration", () => {
+  test("a built-in module's name has no dot, and it names its files and a declaration", () => {
     for (const [name, m] of Object.entries(modules)) {
       expect(name).toMatch(/^[a-z][a-z0-9-]*$/);
       expect(m.files.length).toBeGreaterThan(0);
-      expect(Number.isInteger(m.budget) && m.budget > 0).toBe(true);
       expect(m.by.length).toBeGreaterThan(0);
     }
   });
@@ -33,12 +32,6 @@ describe("the table of modules (docs/plan.md D108)", () => {
     for (const name of Object.keys(CONFIGURATIONS))
       expect(existsSync(join(golden, `${name}.json`)), name).toBe(true);
   });
-
-  test("a ceiling is 2 % above the size, rounded up to 100 B", () => {
-    expect(ceiling(1000)).toBe(1100);
-    expect(ceiling(9800)).toBe(10000);
-    expect(ceiling(0)).toBe(0);
-  });
 });
 
 describe("sizes of a built directory", () => {
@@ -51,19 +44,20 @@ describe("sizes of a built directory", () => {
   );
   writeFileSync(join(dir, "common-CCCCCCCC.js"), "export const common = 2;\n");
   writeFileSync(join(dir, "stray-DDDDDDDD.js"), "export const s = 3;\n");
-  const row = (files: string[], needs: string[], budget: number): ModuleSpec => ({
+  // The bundler gave two chunks one name: a golden list names both `common-*.js`.
+  writeFileSync(join(dir, "common-AAAAAAAA.js"), "export const another = 4;\n");
+  const row = (files: string[], needs: string[]): ModuleSpec => ({
     holds: "",
     by: ["a test"],
     loads: "parse",
     needs,
     files,
-    budget,
     reach: "page",
   });
   const table: Record<string, ModuleSpec> = {
-    define: row(["define.js"], [], 1000),
-    view: row(["view"], ["define"], 1),
-    gone: row(["gone"], [], 1000),
+    define: row(["define.js"], []),
+    view: row(["view"], ["define"]),
+    gone: row(["gone"], []),
   };
   const report = measure(dir, table);
 
@@ -72,11 +66,44 @@ describe("sizes of a built directory", () => {
     expect(report.modules["view"]?.files).toEqual(["common-CCCCCCCC.js", "view-BBBBBBBB.js"]);
   });
 
-  test("a file no module claims, a row with no file and a size over budget are problems", () => {
-    const found = problems(report, table);
-    expect(found).toContain("stray-DDDDDDDD.js: no module of modules.ts claims it");
-    expect(found).toContain("gone: no built file for gone");
-    expect(found.some((f) => f.startsWith("view: "))).toBe(true);
-    expect(found.some((f) => f.startsWith("define: "))).toBe(false);
+  test("a file no module claims and a row with no file are problems, and nothing else is", () => {
+    expect(problems(report)).toEqual([
+      "gone: no built file for gone",
+      "common-AAAAAAAA.js: no module of modules.ts claims it",
+      "stray-DDDDDDDD.js: no module of modules.ts claims it",
+    ]);
+  });
+
+  test("the report gives each page's script by phase and each module, with the change since the record", () => {
+    const sizes = configurationSizes(dir, report.files, {
+      page: {
+        parse: ["/element/define.js", "/element/shells-*.js", "/page.html"],
+        active: [
+          "/blobs/*.js",
+          "/element/common-*.js",
+          "/element/shells-*.js",
+          "/element/view-*.js",
+        ],
+      },
+      stale: { parse: ["/element/define.js", "/element/gone-*.js", "/element/shells-*.js"] },
+      bundled: { parse: ["/bundled/page.js"] },
+    });
+    const define = report.modules["define"]?.size ?? 0;
+    const view = report.modules["view"]?.size ?? 0;
+    const recorded = sizesMarkdown(report, sizes)
+      .replace(`| \`define\` | ${define} |`, `| \`define\` | ${2 * define} |`)
+      .replace(`| \`view\` | ${view} |`, "| `view` | 50 |")
+      .replace("| `gone` | 0 |\n", "");
+    expect(sizesText(report, sizes, recorded)).toBe(`\
+configuration page, echo, parse: ${define} B (unchanged)
+configuration page, echo, active: ${view} B (unchanged)
+configuration page, echo: ${define + view} B (unchanged)
+configuration stale, echo: no built file for /element/gone-*.js, not counted
+configuration stale, echo, parse: ${define} B (unchanged)
+configuration stale, echo: ${define} B (unchanged)
+configuration bundled: its script is not in this directory; the \`configurations\` test prints its bytes
+module define: ${define} B (-${define} B, -50.0 %)  define.js shells-AAAAAAAA.js
+module view: ${view} B (+${view - 50} B, +${(2 * (view - 50)).toFixed(1)} %)  common-CCCCCCCC.js view-BBBBBBBB.js
+module gone: 0 B (new)`);
   });
 });

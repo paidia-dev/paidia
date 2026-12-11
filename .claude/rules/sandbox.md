@@ -131,7 +131,7 @@ of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key a
   `remotes`, `sources`, `base`, `frames`, `frameDocument` and `integrity`; after that a call may
   only make a switch stricter, and every stricter value has a build flag and a record.
 - A switch is a directory of `packages/sandbox/` (D119): `validate.ts` in `define.js`
-  (synchronous, a `TypeError` at the call, together under 1.5 kB lean), `page.ts` a guarded
+  (synchronous, a `TypeError` at the call), `page.ts` a guarded
   chunk loaded at the first engine only for a non-default value (a chunk that fails to load
   fails the start), `build.ts` and `verify.ts` for Node, and `expected.json`, its escape table.
   Only the kernel imports the registry and the pages (the frame reads `network/policy.ts`, the

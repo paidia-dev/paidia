@@ -12,9 +12,8 @@ import {
 } from "./messages.ts";
 
 describe("the English catalogue", () => {
-  test("has about a hundred keys or fewer, each a non-empty text", () => {
+  test("has more than 40 keys, each a non-empty text", () => {
     expect(messageKeys.length).toBeGreaterThan(40);
-    expect(messageKeys.length).toBeLessThanOrEqual(100);
     for (const key of messageKeys) expect(english[key].length).toBeGreaterThan(0);
   });
 

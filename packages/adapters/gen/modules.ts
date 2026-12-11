@@ -1,7 +1,7 @@
 /**
  * Prints `docs/modules.md` (docs/plan.md D108) from `packages/element/modules.ts`:
- * every module a page can download, what declares it, when it loads, what it needs, its
- * budget and what it may reach; then the tested configurations with theirs.
+ * every module a page can download, what declares it, when it loads, what it needs and
+ * what it may reach; then the tested configurations.
  */
 import {
   CONFIGURATIONS,
@@ -10,7 +10,6 @@ import {
   type ModuleSpec,
 } from "../../element/modules.ts";
 
-const kB = (bytes: number) => `${(bytes / 1000).toFixed(1)} kB`;
 const cell = (text: string) => text.replace(/\|/g, "\\|");
 const list = (items: readonly string[]) => (items.length > 0 ? items.join(", ") : "–");
 
@@ -27,15 +26,13 @@ export function modulesMarkdown(): string {
     "",
     "## Every module",
     "",
-    "**Size** is a ceiling, brotli: what the module adds to the modules it needs.",
-    "`node packages/element/sizes.ts <element-dir>` prints what each measures;",
-    "`checks.element-size` holds each within its ceiling.",
+    "What each weighs: [`sizes.md`](sizes.md).",
     "",
-    "| Module | Holds | Declared by | Loads | Needs | Size | Reach |",
-    "|---|---|---|---|---|---|---|",
+    "| Module | Holds | Declared by | Loads | Needs | Reach |",
+    "|---|---|---|---|---|---|",
     ...modules.map(
       ([name, m]) =>
-        `| \`${name}\` | ${cell(m.holds)} | ${cell(list(m.by))} | ${m.loads} | ${list(m.needs.map((n) => `\`${n}\``))} | ${kB(m.budget)} | ${m.reach} |`,
+        `| \`${name}\` | ${cell(m.holds)} | ${cell(list(m.by))} | ${m.loads} | ${list(m.needs.map((n) => `\`${n}\``))} | ${m.reach} |`,
     ),
     "",
     "**Loads:** `parse` with the page's script; `near` when its element comes within one",
@@ -50,14 +47,14 @@ export function modulesMarkdown(): string {
     "",
     "Each runs in Chromium, Firefox and WebKit (`tests/configurations.spec.ts`,",
     "`checks.configurations`): it works, the files it fetches in each phase equal",
-    "`tests/golden/configurations/<name>.json`, the code's box does not move, and its",
-    "script is within the ceiling below (brotli, every phase).",
+    "`tests/golden/configurations/<name>.json`, and the code's box does not move. The bytes of",
+    "its script: [`sizes.md`](sizes.md).",
     "",
-    "| Configuration | Page | Script | Also asserts |",
-    "|---|---|---|---|",
+    "| Configuration | Page | Also asserts |",
+    "|---|---|---|",
     ...configurations.map(
       ([name, c]) =>
-        `| \`${name}\` | ${cell(c.page)} | ${kB(c.budget)}${c.parse === undefined ? "" : `, ${kB(c.parse)} before a playground is near`} | ${c.asserts === "" ? "–" : cell(c.asserts)} |`,
+        `| \`${name}\` | ${cell(c.page)} | ${c.asserts === "" ? "–" : cell(c.asserts)} |`,
     ),
     "",
   ].join("\n");

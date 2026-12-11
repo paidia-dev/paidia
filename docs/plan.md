@@ -6003,6 +6003,9 @@ loaders of its chunk, `createModel()` is what a bundler drops code from, and eve
 row and a budget in `packages/element/modules.ts`, which replaces `size-budget.json`. The work
 packages D90, D91 and D94 no longer wait: they are W11 to W13 of D108.
 
+**Amended 2026-12-11 (D131).** A module has a row in `packages/element/modules.ts` and no budget:
+its size is reported, and no check fails for it.
+
 ### D108. A walled kernel, a model core with features, a module per declaration (2026-12-05)
 
 How the code splits, which seams it offers, and in what order it is built. Refines D107. A
@@ -6567,6 +6570,11 @@ and before wave 4. It changed no API and no behaviour; it moved weight off the p
 none of wave 3's features, by the patterns D130 states as rules, and it lowered every module row
 and configuration budget to its measured size plus 2 %. Two configurations are not at main's
 size (D130 names the pieces).
+
+**Amended 2026-12-11 (D131).** The budgets are gone, a module's and a configuration's, with the
+rule that set them (2 % above the measure) and `sizes.ts --budgets`. `checks.element-size` fails
+for a built file no row claims and for a row with no built file; `checks.configurations` compares
+the files of each phase and prints the bytes. The targets of the table above are guidance.
 
 ### D109. The default sandbox, protection by protection (2026-12-05) *(approved by the author)*
 
@@ -7634,6 +7642,8 @@ or table of the default changes, and `checks.sandbox-default` passes without `--
   files (a unit test lists the allowed importers). Biome's wall (D111) exempts `packages/sandbox`,
   the kernel's own.
 
+**Amended 2026-12-11 (D131).** No test holds the validators together under 1.5 kB. They stay
+synchronous and in `define.js`; what reaches the kernel's entries statically is tested as before.
 
 ### D120. The `plain` editor (W14, 2026-12-06)
 
@@ -8182,6 +8192,9 @@ package, except Solid under `adapters/solid/` and in the Astro integration's hyd
 playground.css`; the former export `paidia/solid/playground.css` is gone, because the element
 adopts its sheet and a site that wants a look takes a preset.
 
+**Amended 2026-12-11 (D131).** No check holds a wrapper's own module to 2 kB. The `configurations`
+test prints its bytes, with and without the views.
+
 ### D128. Any site that produces HTML: generators' blocks, `observe`, `--for json` (W28, 2026-12-06)
 
 Carries guarantees 7 to 9 of D108's third amendment; `docs/sites.md` is the guide.
@@ -8517,3 +8530,74 @@ Measured (brotli, quality 11): `static.css` 8106 B raw, 1641 B before and 1169 B
 to 1200 B; `playground.css` 30254 B raw, 5905 B before and 3681 B after, `highlight-sheet` budget
 6100 to 3800 B (the rule: 2 % above the measure, rounded up to 100 B). The generated theme sheets
 are copied as generated. Pages link the sheets, so no chunk table lists them.
+
+### D131. Size is a report, not a gate (2026-12-11)
+
+The output is as small as idiomatic code makes it, and no check of the elements fails for a size.
+Why: with a ceiling per module 2 % above its last measure, a change paid for its bytes with its
+design (code copied to save an import, a check moved behind a download).
+
+**No longer a failure:**
+
+- a module of the elements over its budget (`checks.element-size`);
+- a tested page whose script, in all or before a playground is near, is over the budget of its
+  configuration (`checks.configurations`);
+- a framework wrapper's own module over 2 kB (the same check; Vue's, Svelte's and the modules
+  with the views had ceilings of their own);
+- the sandbox switches' validators together over 1.5 kB (a unit test);
+- more than 100 keys in the English catalogue (a unit test).
+
+The unit test of the budget rule itself is gone too, and so are the numbers: `budget` and `parse`
+in `packages/element/modules.ts`, and `sizes.ts --budgets`.
+
+**Still a failure:**
+
+- a built file of the elements that no row of `modules.ts` claims, and a file a row names that was
+  not built (`sizes.ts --check`, `checks.element-size`);
+- a page that fetches a file in another phase than its golden list says
+  (`tests/golden/configurations/`, `checks.configurations`): nothing loads early unnoticed.
+
+**The report.** `node packages/element/sizes.ts <element-dir>` prints, for a built directory, the
+brotli bytes of each module (what it adds to the modules it needs) and of each tested
+configuration by phase, with the package `echo`, each with its change against
+[`docs/sizes.md`](sizes.md). `--write` records the numbers there. `checks.element-size` prints the
+report into its log.
+
+- A configuration's bytes are those of the files its golden list names, so the report needs no
+  browser. `headless` and `wrappers` run script that a bundler wrote; the `configurations` test
+  prints their bytes, and every other page's, for each package.
+- A change quotes its difference per configuration against the commit it starts from, with the
+  reason for each over 1 %. It does not write the file.
+- `docs/sizes.md` is a printed file, written when a change lands on main. It holds bytes, no date
+  and no change, so two runs on one build write the same file. No check compares it with a build.
+- A path of a golden list that no built file has is named and not counted, and `--write` refuses
+  to record until the list is rewritten.
+- A configuration well over its guidance, or a feature that adds more than its checks and texts to
+  a page without it, is a finding about the design: a seam is missing. It is never a failed check.
+
+**Guidance.** The targets of D108's table, with what each page measures on 2026-12-11 (the
+package `echo`; `wrappers`: the most of the six frameworks, paidia's bytes):
+
+| Configuration | D108's target | Measured |
+|---|---|---|
+| `static` | 0 | 0 |
+| `below-fold` | 6 kB until near | 8.6 kB until near, 201.6 kB in all |
+| `upgrade` | 21 kB until near | 18.1 kB until near, 203.2 kB in all |
+| `run` | 48 kB | 66.7 kB |
+| `parts` | `run` + 1 kB | 68.4 kB (`run` + 1.8 kB) |
+| `readonly-none` | `run` until Edit | 68.4 kB until Edit (`parts`), 203.4 kB in all |
+| `plain` | 51 kB | 68.8 kB |
+| `basic` | 172 kB (157 with a precompiled grammar) | 186.8 kB |
+| `full` | 196 kB | 201.6 kB |
+| `headless` | 34 kB | 37.6 kB |
+| `embed` | `basic` + 4 kB | 195.5 kB (`basic` + 8.7 kB), the theme presets in its chunk table |
+| `wrappers` | `full` + 2 kB of wrapper | 210.4 kB (Angular; the other five 205.0 to 206.1 kB) |
+
+**The npm packages' size record stays:** `packages/build/npm-budget.json` (the measure plus 10 %,
+D82) is a printed file that `npm-check.ts --update` rewrites, and `npm-check.ts` still compares
+with it.
+
+**Facts** (2026-12-11). Sizes are Node's brotli at quality 11 of each file alone. For `run` with
+`echo` the report's total and the bytes counted from the test server's log are the same number,
+66,661 B. Two built files can share a name once the hash is left out (`controls-*.js`): the report
+counts the ones that the phase's other files import.

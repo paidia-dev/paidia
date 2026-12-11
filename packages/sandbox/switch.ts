@@ -5,7 +5,7 @@
  * side. The files of a directory are the parts of the `Switch`:
  *
  * - `validate.ts`: `validate`, synchronous and in `define.js`, so `configure()` throws at the
- *   call (the validators together stay under 1.5 kB of lean script);
+ *   call;
  * - `page.ts`: `page`, a chunk loaded through the loader's guard at the first engine start,
  *   only when the page's value is not the default (a chunk that fails to load fails the start);
  *   the autorun switch's is loaded instead by the first playground that carries its mark;

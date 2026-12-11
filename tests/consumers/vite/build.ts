@@ -232,8 +232,8 @@ await writeFile(
 await cp(playgrounds, join(out, "paidia"), { recursive: true });
 
 // Each wrapper's own module, as a site's production build keeps it: the wrapper bundled alone,
-// minified, with its framework and the rest of paidia left out (brotli bytes, the size
-// configuration holds each to its ceiling: tests/configurations.spec.ts).
+// minified, with its framework and the rest of paidia left out (brotli bytes, which
+// tests/configurations.spec.ts prints).
 process.env["NODE_ENV"] = "production";
 const alone = join(import.meta.dirname, "dist-alone");
 await mkdir(alone, { recursive: true });

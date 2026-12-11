@@ -1,12 +1,14 @@
 /**
  * Every module a page can download, as data (docs/plan.md D108): what declares it,
- * when it loads, what it needs, its budget and what its code may reach. Nothing here
- * runs; these read it:
+ * when it loads, what it needs and what its code may reach. Nothing here runs; these
+ * read it:
  *
- * - `sizes.ts --check` (`checks.element-size`): each module within its budget, every
- *   built file claimed by a module, every file a row names built;
- * - `tests/configurations.spec.ts` (`checks.configurations`): each tested page within
- *   its budget (`CONFIGURATIONS`);
+ * - `sizes.ts`, which reports each module's size and each tested page's (`docs/sizes.md`);
+ *   with `--check` (`checks.element-size`) it fails for a built file no module claims and
+ *   for a file a row names that was not built;
+ * - `tests/configurations.spec.ts` (`checks.configurations`), which runs the pages of
+ *   `CONFIGURATIONS`;
+ * - `packages/build/module-report.ts`, the `--modules` report of a package;
  * - `packages/adapters/gen/modules.ts`, which prints `docs/modules.md`.
  *
  * A module is files of the built `element/` directory: an entry by its file name
@@ -14,9 +16,7 @@
  * `editor-<hash>.js`). Its size is what it adds to what its `needs` load: the brotli
  * bytes (quality 11) of its files and their static imports, less those of its needs'
  * files and theirs. A shared chunk belongs to the first module whose files reach it.
- *
- * A budget is a ceiling: 2 % above the size measured when the row last moved, rounded
- * up to 100 B. Raise one only with the reason in the commit.
+ * A size is reported, never limited (D131).
  */
 
 /**
@@ -43,8 +43,6 @@ export interface ModuleSpec {
   needs: readonly string[];
   /** Its files: entries by file name, chunks by name without the hash. */
   files: readonly string[];
-  /** Brotli bytes it may add to its needs. */
-  budget: number;
   reach: Reach;
 }
 
@@ -55,7 +53,6 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["define.js"],
-    budget: 8800,
     reach: "kernel",
   },
   "static-sheet": {
@@ -64,7 +61,6 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["static.css"],
-    budget: 1200,
     reach: "data",
   },
   upgrade: {
@@ -74,7 +70,6 @@ export const MODULES = {
     loads: "parse",
     needs: ["define"],
     files: ["upgrade"],
-    budget: 9800,
     reach: "page",
   },
   controls: {
@@ -87,7 +82,6 @@ export const MODULES = {
     loads: "near",
     needs: [],
     files: ["controls.js"],
-    budget: 10400,
     reach: "page",
   },
   pane: {
@@ -97,7 +91,6 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     files: ["pane"],
-    budget: 13800,
     reach: "page",
   },
   playground: {
@@ -107,7 +100,6 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls", "pane"],
     files: ["playground"],
-    budget: 39700,
     reach: "kernel",
   },
   control: {
@@ -116,7 +108,6 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls", "playground"],
     files: ["control"],
-    budget: 1800,
     reach: "page",
   },
   output: {
@@ -125,7 +116,6 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls", "pane"],
     files: ["output"],
-    budget: 1400,
     reach: "page",
   },
   "item-host": {
@@ -135,7 +125,6 @@ export const MODULES = {
     loads: "item",
     needs: ["playground"],
     files: ["host"],
-    budget: 700,
     reach: "page",
   },
   "view-code": {
@@ -144,7 +133,6 @@ export const MODULES = {
     loads: "item",
     needs: ["playground", "highlighter"],
     files: ["view-code"],
-    budget: 1300,
     reach: "page",
   },
   "view-table": {
@@ -153,7 +141,6 @@ export const MODULES = {
     loads: "item",
     needs: ["playground"],
     files: ["view-table"],
-    budget: 300,
     reach: "page",
   },
   "view-tree": {
@@ -162,7 +149,6 @@ export const MODULES = {
     loads: "item",
     needs: ["playground"],
     files: ["view-tree"],
-    budget: 800,
     reach: "page",
   },
   "view-diagnostics": {
@@ -171,7 +157,6 @@ export const MODULES = {
     loads: "item",
     needs: ["playground"],
     files: ["view-diagnostics"],
-    budget: 800,
     reach: "page",
   },
   "view-verdicts": {
@@ -180,7 +165,6 @@ export const MODULES = {
     loads: "item",
     needs: ["playground"],
     files: ["view-verdicts"],
-    budget: 400,
     reach: "page",
   },
   "view-graph": {
@@ -189,7 +173,6 @@ export const MODULES = {
     loads: "item",
     needs: ["playground"],
     files: ["view-graph"],
-    budget: 2900,
     reach: "page",
   },
   "view-svg": {
@@ -198,7 +181,6 @@ export const MODULES = {
     loads: "item",
     needs: ["playground"],
     files: ["view-svg"],
-    budget: 900,
     reach: "page",
   },
   "view-frame": {
@@ -208,7 +190,6 @@ export const MODULES = {
     loads: "item",
     needs: ["playground"],
     files: ["view-frame"],
-    budget: 2200,
     reach: "kernel",
   },
   "site-view": {
@@ -218,7 +199,6 @@ export const MODULES = {
     loads: "item",
     needs: ["playground"],
     files: ["site"],
-    budget: 1200,
     reach: "page",
   },
   "remote-notice": {
@@ -227,7 +207,6 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["remote-notice"],
-    budget: 400,
     reach: "page",
   },
   "pane-toolbar": {
@@ -236,7 +215,6 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["pane-toolbar"],
-    budget: 500,
     reach: "page",
   },
   items: {
@@ -245,7 +223,6 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "pane"],
     files: ["items"],
-    budget: 6300,
     reach: "page",
   },
   highlighter: {
@@ -260,7 +237,6 @@ export const MODULES = {
     loads: "mount",
     needs: ["playground"],
     files: ["highlight"],
-    budget: 17700,
     reach: "page",
   },
   "catalogue-check": {
@@ -270,7 +246,6 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["messages"],
-    budget: 900,
     reach: "page",
   },
   "highlight-translate": {
@@ -282,7 +257,6 @@ export const MODULES = {
     loads: "mount",
     needs: ["highlighter"],
     files: ["highlight-translate", "highlight-translate-lazy"],
-    budget: 18300,
     reach: "page",
   },
   "editor-plain": {
@@ -292,7 +266,6 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground"],
     files: ["plain"],
-    budget: 2200,
     reach: "page",
   },
   "editor-basic": {
@@ -302,7 +275,6 @@ export const MODULES = {
     loads: "edit",
     needs: ["playground", "highlighter"],
     files: ["editor"],
-    budget: 104900,
     reach: "page",
   },
   "editor-lsp": {
@@ -312,7 +284,6 @@ export const MODULES = {
     loads: "active",
     needs: ["editor-basic", "lsp"],
     files: ["editor-lsp"],
-    budget: 8000,
     reach: "page",
   },
   "editor-capable": {
@@ -322,7 +293,6 @@ export const MODULES = {
     loads: "active",
     needs: ["editor-lsp"],
     files: ["capable"],
-    budget: 1100,
     reach: "page",
   },
   "editor-refactor": {
@@ -335,7 +305,6 @@ export const MODULES = {
     loads: "use",
     needs: ["editor-lsp"],
     files: ["refactor"],
-    budget: 1500,
     reach: "page",
   },
   degradations: {
@@ -347,7 +316,6 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["degradations"],
-    budget: 400,
     reach: "page",
   },
   lsp: {
@@ -356,7 +324,6 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["lsp"],
-    budget: 7100,
     reach: "page",
   },
   "site-features": {
@@ -366,7 +333,6 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["site-features"],
-    budget: 800,
     reach: "page",
   },
   "editor-extensions": {
@@ -375,7 +341,6 @@ export const MODULES = {
     loads: "active",
     needs: ["editor-basic"],
     files: ["editor-extensions"],
-    budget: 300,
     reach: "page",
   },
   marks: {
@@ -387,7 +352,6 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["marks"],
-    budget: 2700,
     reach: "page",
   },
   bands: {
@@ -396,7 +360,6 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["bands"],
-    budget: 1200,
     reach: "page",
   },
   "marks-sheet": {
@@ -405,7 +368,6 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["marks-sheet"],
-    budget: 900,
     reach: "page",
   },
   "diff-host": {
@@ -414,7 +376,6 @@ export const MODULES = {
     loads: "near",
     needs: ["playground"],
     files: ["diff-host"],
-    budget: 400,
     reach: "page",
   },
   "editor-markers": {
@@ -424,7 +385,6 @@ export const MODULES = {
     loads: "edit",
     needs: ["editor-basic", "marks"],
     files: ["markers"],
-    budget: 2900,
     reach: "page",
   },
   diff: {
@@ -434,7 +394,6 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["diff"],
-    budget: 1000,
     reach: "page",
   },
   compare: {
@@ -443,7 +402,6 @@ export const MODULES = {
     loads: "use",
     needs: ["playground", "diff"],
     files: ["compare"],
-    budget: 1900,
     reach: "page",
   },
   cells: {
@@ -452,7 +410,6 @@ export const MODULES = {
     loads: "near",
     needs: ["playground"],
     files: ["cells"],
-    budget: 800,
     reach: "page",
   },
   remote: {
@@ -462,7 +419,6 @@ export const MODULES = {
     loads: "near",
     needs: ["playground"],
     files: ["remote"],
-    budget: 900,
     reach: "page",
   },
   autorun: {
@@ -474,7 +430,6 @@ export const MODULES = {
     loads: "near",
     needs: ["playground"],
     files: ["autorun"],
-    budget: 900,
     reach: "page",
   },
   input: {
@@ -486,7 +441,6 @@ export const MODULES = {
     loads: "near",
     needs: ["playground"],
     files: ["input"],
-    budget: 1100,
     reach: "page",
   },
   argv: {
@@ -495,7 +449,6 @@ export const MODULES = {
     loads: "near",
     needs: ["playground"],
     files: ["argv"],
-    budget: 400,
     reach: "page",
   },
   "input-fields": {
@@ -505,7 +458,6 @@ export const MODULES = {
     loads: "mount",
     needs: ["playground", "input"],
     files: ["input-fields"],
-    budget: 1100,
     reach: "page",
   },
   "control-copy": {
@@ -514,7 +466,6 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["copy"],
-    budget: 400,
     reach: "page",
   },
   "control-download": {
@@ -523,7 +474,6 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["download"],
-    budget: 1500,
     reach: "page",
   },
   "control-pin": {
@@ -532,7 +482,6 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["pin"],
-    budget: 200,
     reach: "page",
   },
   "control-server": {
@@ -544,7 +493,6 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     files: ["server"],
-    budget: 300,
     reach: "page",
   },
   examples: {
@@ -553,7 +501,6 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["examples"],
-    budget: 400,
     reach: "page",
   },
   "storage-codec": {
@@ -562,7 +509,6 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["storage"],
-    budget: 1600,
     reach: "page",
   },
   stored: {
@@ -571,7 +517,6 @@ export const MODULES = {
     loads: "active",
     needs: ["playground", "storage-codec"],
     files: ["stored"],
-    budget: 900,
     reach: "page",
   },
   share: {
@@ -580,7 +525,6 @@ export const MODULES = {
     loads: "active",
     needs: ["playground", "storage-codec"],
     files: ["share"],
-    budget: 500,
     reach: "page",
   },
   markdown: {
@@ -591,7 +535,6 @@ export const MODULES = {
     loads: "use",
     needs: [],
     files: ["marked.esm"],
-    budget: 10800,
     reach: "page",
   },
   "editor-vim": {
@@ -600,7 +543,6 @@ export const MODULES = {
     loads: "use",
     needs: ["editor-basic"],
     files: ["dist"],
-    budget: 36700,
     reach: "page",
   },
   "launch-remote": {
@@ -609,7 +551,6 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["launch-remote"],
-    budget: 2400,
     reach: "kernel",
   },
   "sandbox-network": {
@@ -619,7 +560,6 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["sandbox-network"],
-    budget: 500,
     reach: "kernel",
   },
   "sandbox-renderers": {
@@ -629,7 +569,6 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     files: ["sandbox-renderers"],
-    budget: 100,
     reach: "kernel",
   },
   "sandbox-markup": {
@@ -639,7 +578,6 @@ export const MODULES = {
     loads: "use",
     needs: [],
     files: ["sandbox-markup"],
-    budget: 300,
     reach: "kernel",
   },
   "sandbox-autorun": {
@@ -651,7 +589,6 @@ export const MODULES = {
     loads: "near",
     needs: ["playground"],
     files: ["sandbox-autorun"],
-    budget: 500,
     reach: "kernel",
   },
   dagre: {
@@ -660,7 +597,6 @@ export const MODULES = {
     loads: "item",
     needs: [],
     files: ["dagre.esm"],
-    budget: 14600,
     reach: "page",
   },
   index: {
@@ -669,7 +605,6 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["index.js"],
-    budget: 9300,
     reach: "kernel",
   },
   highlight: {
@@ -679,7 +614,6 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight.js"],
-    budget: 30400,
     reach: "page",
   },
   "highlight-build": {
@@ -689,7 +623,6 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["highlight-build.js"],
-    budget: 48800,
     reach: "page",
   },
   "items-api": {
@@ -698,7 +631,6 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["items.js"],
-    budget: 7800,
     reach: "page",
   },
   "highlight-sheet": {
@@ -707,7 +639,6 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["playground.css"],
-    budget: 3800,
     reach: "data",
   },
   loader: {
@@ -717,7 +648,6 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["loader.js"],
-    budget: 1600,
     reach: "kernel",
   },
   embed: {
@@ -726,7 +656,6 @@ export const MODULES = {
     loads: "parse",
     needs: [],
     files: ["../embed.js"],
-    budget: 8700,
     reach: "kernel",
   },
 } as const satisfies Record<string, ModuleSpec>;
@@ -736,15 +665,6 @@ export type ModuleName = keyof typeof MODULES;
 export interface Configuration {
   /** The page. */
   page: string;
-  /**
-   * Script a reader downloads (brotli, every phase): every `.js` file of the elements
-   * the page fetches, and on a framework's page all of its script (the framework bundles
-   * the elements with its own code). The ceiling: 2 % above the measured total, rounded
-   * up to 100 B; the most of the page's variants (a language, a framework).
-   */
-  budget: number;
-  /** The ceiling of the script a reader downloads before any playground is near, when the page sets one (same measure as `budget`). */
-  parse?: number;
   /** What else the check asserts, beyond: it works, the files fetched in each phase equal the golden list, the code's box does not move. */
   asserts: string;
 }
@@ -757,66 +677,53 @@ export interface Configuration {
 export const CONFIGURATIONS = {
   static: {
     page: "a playground's `<pre>` and `static.css`, no script",
-    budget: 0,
     asserts: "no script is requested",
   },
   "below-fold": {
     page: "two playgrounds three viewports below the top",
-    budget: 205600,
     asserts: "nothing but `define` is fetched until a playground comes near (D110)",
   },
   upgrade: {
     page: "one script with `data-upgrade`, blocks three viewports below the top",
-    budget: 207200,
-    parse: 18600,
     asserts: "nothing but `define` and `upgrade` is fetched until a block comes near (D110)",
   },
   run: {
     page: '`editor="none"`, code coloured by the build',
-    budget: 87500,
     asserts:
       "no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no item view, notice or toolbar chunk (D118, D126); a package with a worker per role fetches only the `outputs` worker's files (D113)",
   },
   parts: {
     page: '`run` and a `<paidia-control name="run">` beside the playground',
-    budget: 89200,
     asserts: "the control's chunk is the one file more than `run` fetches (D118)",
   },
   "readonly-none": {
     page: '`editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung',
-    budget: 209200,
     asserts: "no editor chunk before Edit; Edit loads it once; the code's box does not move (D106)",
   },
   plain: {
     page: '`editor="plain"`, code coloured by the build',
-    budget: 89600,
     asserts:
       "the field's chunk, no CodeMirror chunk and no highlighter chunk; the code's box does not move (D120)",
   },
   basic: {
     page: '`editor="basic"`, a language with a server',
-    budget: 192300,
     asserts:
       "no session, completion, lint or `marked` chunk; the highlighter chunk loads and, for a compiled grammar, the translator chunk does not (D121); a package with a worker per role fetches no file only its `lsp` worker lists (D113, D114)",
   },
   full: {
     page: "the default, a language with a server",
-    budget: 207400,
     asserts: "",
   },
   headless: {
     page: "`createModel` and one run, bundled by Vite, in a page",
-    budget: 38400,
     asserts: "",
   },
   embed: {
     page: '`editor="basic"` by `embed.js` from a second origin, inline frame, a host with no headers',
-    budget: 199300,
     asserts: "",
   },
   wrappers: {
-    page: "React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full`; the budget is paidia's bytes (the element's files and the wrapper's module), not the framework's or the page's",
-    budget: 215000,
+    page: "React, Preact, Vue, Svelte, Solid and Angular, rendered on a server and hydrated, on `full`; its size is paidia's bytes (the element's files and the wrapper's module), not the framework's or the page's",
     asserts: "",
   },
 } as const satisfies Record<string, Configuration>;

@@ -4,12 +4,13 @@
 #
 #   unit        vitest: the logic under packages/ (*.test.ts)
 #   typecheck   tsc --noEmit: strict TypeScript over the repository
-#   element-size   each module a page can download (brotli) within its budget,
-#               and every built file claimed by a row of packages/element/modules.ts
+#   element-size   every built file of the elements claimed by a row of
+#               packages/element/modules.ts, and every file a row names built;
+#               its log holds the sizes (brotli), which fail nothing (D131)
 #   configurations   the tested configurations (docs/plan.md D108) in Chromium,
 #               Firefox and WebKit: each page works, the files it fetches in each
-#               phase equal tests/golden/configurations/, its script is within
-#               budget, the code's box does not move
+#               phase equal tests/golden/configurations/, the code's box does
+#               not move; its log holds the bytes of each page's script
 #   lint        biome lint, from biome.json
 #   deadnix     no unused nix bindings or arguments
 #   docs        docs/elements.md has a section per element, docs/styling.md its table
@@ -110,17 +111,21 @@ in
           sources = typescriptSources;
         };
 
-        # What a page downloads for the elements, brotli, module by module,
-        # against the budgets in packages/element/modules.ts (docs/plan.md D108).
+        # The built elements against packages/element/modules.ts (docs/plan.md
+        # D108). The size report it prints reads the golden lists, and gives each
+        # number's change against docs/sizes.md when that file exists (D131).
         element-size = config.npmTask {
           name = "element-size";
           sources = lib.fileset.unions [
             fileSets.npm
             fileSets.packages
+            ../../tests/golden/configurations
+            (lib.fileset.maybeMissing ../../docs/sizes.md)
           ];
           script = ''
             node packages/frame/build.ts frames
             node packages/element/build.ts dist/cdn/element
+            cp -r packages/themes/css dist/themes
             node packages/element/embed-build.ts dist frames
             node packages/element/sizes.ts dist/cdn/element --check
           '';

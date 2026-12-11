@@ -46,7 +46,7 @@ A change to one of these updates every place that lists it. `rg` finds the rest.
 | A change anyone using the package sees | `changes/<slug>.md` (`changes/README.md`), and `docs/migrating.md` for a rename or removal |
 | Commands, layout, tools | AGENTS.md's tables, README ("Development"), `modules/dev/devshell.nix`'s menu |
 | The kernel's browser entry (`packages/kernel/index.ts`) | its list in `packages/kernel/index.test.ts`, `docs/plan.md` D111, `.claude/rules/typescript.md` (the wall) |
-| A chunk or entry of the elements added, split or moved | its row in `packages/element/modules.ts` (budget: `sizes.ts --budgets`), `docs/modules.md` (regenerate), the golden lists and budgets of the configurations that fetch it (`tests/golden/configurations/`, `UPDATE_GOLDEN=1 configurations --project chromium`) |
+| A chunk or entry of the elements added, split or moved | its row in `packages/element/modules.ts`, `docs/modules.md` (regenerate), the golden lists of the configurations that fetch it (`tests/golden/configurations/`, `UPDATE_GOLDEN=1 configurations --project chromium`); quote the size change that `sizes.ts` prints (`docs/sizes.md` itself is written when the change lands on main, D131) |
 - **Public.** This repository is public. A file or commit message may name the author's other
   projects only if they are public repositories meant for anyone to use (a public library
   this one builds on); never their sites, private projects, people, a local path (`~/…`), or

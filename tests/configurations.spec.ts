@@ -2,9 +2,9 @@
  * The tested configurations (docs/plan.md D108; `CONFIGURATIONS` in
  * packages/element/modules.ts) in Chromium, Firefox and WebKit. Each page works; the
  * files it fetches in each phase equal `tests/golden/configurations/<name>.json` (from
- * the test server's log, so an eager import fails here, not a budget later); the
- * script it downloads is within its budget; the code's box does not move; and what
- * else its row's `asserts` says (below the fold: only `define` until a playground is near).
+ * the test server's log, so an eager import fails here); the code's box does not move; and
+ * what else its row's `asserts` says (below the fold: only `define` until a playground is
+ * near). Each prints the bytes of the script it downloads, which fail nothing (D131).
  *
  * Phases: `parse` (the page loaded, nothing scrolled), `near` (the first playground
  * scrolled into view), `active` (Run pressed, its output shown). A phase ends when the
@@ -22,11 +22,10 @@ import { extname, join, normalize } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import {
   CONFIGURATIONS,
-  type Configuration,
   type ConfigurationName,
   type ModuleName,
 } from "../packages/element/modules.ts";
-import { brotli, measure } from "../packages/element/sizes.ts";
+import { brotli, measure, normalisePath } from "../packages/element/sizes.ts";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
 
 const dir = process.env["E2E_CONFIGURATIONS"];
@@ -40,18 +39,6 @@ test.skip(
 const goldenDir = join(import.meta.dirname, "golden", "configurations");
 const languages = (): Record<string, { code: string; prints: string }> =>
   JSON.parse(readFileSync(join(dir ?? "", "languages.json"), "utf8"));
-
-/**
- * A requested path with its hashes as `*`, so a list survives a change of content (a site's
- * bundler may add its own hash to a chunk's name).
- */
-function normalisePath(path: string): string {
-  return path
-    .replace(/(-[A-Za-z0-9_-]{8})+\.js$/, "-*.js")
-    .replace(/\/[0-9a-f]{12}\.html$/, "/*.html")
-    .replace(/\/([a-z0-9-]+)\.[0-9a-f]{12}\//, "/$1.*/")
-    .replace(/\/[0-9a-f]{64}(\.\w+)$/, "/*$1");
-}
 
 /** The element's script files that modules bring, as the test server logs them. */
 function scriptOf(...names: ModuleName[]): Set<string> {
@@ -285,35 +272,9 @@ function chunkShares(root: string): Record<string, { paidia: number; wrapper: nu
   return result;
 }
 
-/**
- * What one wrapper's own module may weigh, brotli bytes (docs/plan.md D127): 2 kB. Vue's and
- * Svelte's are above that today (their components carry a runtime declaration of every prop),
- * and held at what they measure until they are brought down.
- */
-const WRAPPER_MODULE: Record<string, number> = { vue: 2200, svelte: 2100 };
-const WRAPPER_DEFAULT = 2000;
-/**
- * The same module with `itemView`, `controlView` and their portals (D124), each ceiling above by
- * what they weigh. A page that imports only `Playground` is held to the ceilings above.
- */
-const WRAPPER_WITH_VIEWS: Record<string, number> = {
-  react: 2600,
-  preact: 2600,
-  vue: 2800,
-  svelte: 3200,
-  solid: 2600,
-};
-
-/** Holds the script within the configuration's budget, and says what it measured. */
-function budget(name: ConfigurationName, scripts: readonly number[], first?: number): void {
-  const most = Math.max(0, ...scripts);
-  console.log(`configuration ${name}: ${most} B of ${CONFIGURATIONS[name].budget} B`);
-  expect(most).toBeLessThanOrEqual(CONFIGURATIONS[name].budget);
-  const limit = (CONFIGURATIONS[name] as Configuration).parse;
-  if (limit !== undefined && first !== undefined) {
-    console.log(`configuration ${name}, before any playground is near: ${first} B of ${limit} B`);
-    expect(first).toBeLessThanOrEqual(limit);
-  }
+/** Prints the most script a page of the configuration downloads (a language's, a framework's). */
+function reportScript(name: ConfigurationName, scripts: readonly number[]): void {
+  console.log(`configuration ${name}: ${Math.max(0, ...scripts)} B`);
 }
 
 let site: TestServer;
@@ -356,7 +317,7 @@ test("static: the page's `<pre>` and its sheet, no script", async ({ browser, br
   );
   expect(phases["parse"]?.filter((p) => p.endsWith(".js"))).toEqual([]);
   golden("static", browserName, { echo: phases });
-  budget("static", [script]);
+  reportScript("static", [script]);
 });
 
 test("below-fold: playgrounds out of view", async ({ browser, browserName }) => {
@@ -371,7 +332,7 @@ test("below-fold: playgrounds out of view", async ({ browser, browserName }) => 
   // Nothing but `define` until a playground is near (D110).
   expect(beyond(phases["parse"], scriptOf("define"))).toEqual([]);
   golden("below-fold", browserName, { echo: phases });
-  budget("below-fold", [script]);
+  reportScript("below-fold", [script]);
 });
 
 test("upgrade: `data-upgrade`, blocks out of view", async ({ browser, browserName }) => {
@@ -386,7 +347,8 @@ test("upgrade: `data-upgrade`, blocks out of view", async ({ browser, browserNam
   // Nothing but `define` and `upgrade` until a playground is near (D110).
   expect(beyond(phases["parse"], scriptOf("define", "upgrade"))).toEqual([]);
   golden("upgrade", browserName, { echo: phases });
-  budget("upgrade", [script], first);
+  reportScript("upgrade", [script]);
+  console.log(`configuration upgrade, before any playground is near: ${first} B`);
 });
 
 test(`readonly-none: ${CONFIGURATIONS["readonly-none"].page}`, async ({ browser, browserName }) => {
@@ -417,11 +379,12 @@ test(`readonly-none: ${CONFIGURATIONS["readonly-none"].page}`, async ({ browser,
     // The language server's worker comes with the editor at `full`, never before.
     const beforeEdit = [...(requestedIn["parse"] ?? []), ...(requestedIn["active"] ?? [])];
     for (const file of lspOnlyFiles(language)) expect(beforeEdit).not.toContain(file);
+    console.log(`configuration readonly-none, ${language}: ${script} B`);
     found[language] = phases;
     scripts.push(script);
   }
   golden("readonly-none", browserName, found);
-  budget("readonly-none", scripts);
+  reportScript("readonly-none", scripts);
 });
 
 for (const name of ["run", "parts", "plain", "basic", "full"] as const)
@@ -475,7 +438,7 @@ for (const name of ["run", "parts", "plain", "basic", "full"] as const)
       scripts.push(script);
     }
     golden(name, browserName, found);
-    budget(name, scripts);
+    reportScript(name, scripts);
   });
 
 test("headless: `createModel` and one run, bundled", async ({ browser, browserName }) => {
@@ -492,7 +455,7 @@ test("headless: `createModel` and one run, bundled", async ({ browser, browserNa
     undefined,
   );
   golden("headless", browserName, { echo: phases });
-  budget("headless", [script]);
+  reportScript("headless", [script]);
 });
 
 test.describe("embed: `embed.js` from a second origin", () => {
@@ -574,7 +537,7 @@ test.describe("embed: `embed.js` from a second origin", () => {
       "p",
     );
     golden("embed", browserName, { echo: phases });
-    budget("embed", [script]);
+    reportScript("embed", [script]);
   });
 });
 
@@ -606,7 +569,6 @@ test.describe("wrappers: rendered on a server and hydrated", () => {
     );
     const found: Record<string, Record<string, string[]>> = {};
     const paidia: number[] = [];
-    const tooBig: string[] = [];
     for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]) {
       const playground = (page: Page) => page.locator("paidia-playground").first();
       const { phases, script, files } = await record(
@@ -626,8 +588,8 @@ test.describe("wrappers: rendered on a server and hydrated", () => {
         ],
         undefined,
       );
-      // paidia's bytes are the budget's: the element's files and the wrapper's module. The
-      // framework's own runtime and the page's code are reported beside it, never budgeted.
+      // paidia's bytes are the element's files and the wrapper's module. The framework's own
+      // runtime and the page's code are printed beside them.
       let own = 0;
       let chunked = 0;
       for (const { path, bytes } of files) {
@@ -641,23 +603,15 @@ test.describe("wrappers: rendered on a server and hydrated", () => {
       console.log(
         `wrappers ${framework}: paidia ${Math.round(own)} B (wrapper ${Math.round(wrapper)} B), the framework and the page ${Math.round(script - own)} B, ${script} B in all`,
       );
-      // Angular's chunks hold the components the page imports, nothing else.
-      const ceiling = WRAPPER_MODULE[framework] ?? WRAPPER_DEFAULT;
-      if (alone[framework] === undefined) {
-        if (Math.round(wrapper) > ceiling) tooBig.push(`${framework} ${Math.round(wrapper)} B`);
-      } else {
-        const components = alone[`${framework}-components`] ?? Number.POSITIVE_INFINITY;
-        if (Math.round(wrapper) > (WRAPPER_WITH_VIEWS[framework] ?? ceiling))
-          tooBig.push(`${framework} ${Math.round(wrapper)} B with the views`);
-        if (Math.round(components) > ceiling)
-          tooBig.push(`${framework} ${Math.round(components)} B for components alone`);
+      // Without `itemView`, `controlView` and their portals (D124). Angular's chunks hold only
+      // the components the page imports, so it has no such number.
+      const components = alone[`${framework}-components`];
+      if (components !== undefined)
         console.log(`wrappers ${framework}: components alone ${Math.round(components)} B`);
-      }
       found[framework] = phases;
       paidia.push(own);
     }
-    expect(tooBig, `wrapper modules above their ceilings`).toEqual([]);
     golden("wrappers", browserName, found);
-    budget("wrappers", paidia.map(Math.round));
+    reportScript("wrappers", paidia.map(Math.round));
   });
 });
