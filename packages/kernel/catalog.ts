@@ -29,7 +29,7 @@ import {
   PlaygroundError,
   validate,
 } from "../protocol/index.ts";
-import { configure, defaultBase, frameSettings } from "./config.ts";
+import { configure, defaultBase, directoryOf, frameSettings, pinOf } from "./config.ts";
 import { type FrameSource, frameSource, type Release } from "./frames.ts";
 import { type Grammar, type GrammarSource, loadGrammar } from "./grammar.ts";
 import { checkHash, httpError, sha256 } from "./hash.ts";
@@ -85,45 +85,78 @@ export function useRendererGate(gate: (id: string) => Promise<boolean>): void {
   rendererGate = gate;
 }
 
+/** What the page says of a directory of packages. */
+export interface Directory {
+  /** What its `index.json` must match (a Subresource Integrity value). */
+  readonly pin: string | undefined;
+  /** Whether the site named it (D115): its packages are `site`'s. */
+  readonly site: boolean;
+  /** Further directories of packages (D88): asked when this one lacks a name. */
+  readonly more: readonly Catalog[];
+}
+
+/** What was read of a directory while the page said one thing of it. */
+interface Read extends Directory {
+  index: Promise<DirectoryIndex> | undefined;
+  /** Entries by package id. */
+  readonly entries: Map<string, Promise<CatalogEntry>>;
+  /** A name as given (an id or an alias) to the id it means, once found. */
+  readonly ids: Map<string, string>;
+  readonly renderers: Map<string, Promise<Blob>>;
+  readonly catalogues: Map<string, Promise<Catalogue | undefined>>;
+}
+
 export class Catalog {
   readonly #baseInput: string | URL;
   #base: URL | undefined;
-  #index: Promise<DirectoryIndex> | undefined;
-  /** Entries by package id. */
-  readonly #entries = new Map<string, Promise<CatalogEntry>>();
-  /** A name as given (an id or an alias) to the id it means, once found. */
-  readonly #ids = new Map<string, string>();
-  readonly #renderers = new Map<string, Promise<Blob>>();
-  readonly #catalogues = new Map<string, Promise<Catalogue | undefined>>();
-
-  readonly #integrity: string | undefined;
-  /** Whether this directory is one the site named (D115): its packages are `site`'s. */
-  readonly #site: boolean | (() => boolean);
-  /** Further directories of packages (D88): asked when this one lacks a name. */
-  readonly #more: readonly Catalog[];
+  readonly #directory: () => Directory;
+  #kept: Read | undefined;
 
   /**
-   * `integrity` pins `index.json`: a listed source's own pin, given even when absent; left
-   * out, it is `configure({ integrity })`.
+   * `directory` is asked at each use: `configure` may set a pin or list the directory after the
+   * catalogue was made (a playground above the site's script). Without it the site named the
+   * directory.
    */
   constructor(
     base: string | URL,
-    options: {
-      integrity?: string | undefined;
-      more?: readonly Catalog[];
-      /** The site named this directory (default: yes; `catalog()` says no for a base nobody listed). */
-      site?: boolean | (() => boolean);
-    } = {},
+    directory: () => Directory = () => ({ pin: pinOf(base), site: true, more: [] }),
   ) {
     this.#baseInput = base;
-    this.#site = options.site ?? true;
-    this.#integrity = "integrity" in options ? options.integrity : frameSettings().integrity;
-    this.#more = options.more ?? [];
+    this.#directory = directory;
+  }
+
+  /** What was read of the directory; nothing once the page says something else of it. */
+  get #read(): Read {
+    const said = this.#directory();
+    const kept = this.#kept;
+    if (
+      kept?.pin === said.pin &&
+      kept?.site === said.site &&
+      kept.more.length === said.more.length &&
+      kept.more.every((other, i) => other === said.more[i])
+    )
+      return kept;
+    this.#kept = {
+      ...said,
+      index: undefined,
+      entries: new Map(),
+      ids: new Map(),
+      renderers: new Map(),
+      catalogues: new Map(),
+    };
+    return this.#kept;
+  }
+
+  /** What `ask` answers; asked again if the page said something else of the directory meanwhile. */
+  async #settled<T>(ask: (read: Read) => Promise<T>): Promise<T> {
+    const read = this.#read;
+    const answer = await ask(read);
+    return this.#read === read ? answer : this.#settled(ask);
   }
 
   /** The id a name (an id or an alias) means, if the index has it. */
   async resolve(name: string): Promise<string | undefined> {
-    const known = this.#ids.get(name);
+    const known = this.#read.ids.get(name);
     if (known !== undefined) return known;
     return (await this.find(name))?.id;
   }
@@ -131,20 +164,20 @@ export class Catalog {
   /** The directory that has the name: this one, else the first of the others that does. */
   async #owner(name: string): Promise<Catalog | undefined> {
     if (await this.#own(name)) return this;
-    for (const other of this.#more) if (await other.#own(name)) return other;
+    for (const other of this.#read.more) if (await other.#own(name)) return other;
     return undefined;
   }
 
   async #own(name: string): Promise<IndexPackage | undefined> {
     const index = (await this.layout()).packages;
     const entry = index.find((p) => p.id === name || p.aliases.includes(name));
-    if (entry) this.#ids.set(name, entry.id);
+    if (entry) this.#read.ids.set(name, entry.id);
     return entry;
   }
 
   /** The id a name was resolved to, if it was; an id is its own. */
   idOf(name: string): string {
-    return this.#ids.get(name) ?? name;
+    return this.#read.ids.get(name) ?? name;
   }
 
   /** Where the playgrounds are, resolved against the page on first use (none on a server). */
@@ -170,28 +203,28 @@ export class Catalog {
   }
 
   /**
-   * `index.json` (the packages, the frame documents, the blobs' directory), fetched once and
-   * validated; a failed fetch is tried again at the next use.
+   * `index.json` (the packages, the frame documents, the blobs' directory), fetched once with
+   * its pin and validated; a failed fetch is tried again at the next use. The index pins each
+   * manifest (`hash`, D88).
    */
   layout(): Promise<DirectoryIndex> {
-    // `configure({ integrity })` pins `index.json`; the index pins each manifest (`hash`, D88).
-    const url = new URL("index.json", this.base);
-    this.#index ??= this.#json(url, this.#integrity)
-      .then((json) => {
-        const result = validate(directoryIndex, json);
-        if (!result.ok)
-          throw new PlaygroundError(
-            "package-invalid",
-            `${url.href}: ${formatIssues(result.issues)}`,
-            { url: url.href },
-          );
-        return result.value;
-      })
-      .catch((error: unknown) => {
-        this.#index = undefined;
+    return this.#settled((read) => {
+      read.index ??= this.#index(read.pin).catch((error: unknown) => {
+        read.index = undefined;
         throw error;
       });
-    return this.#index;
+      return read.index;
+    });
+  }
+
+  async #index(pin: string | undefined): Promise<DirectoryIndex> {
+    const url = new URL("index.json", this.base);
+    const result = validate(directoryIndex, await this.#json(url, pin));
+    if (!result.ok)
+      throw new PlaygroundError("package-invalid", `${url.href}: ${formatIssues(result.issues)}`, {
+        url: url.href,
+      });
+    return result.value;
   }
 
   /** The renderer frame document's URL (D13): the elements' own, whatever directory this is. */
@@ -217,7 +250,8 @@ export class Catalog {
     if (language.provenance === "foreign" || !(await rendererGate(language.manifest.id)))
       return undefined;
     const url = new URL(entry.module, language.base).href;
-    let module = this.#renderers.get(url);
+    const { renderers } = this.#read;
+    let module = renderers.get(url);
     if (!module) {
       module = fetch(url).then(async (r) => {
         if (!r.ok) throw httpError(new URL(url), r.status);
@@ -225,8 +259,8 @@ export class Catalog {
         await checkHash(bytes, entry.hash, entry.module);
         return new Blob([bytes], { type: "text/javascript" });
       });
-      this.#renderers.set(url, module);
-      module.catch(() => this.#renderers.delete(url));
+      renderers.set(url, module);
+      module.catch(() => renderers.delete(url));
     }
     return module;
   }
@@ -238,11 +272,12 @@ export class Catalog {
    */
   messages(tag: string): Promise<Catalogue | undefined> {
     const key = tag.toLowerCase();
-    let found = this.#catalogues.get(key);
+    const { catalogues } = this.#read;
+    let found = catalogues.get(key);
     if (!found) {
       found = this.#catalogue(key);
-      this.#catalogues.set(key, found);
-      found.catch(() => this.#catalogues.delete(key));
+      catalogues.set(key, found);
+      found.catch(() => catalogues.delete(key));
     }
     return found;
   }
@@ -252,7 +287,7 @@ export class Catalog {
     const name = Object.keys(listed ?? {}).find((k) => k.toLowerCase() === key);
     const entry = name === undefined ? undefined : listed?.[name];
     if (entry === undefined) {
-      for (const other of this.#more) {
+      for (const other of this.#read.more) {
         const found = await other.messages(key);
         if (found) return found;
       }
@@ -278,7 +313,7 @@ export class Catalog {
   /** The packages this base offers, and those of the other directories whose names are new. */
   async index(): Promise<IndexPackage[]> {
     const all = [...(await this.layout()).packages];
-    for (const other of this.#more)
+    for (const other of this.#read.more)
       for (const entry of await other.index()) {
         const names = [entry.id, ...entry.aliases];
         if (!all.some((p) => names.some((n) => n === p.id || p.aliases.includes(n))))
@@ -291,7 +326,7 @@ export class Catalog {
   async find(name: string): Promise<IndexPackage | undefined> {
     const owner = await this.#owner(name);
     const entry = owner ? await owner.#own(name) : undefined;
-    if (entry && owner !== this) this.#ids.set(name, entry.id);
+    if (entry && owner !== this) this.#read.ids.set(name, entry.id);
     return entry;
   }
 
@@ -299,21 +334,28 @@ export class Catalog {
    * A package's entry, loaded once per page under its id: manifest and
    * grammar. A `Registry` adds the engine.
    */
-  async language(name: string): Promise<CatalogEntry> {
+  language(name: string): Promise<CatalogEntry> {
+    return this.#settled((read) => this.#language(name, read));
+  }
+
+  async #language(name: string, read: Read): Promise<CatalogEntry> {
     const id = await this.resolve(name);
-    if (id === undefined)
-      throw new PlaygroundError("package-not-found", `no playground package for "${name}"`, {
-        url: new URL("index.json", this.base).href,
-      });
+    if (id === undefined) throw this.#notFound(name);
     const owner = (await this.#owner(name)) ?? this;
     if (owner !== this) return owner.language(name);
-    let entry = this.#entries.get(id);
+    let entry = read.entries.get(id);
     if (!entry) {
-      entry = this.#load(id);
-      this.#entries.set(id, entry);
-      entry.catch(() => this.#entries.delete(id));
+      entry = this.#load(id, read.site);
+      read.entries.set(id, entry);
+      entry.catch(() => read.entries.delete(id));
     }
     return entry;
+  }
+
+  #notFound(name: string): PlaygroundError {
+    return new PlaygroundError("package-not-found", `no playground package for "${name}"`, {
+      url: new URL("index.json", this.base).href,
+    });
   }
 
   /**
@@ -341,9 +383,11 @@ export class Catalog {
     };
   }
 
-  async #load(id: string): Promise<CatalogEntry> {
+  async #load(id: string, site: boolean): Promise<CatalogEntry> {
     const index = await this.layout();
-    const found = index.packages.find((p) => p.id === id) as IndexPackage;
+    const found = index.packages.find((p) => p.id === id);
+    // A new pin or another list of sources since the name was found.
+    if (found === undefined) throw this.#notFound(id);
     const base = new URL(found.path.endsWith("/") ? found.path : `${found.path}/`, this.base);
     const manifestUrl = new URL("manifest.json", base);
     const loaded = await this.#manifest(manifestUrl, found.hash);
@@ -354,9 +398,7 @@ export class Catalog {
       });
     const manifest = result.value;
     // A foreign package's grammar is never fetched: its code shows uncoloured (D109 row 9).
-    const provenance = (typeof this.#site === "function" ? this.#site() : this.#site)
-      ? "site"
-      : "foreign";
+    const provenance = site ? "site" : "foreign";
     let source: Promise<GrammarSource> | undefined;
     const entry: CatalogEntry = {
       manifest,
@@ -401,38 +443,27 @@ export async function releaseFrames(): Promise<Release> {
   }
 }
 
-/** The directory `base` names, as the URL its `index.json` is resolved against. */
-function directoryOf(base: string | URL): string {
-  try {
-    return new URL(".", new URL("index.json", new URL(base, globalThis.location?.href))).href;
-  } catch {
-    return String(base);
-  }
-}
-
 /**
  * The page's catalog for `base` (default: `defaultBase()`): one per directory, shared. A
  * directory `configure({ sources })` lists (D88), compared as a resolved directory URL, never
- * by prefix, is fetched with that source's own pin; the first source's catalog also asks the
- * others. Any other directory has `configure({ integrity })`, the default base's pin.
+ * by prefix, is the site's, and the first one's catalog also asks the others. The elements' own
+ * directory is the site's too (D115); any other is foreign. `pinOf` says what each is fetched with.
  */
 export function catalog(base: string | URL = defaultBase()): Catalog {
   const key = directoryOf(base);
   let c = catalogs.get(key);
   if (!c) {
-    const [first, ...rest] = frameSettings().sources;
-    const listed = [first, ...rest].find((s) => s !== undefined && directoryOf(s.base) === key);
-    // The elements' own directory is the site's too (D115); any other is foreign.
-    const site = () => key === directoryOf(defaultBase());
-    c =
-      listed === undefined
-        ? new Catalog(base, { site })
-        : new Catalog(base, {
-            integrity: listed.integrity,
-            ...(listed === first
-              ? { more: rest.map((s) => new Catalog(s.base, { integrity: s.integrity })) }
-              : {}),
-          });
+    c = new Catalog(base, () => {
+      const listed = [
+        ...new Set(frameSettings().sources.map((source) => directoryOf(source.base))),
+      ];
+      const others = listed.indexOf(key) === 0 ? listed.slice(1) : [];
+      return {
+        pin: pinOf(key),
+        site: listed.includes(key) || key === directoryOf(defaultBase()),
+        more: others.map((directory) => catalog(directory)),
+      };
+    });
     catalogs.set(key, c);
   }
   return c;

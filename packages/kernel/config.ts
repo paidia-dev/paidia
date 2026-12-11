@@ -688,7 +688,11 @@ function checkIntegrity({ sources, base, integrity }: State): void {
   const here = globalThis.location?.href;
   if (here === undefined) return;
   const page = new URL(here);
-  const all = sources.length > 0 || base === undefined ? sources : [{ base, integrity }];
+  const isListed = (directory: string) =>
+    sources.some((source) => directoryOf(source.base) === directory);
+  // A `base` beside the sources is one more directory, unless it is one of them.
+  const all =
+    base === undefined || isListed(directoryOf(base)) ? sources : [...sources, { base, integrity }];
   for (const source of all) {
     if (source.integrity !== undefined) continue;
     let url: URL;
@@ -704,6 +708,30 @@ function checkIntegrity({ sources, base, integrity }: State): void {
       `the package source ${source.base} is on another origin and has no integrity pin: its index.json is not checked against a hash. Give the source an integrity (\`paidia site\` prints it)`,
     );
   }
+}
+
+/** The directory `base` names, as the URL its `index.json` is resolved against. */
+export function directoryOf(base: string | URL): string {
+  try {
+    return new URL(".", new URL("index.json", new URL(base, globalThis.location?.href))).href;
+  } catch {
+    return String(base);
+  }
+}
+
+/**
+ * What the `index.json` of a directory is fetched with: the pin of the source that names the
+ * directory, else `configure({ integrity })`. That one is the default base's, so another
+ * directory that `sources` lists without a pin has none.
+ */
+export function pinOf(base: string | URL): string | undefined {
+  const directory = directoryOf(base);
+  const listed = now.sources.filter((source) => directoryOf(source.base) === directory);
+  const own = listed.find((source) => source.integrity !== undefined);
+  if (own !== undefined) return own.integrity;
+  return listed.length === 0 || directory === directoryOf(defaultBase())
+    ? now.integrity
+    : undefined;
 }
 
 /** Which remote a playground uses (D93): the page's choice, by name. */

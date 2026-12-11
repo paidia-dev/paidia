@@ -273,6 +273,22 @@ describe("a package source on another origin (D105)", () => {
     configure({ sources: ["https://site.example/pg/", "/local/"] });
   });
 
+  it("requires a pin for a base on another origin, alone or beside sources", async () => {
+    page();
+    // A page that has set no pin yet.
+    vi.resetModules();
+    const { configure } = await import("./config.ts");
+    const base = "https://cdn.example/pg/";
+    const refused = expect.objectContaining({ code: "integrity-required" });
+    expect(() => configure({ base })).toThrow(refused);
+    expect(() => configure({ base, sources: ["/pg/"] })).toThrow(refused);
+    // In two calls, in either order.
+    configure({ sources: ["/pg/"] });
+    expect(() => configure({ base })).toThrow(refused);
+    configure({ base, sources: ["/pg/", { base: `${base}index.json`, integrity: pin("x") }] });
+    configure({ base, sources: ["/pg/"], integrity: pin("y") });
+  });
+
   it("a call it refuses sets nothing", () => {
     page();
     const all = () => [settings(), sandboxSettings(), frameSettings()];

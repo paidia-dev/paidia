@@ -1,7 +1,14 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
-import { Catalog, catalog } from "./catalog.ts";
-import { configure } from "./config.ts";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+/** The modules as a new page has them: nothing is set yet. */
+let Catalog: typeof import("./catalog.ts").Catalog;
+let catalog: typeof import("./catalog.ts").catalog;
+let configure: typeof import("./config.ts").configure;
+beforeEach(async () => {
+  vi.resetModules();
+  ({ Catalog, catalog } = await import("./catalog.ts"));
+  ({ configure } = await import("./config.ts"));
+});
 afterEach(() => vi.unstubAllGlobals());
 
 const entry = (id: string, aliases: string[] = []) => ({
@@ -40,29 +47,14 @@ describe("several directories of packages (D88)", () => {
         return Response.json(index([entry("two"), entry("dup"), entry("x", ["1"])]));
       return new Response("no", { status: 404 });
     });
-    const catalog = new Catalog("http://x.test/a/", {
-      more: [new Catalog("http://x.test/b/")],
-    });
+    const more = [new Catalog("http://x.test/b/")];
+    const catalog = new Catalog("http://x.test/a/", () => ({ pin: undefined, site: true, more }));
     expect((await catalog.index()).map((p) => p.id)).toEqual(["one", "dup", "two"]);
     expect((await catalog.find("two"))?.id).toBe("two");
     expect(await catalog.resolve("two")).toBe("two");
     // `1` is an alias of `one` in the first and of `x` in the second: the first's.
     expect((await catalog.find("1"))?.id).toBe("one");
     expect(await catalog.find("missing")).toBeUndefined();
-  });
-
-  test("an index pinned by integrity is fetched with it, each directory with its own", async () => {
-    const seen: Record<string, string | undefined> = {};
-    vi.stubGlobal("fetch", async (url: URL | string, init?: RequestInit) => {
-      seen[new URL(String(url)).pathname] = init?.integrity;
-      return Response.json(index([]));
-    });
-    const catalog = new Catalog("http://x.test/a/", {
-      integrity: A,
-      more: [new Catalog("http://x.test/b/", { integrity: B })],
-    });
-    await catalog.find("nothing");
-    expect(seen).toEqual({ "/a/index.json": A, "/b/index.json": B });
   });
 });
 
@@ -112,5 +104,87 @@ describe("a listed source is found by its directory, with its own pin (D88)", ()
     });
     await catalog("https://three.test/b/").find("x");
     expect(seen).toEqual({ "https://three.test/b/index.json": undefined });
+  });
+
+  test("the pin of the default base is that source's when the call gives one for it alone", async () => {
+    const seen = fetches();
+    configure({ sources: ["https://four.test/a/", "https://four.test/b/"], integrity: A });
+    await catalog("https://four.test/a/").find("x");
+    expect(seen).toEqual({
+      "https://four.test/a/index.json": A,
+      "https://four.test/b/index.json": undefined,
+    });
+  });
+
+  test("a base beside the sources has the call's pin, or that of the source it is", async () => {
+    const seen = fetches();
+    const sources = [{ base: "https://five.test/a/", integrity: A }];
+    configure({ sources, base: "https://five.test/b/", integrity: B });
+    await catalog().find("x");
+    configure({ sources, base: "https://five.test/a/index.json" });
+    await catalog().find("x");
+    expect(seen).toEqual({
+      "https://five.test/b/index.json": B,
+      "https://five.test/a/index.json": A,
+    });
+  });
+});
+
+describe("a catalogue follows what the page says later (D109 row 19)", () => {
+  /** Counts what is fetched, and answers each index with the package its pin stands for. */
+  const server = () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: URL | string, init?: RequestInit) => {
+      const name = { [A]: "pinned", [B]: "other" }[init?.integrity ?? ""] ?? "unpinned";
+      asked.push(`${new URL(String(url)).pathname} ${name}`);
+      return Response.json(index([entry(name)]));
+    });
+    return asked;
+  };
+  const ids = async (of: ReturnType<typeof catalog>) => (await of.index()).map((p) => p.id);
+
+  test("a pin set before the first fetch, though the catalogue is older", async () => {
+    const asked = server();
+    const early = catalog("https://six.test/a/");
+    configure({ base: "https://six.test/a/", integrity: A });
+    expect(await ids(early)).toEqual(["pinned"]);
+    expect(catalog()).toBe(early);
+    expect(asked).toEqual(["/a/index.json pinned"]);
+  });
+
+  test("a pin set after a fetch, or during one: nothing read without it stays", async () => {
+    const asked = server();
+    const early = catalog("https://seven.test/a/");
+    expect(await early.resolve("unpinned")).toBe("unpinned");
+    const during = catalog("https://seven.test/b/");
+    const answer = ids(during);
+    const sources = ["a", "b"].map((name) => ({
+      base: `https://seven.test/${name}/`,
+      integrity: A,
+    }));
+    configure({ sources });
+    expect(await answer).toEqual(["pinned"]);
+    expect(await early.resolve("unpinned")).toBeUndefined();
+    expect(await early.resolve("pinned")).toBe("pinned");
+    expect(asked.filter((line) => line.endsWith("unpinned"))).toHaveLength(2);
+    // The same call again changes nothing, and nothing is fetched again.
+    const before = asked.length;
+    configure({ sources });
+    expect(await ids(early)).toEqual(["pinned"]);
+    expect(asked).toHaveLength(before);
+  });
+
+  test("sources listed later: each with its pin, and the first asks the others", async () => {
+    server();
+    const early = catalog("https://eight.test/a/");
+    expect(await ids(early)).toEqual(["unpinned"]);
+    configure({
+      sources: [
+        { base: "https://eight.test/a/", integrity: A },
+        { base: "https://eight.test/b/", integrity: B },
+      ],
+    });
+    expect(await ids(early)).toEqual(["pinned", "other"]);
+    expect(await ids(catalog("https://eight.test/b/"))).toEqual(["other"]);
   });
 });

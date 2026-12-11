@@ -155,6 +155,26 @@ describe("a polluted Object.prototype (D109, D134)", () => {
     }, put);
   });
 
+  it("is no pin of an index: the page's own is the one it is fetched with", async () => {
+    const { configure } = await import("./config.ts");
+    const { catalog } = await import("./catalog.ts");
+    const fetched: RequestInit[] = [];
+    vi.stubGlobal("fetch", async (_url: URL, init: RequestInit) => {
+      fetched.push(init);
+      return new Response("", { status: 404 });
+    });
+    configure({ base: "https://site.example/pg/", integrity: pin("o") });
+    await polluted(
+      () =>
+        catalog()
+          .layout()
+          .catch(() => {}),
+      { integrity: pin("e") },
+    );
+    vi.unstubAllGlobals();
+    expect(fetched).toEqual([{ integrity: pin("o") }]);
+  });
+
   it("is no hook, no flag and no record", async () => {
     const { networkHooks, rendererAllowed } = await import("./switches.ts");
     const { mismatchOf } = await import("./frames.ts");
