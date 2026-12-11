@@ -17,7 +17,7 @@ A package's code is untrusted: a reader's program can make a worker say anything
 
 ## The default
 
-With `sandbox` unset, the default is D109's table (`docs/plan.md`), decided protection by
+With `sandbox` unset, the default is D109's table (`docs/decisions/D109.md`), decided protection by
 protection by the author's rule. Changing a row, adding or widening a switch, or editing or
 moving a default golden or escape table needs the author's approval. Foreign code always runs
 at the default. A row takes effect when its work package lands (D108); until then the built
@@ -101,6 +101,9 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   page compares it with its kind's, exactly but for the script hash, and refuses another
   (`sandbox-mismatch`). A change to a frame policy (`packages/sandbox/frame/policy.ts`) moves the
   goldens, so it needs the author's approval.
+- **The frame's bundle holds modules of other directories:** `packages/protocol` and
+  `packages/sandbox/network`. A change there can move the default's goldens without touching
+  `packages/frame`; `checks.sandbox-default` says so.
 - **Renderer frames are measured, not assumed.** `tests/packages/escape-renderer` tries
   WebRTC, resource hints, windows and nested frames in three browsers
   (`tests/sandbox-renderer.spec.ts`). The renderer frame removes the WebRTC constructors
@@ -110,7 +113,7 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
 
 ## Switches (D105, D108)
 
-The design is `docs/plan.md` D105, amended by D108 and D109 (levels became switches, each a directory
+The design is `docs/decisions/D105.md`, amended by `D108.md` and `D109.md` there (levels became switches, each a directory
 of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key are gone); the page for a site's author is
 `docs/sandbox.md`. Waves 1 and 2 built the groundwork, the default and the `network` and
 `renderers`, `autorun` and `markup` switches; `frameSite` is not built. `markup` (D122) has a page chunk, `markup/page.ts`, which shows a server's Markdown as text; the default page asks the kernel and loads nothing. `autorun` (D123) is
@@ -126,7 +129,7 @@ of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key a
   sides validate; strings are text; the page's policy has no eval source; the remote unchanged.
 - The setting comes only from `configure({ sandbox })` and the matching build flags, never from
   an attribute, `data-pg-*`, a fence, `upgrade()`, `embed.js`'s `data-*`, `index.json`, a
-  manifest, a message, the URL or storage (unit tests in `core/config.test.ts` hold each). It
+  manifest, a message, the URL or storage (unit tests in `packages/kernel/config.test.ts` hold each). It
   is validated at the call and frozen when the first engine starts (`sandbox-frozen`), with
   `remotes`, `sources`, `base`, `frames`, `frameDocument` and `integrity`; after that a call may
   only make a switch stricter, and every stricter value has a build flag and a record.
