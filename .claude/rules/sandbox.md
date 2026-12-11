@@ -133,11 +133,19 @@ of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key a
   is validated at the call and frozen when the first engine starts (`sandbox-frozen`), with
   `remotes`, `sources`, `base`, `frames`, `frameDocument` and `integrity`; after that a call may
   only make a switch stricter, and every stricter value has a build flag and a record.
-- A switch is a directory of `packages/sandbox/` (D119): `validate.ts` in `define.js`
-  (synchronous, a `TypeError` at the call), `page.ts` a guarded
-  chunk loaded at the first engine only for a non-default value (a chunk that fails to load
-  fails the start), `build.ts` and `verify.ts` for Node, and `expected.json`, its escape table.
-  Only the kernel imports the registry and the pages (the frame reads `network/policy.ts`, the
+- A switch is a directory of `packages/sandbox/` (D119, D134): `validate.ts`, its rules (in the
+  page's first script; synchronous, a `TypeError` at the call); `page.ts`, a guarded chunk loaded
+  for the values `loads` names, before each engine (`at: "engine"`) or at the first use (a chunk
+  that fails to load, or answers without a usable hook, fails what asked for it); `build.ts` and, for
+  `network`, `verify.ts` for Node; and `expected.json`, its escape table. Its rows are in `rules.ts`,
+  `index.ts` and `node.ts`. Each object is frozen where it is written.
+- Loop over those lists; never name a switch or read its key outside its directory. The values
+  are opaque (`switchValue(values, network)`). D134 lists the exceptions, each with its reason; a
+  new reader fails `packages/kernel/switch-readers.test.ts`.
+- Only an object's own keys are settings: read what a page or a build gives through `ownCopy`
+  (`sandbox/rules.ts`), so that nothing on `Object.prototype` lowers a switch.
+- `PageHost` and `PageHooks` (`sandbox/switch.ts`) are closed, and nothing registers a switch.
+- Only the kernel imports `index.ts` and the pages (the frame reads `network/policy.ts`, the
   build tools and `headers` the Node files); `checks.sandbox-default` fails a default page whose
   chunk graph reaches a switch.
 - Foreign code (a share link, another user's program, a collaborator's `applyChanges`,

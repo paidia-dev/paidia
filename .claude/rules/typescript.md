@@ -20,7 +20,7 @@ A change adds no new case.
   need.
 - **A shared table takes rows.** Add a row to the list the code loops over, never a branch to the
   code that reads it: `KINDS` (`protocol/outputs.ts`), `BUILT_IN` (`core/controls/builtin.ts`),
-  `PAGES` (`sandbox/index.ts`), `MODULES` and `CONFIGURATIONS` (`element/modules.ts`),
+  `RULES`, `SWITCHES` and `TOOLS` (`sandbox/{rules,index,node}.ts`), `MODULES` and `CONFIGURATIONS` (`element/modules.ts`),
   `generatedFiles()` (`adapters/gen/index.ts`).
 - **A rule becomes a check that fails**, in the series that builds its seam. In order of
   preference: the type checker, Biome's `noRestrictedImports`, a GritQL rule in `biome-plugins/`

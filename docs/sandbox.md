@@ -144,10 +144,11 @@ your list, and the world's `fetch` passes a listed origin to the browser's with
   network = [ … ]; }; }` or the `paidia.sandbox.network` option of the module, and load
   `element/sandbox.js` in place of `element/define.js`: the build writes it, and it calls
   `configure` with the same values, so the page, `index.json` and the frames cannot differ. The
-  Astro integration and the Vite plugin take `sandbox` too; they check that the built directory
-  was made for the same values and fail the build if not. `index.json` records the build's
-  `sandbox`, and the core raises `sandbox-mismatch` if it differs from `configure`; it never
-  adopts the record, because a page may merge indexes from third parties.
+  file exists only when a value is not the default; otherwise the page loads `element/define.js`.
+  The Astro integration and the Vite plugin take `sandbox` too; they check that the built
+  directory was made for the same values and fail the build if not. `index.json` records the
+  build's `sandbox`, and the core raises `sandbox-mismatch` if it differs from `configure`; it
+  never adopts the record, because a page may merge indexes from third parties.
 - **Packages from another origin need `integrity`.** With a non-empty list, `configure` throws
   if a package source or `base` on another origin has none. At the default it only warns.
 - **Foreign code stays at the default.** Code from a link, another user's entry, a
@@ -338,12 +339,13 @@ the page's own origin.
 origin, no frame). The default forbids running a package on the page's origin, and no package
 needs the origin's storage. `configure({ sandbox: { level } })` is an unknown key.
 
-**How a switch is built (D119).** Each switch is a directory of `packages/sandbox/`: its
-validator (in `define.js`, so `configure()` throws at the call), its page side (a chunk loaded
-through the loader's guard at the first engine, only when the page sets the switch; a chunk that
-fails to load fails the engine start), what the build writes and `paidia verify` checks, and
-its escape table `expected.json`, run in three browsers with full headers and none. A page that
-sets nothing downloads none of them.
+**How a switch is built (D119, D134).** Each switch is a directory of `packages/sandbox/`: its
+rules (in `define.js`, so `configure()` throws at the call), its page side, what the build writes
+and `paidia verify` checks, and its escape table `expected.json`, run in three browsers with full
+headers and none. The page side is a chunk loaded through the loader's guard, only for a value that
+needs it: `network` and `renderers` before an engine, which does not start if the chunk fails to
+load; `markup` at the first Markdown answer; `autorun`, whose default `"marked"` needs it, at the
+first playground that carries the mark. A page that sets nothing and marks nothing downloads none.
 
 Whatever the switches, code from a link or another user runs at the default, with no network,
 and the site's `run()` of it waits for the reader. No switch uses `allow-same-origin`.
