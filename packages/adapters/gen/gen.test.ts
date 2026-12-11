@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { readHeading } from "./decisions.ts";
 import { elements } from "./model.ts";
 import { generatedFiles } from "./index.ts";
 
@@ -56,4 +57,15 @@ describe("files printed from the elements' API (docs/plan.md D87)", () => {
       }
     }
   });
+});
+
+test("a decision's file opens with its own number (docs/plan.md D144)", () => {
+  expect(readHeading("D7.md", "# D7. A title (2026-12-11)\n\nText.\n")).toEqual({
+    number: 7,
+    title: "A title (2026-12-11)",
+  });
+  expect(() => readHeading("D7.md", "# D8. A title (2026-12-11)\n")).toThrow(
+    "docs/decisions/D7.md",
+  );
+  expect(() => readHeading("D07.md", "# D7. A title (2026-12-11)\n")).toThrow("D07.md");
 });

@@ -87,6 +87,8 @@ in
         ../../docs/elements.md
         ../../docs/styling.md
         ../../docs/modules.md
+        ../../docs/plan.md
+        ../../docs/decisions
         ../../tests
         # The templates' grammars, which the highlighter's token-equality test reads (D112).
         (lib.fileset.fileFilter (f: lib.hasSuffix ".tmLanguage.json" f.name) ../../templates)
