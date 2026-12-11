@@ -16,6 +16,18 @@ export * from "./framing.ts";
 export * from "./items.ts";
 export * from "./jsonrpc.ts";
 export * from "./manifest.ts";
+export {
+  type Admits,
+  type Deferred,
+  type KernelMethod,
+  type Limits,
+  METHOD,
+  METHODS,
+  type Method,
+  type PageNotification,
+  type PageRequest,
+  type WorkerMethod,
+} from "./methods.ts";
 export * from "./outputs.ts";
 export * from "./remote.ts";
 export * from "./roles.ts";

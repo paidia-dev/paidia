@@ -18,13 +18,19 @@
 import { documentHash } from "../data/prefix.ts";
 import {
   type ActionParams,
+  type Infer,
   type Item,
   type Manifest,
+  type METHOD,
+  type Method,
   notification,
+  type PageNotification,
+  type PageRequest,
   PlaygroundError,
   type ProduceParams,
   type ProduceResult,
   type Role,
+  type WorkerMethod,
 } from "../protocol/index.ts";
 import { applyChanges } from "../protocol/text.ts";
 import { Admission, type By, type Provenance, type Why } from "./admit.ts";
@@ -245,6 +251,120 @@ export interface Connection {
   stop(): void;
   /** Lets go of the engine; the connection does nothing more. */
   close(): void;
+}
+
+/** Takes back what was set up; a second call does nothing. */
+export type Disposer = () => void;
+
+/** What a handler learns beside the parameters. */
+export interface HandlerContext {
+  /**
+   * Aborts when the answer is no longer wanted: the worker cancelled its request, the request it
+   * belongs to was cancelled or settled, or the connection closed.
+   */
+  readonly signal: AbortSignal;
+}
+
+/**
+ * Serves a method a worker sends. The parameters passed the row's schema; what it returns passes
+ * the row's `result` before it is sent (a notification's is ignored).
+ */
+export type Handler<P, R> = (params: P, context: HandlerContext) => R | Promise<R>;
+
+/** A handler for the time of one request, made by `serve()`. */
+export interface Serving {
+  readonly row: Method;
+  readonly handler: Handler<never, unknown>;
+}
+
+/** `serve(row, handler)`: a handler of a row that names what it is valid `during`, for `CallOptions.during`. */
+export type Serve = <P, R>(
+  row: WorkerMethod<P, R> & { readonly during: readonly string[] },
+  handler: NoInfer<Handler<P, R>>,
+) => Serving;
+
+/** What a call may say beside its parameters. */
+export interface CallOptions {
+  /** Who asks, about which document: needed by a row that admits a check or a run, unread for another. */
+  readonly why?: Why;
+  /** Aborting it cancels the request (`$/cancelRequest`); the call rejects with an `AbortError`. */
+  readonly signal?: AbortSignal;
+  /**
+   * How long the worker may take, in ms, before the request is cancelled and the call rejects; by
+   * default the row's own limit. For a run it is the limit of each step the worker announces
+   * (D57), by default the output's, and workers that do not stop are restarted.
+   */
+  readonly timeoutMs?: number;
+  /**
+   * Handlers for what the worker sends about this request. They are there before it is sent and go
+   * when it settles; one row twice is a `TypeError`. They come before the handler `on()` set.
+   */
+  readonly during?: readonly Serving[];
+}
+
+/**
+ * How page code speaks to the workers: by the rows of `METHOD` (`protocol/methods.ts`), known by
+ * identity. Any other object, and a row the types below leave out, is refused with a `TypeError`.
+ * So is a call about another document than the connection's own (a row's `document`).
+ *
+ * A type alone so far: `Connection` has a member for each method instead.
+ */
+export interface Calls {
+  /**
+   * Sends a request; resolves with the answer once the row's schema passed it. Where the row says
+   * `deferred`, that is a `Deferred`, read through its `validate()`. A row that admits a check or
+   * a run is admitted here, before anything is sent: without the reader's press or an earlier
+   * admission, a foreign document is refused with `foreign-code`. One that admits nothing starts
+   * no worker: the row says what it does while none runs (`idle`).
+   */
+  call<P, R>(row: PageRequest<P, R, "none">, params: NoInfer<P>, options?: CallOptions): Promise<R>;
+  call<P, R>(
+    row: PageRequest<P, R>,
+    params: NoInfer<P>,
+    options: CallOptions & { readonly why: Why },
+  ): Promise<R>;
+  /** Sends a notification; nothing while no worker of its role runs, or once the connection is closed. */
+  tell<P>(row: PageNotification<P>, params: NoInfer<P>): void;
+  /**
+   * Serves a method the workers send, until it is taken back or the connection closes. One handler
+   * per row: a second is a `TypeError`.
+   *
+   * - A message about a document (a row's `document`) reaches the connection of that document
+   *   alone. Of the rest, a notification reaches every connection of the engine, and a request
+   *   the first that serves it.
+   * - A host feature is named at `initialize` only if a handler serves one of its rows then, so it
+   *   is set before the first start. For a row valid `during` a request it answers where the
+   *   request brought no handler of its own.
+   */
+  on<P, R>(row: WorkerMethod<P, R>, handler: NoInfer<Handler<P, R>>): Disposer;
+}
+
+/**
+ * The start of a session with the workers, a member of a connection beside `Calls`: the one way
+ * page code has `initialize` sent.
+ *
+ * A type alone so far: `Connection` has `lsp()` instead.
+ */
+export interface Handshake {
+  /**
+   * Admits a check, starts the workers of `roles`, sends every running worker `initialize` with
+   * `params`, then `initialized`, and resolves with their answer, merged.
+   */
+  initialize(
+    params: Readonly<Record<string, unknown>>,
+    why: Why,
+    options?: InitializeOptions,
+  ): Promise<Infer<(typeof METHOD)["initialize"]["result"]>>;
+}
+
+export interface InitializeOptions {
+  /**
+   * The roles whose workers must run, by default the language server's. `["outputs"]` is what a
+   * run needs: a language server that did not start is no part of it.
+   */
+  readonly roles?: readonly Role[];
+  /** How long the workers may take to answer, in ms; by default the row's own limit. */
+  readonly timeoutMs?: number;
 }
 
 /** The text a document sync leaves in the worker, given what it held: undefined for a close. */

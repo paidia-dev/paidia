@@ -36,15 +36,6 @@ import {
   unknown,
 } from "./schema.ts";
 
-export const METHODS = {
-  produce: "playground/produce",
-  items: "playground/items",
-  progress: "playground/progress",
-  action: "playground/action",
-  release: "playground/release",
-  reset: "playground/reset",
-} as const;
-
 /** The protocol's version: a breaking change takes `playground/v2/…`. */
 export const PROTOCOL_VERSION = 1;
 

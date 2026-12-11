@@ -25,6 +25,7 @@ import {
   union,
   validate,
 } from "./schema.ts";
+import { freeze } from "./freeze.ts";
 import { identifier } from "./manifest.ts";
 
 /** The wire's first major version; the subprotocol name carries it. */
@@ -457,3 +458,6 @@ export async function verifyRemoteToken(
 
 /** Whether `code` is one the remote sends to end a worker for a reason of the fixed list. */
 export const isRemoteCloseCode = (code: number): boolean => Object.hasOwn(CLOSE_WORDS, code);
+
+// What the page checks a remote's frames and close reasons with: no script of the page may change it.
+freeze([beforeSchema, CLOSE_WORDS, queuedSchema, REMOTE_SUBPROTOCOLS, welcomeSchema]);

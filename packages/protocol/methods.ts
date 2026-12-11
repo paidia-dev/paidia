@@ -1,0 +1,545 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+/**
+ * Every method between the page and a package's workers, one row each (docs/protocol.md §4, §5.2):
+ * who sends it, whether it is a request, the worker it concerns, the admission and the feature it
+ * needs, what its sender is held to, and the schemas of what it carries. The kernel does not read
+ * the rows yet: it goes by `METHODS` and names of its own. `Calls` (`kernel/connection.ts`) types
+ * the calls that take a row.
+ *
+ * - A row is known by identity: one of the same shape made elsewhere is not a row of the table.
+ * - A schema is a real one, which refuses something. An answer that the module asking for it checks
+ *   has the result `deferred`; the parameters of a method never do.
+ * - The table and its rows are frozen with the schemas they hold; `kernel/frozen.ts` says who
+ *   freezes the others.
+ *
+ * The schemas written here are LSP's: the members this host sends or reads. Other members pass.
+ */
+import { freeze } from "./freeze.ts";
+import {
+  actionParams,
+  checkItem,
+  type Item,
+  initializeParams,
+  item,
+  itemsParams,
+  position,
+  produceParams,
+  produceResult,
+  range,
+  releaseParams,
+} from "./outputs.ts";
+import type { Role } from "./roles.ts";
+import {
+  array,
+  boolean,
+  type Infer,
+  literal,
+  number,
+  object,
+  type Optional,
+  optional,
+  record,
+  type Result,
+  type Schema,
+  string,
+  union,
+  unknown,
+} from "./schema.ts";
+
+/** What a method the page asks for needs from admission (docs/plan.md D105, D115): nothing, a check or a run. */
+export type Admits = "none" | "check" | "run";
+
+/** What the kernel holds the other side to; the sizes of a message are in its schemas. */
+export interface Limits {
+  /** A worker's notification: the most handed on in a second. The newest is kept, older ones go. */
+  readonly perSecond?: number;
+  /** A request to a worker: how long it may take, in ms, unless the call says. */
+  readonly timeoutMs?: number;
+  /** A worker's request: the most that wait for an answer at once, for each request they belong to. */
+  readonly pending?: number;
+  /**
+   * A worker's request: while it waits for its answer, the clock of the request it belongs to
+   * stands still, for at most this many ms. Then that clock runs on.
+   */
+  readonly holdMs?: number;
+  /** A worker's request: the longest answer, as JSON, in bytes of UTF-8. */
+  readonly answerBytes?: number;
+}
+
+/** A row of the table. `P` is what it carries, `R` what a request of it is answered with. */
+export interface Method<P = unknown, R = unknown> {
+  readonly name: string;
+  /** Who sends it: the page, or a worker. */
+  readonly from: "host" | "worker";
+  readonly kind: "request" | "notification";
+  /** The role whose worker takes or sends it (docs/plan.md D113); `every`: all of them. */
+  readonly role: Role | "every";
+  /** A host's method: `kernel` if only the kernel's own code sends it. Absent: the page may ask for it. */
+  readonly sender?: "kernel" | "page";
+  /** The admission a method the page asks for needs. `none`: it carries no document's text and runs none. */
+  readonly admits?: Admits;
+  /** The negotiated feature without which it is never sent, and the side that names it (docs/plan.md D84). */
+  readonly feature?: { readonly side: "host" | "worker"; readonly name: string };
+  /**
+   * A worker's method that is valid only while a request of one of these runs on the connection:
+   * its `request` parameter is that request's id.
+   */
+  readonly during?: readonly string[];
+  /**
+   * What a method that admits nothing does while no worker of its role runs, for it starts none.
+   * `skip`: nothing, and a call resolves with `null`. `fail`: the call rejects.
+   */
+  readonly idle?: "skip" | "fail";
+  /**
+   * The URI of the document the message is about, from its checked parameters; absent if it is
+   * about none.
+   * The page's call must name the connection's own document, and a worker's message goes to the
+   * connection of that document.
+   */
+  document?(params: NoInfer<P>): string;
+  readonly limits?: Limits;
+  readonly params: Schema<P>;
+  /** A request's answer: its schema, or `deferred`. */
+  readonly result?: Schema<R>;
+  /**
+   * Lists in what the worker says (its parameters, or its answer) that are judged entry by entry:
+   * one that fails its schema here is dropped and reported, and the rest stay. A bad entry of any
+   * other list refuses the message.
+   */
+  readonly entries?: { readonly [list: string]: Schema<unknown> };
+}
+
+/** A request the page asks for; `A` is the admission it needs. */
+export interface PageRequest<P, R, A extends Admits = Admits> extends Method<P, R> {
+  readonly from: "host";
+  readonly kind: "request";
+  readonly sender?: "page";
+  readonly admits: A;
+  readonly result: Schema<R>;
+  readonly during?: never;
+}
+
+/** A notification the page asks for. Nothing with it says who asks and why, so it needs no admission. */
+export interface PageNotification<P> extends Method<P> {
+  readonly from: "host";
+  readonly kind: "notification";
+  readonly sender?: "page";
+  readonly admits: "none";
+  readonly idle: "skip";
+  readonly result?: never;
+  readonly during?: never;
+}
+
+/** A method only the kernel's own code sends. */
+export interface KernelMethod<P, R> extends Method<P, R> {
+  readonly from: "host";
+  readonly sender: "kernel";
+  readonly admits?: never;
+  readonly idle?: never;
+  readonly during?: never;
+}
+
+/** A method a worker sends and the page serves. */
+export interface WorkerMethod<P, R> extends Method<P, R> {
+  readonly from: "worker";
+  readonly sender?: never;
+  readonly admits?: never;
+  readonly idle?: never;
+}
+
+type Row =
+  | (PageRequest<unknown, unknown, "check" | "run"> & { readonly idle?: never })
+  | (PageRequest<unknown, unknown, "none"> & { readonly idle: "fail" })
+  | (PageRequest<unknown, null, "none"> & { readonly idle: "skip" })
+  | PageNotification<unknown>
+  | ((KernelMethod<unknown, unknown> | WorkerMethod<unknown, unknown>) &
+      (
+        | { readonly kind: "request"; readonly result: Schema<unknown> }
+        | { readonly kind: "notification"; readonly result?: never }
+      ));
+
+/** The parameters of a message about one document. */
+type OfDocument = { readonly uri: string } | { readonly textDocument: { readonly uri: string } };
+
+/** The names of the lists in `T`. */
+type ListsOf<T> = {
+  [K in keyof T]-?: NonNullable<T[K]> extends readonly unknown[] ? K : never;
+}[keyof T];
+
+/**
+ * What `Row` cannot say of a row: it has no member `Method` lacks, it says which document it is
+ * about if its parameters name one, and `entries` names lists of what the worker says.
+ */
+type Fits<R extends Row> = { readonly [K in Exclude<keyof R, keyof Method>]: never } & {
+  readonly entries?: {
+    readonly [K in keyof R["entries"]]: K extends ListsOf<
+      Infer<R["from"] extends "worker" ? R["params"] : R["result"]>
+    >
+      ? Schema<unknown>
+      : never;
+  };
+} & (Infer<R["params"]> extends OfDocument
+    ? { readonly document: (params: Infer<R["params"]>) => string }
+    : unknown);
+
+/** A row, frozen with all it holds; its type keeps each fact as written. */
+export const method = <const R extends Row>(row: R & Fits<R>): Readonly<R> => freeze(row);
+
+/** An answer its row defers: the module that asked gives the schema, and reads only what passed it. */
+export interface Deferred {
+  validate<T>(schema: Schema<T>): Result<T>;
+}
+
+/** The `result` of a row whose answer is a `Deferred`. As a schema it refuses everything. */
+export const deferred: Schema<Deferred> = {
+  kind: "deferred",
+  check: (_, path, issues) => {
+    issues.push({ path, message: "deferred: the answer is read through validate()" });
+    return false;
+  },
+  json: () => ({}),
+};
+
+/** Parameters a message may leave out; `schema` judges them when they are there. */
+const omissible = <T>(schema: Schema<T>): Optional<T | undefined> => ({
+  ...optional(schema),
+  check: (value, path, issues) => value === undefined || schema.check(value, path, issues),
+});
+
+/** The parameters of a method that has none. */
+const none: Optional<undefined> = {
+  kind: "none",
+  optional: true,
+  check: (value, path, issues) => {
+    if (value === undefined) return true;
+    issues.push({ path, message: "expected no parameters" });
+    return false;
+  },
+  json: () => ({ not: {} }),
+};
+
+/** An item whose data fits its kind. */
+const checkedItem: Schema<Item> = {
+  kind: "item",
+  check: (value, path, issues) => {
+    const found = checkItem(value);
+    if (typeof found !== "string") return true;
+    issues.push({ path, message: found });
+    return false;
+  },
+  json: item.json,
+};
+
+const uri = string({ maxLength: 2048 });
+const textDocument = object({ uri });
+const itsUri = (params: { readonly uri: string }) => params.uri;
+const itsDocument = (params: { readonly textDocument: { readonly uri: string } }) =>
+  params.textDocument.uri;
+const atPosition = object({ textDocument, position });
+const version = number({ integer: true });
+const requestId = union([number({ integer: true }), string({ maxLength: 256 })]);
+const triggerKind = number({ integer: true, minimum: 1, maximum: 3 });
+/** A list whose entries the session reads one by one; some servers write `null` for an empty one. */
+const list = union([array(unknown()), literal(null)]);
+const formatting = object({
+  tabSize: number({ integer: true, minimum: 0 }),
+  insertSpaces: boolean(),
+});
+
+// The facts a family of rows shares.
+const kernel = { from: "host", role: "every", sender: "kernel" } as const;
+const sync = { ...kernel, kind: "notification", document: itsDocument } as const;
+const run = {
+  from: "host",
+  kind: "request",
+  role: "outputs",
+  admits: "run",
+  document: itsDocument,
+  result: produceResult,
+  entries: { items: checkedItem },
+} as const;
+const duringRun = {
+  from: "worker",
+  kind: "notification",
+  role: "outputs",
+  during: ["playground/produce", "playground/action"],
+} as const;
+const query = {
+  from: "host",
+  kind: "request",
+  role: "lsp",
+  admits: "none",
+  idle: "fail",
+  result: deferred,
+} as const;
+const ofDocument = { ...query, document: itsDocument } as const;
+const asked = { from: "worker", kind: "request", role: "lsp" } as const;
+
+/**
+ * The methods, by the name code gives them. Nothing else is sent; a worker's request for any other
+ * is refused, and its notification dropped.
+ */
+export const METHOD = Object.freeze({
+  // The lifecycle (docs/protocol.md §4.1), to every worker.
+  initialize: method({
+    ...kernel,
+    name: "initialize",
+    kind: "request",
+    limits: { timeoutMs: 120_000 },
+    params: initializeParams,
+    // The playground's part is read by `workerFeatures`: a list that is not valid counts as none.
+    result: object({ capabilities: optional(record(unknown())) }),
+  }),
+  initialized: method({
+    ...kernel,
+    name: "initialized",
+    kind: "notification",
+    params: object({}),
+  }),
+  shutdown: method({
+    ...kernel,
+    name: "shutdown",
+    kind: "request",
+    params: none,
+    result: literal(null),
+  }),
+  exit: method({ ...kernel, name: "exit", kind: "notification", params: none }),
+  /**
+   * To the worker that has the request. A worker may send it too, about a request of its own: that
+   * ends in the peer, which aborts the handler's `signal`.
+   */
+  cancelRequest: method({
+    ...kernel,
+    name: "$/cancelRequest",
+    kind: "notification",
+    params: object({ id: requestId }),
+  }),
+
+  // A document's text (§4.2), to every worker.
+  didOpen: method({
+    ...sync,
+    name: "textDocument/didOpen",
+    params: object({
+      textDocument: object({ uri, languageId: string(), version, text: string() }),
+    }),
+  }),
+  didChange: method({
+    ...sync,
+    name: "textDocument/didChange",
+    params: object({
+      textDocument: object({ uri, version }),
+      contentChanges: array(object({ range: optional(range), text: string() })),
+    }),
+  }),
+  didClose: method({ ...sync, name: "textDocument/didClose", params: object({ textDocument }) }),
+
+  // Outputs (§5.2).
+  produce: method({ ...run, name: "playground/produce", params: produceParams }),
+  action: method({ ...run, name: "playground/action", params: actionParams }),
+  reset: method({
+    name: "playground/reset",
+    from: "host",
+    kind: "request",
+    role: "outputs",
+    admits: "none",
+    idle: "skip",
+    params: none,
+    result: literal(null),
+  }),
+  release: method({
+    name: "playground/release",
+    from: "host",
+    kind: "notification",
+    role: "outputs",
+    admits: "none",
+    idle: "skip",
+    params: releaseParams,
+  }),
+  items: method({
+    ...duringRun,
+    name: "playground/items",
+    params: itemsParams,
+    entries: { items: checkedItem },
+  }),
+  // Any string is a step, and each starts the run's limit again (D57). `kernel/engine.ts` cuts it to
+  // the 200 characters the protocol allows (`progressParams`) before it hands it on.
+  progress: method({
+    ...duringRun,
+    name: "playground/progress",
+    params: object({ request: requestId, step: string() }),
+  }),
+
+  // What the editor asks of a language server (§4.1.1): questions about a document. None carries
+  // its text, and none makes a worker run it.
+  hover: method({ ...ofDocument, name: "textDocument/hover", params: atPosition }),
+  completion: method({
+    ...ofDocument,
+    name: "textDocument/completion",
+    params: object({
+      textDocument,
+      position,
+      context: optional(object({ triggerKind, triggerCharacter: optional(string()) })),
+    }),
+  }),
+  // The server's own item, sent back.
+  completionResolve: method({
+    ...query,
+    name: "completionItem/resolve",
+    params: object({ label: string() }),
+  }),
+  signatureHelp: method({
+    ...ofDocument,
+    name: "textDocument/signatureHelp",
+    params: object({
+      textDocument,
+      position,
+      context: optional(
+        object({ triggerKind, triggerCharacter: optional(string()), isRetrigger: boolean() }),
+      ),
+    }),
+  }),
+  definition: method({ ...ofDocument, name: "textDocument/definition", params: atPosition }),
+  declaration: method({ ...ofDocument, name: "textDocument/declaration", params: atPosition }),
+  typeDefinition: method({
+    ...ofDocument,
+    name: "textDocument/typeDefinition",
+    params: atPosition,
+  }),
+  implementation: method({
+    ...ofDocument,
+    name: "textDocument/implementation",
+    params: atPosition,
+  }),
+  references: method({
+    ...ofDocument,
+    name: "textDocument/references",
+    params: object({ textDocument, position, context: object({ includeDeclaration: boolean() }) }),
+  }),
+  documentHighlight: method({
+    ...ofDocument,
+    name: "textDocument/documentHighlight",
+    params: atPosition,
+  }),
+  foldingRange: method({
+    ...ofDocument,
+    name: "textDocument/foldingRange",
+    params: object({ textDocument }),
+  }),
+  inlayHint: method({
+    ...ofDocument,
+    name: "textDocument/inlayHint",
+    params: object({ textDocument, range }),
+  }),
+  semanticTokens: method({
+    ...ofDocument,
+    name: "textDocument/semanticTokens/full",
+    params: object({ textDocument }),
+  }),
+  codeAction: method({
+    ...ofDocument,
+    name: "textDocument/codeAction",
+    params: object({
+      textDocument,
+      range,
+      context: object({
+        // The server's own diagnostics, sent back.
+        diagnostics: array(object({ range, message: string() })),
+        only: optional(array(string())),
+      }),
+    }),
+  }),
+  // The server's own action, sent back.
+  codeActionResolve: method({
+    ...query,
+    name: "codeAction/resolve",
+    params: object({ title: string() }),
+  }),
+  formatting: method({
+    ...ofDocument,
+    name: "textDocument/formatting",
+    params: object({ textDocument, options: formatting }),
+  }),
+  rangeFormatting: method({
+    ...ofDocument,
+    name: "textDocument/rangeFormatting",
+    params: object({ textDocument, range, options: formatting }),
+  }),
+  prepareRename: method({ ...ofDocument, name: "textDocument/prepareRename", params: atPosition }),
+  rename: method({
+    ...ofDocument,
+    name: "textDocument/rename",
+    params: object({ textDocument, position, newName: string() }),
+  }),
+
+  // What a language server sends by itself.
+  diagnostics: method({
+    name: "textDocument/publishDiagnostics",
+    from: "worker",
+    kind: "notification",
+    role: "lsp",
+    document: itsUri,
+    params: object({
+      uri: string(),
+      version: optional(union([number(), literal(null)])),
+      diagnostics: list,
+    }),
+  }),
+  createProgress: method({
+    ...asked,
+    name: "window/workDoneProgress/create",
+    params: object({ token: union([number({ integer: true }), string()]) }),
+    result: literal(null),
+  }),
+  registerCapability: method({
+    ...asked,
+    name: "client/registerCapability",
+    params: object({ registrations: array(unknown()) }),
+    result: literal(null),
+  }),
+  // `unregisterations` is LSP's own spelling.
+  unregisterCapability: method({
+    ...asked,
+    name: "client/unregisterCapability",
+    params: object({ unregisterations: array(unknown()) }),
+    result: literal(null),
+  }),
+  showMessageRequest: method({
+    ...asked,
+    name: "window/showMessageRequest",
+    params: object({ type: number({ integer: true }), message: string(), actions: optional(list) }),
+    result: union([literal(null), object({ title: string() })]),
+  }),
+  workspaceFolders: method({
+    ...asked,
+    name: "workspace/workspaceFolders",
+    params: omissible(union([literal(null), object({})])),
+    result: union([literal(null), array(object({ uri: string(), name: string() }))]),
+  }),
+  configuration: method({
+    ...asked,
+    name: "workspace/configuration",
+    params: object({ items: array(unknown()) }),
+    result: array(unknown()),
+  }),
+  applyEdit: method({
+    ...asked,
+    name: "workspace/applyEdit",
+    params: object({
+      edit: object({
+        changes: optional(union([record(unknown()), literal(null)])),
+        documentChanges: optional(list),
+      }),
+    }),
+    result: object({ applied: boolean(), failureReason: optional(string()) }),
+  }),
+});
+
+/** The names of the `playground/*` methods. */
+export const METHODS = Object.freeze({
+  produce: METHOD.produce.name,
+  items: METHOD.items.name,
+  progress: METHOD.progress.name,
+  action: METHOD.action.name,
+  release: METHOD.release.name,
+  reset: METHOD.reset.name,
+});

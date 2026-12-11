@@ -51,7 +51,7 @@ export interface ResponseMessage {
 export type Message = RequestMessage | NotificationMessage | ResponseMessage;
 
 /** JSON-RPC's and LSP's error codes, the ones this framework uses. */
-export const ErrorCodes = {
+export const ErrorCodes = Object.freeze({
   ParseError: -32700,
   InvalidRequest: -32600,
   MethodNotFound: -32601,
@@ -65,7 +65,7 @@ export const ErrorCodes = {
   ContentModified: -32801,
   /** LSP 3.17: the request failed, but it was correct. */
   RequestFailed: -32803,
-} as const;
+} as const);
 
 const id = union([number({ integer: true }), string({ maxLength: 256 })]);
 const method = string({ minLength: 1, maxLength: 256 });

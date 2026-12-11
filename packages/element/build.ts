@@ -38,6 +38,7 @@ const GROUP_PATHS = {
     "protocol/blobs.ts",
     "data/chain.ts",
     "protocol/jsonrpc.ts",
+    "protocol/methods.ts",
     "protocol/roles.ts",
     "kernel/admit.ts",
     "kernel/channel.ts",
@@ -82,7 +83,9 @@ const GROUP_PATHS = {
   snapshot: ["data/snapshot.ts", "protocol/ansi.ts", "protocol/items.ts"],
   catalog: [
     "protocol/directory.ts",
+    "protocol/freeze.ts",
     "kernel/frames.ts",
+    "kernel/frozen.ts",
     "kernel/hash.ts",
     "kernel/grammar.ts",
     "kernel/catalog.ts",
@@ -127,9 +130,10 @@ export async function buildElement(out: string): Promise<void> {
       rollupOptions: {
         // Groups that keep to their own modules (below) need entries free to gain exports.
         preserveEntrySignatures: "allow-extension",
-        // The kernel's modules run nothing when imported (D111), nor do the protocol's and the
-        // pure data's: a chunk that imports one name through the kernel's one entry
-        // (`configure`, `catalog`) gets that module, not the engine.
+        // The kernel's modules do nothing that a page taking none of their exports would miss (D111):
+        // at most they freeze what they check with. Nor do the protocol's and the pure data's. So a
+        // chunk that imports one name through the kernel's one entry (`configure`, `catalog`) gets
+        // that module, not the engine.
         treeshake: {
           moduleSideEffects: (id: string) => !/\/packages\/(kernel|protocol|data)\//.test(id),
         },

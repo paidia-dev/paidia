@@ -11,7 +11,7 @@ import type { FileEntry, Manifest, Variant } from "./manifest.ts";
 export type Role = "outputs" | "lsp";
 
 /** Every role, in the order a start names them. */
-export const ROLES: readonly Role[] = ["outputs", "lsp"];
+export const ROLES: readonly Role[] = Object.freeze(["outputs", "lsp"] as const);
 
 /**
  * The indices (in `manifest.workers`) of the workers `roles` need. A role no worker serves is
