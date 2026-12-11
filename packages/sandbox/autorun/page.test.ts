@@ -48,7 +48,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("the autorun switch's rules (D123)", () => {
   it("allows only the page's original text, wholly the page's, in the browser, without Save-Data", async () => {
-    const autorun = await page("marked", host);
+    const { autorun } = page("marked", host);
     expect(autorun.permits(good)).toBe(true);
     for (const refused of [
       { hash: "other" },
@@ -62,7 +62,7 @@ describe("the autorun switch's rules (D123)", () => {
   });
 
   it("starts the marked playgrounds one after the other, in document order, once each, when near", async () => {
-    const autorun = await page("marked", host);
+    const { autorun } = page("marked", host);
     const [a, b, c] = elements(3) as [Element, Element, Element];
     const log: string[] = [];
     const finish: (() => void)[] = [];
@@ -100,7 +100,7 @@ describe("the autorun switch's rules (D123)", () => {
       addEventListener: (_: string, f: () => void) => listeners.push(f),
     };
     vi.stubGlobal("document", doc);
-    const again = await page("marked", host);
+    const { autorun: again } = page("marked", host);
     const make = (near: Element, name: string): AutorunEntry => ({
       near,
       facts: () => good,

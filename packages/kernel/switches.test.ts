@@ -13,7 +13,7 @@ vi.mock("../sandbox/network/page.ts", () => ({
   },
 }));
 vi.mock("../sandbox/autorun/page.ts", () => ({
-  page: async () => ({ permits: () => true, enlist: () => () => {} }),
+  page: () => ({ autorun: { permits: () => true, enlist: () => () => {} } }),
 }));
 
 const { autorunGate, networkHooks, rendererAllowed } = await import("./switches.ts");

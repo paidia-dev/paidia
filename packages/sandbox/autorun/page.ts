@@ -45,7 +45,7 @@ const inOrder = (a: AutorunEntry, b: AutorunEntry): number =>
       ? -1
       : 1;
 
-export async function page(_settings: "marked", host: PageHost): Promise<Autorun> {
+export function page(_value: "marked" | "off", host: PageHost): { autorun: Autorun } {
   /** Near the viewport now, in no particular order. */
   const ready = new Set<AutorunEntry>();
   const waiting = new Map<Element, AutorunEntry>();
@@ -73,7 +73,7 @@ export async function page(_settings: "marked", host: PageHost): Promise<Autorun
   };
   document.addEventListener("visibilitychange", pump);
 
-  return {
+  const autorun: Autorun = {
     permits: (facts) => allowed(facts, world()),
     enlist(entry) {
       if (typeof IntersectionObserver === "undefined") return () => {};
@@ -99,4 +99,5 @@ export async function page(_settings: "marked", host: PageHost): Promise<Autorun
       };
     },
   };
+  return { autorun };
 }

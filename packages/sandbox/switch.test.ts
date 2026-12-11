@@ -8,15 +8,7 @@ import type * as networkPage from "./network/page.ts";
 import { network } from "./network/validate.ts";
 import type * as renderersPage from "./renderers/page.ts";
 import { renderers } from "./renderers/validate.ts";
-import type {
-  Autorun,
-  Hook,
-  HookHosts,
-  PageHooks,
-  PageHost,
-  Switch,
-  SwitchPage,
-} from "./switch.ts";
+import type { Hook, HookHosts, PageHooks, PageHost, Switch, SwitchPage } from "./switch.ts";
 
 describe("the shape of a switch (D134)", () => {
   it("is closed towards the kernel: what it lends, and where it asks", () => {
@@ -34,8 +26,7 @@ describe("the shape of a switch (D134)", () => {
       SwitchPage<"built-in" | "package" | readonly string[], "renderer">
     >();
     expectTypeOf<typeof markupPage>().toExtend<SwitchPage<"html" | "text", "markup">>();
-    // The autorun page side gives the hook itself: the list of the switches wraps it.
-    expectTypeOf<ReturnType<typeof autorunPage.page>>().resolves.toEqualTypeOf<Autorun>();
+    expectTypeOf<typeof autorunPage>().toExtend<SwitchPage<"marked" | "off", "autorun">>();
 
     // What the kernel lends none, or not always, is not there to use.
     expectTypeOf<HookHosts["markup"]>().toBeUndefined();

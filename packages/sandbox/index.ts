@@ -14,21 +14,12 @@ import { network } from "./network/validate.ts";
 import { renderers } from "./renderers/validate.ts";
 import type { Hook, Switch } from "./switch.ts";
 
-/** The autorun page side gives its rules alone; the list gives them the name of their hook. */
-const autorunSide = { load: () => import("./autorun/page.ts") };
-
 const row = <S, H extends Hook>(s: Switch<S, H>): Switch<S, H> => Object.freeze(s);
 
 /** Every switch of `rules.ts`, in its order, with its page side. */
 export const SWITCHES = Object.freeze([
   row({ rules: network, load: () => import("./network/page.ts") }),
   row({ rules: renderers, load: () => import("./renderers/page.ts") }),
-  row({
-    rules: autorun,
-    load: async () => {
-      const { page } = await autorunSide.load();
-      return { page: async (_value, host) => ({ autorun: await page("marked", host) }) };
-    },
-  }),
+  row({ rules: autorun, load: () => import("./autorun/page.ts") }),
   row({ rules: markup, load: () => import("./markup/page.ts") }),
 ] as const);
