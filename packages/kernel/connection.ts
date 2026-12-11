@@ -286,8 +286,11 @@ function asTimeout(error: unknown, output: string | undefined): unknown {
  * Opens a connection to `language`'s engine for one document: finds the package, picks the
  * registry (base, scope, remote, and a registry of its own for foreign code) and holds the engine until `close()`.
  */
-export async function open(language: string, options: OpenOptions): Promise<Connection> {
+export async function open(language: string, given: OpenOptions): Promise<Connection> {
   startReader();
+  // Only what the caller gave, read once: a `base`, `scope`, `remote` or `follows` on
+  // `Object.prototype` is none.
+  const options = own(given);
   const choice = chooseRemote(options.remote);
   if (choice.kind === "unknown")
     throw new PlaygroundError(

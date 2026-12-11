@@ -85,7 +85,9 @@ export function startRemoteWorker(
         reject(new Error("the remote's first frame is neither queued nor a welcome"));
         return;
       }
-      if ("queued" in frame.value) queued.push(frame.value.queued);
+      // Its own key: a `queued` on `Object.prototype` makes no welcome a place in a queue.
+      const before = frame.value;
+      if (Object.hasOwn(before, "queued")) queued.push((before as { queued: number }).queued);
       else {
         state.welcomed = true;
         resolve();

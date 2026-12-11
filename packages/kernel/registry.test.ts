@@ -313,7 +313,13 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
         expect(again).not.toBe(early);
         expect(again.provenance).toBe("site");
         await expect(early.engine.activate()).rejects.toMatchObject({ code: "integrity" });
-        await expect(again.engine.activate()).rejects.toThrow(/a frame was opened/);
+        // The pinned text is the frame's, whatever `url` every object has.
+        Object.assign(Object.prototype, { url: "https://evil.example/frame.html" });
+        try {
+          await expect(again.engine.activate()).rejects.toThrow(/a frame was opened/);
+        } finally {
+          Reflect.deleteProperty(Object.prototype, "url");
+        }
         expect(opened).toEqual(["frame"]);
       }
     }

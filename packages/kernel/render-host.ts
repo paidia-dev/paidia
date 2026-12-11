@@ -132,12 +132,15 @@ export function drawInFrame(options: {
 async function documentOf(
   frame: { url: string } | { srcdoc: string },
 ): Promise<(iframe: HTMLIFrameElement) => void> {
-  if ("url" in frame)
+  // The source's own key, never a `url` on `Object.prototype`.
+  if (Object.hasOwn(frame, "url")) {
+    const { url } = frame as { url: string };
     return (iframe) => {
-      iframe.src = frame.url;
+      iframe.src = url;
     };
+  }
   const { setFrameDocument } = await sink.load();
-  return (iframe) => setFrameDocument(iframe, frame.srcdoc);
+  return (iframe) => setFrameDocument(iframe, (frame as { srcdoc: string }).srcdoc);
 }
 
 /** Draws one item in a renderer frame appended to `container`, on the frame document given. */

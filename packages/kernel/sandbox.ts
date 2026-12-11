@@ -124,15 +124,17 @@ async function openFrameOnce(
     loadGraceMs?: number;
   },
 ): Promise<Launcher> {
-  const url = "url" in source ? source.url : "about:srcdoc";
+  // The source's own key: a `url` on `Object.prototype` must not turn the pinned text into a URL.
+  const served = Object.hasOwn(source, "url") ? (source as { url: string }) : undefined;
+  const url = served ? served.url : "about:srcdoc";
   const iframe = document.createElement("iframe");
   iframe.setAttribute("sandbox", "allow-scripts");
   iframe.setAttribute("title", "Playground sandbox");
   iframe.setAttribute("aria-hidden", "true");
   iframe.tabIndex = -1;
   iframe.hidden = true;
-  if ("url" in source) iframe.src = source.url;
-  else setInline(iframe, source.srcdoc, await sink.load());
+  if (served) iframe.src = served.url;
+  else setInline(iframe, (source as { srcdoc: string }).srcdoc, await sink.load());
   const parent = options.parent ?? document.body;
 
   const port = await new Promise<MessagePort>((resolve, reject) => {
@@ -158,7 +160,7 @@ async function openFrameOnce(
     // before it: only a frame that has not answered by then is suspect.
     iframe.addEventListener("load", () => {
       // An inline frame has its two seconds (`openInlineFrame`), not this grace.
-      if (answered || "srcdoc" in source) return;
+      if (answered || !served) return;
       grace = setTimeout(
         () => fail(`the sandbox frame was refused (${url})`),
         options.loadGraceMs ?? 3_000,
@@ -173,7 +175,7 @@ async function openFrameOnce(
         const failure = new PlaygroundError(
           "sandbox-mismatch",
           `the sandbox frame ${url} reports the policy "${event.data.policy.slice(0, 300)}", expected "${expectedPolicy(options.policy, extra)}" (its script hash apart): the wrong document is served, or it was changed`,
-          "url" in source ? { url } : {},
+          served ? { url } : {},
         );
         console.error(failure.message);
         end(failure);

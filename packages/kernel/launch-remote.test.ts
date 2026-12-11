@@ -134,7 +134,14 @@ describe("a worker on the remote", () => {
     await tick();
     expect(queued).toEqual([2, 1]);
     expect(ready).toBe(false);
-    socket.say(welcome(2, { memoryMiB: 64, cpuSeconds: 5 }));
+    // The welcome is one, whatever every object has: only the remote's own `queued` counts.
+    Object.assign(Object.prototype, { queued: 3 });
+    try {
+      socket.say(welcome(2, { memoryMiB: 64, cpuSeconds: 5 }));
+    } finally {
+      Reflect.deleteProperty(Object.prototype, "queued");
+    }
+    expect(queued).toEqual([2, 1]);
     await launched.ready;
     expect(welcomed).toHaveLength(1);
     const got: string[] = [];

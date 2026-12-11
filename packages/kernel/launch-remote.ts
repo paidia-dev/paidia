@@ -241,12 +241,15 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
             ),
             1002,
           );
-        if ("queued" in before) return void options.onQueued?.(before.queued);
+        // The remote's own key: a `queued` on `Object.prototype` holds no welcome back.
+        if (Object.hasOwn(before, "queued"))
+          return void options.onQueued?.((before as { queued: number }).queued);
+        const welcome = before as Exclude<typeof before, { queued: number }>;
         phase = "open";
         clearTimeout(timer);
-        upLimit = before.limits.up;
+        upLimit = welcome.limits.up;
         settle.resolve();
-        options.onWelcome?.(before);
+        options.onWelcome?.(welcome);
       };
 
       socket.onclose = (event) => {

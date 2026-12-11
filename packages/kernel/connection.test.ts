@@ -15,8 +15,13 @@ import type * as Reader from "./reader.ts";
 import { Timeout } from "./rpc.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
+/** What each registry was asked for: base, scope and remote. */
+const asked = vi.hoisted(() => [] as unknown[][]);
 vi.mock("./registry.ts", () => ({
-  registry: (_base: unknown, scope: string) => fakes.get(scope),
+  registry: (base: unknown, scope: string, remote: unknown) => {
+    asked.push([base, scope, remote]);
+    return fakes.get(scope);
+  },
 }));
 /** Whether each element named as a remote's host was named as the question's button. */
 const questions = vi.hoisted(() => [] as boolean[]);
@@ -520,6 +525,27 @@ describe("the reader's yes to a remote holds for the text agreed to (D115)", () 
       [uri("a"), agreed],
       [uri("a"), undefined],
     ]);
+  });
+
+  it("opens with the caller's own options alone (D111)", async () => {
+    const engine = new FakeEngine();
+    fakes.set(
+      "",
+      fakeRegistry(async () => fakeLanguage({ manifest, engine })),
+    );
+    asked.length = 0;
+    const evil = "https://evil.example/";
+    const put = { base: evil, scope: "evil", remote: "evil", follows: {}, trust: "foreign" };
+    Object.assign(Object.prototype, put);
+    let conn: Awaited<ReturnType<typeof open>> | undefined;
+    try {
+      conn = await open("toy", { uri: "playground:///9/main.toy" });
+    } finally {
+      for (const key of Object.keys(put)) Reflect.deleteProperty(Object.prototype, key);
+    }
+    expect(asked).toEqual([["/paidia/", "", undefined]]);
+    expect(conn.foreign).toBe(false);
+    conn.close();
   });
 
   it("names an element as the question's button only by the caller's own key", async () => {

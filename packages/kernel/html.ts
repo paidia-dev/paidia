@@ -75,14 +75,16 @@ const STOPS = words(
     "table tbody td tfoot th thead tr ul",
 );
 
-/** The attributes each element keeps; every other attribute is removed. */
-export const ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
-  "*": ["title", "lang", "dir"],
-  td: ["colspan", "rowspan", "align"],
-  th: ["colspan", "rowspan", "align"],
-  ol: ["start"],
-  a: ["href"],
-};
+const list = (...names: string[]): readonly string[] => Object.freeze(names);
+
+/** The attributes each element keeps, read by its own keys; every other attribute is removed. */
+export const ATTRIBUTES: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  "*": list("title", "lang", "dir"),
+  td: list("colspan", "rowspan", "align"),
+  th: list("colspan", "rowspan", "align"),
+  ol: list("start"),
+  a: list("href"),
+});
 
 let inert: Document | undefined;
 
@@ -92,7 +94,11 @@ const inertDocument = () => {
   return inert;
 };
 
-const kept = (name: string) => [...(ATTRIBUTES["*"] ?? []), ...(ATTRIBUTES[name] ?? [])];
+/** What `name` keeps: a list on `Object.prototype` is none. */
+const kept = (name: string) => [
+  ...(ATTRIBUTES["*"] ?? []),
+  ...((Object.hasOwn(ATTRIBUTES, name) && ATTRIBUTES[name]) || []),
+];
 
 /** The element as another, with what it holds and the attributes the new name keeps. */
 function rename(el: Element, name: string): Element {

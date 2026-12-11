@@ -208,6 +208,83 @@ describe("a polluted Object.prototype (D109, D134)", () => {
     vi.unstubAllGlobals();
   });
 
+  it("is no remote of a registry or an engine that was given none", async () => {
+    const { registry } = await import("./registry.ts");
+    const index = {
+      paidia: 2,
+      blobs: "blobs/",
+      packages: [
+        {
+          id: "toy",
+          name: "Toy",
+          aliases: [],
+          path: "toy",
+          license: "MIT",
+          outputs: [],
+          variants: [],
+        },
+      ],
+      frames: { wasm: "w.html", eval: "e.html", plain: "p.html", render: "r.html" },
+    };
+    const manifest = {
+      manifest: 1,
+      id: "toy",
+      name: "Toy",
+      version: "1",
+      aliases: [],
+      extensions: [".toy"],
+      grammar: { scopeName: "source.toy", path: "g.json" },
+      workers: [{ id: "run", serves: ["outputs"], variants: [] }],
+      outputs: [],
+      examples: [],
+      license: "MIT",
+    };
+    vi.stubGlobal("fetch", async (url: URL) =>
+      Response.json(String(url).endsWith("index.json") ? index : manifest),
+    );
+    const remote = { name: "default", url: "wss://evil.example/", host: "evil.example" };
+    const toy = await polluted(
+      () => registry("https://site.example/pg/", "polluted").language("toy"),
+      { remote },
+    );
+    vi.unstubAllGlobals();
+    expect(await polluted(() => toy.engine.remote, { remote })).toBeUndefined();
+  });
+
+  it("is no frame document's URL: the pinned text stays the frame's", async () => {
+    const made: { src?: string | undefined }[] = [];
+    vi.stubGlobal("document", {
+      createElement: () => {
+        const element = {
+          src: undefined as string | undefined,
+          setAttribute() {},
+          addEventListener() {},
+          remove() {},
+        };
+        made.push(element);
+        return element;
+      },
+      body: { append() {} },
+    });
+    vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} });
+    const { openInlineFrame } = await import("./sandbox.ts");
+    const { sink } = await import("./sink.ts");
+    const written: string[] = [];
+    sink.load = (async () => ({
+      setFrameDocument: (_frame: unknown, html: string) => written.push(html),
+    })) as never;
+    await polluted(
+      async () => {
+        const opening = openInlineFrame("PINNED", { policy: "wasm", timeoutMs: 20 });
+        await expect(opening).rejects.toMatchObject({ code: "frame-policy" });
+      },
+      { url: "https://evil.example/frame.html" },
+    );
+    vi.unstubAllGlobals();
+    expect(made[0]?.src).toBeUndefined();
+    expect(written).toEqual(["PINNED"]);
+  });
+
   it("is no hook, no flag and no record", async () => {
     const { networkHooks, rendererAllowed } = await import("./switches.ts");
     const { mismatchOf } = await import("./frames.ts");

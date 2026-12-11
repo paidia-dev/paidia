@@ -24,6 +24,7 @@ import {
   useRendererGate,
 } from "./catalog.ts";
 import { PlaygroundError } from "../protocol/error.ts";
+import { own } from "../protocol/freeze.ts";
 import { mintAutorun } from "./admit.ts";
 import type { FrameOpener } from "../sandbox/switch.ts";
 import { type RemoteSettings, sandboxSettings } from "./config.ts";
@@ -101,10 +102,12 @@ export class Registry {
   readonly #remote: RemoteSettings | undefined;
 
   constructor(base: string | URL, options: RegistryOptions = {}) {
-    this.catalog = options.catalog ?? new Catalog(base);
-    this.#releaseAfterMs = options.releaseAfterMs ?? 30_000;
-    this.#isForeign = options.foreign === true;
-    this.#remote = options.remote;
+    // Only what the caller gave: a `remote` on `Object.prototype` is no remote of this registry.
+    const { catalog, releaseAfterMs, foreign, remote } = own(options);
+    this.catalog = catalog ?? new Catalog(base);
+    this.#releaseAfterMs = releaseAfterMs ?? 30_000;
+    this.#isForeign = foreign === true;
+    this.#remote = remote;
     // A page that leaves for the back/forward cache must not hold a socket open: engines that
     // use the remote stop, and the reader's next Run starts them again (4001 `hidden`).
     if (this.#remote && typeof addEventListener === "function")
@@ -238,9 +241,9 @@ export class Registry {
             // The elements' own frame documents, whatever directory lists the package (D68).
             const byDefault: FrameOpener = async (kind) => {
               const source = await frameSource(kind, await releaseFrames());
-              return "url" in source
-                ? openFrame(source.url, { policy: kind })
-                : openInlineFrame(source.srcdoc, { policy: kind });
+              return Object.hasOwn(source, "url")
+                ? openFrame((source as { url: string }).url, { policy: kind })
+                : openInlineFrame((source as { srcdoc: string }).srcdoc, { policy: kind });
             };
             // Foreign code runs at the default: no network, whatever the page lists (D105).
             if (isForeign) return byDefault(policy);

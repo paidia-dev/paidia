@@ -157,7 +157,9 @@ export class Engine {
   /** Reasons the engine could not use something a worker said. */
   onMalformed: (reason: string) => void = () => {};
 
-  constructor(options: EngineOptions) {
+  constructor(given: EngineOptions) {
+    // Only what the caller gave: an option on `Object.prototype` (a `remote`, a `fetch`) is none.
+    const options = own(given);
     this.manifest = options.manifest;
     const me: EngineParts = {
       engine: this,

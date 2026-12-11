@@ -104,6 +104,11 @@ test("a server's Markdown is reduced to formatting and safe links", async ({ pag
     '<b onmouseover="x()" style="a:b">x</b><a ping="https://evil.test/" href="#f">y</a>',
   );
   expect(out).not.toMatch(/onmouseover|style=|ping=/);
+  // A list on Object.prototype keeps nothing: the attribute table is read by its own keys.
+  await page.evaluate(() => Object.assign(Object.prototype, { p: ["onclick"] }));
+  const polluted = await clean('<p onclick="x()">a</p>');
+  await page.evaluate(() => Reflect.deleteProperty(Object.prototype, "p"));
+  expect(polluted).toBe("<p>a</p>");
 });
 
 test("the HTML sink's nodes parse again to the same tree, and hold only listed elements and attributes", async ({
