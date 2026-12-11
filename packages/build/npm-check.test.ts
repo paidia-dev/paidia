@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { forbiddenImports, goldenList, identifiers, normalize, targets } from "./npm-check.ts";
+import {
+  forbiddenImports,
+  goldenList,
+  identifiers,
+  kernelExports,
+  normalize,
+} from "./npm-check.ts";
 import { moduleExports, rewriteImports } from "./npm-common.ts";
+import { EXPORTS, targets } from "./npm-exports.ts";
 
 describe("rewriteImports", () => {
   it("names the scoped packages for the protocol layer's relative imports", () => {
@@ -27,14 +34,16 @@ describe("rewriteImports", () => {
 describe("forbiddenImports", () => {
   it("lets only the Solid wrapper import Solid, and nothing import axe", () => {
     const solid = 'import { createSignal } from "solid-js";\nimport("@solidjs/web");';
-    expect(forbiddenImports("adapters/solid/index.js", solid)).toEqual([]);
+    expect(forbiddenImports("dist/adapters/solid/index.js", solid)).toEqual([]);
     expect(forbiddenImports("cdn/element/chunk.js", solid)).toEqual(["solid-js", "@solidjs/web"]);
-    expect(forbiddenImports("core/a.js", 'export * from "@solidjs/web/x";')).toEqual([
+    expect(forbiddenImports("dist/core/a.js", 'export * from "@solidjs/web/x";')).toEqual([
       "@solidjs/web/x",
     ]);
-    expect(forbiddenImports("astro/index.js", 'await import("@solidjs/web");')).toEqual([]);
-    expect(forbiddenImports("adapters/solid/a.js", 'import "axe-core";')).toEqual(["axe-core"]);
-    expect(forbiddenImports("core/a.js", 'import x from "../core/index.js";')).toEqual([]);
+    expect(forbiddenImports("dist/astro/index.js", 'await import("@solidjs/web");')).toEqual([]);
+    expect(forbiddenImports("dist/adapters/solid/a.js", 'import "axe-core";')).toEqual([
+      "axe-core",
+    ]);
+    expect(forbiddenImports("dist/core/a.js", 'import x from "../core/index.js";')).toEqual([]);
   });
 });
 
@@ -42,7 +51,7 @@ describe("the check's helpers", () => {
   it("names chunks without their hash", () => {
     expect(normalize("cdn/element/editor-Cj3AR-B9.js")).toBe("cdn/element/editor-HASH.js");
     expect(normalize("cdn/element/define.js")).toBe("cdn/element/define.js");
-    expect(normalize("core/index.js")).toBe("core/index.js");
+    expect(normalize("dist/core/a-longname.js")).toBe("dist/core/a-longname.js");
   });
 
   it("lists files sorted, without declarations", () => {
@@ -60,6 +69,18 @@ describe("the check's helpers", () => {
   it("finds the files an export names", () => {
     expect(targets({ types: "./a.d.ts", default: "./a.js" })).toEqual(["./a.d.ts", "./a.js"]);
     expect(targets("./x.css")).toEqual(["./x.css"]);
+  });
+
+  it("finds an export of the kernel, and the package has none (D111)", () => {
+    expect(
+      kernelExports({
+        "./kernel": "./dist/kernel/index.js",
+        "./node": { node: "./dist/kernel/node.js", default: "./dist/core/index.js" },
+        "./deep/*": "./dist/*",
+        "./core": "./dist/core/index.js",
+      }),
+    ).toEqual(["./kernel", "./node", "./deep/*"]);
+    expect(kernelExports(EXPORTS)).toEqual([]);
   });
 });
 

@@ -418,7 +418,7 @@ builds (or `assemble` and `site`, docs/hosts.md) plus a page with the element.
 
 ```ts
 // playwright.config.ts: serve the built directory, with the strict headers (or `none`, `site`)
-webServer: { command: "node node_modules/paidia/testing/serve.js dist 4310 full", url: "http://127.0.0.1:4310/index.json" },
+webServer: { command: "node node_modules/paidia/dist/testing/serve.js dist 4310 full", url: "http://127.0.0.1:4310/index.json" },
 ```
 
 ```ts

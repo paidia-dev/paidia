@@ -295,8 +295,8 @@ function renderOptions(values: {
   };
 }
 
-/** The `cdn/` directory of the npm package this file is part of (`build/cli.js` sits beside it). */
-const frameworkCdn = () => fileURLToPath(new URL("../cdn/", import.meta.url));
+/** The `cdn/` directory of the npm package this file is part of, as `dist/build/cli.js`. */
+const frameworkCdn = () => fileURLToPath(new URL("../../cdn/", import.meta.url));
 
 const read = (path: string | undefined) =>
   path === undefined ? Promise.resolve(undefined) : readFile(path, "utf8");

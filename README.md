@@ -299,8 +299,8 @@ a write of the page's own does not come back as an edit, and the reader's text s
 ignores an echo of a text it reported); `defaultValue` is the uncontrolled form. Handlers are
 `onChange(value, detail)`, `onState`, `onItems`, `onDiagnostics`, `onLink`, `onBind` and `onRender`,
 typed from the element's API. A named slot (`run-icon`) is a prop (`runIcon`, a node) drawn in a
-`<span slot>`. A bundled page whose playgrounds directory is not beside the bundle calls
-`configure({ base: "/paidia/" })` from `paidia/element/define` before any Run: the frame documents
+`<span slot>`. A bundled page whose playgrounds directory is not `/paidia/` calls
+`configure({ base: "/…/" })` from `paidia/element/define` before any Run: the frame documents
 come from that directory, never from an element's `base`, which names packages only.
 `usePlaygroundState(model, pick?)` and `useElementPlayground(ref)` read the model, and a component
 that reads one slice renders when the slice changes. In a React Server Component, pass
@@ -460,8 +460,17 @@ Apache-2.0 and what a language's own build imports; `@paidia/data` (MIT OR Apach
 names of `paidia/data`, for a program that reads snapshots or checks a catalogue and needs no
 more of the framework); and `@paidia/remote` (AGPL, for
 operators). `paidia` depends on the first two, which are the names to import. `packages.cdn` is the
-elements' files alone (`cdn/element/*`, which the package's exports point into), to self-host.
-Its exports: `paidia` (the framework-free model, an alias of `/core`); `paidia/solid`
+package's `cdn/` alone, to self-host.
+
+`paidia` holds the framework twice, and a page uses one of the two (docs/plan.md D135):
+
+- `dist/`, for a bundler: one file for each source, not minified. The exports of the model, the elements, the
+  wrappers and the tools point into it, and a deep path into it is no promise. It imports CodeMirror and the other packages by name, so the
+  site's bundle holds one copy of each, and one of Paidia: `configure()` from `paidia` is the elements' own. The playgrounds
+  directory is `/paidia/` unless `configure({ base })` says another.
+- `cdn/`, for a page that loads the files as they are, from its own site or a CDN (`paidia/cdn/*`).
+
+The exports: `paidia` (the framework-free model, an alias of `/core`); `paidia/solid`
 (the wrapper) and `/preact/signals`; `paidia/themes/<name>.css` (theme presets);
 `paidia/astro` (the integration) and `/astro/Playground.astro`; `paidia/static` (`renderStatic`, `itemsToHtml`: a playground as HTML, no DOM); `paidia/remark`, `/rehype`, `/markdown-it` and `/vite` (Markdown and Vite plugins, docs/fences.md); `paidia/element` and `/element/define`;
 `paidia/loader` (`defineFrom()`: the elements from a CDN, each file checked by hash) and

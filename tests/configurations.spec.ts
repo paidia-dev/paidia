@@ -592,8 +592,8 @@ test.describe("wrappers: rendered on a server and hydrated", () => {
         ],
         undefined,
       );
-      // paidia's bytes are the element's files and the wrapper's module. The framework's own
-      // runtime and the page's code are printed beside them.
+      // paidia's bytes are its own modules and the wrapper's. The framework, the other packages
+      // (CodeMirror is the site's own, D135) and the page's code are printed beside them.
       let own = 0;
       let chunked = 0;
       for (const { path, bytes } of files) {
@@ -605,7 +605,7 @@ test.describe("wrappers: rendered on a server and hydrated", () => {
       // Angular's build is minified and says what each chunk holds; the others' wrapper is measured alone.
       const wrapper = alone[framework] ?? chunked;
       console.log(
-        `wrappers ${framework}: paidia ${Math.round(own)} B (wrapper ${Math.round(wrapper)} B), the framework and the page ${Math.round(script - own)} B, ${script} B in all`,
+        `wrappers ${framework}: paidia ${Math.round(own)} B (wrapper ${Math.round(wrapper)} B), the framework, other packages and the page ${Math.round(script - own)} B, ${script} B in all`,
       );
       // Without `itemView`, `controlView` and their portals (D124). Angular's chunks hold only
       // the components the page imports, so it has no such number.

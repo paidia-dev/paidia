@@ -13,17 +13,22 @@ import { basename, isAbsolute, join, relative } from "node:path";
 const PACKAGES = join(import.meta.dirname, "..");
 
 /** As package.json has it: a pattern with no slash is a file's name, in any directory. */
-export const SIDE_EFFECTS = ["*.css", "./cdn/element/define.js", "./cdn/embed.js"] as const;
+export const SIDE_EFFECTS = [
+  "*.css",
+  "./dist/element/define.js",
+  "./cdn/element/define.js",
+  "./cdn/embed.js",
+] as const;
 
 /**
  * Whether the module `id` of a bundler does something when it is imported: for a source under
  * `packages/`, whether the package lists the file it is published as, `packages/a/b.ts` as
- * `./a/b.js`; for any other module, yes.
+ * `./dist/a/b.js`; for any other module, yes.
  */
 export function hasSideEffects(id: string): boolean {
   const path = isAbsolute(id) ? relative(PACKAGES, id) : "..";
   if (path.startsWith("..")) return true;
-  const published = `./${path.replace(/\.ts$/, ".js")}`;
+  const published = `./dist/${path.replace(/\.ts$/, ".js")}`;
   return SIDE_EFFECTS.some((pattern) =>
     pattern.startsWith("*") ? basename(path).endsWith(pattern.slice(1)) : pattern === published,
   );

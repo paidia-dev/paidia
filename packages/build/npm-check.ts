@@ -6,20 +6,20 @@
  *   out and chunk hashes are `HASH`), so a file that appears or goes is a
  *   change someone made on purpose,
  * - its `package.json` (name, `license`, `engines`, the dependencies it may
- *   have, every export's files present),
+ *   have, every export's files present, and none of them the kernel's, D111),
  * - its licences: no file of another part (the SPDX identifiers it holds),
  *   `reuse lint` on the unpacked directory,
  * - no `/nix/store` string in any file,
- * - no import of Solid outside `adapters/solid/` and `astro/index.js`, and none of the tests' `axe-core`,
+ * - no import of Solid outside `dist/adapters/solid/` and `dist/astro/index.js`, and none of the tests' `axe-core`,
  * - its size budget (`npm-budget.json`, bytes),
  * - a consumer: the packages installed into one `node_modules`, and every
  *   export resolved, and imported where Node can (the elements and the Solid
  *   components need a browser or a JSX plugin),
  * - a program that depends on `@paidia/data` alone: npm installs it and
  *   `@paidia/protocol`, and nothing else,
- * - the installed `paidia` command: `paidia --help` runs, and every file of `build/` imports
- *   (a file that reaches one the package lacks fails with `ERR_MODULE_NOT_FOUND`),
- * - the built kernel's browser entry (`kernel/index.js`): the same exports as its source.
+ * - "use client" at the head of each React module that is written with it,
+ * - the installed `paidia` command: `paidia --help` runs, and every file of `dist/build/` imports
+ *   (a file that reaches one the package lacks fails with `ERR_MODULE_NOT_FOUND`).
  *
  *   node packages/build/npm-check.ts <tarballs-dir> <node_modules> [--update]
  *
@@ -42,6 +42,7 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { licenses, names, type PackageId } from "./npm-common.ts";
+import { targets } from "./npm-exports.ts";
 
 const ids = Object.keys(names) as PackageId[];
 const here = import.meta.dirname;
@@ -68,8 +69,9 @@ const allowedDependencies: Record<PackageId, (name: string) => boolean> = {
   main: (n) => n !== names.remote,
 };
 
-/** A file's path as the golden list names it: a chunk's hash is `HASH`. */
+/** A file's path as the golden list names it: the hash of a chunk of `cdn/` is `HASH`. */
 export function normalize(path: string): string {
+  if (!path.startsWith("cdn/")) return path;
   return path
     .replace(/-[A-Za-z0-9_-]{8}(\.js)$/, "-HASH$1")
     .replace(/\/[0-9a-f]{12}\.html$/, "/HASH.html");
@@ -101,17 +103,17 @@ export function forbiddenImports(file: string, text: string): string[] {
   const names =
     /(?:from|import)\s*\(?\s*["'](solid-js|@solidjs\/[^"']*|axe-core|@axe-core\/[^"']*)/g;
   // The Astro integration reads Solid's hydration script when the site has Solid installed.
-  const solidAllowed = file.startsWith("adapters/solid/") || file === "astro/index.js";
+  const solidAllowed = file.startsWith("dist/adapters/solid/") || file === "dist/astro/index.js";
   return [...text.matchAll(names)]
     .map((m) => m[1] ?? "")
     .filter((name) => !(solidAllowed && /^(solid-js|@solidjs\/)/.test(name)));
 }
 
-/** The files an `exports` value names. */
-export function targets(value: unknown): string[] {
-  if (typeof value === "string") return [value];
-  if (value && typeof value === "object") return Object.values(value).flatMap(targets);
-  return [];
+/** The exports that name a file of the kernel, which only the package's own files import (D111). */
+export function kernelExports(exports: Readonly<Record<string, unknown>>): string[] {
+  return Object.keys(exports).filter((key) =>
+    targets(exports[key]).some((path) => /^\.\/(?:dist\/)?(?:kernel\/|\*)/.test(path)),
+  );
 }
 
 /** Every file of a directory, as paths relative to it, with `/`. */
@@ -215,6 +217,8 @@ if (import.meta.main) {
     for (const [key, value] of Object.entries(manifest.exports ?? {}))
       for (const t of targets(value))
         if (!t.includes("*") && !existsSync(join(dir, t))) fail(id, `export ${key}: no file ${t}`);
+    for (const key of kernelExports(manifest.exports ?? {}))
+      fail(id, `export ${key} names a file of the kernel`);
     const texts = readdirSync(join(dir, "LICENSES"))
       .map((f) => f.replace(/\.txt$/, ""))
       .sort();
@@ -272,8 +276,8 @@ if (import.meta.main) {
         const target = targets(value).at(-1) ?? "";
         const [before = "", after = ""] = target.slice(2).split("*");
         const dir = join(installed, manifest.name, before);
-        for (const f of readdirSync(dir).filter((name) => name.endsWith(after))) {
-          const step = /\.(css|json)$/.test(f) ? "resolve" : "load";
+        for (const f of listFiles(dir).filter((name) => name.endsWith(after))) {
+          const step = key.startsWith("./cdn/") || /\.(css|json)$/.test(f) ? "resolve" : "load";
           steps.push(
             `${step}(${JSON.stringify(spec.replace("*", f.slice(0, f.length - after.length)))})`,
           );
@@ -357,37 +361,36 @@ if (checkCatalogue({ $lang: "en", none: "x" }).length !== 1 || typeof validateSn
   );
   if (!reads.ok) fail("data", `a program of ${names.data}:\n${reads.output}`);
 
-  // The installed command and every module it ships under `build/`: each import must resolve
+  // React's bundlers read "use client" at the head of a file: each file that is written with it.
+  const wrapper = "adapters/react";
+  for (const f of listFiles(join(here, "..", wrapper)).filter((name) => /\.ts$/.test(name))) {
+    const first = (path: string) => readFileSync(path, "utf8").split("\n", 1)[0];
+    const built = join(installed, names.main, "dist", wrapper, f.replace(/ts$/, "js"));
+    if (first(join(here, "..", wrapper, f)) === '"use client";' && first(built) !== '"use client";')
+      fail("main", `dist/${wrapper}/${f.replace(/ts$/, "js")} does not start with "use client"`);
+  }
+
+  // The installed command and every module it ships under `dist/build/`: each import must resolve
   // inside the package (or its dependencies), not in the source tree.
-  const mainDir = join(installed, names.main);
-  const help = run("node", [join(mainDir, "build", "cli.js"), "--help"], consumer);
+  const tools = join(installed, names.main, "dist", "build");
+  const help = run("node", [join(tools, "cli.js"), "--help"], consumer);
   if (!help.ok) fail("main", `paidia --help:\n${help.output}`);
-  for (const f of readdirSync(join(mainDir, "build")).filter((name) => name.endsWith(".js"))) {
+  for (const f of readdirSync(tools).filter((name) => name.endsWith(".js"))) {
     const load = run(
       "node",
       [
         "--input-type=module",
         "-e",
-        `await import(${JSON.stringify(pathToFileURL(join(mainDir, "build", f)).href)})`,
+        `await import(${JSON.stringify(pathToFileURL(join(tools, f)).href)})`,
       ],
       consumer,
     );
     if (!load.ok)
       fail(
         "main",
-        `build/${f} does not import:\n${load.output.split("\n").slice(0, 6).join("\n")}`,
+        `dist/build/${f} does not import:\n${load.output.split("\n").slice(0, 6).join("\n")}`,
       );
   }
-
-  // The built kernel's browser entry exports what its source does (D111; the list is held by
-  // packages/kernel/index.test.ts).
-  const keys = async (url: string) =>
-    Object.keys(await import(url))
-      .sort()
-      .join(", ");
-  const built = await keys(pathToFileURL(join(installed, names.main, "kernel", "index.js")).href);
-  const source = await keys(new URL("../kernel/index.ts", import.meta.url).href);
-  if (built !== source) fail("main", `kernel/index.js exports ${built}; its source, ${source}`);
 
   if (problems.length > 0) {
     console.error(`npm-check:\n${problems.map((p) => `  ${p}`).join("\n")}`);

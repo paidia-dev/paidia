@@ -89,7 +89,7 @@ export const MODULES = {
       "`paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116)",
     by: [
       "a view with controls (`<paidia-playground>`, `<paidia-output controls>`)",
-      "a bundler's `import` of `paidia/controls`",
+      "a page's script that imports `controls.js`",
     ],
     loads: "near",
     needs: [],
@@ -103,7 +103,7 @@ export const MODULES = {
       "`<paidia-playground>`",
       "`<paidia-output>`",
       "`<paidia-items>`",
-      "a bundler's `import` of `paidia/items`",
+      "a page's script that imports `items.js`",
     ],
     loads: "near",
     needs: ["define"],
@@ -647,7 +647,7 @@ export const MODULES = {
   },
   index: {
     holds: "`paidia/element`: the classes without defining them, `configure`, `upgrade()`",
-    by: ["a bundler's `import` of `paidia/element`"],
+    by: ["a page's script that imports `index.js`"],
     loads: "parse",
     needs: [],
     entry: "element/index.ts",
@@ -667,7 +667,7 @@ export const MODULES = {
   "highlight-build": {
     holds:
       "`paidia/highlight`, for a build or a bundler: the same, and the `Highlighter` that colours code at build time, translating a grammar's patterns itself (D121)",
-    by: ["a bundler's `import` of `paidia/highlight`"],
+    by: ["a page's script that imports `highlight-build.js`"],
     loads: "parse",
     needs: [],
     entry: "element/highlight-build.ts",
@@ -676,7 +676,7 @@ export const MODULES = {
   },
   "items-api": {
     holds: "`paidia/items`: items checked and printed, no DOM",
-    by: ["a bundler's `import` of `paidia/items`"],
+    by: ["a page's script that imports `items.js`"],
     loads: "parse",
     needs: ["define"],
     entry: "element/items-api.ts",

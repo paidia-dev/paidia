@@ -1,11 +1,12 @@
 /**
- * Finishes the npm package `paidia` (docs/plan.md D35, D82) in a
- * directory that `tsc -p tsconfig.npm.json` filled with the compiled framework
- * and that `packages/element/build.ts` filled with the elements (`cdn/element/`):
- * writes its package.json, and copies the stylesheet, the licence texts and a
- * README.
+ * Finishes the npm package `paidia` (docs/plan.md D35, D82, D135) in a
+ * directory whose `dist/` holds the framework's modules (`npm-dist.ts`) with their
+ * declarations, and whose `cdn/element/` holds the built elements
+ * (`packages/element/build.ts`): writes its package.json (the exports are
+ * `npm-exports.ts`), and copies the style sheets, the catalogues, the licence texts and
+ * a README.
  *
- *   node packages/build/npm.ts <dir>
+ *   node packages/build/npm.ts <package-dir>
  *
  * The package is JavaScript with types; the Svelte components are source, which the site's
  * Svelte build compiles, and the Angular components are partially compiled (Angular's library
@@ -24,18 +25,20 @@ import {
   readRepo,
   rewriteTree,
   root,
-  walk,
   writeLicences,
 } from "./npm-common.ts";
+import { EXPORTS } from "./npm-exports.ts";
 import { SIDE_EFFECTS } from "../element/side-effects.ts";
 import { minifyCss } from "../element/sheets.ts";
 import { type Catalogue, checkCatalogue } from "../data/messages.ts";
 
 const [dir] = process.argv.slice(2);
 if (!dir) {
-  console.error("usage: npm.ts <dir>");
+  console.error("usage: npm.ts <package-dir>");
   process.exit(2);
 }
+const dist = join(dir, "dist");
+const packages = join(root, "packages");
 const repo = await readRepo();
 
 // The framework and the protocol layer's code that the element's chunks bundle
@@ -50,79 +53,6 @@ const pick = (keep: (name: string) => boolean) =>
       .filter(([name]) => keep(name))
       .map(([name, version]) => [name, range(version)]),
   );
-
-// The element's built files are one physical copy, `cdn/element/` (D82): the
-// exports point into it and a CDN serves it from the same path. Its types sit
-// beside it, in `element/`.
-const element = (types: string, js: string) => ({
-  types: `./element/${types}.d.ts`,
-  default: `./cdn/element/${js}.js`,
-});
-
-// The exports. A package that lands later adds one line here (D82).
-const exports = {
-  ".": "./core/index.js",
-  "./core": "./core/index.js",
-  "./data": "./data/index.js",
-  "./i18n": "./core/i18n.js",
-  "./locales/*": { types: "./locales/*.d.ts", default: "./locales/*.js" },
-  "./element": element("index", "index"),
-  "./element/define": element("define", "define"),
-  "./highlight": element("highlight-build", "highlight-build"),
-  "./items": element("items-api", "items"),
-  "./controls": element("controls", "controls"),
-  "./loader": element("loader", "loader"),
-  "./embed": "./cdn/embed.js",
-  "./static.css": "./element/static.css",
-  "./themes/*.css": "./themes/*.css",
-  "./headers": "./headers/index.js",
-  "./serve": "./serve/index.js",
-  "./build": "./build/index.js",
-  "./astro": "./astro/index.js",
-  "./astro/Playground.astro": "./astro/Playground.astro",
-  "./static": "./static/index.js",
-  "./remark": "./markdown/remark.js",
-  "./rehype": "./markdown/rehype.js",
-  "./markdown-it": "./markdown/markdown-it.js",
-  "./vite": "./markdown/vite.js",
-  "./precompute": "./build/precompute.js",
-  "./exercises": "./conformance/exercises.js",
-  "./conformance": "./conformance/index.js",
-  // The kernel's Node entry (an engine with an injected launcher, the reader token) only under
-  // Node (D111): a browser build of `paidia/testing` never resolves it.
-  "./testing": { node: "./testing/node.js", default: "./testing/index.js" },
-  "./custom-elements.json": "./element/custom-elements.json",
-  "./html-custom-data.json": "./element/html-custom-data.json",
-  "./web-types.json": "./element/web-types.json",
-  // The wrappers (D87): a framework is an optional peer. `./react/server` is the same file
-  // for a server component, under the condition React's bundlers set for one.
-  "./react": { types: "./adapters/react/index.d.ts", default: "./adapters/react/index.js" },
-  "./react/server": {
-    types: "./adapters/react/server.d.ts",
-    "react-server": "./adapters/react/server.js",
-    default: "./adapters/react/server.js",
-  },
-  "./preact": { types: "./adapters/preact/index.d.ts", default: "./adapters/preact/index.js" },
-  "./preact/signals": {
-    types: "./adapters/preact/signals.d.ts",
-    default: "./adapters/preact/signals.js",
-  },
-  "./vue": { types: "./adapters/vue/index.d.ts", default: "./adapters/vue/index.js" },
-  // Svelte libraries ship components as source: the site's build compiles them.
-  "./svelte": {
-    types: "./adapters/svelte/index.d.ts",
-    svelte: "./adapters/svelte/index.js",
-    default: "./adapters/svelte/index.js",
-  },
-  // Solid 2 components, plain JavaScript (written with `Dynamic`, no JSX) (D127).
-  "./solid": { types: "./adapters/solid/index.d.ts", default: "./adapters/solid/index.js" },
-  // Partially compiled by ngc (D127): the site's Angular build links it.
-  "./angular": { types: "./adapters/angular/index.d.ts", default: "./adapters/angular/index.js" },
-  // JSX and template types of the bare elements, for a site that uses no wrapper.
-  "./types/solid": { types: "./element/generated/solid.d.ts" },
-  "./types/vue": { types: "./element/generated/vue.d.ts" },
-  "./types/svelte": { types: "./element/generated/svelte.d.ts" },
-};
 
 // The frameworks a wrapper is for: peers that a site using none need not install.
 const frameworks = {
@@ -152,10 +82,10 @@ const manifest = {
   repository: repo.repository,
   type: "module",
   engines: { node: ">=22.12" },
-  customElements: "./element/custom-elements.json",
+  customElements: "./dist/element/custom-elements.json",
   sideEffects: SIDE_EFFECTS,
-  bin: { paidia: "./build/cli.js" },
-  exports,
+  bin: { paidia: "./dist/build/cli.js" },
+  exports: EXPORTS,
   peerDependencies: {
     ...pick(shared),
     ...frameworks,
@@ -177,41 +107,40 @@ const manifest = {
   },
 };
 
-// `protocol/` and `worker/` were compiled with the rest to type-check it; the
-// scoped packages hold them, and the compiled files import those by name.
-await rm(join(dir, "protocol"), { recursive: true, force: true });
-await rm(join(dir, "worker"), { recursive: true, force: true });
-await rewriteTree(dir, (path) => path === join(dir, "cdn"));
-// The compiler also wrote the element's sources that it followed from the wrappers' import of
-// `paidia/element/define`: only their declarations belong in `element/` (the built
-// copy is `cdn/element/`, D82). Three stay as JavaScript: `build/module-report.js` imports them
-// (the module table and the size measure over a built `cdn/element/`, D124).
-const buildTools = ["modules.js", "sizes.js", "chunks.js"].map((f) => join(dir, "element", f));
-for await (const file of walk(join(dir, "element")))
-  if (/\.jsx?$/.test(file) && !buildTools.includes(file)) await rm(file);
+// The compiler wrote declarations of the protocol and the worker library too; the scoped packages
+// hold them, and the others import those by name.
+await rm(join(dist, "protocol"), { recursive: true, force: true });
+await rm(join(dist, "worker"), { recursive: true, force: true });
+await rewriteTree(dist);
 
 await writeFile(join(dir, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 await writeFile(
-  join(dir, "element", "static.css"),
-  await minifyCss(await readFile(join(root, "packages", "element", "static.css"), "utf8")),
+  join(dist, "element", "static.css"),
+  await minifyCss(await readFile(join(packages, "element", "static.css"), "utf8")),
 );
 // The theme presets (packages/themes/generate.ts): `themes/<name>.css` and `themes/all.css`.
 await mkdir(join(dir, "themes"), { recursive: true });
-for (const file of await readdir(join(root, "packages", "themes", "css")))
-  await copyFile(join(root, "packages", "themes", "css", file), join(dir, "themes", file));
-await copyFile(
-  join(root, "packages", "element", "custom-elements.json"),
-  join(dir, "element", "custom-elements.json"),
-);
-// The editors' data, and the JSX and template types of the bare elements (D87).
-for (const file of ["html-custom-data.json", "web-types.json"])
-  await copyFile(join(root, "packages", "element", file), join(dir, "element", file));
-await mkdir(join(dir, "element", "generated"), { recursive: true });
-for (const file of ["solid.d.ts", "vue.d.ts", "svelte.d.ts"])
-  await copyFile(
-    join(root, "packages", "element", "generated", file),
-    join(dir, "element", "generated", file),
-  );
+for (const file of await readdir(join(packages, "themes", "css")))
+  await copyFile(join(packages, "themes", "css", file), join(dir, "themes", file));
+// What no compiler writes: the editors' data, the JSX and template types of the bare elements
+// (D87), the Svelte components with the declaration of each (D89) and the Astro component, which
+// are source that the site compiles.
+await mkdir(join(dist, "element", "generated"), { recursive: true });
+await mkdir(join(dist, "adapters", "svelte", "generated"), { recursive: true });
+const svelte = await readdir(join(packages, "adapters", "svelte", "generated"));
+for (const file of [
+  "element/custom-elements.json",
+  "element/html-custom-data.json",
+  "element/web-types.json",
+  "element/generated/solid.d.ts",
+  "element/generated/vue.d.ts",
+  "element/generated/svelte.d.ts",
+  ...svelte
+    .filter((name) => /\.svelte(?:\.d\.ts)?$/.test(name))
+    .map((name) => `adapters/svelte/generated/${name}`),
+  "astro/Playground.astro",
+])
+  await copyFile(join(packages, file), join(dist, file));
 // Message catalogues, `paidia/locales/<tag>` (D81, D103): English, as the one to copy, and
 // each reviewed catalogue, all in locales/<tag>.json (not the notes file). A bundler imports
 // one and passes it to `registerLocale`.
@@ -234,22 +163,9 @@ for (const [tag, catalogue] of Object.entries(catalogues)) {
   );
   await writeFile(
     join(dir, "locales", `${tag}.d.ts`),
-    'import type { Catalogue } from "../data/messages.js";\ndeclare const catalogue: Catalogue;\nexport default catalogue;\n',
+    'import type { Catalogue } from "../dist/data/messages.js";\ndeclare const catalogue: Catalogue;\nexport default catalogue;\n',
   );
 }
-// The Svelte components are source too (D89), with the declaration of each.
-await mkdir(join(dir, "adapters", "svelte", "generated"), { recursive: true });
-for (const file of await readdir(join(root, "packages", "adapters", "svelte", "generated")))
-  if (file.endsWith(".svelte") || file.endsWith(".svelte.d.ts"))
-    await copyFile(
-      join(root, "packages", "adapters", "svelte", "generated", file),
-      join(dir, "adapters", "svelte", "generated", file),
-    );
-// The Astro component is source: Astro compiles it in the site.
-await copyFile(
-  join(root, "packages", "astro", "Playground.astro"),
-  join(dir, "astro", "Playground.astro"),
-);
 await copyFile(join(root, "LICENSE-MIT"), join(dir, "LICENSE-MIT"));
 await copyFile(join(root, "LICENSE-APACHE"), join(dir, "LICENSE-APACHE"));
 await writeLicences(dir, "main");
@@ -269,9 +185,10 @@ source), \`/solid\` and \`/angular\` (components, partially compiled) (the wrapp
 hooks, composables, runes or signals over the model; the framework is an optional peer), \`/types/solid\`, \`/types/vue\` and \`/types/svelte\` (types of the bare
 elements), and \`/custom-elements.json\`, \`/html-custom-data.json\` and \`/web-types.json\` (editor data).
 The protocol layer and the worker library are the packages \`@paidia/protocol\` and
-\`@paidia/worker\`; \`@paidia/data\` is \`paidia/data\` by itself, for a program that needs no more. The elements' built files are one copy, in \`cdn/element/\`
-(the exports point into it; a CDN serves it from there), with \`chunks.json\`, the hash of each
-file; \`cdn/embed.js\` and \`cdn/frames/\` (the frame documents) sit beside it. The \`paidia\` command
+\`@paidia/worker\`; \`@paidia/data\` is \`paidia/data\` by itself, for a program that needs no more. The package holds the framework twice. \`dist/\` is
+for a bundler: one file for each source, not minified; the exports of the model, the elements, the wrappers and the tools point into it. \`cdn/\` is for a page that loads the files as they are, from
+its own site or a CDN: \`cdn/element/\` (the built elements) with \`chunks.json\`, the hash of each
+file, \`cdn/embed.js\` and \`cdn/frames/\` (the frame documents); \`paidia/cdn/*\` names them. A page uses one of the two. The \`paidia\` command
 (\`check\`, \`exercises\`, \`precompute\`, \`compose\`, \`headers\`, \`frames\`, \`verify\`, \`serve\`, \`theme\`) is its bin.
 Built from https://github.com/paidia-dev/paidia, whose README says how to use it
 ("In an npm build").

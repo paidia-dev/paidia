@@ -23,6 +23,22 @@ One tag in `<head>` (README, "A page with no build"):
 A site that serves its own built directory loads `/paidia/element/define.js` instead
 (`data-upgrade` works on it too). The elements need no build step and no framework.
 
+### A bundler, or the files as they are
+
+The npm package `paidia` holds the framework twice. Use one of the two on a page.
+
+| The site | Uses | How |
+|---|---|---|
+| builds its scripts with a bundler (Vite, webpack, esbuild, a framework's own build) | `dist/` | `import "paidia/element/define"`, or a wrapper (`paidia/react`, …); the exports of the model, the elements, the wrappers and the tools point there |
+| loads files as they are, from its own origin | `cdn/` | a script tag for the built directory's `element/define.js`, or for `cdn/element/define.js` of the package |
+| loads files as they are, from another origin (a CDN) | `cdn/` | `embed.js` above, or `defineFrom()` of `paidia/loader` (README, "A page with no build") |
+
+- **Never load `dist/` from a CDN.** It has no table of hashes, so nothing checks its files, and a browser
+  cannot find the packages it imports by name. `cdn/` holds everything, and the loader checks each
+  file before it runs.
+- **A bundled site keeps its playgrounds directory** (frames, packages) on its own origin, at `/paidia/` or
+  where `configure({ base })` says.
+
 ## Content and configuration
 
 A page's content may be written by others (Markdown from users, a CMS). So an element takes

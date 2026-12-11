@@ -1,5 +1,14 @@
 # Migrating
 
+## The npm package in two trees (D135)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `paidia/element`, `/element/define`, `/highlight`, `/items`, `/controls` and `/loader` were the built files of `cdn/element/`, with a CodeMirror and a kernel inside | the modules of `dist/`, with CodeMirror and the other packages imported by name; the site's bundler makes the chunks. The names are the same | none: build the site again |
+| a file of the package by its path: `node_modules/paidia/testing/serve.js`, `node_modules/paidia/conformance/exercises.js`, `node_modules/paidia/build/cli.js` | below `dist/`: `node_modules/paidia/dist/testing/serve.js`; use an export or the command `paidia` where there is one | `s#node_modules/paidia/(testing\|conformance\|build\|core)/#node_modules/paidia/dist/\1/#` (with `-E`) |
+| the default playgrounds directory of elements in a site's bundle was the directory above the bundle's chunk | `/paidia/`, as for `paidia` | none: if yours is elsewhere, `configure({ base: "/…/" })` before any Run |
+| an export of the elements as the address of a file that a page loads as it is (`import.meta.resolve("paidia/element")`) | `paidia/cdn/element/index.js`, by the export `./cdn/*` | none |
+
 ## Wrappers native to their frameworks (D127)
 
 | Before | Now | `sed` |
@@ -169,7 +178,7 @@ Removed without a replacement of the same name:
 | `packages.npm-workers`, `lib.npmWorkersOverrides` | `lib.npmWorkerOverrides` (the scoped packages alone) |
 | `lib.mkPlaygrounds { pkgs; … }` | `lib.mkPlaygrounds pkgs { … }` |
 | `perSystem.paidia.custom.<id> = package` | `perSystem.paidia.languages.<id>.package = package` |
-| a deep import of `paidia/element/…` files | `paidia/element`, `/element/define`; the files are in `cdn/element/` now |
+| a deep import of `paidia/element/…` files | `paidia/element`, `/element/define`; a page that loads the files as they are takes `paidia/cdn/element/…` (D135) |
 | `playgrounds/core/*` imports | `paidia/core`, `paidia/element`, `paidia/highlight`, `paidia/items` |
 | imports from `playgrounds/*` (the npm package's former name) | `paidia/*` |
 | graph SVG in item events | `graphSvg(item)` from `paidia/items` |
@@ -225,7 +234,7 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | sandbox consent for a remote read by no code (D105) | `sandbox.consent` is read: `"ask"` (default) holds a press of Run back and shows the notice until the reader agrees; `"site"` skips it (D93) | set `consent: "site"` only where your readers were told; otherwise nothing |
 | the site's `run()` of code from a share link, another user's program or a remote change, before the reader ran it (it ran) | rejects with `PlaygroundError` code `foreign-code`; the reader's Run lifts it for that code; `code = …` is the site's own text and is never refused (D105) | none: run it from the reader's control, or set `code` |
 | a package directory's `index.json` named the frame documents its packages ran in (`frames`, `sandbox.frames`) | only the elements' own directory's are read: the default base (the built directory beside the elements, `configure({ base })` or the first source), the copies `configure({ frames })` names, or the text `embed.js` and `defineFrom()` pin; a third party's package runs in your frames (D68) | none |
-| a bundled page that named its playgrounds directory only with `base` on each element ran in that directory's frames | the frames come from the default base: a bundle's is the directory above its chunk, so the run fails with the directory it tried (D68) | none: call `configure({ base: "/paidia/" })` (from `paidia/element/define`) before any Run |
+| a bundled page that named its playgrounds directory only with `base` on each element ran in that directory's frames | the frames come from the default base, `/paidia/` in a bundle (D68, D135) | none: if the directory is elsewhere, call `configure({ base: "/…/" })` (from `paidia/element/define`) before any Run |
 | `frames: "auto"` with no pinned document served the frame by URL from any origin | only from the page's own origin; from another the frame is inline from a pinned document (`embed.js`, `defineFrom()`), else `PlaygroundError` code `frame-blocked` (D88) | none: serve the directory from the page's origin, or copy the documents (`paidia frames`) and call `configure({ frames: "<their URL>" })` |
 | an `index.json` whose `blobs`, package `path` or catalogue `path` was absolute or left its directory | refused with `package-invalid`; `paidia site` refuses such an npm package (D51) | none: rebuild with `paidia site` |
 | `paidia verify` read a frame document's policy only | it also fails a frame document that is not the framework's: not named by its content, another script or element, another kind's policy (D68) | none: rebuild the directory with `paidia site` |

@@ -4,15 +4,14 @@
 # through nixpkgs' importNpmLock (`packageSourceOverrides'); the registry gets
 # the tarballs.
 #
-#   packages.npm            `paidia' (MIT OR Apache-2.0): JavaScript and types from
-#                           `tsc -p tsconfig.npm.json', the Angular components
-#                           partially compiled by `ngc -p tsconfig.npm-angular.json' (D127),
-#                           the elements built by packages/element/build.ts
-#                           into `cdn/element/' (the one physical copy; the
-#                           exports point into it) with their types from
-#                           tsconfig.npm-element.json in `element/', package.json
-#                           from packages/build/npm.ts. It depends on the protocol
-#                           and the worker packages below
+#   packages.npm            `paidia' (MIT OR Apache-2.0), two trees (D135): `dist/' for a
+#                           bundler (packages/build/npm-dist.ts, one file for each source,
+#                           with declarations from `tsc -p tsconfig.npm.json' and the Angular
+#                           components partially compiled by
+#                           `ngc -p tsconfig.npm-angular.json', D127), and `cdn/' for a page
+#                           that loads the files as they are (packages/element/build.ts).
+#                           package.json from packages/build/npm.ts. It depends on the
+#                           protocol and the worker packages below
 #   packages.npm-protocol   `@paidia/protocol' (MIT OR Apache-2.0)
 #   packages.npm-data       `@paidia/data' (MIT OR Apache-2.0), for a program that reads
 #                           snapshots or checks a catalogue; `paidia/data' has the same names
@@ -27,7 +26,7 @@
 #                           bytes, and packages/build/npm-check.ts: golden file
 #                           lists, licences, `reuse lint' per tarball, no store
 #                           path, size budgets, a consumer that imports every export,
-#                           the built kernel entry's exports equal to its source's
+#                           no export that names the kernel
 {
   perSystem =
     {
@@ -67,7 +66,6 @@
           ../tsconfig.npm.json
           ../tsconfig.angular.json
           ../tsconfig.npm-angular.json
-          ../tsconfig.npm-element.json
         ]
         ++ licenseTexts
       );
@@ -107,14 +105,13 @@
       };
 
       build = ''
-        tsc -p tsconfig.npm.json --outDir dist
+        tsc -p tsconfig.npm.json --emitDeclarationOnly --outDir pkg/dist
+        node packages/build/npm-dist.ts pkg
         ngc -p tsconfig.npm-angular.json --outDir ngc
-        mkdir -p dist/adapters
-        cp -r ngc/adapters/angular dist/adapters/angular
-        node packages/element/build.ts dist/cdn/element
-        tsc -p tsconfig.npm-element.json
-        node packages/build/npm.ts dist
-        node packages/element/embed-build.ts dist ${config.packages.frame}
+        cp -r ngc/adapters/angular pkg/dist/adapters/angular
+        node packages/element/build.ts pkg/cdn/element
+        node packages/build/npm.ts pkg
+        node packages/element/embed-build.ts pkg ${config.packages.frame}
       '';
 
       scoped =
@@ -149,7 +146,7 @@
           name = "npm";
           inherit sources;
           script = build;
-          installPhase = "cp -r dist $out";
+          installPhase = "cp -r pkg $out";
         };
 
         npm-protocol = scoped "protocol" "tsconfig.npm-workers.json";
@@ -177,8 +174,7 @@
 
       checks.npm = config.npmTask {
         name = "npm-lint";
-        # npm-check.ts, its golden lists and budgets, and the kernel's source entry, whose
-        # exports the built one must have.
+        # npm-check.ts, its golden lists and budgets.
         sources = lib.fileset.unions [
           config.fileSets.npm
           config.fileSets.packages

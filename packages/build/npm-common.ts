@@ -58,36 +58,35 @@ export const licenses: Record<PackageId, { expression: string; texts: string[] }
 export const protocolRange = (repo: Repo) => `^${repo.paidia.protocolVersion}`;
 
 /**
- * Relative imports of the protocol layer become the scoped packages' names:
- * `../protocol/index.js` is `@paidia/protocol`, `../protocol/text.ts`
- * is `@paidia/protocol/text`, `../worker/index.js` is
- * `@paidia/worker`. Applied to compiled `.js`, `.jsx` and `.d.ts`.
+ * What the module at `path`, below `packages/`, is imported as when a scoped package holds it:
+ * `protocol/index.ts` is `@paidia/protocol`, `protocol/text.ts` is `@paidia/protocol/text`,
+ * `worker/index.ts` is `@paidia/worker`. `undefined` for any other module.
+ */
+export function scopedName(path: string): string | undefined {
+  const [, part, file] = /^(protocol|worker)\/([a-z-]+)\.(?:js|ts)$/.exec(path) ?? [];
+  if (part === undefined) return undefined;
+  return file === "index" ? `@paidia/${part}` : `@paidia/${part}/${file}`;
+}
+
+/**
+ * Relative imports of the protocol layer become the scoped packages' names
+ * (`scopedName`). Applied to what the compiler writes: the `.js` of the scoped
+ * packages, and every `.d.ts`.
  */
 export function rewriteImports(source: string): string {
   return source.replace(
-    /(["'])(?:\.\.?\/)+(protocol|worker)\/([a-z-]+)\.(?:js|ts)\1/g,
-    (_all, quote: string, part: string, file: string) => {
-      const base = `@paidia/${part}`;
-      return `${quote}${file === "index" ? base : `${base}/${file}`}${quote}`;
+    /(["'])(?:\.\.?\/)+((?:protocol|worker)\/[a-z-]+\.(?:js|ts))\1/g,
+    (all, quote: string, path: string) => {
+      const name = scopedName(path);
+      return name === undefined ? all : `${quote}${name}${quote}`;
     },
   );
 }
 
-export async function* walk(
-  dir: string,
-  skip: (path: string) => boolean = () => false,
-): AsyncGenerator<string> {
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (skip(path)) continue;
-    if (entry.isDirectory()) yield* walk(path, skip);
-    else yield path;
-  }
-}
-
 /** Rewrites the imports of every compiled file under `dir` (see `rewriteImports`). */
-export async function rewriteTree(dir: string, skip?: (path: string) => boolean) {
-  for await (const file of walk(dir, skip)) {
+export async function rewriteTree(dir: string) {
+  for (const path of await readdir(dir, { recursive: true })) {
+    const file = join(dir, path);
     if (!/\.(js|jsx|d\.ts)$/.test(file)) continue;
     const before = await readFile(file, "utf8");
     const after = rewriteImports(before);
