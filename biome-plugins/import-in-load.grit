@@ -1,0 +1,19 @@
+language js
+
+// A chunk of the framework is imported only as the value of a `load` property (docs/plan.md D131,
+// D135): `load: () => import("./x.ts")`, or with one export taken from it, `.then((m) => m.x)`. A
+// table then says what loads each chunk. `import.meta.glob`, the bundler's `import()` of a pattern,
+// names none, so nothing takes it. biome.json exempts the loader, the tests and the tools that run
+// under Node, and the files that do not follow yet, which D135 lists.
+or {
+  JsImportCallExpression() as $call where {
+    ! $call <: within JsPropertyObjectMember(
+      name = JsLiteralMemberName() as $name,
+      value = JsArrowFunctionExpression(body = or { $call, `$call.then(($m) => $m.$_)` })
+    ) where { $name <: `load` },
+    register_diagnostic(span = $call, message = "A chunk is imported only as the value of a `load` property: load: () => import(…) (docs/plan.md D135).", severity = "error")
+  },
+  `import.meta.glob` as $glob where {
+    register_diagnostic(span = $glob, message = "A chunk is imported only as the value of a `load` property, never by a pattern (docs/plan.md D135).", severity = "error")
+  }
+}

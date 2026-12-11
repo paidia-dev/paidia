@@ -15,6 +15,27 @@ interface Rule {
 }
 
 const rules: Record<string, Rule> = {
+  "import-in-load": {
+    message: "A chunk is imported only as the value of a `load` property",
+    file: "packages/view/import-in-load.ts",
+    passes: [
+      'const a = { by: "copy", load: () => import("./y.ts") };',
+      'const b = { load: () => import("./y.ts").then((m) => m.create) };',
+      'const c = { load: async () => import("./y.ts") };',
+    ],
+    refused: [
+      'const d = () => import("./y.ts");',
+      'const e = { open: () => import("./y.ts") };',
+      'const f = { load: import("./y.ts") };',
+      'const g = { load: () => on && import("./y.ts") };',
+      'const h = { load: () => import("./y.ts").then((m) => m.start(on)) };',
+      'const i = { load: () => ({ open: () => import("./y.ts") }) };',
+      'const load = () => import("./y.ts");',
+      'await import("./y.ts");',
+      'const j = { load: () => import.meta.glob("./*.ts") };',
+      'const k = import.meta.glob<{ x: 1 }>("./*.ts", { eager: true });',
+    ],
+  },
   "no-built-key": {
     message: "A key built from strings",
     file: "packages/view/built-key.ts",

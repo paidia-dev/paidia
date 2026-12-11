@@ -23,6 +23,25 @@
       ]
     },
     {
+      "path": "./biome-plugins/import-in-load.grit",
+      "includes": [
+        "packages/{protocol,data,kernel,core,view,element,sandbox}/**",
+        "!packages/element/loader.ts",
+        "!packages/**/*.test.ts",
+        "!packages/core/{locales-gen,strings-gen,tokens-gen}.ts",
+        "!packages/kernel/{catalog,registry}.ts",
+        "!packages/core/{editor,facade,graph,highlight}.ts",
+        "!packages/core/controls/control.ts",
+        "!packages/core/editor/actions.ts",
+        "!packages/core/features/lsp.ts",
+        "!packages/core/model/{editor-attach,tokens}.ts",
+        "!packages/core/queries/markup.ts",
+        "!packages/view/{item,linker,pane,playground}.ts",
+        "!packages/view/items/{host,site,view-code}.ts",
+        "!packages/element/{define,index,output,playground}.ts"
+      ]
+    },
+    {
       "path": "./biome-plugins/no-test-import.grit",
       "includes": [
         "packages/**",
