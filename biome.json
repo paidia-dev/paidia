@@ -29,7 +29,7 @@
         "!packages/element/loader.ts",
         "!packages/**/*.test.ts",
         "!packages/core/{locales-gen,strings-gen,tokens-gen}.ts",
-        "!packages/kernel/{catalog,registry}.ts",
+        "!packages/kernel/registry.ts",
         "!packages/core/{editor,facade,graph,highlight}.ts",
         "!packages/core/controls/control.ts",
         "!packages/core/editor/actions.ts",

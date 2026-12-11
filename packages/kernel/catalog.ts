@@ -106,6 +106,9 @@ interface Read extends Directory {
   readonly catalogues: Map<string, Promise<Catalogue | undefined>>;
 }
 
+/** The check of a message catalogue: it holds the whole English one, for a page in another language (D130). */
+const check = { load: () => import("./catalogue-check.ts") };
+
 export class Catalog {
   readonly #baseInput: string | URL;
   #base: URL | undefined;
@@ -301,8 +304,7 @@ export class Catalog {
     const text = new TextDecoder().decode(bytes).trim();
     const match = /^export default ([\s\S]*?);?$/.exec(text);
     const catalogue = JSON.parse(match?.[1] ?? "null") as Catalogue;
-    // The check holds the whole English catalogue: a page in another language loads it (D130).
-    const problems = (await import("./catalogue-check.ts")).checkCatalogue(catalogue);
+    const problems = (await check.load()).checkCatalogue(catalogue);
     if (problems.length > 0)
       throw new PlaygroundError("package-invalid", `${entry.path}: ${problems.join("; ")}`, {
         url: url.href,
