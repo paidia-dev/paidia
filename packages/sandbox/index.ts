@@ -1,31 +1,34 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * The registry of the switches' page sides (docs/plan.md D119): an id and a lazy import of
- * its `page.ts`. Only the kernel imports this file. Every `import()` here is a chunk the
- * build puts behind the loader's guard, loaded at the first engine of a page whose value for
- * the switch is not the default (autorun's, at the first playground that carries the mark);
- * a default page reaches none of them (`checks.sandbox-default`). The validators are not here: `kernel/config.ts` imports each
- * `validate.ts` directly.
+ * The security switches with their page sides (docs/plan.md D119, D134), for the kernel's
+ * `switches.ts` alone.
+ *
+ * Each `import()` is a chunk the build puts behind the loader's guard, loaded for the values
+ * that the switch's `loads` names: a default page loads none but autorun's, at the first
+ * playground that carries the mark (`checks.sandbox-default` holds that no chunk imports one
+ * statically). The list and its rows are frozen and nothing adds to it at run time.
  */
-import type { PageHooks, PageHost } from "./switch.ts";
+import { autorun } from "./autorun/validate.ts";
+import { markup } from "./markup/validate.ts";
+import { network } from "./network/validate.ts";
+import { renderers } from "./renderers/validate.ts";
+import type { Hook, Switch } from "./switch.ts";
 
-export const PAGES = {
-  network: async (settings: readonly string[], host: PageHost): Promise<PageHooks> =>
-    (await import("./network/page.ts")).page(settings, host),
-  renderers: async (settings: "package" | readonly string[]): Promise<PageHooks> =>
-    (await import("./renderers/page.ts")).page(settings),
-  markup: async (): Promise<PageHooks> => (await import("./markup/page.ts")).page(),
-  autorun: async (settings: "marked", host: PageHost): Promise<PageHooks> => ({
-    autorun: await (await import("./autorun/page.ts")).page(settings, host),
+/** The autorun page side gives its rules alone; the list gives them the name of their hook. */
+const autorunSide = { load: () => import("./autorun/page.ts") };
+
+const row = <S, H extends Hook>(s: Switch<S, H>): Switch<S, H> => Object.freeze(s);
+
+/** Every switch of `rules.ts`, in its order, with its page side. */
+export const SWITCHES = Object.freeze([
+  row({ rules: network, load: () => import("./network/page.ts") }),
+  row({ rules: renderers, load: () => import("./renderers/page.ts") }),
+  row({
+    rules: autorun,
+    load: async () => {
+      const { page } = await autorunSide.load();
+      return { page: async (_value, host) => ({ autorun: await page("marked", host) }) };
+    },
   }),
-} as const;
-
-export type {
-  Autorun,
-  MarkupText,
-  AutorunEntry,
-  AutorunFacts,
-  FrameOpener,
-  PageHooks,
-  PageHost,
-} from "./switch.ts";
+  row({ rules: markup, load: () => import("./markup/page.ts") }),
+] as const);

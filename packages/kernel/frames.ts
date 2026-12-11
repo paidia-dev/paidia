@@ -26,7 +26,7 @@
  * (`embed.js` and `defineFrom` set it, each checking the text against a hash).
  */
 import { PlaygroundError } from "../protocol/error.ts";
-import { renderersKey } from "../protocol/renderers.ts";
+import { type AnyRules, ownCopy, RULES, type SwitchValues, switchValue } from "../sandbox/rules.ts";
 import { type FrameKind, frameSettings, sandboxSettings } from "./config.ts";
 
 /** A frame document: where it is served, or its text. */
@@ -35,15 +35,12 @@ export type FrameSource = { url: string } | { srcdoc: string };
 /** What an `index.json` lists of frames, and the sandbox its build recorded (D105). */
 export interface FrameIndex {
   frames: Record<FrameKind, string>;
+  /** The values the build was given, under the switches' keys (`mismatchOf` reads them). */
   sandbox?:
-    | {
-        network?: readonly string[] | undefined;
-        renderers?: "package" | readonly string[] | undefined;
-        autorun?: "off" | undefined;
-        markup?: "text" | undefined;
+    | (Readonly<Record<string, unknown>> & {
         /** The worker frames made for `network`, in the directory `frame/network/`. */
-        frames?: Partial<Record<"wasm" | "eval" | "plain", string>> | undefined;
-      }
+        readonly frames?: Partial<Record<Exclude<FrameKind, "render">, string>> | undefined;
+      })
     | undefined;
 }
 
@@ -58,36 +55,36 @@ export interface Release {
 const pageOrigin = () => globalThis.location?.origin;
 
 /**
+ * What to tell a site whose directory was built for other values than its page's (D105); nothing
+ * when they are the same. `recorded` is the `sandbox` of its `index.json`: a switch it leaves out
+ * was built at its default.
+ */
+export function mismatchOf(
+  recorded: object | undefined,
+  page: SwitchValues,
+  rules: AnyRules = RULES,
+): string | undefined {
+  const built = ownCopy((recorded ?? {}) as Readonly<Record<string, unknown>>);
+  // A list is shown in its brackets, a word in quotes.
+  const quoted = (line: string) => (line.startsWith("[") ? line : `"${line}"`);
+  for (const s of rules) {
+    const theirs = s.describe(built[s.id] ?? s.default);
+    const ours = s.describe(switchValue(page, s));
+    if (theirs !== ours)
+      return `the directory was built with ${s.id} ${quoted(theirs)} and the page's configure({ sandbox }) says ${quoted(ours)}: ${s.remedy}`;
+  }
+  return undefined;
+}
+
+/**
  * Refuses an index whose build recorded another sandbox than the page's `configure` (D105):
  * the build and the page must be given the same values. The page never adopts the record
  * (a page merges indexes from third parties). An index with no record is the default's.
  */
 export function checkIndexSandbox(index: FrameIndex, served: boolean): void {
-  const page = sandboxSettings();
-  const recorded = index.sandbox;
-  if (recorded === undefined && !served) return;
-  const network = [...(recorded?.network ?? [])].sort().join(" ");
-  const renderers = renderersKey(recorded?.renderers);
-  if (network !== page.network.join(" "))
-    throw new PlaygroundError(
-      "sandbox-mismatch",
-      `the directory was built with network [${network}] and the page's configure({ sandbox }) says [${page.network.join(" ")}]: give \`paidia site\` (\`--network\`) and configure the same list`,
-    );
-  if (renderers !== renderersKey(page.renderers))
-    throw new PlaygroundError(
-      "sandbox-mismatch",
-      `the directory was built with renderers "${renderers}" and the page's configure({ sandbox }) says "${renderersKey(page.renderers)}": give \`paidia site --renderers\` and configure the same value`,
-    );
-  if ((recorded?.autorun ?? "marked") !== page.autorun)
-    throw new PlaygroundError(
-      "sandbox-mismatch",
-      `the directory was built with autorun "${recorded?.autorun ?? "marked"}" and the page's configure({ sandbox }) says "${page.autorun}": give \`paidia site --autorun off\` and configure the same value`,
-    );
-  if ((recorded?.markup ?? "html") !== page.markup)
-    throw new PlaygroundError(
-      "sandbox-mismatch",
-      `the directory was built with markup "${recorded?.markup ?? "html"}" and the page's configure({ sandbox }) says "${page.markup}": give \`paidia site --markup text\` and configure the same value`,
-    );
+  if (index.sandbox === undefined && !served) return;
+  const problem = mismatchOf(index.sandbox, sandboxSettings());
+  if (problem !== undefined) throw new PlaygroundError("sandbox-mismatch", problem);
 }
 
 /**

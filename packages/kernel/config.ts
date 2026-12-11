@@ -4,20 +4,23 @@
  *
  * When the first engine starts (`freezeSandbox`), what decides where code runs and what it
  * may reach stops changing: `sandbox`, `remotes`, `sources`, `base`, `frames`,
- * `frameDocument` and `integrity` (D105). A later call may repeat a value, and a switch's
- * value may be made stricter (D119: `consent` along `site`, `notice`, `ask`, a shorter `network` list, fewer
- * `renderers`, `autorun` from `"marked"` to `"off"`, `markup` from `"html"` to `"text"`; the build must have been given the stricter value too, else the next engine
- * is a `sandbox-mismatch`); any other change is `sandbox-frozen`. `configure` copies its
+ * `frameDocument` and `integrity` (D105). A later call may repeat a value, and it may make a
+ * switch stricter, as the switch says (D119: `stricter` of its `validate.ts`; the build must have
+ * been given the stricter value too, else the next engine is a `sandbox-mismatch`), and `consent`
+ * along `site`, `notice`, `ask`; any other change is `sandbox-frozen`. `configure` copies its
  * argument, and the settings it hands out are frozen snapshots, never the live values.
  */
-import { renderersKey } from "../protocol/renderers.ts";
 import type { Catalogue } from "../data/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import type { FrameKind } from "../sandbox/frame/policy.ts";
-import { validateAutorun } from "../sandbox/autorun/validate.ts";
-import { validateMarkup } from "../sandbox/markup/validate.ts";
-import { validateNetwork } from "../sandbox/network/validate.ts";
-import { validateRenderers } from "../sandbox/renderers/validate.ts";
+import {
+  checkSwitches,
+  onlySwitches,
+  ownCopy,
+  type SwitchOptions,
+  type SwitchValues,
+  stricterBy,
+} from "../sandbox/rules.ts";
 import type { PageLimits } from "../protocol/remote.ts";
 import { startReader } from "./reader.ts";
 /**
@@ -108,7 +111,7 @@ let indexIntegrity: string | undefined;
 export function configure(given: {
   base?: string | URL;
   messages?: Record<string, Omit<Catalogue, "$lang">>;
-  /** The sandbox's settings (D105, D109): `network`, `renderers`, `autorun`, `markup` and `consent`. */
+  /** The sandbox's settings (D105, D109): the switches' values, and `consent`. */
   sandbox?: SandboxOptions;
   /**
    * The remotes this site operates (D93), by name: `remote="<name>"` on an element, or
@@ -149,8 +152,8 @@ export function configure(given: {
   editorExtensions?: EditorExtensionsSource;
 }): void {
   startReader();
-  // A copy, each getter read once: what is checked is what is set.
-  const options = { ...given };
+  // A copy, each getter read once: what is checked is what is set, and nothing is inherited.
+  const options = ownCopy(given);
   // Everything is checked first: a refused value leaves the rest of this call undone.
   const next = options.sandbox === undefined ? undefined : checkSandbox(options.sandbox);
   const named =
@@ -187,8 +190,7 @@ export function configure(given: {
   }
   checkIntegrity(nextSources ?? sources, nextBase, integrity);
   if (named !== undefined) setRemotes(named);
-  if (next !== undefined)
-    sandbox = Object.freeze({ ...next, network: Object.freeze(next.network) });
+  if (next !== undefined) sandbox = next;
   if (nextSources !== undefined) sources = nextSources;
   if (nextDefaults !== undefined) defaults = nextDefaults;
   configured = nextBase;
@@ -205,118 +207,62 @@ export function configure(given: {
  * The sandbox's settings (docs/plan.md D105). Only `configure({ sandbox })` in the
  * site's own script sets them: never an attribute, `data-pg-*`, a fence, `upgrade()`,
  * `embed.js`'s `data-*`, `index.json`, a manifest, a message, the URL or storage.
- * Each switch's value is checked by its directory's
- * `validate.ts` under `packages/sandbox/` (D119).
+ * Each switch's key is documented and checked in its directory under `packages/sandbox/` (D119).
  */
-export interface SandboxOptions {
-  /**
-   * Origins programs may reach, exact (`https://api.example.org`, `wss://…`; `http://localhost`
-   * for development); none by default. A listed origin can send what programs send it and can
-   * supply code: list only hosts you trust to serve code. The build must be given the same
-   * list (`paidia site --network`), or the page refuses its frames (`sandbox-mismatch`).
-   */
-  network?: readonly string[];
-  /**
-   * Whose own renderers run (D109 row 12). The default `"built-in"`: none; their outputs show
-   * the text that says so. `"package"`: every site package's; or a list of package ids. A foreign
-   * package's never run. The build must be given the same value (`--renderers`).
-   */
-  renderers?: "built-in" | "package" | readonly string[];
-  /**
-   * Whether a playground that carries the mark runs when it comes near (D109 row 4, D123).
-   * `"marked"` (the default): the page's own text runs, only where the page says `autorun`;
-   * `"off"`: every mark is refused, for a site that takes markup from strangers. The build must
-   * be given the same value (`--autorun off`).
-   */
-  autorun?: "marked" | "off";
-  /**
-   * How a server's Markdown is shown (D109 rows 13 and 29, D122). `"html"` (the default): made
-   * into nodes by the one sanitiser, with a link showing its host. `"text"`: the Markdown as
-   * text for every package, and the Markdown renderer never loads; for a site that would
-   * rather show no formatting at all. The build must be given the same value (`--markup text`).
-   */
-  markup?: "html" | "text";
+export interface SandboxOptions extends SwitchOptions {
   /**
    * How the reader agrees to send code to a remote (D93, D109 row 22, D118). `"notice"` (the
    * default): the Run the framework draws reads "Run on {host}", and a press of it sends; any
    * other press asks in a notice. `"ask"`: every press asks first. `"site"`: the page consents
    * for the reader. Foreign code always asks.
    */
-  consent?: "notice" | "ask" | "site";
+  consent?: Consent;
 }
 
-/** What `sandboxSettings()` returns: every key set. */
-export interface Sandbox {
-  /** Sorted, without repeats. */
-  network: readonly string[];
-  renderers: "built-in" | "package" | readonly string[];
-  autorun: "marked" | "off";
-  markup: "html" | "text";
-  consent: "notice" | "ask" | "site";
-}
-
-/** The settings, replaced (never changed in place) by `configure`: what callers hold stays as it was. */
-let sandbox: Readonly<Sandbox> = Object.freeze({
-  network: Object.freeze([]),
-  renderers: "built-in",
-  autorun: "marked",
-  markup: "html",
-  consent: "notice",
-});
-let frozen = false;
-
-/** The consent order from the loosest to the strictest: the site consents, a notice, every press asks (D118, D119). */
-const consentRank = (c: Sandbox["consent"]): number => (c === "site" ? 0 : c === "notice" ? 1 : 2);
+/** The consents from the loosest to the strictest: the site consents, a notice, every press asks (D118, D119). */
+const CONSENTS = ["site", "notice", "ask"] as const;
+type Consent = (typeof CONSENTS)[number];
 
 /**
- * Whether `next` is at least as strict as `current` for every switch (D119): what a call may
- * still do after the freeze. `network` may only lose origins, `renderers` narrow
- * (`"package"`, then a list, then `"built-in"`), `consent` move along `site`, `notice`, `ask`, `autorun` go from `"marked"` to `"off"`, `markup` from `"html"` to `"text"`.
+ * The sandbox as code outside the kernel gets it (`settings()`): how the reader consents, and no
+ * switch's value. What a switch changes, the kernel does.
  */
-function stricter(next: Sandbox, current: Sandbox): boolean {
-  const rank = (r: Sandbox["renderers"]): number =>
-    r === "built-in" ? 0 : r === "package" ? 2 : 1;
-  const subset = (a: readonly string[], b: readonly string[]) => a.every((x) => b.includes(x));
-  return (
-    subset(next.network, current.network) &&
-    consentRank(next.consent) >= consentRank(current.consent) &&
-    (next.autorun === current.autorun || next.autorun === "off") &&
-    (next.markup === current.markup || next.markup === "text") &&
-    (renderersKey(next.renderers) === renderersKey(current.renderers) ||
-      rank(next.renderers) < rank(current.renderers) ||
-      (typeof next.renderers !== "string" &&
-        typeof current.renderers !== "string" &&
-        subset(next.renderers, current.renderers)))
-  );
+export interface Sandbox {
+  readonly consent: Consent;
 }
 
+/**
+ * What `sandboxSettings()` returns: every key set. The kernel's own checks read a key by name; a
+ * test lists the files that do (`switch-readers.test.ts`).
+ */
+export type KernelSandbox = Sandbox & SwitchValues & Readonly<Required<SwitchOptions>>;
+
+/** The switches' values and the consent as one frozen object, which inherits nothing. */
+const sandboxOf = (switches: SwitchValues, consent: Consent): KernelSandbox =>
+  Object.freeze(ownCopy({ ...switches, consent })) as KernelSandbox;
+
+/** The settings, replaced (never changed in place) by `configure`: what callers hold stays as it was. */
+let sandbox: KernelSandbox = sandboxOf(checkSwitches({}), "notice");
+let frozen = false;
+
 /** The settings a `configure({ sandbox })` value makes, or a `TypeError`; nothing is changed. */
-function checkSandbox(given: unknown): Sandbox {
-  const bad = (what: string): never => {
-    throw new TypeError(`configure({ sandbox }): ${what}`);
-  };
-  if (typeof given !== "object" || given === null || Array.isArray(given))
-    bad(`expected an object, got ${JSON.stringify(given)}`);
-  const next: Sandbox = { ...sandbox };
-  for (const [key, value] of Object.entries(given as Record<string, unknown>)) {
-    if (value === undefined) continue;
-    try {
-      if (key === "network") next.network = validateNetwork(value);
-      else if (key === "renderers") next.renderers = validateRenderers(value);
-      else if (key === "autorun") next.autorun = validateAutorun(value);
-      else if (key === "markup") next.markup = validateMarkup(value);
-      else if (key === "consent") {
-        if (value !== "notice" && value !== "ask" && value !== "site")
-          bad(`consent ${JSON.stringify(value)} must be "notice", "ask" or "site"`);
-        next.consent = value as Sandbox["consent"];
-      } else bad(`unknown key ${JSON.stringify(key)}`);
-    } catch (error) {
-      if (error instanceof TypeError && error.message.startsWith("configure({ sandbox })"))
-        throw error;
-      bad(error instanceof Error ? error.message : String(error));
-    }
-  }
-  if (frozen && !stricter(next, sandbox))
+function checkSandbox(given: unknown): KernelSandbox {
+  const call = "configure({ sandbox }): ";
+  // A copy that inherits nothing: what is checked is what is kept.
+  const own = onlySwitches(given, call, "consent");
+  const { consent = sandbox.consent } = own;
+  if (!CONSENTS.includes(consent as Consent))
+    throw new TypeError(
+      `${call}consent ${JSON.stringify(consent)} must be "notice", "ask" or "site"`,
+    );
+  const next = sandboxOf(checkSwitches(own, sandbox, call), consent as Consent);
+  if (
+    frozen &&
+    !(
+      stricterBy(next, sandbox) &&
+      CONSENTS.indexOf(next.consent) >= CONSENTS.indexOf(sandbox.consent)
+    )
+  )
     throw new PlaygroundError(
       "sandbox-frozen",
       "configure({ sandbox }) widened or changed a setting after the first engine started: set it once, before any playground runs (a later call may only make a switch stricter)",
@@ -332,17 +278,17 @@ export interface Defaults {
   autorun?: boolean;
 }
 
-let defaults: Readonly<Defaults> = Object.freeze({});
+let defaults: Readonly<Defaults> = Object.freeze(ownCopy({}));
 
-/** The defaults `configure` was given, as a new frozen object; a `TypeError` for anything else. */
+/** The defaults `configure` was given, as a new frozen object that inherits nothing; a `TypeError` for anything else. */
 function checkDefaults(given: unknown): Readonly<Defaults> {
   const bad = (what: string): never => {
     throw new TypeError(`configure({ defaults }): ${what}`);
   };
   if (typeof given !== "object" || given === null || Array.isArray(given))
     bad(`expected an object, got ${JSON.stringify(given)}`);
-  const next: Defaults = { ...defaults };
-  for (const [key, value] of Object.entries(given as Record<string, unknown>)) {
+  const next: Defaults = ownCopy(defaults);
+  for (const [key, value] of Object.entries(ownCopy(given as Record<string, unknown>))) {
     if (value === undefined) continue;
     if (key === "editor") {
       if (value !== "none" && value !== "plain" && value !== "basic" && value !== "full")
@@ -588,7 +534,7 @@ export function chooseRemote(name: string | undefined): RemoteChoice {
 export interface Settings {
   /** The default base of its playgrounds. */
   readonly base: string;
-  readonly sandbox: Readonly<Sandbox>;
+  readonly sandbox: Sandbox;
   /** The names of the site's remotes (D93); what they point at stays in the kernel. */
   readonly remotes: readonly string[];
   /** The message catalogues `configure({ messages })` gave, in order (D81). */
@@ -601,15 +547,15 @@ export interface Settings {
 export function settings(): Settings {
   return Object.freeze({
     base: defaultBase(),
-    sandbox,
+    sandbox: Object.freeze({ consent: sandbox.consent }),
     remotes: Object.freeze([...remotes.keys()]),
     messages: Object.freeze([...catalogues]),
     defaults,
   });
 }
 
-/** The page's sandbox settings (D105): a frozen snapshot. */
-export function sandboxSettings(): Readonly<Sandbox> {
+/** The page's sandbox settings (D105), for the kernel alone: a frozen snapshot. */
+export function sandboxSettings(): KernelSandbox {
   return sandbox;
 }
 

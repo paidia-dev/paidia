@@ -3,17 +3,15 @@ import { configure } from "./config.ts";
 
 const load = vi.hoisted(() => ({ fail: true }));
 
-vi.mock("../sandbox/index.ts", () => ({
-  PAGES: {
-    network: async () => {
-      if (load.fail) throw new Error("the chunk did not load");
-      return { launcher: () => async () => ({ started: true }) };
-    },
-    renderers: async (settings: unknown) => ({
-      renderer: (id: string) => settings === "package" || (settings as string[]).includes(id),
-    }),
-    autorun: async () => ({ autorun: { permits: () => true, enlist: () => () => {} } }),
+// The switches are the real ones; what a page downloads for them is not.
+vi.mock("../sandbox/network/page.ts", () => ({
+  page: async () => {
+    if (load.fail) throw new Error("the chunk did not load");
+    return { launcher: () => async () => ({ started: true }) };
   },
+}));
+vi.mock("../sandbox/autorun/page.ts", () => ({
+  page: async () => ({ permits: () => true, enlist: () => () => {} }),
 }));
 
 const { autorunGate, networkHooks, rendererAllowed } = await import("./switches.ts");

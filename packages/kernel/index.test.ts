@@ -33,7 +33,8 @@ describe("the kernel's browser entry (D111)", () => {
     const s = kernel.settings();
     expect(Object.isFrozen(s)).toBe(true);
     expect(Object.isFrozen(s.sandbox)).toBe(true);
-    expect(Object.isFrozen(s.sandbox.network)).toBe(true);
+    // No switch's value leaves the kernel (D134).
+    expect(s.sandbox).toEqual({ consent: "notice" });
     expect(Object.isFrozen(s.remotes)).toBe(true);
     expect(Object.isFrozen(s.messages)).toBe(true);
     kernel.configure({ messages: { de: { run: "Los" } } });
