@@ -121,7 +121,7 @@ no other.
 | `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only its `index.ts` (D111) |
 | `packages/sandbox/` | the default sandbox (`frame/`) and a directory per switch that changes it (D119) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
-| `packages/core/` | the model without a framework (a module per concern, D137), its features, the editor, the highlighter, the language-server session, the controls as data, translation (D117, D114, D112, D85, D116, D103) |
+| `packages/core/` | the model without a framework (a module per concern, D137), its features, the editor, the highlighter, the language-server session, the controls as data, translation (D117, D114, D112, D85, D116, D103, D136) |
 | `packages/view/` | the views in plain DOM, one per item kind in `items/` (D118, D126) |
 | `packages/element/` | the custom elements; their API (`api.ts`) and modules (`modules.ts`) as data; the loader and the embed for a CDN (D69, D108, D88) |
 | `packages/adapters/` | a wrapper per framework (D87, D89, D127), and `gen/`, which prints every generated file |
@@ -142,7 +142,7 @@ no other.
 | `docs/decisions/` | a file per decision, and `background.md`, the first plan's other parts (D144) |
 | `changes/` | a fragment per visible change, for the release notes (D82) |
 | `.github/workflows/` | the release workflow, never run (D82) |
-| `biome-plugins/` | the repository's own lint rules, in GritQL, and the test of what a package may import (D81, D111, D132) |
+| `biome-plugins/` | the repository's own lint rules, in GritQL, a test of every rule (`plugins.test.ts`) and the test of what a package may import (D111, D132, D136) |
 | `LICENSES/`, `REUSE.toml`, `CONTRIBUTING.md` | the licence texts, the licence of each path, how to contribute (D73) |
 
 ## Commands
