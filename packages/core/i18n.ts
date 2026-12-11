@@ -11,20 +11,41 @@
  * will. A catalogue is found by CLDR's rules (`localeChain`): `zh-TW` is `zh-Hant-TW`,
  * `zh-Hant`, `zh-TW`, `zh`; then English, key by key. Catalogues are page-wide and
  * shared by copies of the library.
+ *
+ * A site's own feature says its words through the same translator (D136): `registerMessages`
+ * takes them under a namespace, and a key of them has a dot, which no built-in key has.
  */
-import { english, textOf } from "../data/messages-base.ts";
-import type { Catalogue, MessageKey, MessageOverrides, Messages } from "../data/messages.ts";
-
+import { english, type Texts, textOf } from "../data/messages-base.ts";
+import {
+  type Catalogue,
+  checkCatalogue,
+  type KeyOf,
+  type MessageKey,
+  type MessageOverrides,
+  type Messages,
+  type Translation,
+} from "../data/messages.ts";
 import { settings } from "../kernel/index.ts";
+import { is, record, string, validate } from "../protocol/schema.ts";
 
 export type { Catalogue, MessageKey, MessageOverrides, Messages };
 
 /** Values for a message's `{name}`s; numbers are formatted for the language. */
 export type Params = Readonly<Record<string, string | number>>;
 
+declare const registered: unique symbol;
+
+/**
+ * A key of a site's own words, `"<namespace>.<key>"`. Only `registerMessages` hands one out: a
+ * string put together elsewhere has the shape but not the type.
+ */
+export type RegisteredKey<N extends string = string, K extends string = string> = `${N}.${K}` & {
+  readonly [registered]: true;
+};
+
 /** Turns a key into text in one language. */
 export interface Translator {
-  (key: MessageKey, params?: Params): string;
+  (key: MessageKey | RegisteredKey, params?: Params): string;
   /** The tag every `Intl` formatter takes: the language asked for, or the text's when no catalogue has it. */
   readonly locale: string;
   /** The language the texts are in: the closest catalogue's `$lang`, else `en`. */
@@ -41,8 +62,20 @@ export interface Translator {
   duration(ms: number): string;
 }
 
+/** The texts of one language, under its tag. */
+type Spoken = Texts & { readonly $lang: string };
+
+/** A namespace's words: English, and the languages registered beside it. */
+interface Words {
+  readonly english: Spoken;
+  readonly locales: Map<string, Spoken>;
+  /** What its owner holds. */
+  readonly keys: RegisteredMessages<string, string>;
+}
+
 interface State {
   catalogues: Map<string, Catalogue>;
+  words: Map<string, Words>;
   listeners: Set<() => void>;
 }
 
@@ -53,7 +86,7 @@ const seen = new WeakSet<object>();
 
 function state(): State {
   const g = globalThis as unknown as Record<symbol, State | undefined>;
-  g[KEY] ??= { catalogues: new Map(), listeners: new Set() };
+  g[KEY] ??= { catalogues: new Map(), words: new Map(), listeners: new Set() };
   const s = g[KEY];
   for (const catalogue of settings().messages) {
     if (seen.has(catalogue)) continue;
@@ -67,6 +100,10 @@ function register(s: State, catalogue: Catalogue): void {
   if (typeof catalogue?.$lang !== "string" || catalogue.$lang === "")
     throw new TypeError("a catalogue needs a $lang, such as 'de'");
   s.catalogues.set(keyOf(catalogue.$lang), catalogue);
+  tell(s);
+}
+
+function tell(s: State): void {
   for (const listener of [...s.listeners]) listener();
 }
 
@@ -81,6 +118,121 @@ const keyOf = (tag: string) => tag.toLowerCase().replaceAll("_", "-");
 export function registerLocale(catalogue: Catalogue): void {
   register(state(), catalogue);
 }
+
+/** The words of a site's feature in another language: its tag and the texts, by the same keys. */
+export interface RegisteredLocale<K extends string> {
+  readonly tag: string;
+  readonly texts: Readonly<Translation<K>>;
+}
+
+/** A site's registered words, as `t()` takes them: `t(words.key("correct"))`. */
+export interface RegisteredMessages<N extends string, K extends string> {
+  /** The key to say; a plural family by its name without the suffix. A name nobody registered throws. */
+  key<const Key extends KeyOf<K>>(key: Key): RegisteredKey<N, Key>;
+}
+
+/**
+ * Registers the words of a site's own feature, control or view, page-wide, under a namespace:
+ *
+ *     const words = registerMessages("quiz", { correct: "Correct" }, { tag: "de", texts: { correct: "Richtig" } });
+ *     t(words.key("correct"));
+ *
+ * The texts follow a catalogue's rules (`checkCatalogue`): `{name}` placeholders, plurals as
+ * `key_one` and `key_other`, no markup. Where the language is none of those registered, or lacks a
+ * text, the words are English. Each further language is another call with the same English.
+ * Playgrounds on the page re-render.
+ *
+ * The same call again changes nothing, as when a development server runs a module again. Other
+ * words for a language that is there, English included, throw a `TypeError`: a namespace has one
+ * owner. So do texts that break a rule.
+ */
+export function registerMessages<
+  const N extends string,
+  const M extends Readonly<Record<string, string>>,
+>(
+  namespace: N,
+  english: M,
+  locale?: RegisteredLocale<keyof M & string>,
+): RegisteredMessages<N, keyof M & string> {
+  const fail = (problem: string): never => {
+    throw new TypeError(`registerMessages(${JSON.stringify(namespace)}): ${problem}`);
+  };
+  const textsOf = (what: string, value: unknown): Texts => {
+    if (value === undefined) return fail(`${what} is missing: an object of texts by key`);
+    const given = validate(record(string()), value);
+    if (given.ok) return given.value;
+    const issues = given.issues.map(({ path, message }) =>
+      path ? `${path}: ${message}` : message,
+    );
+    return fail(`${what}: ${issues.join("; ")}`);
+  };
+  const checked = (what: string, texts: Texts, $lang: string, source: Texts): Spoken => {
+    const spoken = Object.freeze({ ...texts, $lang });
+    const problems = checkCatalogue(spoken, { source });
+    return problems.length > 0 ? fail(`${what}: ${problems.join("; ")}`) : spoken;
+  };
+  if (!is(string({ pattern: /^[a-z][a-z0-9-]*$/ }), namespace) || namespace === "paidia")
+    fail('a namespace is lower-case letters, digits and hyphens, and not "paidia"');
+  const given = textsOf("english", english);
+  for (const key of Object.keys(given)) {
+    if (!/^[A-Za-z][\w-]*$/.test(key))
+      fail(`english: "${key}" is no key: letters, digits, "_" and "-", no dot`);
+    const pair = key.replace(/_(one|other)$/, (_, form) => (form === "one" ? "_other" : "_one"));
+    if (!Object.hasOwn(given, pair))
+      fail(`english: "${key}" counts as a plural form, by its ending, so "${pair}" is needed too`);
+  }
+  const own = checked("english", given, "en", given);
+
+  const s = state();
+  const there = s.words.get(namespace);
+  if (there && !sameTexts(there.english, own))
+    fail("the name is taken: it is registered with other English texts");
+  const words = there ?? { english: own, locales: new Map(), keys: keysOf(namespace, own) };
+  let added = !there;
+  if (locale) {
+    const { tag } = locale;
+    if (tag === undefined) fail('locale.tag is missing: the language, such as "de"');
+    if (!isTag(tag)) fail(`locale.tag: ${JSON.stringify(tag)} is not a language tag`);
+    if (keyOf(tag) === "en") fail("locale.tag: English is the second argument, not a locale");
+    const texts = checked("locale.texts", textsOf("locale.texts", locale.texts), tag, own);
+    const before = words.locales.get(keyOf(tag));
+    if (before && !sameTexts(before, texts))
+      fail(`locale.texts: "${tag}" is registered already, with other texts`);
+    if (!before) {
+      words.locales.set(keyOf(tag), texts);
+      added = true;
+    }
+  }
+  if (added) {
+    s.words.set(namespace, words);
+    tell(s);
+  }
+  return words.keys as RegisteredMessages<N, keyof M & string>;
+}
+
+/** The keys of a namespace, as `registerMessages` hands them out. */
+function keysOf(namespace: string, english: Texts): RegisteredMessages<string, string> {
+  return Object.freeze({
+    key<const Key extends string>(key: Key) {
+      if (textOf(english, key) === undefined && textOf(english, `${key}_other`) === undefined)
+        throw new TypeError(`key(${JSON.stringify(key)}): "${namespace}" has no such text`);
+      return `${namespace}.${key}` as RegisteredKey<string, Key>;
+    },
+  });
+}
+
+function isTag(tag: unknown): boolean {
+  try {
+    return typeof tag === "string" && new Intl.Locale(tag).language !== "";
+  } catch {
+    return false;
+  }
+}
+
+/** Whether two records have the same texts, whatever tag names their language. */
+const sameTexts = (a: Spoken, b: Spoken): boolean =>
+  Object.keys(a).length === Object.keys(b).length &&
+  Object.entries(a).every(([key, text]) => key === "$lang" || textOf(b, key) === text);
 
 /** The languages with a registered catalogue (English is built in and not listed). */
 export function registeredLocales(): string[] {
@@ -207,13 +359,9 @@ export function watchLanguage(node: Node, onChange: (language: string) => void):
   return () => observer.disconnect();
 }
 
-/** The catalogues for a language and its fallbacks, closest first. */
-function catalogueChain(tag: string): Catalogue[] {
-  const found = state().catalogues;
-  return localeChain(tag).flatMap((t) => {
-    const c = found.get(keyOf(t));
-    return c ? [c] : [];
-  });
+/** What is registered for a language and its fallbacks, closest first. */
+function chainOf<T>(registered: ReadonlyMap<string, T>, tag: string): T[] {
+  return localeChain(tag).flatMap((t) => registered.get(keyOf(t)) ?? []);
 }
 
 /** The tag as `Intl` takes it; English when it is not a tag. */
@@ -261,13 +409,60 @@ type DurationFormatCtor = new (
   options: { style: string },
 ) => { format(parts: { minutes?: number; seconds: number }): string };
 
-/**
- * The one place a key and its values become text: `(key, params) => string`. A
- * catalogue syntax other than `{name}` and plural suffixes (MessageFormat 2, once a
- * browser has it) would be another formatter behind this seam, chosen by the
- * catalogue, with the keys unchanged.
- */
-type Formatter = (key: string, params?: Params) => string;
+/** The texts one language has for the built-in keys, or for a namespace's. */
+interface Voice {
+  /** The language the texts are in: the closest registered, else `en`. */
+  readonly lang: string;
+  /** The tag every `Intl` formatter takes. */
+  readonly locale: string;
+  /** A text as written, but not English for another language. */
+  own(key: string): string | undefined;
+  /**
+   * The one place a key and its values become text, undefined for a key there is none of. A
+   * catalogue syntax other than `{name}` and plural suffixes (MessageFormat 2, once a
+   * browser has it) would be another formatter behind this seam, chosen by the
+   * catalogue, with the keys unchanged.
+   */
+  say(key: string, params?: Params): string | undefined;
+}
+
+/** The voice of a language: `overrides` first, then what is registered for it, then English. */
+function voiceOf(
+  tag: string,
+  registered: ReadonlyMap<string, Spoken>,
+  source: Texts,
+  overrides: Texts = {},
+): Voice {
+  const chain = chainOf(registered, tag);
+  const lang = chain[0]?.$lang ?? "en";
+  const asked = intlTag(tag);
+  const locale = sameLanguage(asked, lang) ? asked : intlTag(lang);
+  const plural = new Intl.PluralRules(locale);
+  /** English only for an English language: another one asks for its own plural categories first. */
+  const first = [overrides, ...chain, ...(partsOf(tag)?.language === "en" ? [source] : [])];
+  const own = (key: string): string | undefined => {
+    for (const texts of first) {
+      const text = textOf(texts, key);
+      if (text !== undefined) return text;
+    }
+    return undefined;
+  };
+  return {
+    lang,
+    locale,
+    own,
+    say(key, params) {
+      let text: string | undefined;
+      const count = params?.["count"];
+      if (typeof count === "number") {
+        text = own(`${key}_${plural.select(count)}`) ?? own(`${key}_other`);
+        text ??= textOf(source, `${key}_${plural.select(count) === "one" ? "one" : "other"}`);
+      }
+      text ??= own(key) ?? textOf(source, key);
+      return text === undefined ? undefined : formatMessage(text, params, locale);
+    },
+  };
+}
 
 /**
  * A translator for a language. `overrides` (an element's `messages`) win over
@@ -275,37 +470,34 @@ type Formatter = (key: string, params?: Params) => string;
  *
  * Every `Intl` formatter takes `locale`: the tag asked for when a catalogue speaks that
  * language (script included, region free), else the language of the texts, so English words
- * are not set with another language's numbers.
+ * are not set with another language's numbers. A site's registered words have a language of
+ * their own: they can speak one that no catalogue does.
  */
 export function createTranslator(tag: string, overrides?: MessageOverrides): Translator {
-  const chain = catalogueChain(tag);
-  const parts = partsOf(tag);
-  const speaksEnglish = parts?.language === "en";
-  const lang = chain[0]?.$lang ?? "en";
-  const asked = intlTag(tag);
-  const locale = sameLanguage(asked, lang) ? asked : intlTag(lang);
+  const { catalogues } = state();
+  const voice = voiceOf(tag, catalogues, english, overrides);
+  const { lang, locale, own } = voice;
   const dir =
-    chain.map((c) => c["@dir"]).find((d) => d === "ltr" || d === "rtl") ?? directionOf(lang);
-  const plural = new Intl.PluralRules(locale);
-  /** Where a text comes from, in order: the element, the catalogues, and English only for an English language. */
-  const sources = [overrides ?? {}, ...chain, ...(speaksEnglish ? [english] : [])];
-  const own = (key: string): string | undefined => {
-    for (const texts of sources) {
-      const text = textOf(texts, key);
-      if (text !== undefined) return text;
-    }
-    return undefined;
+    chainOf(catalogues, tag)
+      .map((c) => c["@dir"])
+      .find((d) => d === "ltr" || d === "rtl") ?? directionOf(lang);
+  const voices = new Map<string, Voice>();
+  /** The voice of a key with a dot, whose namespace is registered. */
+  const registeredVoice = (namespace: string): Voice | undefined => {
+    const words = state().words.get(namespace);
+    const known = voices.get(namespace) ?? (words && voiceOf(tag, words.locales, words.english));
+    if (known) voices.set(namespace, known);
+    return known;
   };
-  const format: Formatter = (key, params) => {
-    let text: string | undefined;
-    const count = params?.["count"];
-    if (typeof count === "number") {
-      text = own(`${key}_${plural.select(count)}`) ?? own(`${key}_other`);
-      text ??= textOf(english, `${key}_${plural.select(count) === "one" ? "one" : "other"}`);
-    }
-    return formatMessage(text ?? own(key) ?? textOf(english, key) ?? key, params, locale);
+  const say = (key: string, params?: Params): string => {
+    const dot = key.indexOf(".");
+    const said =
+      dot < 0
+        ? voice.say(key, params)
+        : registeredVoice(key.slice(0, dot))?.say(key.slice(dot + 1), params);
+    return said ?? key;
   };
-  const t = ((key: MessageKey, params?: Params): string => format(key, params)) as Translator & {
+  const t = say as Translator & {
     -readonly [K in keyof Translator]: Translator[K];
   };
   const numbers = new Map<string, Intl.NumberFormat>();
@@ -397,8 +589,10 @@ export async function ensureLocale(tag: string, source: CatalogueSource): Promis
   }
 }
 
-/** Forgets every registered catalogue (for tests). */
+/** Forgets every registered catalogue and every site's words (for tests). */
 export function clearLocales(): void {
-  state().catalogues.clear();
-  for (const listener of [...state().listeners]) listener();
+  const s = state();
+  s.catalogues.clear();
+  s.words.clear();
+  tell(s);
 }

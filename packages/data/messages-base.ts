@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * The English catalogue and the one helper a page's first paint needs (docs/plan.md D103,
- * D130). The translator (`packages/core/i18n.ts`) imports this file only: the checks of a
- * catalogue, which need the whole of `messages.ts`, load for a language other than English.
+ * The English catalogue and the helpers a page's first paint needs (docs/plan.md D103, D130).
+ * The checks of a catalogue are in `messages.ts`: a page loads them for a language other than
+ * English, and a bundler takes them in for a site that registers words of its own
+ * (`registerMessages`, `packages/core/i18n.ts`).
  */
 import type { Messages } from "./messages.ts";
 
 /** Whether a catalogue's key is metadata (`$lang`, `@name`, `@dir`), not a text. */
 export const isMetaKey = (key: string): boolean => key.startsWith("$") || key.startsWith("@");
 
-/** The English catalogue: the one that is always there. Frozen: a text is added here, never at run time. */
+/** The English catalogue: the one that is always there. Frozen: a text is added here, not at run time. */
 export const english: Readonly<Messages> = Object.freeze({
   run: "Run",
   activate: "Activate",

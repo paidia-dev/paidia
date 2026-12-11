@@ -21,7 +21,7 @@
  * The English catalogue is in `messages-base.ts`, so that a page's first paint loads it without
  * the checks below (D130).
  */
-import { english, isMetaKey, textOf } from "./messages-base.ts";
+import { english, isMetaKey, type Texts, textOf } from "./messages-base.ts";
 
 /** The English catalogue's shape. Each key's comment is the note for translators. */
 export interface Messages {
@@ -238,22 +238,28 @@ export interface Messages {
 type PluralBase<K extends string> = K extends `${infer B}_${"one" | "other"}` ? B : never;
 /** The names of the plural families. */
 export type PluralKey = PluralBase<keyof Messages>;
-/** The names `t()` takes: every key that is not a plural suffix, and each family. */
-export type MessageKey = Exclude<keyof Messages, `${string}_${"one" | "other"}`> | PluralKey;
+/** The names a translator takes for a catalogue's keys: every key that is not a plural suffix, and each family. */
+export type KeyOf<K extends string> = Exclude<K, `${string}_${"one" | "other"}`> | PluralBase<K>;
+/** The names `t()` takes. */
+export type MessageKey = KeyOf<keyof Messages>;
 
 /** The categories beyond `one` and `other` a language may need. */
 export type ExtraCategory = "zero" | "two" | "few" | "many";
 
+/** The texts of another language for the keys of an English catalogue, with the plural categories it needs. */
+export type Translation<K extends string> = Partial<
+  Record<K | `${PluralBase<K>}_${ExtraCategory}`, string>
+>;
+
 /** A catalogue: the keys it translates; `$lang` names its language. */
-export type Catalogue = Partial<Messages> &
-  Partial<Record<`${PluralKey}_${ExtraCategory}`, string>> & {
-    /** A BCP 47 tag, `de` or `pt-BR`. */
-    $lang: string;
-    /** The language's name in itself ("Deutsch"), for a language switcher. */
-    "@name"?: string;
-    /** The way the language is written; else what CLDR says of the language. */
-    "@dir"?: "ltr" | "rtl";
-  };
+export type Catalogue = Translation<keyof Messages> & {
+  /** A BCP 47 tag, `de` or `pt-BR`. */
+  $lang: string;
+  /** The language's name in itself ("Deutsch"), for a language switcher. */
+  "@name"?: string;
+  /** The way the language is written; else what CLDR says of the language. */
+  "@dir"?: "ltr" | "rtl";
+};
 
 /** What a translator of one element may override: texts only. */
 export type MessageOverrides = Partial<Omit<Catalogue, "$lang" | "@name" | "@dir">>;
@@ -270,11 +276,13 @@ export function placeholdersOf(text: string): string[] {
   ].sort();
 }
 
+/** The plural families of an English catalogue: its keys with `_one` or `_other`, without that. */
+const familiesOf = (texts: Texts): string[] => [
+  ...new Set(Object.keys(texts).flatMap((key) => /^(.+)_(?:one|other)$/.exec(key)?.[1] ?? [])),
+];
+
 /** The plural families of the English catalogue: `graphLabel`, `preludeToggle`. */
-export const pluralKeys: readonly PluralKey[] = /* @__PURE__ */ (() =>
-  [
-    ...new Set(messageKeys.flatMap((k) => (k.endsWith("_one") ? [k.slice(0, -4)] : []))),
-  ] as PluralKey[])();
+export const pluralKeys: readonly PluralKey[] = /* @__PURE__ */ familiesOf(english) as PluralKey[];
 
 /** The plural categories `Intl.PluralRules` can return. */
 export const pluralCategories = ["zero", "one", "two", "few", "many", "other"] as const;
@@ -289,8 +297,8 @@ export function categoriesOf(tag: string): string[] {
 }
 
 /** The English text a key of a catalogue translates: a plural category English lacks compares with `_other`. */
-const englishFor = (key: string): string | undefined =>
-  textOf(english, key) ?? textOf(english, key.replace(/_[^_]*$/, "_other"));
+const englishFor = (source: Texts, key: string): string | undefined =>
+  textOf(source, key) ?? textOf(source, key.replace(/_[^_]*$/, "_other"));
 
 /** Whether a text has markup: a tag or a character reference. */
 const MARKUP = /<[A-Za-z/!]|&(?:#\d+|#x[0-9a-f]+|[A-Za-z][A-Za-z0-9]*);/i;
@@ -302,14 +310,17 @@ const MARKUP = /<[A-Za-z/!]|&(?:#\d+|#x[0-9a-f]+|[A-Za-z][A-Za-z0-9]*);/i;
  * longer than `maxLength` allows (a key's limit, from `locales/en.notes.json`), a
  * `$lang` that is no tag, a `@dir` that is neither `ltr` nor `rtl`. A missing key is
  * not wrong (it falls back to English); `catalogueWarnings` reports it.
+ *
+ * `source` is the English it translates, the framework's own when left out: a site checks the
+ * texts of its own features against theirs (`registerMessages` does).
  */
 export function checkCatalogue(
-  catalogue: Catalogue,
-  options: { maxLength?: Readonly<Record<string, number>> } = {},
+  catalogue: Texts & { readonly $lang: string },
+  options: { maxLength?: Readonly<Record<string, number>>; source?: Texts } = {},
 ): string[] {
+  const { source = english } = options;
   const problems: string[] = [];
-  const known = new Set<string>(messageKeys);
-  const families = new Set<string>(pluralKeys);
+  const families = new Set(familiesOf(source));
   const entries = Object.entries(catalogue).filter(([key]) => !isMetaKey(key));
   let categories = ["one", "other"];
   if (typeof catalogue.$lang !== "string" || catalogue.$lang === "")
@@ -321,10 +332,10 @@ export function checkCatalogue(
       problems.push(`$lang: "${catalogue.$lang}" is not a language tag`);
     }
   }
-  const dir = catalogue["@dir"] as unknown;
+  const dir = catalogue["@dir"];
   if (dir !== undefined && dir !== "ltr" && dir !== "rtl")
     problems.push('@dir: must be "ltr" or "rtl"');
-  const name = catalogue["@name"] as unknown;
+  const name: unknown = catalogue["@name"];
   if (name !== undefined && (typeof name !== "string" || name === ""))
     problems.push("@name: must be a text");
   for (const [key, value] of entries) {
@@ -332,7 +343,7 @@ export function checkCatalogue(
     const base = cut < 0 ? key : key.slice(0, cut);
     const suffix = cut < 0 ? "" : key.slice(cut + 1);
     const category = (pluralCategories as readonly string[]).includes(suffix) && families.has(base);
-    if (!known.has(key) && !category) {
+    if (!Object.hasOwn(source, key) && !category) {
       problems.push(`${key}: no such key`);
       continue;
     }
@@ -344,7 +355,7 @@ export function checkCatalogue(
     // A plural text may say its number in words, so {count} is free there.
     const names = (text: string) =>
       placeholdersOf(text).filter((p) => !(category && p === "count"));
-    const want = names(englishFor(key) ?? "");
+    const want = names(englishFor(source, key) ?? "");
     const have = names(value);
     if (want.join() !== have.join())
       problems.push(
@@ -354,7 +365,7 @@ export function checkCatalogue(
     if (limit !== undefined && Array.from(value).length > limit)
       problems.push(`${key}: ${Array.from(value).length} characters, over the limit of ${limit}`);
   }
-  for (const family of pluralKeys) {
+  for (const family of families) {
     const have = entries.filter(([k]) => k.startsWith(`${family}_`));
     if (have.length === 0) continue;
     for (const c of categories)
@@ -387,7 +398,7 @@ export function catalogueWarnings(catalogue: Catalogue): string[] {
     for (const [key, value] of Object.entries(catalogue)) {
       if (isMetaKey(key) || typeof value !== "string") continue;
       // A text of placeholders and signs only ("{what}…") is the same in every language.
-      if (englishFor(key) === value && /\p{L}/u.test(value.replace(/\{[^}]*\}/g, "")))
+      if (englishFor(english, key) === value && /\p{L}/u.test(value.replace(/\{[^}]*\}/g, "")))
         warnings.push(`${key}: same as English`);
     }
   if (catalogue["@name"] === undefined) warnings.push("@name: missing");

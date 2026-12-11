@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, test, vi } from "vitest";
 import { catalogueWarnings, checkCatalogue, english, messageKeys } from "../data/messages.ts";
 import { configure } from "../kernel/config.ts";
 import {
@@ -9,7 +9,9 @@ import {
   localeChain,
   formatMessage,
   onLocales,
+  type RegisteredKey,
   registerLocale,
+  registerMessages,
   registeredLocales,
   resolveLanguage,
   sameLanguage,
@@ -365,6 +367,171 @@ describe("registering", () => {
         sym
       ]?.catalogues.has("de"),
     ).toBe(true);
+  });
+});
+
+describe("a site's own words", () => {
+  const quiz = {
+    correct: "Correct, {name}",
+    score_one: "{count} point",
+    score_other: "{count} points",
+  };
+  const inGerman = {
+    tag: "de",
+    texts: {
+      correct: "Richtig, {name}",
+      score_one: "{count} Punkt",
+      score_other: "{count} Punkte",
+    },
+  };
+
+  test("are said under their namespace, in the language's registered texts, else in English", () => {
+    const heard = vi.fn();
+    const off = onLocales(heard);
+    const words = registerMessages("quiz", quiz, inGerman);
+    expect(heard).toHaveBeenCalledTimes(1);
+    off();
+    const said = (tag: string) => {
+      const t = createTranslator(tag);
+      return [
+        t(words.key("correct"), { name: "{name} <b>" }),
+        t(words.key("score"), { count: 1 }),
+        t(words.key("score"), { count: 1234.5 }),
+      ];
+    };
+    expect(said("en")).toEqual(["Correct, {name} <b>", "1 point", "1,234.5 points"]);
+    // No catalogue of the framework speaks German here: the words do, with German's numbers.
+    expect(said("de-AT")).toEqual([
+      "Richtig, {name} <b>",
+      "1 Punkt",
+      `${new Intl.NumberFormat("de-AT").format(1234.5)} Punkte`,
+    ]);
+    expect(createTranslator("de")("run")).toBe("Run");
+    expect(said("fr")).toEqual(said("en"));
+  });
+
+  test("another language is another call with the same English", () => {
+    const words = registerMessages("quiz", quiz, inGerman);
+    // Polish has four plural categories, and lacks one text.
+    registerMessages(
+      "quiz",
+      { ...quiz },
+      {
+        tag: "pl",
+        texts: {
+          score_one: "punkt",
+          score_few: "punkty",
+          score_many: "punktów",
+          score_other: "pkt",
+        },
+      },
+    );
+    const t = createTranslator("pl");
+    expect([1, 2, 5, 1.5].map((count) => t(words.key("score"), { count }))).toEqual([
+      "punkt",
+      "punkty",
+      "punktów",
+      "pkt",
+    ]);
+    expect(t(words.key("correct"), { name: "A" })).toBe("Correct, A");
+  });
+
+  test("the same call again changes nothing; other words under a taken name are refused", () => {
+    const words = registerMessages("quiz", quiz, inGerman);
+    const heard = vi.fn();
+    const off = onLocales(heard);
+    expect(registerMessages("quiz", { ...quiz })).toBe(words);
+    expect(registerMessages("quiz", quiz, { ...inGerman, tag: "DE" })).toBe(words);
+    const english = { ...quiz, score_other: "{count} marks" };
+    expect(() => registerMessages("quiz", english)).toThrow(
+      /the name is taken: it is registered with other English texts/,
+    );
+    const texts = { ...inGerman.texts, correct: "Stimmt, {name}" };
+    expect(() => registerMessages("quiz", quiz, { tag: "de", texts })).toThrow(
+      /"de" is registered already, with other texts/,
+    );
+    expect(heard).not.toHaveBeenCalled();
+    off();
+    expect(createTranslator("de")(words.key("correct"), { name: "A" })).toBe("Richtig, A");
+  });
+
+  test("a built-in text is never theirs, and theirs is never a built-in one", () => {
+    registerMessages("quiz", { run: "Go" });
+    // Also under a built-in key's name: a later release may add a key that a site uses as a name.
+    const words = registerMessages("run", { stop: "Halt" });
+    const t = createTranslator("en");
+    expect([t("run"), t("stop"), t(words.key("stop"))]).toEqual(["Run", "Stop", "Halt"]);
+    // Not from TypeScript: a key is the one `key()` gave.
+    expect(t("quiz.run" as RegisteredKey)).toBe("Go");
+    expect(t("quiz.stop" as RegisteredKey)).toBe("quiz.stop");
+    expect(t("test.run" as RegisteredKey)).toBe("test.run");
+    // What keeps the two apart.
+    expect(messageKeys.filter((key) => key.includes("."))).toEqual([]);
+  });
+
+  const refused: [what: string, args: unknown[], message: RegExp][] = [
+    ["no name", ["", {}], /a namespace is/],
+    ["a name with a dot", ["acme.quiz", {}], /a namespace is/],
+    ["a name that is no string", [undefined, {}], /a namespace is/],
+    ["the framework's name", ["paidia", {}], /a namespace is/],
+    ["a key with a dot", ["quiz", { "a.b": "c" }], /"a\.b" is no key/],
+    ["a key that is metadata", ["quiz", { "@dir": "ltr" }], /"@dir" is no key/],
+    ["no texts", ["quiz"], /english is missing: an object of texts by key$/],
+    ["a list of texts", ["quiz", ["a"]], /english: expected an object, got an array$/],
+    ["a text that is no string", ["quiz", { a: 1 }], /english: a: expected a string/],
+    ["markup", ["quiz", { a: "<b>a</b>" }], /english: a: has markup/],
+    [
+      "half a plural, also where none was meant",
+      ["quiz", { no_one: "Nobody" }],
+      /"no_one" counts as a plural form, by its ending, so "no_other" is needed too/,
+    ],
+    ["no language", ["quiz", { a: "b" }, { texts: {} }], /locale\.tag is missing/],
+    ["no texts in it", ["quiz", { a: "b" }, { tag: "de" }], /locale\.texts is missing/],
+    [
+      "a language that is none",
+      ["quiz", { a: "b" }, { tag: "?", texts: {} }],
+      /locale\.tag: "\?" is not a language tag/,
+    ],
+    [
+      "English as another language",
+      ["quiz", { a: "b" }, { tag: "en", texts: {} }],
+      /English is the second argument/,
+    ],
+    ["an unknown key", ["quiz", { a: "b" }, { tag: "de", texts: { c: "d" } }], /c: no such key/],
+    [
+      "other placeholders",
+      ["quiz", { a: "{n}" }, { tag: "de", texts: { a: "{m}" } }],
+      /locale\.texts: a: placeholders \{m\} differ/,
+    ],
+    [
+      "a plural without a category its language uses",
+      ["quiz", quiz, { tag: "pl", texts: { score_one: "punkt", score_other: "pkt" } }],
+      /score_few: the language needs/,
+    ],
+  ];
+  test.each(refused)("refuses %s, and registers nothing", (_, args, message) => {
+    const register = registerMessages as (...args: unknown[]) => unknown;
+    expect(() => register(...args)).toThrow(TypeError);
+    expect(() => register(...args)).toThrow(message);
+    expect(createTranslator("en")("quiz.a" as RegisteredKey)).toBe("quiz.a");
+  });
+
+  test("a key is one that was registered, by its type and at run time", () => {
+    const words = registerMessages("quiz", quiz);
+    expectTypeOf(words.key<"correct" | "score">)
+      .parameter(0)
+      .toEqualTypeOf<"correct" | "score">();
+    expectTypeOf(words.key("correct")).toExtend<"quiz.correct">();
+    // @ts-expect-error No such text.
+    expect(() => words.key("wrong")).toThrow(
+      new TypeError('key("wrong"): "quiz" has no such text'),
+    );
+    // @ts-expect-error A plural is said by its family.
+    words.key("score_one");
+    const t = createTranslator("en");
+    const end = "correct" as string;
+    // @ts-expect-error A key put together from strings.
+    t(`quiz.${end}`);
   });
 });
 
