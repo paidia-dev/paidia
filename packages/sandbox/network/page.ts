@@ -23,9 +23,10 @@ export async function page(network: readonly string[], host: PageHost): Promise<
   return {
     launcher: () => async (policy) => {
       const source = await host.frameSource(policy, variant);
-      return "url" in source
-        ? host.openFrame(source.url, { policy, extra })
-        : host.openInlineFrame(source.srcdoc, { policy, extra });
+      // The source's own key: a `url` on `Object.prototype` must not turn the pinned text into a URL.
+      return Object.hasOwn(source, "url")
+        ? host.openFrame((source as { url: string }).url, { policy, extra })
+        : host.openInlineFrame((source as { srcdoc: string }).srcdoc, { policy, extra });
     },
   };
 }

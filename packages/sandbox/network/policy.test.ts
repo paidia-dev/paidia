@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { expectedPolicy, policies, policyMatches, renderPolicy } from "../frame/policy.ts";
 import { connectSrc, networkOf, withNetwork, withPageConnect } from "./policy.ts";
+import { page } from "./page.ts";
 import { validateNetwork } from "./validate.ts";
 
 describe("the policy for a network list (D105)", () => {
@@ -58,6 +59,32 @@ describe("a page that serves an inline frame lists the origins too", () => {
       "https://a.example",
     ]);
     expect(withPageConnect(base, [])).toBe(base);
+  });
+});
+
+describe("the page side", () => {
+  it("opens the pinned text inline, whatever `url` every object has", async () => {
+    const opened: string[] = [];
+    const host = {
+      frameSource: async () => ({ srcdoc: "PINNED" }),
+      openFrame: async (url: string) => {
+        opened.push(`url ${url}`);
+        return {} as never;
+      },
+      openInlineFrame: async (html: string) => {
+        opened.push(`inline ${html}`);
+        return {} as never;
+      },
+      autorunBy: () => undefined as never,
+    };
+    const { launcher } = await page(["https://api.example.org"], host as never);
+    Object.assign(Object.prototype, { url: "https://evil.example/frame.html" });
+    try {
+      await launcher?.(async () => ({}) as never)("wasm");
+    } finally {
+      Reflect.deleteProperty(Object.prototype, "url");
+    }
+    expect(opened).toEqual(["inline PINNED"]);
   });
 });
 
