@@ -11,6 +11,7 @@ import { summaryOf } from "../sandbox/node.ts";
 import {
   type AnyRules,
   checkSwitches,
+  onlySwitches,
   ownCopy,
   RULES,
   type SwitchOptions,
@@ -41,14 +42,16 @@ export function recordedSandbox(dir: string, rules: AnyRules = RULES): Record<st
 
 /**
  * Throws unless the directory at `dir` was built for the `sandbox` the site expects (none
- * means the default). The values are checked as `configure` checks them.
+ * means the default). The values are checked as `configure` checks them: a key that names no
+ * switch throws too. `consent` is none, since no build records it.
  */
 export function checkSandboxRecord(
   dir: string,
   expected: SandboxBuild | undefined,
   rules: AnyRules = RULES,
 ): void {
-  const want = checkSwitches(expected ?? {}, undefined, "sandbox.", rules);
+  const own = onlySwitches(expected ?? {}, "sandbox: ", undefined, rules);
+  const want = checkSwitches(own, undefined, "sandbox.", rules);
   const have = recordedSandbox(dir, rules);
   // Switch by switch, the record as it is: an origin twice, or a word in a list, is no build's.
   const same = (s: AnyRules[number]) =>

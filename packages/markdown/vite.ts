@@ -9,10 +9,11 @@
  *   import paidia from "paidia/vite";
  *   export default { plugins: [paidia({ dir: "./public-playgrounds" })] };
  *
- * `sandbox: { network, renderers }` (D105) says what the site expects of the directory,
- * which was built for the same values (`mkPlaygrounds { sandbox }`, `paidia site --network`):
- * a difference fails the build. A page loads the directory's `element/sandbox.js` in place of
- * `define.js`; it configures the page with the values the directory records.
+ * `sandbox: { network, renderers, autorun, markup }` (D105) says what the site expects of the
+ * directory, which was built for the same values (`mkPlaygrounds { sandbox }`, or the flags of
+ * `paidia site`): a difference fails the build, and so does any other key. A page loads the
+ * directory's `element/sandbox.js` in place of `define.js`; it configures the page with the
+ * values the directory records.
  *
  * Typed structurally, so this package needs no `vite`.
  */
@@ -26,7 +27,10 @@ import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 export interface ViteOptions {
   /** The built playgrounds directory. */
   dir: string;
-  /** The sandbox the site expects (D105): the values the directory was built for. Default: none. */
+  /**
+   * The sandbox the site expects (D105): `network`, `renderers`, `autorun` and `markup`, the
+   * values the directory was built for. Default: none.
+   */
   sandbox?: SandboxBuild;
   /** Where the site serves it (default `/paidia/`, below Vite's own `base`). */
   base?: string;

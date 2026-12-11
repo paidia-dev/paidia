@@ -40,6 +40,9 @@ describe("the sandbox a directory records and a site expects (D105)", () => {
       /renderers built-in.*renderers package/,
     );
     expect(() => checkSandboxRecord(plain, { network: ["*"] })).toThrow(TypeError);
+    expect(() => checkSandboxRecord(plain, { autorum: "off" } as never)).toThrow(
+      'sandbox: unknown key "autorum"',
+    );
   });
 
   it("refuses a record that no build wrote, close as it is", async () => {

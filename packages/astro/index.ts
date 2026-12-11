@@ -25,13 +25,13 @@
  *   every fence with `precompute: "all"`, or an element written so) gets its
  *   outputs, run once under Node.js (packages/build/precompute.ts).
  *   `precompute: false` skips the step.
- * - Sandbox (D105): `sandbox: { network, renderers }` says what the site expects of the
- *   directory, which was built for the same values (`mkPlaygrounds { sandbox }`,
- *   `paidia site --network`); a difference fails the setup. The directory's own
- *   `element/sandbox.js` configures the page, and the fences and `<Playground>` load it in
- *   place of `define.js`, so the headers, the frames and the page's `configure` come from
- *   one set of values. A page that loads the element by its own script tag loads
- *   `sandbox.js` too.
+ * - Sandbox (D105): `sandbox: { network, renderers, autorun, markup }` says what the site
+ *   expects of the directory, which was built for the same values (`mkPlaygrounds { sandbox }`,
+ *   or the flags of `paidia site`); a difference fails the setup, and so does any other key.
+ *   The directory's own `element/sandbox.js` configures the page, and the fences and
+ *   `<Playground>` load it in place of `define.js`, so the headers, the frames and the page's
+ *   `configure` come from one set of values. A page that loads the element by its own script
+ *   tag loads `sandbox.js` too.
  * - Dev server: serves the directory at `base` with its headers (`astro dev`,
  *   packages/serve).
  * - Astro's own `base` (a site served at /sub/) prefixes the URLs only: the
@@ -61,8 +61,9 @@ export interface Options {
   /** The built playgrounds directory (`packages.playgrounds`). */
   dir: string;
   /**
-   * The sandbox the site expects (D105): `network` origins and `renderers`, the values the
-   * directory was built for. A directory built for others fails the setup. Default: none.
+   * The sandbox the site expects (D105): `network`, `renderers`, `autorun` and `markup`, the
+   * values the directory was built for. A directory built for others fails the setup, and so does
+   * any other key. Default: none.
    */
   sandbox?: SandboxBuild;
   /** Where the site serves it (default `/paidia/`). */
