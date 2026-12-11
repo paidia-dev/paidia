@@ -2,9 +2,9 @@ language js
 
 // The kernel parses a worker's message once, with `parseMessage` (packages/protocol/jsonrpc.ts),
 // which bounds it and checks its envelope, and hands on the object (docs/plan.md D133). A fetched
-// file is read as a response (`new Response(bytes).json()`). Files exempt (biome.json), each with
-// its reason: packages/kernel/catalog.ts reads a page's and a file's JSON, and
-// packages/kernel/launch-remote.ts a remote's control frames; neither reads a worker's message.
+// file is read as a response (`new Response(bytes).json()`), and a remote's frame before its welcome
+// by `readBefore` (packages/protocol/remote.ts). Exempt (biome.json): packages/kernel/catalog.ts,
+// which reads a page's and a file's JSON, not a worker's message.
 `JSON.parse($...)` as $found where {
   register_diagnostic(span = $found, message = "The kernel parses a message with `parseMessage`, once, in the router, and reads a file as a response (docs/plan.md D133).", severity = "error")
 }

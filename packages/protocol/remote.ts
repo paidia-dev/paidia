@@ -156,6 +156,18 @@ export type Welcome = Infer<typeof welcomeSchema>;
 export const beforeSchema = union([queuedSchema, welcomeSchema]);
 export type Before = Queued | Welcome;
 
+/** A frame of the remote's before its welcome, from its text; undefined for text that is none. */
+export function readBefore(text: string): Before | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  const checked = validate(beforeSchema, parsed);
+  return checked.ok ? checked.value : undefined;
+}
+
 /** `GET <url>info`: what an operator or `verify --online` reads. A page never asks. */
 export const infoSchema = object(
   {

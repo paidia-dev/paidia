@@ -65,10 +65,11 @@ describe("what the kernel checks with (D111)", () => {
   });
 
   it("is found in the sources: what is imported, and the parts of it", () => {
-    for (const name of ["manifestSchema", "directoryIndex", "beforeSchema", "ROLES"])
+    for (const name of ["manifestSchema", "directoryIndex", "readBefore", "ROLES"])
       expect(names).toContain(name);
-    for (const name of ["variant", "PROBES", "POLICIES", "outputDecl", "KINDS", "welcomeSchema"])
+    for (const name of ["variant", "PROBES", "POLICIES", "outputDecl", "KINDS", "beforeSchema"])
       expect(used).toContain(name);
+    expect(used).toContain("welcomeSchema");
     expect(open(Object.freeze([Object.freeze({ check: {} })]))).toBe(true);
   });
 

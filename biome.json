@@ -62,11 +62,7 @@
     },
     {
       "path": "./biome-plugins/no-message-parse.grit",
-      "includes": [
-        "packages/kernel/**",
-        "!packages/kernel/{catalog,launch-remote}.ts",
-        "!**/*.test.ts"
-      ]
+      "includes": ["packages/kernel/**", "!packages/kernel/catalog.ts", "!**/*.test.ts"]
     },
     {
       "path": "./biome-plugins/no-html-sink.grit",

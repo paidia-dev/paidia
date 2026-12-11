@@ -15,13 +15,12 @@
 import { PlaygroundError } from "../protocol/error.ts";
 import {
   type CloseWord,
-  beforeSchema,
   parseCloseReason,
   REMOTE_SUBPROTOCOLS,
+  readBefore,
   remoteVersion,
   type Welcome,
 } from "../protocol/remote.ts";
-import { validate } from "../protocol/schema.ts";
 import { type Channel, Listeners } from "./channel.ts";
 import type { RemoteSettings } from "./config.ts";
 import type { Launched, Launcher } from "./sandbox.ts";
@@ -233,14 +232,8 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
             1003,
           );
         if (phase === "open") return void listeners.emit(event.data);
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(event.data);
-        } catch {
-          parsed = undefined;
-        }
-        const checked = validate(beforeSchema, parsed);
-        if (!checked.ok || checked.value.paidia !== version)
+        const before = readBefore(event.data);
+        if (before === undefined || before.paidia !== version)
           return end(
             new PlaygroundError(
               "remote-failed",
@@ -248,7 +241,6 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
             ),
             1002,
           );
-        const before = checked.value;
         if ("queued" in before) return void options.onQueued?.(before.queued);
         phase = "open";
         clearTimeout(timer);

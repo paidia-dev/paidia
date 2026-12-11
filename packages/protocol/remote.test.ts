@@ -11,6 +11,7 @@ import {
   MAX_TOKEN_SECONDS,
   parseCloseReason,
   REMOTE_SUBPROTOCOLS,
+  readBefore,
   remoteVersion,
   type RemoteSpec,
   remoteSpecSchema,
@@ -125,6 +126,13 @@ describe("the frames before the worker's", () => {
     expect(is(beforeSchema, { paidia: 1, queued: 1, extra: 1 })).toBe(false);
     expect(is(beforeSchema, { ...welcome, extra: 1 })).toBe(false);
     expect(is(beforeSchema, { ...welcome, limits: { up: 1 } })).toBe(false);
+  });
+
+  it("are read from their text, and text that is none of them is nothing", () => {
+    expect(readBefore('{"paidia":1,"queued":3}')).toEqual({ paidia: 1, queued: 3 });
+    expect(readBefore(JSON.stringify(welcome))).toEqual(welcome);
+    for (const text of ["", "{", "null", '{"paidia":1,"queued":-1}', '{"jsonrpc":"2.0"}'])
+      expect(readBefore(text)).toBeUndefined();
   });
 });
 
