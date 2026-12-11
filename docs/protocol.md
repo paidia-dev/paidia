@@ -195,9 +195,11 @@ The frame's origin is opaque, and its policy allows no request.
   failures restart the worker (§4.4).
 
 You need no library for this. In TypeScript, `serve({ … })` gives you the loop
-(the npm package `@paidia/worker`, `packages/worker` here). `templates/rust` shows it
-by hand in Rust; `languages/koka` and `languages/rocq` drive an existing server from a worker
-of their own.
+(the npm package `@paidia/worker`, `packages/worker` here). It handles each method by the
+protocol's table: a request whose parameters do not fit the method's schema is answered with
+`InvalidParams` (-32602) before your handler sees it, and such a notification is dropped.
+`templates/rust` shows it by hand in Rust; `languages/koka` and `languages/rocq` drive an
+existing server from a worker of their own.
 
 ### 3.2 A worker on a remote
 

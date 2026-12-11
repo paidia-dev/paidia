@@ -3,8 +3,7 @@ language js
 // A method is a row of the table (packages/protocol/methods.ts, docs/plan.md D133): who sends it,
 // who answers, its limits and its schemas are read from `METHOD.hover`, never decided by a name in
 // a comparison, which a new method would pass by. `row === METHOD.initialize` and
-// `row.role === "outputs"` say the same. packages/worker/index.ts is exempt (biome.json) until it
-// serves by the rows.
+// `row.role === "outputs"` say the same.
 pattern name() {
   JsStringLiteralExpression() as $literal where {
     $literal <: r"[\x22\x27](?:(?:textDocument|completionItem|codeAction|workspace|window|playground|\$)/.*|initialized?|shutdown|exit)[\x22\x27]"

@@ -55,7 +55,6 @@
         "packages/kernel/**",
         "packages/core/**",
         "packages/worker/**",
-        "!packages/worker/index.ts",
         "!**/*.test.ts",
         "!packages/core/{lsp-fake,kernel-fake}.ts"
       ]

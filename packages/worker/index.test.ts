@@ -53,6 +53,49 @@ describe("serve", () => {
     expect(answer(4)).toMatchObject({ error: { code: -32601 } });
   });
 
+  it("calls a class's hover, completion and action as its methods", async () => {
+    class Toy {
+      readonly name = "toy";
+      readonly word = "from the class";
+      hover() {
+        return this.word;
+      }
+      completion() {
+        return [{ label: this.word }];
+      }
+      action() {
+        return { status: "ok" as const, items: [{ kind: "text/plain", data: this.word }] };
+      }
+    }
+    const out: Record<string, unknown>[] = [];
+    let receive: (text: string) => void = () => {};
+    serve(new Toy(), {
+      post: (m) => out.push(JSON.parse(m) as Record<string, unknown>),
+      listen: (h) => {
+        receive = h;
+      },
+    });
+    const send = (message: object) => receive(JSON.stringify({ jsonrpc: "2.0", ...message }));
+    send({ id: 1, method: "initialize", params: {} });
+    send({
+      method: "textDocument/didOpen",
+      params: { textDocument: { uri, languageId: "toy", version: 1, text: "" } },
+    });
+    const at = { textDocument: { uri }, position: { line: 0, character: 0 } };
+    send({ id: 2, method: "textDocument/hover", params: at });
+    send({ id: 3, method: "textDocument/completion", params: at });
+    send({
+      id: 4,
+      method: "playground/action",
+      params: { output: "run", textDocument: { uri }, item: "i", action: "a" },
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    const answer = (id: number) => out.find((m) => m["id"] === id);
+    expect(answer(2)).toMatchObject({ result: { contents: { value: "from the class" } } });
+    expect(answer(3)).toMatchObject({ result: [{ label: "from the class" }] });
+    expect(answer(4)).toMatchObject({ result: { items: [{ data: "from the class" }] } });
+  });
+
   it("hands a produce request's args to the output, and none when it has none (D52)", async () => {
     const seen: unknown[] = [];
     let receive: (text: string) => void = () => {};

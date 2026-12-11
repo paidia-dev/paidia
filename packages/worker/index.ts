@@ -19,12 +19,14 @@ import {
   ErrorCodes,
   FrameDecoder,
   failure,
+  formatIssues,
   hostNegotiation,
   type Id,
   isNotification,
   isRequest,
   type Item,
-  METHODS,
+  METHOD,
+  type Method,
   notification,
   type OutputDecl,
   optionValues,
@@ -35,6 +37,7 @@ import {
   type Range,
   success,
   type Trigger,
+  validate,
 } from "../protocol/index.ts";
 
 export interface Document {
@@ -206,6 +209,29 @@ export function stdioEndpoint(): Endpoint {
 
 class Cancelled extends Error {}
 
+/** The protocol's methods by name: a message is handled by its row (docs/plan.md D133). */
+const ROWS: ReadonlyMap<string, Method> = /* @__PURE__ */ new Map(
+  Object.values<Method>(METHOD).map((row) => [row.name, row]),
+);
+
+/** What a request's handler has beside its parameters. */
+interface Run {
+  readonly signal: AbortSignal;
+  emit(items: Item[]): void;
+  step(name: string): void;
+}
+
+/**
+ * A method the library handles itself, and whether its parameters are checked by the row first:
+ * a request that does not fit is answered with `InvalidParams`, a notification dropped.
+ * `initialize`, `shutdown`, `playground/reset` and `exit` read nothing of theirs, and a client may
+ * send `null` where LSP says none.
+ */
+interface Handling {
+  readonly checked: boolean;
+  readonly handle: (params: never, run: Run) => unknown;
+}
+
 /** `table[key]` if the table has it itself: not `constructor` or `toString` from Object.prototype. */
 function own<T>(table: Record<string, T> | undefined, key: string): T | undefined {
   return table && Object.hasOwn(table, key) ? table[key] : undefined;
@@ -225,7 +251,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
     // A newer version arrived meanwhile: its own diagnostics follow.
     if (documents.get(document.uri) !== document) return;
     send(
-      notification("textDocument/publishDiagnostics", {
+      notification(METHOD.diagnostics.name, {
         uri: document.uri,
         version: document.version,
         diagnostics,
@@ -243,97 +269,144 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
   const settle = (produced: Produced) =>
     typeof produced === "string" ? { status: produced } : produced;
 
+  const requests = new Map<Method, Handling>();
+  const notifications = new Map<Method, Handling>();
+  const on = <P>(
+    row: Method<P>,
+    checked: boolean,
+    handle: (params: P, run: Run) => unknown,
+  ): void =>
+    void (row.kind === "request" ? requests : notifications).set(row, {
+      checked,
+      handle: handle as Handling["handle"],
+    });
+
+  on(METHOD.initialize, false, (params) => {
+    initialized = true;
+    host = hostNegotiation(params);
+    const features = [...new Set(server.features ?? [])];
+    const capabilities: Record<string, unknown> = {
+      textDocumentSync: 1,
+      ...(server.hover ? { hoverProvider: true } : {}),
+      ...(server.completion ? { completionProvider: {} } : {}),
+      ...server.capabilities,
+    };
+    if (server.outputs)
+      capabilities["experimental"] = {
+        ...(capabilities["experimental"] as object | undefined),
+        playground: {
+          version: PROTOCOL_VERSION,
+          outputs: server.outputs,
+          ...(features.length > 0 ? { features } : {}),
+        },
+      };
+    return {
+      capabilities,
+      serverInfo: { name: server.name, ...(server.version ? { version: server.version } : {}) },
+    };
+  });
+  on(METHOD.shutdown, false, () => null);
+  // Bound to the server: a class's methods keep their `this`.
+  const hover = server.hover?.bind(server);
+  const completion = server.completion?.bind(server);
+  const action = server.action?.bind(server);
+  if (hover)
+    on(METHOD.hover, true, async (params) => {
+      const value = await hover(doc(params), params.position);
+      return value === null ? null : { contents: { kind: "markdown", value } };
+    });
+  if (completion) on(METHOD.completion, true, (params) => completion(doc(params), params.position));
+  on(METHOD.produce, true, async (p, { emit, step, signal }) => {
+    const run = own(server.produce, p.output);
+    if (!run) throw new RpcError(ErrorCodes.InvalidParams, `no output ${p.output}`);
+    // Inputs only for what the output declares (D84); without outputs given, nothing to check against.
+    const decl = server.outputs?.find((o) => o.id === p.output);
+    const refused = decl ? checkRunInputs(decl, p) : undefined;
+    if (refused) throw new RpcError(ErrorCodes.InvalidParams, refused);
+    const produced = await run({
+      document: doc(p),
+      trigger: p.trigger,
+      ...(p.range ? { range: p.range } : {}),
+      context: p.context ?? [],
+      ...(p.args === undefined ? {} : { args: p.args }),
+      firstLine: p.firstLine ?? 0,
+      ...(p.stdin === undefined ? {} : { stdin: p.stdin }),
+      ...(p.argv === undefined ? {} : { argv: p.argv }),
+      options: decl ? optionValues(decl, p.options) : { ...p.options },
+      host,
+      emit,
+      step,
+      signal,
+    });
+    return settle(produced);
+  });
+  if (action)
+    on(METHOD.action, true, async (p, { emit, step, signal }) => {
+      const produced = await action({
+        document: doc(p),
+        item: p.item,
+        action: p.action,
+        args: p.args,
+        host,
+        emit,
+        step,
+        signal,
+      });
+      return settle(produced);
+    });
+  on(METHOD.reset, false, async () => {
+    await server.reset?.();
+    return null;
+  });
+
+  on(METHOD.didOpen, true, ({ textDocument: { uri, languageId, version, text } }) => {
+    const document = { uri, languageId, version, text };
+    documents.set(uri, document);
+    void publish(document).catch(() => {});
+  });
+  on(METHOD.didChange, true, ({ textDocument, contentChanges }) => {
+    const old = documents.get(textDocument.uri);
+    if (!old) return;
+    const document = {
+      ...old,
+      version: textDocument.version,
+      text: applyChanges(old.text, contentChanges as Parameters<typeof applyChanges>[1]),
+    };
+    documents.set(old.uri, document);
+    void publish(document).catch(() => {});
+  });
+  on(METHOD.didClose, true, ({ textDocument }) => void documents.delete(textDocument.uri));
+  on(METHOD.cancelRequest, true, ({ id }) => running.get(id)?.abort());
+  on(METHOD.release, true, ({ refs }) => server.release?.(refs));
+  on(METHOD.exit, false, () => (globalThis as { close?: () => void }).close?.());
+
+  /** The parameters, if the row does not check them or they fit; else why not. */
+  const fits = (row: Method, { checked }: Handling, params: unknown): string | undefined => {
+    if (!checked) return undefined;
+    const read = validate(row.params, params);
+    return read.ok ? undefined : `${row.name}: ${formatIssues(read.issues)}`;
+  };
+
   const handle = async (method: string, params: unknown, id: Id, signal: AbortSignal) => {
-    if (method === "initialize") {
-      initialized = true;
-      host = hostNegotiation(params);
-      const features = [...new Set(server.features ?? [])];
-      const capabilities: Record<string, unknown> = {
-        textDocumentSync: 1,
-        ...(server.hover ? { hoverProvider: true } : {}),
-        ...(server.completion ? { completionProvider: {} } : {}),
-        ...server.capabilities,
+    const row = ROWS.get(method);
+    if (row !== METHOD.initialize && !initialized)
+      throw new RpcError(ErrorCodes.ServerNotInitialized, "not initialized");
+    const handling = row && requests.get(row);
+    if (row && handling) {
+      const misfit = fits(row, handling, params);
+      if (misfit !== undefined) throw new RpcError(ErrorCodes.InvalidParams, misfit);
+      const run: Run = {
+        signal,
+        emit: (items) => {
+          if (signal.aborted) throw new Cancelled();
+          send(notification(METHOD.items.name, { request: id, items }));
+        },
+        step: (name) => {
+          if (signal.aborted) throw new Cancelled();
+          send(notification(METHOD.progress.name, { request: id, step: name.slice(0, 200) }));
+        },
       };
-      if (server.outputs)
-        capabilities["experimental"] = {
-          ...(capabilities["experimental"] as object | undefined),
-          playground: {
-            version: PROTOCOL_VERSION,
-            outputs: server.outputs,
-            ...(features.length > 0 ? { features } : {}),
-          },
-        };
-      return {
-        capabilities,
-        serverInfo: { name: server.name, ...(server.version ? { version: server.version } : {}) },
-      };
-    }
-    if (!initialized) throw new RpcError(ErrorCodes.ServerNotInitialized, "not initialized");
-    const emit = (items: Item[]) => {
-      if (signal.aborted) throw new Cancelled();
-      send(notification(METHODS.items, { request: id, items }));
-    };
-    const step = (name: string) => {
-      if (signal.aborted) throw new Cancelled();
-      send(notification(METHODS.progress, { request: id, step: name.slice(0, 200) }));
-    };
-    switch (method) {
-      case "shutdown":
-        return null;
-      case "textDocument/hover": {
-        if (!server.hover) break;
-        const position = (params as { position: Position }).position;
-        const value = await server.hover(doc(params), position);
-        return value === null ? null : { contents: { kind: "markdown", value } };
-      }
-      case "textDocument/completion": {
-        if (!server.completion) break;
-        const position = (params as { position: Position }).position;
-        return server.completion(doc(params), position);
-      }
-      case METHODS.produce: {
-        const p = params as ProduceParams;
-        const run = own(server.produce, p.output);
-        if (!run) throw new RpcError(ErrorCodes.InvalidParams, `no output ${p.output}`);
-        // Inputs only for what the output declares (D84); without outputs given, nothing to check against.
-        const decl = server.outputs?.find((o) => o.id === p.output);
-        const refused = decl ? checkRunInputs(decl, p) : undefined;
-        if (refused) throw new RpcError(ErrorCodes.InvalidParams, refused);
-        const produced = await run({
-          document: doc(p),
-          trigger: p.trigger,
-          ...(p.range ? { range: p.range } : {}),
-          context: p.context ?? [],
-          ...(p.args === undefined ? {} : { args: p.args }),
-          firstLine: p.firstLine ?? 0,
-          ...(p.stdin === undefined ? {} : { stdin: p.stdin }),
-          ...(p.argv === undefined ? {} : { argv: p.argv }),
-          options: decl ? optionValues(decl, p.options) : { ...p.options },
-          host,
-          emit,
-          step,
-          signal,
-        });
-        return settle(produced);
-      }
-      case METHODS.action: {
-        if (!server.action) break;
-        const p = params as { item: string; action: string; args?: unknown };
-        const produced = await server.action({
-          document: doc(params),
-          item: p.item,
-          action: p.action,
-          args: p.args,
-          host,
-          emit,
-          step,
-          signal,
-        });
-        return settle(produced);
-      }
-      case METHODS.reset:
-        await server.reset?.();
-        return null;
+      return handling.handle(params as never, run);
     }
     const custom = own(server.requests, method);
     if (custom) return custom(params, signal);
@@ -341,47 +414,10 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
   };
 
   const onNotification = (method: string, params: unknown) => {
-    const p = (params ?? {}) as {
-      textDocument?: { uri?: string; languageId?: string; version?: number; text?: string };
-      contentChanges?: { text: string; range?: unknown }[];
-      id?: Id;
-      refs?: string[];
-    };
-    const uri = p.textDocument?.uri;
-    switch (method) {
-      case "textDocument/didOpen": {
-        if (typeof uri !== "string") return;
-        const { languageId = "", version = 0, text = "" } = p.textDocument ?? {};
-        const document = { uri, languageId, version, text };
-        documents.set(uri, document);
-        void publish(document).catch(() => {});
-        return;
-      }
-      case "textDocument/didChange": {
-        const old = uri === undefined ? undefined : documents.get(uri);
-        if (!old || !p.contentChanges) return;
-        const document = {
-          ...old,
-          version: p.textDocument?.version ?? old.version + 1,
-          text: applyChanges(old.text, p.contentChanges as Parameters<typeof applyChanges>[1]),
-        };
-        documents.set(old.uri, document);
-        void publish(document).catch(() => {});
-        return;
-      }
-      case "textDocument/didClose":
-        if (uri !== undefined) documents.delete(uri);
-        return;
-      case "$/cancelRequest":
-        if (p.id !== undefined) running.get(p.id)?.abort();
-        return;
-      case METHODS.release:
-        server.release?.(p.refs ?? []);
-        return;
-      case "exit":
-        (globalThis as { close?: () => void }).close?.();
-        return;
-    }
+    const row = ROWS.get(method);
+    const handling = row && notifications.get(row);
+    if (row && handling && fits(row, handling, params) === undefined)
+      handling.handle(params as never, undefined as never);
   };
 
   endpoint.listen((text) => {
