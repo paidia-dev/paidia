@@ -1,5 +1,7 @@
+import { join } from "node:path";
+import { build } from "esbuild";
 import { describe, expect, test } from "vitest";
-import { readCompiled } from "./grammar-engine.ts";
+import { createGrammarEngine, readCompiled } from "./grammar-engine.ts";
 
 const one = { source: "a", flags: "dgu" };
 const end = { segments: ["</", ">"], refs: [1], parts: ["<\\/", ">"], flags: "dgu" };
@@ -7,6 +9,39 @@ const form = (patterns: unknown, templates: unknown = [], compiled: unknown = 1)
   compiled,
   patterns,
   templates,
+});
+
+test("a pattern with no expression is skipped, or throws", () => {
+  const engine = (forgiving: boolean) =>
+    createGrammarEngine({ compiled: readCompiled(form({ a: one })), forgiving });
+  const scanner = engine(true).createScanner(["none", "a"]);
+  expect(scanner.findNextMatchSync("ba", 0, 0)).toMatchObject({
+    index: 1,
+    captureIndices: [{ start: 1, end: 2 }],
+  });
+  expect(() => engine(false).createScanner(["none", "a"])).toThrow(/no translator for none/);
+});
+
+test("a bundler that splits by file loads the translator on demand (D121, D135)", async () => {
+  const { metafile } = await build({
+    entryPoints: { page: join(import.meta.dirname, "highlight.ts") },
+    bundle: true,
+    splitting: true,
+    format: "esm",
+    outdir: "out",
+    write: false,
+    metafile: true,
+  });
+  const files = Object.entries(metafile.outputs);
+  const holders = files.filter(([, { inputs }]) =>
+    /oniguruma-to-es/.test(Object.keys(inputs).join()),
+  );
+  const atOnce = new Set(["out/page.js"]);
+  for (const file of atOnce)
+    for (const { path, kind } of metafile.outputs[file]?.imports ?? [])
+      if (kind === "import-statement") atOnce.add(path);
+  expect(holders).toHaveLength(1);
+  expect(holders.filter(([file]) => atOnce.has(file))).toEqual([]);
 });
 
 // That a refused form sends the highlighter to the translator is highlight-resolver.test.ts's.

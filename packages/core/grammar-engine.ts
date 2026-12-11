@@ -5,8 +5,10 @@
  * first (`CompiledGrammar`, built at build time) and translated only if `translate` is
  * given, so a page whose grammars are all compiled holds no translator. A pattern that is
  * neither compiled nor translatable is skipped, or throws when `forgiving` is off.
+ *
+ * Only Shiki's `/raw` entry is imported: the package's index names the translator too, and a
+ * site's bundler that splits by file (esbuild) would load it with this module (D135).
  */
-import { JavaScriptScanner } from "@shikijs/engine-javascript";
 import { createJavaScriptRawEngine } from "@shikijs/engine-javascript/raw";
 import { compiledExpressionsSchema } from "../protocol/compiled-grammar.ts";
 import { formatIssues, map } from "../protocol/schema.ts";
@@ -22,22 +24,35 @@ export interface GrammarEngineOptions {
   onPattern?: ((pattern: string) => void) | undefined;
 }
 
+/** Matches nowhere: a pattern that is skipped. */
+const NOTHING = /(?!)/;
+
 export function createGrammarEngine(
   options: GrammarEngineOptions,
 ): ReturnType<typeof createJavaScriptRawEngine> {
   const { compiled, translate, forgiving, onPattern } = options;
-  const cache = new Map<string, RegExp | Error>();
-  const regexConstructor = (pattern: string): RegExp => {
+  const { createScanner, createString } = createJavaScriptRawEngine();
+  const cache = new Map<string, RegExp>();
+  const build = (pattern: string): RegExp => {
     onPattern?.(pattern);
-    const found = compiled?.(pattern);
-    if (found) return found;
-    if (!translate) throw new Error(`no compiled form and no translator for ${pattern}`);
-    return translate(pattern);
+    try {
+      const found = compiled?.(pattern) ?? translate?.(pattern);
+      if (found) return found;
+      throw new Error(`no compiled form and no translator for ${pattern}`);
+    } catch (error) {
+      if (forgiving) return NOTHING;
+      throw error;
+    }
+  };
+  const expression = (pattern: string): RegExp => {
+    const found = cache.get(pattern) ?? build(pattern);
+    cache.set(pattern, found);
+    return found;
   };
   return {
     createScanner: (patterns) =>
-      new JavaScriptScanner(patterns, { forgiving, cache, regexConstructor }),
-    createString: createJavaScriptRawEngine().createString,
+      createScanner(patterns.map((p) => (typeof p === "string" ? expression(p) : p))),
+    createString,
   };
 }
 
