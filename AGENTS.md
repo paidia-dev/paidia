@@ -123,7 +123,7 @@ no other.
 | `flake.nix`, `modules/` | the Nix flake, one concern per module; `modules/templates/` and `modules/dev/` are the partition `full` (D70, `.claude/rules/nix.md`) |
 | `nix/inputs/` | the partition's inputs and their lock (D70) |
 | `packages/protocol/` | the manifest, JSON-RPC, every method between the page and a worker as a frozen row (`methods.ts`: `METHOD`, `METHODS`), and the items: types and validators; what a language package depends on (D77) |
-| `packages/data/` | pure data over the protocol: the fence notation, snapshots, items as Markdown and HTML, the composed document, the message catalogue (D67, D132) |
+| `packages/data/` | pure data over the protocol: the fence notation, snapshots, items as Markdown and HTML, the composed document, the message catalogue (D67, D132); the export `paidia/data`, and an npm package of its own, `@paidia/data` (D135) |
 | `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only its `index.ts` (D111); one peer that sends and serves every method by its row and checks what a worker says (`peer.ts`, D133; `rpc.ts`, the client of strings, under Node only); what it checks with, frozen when it loads (`frozen.ts`; a schema or list the kernel comes to use is named there, and `frozen.test.ts` finds one that is not) |
 | `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists that the kernel and the build loop over (`rules.ts`, `index.ts`, `node.ts`) (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
@@ -137,7 +137,7 @@ no other.
 | `packages/testing/` | helpers for browser tests, for any project (D69) |
 | `packages/worker/` | the library for a worker written in TypeScript (D77) |
 | `packages/remote/` | the server that runs a site's engines in jails (D71). AGPL-3.0-or-later |
-| `packages/build/` | the `paidia` command (`cli.ts`) and what it runs: packages, playgrounds directories, engines, npm packages (D67, D68, D82) |
+| `packages/build/` | the `paidia` command (`cli.ts`) and what it runs: packages, playgrounds directories, engines, npm packages (D67, D68, D82); the main npm package's exports as data (`npm-exports.ts`) and its tree for a bundler (`npm-dist.ts`, D135) |
 | `packages/headers/`, `packages/serve/` | headers as data, rendered per host; a built directory served with them (D68, D75) |
 | `packages/conformance/` | the conformance kit (D20); its echo fixture is 0BSD |
 | `locales/` | the translators' files and the catalogues; a locale ships once an agent other than its translator checked it (D103) |
