@@ -249,6 +249,14 @@ One JSON-RPC 2.0 connection per page and language, with LSP's conventions:
 - `$/cancelRequest` cancels a request;
 - errors use LSP's codes (`RequestCancelled` -32800, `MethodNotFound` -32601, and so on).
 
+The methods of the connection and of the language server that version 1 knows, printed from
+`packages/protocol/methods.ts` (their schemas are in `schemas/methods.v1.json`). "Worker" is the
+role of the worker a method concerns (§3): `lsp` for the language server, every worker for the
+connection's own. A method that needs a feature is sent only once the side named it (§4.1).
+
+<!-- lsp-methods:begin -->
+<!-- lsp-methods:end -->
+
 ### 4.1 Initialisation
 
 The host sends `initialize`. Its `capabilities` are LSP's, plus:
@@ -435,6 +443,13 @@ that can loop or run long), has no side effect a reader would mind, and answers 
 `change` limit (§4.4). Running the reader's own program on each pause in typing does not qualify.
 
 ### 5.2 Methods
+
+The methods of outputs, printed from `packages/protocol/methods.ts` (each has its schema in
+`schemas/`: `produce.v1.json`, `action.v1.json`, `items.v1.json`, `progress.v1.json`; the others in
+`methods.v1.json`):
+
+<!-- output-methods:begin -->
+<!-- output-methods:end -->
 
 **`playground/produce`** (request, host → worker)
 

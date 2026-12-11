@@ -3,26 +3,37 @@
  * The protocol's JSON Schema documents, written to `schemas/` by
  * `write-schemas.ts`; a unit test holds the committed files equal to these.
  * For implementers in other languages, and for editors that validate a
- * manifest as it is written.
+ * manifest as it is written. A method's schemas are its row's (`METHOD`, docs/plan.md D133):
+ * `playground/produce`, `playground/action`, `playground/items` and `playground/progress` have a
+ * file each, and `methods.v1.json` holds every other.
  */
 import { compiledGrammarSchema } from "./compiled-grammar.ts";
 import { l10nFile, manifestSchema } from "./manifest.ts";
+import { METHOD, type Method } from "./methods.ts";
 import {
-  actionParams,
   clientCapability,
   DEFS,
   item,
-  itemsParams,
   progressParams,
   KINDS,
-  produceParams,
-  produceResult,
   serverCapability,
 } from "./outputs.ts";
 import { beforeSchema, helloSchema, infoSchema, remoteSpecSchema } from "./remote.ts";
 import { document, type JsonSchema, object } from "./schema.ts";
 
 const BASE = "https://paidia.invalid/schemas/";
+
+/** The methods with a file of their own. */
+const OWN_FILE: ReadonlySet<Method> = new Set<Method>([
+  METHOD.produce,
+  METHOD.action,
+  METHOD.items,
+  METHOD.progress,
+]);
+
+/** A method's `params`, and a request's `result`. */
+const ofMethod = (row: Method) =>
+  object({ params: row.params, ...(row.result ? { result: row.result } : {}) });
 
 export function jsonSchemas(): Record<string, JsonSchema> {
   return {
@@ -31,14 +42,23 @@ export function jsonSchemas(): Record<string, JsonSchema> {
     "l10n.v1.json": document(`${BASE}l10n.v1.json`, l10nFile),
     "item.v1.json": document(`${BASE}item.v1.json`, item, DEFS),
     "kinds.v1.json": document(`${BASE}kinds.v1.json`, object(KINDS), DEFS),
-    "produce.v1.json": document(
-      `${BASE}produce.v1.json`,
-      object({ params: produceParams, result: produceResult }),
+    "produce.v1.json": document(`${BASE}produce.v1.json`, ofMethod(METHOD.produce), DEFS),
+    "items.v1.json": document(`${BASE}items.v1.json`, METHOD.items.params, DEFS),
+    // The protocol's limit of 200 characters; the host cuts a longer step rather than refuse it,
+    // so the row takes any string.
+    "progress.v1.json": document(`${BASE}progress.v1.json`, progressParams, DEFS),
+    "action.v1.json": document(`${BASE}action.v1.json`, METHOD.action.params, DEFS),
+    "methods.v1.json": document(
+      `${BASE}methods.v1.json`,
+      object(
+        Object.fromEntries(
+          Object.values<Method>(METHOD)
+            .filter((row) => !OWN_FILE.has(row))
+            .map((row) => [row.name, ofMethod(row)]),
+        ),
+      ),
       DEFS,
     ),
-    "items.v1.json": document(`${BASE}items.v1.json`, itemsParams, DEFS),
-    "progress.v1.json": document(`${BASE}progress.v1.json`, progressParams, DEFS),
-    "action.v1.json": document(`${BASE}action.v1.json`, actionParams, DEFS),
     "remote.v1.json": document(
       `${BASE}remote.v1.json`,
       object({

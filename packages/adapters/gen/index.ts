@@ -2,11 +2,12 @@
  * Every file printed from the elements' API (docs/plan.md D87): the reference
  * (`docs/elements.md`), the Custom Elements Manifest, the editors' data, the
  * elements' TypeScript interfaces, the wrappers, and the JSX and framework
- * types; the table of modules (`docs/modules.md`, from `modules.ts`, D108); and
- * the index of the decisions (`docs/plan.md`, from `docs/decisions/`, D144).
+ * types; the table of modules (`docs/modules.md`, from `modules.ts`, D108); the
+ * index of the decisions (`docs/plan.md`, from `docs/decisions/`, D144); and the
+ * tables of methods in `docs/protocol.md` (from the protocol's `METHOD`, D133).
  * The files are checked in; `gen.test.ts` holds each equal to what is printed
- * here, so a change to `packages/element/api.ts`, to `modules.ts` or to a
- * decision's first line that is not followed by
+ * here, so a change to `packages/element/api.ts`, to `modules.ts`, to a
+ * decision's first line or to a method's row that is not followed by
  * `node packages/adapters/gen/write.ts --write` fails.
  */
 import { manifest, markdown } from "../../element/api.ts";
@@ -14,6 +15,7 @@ import { elementTypes } from "./element-types.ts";
 import { decisionsIndex } from "./decisions.ts";
 import { htmlCustomData, webTypes } from "./editor-data.ts";
 import { modulesMarkdown } from "./modules.ts";
+import { protocolMarkdown } from "./protocol.ts";
 import { preactJsx, reactJsx, solidJsx, svelteTypes, vueTypes } from "./types.ts";
 import { angularComponents } from "./angular.ts";
 import { solidComponents } from "./solid.ts";
@@ -27,6 +29,7 @@ export function generatedFiles(): [string, string][] {
     ["docs/elements.md", markdown()],
     ["docs/modules.md", modulesMarkdown()],
     ["docs/plan.md", decisionsIndex()],
+    ["docs/protocol.md", protocolMarkdown()],
     ["packages/element/custom-elements.json", `${JSON.stringify(manifest(), null, 2)}\n`],
     ["packages/element/html-custom-data.json", htmlCustomData()],
     ["packages/element/web-types.json", webTypes()],

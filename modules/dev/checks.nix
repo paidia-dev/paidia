@@ -103,6 +103,7 @@ in
         ../../docs/styling.md
         ../../docs/modules.md
         ../../docs/plan.md
+        ../../docs/protocol.md
         ../../docs/decisions
         ../../tests
         # The templates' grammars, which the highlighter's token-equality test reads (D112).
