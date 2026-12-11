@@ -1264,6 +1264,8 @@ describe("workers by role (D113)", () => {
         : { hover: (doc) => `hover ${doc.text}` }),
     });
     const started: string[] = [];
+    /** The ids of the requests each worker started got, one list per start. */
+    const ids: unknown[][] = [];
     /** Where the next language server stays in its start, until the function returned is called. */
     let held: { at: "download" | "ready" | "initialize"; over: Promise<void> } | undefined;
     const hold = (at: "download" | "ready" | "initialize") => {
@@ -1281,14 +1283,18 @@ describe("workers by role (D113)", () => {
       start(id, _entry, _module, _files) {
         started.push(id);
         const [host, worker] = pair();
+        const got: unknown[] = [];
+        ids.push(got);
         serve(server(id as "out" | "lsp"), {
           post: (m) => worker.send(m),
           listen: (h) =>
             worker.subscribe((m) => {
               const message = JSON.parse(m) as {
+                id?: unknown;
                 method?: string;
                 params?: { textDocument?: { text?: string } };
               };
+              if (message.method !== undefined && "id" in message) got.push(message.id);
               if (message.method === "textDocument/didOpen")
                 opened[id as "out" | "lsp"]?.push(message.params?.textDocument?.text ?? "");
               if (message.method === "initialize" && holds("initialize", id)) return;
@@ -1329,7 +1335,7 @@ describe("workers by role (D113)", () => {
       fetch: fetchLogged,
       missing: () => [],
     });
-    return { engine, started, fetched, initialized, opened, initParams, hold, fail };
+    return { engine, started, fetched, initialized, opened, initParams, hold, fail, ids };
   }
   const run = { output: "run", textDocument: { uri }, trigger: "run" as const };
   /** Until every start that is not held has gone as far as it can. */
@@ -1398,6 +1404,26 @@ describe("workers by role (D113)", () => {
       status: "ok",
       items: [{ kind: "text/plain", data: "again" }],
     });
+  });
+
+  it("sends each worker integer ids, unique to it: the peer's requests, a late join, a restart's replay (D133)", async () => {
+    const { engine, ids } = rig();
+    await engine.activate(["outputs"]);
+    await engine.initialize({ capabilities: {} });
+    engine.sync(METHOD.didOpen, {
+      textDocument: { uri, languageId: "toy", version: 1, text: "x" },
+    });
+    await engine.produce(run);
+    await engine.activate(["lsp"]);
+    await engine.call(METHOD.hover, start);
+    await engine.restart("again");
+    await engine.produce(run);
+    await engine.call(METHOD.hover, start);
+    expect(ids.map((got) => got.length)).toEqual([2, 2, 2, 2]);
+    for (const got of ids) {
+      expect(got.every((id) => Number.isSafeInteger(id))).toBe(true);
+      expect(new Set(got).size).toBe(got.length);
+    }
   });
 
   it("initializes a worker that starts later with the params its activation names, not the first client's", async () => {

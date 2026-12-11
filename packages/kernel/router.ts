@@ -3,7 +3,10 @@
  * says `every` (`initialize`, `shutdown`, document sync) go to every worker; those whose row says
  * `outputs` to the one serving it; the rest to the one serving `lsp`. `initialize`'s results are merged, the
  * playground capability taken from the outputs worker. Requests a worker sends the host get ids of
- * the router's own, so two workers' ids never collide.
+ * the router's own, so two workers' ids never collide. So do the host's requests a worker gets:
+ * integers counted by the router, whatever id the client gave (the kernel's peer gives strings,
+ * and a server may take integers alone); the answer goes back under the client's id, and a
+ * cancel and the `request` of items and steps are translated the same way.
  *
  * The workers' side is strings, one per message. The router bounds and parses each once
  * (`parseMessage`), and `onMessage` gets the object, with the worker it came from; `post` takes one.
@@ -45,10 +48,20 @@ export interface RoutedWorker {
 }
 
 type Collect = {
+  /** The client's id. */
   id: Id;
   row: Method | undefined;
   waiting: number;
   responses: Map<string, ResponseMessage>;
+};
+
+/** A host's request that one worker answers. */
+type Routed = {
+  worker: RoutedWorker;
+  /** The client's id. */
+  id: Id;
+  /** An `initialize`, whose answer is kept like the broadcast's. */
+  initialize: boolean;
 };
 
 export class Router implements Channel {
@@ -62,15 +75,20 @@ export class Router implements Channel {
   /** The workers that were sent `initialized`. */
   readonly #notified = new Set<string>();
   #initializedSeen = false;
-  /** The ids of `initialize` requests sent to one worker, whose answer is kept like the broadcast's. */
-  readonly #initRequests = new Set<Id>();
-  /** The router's own requests to one worker (a joining worker's `initialize`). */
-  readonly #direct = new Map<Id, { worker: RoutedWorker; resolve: (r: ResponseMessage) => void }>();
-  #nextDirect = 1;
+  /** The router's own requests to one worker (a joining worker's `initialize`), by their id. */
+  readonly #direct = new Map<
+    number,
+    { worker: RoutedWorker; resolve: (r: ResponseMessage) => void }
+  >();
+  /** The id the workers see of the next request, the host's or the router's own. */
+  #nextId = 1;
   readonly #listeners = new Listeners();
-  /** Where each of the host's requests went, for `$/cancelRequest`. */
-  readonly #routed = new Map<Id, RoutedWorker>();
-  readonly #collecting = new Map<Id, Collect>();
+  /** The host's requests that one worker answers, by the id that worker saw. */
+  readonly #routed = new Map<number, Routed>();
+  /** The id the workers saw of each of the host's requests, and who got it: for `$/cancelRequest`. */
+  readonly #sent = new Map<Id, { id: number; to: readonly RoutedWorker[] }>();
+  /** The host's requests that every worker answers, by the id the workers saw. */
+  readonly #collecting = new Map<number, Collect>();
   /** The router's ids for the workers' requests to the host. */
   readonly #fromWorkers = new Map<string, { worker: RoutedWorker; id: Id }>();
   #nextServerId = 1;
@@ -123,7 +141,7 @@ export class Router implements Channel {
    */
   async join(worker: RoutedWorker, params: unknown, timeoutMs: number): Promise<void> {
     if (params !== undefined) {
-      const id = `router:init:${this.#nextDirect++}`;
+      const id = this.#nextId++;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const answer = await new Promise<ResponseMessage>((resolve, reject) => {
         timer = setTimeout(() => {
@@ -214,6 +232,8 @@ export class Router implements Channel {
       return;
     }
     const live = this.#live();
+    const id = this.#nextId++;
+    const sent = { ...message, id };
     if (row?.role === "every" && live.length > 1) {
       // A worker that already answered `initialize` is not asked again: its answer stands.
       const cached = new Map<string, ResponseMessage>();
@@ -228,8 +248,9 @@ export class Router implements Channel {
         this.#emit(this.#merge(collect));
         return;
       }
-      this.#collecting.set(message.id, collect);
-      this.sendTo(asked, message);
+      this.#collecting.set(id, collect);
+      this.#sent.set(message.id, { id, to: asked });
+      this.sendTo(asked, sent);
       return;
     }
     const worker = this.#target(row);
@@ -237,18 +258,18 @@ export class Router implements Channel {
       this.#emit(failure(message.id, ErrorCodes.MethodNotFound, "no worker"));
       return;
     }
-    this.#routed.set(message.id, worker);
-    if (initialize) this.#initRequests.add(message.id);
-    this.sendTo([worker], message);
+    this.#routed.set(id, { worker, id: message.id, initialize });
+    this.#sent.set(message.id, { id, to: [worker] });
+    this.sendTo([worker], sent);
   }
 
   #notify(message: NotificationMessage): void {
     const row = rowOf(message.method);
     if (row === METHOD.cancelRequest) {
+      // The workers know the request by the router's id.
       const id = (message.params as { id?: Id } | undefined)?.id;
-      const worker = id === undefined ? undefined : this.#routed.get(id);
-      if (worker) this.sendTo([worker], message);
-      else if (id !== undefined && this.#collecting.has(id)) this.sendTo(this.#live(), message);
+      const sent = id === undefined ? undefined : this.#sent.get(id);
+      if (sent) this.sendTo(sent.to, notification(message.method, { id: sent.id }));
       return;
     }
     if (row?.role !== "every") {
@@ -277,30 +298,36 @@ export class Router implements Channel {
     // Only what the worker said: an error it did not send is not read off `Object.prototype`.
     const message = own(parsed);
     if (isResponse(message)) {
-      if (message.id === null) return;
-      const direct = this.#direct.get(message.id);
+      // Every request a worker gets has an integer id of the router's.
+      const id = message.id;
+      if (typeof id !== "number") return;
+      const direct = this.#direct.get(id);
       if (direct) {
         if (direct.worker !== worker) return;
-        this.#direct.delete(message.id);
+        this.#direct.delete(id);
         direct.resolve(this.#judged(worker, message));
         return;
       }
-      const collect = this.#collecting.get(message.id);
+      const collect = this.#collecting.get(id);
       if (collect) {
         // One answer per worker: a repeat must not stand in for another worker's.
         if (collect.responses.has(worker.id)) return;
         const initialize = collect.row === METHOD.initialize;
         collect.responses.set(worker.id, initialize ? this.#judged(worker, message) : message);
         if (--collect.waiting === 0) {
-          this.#collecting.delete(message.id);
+          this.#collecting.delete(id);
+          this.#sent.delete(collect.id);
           this.#emit(this.#merge(collect));
         }
         return;
       }
       // Only the worker the request went to may answer it.
-      if (this.#routed.get(message.id) !== worker) return;
-      this.#routed.delete(message.id);
-      this.#emit(this.#initRequests.delete(message.id) ? this.#judged(worker, message) : message);
+      const routed = this.#routed.get(id);
+      if (routed?.worker !== worker) return;
+      this.#routed.delete(id);
+      this.#sent.delete(routed.id);
+      const answer = routed.initialize ? this.#judged(worker, message) : message;
+      this.#emit({ ...answer, id: routed.id });
     } else if (isRequest(message)) {
       const id = `router:${this.#nextServerId++}`;
       this.#fromWorkers.set(id, { worker, id: message.id });
@@ -311,6 +338,16 @@ export class Router implements Channel {
       for (const [id, origin] of this.#fromWorkers)
         if (origin.worker === worker && origin.id === cancelled)
           this.#emit(notification(message.method, { id }), worker);
+    } else if (rowOf(message.method)?.during) {
+      // Items and steps name the request by the id the worker saw: the host knows it by its own.
+      // One about a request that waits for no answer of this worker is dropped, as the peer drops
+      // it; one that names none goes on, for the peer to judge.
+      const params = member(message, "params");
+      const request = member(params, "request");
+      const routed = typeof request === "number" ? this.#routed.get(request) : undefined;
+      if (typeof request !== "number") this.#emit(message, worker);
+      else if (routed?.worker === worker)
+        this.#emit({ ...message, params: { ...Object(params), request: routed.id } }, worker);
     } else this.#emit(message, worker);
   }
 

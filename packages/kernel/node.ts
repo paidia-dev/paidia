@@ -14,14 +14,14 @@ import {
   type Infer,
   METHOD,
   type Method,
-  parseMessage,
   ROLES,
   workerFeatures,
 } from "../protocol/index.ts";
 import { mintToken, type ReaderToken } from "./admit.ts";
-import { type Channel, textOf } from "./channel.ts";
+import type { Channel } from "./channel.ts";
 import type { CallOptions, Calls, DocumentSync } from "./connection.ts";
 import { Peer, rowOf } from "./peer.ts";
+import { Router } from "./router.ts";
 
 /** A server's answer to `initialize`. */
 type Initialized = Infer<typeof METHOD.initialize.result>;
@@ -38,8 +38,9 @@ export const NODE_ENTRY = "paidia-kernel-node-entry";
 
 /**
  * A language server's session on `channel`, for `LspConnection` under Node: what a page's
- * connection gives it, by the protocol's rows (D133), over a peer of its own. `close()` rejects
- * what waits and hears nothing more.
+ * connection gives it, by the protocol's rows (D133), over a peer and a router of its own, as a
+ * page's engine has them: the worker gets the router's integer ids. `close()` rejects what waits
+ * and hears nothing more.
  */
 export function linkOver(channel: Channel): Pick<Calls, "call" | "on"> & {
   initialize(params: Readonly<Record<string, unknown>>, timeoutMs: number): Promise<Initialized>;
@@ -47,17 +48,13 @@ export function linkOver(channel: Channel): Pick<Calls, "call" | "on"> & {
   close(): void;
 } {
   let named: { host: readonly string[]; worker: readonly string[] } = { host: [], worker: [] };
-  const speaker = { serves: ROLES, initialized: false };
+  const router = new Router([{ id: "server", serves: [...ROLES], channel }]);
   const peer = new Peer({
-    send: (m) => channel.send(textOf(m)),
+    send: (m) => router.post(m),
     negotiated: () => named,
     malformed: () => {},
   });
-  const hear = (text: string) => {
-    const message = parseMessage(text);
-    if (!(message instanceof Error)) peer.receive(message, speaker);
-  };
-  channel.subscribe(hear);
+  router.onMessage = (message, from) => peer.receive(message, from);
   return {
     call: (async (row: Method, params: unknown, options: CallOptions = {}) => {
       const { signal, timeoutMs } = options;
@@ -69,13 +66,12 @@ export function linkOver(channel: Channel): Pick<Calls, "call" | "on"> & {
       const sent = params as Infer<typeof METHOD.initialize.params>;
       const result = await peer.call(METHOD.initialize, sent, { timeoutMs }).result;
       named = { host: hostNegotiation(sent).features, worker: workerFeatures(result) };
-      speaker.initialized = true;
       peer.tell(METHOD.initialized, {});
       return result;
     },
     sync: ({ method, params }) => peer.tell(rowOf(method) as Method, params),
     close: () => {
-      channel.unsubscribe(hear);
+      router.close();
       peer.stop(new Error("the connection closed"));
     },
   };

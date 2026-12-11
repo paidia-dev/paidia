@@ -119,15 +119,60 @@ describe("the router", () => {
   });
 
   it("takes an answer only from the worker the request went to", async () => {
-    const { router, lsp, out, heard, say, tick } = setup();
+    const { router, lsp, out, heard, seen, say, tick } = setup();
+    const toLsp = seen(lsp);
     router.send(JSON.stringify({ jsonrpc: "2.0", id: 7, method: "textDocument/hover" }));
     await tick();
-    say(out, { jsonrpc: "2.0", id: 7, result: "from the wrong worker" });
+    const id = toLsp[0]?.["id"];
+    say(out, { jsonrpc: "2.0", id, result: "from the wrong worker" });
     await tick();
     expect(heard).toEqual([]);
-    say(lsp, { jsonrpc: "2.0", id: 7, result: "right" });
+    say(lsp, { jsonrpc: "2.0", id, result: "right" });
     await tick();
     expect(heard).toEqual([{ jsonrpc: "2.0", id: 7, result: "right" }]);
+  });
+
+  it("gives the workers integer ids of its own, a joining worker's too, and answers each client under its id (D133)", async () => {
+    const { router, lsp, out, heard, seen, say, tick } = setup();
+    const toLsp = seen(lsp);
+    const toOut = seen(out);
+    const idOf = (got: Record<string, unknown>[], method: string) =>
+      got.findLast((m) => m["method"] === method)?.["id"] as number;
+    // A client's string id, and a number another client gives: the workers see the router's.
+    router.send(JSON.stringify(request("p1", "textDocument/hover", {})));
+    router.send(JSON.stringify(request(1, "playground/produce", {})));
+    await tick();
+    say(out, notification("playground/items", { request: idOf(toOut, "playground/produce") }));
+    say(out, notification("playground/items", { request: idOf(toLsp, "textDocument/hover") }));
+    say(lsp, success(idOf(toLsp, "textDocument/hover"), "hover"));
+    await tick();
+    // A cancel names the id the worker saw.
+    router.send(JSON.stringify(notification("$/cancelRequest", { id: 1 })));
+    await tick();
+    expect(toOut.at(-1)).toEqual(
+      notification("$/cancelRequest", { id: idOf(toOut, "playground/produce") }),
+    );
+    say(out, success(idOf(toOut, "playground/produce"), { status: "ok" }));
+    // A worker that starts later is initialized under an id of the router's.
+    const [lateHost, late] = pair();
+    const toLate = seen(late);
+    const worker = { id: "late", serves: ["lsp"] as const, channel: lateHost };
+    router.add(worker);
+    const joined = router.join(worker, { capabilities: {} }, 1000);
+    await tick();
+    say(late, success(idOf(toLate, "initialize"), { capabilities: {} }));
+    await joined;
+    await tick();
+    expect(heard).toEqual([
+      notification("playground/items", { request: 1 }),
+      success("p1", "hover"),
+      success(1, { status: "ok" }),
+    ]);
+    for (const got of [toLsp, toOut, toLate]) {
+      const ids = got.filter((m) => "method" in m && "id" in m).map((m) => m["id"]);
+      expect(ids.every((id) => Number.isSafeInteger(id))).toBe(true);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
   });
 
   it("gives a worker's requests ids of its own, and returns the answer under the worker's id", async () => {

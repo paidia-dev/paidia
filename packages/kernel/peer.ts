@@ -393,6 +393,7 @@ export class Peer {
         code: ErrorCodes.MethodNotFound,
         message: `${row.name} needs the feature ${row.feature?.name}, which the worker did not name`,
       });
+    // A string, apart from the engine's numbered clients; the router gives the workers integers.
     const id = `p${this.#next++}`;
     const ms = options.timeoutMs ?? row.limits?.timeoutMs;
     const late = () => new Timeout(`${row.name} took longer than ${ms} ms`, undefined, ms);
