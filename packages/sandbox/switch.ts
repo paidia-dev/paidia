@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * What a security switch is (docs/plan.md D119). A switch is a directory of this one, and
- * nothing else knows its rules; the kernel loads its page side, the build tools its Node
- * side. The files of a directory are the parts of the `Switch`:
+ * What a security switch is (docs/plan.md D119, D134). A switch is a directory of this one, and
+ * nothing outside it knows its rules: the kernel, the build tools and the command line loop over
+ * three lists, the rules (`rules.ts`), the page sides (`index.ts`) and the Node sides
+ * (`node.ts`). The files of a directory are the parts of the switch:
  *
- * - `validate.ts`: `validate`, synchronous and in `define.js`, so `configure()` throws at the
- *   call;
- * - `page.ts`: `page`, a chunk loaded through the loader's guard at the first engine start,
- *   only when the page's value is not the default (a chunk that fails to load fails the start);
- *   the autorun switch's is loaded instead by the first playground that carries its mark;
- * - `build.ts`, `verify.ts`: Node only, what `paidia site` writes for a value and what
- *   `paidia verify` checks of the record;
+ * - `validate.ts`: its `SwitchRules` (the key, the default, the checks, when its page side loads),
+ *   synchronous and in the page's first script, so `configure()` throws at the call;
+ * - `page.ts`: its `SwitchPage`, a chunk loaded through the loader's guard for the values
+ *   `loads` names, at an engine's start or at the first use (`at`); a chunk that fails to load
+ *   fails what asked for it;
+ * - `build.ts` and, where the record has more to check than its shape, `verify.ts`: its
+ *   `SwitchBuild` and `SwitchVerify`, Node only;
  * - `policy.ts` (the frame's policy rules, where the switch changes them) and `expected.json`
  *   (the escape table of a page with this switch lowered).
+ *
+ * Each object is frozen where it is written: the built page's chunks export them, and no script of
+ * the page may change what `stricter` or `validate` is.
  *
  * The set is closed: a switch from outside this directory is not a seam, and adding or
  * widening one needs the author's approval and a table (`.claude/rules/sandbox.md`).
@@ -20,7 +24,8 @@
 import type { By } from "../kernel/admit.ts";
 import type { FrameSource, FrameVariant, Release } from "../kernel/frames.ts";
 import type { Launched, Launcher } from "../kernel/sandbox.ts";
-import type { Policy } from "../protocol/manifest.ts";
+import type { Finding } from "../protocol/finding.ts";
+import type { Manifest, Policy } from "../protocol/manifest.ts";
 
 /** Starts a sandbox frame for a worker policy (what an engine's `launch` is). */
 export type FrameOpener = (policy: Policy) => Promise<Launcher>;
@@ -84,7 +89,10 @@ export type MarkupText = (parts: readonly { readonly value: string }[]) => {
   html: string;
 };
 
-/** What a switch's `page.ts` hands the kernel. */
+/**
+ * What a switch's `page.ts` hands the kernel. Each hook is a function, or an object whose own
+ * members are functions: an answer with anything else for its switch's hook is a failed load.
+ */
 export interface PageHooks {
   /** Shows Markdown as text (the markup switch's page chunk). */
   markup?: MarkupText;
@@ -96,17 +104,92 @@ export interface PageHooks {
   renderer?(packageId: string): boolean;
 }
 
-/** What a switch's `build.ts` produced for a value. */
-export interface SwitchBuild {
-  /** What `index.json`'s `sandbox` holds for this switch. */
-  record: Record<string, unknown>;
+/** A member of `PageHooks`: a place where the kernel asks a switch's page side. */
+export type Hook = keyof PageHooks;
+
+/**
+ * What the kernel lends the page side that gives a hook. An engine's start lends the `PageHost` to
+ * every switch it waits for; the kernel also asks whose renderers run when no engine starts, and
+ * then lends nothing.
+ */
+export interface HookHosts {
+  markup: undefined;
+  autorun: PageHost;
+  launcher: PageHost;
+  renderer: PageHost | undefined;
 }
 
-export interface Switch<S> {
-  /** The key of `configure({ sandbox })`, the flag's name and the directory's. */
+/** A switch's `validate.ts`: all of it but its page side, with no `import()`. */
+export interface SwitchRules<S, H extends Hook = Hook> {
+  /** The key of `configure({ sandbox })` and of `index.json`'s record, the flag's name and the directory's. */
   readonly id: string;
-  /** Throws a `TypeError` that says what is wrong with `value`. */
-  validate(value: unknown): S;
-  /** The page's side; absent when the default needs nothing from the page. */
-  page?(settings: S, host: PageHost): Promise<PageHooks>;
+  /** The value of a page and of a build that set none (D109). */
+  readonly default: S;
+  /**
+   * `value`, checked: a frozen value, its lists sorted and without repeats. Throws a
+   * `TypeError` that says what is wrong with it; `what` names it there (the id, if left out).
+   */
+  validate(value: unknown, what?: string): S;
+  /** Whether `next` is `current` or stricter: what a call may still set after the first engine. */
+  stricter(next: S, current: S): boolean;
+  /**
+   * The value in one line, the same line for the same setting: the texts show it, and it compares
+   * a page's value with a build's. The `network` list is in brackets; a word is as it is.
+   */
+  describe(value: S): string;
+  /** What to do where the page and the build differ: the end of that error's text. */
+  readonly remedy: string;
+  /** Whether a page with this value needs the page side. */
+  loads(value: S): boolean;
+  /**
+   * When it loads: `"engine"`, before each engine's start, which fails without it; or `"use"`,
+   * when the kernel first asks for its hook.
+   */
+  readonly at: "engine" | "use";
+  /** Which member of `PageHooks` its page side gives. Each member has one switch. */
+  readonly hook: H;
+}
+
+/** A switch's `page.ts`. */
+export interface SwitchPage<S, H extends Hook = Hook> {
+  /** The hooks for `value`, one for which `loads` holds; an answer without the switch's `hook` is a failed load. */
+  page(value: S, host: HookHosts[H]): PageHooks | Promise<PageHooks>;
+}
+
+/** A switch, as the kernel has it: its rules, and the import of its page side. */
+export interface Switch<S, H extends Hook = Hook> {
+  readonly rules: SwitchRules<S, H>;
+  load(): Promise<SwitchPage<S, H>>;
+}
+
+/** Where a switch's `build.ts` finds the default's frame documents and writes its own. */
+export interface FrameTarget {
+  /** The directory the paths are in. */
+  readonly out: string;
+  readonly frames: Readonly<Record<Policy, { path: string }>>;
+  /** What every frame's path starts with: `frame/` in a built directory, nothing in a copy of it. */
+  readonly prefix: string;
+}
+
+/** A switch's `build.ts`: what `paidia site` does with a value. Node only. */
+export interface SwitchBuild<S> {
+  /** The flag `--<id>`: what it takes, for the usage line, and whether it may be repeated. */
+  readonly flag: { readonly takes: string; readonly multiple?: true };
+  /**
+   * The value that the texts given to the flag say, for `validate` to check. Throws an `Error`
+   * for a text the flag does not take.
+   */
+  parse(texts: readonly string[]): unknown;
+  /** What `index.json` records of the value, as JSON; `undefined` for the default. */
+  record(value: S): unknown;
+  /** Writes a frame document per worker policy for the value: its path, and the policy its header carries. */
+  frames?(value: S, at: FrameTarget): Promise<Record<Policy, { path: string; header: string }>>;
+  /** What the author of a site with this value and this package should know, if anything. */
+  note?(manifest: Pick<Manifest, "id" | "renderers">, value: S): string | undefined;
+}
+
+/** A switch's `verify.ts`: what `paidia verify` checks of a record beyond its shape. Node only. */
+export interface SwitchVerify {
+  /** What is wrong with `recorded`, the `sandbox` of an `index.json`; nothing when it is sound. */
+  findings(recorded: Readonly<Record<string, unknown>>): Finding[];
 }
