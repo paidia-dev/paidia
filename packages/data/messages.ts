@@ -21,7 +21,7 @@
  * The English catalogue is in `messages-base.ts`, so that a page's first paint loads it without
  * the checks below (D130).
  */
-import { english, isMetaKey } from "./messages-base.ts";
+import { english, isMetaKey, textOf } from "./messages-base.ts";
 
 /** The English catalogue's shape. Each key's comment is the note for translators. */
 export interface Messages {
@@ -288,16 +288,9 @@ export function categoriesOf(tag: string): string[] {
   }
 }
 
-/** The English text a key of a catalogue translates: a plural key compares with `_one` or `_other`. */
-function englishFor(key: string, known: Set<string>, families: Set<string>): string | undefined {
-  const texts = english as unknown as Record<string, string>;
-  if (known.has(key)) return texts[key];
-  const cut = key.lastIndexOf("_");
-  const base = key.slice(0, cut);
-  if (cut > 0 && families.has(base))
-    return texts[`${base}_${key.slice(cut + 1) === "one" ? "one" : "other"}`];
-  return undefined;
-}
+/** The English text a key of a catalogue translates: a plural category English lacks compares with `_other`. */
+const englishFor = (key: string): string | undefined =>
+  textOf(english, key) ?? textOf(english, key.replace(/_[^_]*$/, "_other"));
 
 /** Whether a text has markup: a tag or a character reference. */
 const MARKUP = /<[A-Za-z/!]|&(?:#\d+|#x[0-9a-f]+|[A-Za-z][A-Za-z0-9]*);/i;
@@ -351,10 +344,7 @@ export function checkCatalogue(
     // A plural text may say its number in words, so {count} is free there.
     const names = (text: string) =>
       placeholdersOf(text).filter((p) => !(category && p === "count"));
-    const reference = (english as unknown as Record<string, string>)[
-      known.has(key) ? key : `${base}_other`
-    ] as string;
-    const want = names(reference);
+    const want = names(englishFor(key) ?? "");
     const have = names(value);
     if (want.join() !== have.join())
       problems.push(
@@ -381,27 +371,23 @@ export function checkCatalogue(
  */
 export function catalogueWarnings(catalogue: Catalogue): string[] {
   const warnings: string[] = [];
-  const known = new Set<string>(messageKeys);
   const families = new Set<string>(pluralKeys);
   const isEnglish = /^en(-|_|$)/i.test(catalogue.$lang ?? "");
   const categories = categoriesOf(catalogue.$lang);
-  const have = catalogue as unknown as Record<string, unknown>;
+  const has = (key: string) => textOf(catalogue, key) !== undefined;
   for (const key of messageKeys) {
     const cut = key.lastIndexOf("_");
     if (cut > 0 && families.has(key.slice(0, cut))) continue;
-    if (!(key in have)) warnings.push(`${key}: missing`);
+    if (!has(key)) warnings.push(`${key}: missing`);
   }
   for (const family of pluralKeys)
-    if (!categories.some((c) => `${family}_${c}` in have) && !(`${family}_other` in have))
+    if (!categories.some((c) => has(`${family}_${c}`)) && !has(`${family}_other`))
       warnings.push(`${family}: missing`);
   if (!isEnglish)
     for (const [key, value] of Object.entries(catalogue)) {
       if (isMetaKey(key) || typeof value !== "string") continue;
       // A text of placeholders and signs only ("{what}…") is the same in every language.
-      if (
-        englishFor(key, known, families) === value &&
-        /\p{L}/u.test(value.replace(/\{[^}]*\}/g, ""))
-      )
+      if (englishFor(key) === value && /\p{L}/u.test(value.replace(/\{[^}]*\}/g, "")))
         warnings.push(`${key}: same as English`);
     }
   if (catalogue["@name"] === undefined) warnings.push("@name: missing");

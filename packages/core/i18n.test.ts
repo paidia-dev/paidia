@@ -62,6 +62,13 @@ describe("the translator", () => {
     expect(t("downloadSize", { size: "2.8 MB" })).toBe("(2.8 MB)");
   });
 
+  test("takes a key written out: one put together from strings does not compile", () => {
+    const t = createTranslator("en");
+    const end = "un" as string;
+    // @ts-expect-error A rename or a search would miss it.
+    expect(t(`r${end}`)).toBe("Run");
+  });
+
   test("chooses plurals by Intl.PluralRules", () => {
     const t = createTranslator("en");
     expect(t("graphLabel", { count: 1 })).toBe("A graph of 1 node");

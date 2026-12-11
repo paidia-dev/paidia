@@ -12,7 +12,7 @@
  * `zh-Hant`, `zh-TW`, `zh`; then English, key by key. Catalogues are page-wide and
  * shared by copies of the library.
  */
-import { english } from "../data/messages-base.ts";
+import { english, textOf } from "../data/messages-base.ts";
 import type { Catalogue, MessageKey, MessageOverrides, Messages } from "../data/messages.ts";
 
 import { settings } from "../kernel/index.ts";
@@ -287,26 +287,23 @@ export function createTranslator(tag: string, overrides?: MessageOverrides): Tra
   const dir =
     chain.map((c) => c["@dir"]).find((d) => d === "ltr" || d === "rtl") ?? directionOf(lang);
   const plural = new Intl.PluralRules(locale);
-  const english_ = english as unknown as Record<string, string>;
-  /** A text from the element, the catalogues, and English only for an English language. */
+  /** Where a text comes from, in order: the element, the catalogues, and English only for an English language. */
+  const sources = [overrides ?? {}, ...chain, ...(speaksEnglish ? [english] : [])];
   const own = (key: string): string | undefined => {
-    const fromElement = (overrides as Record<string, string | undefined> | undefined)?.[key];
-    if (fromElement !== undefined) return fromElement;
-    for (const c of chain) {
-      const text = (c as unknown as Record<string, string | undefined>)[key];
+    for (const texts of sources) {
+      const text = textOf(texts, key);
       if (text !== undefined) return text;
     }
-    return speaksEnglish ? english_[key] : undefined;
+    return undefined;
   };
-  const lookup = (key: string) => own(key) ?? (english_[key] as string);
   const format: Formatter = (key, params) => {
     let text: string | undefined;
     const count = params?.["count"];
     if (typeof count === "number") {
       text = own(`${key}_${plural.select(count)}`) ?? own(`${key}_other`);
-      text ??= english_[`${key}_${plural.select(count) === "one" ? "one" : "other"}`];
+      text ??= textOf(english, `${key}_${plural.select(count) === "one" ? "one" : "other"}`);
     }
-    return formatMessage(text ?? lookup(key), params, locale);
+    return formatMessage(text ?? own(key) ?? textOf(english, key) ?? key, params, locale);
   };
   const t = ((key: MessageKey, params?: Params): string => format(key, params)) as Translator & {
     -readonly [K in keyof Translator]: Translator[K];

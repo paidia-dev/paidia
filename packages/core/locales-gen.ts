@@ -145,13 +145,12 @@ export function englishPo(notes = keyNotes()): string {
     out.push(`#. ${note.note}`, `#, ${note.flags}${braces ? ", python-brace-format" : ""}`);
     out.push(...body, "");
   };
-  const catalogue = englishCatalogue() as unknown as Record<string, string>;
-  for (const key of ["$lang", "@name", "@dir"])
+  for (const [key, text] of Object.entries(META))
     out.push(
       `#. ${notes[key]?.note}`,
       `#, ${notes[key]?.flags}`,
       `msgid ${po(key)}`,
-      `msgstr ${po(catalogue[key] as string)}`,
+      `msgstr ${po(text)}`,
       "",
     );
   const families = new Set<string>(pluralKeys);

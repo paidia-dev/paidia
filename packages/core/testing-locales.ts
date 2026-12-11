@@ -77,13 +77,12 @@ function expanded(text: string): string {
 
 /** The pseudo-locale for length and accents: every key of English. */
 export function pseudoLatin(): Catalogue {
-  const texts = english as unknown as Record<string, string>;
   const out: Record<string, string> = {
     $lang: "en-XA",
     "@name": expanded("English (pseudo)"),
     "@dir": "ltr",
   };
-  for (const key of messageKeys) out[key] = expanded(texts[key] as string);
+  for (const key of messageKeys) out[key] = expanded(english[key]);
   return out as unknown as Catalogue;
 }
 
@@ -106,7 +105,6 @@ function arabic(text: string): string {
 
 /** The right-to-left pseudo-locale: every key, with the Arabic plural categories. */
 export function pseudoRtl(): Catalogue {
-  const texts = english as unknown as Record<string, string>;
   const out: Record<string, string> = {
     $lang: "ar-XB",
     "@name": arabic("Arabic pseudo"),
@@ -116,10 +114,10 @@ export function pseudoRtl(): Catalogue {
   for (const key of messageKeys) {
     const cut = key.lastIndexOf("_");
     if (cut > 0 && families.has(key.slice(0, cut))) continue;
-    out[key] = arabic(texts[key] as string);
+    out[key] = arabic(english[key]);
   }
   for (const family of pluralKeys)
     for (const [category, letter] of Object.entries(CATEGORY_LETTER))
-      out[`${family}_${category}`] = `${arabic(texts[`${family}_other`] as string)} ${letter}`;
+      out[`${family}_${category}`] = `${arabic(english[`${family}_other`])} ${letter}`;
   return out as unknown as Catalogue;
 }

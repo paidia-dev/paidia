@@ -9,8 +9,8 @@ import type { Messages } from "./messages.ts";
 /** Whether a catalogue's key is metadata (`$lang`, `@name`, `@dir`), not a text. */
 export const isMetaKey = (key: string): boolean => key.startsWith("$") || key.startsWith("@");
 
-/** The English catalogue: the one that is always there. */
-export const english: Messages = {
+/** The English catalogue: the one that is always there. Frozen: a text is added here, never at run time. */
+export const english: Readonly<Messages> = Object.freeze({
   run: "Run",
   activate: "Activate",
   runOn: "Run on {host}",
@@ -115,4 +115,11 @@ export const english: Messages = {
   sizeMB: "{n} MB",
   durationSeconds: "{s} s",
   durationMinutes: "{m} min {s} s",
-};
+} satisfies Messages);
+
+/** Texts by key: a catalogue, the English one, or what an element overrides. */
+export type Texts = Readonly<Record<string, string | undefined>>;
+
+/** The text under a key that is data, such as a plural family with its suffix; its own keys only. */
+export const textOf = (texts: Texts, key: string): string | undefined =>
+  Object.hasOwn(texts, key) ? texts[key] : undefined;

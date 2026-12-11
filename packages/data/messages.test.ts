@@ -26,6 +26,10 @@ describe("the English catalogue", () => {
     }
   });
 
+  test("cannot be changed at run time", () => {
+    expect(Object.isFrozen(english)).toBe(true);
+  });
+
   test("is a sound, complete catalogue itself", () => {
     const whole = { $lang: "en", "@name": "English", "@dir": "ltr", ...english } as Catalogue;
     expect(checkCatalogue(whole)).toEqual([]);
