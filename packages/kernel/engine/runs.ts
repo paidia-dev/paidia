@@ -29,9 +29,10 @@ import {
   type Role,
   type Trigger,
 } from "../../protocol/index.ts";
-import { type Asking, NOT_RUNNING, serves } from "../engine.ts";
+import type { Asking } from "../engine.ts";
 import { RpcError, type Sending, Timeout } from "../peer.ts";
 import type { EngineParts } from "./parts.ts";
+import { NOT_RUNNING, serves } from "./workers.ts";
 
 /** The roles whose workers take a message of `row`. */
 const rolesOf = ({ role }: Method): readonly Role[] => (role === "every" ? ROLES : [role]);
