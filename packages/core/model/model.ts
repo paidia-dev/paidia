@@ -29,8 +29,9 @@
  * The class is the public object and the wiring (D137). What it does is in the modules beside it:
  * `state.ts` (the snapshot), `document.ts` (code, provenance, composition), `session.ts` (the
  * engine's connection, the language server's document), `outputs.ts` (runs, staleness),
- * `editor-attach.ts` (the editor and its rungs), `hosts.ts` (features), as functions over one
- * record of the model's state (`parts.ts`), each taking it first, as `me`.
+ * `editor-attach.ts` (the editor and its rungs), `tokens.ts` (the highlighter and `tokens()`),
+ * `hosts.ts` (features), as functions over one record of the model's state (`parts.ts`), each
+ * taking it first, as `me`.
  */
 
 import type { CodeRange, ItemsDetail, OutputSnapshot, RunResult } from "../../data/snapshot.ts";
@@ -66,7 +67,6 @@ import {
   focus,
   readOnly,
   rungChanged,
-  tokens,
 } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
 import type { Feature, FeatureApis } from "./feature.ts";
@@ -94,6 +94,7 @@ import {
   SnapshotState,
   touched,
 } from "./state.ts";
+import { TokensState, tokens } from "./tokens.ts";
 import type {
   EditorRung,
   LanguageInfo,
@@ -135,6 +136,7 @@ export class Model extends EventTarget {
       document: new DocumentState(options),
       outputs: new OutputsState(options),
       attach: new AttachState(),
+      tokens: new TokensState(),
       state: new SnapshotState(),
       hosts: new HostsState(facade?.loaders),
     };

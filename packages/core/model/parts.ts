@@ -12,6 +12,7 @@ import type { Model } from "./model.ts";
 import type { OutputsState } from "./outputs.ts";
 import type { SessionState } from "./session.ts";
 import type { SnapshotState } from "./state.ts";
+import type { TokensState } from "./tokens.ts";
 import type { PlaygroundOptions } from "./types.ts";
 
 /** What one model is made of: the argument every function of the model's modules takes first. */
@@ -26,6 +27,7 @@ export interface Parts {
   readonly document: DocumentState;
   readonly outputs: OutputsState;
   readonly attach: AttachState;
+  readonly tokens: TokensState;
   readonly state: SnapshotState;
   readonly hosts: HostsState;
 }

@@ -1,22 +1,21 @@
 /**
  * The model's editor (docs/plan.md D114, D120, D137): `attach()` and `detach()`, the rung the
- * options ask for, the adapter made for it (each a dynamic import), read-only, `edit()`, and
- * `tokens()` with the highlighter it loads.
+ * options ask for, the adapter made for it (each a dynamic import), read-only and `edit()`.
  */
 
 import { type Connection, settings, siteSettings } from "../../kernel/index.ts";
 import { PlaygroundError } from "../../protocol/index.ts";
 import type { EditorAdapter, EditorFactory } from "../editor.ts";
-import type { Highlighter, Token } from "../highlight.ts";
 import { codeChanged, editorPrefix, localChange } from "./document.ts";
 import { asError } from "./errors.ts";
 import { installed } from "./hosts.ts";
 import type { Parts } from "./parts.ts";
 import { connect, syncHeadless } from "./session.ts";
-import { refresh, touched } from "./state.ts";
+import { refresh } from "./state.ts";
+import { loadHighlight } from "./tokens.ts";
 import type { EditorRung, LoadMode } from "./types.ts";
 
-/** A model's editor: the host element, the adapter, the highlighter. */
+/** A model's editor: the host element and the adapter. */
 export class AttachState {
   // The editor.
   host: HTMLElement | undefined;
@@ -26,11 +25,6 @@ export class AttachState {
   /** The editor made is the `plain` rung's field (D120), not CodeMirror: a change of rung between them makes it again. */
   editorPlain = false;
   editorMaking: Promise<void> | undefined;
-  /** The highlighter of the package being used, once its chunk, grammar and patterns are there (D112, D121). */
-  highlighter: Highlighter | undefined;
-  highlighting: Promise<Highlighter> | undefined;
-  /** The package `highlighting` is for: a package's grammar source is one function for its entry. */
-  highlightingFor: unknown;
   focusQueued: (FocusOptions & { at?: "start" | "end" }) | undefined;
   stopWaiting: (() => void) | undefined;
 }
@@ -62,21 +56,6 @@ export function edit(me: Parts, options: { editor?: EditorRung } = {}): void {
   me.model.update(
     editorRung(me) === "none" ? { readOnly: false, editor: raised } : { readOnly: false },
   );
-}
-
-export function tokens(me: Parts): Token[] {
-  const l = me.session.conn?.package;
-  if (!l) return [];
-  if (!me.attach.highlighter || me.attach.highlightingFor !== l.grammarSource) {
-    void loadHighlight(me, l).then(
-      () => touched(me),
-      () => {},
-    );
-    return [];
-  }
-  return me.attach.highlighter
-    .tokenize(l.grammar, me.model.code)
-    .filter((t) => t.classes !== "" && t.to > t.from);
 }
 
 export function attach(
@@ -193,26 +172,6 @@ export async function needEditor(me: Parts): Promise<EditorAdapter> {
   await me.attach.editorMaking;
   if (!me.attach.editor) throw new PlaygroundError("cancelled", "the editor was detached");
   return me.attach.editor;
-}
-
-/** The package's highlighter: the chunk, then the grammar, which nothing fetched before this. */
-function loadHighlight(me: Parts, l: Connection["package"]): Promise<Highlighter> {
-  if (!me.attach.highlighting || me.attach.highlightingFor !== l.grammarSource) {
-    me.attach.highlightingFor = l.grammarSource;
-    me.attach.highlighter = undefined;
-    const making = import("../highlight.ts")
-      .then((m) => m.highlighterOf(l))
-      .then((highlighter) => {
-        if (me.attach.highlightingFor === l.grammarSource) me.attach.highlighter = highlighter;
-        return highlighter;
-      });
-    me.attach.highlighting = making;
-    // A failure is tried again at the next call, not remembered.
-    making.catch(() => {
-      if (me.attach.highlighting === making) me.attach.highlighting = undefined;
-    });
-  }
-  return me.attach.highlighting;
 }
 
 async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
