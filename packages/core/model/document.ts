@@ -35,7 +35,7 @@ export class DocumentState {
   declared: (Playground | string)[];
   /** The host wrote the code: a stored or shared program never replaces it. */
   hostOwned = false;
-  /** Who wrote the code (D105), and how many times that changed: a consent is for one stretch. */
+  /** Who wrote the code (D105). */
   provenance: Provenance = "page";
   /** When (`performance.now()`) the composed text or its provenance last changed: a press before it admits nothing (D115). */
   since = 0;
@@ -286,8 +286,6 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
   }
   touched(me);
 }
-
-// ---- stored and shared code
 
 /**
  * Looks up the code the page's share link and the store hold (the `share` and `storage`

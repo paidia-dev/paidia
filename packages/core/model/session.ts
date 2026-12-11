@@ -53,8 +53,6 @@ export class SessionState {
 /** The limit for a step of starting the engine, which each progress report starts again. */
 export const START_STEP_MS = 60_000;
 
-// ---- the package and the engine
-
 /** A connection to the package's engine for this playground's document and provenance. */
 function openConnection(me: Parts, follows?: Connection): Promise<Connection> {
   const o = me.options;

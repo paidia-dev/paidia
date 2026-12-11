@@ -17,7 +17,6 @@ import type { EditorRung, LoadMode } from "./types.ts";
 
 /** A model's editor: the host element and the adapter. */
 export class AttachState {
-  // The editor.
   host: HTMLElement | undefined;
   editor: EditorAdapter | undefined;
   /** The site's own editor (`attach(host, { editor })`), else the built-in CodeMirror one. */

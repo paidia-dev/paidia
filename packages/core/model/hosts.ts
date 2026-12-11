@@ -50,7 +50,6 @@ import { publish, refresh, touched } from "./state.ts";
 
 /** A model's features: the loaders, what is installed, what follows the engine. */
 export class HostsState {
-  // Features (D117).
   readonly loaders: FeatureLoaders | undefined;
   readonly features = new Map<string, unknown>();
   readonly loading = new Map<string, Promise<unknown>>();

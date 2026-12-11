@@ -38,7 +38,7 @@ export class OutputsState {
   readonly controllers = new Map<string, AbortController>();
   readonly follows = new Map<string, number>();
   live: Live;
-  // Timers.
+  /** The wait between a change of the code and the live outputs it brings up to date. */
   changeTimer: ReturnType<typeof setTimeout> | undefined;
   running = new Set<string>();
   serial = 0;
@@ -200,8 +200,6 @@ function isLiveOutput(me: Parts, id: string): boolean {
   if (live === "none" || live === "shown") return false;
   return live.includes(id);
 }
-
-// ---- running
 
 /** A feature holds this run, or output that follows the code, back (the remote, until the reader agrees). */
 export function holds(
