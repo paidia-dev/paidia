@@ -14,10 +14,10 @@
  * - `packages/adapters/gen/modules.ts`, which prints `docs/modules.md`.
  *
  * A row states what a person decides. Which files a module is made of, and which of them it
- * shares with others, is the bundler's answer (D135): a module is the built file of its entry
- * and what that file imports statically. Its size is what it adds to what its `needs` load:
- * the brotli bytes (quality 11) of those files, less the ones its needs load too. A size is
- * reported, never limited (D131).
+ * shares with others, follows from the sources and from `needs` (D135, `groups.ts`): a module is
+ * the built file of its entry and what that file imports statically. Its size is what it adds to
+ * what its `needs` load: the brotli bytes (quality 11) of those files, less the ones its needs
+ * load too. A size is reported, never limited (D131).
  */
 
 /**
@@ -40,12 +40,15 @@ export interface ModuleSpec {
   /** What declares it: an element, an attribute, a `configure()` key, a method, an item kind, a script. */
   by: readonly string[];
   loads: Phase;
-  /** Modules loaded before it; their files do not count in its size. */
+  /**
+   * Modules loaded before it, on every page: what it shares with them stays in their files, and
+   * their files do not count in its size.
+   */
   needs: readonly string[];
   /**
    * The source it is entered by: a path below `packages/`, or the name of an npm package. An
-   * `import()` names it, or a page or an export does (then it has a `file`). Three rows name a
-   * module that several others import, which the build gives a chunk of its own.
+   * `import()` names it, or a page or an export does (then it has a `file`). The rows `pane`,
+   * `snapshot` and `storage-codec` name a module that several others import.
    */
   entry: string;
   /** Its built file, for one a page or an export names. Any other is the chunk `chunkName(entry)`. */
@@ -94,12 +97,25 @@ export const MODULES = {
     file: "controls.js",
     reach: "page",
   },
+  snapshot: {
+    holds: "what an output holds: the snapshot's and the items' validators, the ANSI parser",
+    by: [
+      "`<paidia-playground>`",
+      "`<paidia-output>`",
+      "`<paidia-items>`",
+      "a bundler's `import` of `paidia/items`",
+    ],
+    loads: "near",
+    needs: [],
+    entry: "data/snapshot.ts",
+    reach: "page",
+  },
   pane: {
     holds:
       "the pane's base: text and ANSI items, the item frame and its links, the status indicator; what `<paidia-output>` and `<paidia-items>` draw with and `playground` shares, so neither carries the kernel (D126)",
     by: ["`<paidia-playground>`", "`<paidia-output>`", "`<paidia-items>`"],
     loads: "near",
-    needs: ["define", "controls"],
+    needs: ["define", "controls", "snapshot"],
     entry: "view/pane.ts",
     reach: "page",
   },
@@ -116,7 +132,7 @@ export const MODULES = {
     holds: "`<paidia-control>`: one control drawn or wrapped, on `paidia/controls`",
     by: ["`<paidia-control>`"],
     loads: "near",
-    needs: ["define", "controls", "playground"],
+    needs: ["define", "controls"],
     entry: "element/control.ts",
     reach: "page",
   },
@@ -141,7 +157,7 @@ export const MODULES = {
     holds: "the view of a code item: highlighted spans, its mappings linked to the document",
     by: ["a code item"],
     loads: "item",
-    needs: ["playground", "highlighter"],
+    needs: ["pane", "highlighter"],
     entry: "view/items/view-code.ts",
     reach: "page",
   },
@@ -223,7 +239,7 @@ export const MODULES = {
     holds: "the toolbar of `<paidia-output controls>`: title, indicator, Run, Refresh, Stop",
     by: ["`controls` on `<paidia-output>`"],
     loads: "use",
-    needs: ["playground"],
+    needs: ["pane"],
     entry: "view/pane-toolbar.ts",
     reach: "page",
   },
@@ -245,7 +261,7 @@ export const MODULES = {
       "`paidia/highlight`",
     ],
     loads: "mount",
-    needs: ["playground"],
+    needs: ["pane"],
     entry: "core/highlight.ts",
     reach: "page",
   },
@@ -393,7 +409,7 @@ export const MODULES = {
       "the editor's marks (D90): line and word marks, labels, deleted lines, band colours and the gutter column, mapped through edits",
     by: ["a playground with `markers`, `bands` or a `diff` fence, in an editor above `plain`"],
     loads: "edit",
-    needs: ["editor-basic", "marks"],
+    needs: ["editor-basic"],
     entry: "core/editor/markers.ts",
     reach: "page",
   },

@@ -4,7 +4,8 @@
  * - each file that a page or an export names: the rows of `modules.ts` with a `file`, scripts and
  *   sheets (`playground.css` colours `highlight()`'s HTML, D65; `static.css` is the static view's,
  *   D80);
- * - the modules those load with `import()`, and what several of them share, as chunks beside them;
+ * - the modules those load with `import()`, and what several of them share, as chunks beside them:
+ *   the bundler runs twice, first for `groups.ts` to see what each row loads;
  * - `chunks.json`, every script's SHA-384 and static imports, by which the loader checks each file
  *   before it runs (D88): `pinned.ts`. The last step reads the directory back and checks it.
  *
@@ -14,7 +15,9 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join, relative } from "node:path";
 import { build, type Plugin } from "vite";
-import { type BuiltFile, chunkName, type Graph } from "./chunks.ts";
+import { hasSideEffects } from "./side-effects.ts";
+import { type BuiltFile, chunkName, type Graph, sharedName, sharedNames } from "./chunks.ts";
+import { groupsOf } from "./groups.ts";
 import { MODULES, type ModuleSpec } from "./modules.ts";
 import { noFramework } from "./no-framework.ts";
 import { noNodeEntry } from "./no-node-entry.ts";
@@ -54,97 +57,26 @@ const account = (graph: Record<string, BuiltFile>): Plugin => ({
         .flatMap((chunk) => chunk.moduleIds)
         .flatMap((id) => this.getModuleInfo(id)?.dynamicallyImportedIds ?? []),
     );
-    for (const { fileName, facadeModuleId, moduleIds, imports, dynamicImports } of chunks)
+    const twice = sharedNames(chunks.map(({ fileName }) => fileName));
+    if (twice.length > 0)
+      this.error(`two chunks have one name before their hashes: ${twice.join(", ")}`);
+    for (const { fileName, facadeModuleId, moduleIds, imports } of chunks)
       graph[fileName] = {
         modules: moduleIds.map(pathOf),
         entries: moduleIds.filter((id) => id === facadeModuleId || lazy.has(id)).map(entryOf),
         imports,
-        dynamicImports,
       };
   },
 });
 
-/**
- * The parse path's files, as groups of modules (paths below `packages/`):
- * - `playground`: the model and the playground view, with the frame protocol and the HTML sink
- *   the engines' frames use;
- * - `pane`: the pane's base (text and ANSI items, the item frame, the linker, the indicator),
- *   which `<paidia-output>` and `<paidia-items>` load without the kernel;
- * - `i18n`: the translator, with the English texts a first paint shows;
- * - `outputs`: the protocol's output schemas;
- * - `snapshot`: the output snapshot, with the item validators (`protocol/items.ts`; `paidia/items` shares them) and the
- *   ANSI parser (not in `outputs`, which a static page fetches);
- * - `catalog`: the catalogue, with the manifest's validators (a static page reads both).
- */
-const GROUP_PATHS = {
-  playground: [
-    "protocol/blobs.ts",
-    "data/chain.ts",
-    "protocol/jsonrpc.ts",
-    "protocol/methods.ts",
-    "protocol/roles.ts",
-    "kernel/admit.ts",
-    "kernel/channel.ts",
-    "data/encoding.ts",
-    "kernel/probes.ts",
-    "kernel/router.ts",
-    "kernel/rpc.ts",
-    "kernel/engine.ts",
-    "kernel/sandbox.ts",
-    "sandbox/index.ts",
-    "kernel/switches.ts",
-    "kernel/registry.ts",
-    "kernel/connection.ts",
-    "kernel/negotiation.ts",
-    "core/changes.ts",
-    "core/cells.ts",
-    "core/model/internals.ts",
-    "core/model/since.ts",
-    "core/code-range.ts",
-    "core/queries/capabilities.ts",
-    "core/store.ts",
-    "core/model/model.ts",
-    "core/model/state.ts",
-    "core/model/document.ts",
-    "core/model/session.ts",
-    "core/model/outputs.ts",
-    "core/model/editor-attach.ts",
-    "core/model/errors.ts",
-    "core/model/hosts.ts",
-    "core/model/tokens.ts",
-    "core/model/types.ts",
-    "core/facade.ts",
-    "view/playground.ts",
-    "element/playground.ts",
-    "frame/messages.ts",
-    "sandbox/frame/policy.ts",
-    "kernel/html.ts",
-  ],
-  pane: ["view/pane.ts", "view/item.ts", "view/linker.ts", "view/indicator.ts", "core/ranges.ts"],
-  // The translator and the texts of the first paint, one file (D130): `messages.ts`, with the whole
-  // English catalogue and the checks, loads only for a language other than English.
-  i18n: ["core/i18n.ts", "data/messages-base.ts"],
-  outputs: ["protocol/schema.ts", "protocol/features.ts", "protocol/outputs.ts"],
-  snapshot: ["data/snapshot.ts", "protocol/ansi.ts", "protocol/items.ts"],
-  catalog: [
-    "protocol/directory.ts",
-    "protocol/freeze.ts",
-    "kernel/frames.ts",
-    "kernel/frozen.ts",
-    "kernel/hash.ts",
-    "kernel/grammar.ts",
-    "kernel/catalog.ts",
-    "protocol/manifest.ts",
-  ],
-};
+/** Where the bundler writes, and the modules that share a file, each with the name of its group. */
+interface Output {
+  dir: string;
+  groups: ReadonlyMap<string, string>;
+}
 
-const CHUNK_GROUPS = Object.entries(GROUP_PATHS).map(([name, paths]) => ({
-  name,
-  test: (id: string) => paths.some((path) => id.endsWith(`/packages/${path}`)),
-}));
-
-/** Builds the elements into `out`; returns what the bundler put in each file. */
-export async function buildElement(out: string): Promise<Graph> {
+/** Runs the bundler once and returns what it put in each file. Without `output` it writes nothing. */
+async function bundle(output?: Output): Promise<Graph> {
   const graph: Record<string, BuiltFile> = {};
   const minify = process.env["PG_NOMINIFY"] === undefined;
   await build({
@@ -162,8 +94,7 @@ export async function buildElement(out: string): Promise<Graph> {
     // The element's files sit in `element/` of the built directory: its packages are one level up.
     define: { __PAIDIA_BUILT__: "true" },
     build: {
-      outDir: out,
-      emptyOutDir: false,
+      ...(output ? { outDir: output.dir, emptyOutDir: false } : { write: false }),
       // Vite's default CSS minifier is Lightning CSS (MPL-2.0); the repository uses esbuild (D130).
       cssMinify: "esbuild",
       minify,
@@ -178,30 +109,33 @@ export async function buildElement(out: string): Promise<Graph> {
         formats: ["es"],
       },
       rollupOptions: {
-        // Groups that keep to their own modules (below) need entries free to gain exports.
-        preserveEntrySignatures: "allow-extension",
-        // The kernel's modules do nothing that a page taking none of their exports would miss (D111):
-        // at most they freeze what they check with. Nor do the protocol's and the pure data's. So a
-        // chunk that imports one name through the kernel's one entry (`configure`, `catalog`) gets
+        // A chunk that takes one name through the kernel's one entry (`configure`, `catalog`) gets
         // that module, not the engine.
-        treeshake: {
-          moduleSideEffects: (id: string) => !/\/packages\/(kernel|protocol|data)\//.test(id),
-        },
+        treeshake: { moduleSideEffects: hasSideEffects },
+        // A file of a group exports to the others what they take from it.
+        ...(output ? { preserveEntrySignatures: "allow-extension" } : {}),
         output: {
-          // What a page always fetches together is one file (docs/plan.md D126). Rolldown
-          // splits a module that a lazy view and the playground both reach into a file of its
-          // own; the groups name the modules each parse-time file keeps, so a lazy view imports
-          // them from the file already loaded.
-          codeSplitting: { includeDependenciesRecursively: false, groups: CHUNK_GROUPS },
+          ...(output
+            ? {
+                codeSplitting: {
+                  includeDependenciesRecursively: false,
+                  groups: [
+                    { name: (id) => output.groups.get(pathOf(id)) ?? null, debugName: "rows" },
+                  ],
+                },
+              }
+            : {}),
           entryFileNames: "[name].js",
-          // A chunk is named after the module that enters it (`chunkName`); one the bundler split
-          // off, after the row it holds the entry of, or as the bundler names it.
+          // A chunk is named after the module that enters it (`chunkName`), or the row whose entry
+          // it holds; any other after its last module (`sharedName`).
           chunkFileNames: ({ facadeModuleId, moduleIds }) => {
+            const held = moduleIds.map(entryOf);
             const entry =
               facadeModuleId !== null
                 ? entryOf(facadeModuleId)
-                : moduleIds.map(entryOf).findLast((id) => ENTRIES.has(id));
-            return `${entry === undefined ? "[name]" : chunkName(entry)}-[hash].js`;
+                : held.findLast((id) => ENTRIES.has(id));
+            const name = entry === undefined ? sharedName(held.at(-1) ?? "") : chunkName(entry);
+            return `${name}-[hash].js`;
           },
           // Library mode keeps whitespace in ES output, for a bundler's pure annotations.
           // These files go to browsers as they are (from a site, a CDN, the npm package's
@@ -211,6 +145,12 @@ export async function buildElement(out: string): Promise<Graph> {
       },
     },
   });
+  return graph;
+}
+
+/** Builds the elements into `out`; returns what the bundler put in each file. */
+export async function buildElement(out: string): Promise<Graph> {
+  const graph = await bundle({ dir: out, groups: groupsOf(await bundle(), MODULES) });
   // The sheets are written in a readable source and shipped minified (D130).
   for (const { file, source } of FILES.filter(({ file }) => file.endsWith(".css")))
     await writeFile(join(out, file), await minifyCss(await readFile(source, "utf8")));

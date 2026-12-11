@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunkName } from "./chunks.ts";
+import { chunkName, sharedName } from "./chunks.ts";
 import { catalogueOf } from "./loader.ts";
 
 it("a chunk is named after the module that enters it", () => {
@@ -10,6 +10,16 @@ it("a chunk is named after the module that enters it", () => {
     ["marked", "marked"],
   ] as const)
     expect(chunkName(entry)).toBe(name);
+});
+
+it("a chunk that nothing enters is named by the whole path of its last module", () => {
+  for (const [module, name] of [
+    ["view/controls.ts", "view.controls"],
+    ["core/controls/index.ts", "core.controls"],
+    ["\0rolldown/runtime.js", "rolldown.runtime"],
+    ["@codemirror/view", "codemirror.view"],
+  ] as const)
+    expect(sharedName(module)).toBe(name);
 });
 
 describe("a message catalogue file", () => {

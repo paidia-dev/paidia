@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { basename } from "node:path";
 import type { Asset, ChunkEntry, ChunkTable } from "./loader.ts";
+import type { ModuleSpec } from "./modules.ts";
 
 export type { Asset, ChunkEntry, ChunkTable };
 
@@ -24,19 +25,64 @@ export function chunkName(entry: string): string {
   return switchPage ? `sandbox-${switchPage[1]}` : basename(entry, ".ts");
 }
 
+/**
+ * The name of a chunk that no `import()` enters, whose last module is `module`: its whole path,
+ * `core/controls/index.ts` as `core.controls`, so it is not the name of an entry.
+ */
+export const sharedName = (module: string): string =>
+  module
+    .replace(/(\/index)?\.[jt]s$/, "")
+    .replaceAll(/[^\w-]+/g, ".")
+    .replace(/^\./, "");
+
+/** The names that two of `files` have before their hashes: a name is one chunk's. */
+export function sharedNames(files: readonly string[]): string[] {
+  const names = files.flatMap((file) => /^(.+)-[\w-]{8}\.js$/.exec(file)?.[1] ?? []);
+  return [...new Set(names.filter((name, i) => names.indexOf(name) !== i))];
+}
+
 /** What the bundler put in a file of the elements. A module is a path below `packages/` or `node_modules/`. */
 export interface BuiltFile {
   /** The modules it holds. */
   modules: string[];
   /** Those among them that an `import()` or a page enters it by. */
   entries: string[];
-  /** The files it imports statically, and by `import()`. */
+  /** The files it imports statically. */
   imports: string[];
-  dynamicImports: string[];
 }
 
 /** The bundler's account of a build, by file. For the tools: it is in no built directory. */
 export type Graph = Readonly<Record<string, BuiltFile>>;
+
+/** Whether `module` of a graph is a row's `entry`: the path itself, or a file of the npm package. */
+export const isEntry = (module: string, entry: string): boolean =>
+  module === entry || module.includes(`node_modules/${entry}/`);
+
+/** Adds `start` and every file it imports statically, at any depth, to `seen`. */
+export function closure(
+  start: string,
+  files: Readonly<Record<string, { readonly imports: readonly string[] }>>,
+  seen: Set<string> = new Set(),
+): Set<string> {
+  if (seen.has(start)) return seen;
+  seen.add(start);
+  for (const name of files[start]?.imports ?? []) closure(name, files, seen);
+  return seen;
+}
+
+/** The modules that the module `name` needs, and those that they need. */
+export function needsOf(
+  name: string,
+  modules: Readonly<Record<string, ModuleSpec>>,
+  seen: Set<string> = new Set(),
+): Set<string> {
+  for (const need of modules[name]?.needs ?? [])
+    if (!seen.has(need)) {
+      seen.add(need);
+      needsOf(need, modules, seen);
+    }
+  return seen;
+}
 
 /** A Subresource Integrity value of a file. */
 export const sri = (bytes: Uint8Array | string, algorithm: "sha256" | "sha384" = "sha384") =>

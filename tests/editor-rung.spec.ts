@@ -5,8 +5,11 @@
  * server's session and what it draws; the attribute is live (a higher rung loads its chunk
  * then, a lower one keeps the text), and `readonly` changes the editor in place.
  */
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import type { ModuleName } from "../packages/element/modules.ts";
+import { requestsOf } from "./rows.ts";
 import { FULL } from "./sites.ts";
 
 const BODY = 'echo "one"\n!wrong';
@@ -44,7 +47,11 @@ const accessible = async (page: Page) => {
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
 };
 
-const fetched = (scripts: string[], name: string) => scripts.some((s) => s.includes(`/${name}-`));
+/** Whether the page fetched a file of one of the `rows`; it throws for a row not built. */
+const fetched = (scripts: string[], ...rows: ModuleName[]) =>
+  requestsOf(join(process.env["E2E_DIR"] ?? ".cache/e2e", "element"), ...rows).some((file) =>
+    scripts.includes(file),
+  );
 const text = (page: Page) =>
   page.evaluate(() => (document.getElementById("p") as { value?: string }).value);
 
@@ -57,7 +64,7 @@ test("editor=none keeps the page's code and downloads no editor, and the rung is
   await expect(page.locator("#p .cm-editor")).toHaveCount(0);
   await test.step("none: no accessibility violation", () => accessible(page));
   await page.waitForTimeout(500);
-  expect(fetched(scripts, "editor")).toBe(false);
+  expect(fetched(scripts, "editor-basic")).toBe(false);
   // Read-only is implied: nothing the reader does changes the code.
   expect(
     await page.evaluate(
@@ -72,11 +79,9 @@ test("editor=none keeps the page's code and downloads no editor, and the rung is
     (document.getElementById("p") as unknown as { activate(): Promise<void> }).activate(),
   );
   await page.waitForTimeout(500);
-  expect(fetched(scripts, "editor")).toBe(true);
+  expect(fetched(scripts, "editor-basic")).toBe(true);
   await test.step("basic: no accessibility violation", () => accessible(page));
-  expect(fetched(scripts, "editor-lsp")).toBe(false);
-  expect(fetched(scripts, "lsp")).toBe(false);
-  expect(fetched(scripts, "marked")).toBe(false);
+  expect(fetched(scripts, "editor-lsp", "lsp", "markdown")).toBe(false);
   await expect(page.locator("#p .cm-lintRange-error")).toHaveCount(0);
 
   // The reader's edit is kept through every change of rung.
@@ -205,8 +210,8 @@ test("editor=plain: the browser's own field, named, run by its key, Tab and Esca
     await expect(field).toBeVisible();
     await expect(page.locator("#p .pg-static")).toHaveCount(0);
     await expect(page.locator("#p .cm-editor")).toHaveCount(0);
-    expect(fetched(scripts, "plain")).toBe(true);
-    expect(fetched(scripts, "editor")).toBe(false);
+    expect(fetched(scripts, "editor-plain")).toBe(true);
+    expect(fetched(scripts, "editor-basic")).toBe(false);
     expect(await box()).toEqual(before);
     await expect(field).toHaveValue(BODY);
     // The accessibility tree names the field, and its description says how to leave it.

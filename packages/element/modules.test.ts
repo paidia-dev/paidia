@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { chunkName } from "./chunks.ts";
+import { chunkName, sharedNames } from "./chunks.ts";
 import { CONFIGURATIONS, MODULES, type ModuleSpec } from "./modules.ts";
 import { configurationSizes, measure, problems, sizesMarkdown, sizesText } from "./sizes.ts";
 
@@ -28,6 +28,21 @@ describe("the table of modules (docs/plan.md D108)", () => {
     expect(names).toEqual([...new Set(names)]);
   });
 
+  test("two chunks with one name before their hashes are found, whatever the hash looks like", () => {
+    expect(
+      sharedNames([
+        "argv-AAAAAAAA.js",
+        "core.argv-AAAAAAAA.js",
+        "view-verdicts-BBBBBBBB.js",
+        "items.js",
+        "items-AAAAAAAA.js",
+      ]),
+    ).toEqual([]);
+    expect(sharedNames(["argv-AAAAAAAA.js", "argv-argv-argv.js", "argv-B_-BBBBB.js"])).toEqual([
+      "argv",
+    ]);
+  });
+
   test("every module it needs is a row, and nothing needs itself through others", () => {
     const visit = (name: string, path: string[]): void => {
       expect(path).not.toContain(name);
@@ -47,8 +62,7 @@ describe("the table of modules (docs/plan.md D108)", () => {
 
 describe("sizes of a built directory", () => {
   const dir = mkdtempSync(join(tmpdir(), "sizes-"));
-  // Each file with the files it imports and the modules the bundler put in it. The bundler gave
-  // two chunks one name: a golden list names both `common-*.js`.
+  // Each file with the files it imports and the modules the bundler put in it.
   const built: Record<string, { imports: string[]; modules: string[]; entries?: string[] }> = {
     "define.js": { imports: ["shells-AAAAAAAA.js"], modules: ["element/define.ts"] },
     "shells-AAAAAAAA.js": { imports: [], modules: ["element/shells.ts"] },
@@ -58,7 +72,7 @@ describe("sizes of a built directory", () => {
       entries: ["view/view.ts"],
     },
     "common-CCCCCCCC.js": { imports: [], modules: ["view/dom.ts"] },
-    "common-AAAAAAAA.js": { imports: [], modules: ["core/common.ts"] },
+    "core.common-AAAAAAAA.js": { imports: [], modules: ["core/common.ts"] },
     "stray-DDDDDDDD.js": {
       imports: [],
       modules: ["core/stray.ts"],
@@ -72,7 +86,7 @@ describe("sizes of a built directory", () => {
   writeFileSync(join(dir, "view.css"), "a { color: red }\n");
   writeFileSync(join(dir, "chunks.json"), JSON.stringify({ chunks: built }));
   const graph = Object.fromEntries(
-    Object.entries(built).map(([file, b]) => [file, { entries: [], dynamicImports: [], ...b }]),
+    Object.entries(built).map(([file, b]) => [file, { entries: [], ...b }]),
   );
   const row = (entry: string, needs: string[], file?: string): ModuleSpec => ({
     holds: "",
@@ -102,13 +116,13 @@ describe("sizes of a built directory", () => {
       "core/stray.ts (in stray-DDDDDDDD.js): no row of modules.ts names it",
       "gone: no built file for core/gone.ts",
       "moved: no built file for view/moved.ts",
-      "common-AAAAAAAA.js: no row of modules.ts reaches it",
+      "core.common-AAAAAAAA.js: no row of modules.ts reaches it",
       "stray-DDDDDDDD.js: no row of modules.ts reaches it",
     ]);
   });
 
   test("the report gives each page's script by phase and each module, with the change since the record", () => {
-    const sizes = configurationSizes(dir, report.files, {
+    const sizes = configurationSizes(report.files, {
       page: {
         parse: ["/element/define.js", "/element/shells-*.js", "/page.html"],
         active: [

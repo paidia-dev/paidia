@@ -23,10 +23,12 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import {
   CONFIGURATIONS,
   type ConfigurationName,
+  MODULES,
   type ModuleName,
 } from "../packages/element/modules.ts";
 import { brotli, measure, normalisePath } from "../packages/element/sizes.ts";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
+import { requestsOf } from "./rows.ts";
 
 const dir = process.env["E2E_CONFIGURATIONS"];
 const frameworks = process.env["E2E_FRAMEWORKS"];
@@ -49,6 +51,17 @@ function scriptOf(...names: ModuleName[]): Set<string> {
       .map((f) => normalisePath(`/element/${f}`)),
   );
 }
+
+/** Which of the fetched `paths` are the own file of one of `rows`; it throws for a row not built. */
+function ofRows(paths: readonly string[] | undefined, ...rows: ModuleName[]): string[] {
+  const own = requestsOf(join(dir ?? "", "site", "element"), ...rows).map(normalisePath);
+  return (paths ?? []).filter((p) => own.includes(p));
+}
+
+/** CodeMirror and what loads with it: no page below the rung `basic` fetches one. */
+const EDITOR = ["editor-basic", "editor-lsp", "editor-extensions"] as const;
+/** What draws an item that is not text. */
+const VIEWS = (Object.keys(MODULES) as ModuleName[]).filter((row) => MODULES[row].loads === "item");
 
 /** What a phase fetched of the element's script beyond `allowed`. */
 const beyond = (phase: readonly string[] | undefined, allowed: Set<string>) =>
@@ -372,10 +385,8 @@ test(`readonly-none: ${CONFIGURATIONS["readonly-none"].page}`, async ({ browser,
     );
     // No editor before Edit, then the editor's chunk once (and the language server's with it).
     const before = [...(phases["parse"] ?? []), ...(phases["active"] ?? [])];
-    expect(before.filter((p) => /\/element\/editor-/.test(p))).toEqual([]);
-    expect((phases["edit"] ?? []).filter((p) => /\/element\/editor-\*\.js$/.test(p))).toHaveLength(
-      1,
-    );
+    expect(ofRows(before, ...EDITOR)).toEqual([]);
+    expect(ofRows(phases["edit"], "editor-basic")).toHaveLength(1);
     // The language server's worker comes with the editor at `full`, never before.
     const beforeEdit = [...(requestedIn["parse"] ?? []), ...(requestedIn["active"] ?? [])];
     for (const file of lspOnlyFiles(language)) expect(beforeEdit).not.toContain(file);
@@ -406,28 +417,23 @@ for (const name of ["run", "parts", "plain", "basic", "full"] as const)
       const fetched = Object.values(phases).flat();
       // The highlighter loads with an editor (`basic`, `full`). `run` keeps the colours the build
       // gave the code: it loads none until a code item of an output needs it (D112).
-      const highlighter = scriptOf("highlighter");
-      const highlighted = fetched.filter((p) => highlighter.has(p));
+      const highlighted = ofRows(fetched, "highlighter");
       const noEditor = name === "run" || name === "parts";
       const textOnly = language === "echo" || language === "roles";
       // `plain` is the browser's own field (D120): no CodeMirror, and no highlighter while the
       // output is text; the page's colours stay on its code. Its chunk is the one file more than
       // `run` fetches.
       const plain = name === "plain";
-      if (noEditor) expect((phases["parse"] ?? []).filter((p) => highlighter.has(p))).toEqual([]);
+      if (noEditor) expect(ofRows(phases["parse"], "highlighter")).toEqual([]);
       else if (plain) {
         if (textOnly) expect(highlighted).toEqual([]);
       } else expect(highlighted).not.toEqual([]);
-      if (noEditor || plain)
-        expect(fetched.filter((p) => /\/element\/editor-/.test(p))).toEqual([]);
-      expect(fetched.some((p) => /\/element\/plain-/.test(p))).toBe(plain);
+      if (noEditor || plain) expect(ofRows(fetched, ...EDITOR)).toEqual([]);
+      expect(ofRows(fetched, "editor-plain")).toHaveLength(plain ? 1 : 0);
       // Text and ANSI are the base pane's: a language that prints only those loads no item view (D118, D126).
       if ((noEditor || plain) && textOnly)
-        expect(
-          fetched.filter((p) => /\/element\/(view-|pane-toolbar-|remote-notice-)/.test(p)),
-        ).toEqual([]);
-      if (name === "basic")
-        expect(fetched.filter((p) => /\/element\/(editor-lsp|lsp|marked)-/.test(p))).toEqual([]);
+        expect(ofRows(fetched, ...VIEWS, "pane-toolbar", "remote-notice")).toEqual([]);
+      if (name === "basic") expect(ofRows(fetched, "editor-lsp", "lsp", "markdown")).toEqual([]);
       // `run`, `plain` and `basic` never start the `lsp` role: no file only its worker lists (D113, D114).
       if (name !== "full")
         for (const file of lspOnlyFiles(language)) expect(requested).not.toContain(file);
