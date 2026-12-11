@@ -104,7 +104,17 @@ function Page(): JSX.Element {
     }),
     createComponent(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
     createComponent(PlaygroundOutput, { htmlFor: "lesson", output: "rich" }),
-    h("button", { type: "button", id: "rich", onClick: () => void model()?.run("rich") }, "Rich"),
+    createComponent(Dynamic, {
+      component: "button",
+      type: "button",
+      id: "rich",
+      // A press before the element has made its model would be lost: the button waits for it.
+      get disabled() {
+        return !model();
+      },
+      onClick: () => void model()?.run("rich"),
+      children: "Rich",
+    }),
     h(
       "button",
       { type: "button", id: "set", onClick: () => setCode('echo "set by the page"') },

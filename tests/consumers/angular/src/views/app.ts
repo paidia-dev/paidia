@@ -38,7 +38,10 @@ import { THEME } from "../app/shout";
       </paidia-playground>
       <paidia-output for="lesson" output="run" controls />
       <paidia-output for="lesson" output="rich" />
-      <button type="button" id="rich" (click)="model()?.run('rich')">Rich</button>
+      <!-- A press before the element has made its model would be lost: the button waits for it. -->
+      <button type="button" id="rich" [disabled]="!model()" (click)="model()?.run('rich')">
+        Rich
+      </button>
       <button type="button" id="set" (click)="code.set('echo &quot;set by the page&quot;')">Set</button>
       <button type="button" id="run" (click)="run()">Run from the page</button>
       <button type="button" id="mark" (click)="mark()">Link</button>

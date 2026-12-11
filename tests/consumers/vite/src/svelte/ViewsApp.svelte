@@ -44,7 +44,15 @@
   </Playground>
   <PlaygroundOutput for="lesson" output="run" controls />
   <PlaygroundOutput for="lesson" output="rich" />
-  <button type="button" id="rich" onclick={() => void element?.run("rich")}>Rich</button>
+  <!-- A press before the element has made its model would be lost: the button waits for it. -->
+  <button
+    type="button"
+    id="rich"
+    disabled={!model.current}
+    onclick={() => void model.current?.run("rich")}
+  >
+    Rich
+  </button>
   <button type="button" id="set" onclick={() => (code = 'echo "set by the page"')}>Set</button>
   <button type="button" id="run" onclick={() => void model.current?.run()}>Run from the page</button>
   <button type="button" id="mark" onclick={() => model.current?.link([{ from: 0, to: 4 }])}>

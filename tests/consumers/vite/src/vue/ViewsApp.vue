@@ -40,7 +40,10 @@ const heard = (name: string) => events.value.push(name);
     </Playground>
     <PlaygroundOutput for="lesson" output="run" controls />
     <PlaygroundOutput for="lesson" output="rich" />
-    <button type="button" id="rich" @click="void model?.run('rich')">Rich</button>
+    <!-- A press before the element has made its model would be lost: the button waits for it. -->
+    <button type="button" id="rich" :disabled="!model" @click="void model?.run('rich')">
+      Rich
+    </button>
     <button type="button" id="set" @click="code = 'echo &quot;set by the page&quot;'">Set</button>
     <button type="button" id="run" @click="void model?.run()">Run from the page</button>
     <button type="button" id="mark" @click="model?.link([{ from: 0, to: 4 }])">Link</button>

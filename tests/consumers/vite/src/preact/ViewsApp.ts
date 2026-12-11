@@ -76,7 +76,13 @@ export function App() {
       h(PlaygroundOutput, { htmlFor: "lesson", output: "rich" }),
       h(
         "button",
-        { type: "button", id: "rich", onClick: () => void ref.current?.run("rich") },
+        {
+          type: "button",
+          id: "rich",
+          // A press before the element has made its model would be lost: the button waits for it.
+          disabled: !model,
+          onClick: () => void model?.run("rich"),
+        },
         "Rich",
       ),
       h(
