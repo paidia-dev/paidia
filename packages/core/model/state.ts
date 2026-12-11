@@ -8,8 +8,9 @@ import type { OutputSnapshot } from "../../data/snapshot.ts";
 import { PlaygroundError } from "../../protocol/index.ts";
 import type { Store } from "../store.ts";
 import { trackText } from "./document.ts";
-import { hasLanguageServer, isStaleOut, readOnly, snapshotOf } from "./model.ts";
+import { isStaleOut, readOnly, snapshotOf } from "./model.ts";
 import type { Parts } from "./parts.ts";
+import { hasLanguageServer } from "./session.ts";
 import type { ModelSnapshot, Phase, PlaygroundEventMap, PlaygroundState } from "./types.ts";
 
 /** A model's observable state: the store, the last state computed, the features' slices. */

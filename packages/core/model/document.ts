@@ -15,16 +15,9 @@ import type { Playground } from "../facade.ts";
 import type { Provenance } from "../storage.ts";
 import type { CodeChange, DocumentContribution, DocumentPart } from "./feature.ts";
 import type { ComposedDocument, StoredSource } from "./internals.ts";
-import {
-  installed,
-  needEditor,
-  placeEngine,
-  readOnly,
-  remakeEditor,
-  scheduleLive,
-  syncHeadless,
-} from "./model.ts";
+import { installed, needEditor, readOnly, remakeEditor, scheduleLive } from "./model.ts";
 import type { Parts } from "./parts.ts";
+import { placeEngine, syncHeadless } from "./session.ts";
 import { fire, refresh, touched } from "./state.ts";
 import type { PlaygroundOptions } from "./types.ts";
 

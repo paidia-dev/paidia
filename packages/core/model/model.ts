@@ -27,8 +27,9 @@
  * place workers start.
  *
  * The class is the public object and the wiring (D137). What it does is in the modules beside it:
- * `state.ts` (the snapshot), `document.ts` (code, provenance, composition), as functions over one
- * record of the model's state (`parts.ts`), each taking it first, as `me`.
+ * `state.ts` (the snapshot), `document.ts` (code, provenance, composition), `session.ts` (the
+ * engine's connection, the language server's document), as functions over one record of the model's
+ * state (`parts.ts`), each taking it first, as `me`.
  */
 
 import {
@@ -46,10 +47,6 @@ import {
   type CatalogView,
   type Connection,
   catalog,
-  type DocumentSync,
-  type EngineState,
-  HOST_FEATURES_NAMED,
-  open,
   QUERIES,
   QUERY_NOTIFICATIONS,
   type QueryMethod,
@@ -61,14 +58,10 @@ import {
 import {
   applyItems,
   type Item,
-  isLocaleTag,
-  KINDS,
   type OutputDecl,
   PlaygroundError,
-  PROTOCOL_VERSION,
   type ProduceParams,
   type Range,
-  type Role,
   releasedRefs,
 } from "../../protocol/index.ts";
 import { CELL, type Cell, cellsOf } from "../cells.ts";
@@ -112,9 +105,27 @@ import {
   type BuiltinHost,
   type EngineClient,
   type Internals,
-  reachesRemote,
 } from "./internals.ts";
 import type { Parts } from "./parts.ts";
+import {
+  activate,
+  asError,
+  closeHeadless,
+  connect,
+  connectEngine,
+  engineReady,
+  hasLanguageServer,
+  holds,
+  language,
+  placed,
+  placeEngine,
+  SessionState,
+  START_STEP_MS,
+  sync,
+  syncHeadless,
+  uri,
+  wantsServer,
+} from "./session.ts";
 import { trackSince } from "./since.ts";
 import {
   buildSnapshot,
@@ -320,167 +331,6 @@ function runHandle(
   return handle as Run;
 }
 
-/** The engine's side of a model: its connection and where that is being placed, the language server's state. */
-export class SessionState {
-  /** The kernel's connection to the engine (D111): admission happens inside it. */
-  conn: Connection | undefined;
-  /** The connection is moving to the engine the code's provenance calls for (D105). */
-  placing: Promise<void> | undefined;
-  packageError: PlaygroundError | undefined;
-  engineError: PlaygroundError | undefined;
-  offEngine: (() => void) | undefined;
-  ready!: Promise<void>;
-  // The language server.
-  /** Whether the language server's worker is wanted (D113): once it is, always. */
-  serverWanted = false;
-  /** `activate()` was called: the model's queries need the server. */
-  activated = false;
-  serverState: "off" | "starting" | "ready" | "failed" = "off";
-  /** The document with no session (below the `full` rung): its version, and the text the worker last heard. */
-  headless: { version: number; text: string } | undefined;
-}
-
-/** The limit for a step of starting the engine, which each progress report starts again. */
-const START_STEP_MS = 60_000;
-
-function asError(error: unknown): PlaygroundError {
-  if (error instanceof PlaygroundError) return error;
-  return new PlaygroundError(
-    "worker-failed",
-    error instanceof Error ? error.message : String(error),
-    {},
-    { cause: error },
-  );
-}
-
-// ---- the package and the engine
-
-/** A connection to the package's engine for this playground's document and provenance. */
-function openConnection(me: Parts, follows?: Connection): Promise<Connection> {
-  const o = me.options;
-  const id = me.id;
-  return open(o.language, {
-    ...(o.base === undefined ? {} : { base: o.base }),
-    ...(o.scope === undefined ? {} : { scope: o.scope }),
-    ...(connectionOptions(me) ?? (o.remote === undefined ? {} : { remote: o.remote })),
-    trust: trust(me),
-    uri: (manifest) => `playground:///${id}/main${manifest.extensions[0] ?? ""}`,
-    ...(follows ? { follows } : {}),
-  });
-}
-
-/**
- * Connects to the engine the code's provenance calls for: foreign code runs at the default
- * sandbox in an engine of its own whenever the page's sandbox lowers anything (D105), and
- * never meets the page's engine. `from` is the connection being left: its consents carry over.
- */
-async function connectEngine(me: Parts, from?: Connection): Promise<void> {
-  // The features the page's options name are in before the first connection opens (the remote).
-  // (One turn first: a facade names them right after the constructor.)
-  if (!from) await Promise.resolve().then(() => installed(me));
-  let conn = from ?? (await openConnection(me));
-  while (!me.disposed && (conn === from || !conn.suits(trust(me)))) {
-    const next = await openConnection(me, conn);
-    if (conn !== from) conn.close();
-    conn = next;
-  }
-  if (me.disposed) {
-    if (conn !== from) conn.close();
-    return;
-  }
-  bind(me, conn);
-}
-
-/** What a feature insists on in the connection's options (an unknown remote is "off"). */
-function connectionOptions(me: Parts): { remote?: string } | undefined {
-  for (const client of me.hosts.clients) {
-    const options = client.options?.();
-    if (options) return options;
-  }
-  return undefined;
-}
-
-function bind(me: Parts, conn: Connection): void {
-  me.session.conn = conn;
-  // A package with a worker on the site's remote needs the feature that asks the reader first.
-  if (conn.remote !== undefined && me.hosts.loaders && !me.hosts.features.has("remote"))
-    void me.model.loadFeature("remote").catch(() => undefined);
-  // An output that asks the reader for input up front gets its fields' feature (D91).
-  if (
-    me.options.inputs &&
-    me.hosts.loaders &&
-    !me.hosts.features.has("input") &&
-    conn.manifest.outputs.some((o) => o.takes?.length || o.options?.length)
-  )
-    void me.model.loadFeature("input").catch(() => undefined);
-  for (const client of me.hosts.clients) client.bind?.(conn);
-  me.session.offEngine = conn.onState((s) => engineChanged(me, conn, s));
-  engineChanged(me, conn, conn.state);
-}
-
-/** Moves the code to the engine its provenance calls for, when that changed. */
-export function placeEngine(me: Parts): void {
-  const current = me.session.conn;
-  if (!current || me.disposed || me.session.placing || current.suits(trust(me))) return;
-  me.session.offEngine?.call(me.model);
-  me.session.offEngine = undefined;
-  dropConnection(me);
-  current.close();
-  const placing = connectEngine(me, current).catch(() => {});
-  me.session.placing = placing;
-  void placing.then(() => {
-    if (me.session.placing === placing) me.session.placing = undefined;
-    // The provenance moved again while the connection opened.
-    placeEngine(me);
-  });
-}
-
-/** The connection, once no move to another engine is under way. */
-async function placed(me: Parts): Promise<Connection> {
-  while (me.session.placing) await me.session.placing;
-  return me.session.conn as Connection;
-}
-
-/** The engine's connection is gone: a new activation makes a new one. */
-function dropConnection(me: Parts): void {
-  me.session.headless = undefined;
-  for (const client of me.hosts.clients) client.dropped?.();
-}
-
-function engineChanged(me: Parts, conn: Connection, s: EngineState): void {
-  if (me.disposed) return;
-  if (s.kind === "restarting") me.session.engineError = asError(new Error(s.reason));
-  if (s.kind === "failed") me.session.engineError = asError(conn.failure ?? new Error(s.reason));
-  if (s.kind === "ready" || s.kind === "idle") {
-    if (s.kind === "idle") me.session.engineError = undefined;
-  }
-  if (s.kind !== "ready") {
-    me.session.serverState = s.kind === "restarting" ? "starting" : "off";
-    if (s.kind === "idle") {
-      // The engine stopped: the connection is gone, a new activation makes a new one.
-      dropConnection(me);
-    }
-  } else {
-    void connect(me, conn).catch(() => {});
-    queueMicrotask(() => produceDue(me));
-  }
-  refresh(me);
-}
-
-function language(me: Parts): LanguageInfo | undefined {
-  const conn = me.session.conn;
-  if (!conn) return undefined;
-  return {
-    id: conn.manifest.id,
-    name: conn.manifest.name,
-    aliases: conn.manifest.aliases,
-    outputs: conn.manifest.outputs,
-    download: conn.downloadOf(roles(me)).bytes,
-    license: conn.manifest.license,
-    foreign: conn.packageProvenance === "foreign",
-  };
-}
-
 /** An editor holds the hidden parts in its document: a new one is made with the code as it is. */
 export function remakeEditor(me: Parts): void {
   const host = me.attach.host;
@@ -525,7 +375,7 @@ function isLiveOutput(me: Parts, id: string): boolean {
 }
 
 /** Produces the live `change` and `demand` outputs that are empty or stale, once the engine is ready. */
-function produceDue(me: Parts): void {
+export function produceDue(me: Parts): void {
   const l = me.session.conn;
   if (!l || me.disposed || l.state.kind !== "ready") return;
   for (const o of l.manifest.outputs) {
@@ -639,278 +489,9 @@ function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[]): voi
   );
 }
 
-// ---- running
-
-/** A feature holds this run, or output that follows the code, back (the remote, until the reader agrees). */
-function holds(
-  me: Parts,
-  conn: Connection,
-  kind: "reader" | "host" | "auto",
-  by: By | "auto",
-  check = false,
-): boolean {
-  let held = false;
-  for (const client of me.hosts.clients) if (client.held?.(conn, kind, by, check)) held = true;
-  // No feature to ask the reader: an output that follows the code never starts a remote.
-  return (
-    held || (kind === "auto" && reachesRemote(conn, "outputs") && !me.hosts.features.has("remote"))
-  );
-}
-
-/**
- * The engine, ready: started through the connection for `role` (a run is admitted there,
- * D105), each step timed by `limit`.
- */
-async function engineReady(
-  me: Parts,
-  limit: number,
-  signal: AbortSignal,
-  role: "run" | "action" | "lsp",
-  by: By | "auto",
-): Promise<Connection> {
-  await me.session.ready;
-  const l = await placed(me);
-  // Nothing is sent to a remote before the reader agrees, and an unknown remote is an error (D93).
-  await installed(me);
-  for (const client of me.hosts.clients) {
-    const refused = client.refuse?.(l);
-    if (refused) throw refused;
-  }
-  // Without the feature that asks the reader, nothing is sent to a remote.
-  if (reachesRemote(l, "outputs") && !me.hosts.features.has("remote"))
-    throw new PlaygroundError(
-      "remote-consent",
-      `${l.manifest.name} runs on the site's remote, and this model has no \`remote\` feature to ask the reader`,
-    );
-  const engine = l;
-  const stepName = (s: EngineState): string =>
-    s.kind === "loading"
-      ? `downloading ${l.manifest.name}`
-      : s.kind === "restarting"
-        ? "restarting the engine"
-        : "starting the engine";
-  await new Promise<void>((resolve, reject) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const done = (fn: () => void) => {
-      clearTimeout(timer);
-      off();
-      signal.removeEventListener("abort", onAbort);
-      fn();
-    };
-    const arm = (step: string) => {
-      clearTimeout(timer);
-      timer = setTimeout(
-        () =>
-          done(() =>
-            reject(
-              new PlaygroundError("timeout", `${step} took longer than ${limit} ms`, {
-                step,
-                ms: limit,
-              }),
-            ),
-          ),
-        limit,
-      );
-    };
-    const onAbort = () => done(() => reject(new DOMException("cancelled", "AbortError")));
-    const off = engine.onState((s) => {
-      if (s.kind === "ready") done(resolve);
-      else if (s.kind === "failed")
-        done(() => reject(asError(engine.failure ?? new Error(s.reason))));
-      else arm(stepName(s));
-    });
-    signal.addEventListener("abort", onAbort, { once: true });
-    if (signal.aborted) return onAbort();
-    const s = engine.state;
-    if (s.kind === "ready") return done(resolve);
-    arm(stepName(s));
-    if (s.kind === "idle" || s.kind === "failed")
-      engine.start(role, makeWhy(me, by), { roles: roles(me) }).then(
-        () => {
-          if (engine.state.kind === "ready") done(resolve);
-        },
-        (error: unknown) => done(() => reject(asError(error))),
-      );
-  });
-  return l;
-}
-
-/**
- * Whether the language server's worker is wanted (D113, D114): at the `full` rung, once an
- * attached element or an editor wants it, or `activate()` was called (the model's queries
- * need it); from then on always. A model with none of these runs on the `outputs` worker
- * alone, and the host's `initialize` and the document go to it (`initialized`, `syncHeadless`).
- */
-function wantsServer(me: Parts): boolean {
-  me.session.serverWanted ||=
-    editorRung(me) === "full" &&
-    (me.session.activated || me.attach.host !== undefined || me.attach.editor !== undefined);
-  return me.session.serverWanted;
-}
-
-/** The workers' roles this playground needs: Run's, and the language server's when wanted. */
-function roles(me: Parts): Role[] {
-  const l = me.session.conn;
-  return wantsServer(me) && !(l && serverHeld(me, l)) ? ["outputs", "lsp"] : ["outputs"];
-}
-
-/**
- * The language server's worker is on the site's remote and the reader has not agreed, or no
- * feature can ask them (D125): nothing they type goes there, so the server starts with the
- * press that agrees, and until then the editor has none (no diagnostics), while the other
- * roles run.
- */
-function serverHeld(me: Parts, l: Connection): boolean {
-  return reachesRemote(l, "lsp") && !(l.consented && me.hosts.features.has("remote"));
-}
-
 /** The `full` rung (D114): the editor has the language server, and so does a model without one. */
-function editorRung(me: Parts): EditorRung {
+export function editorRung(me: Parts): EditorRung {
   return me.options.editor ?? "full";
-}
-
-/** Whether this playground has a language server: the `full` rung, and a worker that serves `lsp`. */
-export function hasLanguageServer(me: Parts, l: Connection): boolean {
-  return (
-    editorRung(me) === "full" &&
-    l.manifest.workers.some((w) => w.serves.includes("lsp")) &&
-    !serverHeld(me, l)
-  );
-}
-
-/**
- * The engine is ready and the language server wanted: loads the `lsp` feature if the model
- * has a loader for it, then the features that follow the engine connect (the session, D113).
- */
-async function connect(me: Parts, l: Connection): Promise<void> {
-  if (
-    hasLanguageServer(me, l) &&
-    wantsServer(me) &&
-    !me.hosts.features.has("lsp") &&
-    me.hosts.loaders?.lsp
-  )
-    await me.model.loadFeature("lsp").catch(() => undefined);
-  // This browser runs a fallback variant: the feature says what it lacks of the first's (D94, D130).
-  if (l.download.variant > 0 && me.hosts.loaders?.degradations)
-    await me.model.loadFeature("degradations").catch(() => undefined);
-  await Promise.all([...me.hosts.clients].map((client) => client.connect?.(l)));
-}
-
-function uri(me: Parts): string {
-  return me.session.conn?.uri ?? `playground:///${me.id}/main`;
-}
-
-/**
- * The server initialized for what runs without a session (below the `full` rung, or a
- * package with no `lsp` worker): the host's `initialize` and nothing more, once per engine.
- * The worker reads the document it runs from what the page told it.
- */
-function initialized(me: Parts, l: Connection): Promise<void> {
-  const why = makeWhy(me, "auto");
-  const locale = me.options.locale;
-  return l.shared("lsp-initialized", () => {
-    const made = l
-      .lsp(
-        {
-          processId: null,
-          rootUri: null,
-          ...(isLocaleTag(locale) ? { locale } : {}),
-          capabilities: {
-            experimental: {
-              playground: {
-                version: PROTOCOL_VERSION,
-                kinds: Object.keys(KINDS),
-                features: [...HOST_FEATURES_NAMED],
-              },
-            },
-          },
-        },
-        why,
-        // What a run needs. A language server that did not start (its remote refused) is no
-        // part of it, and one that did is told with the others.
-        { roles: ["outputs"] },
-      )
-      .then(({ link }) => link.close());
-    made.catch(() => l.unshare("lsp-initialized", made));
-    return made;
-  });
-}
-
-/**
- * Tells the server the document before a run. With a session the editor tells it its text
- * itself, and without an editor the model does; with none the model opens the document
- * and changes it, as the session would.
- */
-export async function syncHeadless(me: Parts): Promise<void> {
-  const text = composedDocument(me).text;
-  for (const client of me.hosts.clients) if (client.sync?.(text)) return;
-  const l = me.session.conn;
-  if (!l) return;
-  if (l.state.kind !== "ready") return;
-  await initialized(me, l);
-  if (!me.session.headless) {
-    me.session.headless = { version: 1, text };
-    sync(me, l, {
-      method: "textDocument/didOpen",
-      params: {
-        textDocument: {
-          uri: uri(me),
-          languageId: l.manifest.languageId ?? l.manifest.id,
-          version: 1,
-          text,
-        },
-      },
-    });
-  } else if (me.session.headless.text !== text) {
-    me.session.headless.version++;
-    me.session.headless.text = text;
-    sync(me, l, {
-      method: "textDocument/didChange",
-      params: {
-        textDocument: { uri: uri(me), version: me.session.headless.version },
-        contentChanges: [{ text }],
-      },
-    });
-  }
-}
-
-/**
- * Tells the worker about this document's text. Text the reader has not admitted (a foreign
- * change after their press) is not sent: the kernel refuses it, and the worker keeps the text it has (D115).
- */
-function sync(me: Parts, l: Connection, message: DocumentSync): void {
-  try {
-    l.sync(message, makeWhy(me, "auto"));
-  } catch (error) {
-    if (!(error instanceof PlaygroundError && error.code === "foreign-code")) throw error;
-  }
-}
-
-function closeHeadless(me: Parts): void {
-  const l = me.session.conn;
-  if (!me.session.headless || !l) return;
-  me.session.headless = undefined;
-  sync(me, l, {
-    method: "textDocument/didClose",
-    params: { textDocument: { uri: uri(me) } },
-  });
-}
-
-async function activate(me: Parts, options: { by?: By } = {}): Promise<void> {
-  me.session.activated = true;
-  wantsServer(me);
-  await installed(me);
-  // A server on the site's remote starts with the press that agrees to check the code there (D125).
-  const by = options.by ?? "host";
-  const held = me.session.conn;
-  if (held && holds(me, held, held.reader(by) ? "reader" : "host", by, true)) return;
-  const controller = new AbortController();
-  const l = await engineReady(me, START_STEP_MS, controller.signal, "lsp", by).catch((e) => {
-    throw asError(e);
-  });
-  await needEditor(me).catch(() => undefined);
-  await connect(me, l);
-  await Promise.all([...me.hosts.clients].map((client) => client.settled?.()));
 }
 
 function run(me: Parts, outputs?: string | readonly string[], options: RunOptions = {}): Run {
