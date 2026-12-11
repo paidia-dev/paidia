@@ -38,11 +38,12 @@ and not built:
   `verify --online` (D71); the jail's check of a native language server (D99).
 
 Next, D133 to D143 (the decision's file comes with the work): a table of the protocol's methods,
-the engine in several files; one bundler plugin for the chunks; every validator on `schema.ts`; one
-feature host (the rest of D137); `extend()` and editor parts per rung; attributes as a table; view
-parts that redraw only for their own state; the engine's code loaded at the first admitted start;
-the CLI as a table; behaviour lost to size restored. Then W19 to W22 and W25 to W27 (D108's table),
-the checked catalogues (19 languages), a review panel before 1.0.0.
+the engine in several files; every `import()` as the value of a `load` property (23 files are still
+exempt, D135); every validator on `schema.ts`; one feature host (the rest of D137); `extend()` and
+editor parts per rung; attributes as a table; view parts that redraw only for their own state; the
+engine's code loaded at the first admitted start; the CLI as a table; behaviour lost to size
+restored. Then W19 to W22 and W25 to W27 (D108's table), the checked catalogues (19 languages), a
+review panel before 1.0.0.
 
 ## Hard rules
 
@@ -122,7 +123,7 @@ no other.
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
 | `packages/core/` | the model without a framework (a module per concern, D137), its features, the editor, the highlighter, the language-server session, the controls as data, translation (D117, D114, D112, D85, D116, D103, D136) |
 | `packages/view/` | the views in plain DOM, one per item kind in `items/` (D118, D126) |
-| `packages/element/` | the custom elements; their API (`api.ts`) and modules (`modules.ts`) as data; the loader and the embed for a CDN (D69, D108, D88) |
+| `packages/element/` | the custom elements; their API (`api.ts`) and modules (`modules.ts`) as data; the build, which modules share a file (`groups.ts`), the plugin that pins the files by hash (`pinned.ts`), the loader and the embed for a CDN (D69, D108, D88, D135) |
 | `packages/adapters/` | a wrapper per framework (D87, D89, D127), and `gen/`, which prints every generated file |
 | `packages/astro/`, `packages/markdown/` | the Astro integration; the Markdown and Vite plugins (D86) |
 | `packages/static/` | a playground as HTML, with no DOM (D86) |
@@ -141,7 +142,7 @@ no other.
 | `docs/decisions/` | a file per decision, and `background.md`, the first plan's other parts (D144) |
 | `changes/` | a fragment per visible change, for the release notes (D82) |
 | `.github/workflows/` | the release workflow, never run (D82) |
-| `biome-plugins/` | the repository's own lint rules, in GritQL, a test of every rule (`plugins.test.ts`) and the test of what a package may import (D111, D132, D136) |
+| `biome-plugins/` | the repository's own lint rules, in GritQL, a test of every rule (`plugins.test.ts`) and the test of what a package may import (D111, D132, D135, D136) |
 | `LICENSES/`, `REUSE.toml`, `CONTRIBUTING.md` | the licence texts, the licence of each path, how to contribute (D73) |
 
 ## Commands
@@ -160,13 +161,13 @@ them.
 | `node packages/themes/generate.ts --write` | regenerate `packages/themes/css/` after a token or preset change (a test holds them equal; `node packages/core/tokens-gen.ts --write` does the defaults in the view's sheets and the table in `docs/styling.md`) |
 | `node packages/protocol/write-schemas.ts` | regenerate `schemas/` after a protocol change |
 | `node packages/adapters/gen/write.ts --write` | regenerate what is printed from `packages/element/api.ts` and `modules.ts` (docs, manifests, wrappers, types) and from the first lines of `docs/decisions/` (`docs/plan.md`), after changing one |
-| `node packages/element/sizes.ts <element-dir> [--write\|--check]` | the size report, with each change against `docs/sizes.md`; the file's header has the rest (D131) |
+| `node packages/element/sizes.ts <element-dir> [--write\|--check <graph>]` | the size report, with each change against `docs/sizes.md`; `<graph>` is what `build.ts <element-dir> <graph>` writes; the file's header has the rest (D131, D135) |
 | `paidia check <dir>` | check a built language package; `--engines <dir>` or `--remote <url>` runs it through a remote. The command's other subcommands and options are in the header of `packages/build/cli.ts` |
 | `paidia remote status\|drain\|resume [--socket <path>]` | talks to a running remote's control socket (D93): drain refuses new sessions with 4503 while running ones finish |
 | `paidia serve [<dir>] --engines <dir> --sandbox bubblewrap\|unsafe-process` | the built directory with its headers and a remote's engines on one port, or the remote alone with no `<dir>` (`--origin`, `--listen`, `--seccomp`, `--limits-file`; it prints its ticket secret once; only `unsafe-process` is loopback-only). The engine server is AGPL and not in the npm package |
 | `node packages/remote/cli.ts <engines-dir> --unsafe-process` | the same remote on its own, for harnesses |
 | `e2e [file]` | Playwright: Chromium runs every test, Firefox and WebKit the ones tagged `@cross-browser`; builds the templates' packages, the consumer site and the wrappers' site first (`PLAYGROUND_PACKAGES`, `E2E_CONSUMER`, `E2E_FRAMEWORKS` skip that); serves on ten free ports unless `E2E_PORT` is set |
-| `embed [file]` | Playwright on the one-script embed from two local origins (`tests/embed.spec.ts`), in three browsers |
+| `embed [file]` | Playwright on the one-script embed from two local origins (`tests/embed*.spec.ts`), in three browsers |
 | `configurations [file]` | the tested configurations in three browsers (`tests/configurations.spec.ts`): files per phase against the golden lists; prints each page's bytes; `UPDATE_GOLDEN=1 configurations --project chromium` rewrites the lists |
 | `node packages/build/npm-check.ts <tarballs> <node_modules> --update` | rewrite the npm packages' golden lists and size budgets after `nix build .#npm-tarballs` (D82) |
 | `nix run .#logos` | rewrite `docs/logo/*.svg` from `docs/logo/make.py` |
