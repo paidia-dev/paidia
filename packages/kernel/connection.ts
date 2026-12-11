@@ -39,6 +39,7 @@ import {
   validate,
   type WorkerMethod,
 } from "../protocol/index.ts";
+import { own } from "../protocol/freeze.ts";
 import { unknown } from "../protocol/schema.ts";
 import { Admission, type By, type Provenance, type Why } from "./admit.ts";
 import type { CatalogEntry } from "./catalog.ts";
@@ -558,10 +559,12 @@ function connect(
   const call = async (
     row: Method,
     params: unknown,
-    { why, ...options }: Asking & { why?: Why | undefined } = {},
+    options: Asking & { why?: Why | undefined } = {},
   ): Promise<unknown> => {
     sendable(row, "request");
     live();
+    // A reason nobody gave is none, whatever another script put on `Object.prototype`.
+    const { why, ...asking } = own(options);
     let given = params;
     if (row.admits !== "none") {
       if (!why) throw new TypeError(`${row.name} needs why: who asks, about which document`);
@@ -572,7 +575,7 @@ function connect(
     const sent = checked(row, given);
     if (why && row.admits !== "none") admitted(row, row.admits as "check" | "run", why);
     try {
-      return await l.engine.call(row, sent, { ...options, owner });
+      return await l.engine.call(row, sent, { ...asking, owner });
     } catch (error) {
       throw asTimeout(error, (sent as { output?: string } | undefined)?.output);
     }
@@ -597,11 +600,12 @@ function connect(
   };
 
   const initialize: Handshake["initialize"] = async (params, why, options = {}) => {
+    const { roles = ["lsp"], timeoutMs } = own(options);
     noted(why);
     admission.admit("check", why);
     const named = naming(checked(METHOD.initialize, params), l.engine.hostFeatures());
-    await startRoles(options.roles ?? ["lsp"], named);
-    return l.engine.initialize(named, options.timeoutMs);
+    await startRoles(roles, named);
+    return l.engine.initialize(named, timeoutMs);
   };
 
   const run = (
@@ -610,9 +614,12 @@ function connect(
     why: Why,
     onItems?: (items: Item[]) => void,
     signal?: AbortSignal,
-    { timeoutMs, onStep }: RunLimits = {},
-  ) =>
-    call(row, params, { why, signal, timeoutMs, during: heard(onItems, onStep) }) as Promise<never>;
+    limits: RunLimits = {},
+  ) => {
+    const { timeoutMs, onStep } = own(limits);
+    const during = heard(onItems, onStep);
+    return call(row, params, { why, signal, timeoutMs, during }) as Promise<never>;
+  };
 
   const connection: Connection = {
     call: call as Calls["call"],
@@ -683,7 +690,7 @@ function connect(
     start: async (role, why, options = {}) => {
       noted(why);
       admission.admit(role === "lsp" ? "check" : "run", why);
-      await startRoles(options.roles ?? (role === "lsp" ? ["lsp" as const] : ["outputs" as const]));
+      await startRoles(own(options).roles ?? [role === "lsp" ? "lsp" : "outputs"]);
     },
     sync: (message, why) => {
       // A closed connection's document is gone with it: a late `didClose` has nowhere to go.

@@ -14,7 +14,7 @@
  *
  * The schemas written here are LSP's: the members this host sends or reads. Other members pass.
  */
-import { freeze } from "./freeze.ts";
+import { freeze, own } from "./freeze.ts";
 import {
   actionParams,
   checkItem,
@@ -183,8 +183,21 @@ type Fits<R extends Row> = { readonly [K in Exclude<keyof R, keyof Method>]: nev
     ? { readonly document: (params: Infer<R["params"]>) => string }
     : unknown);
 
-/** A row, frozen with all it holds; its type keeps each fact as written. */
-export const method = <const R extends Row>(row: R & Fits<R>): Readonly<R> => freeze(row);
+/**
+ * A row, frozen with all it holds; its type keeps each fact as written. A fact it leaves out is
+ * absent whatever `Object.prototype` has: the row and the objects in it inherit nothing.
+ */
+export const method = <const R extends Row>(row: R & Fits<R>): Readonly<R> => {
+  const { limits, feature, entries, ...facts } = own<Row>(row);
+  return freeze(
+    own({
+      ...facts,
+      ...(limits && { limits: own(limits) }),
+      ...(feature && { feature: own(feature) }),
+      ...(entries && { entries: own(entries) }),
+    }),
+  ) as unknown as Readonly<R>;
+};
 
 /**
  * An answer its row defers: the module that asked gives the schema, or the reader made from one,

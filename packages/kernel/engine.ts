@@ -73,6 +73,8 @@ import {
   workersFor,
 } from "../protocol/index.ts";
 import { applyChanges, type Position as Pos } from "../protocol/text.ts";
+import { featuresNamed } from "../protocol/outputs.ts";
+import { own } from "../protocol/freeze.ts";
 import { type Channel, Listeners, textOf } from "./channel.ts";
 import { freezeSandbox } from "./config.ts";
 import { sha256 } from "./hash.ts";
@@ -271,9 +273,7 @@ export class Engine {
   /** The worker's `initialize` answer: its features, if it named a valid list. */
   #readFeatures(result: unknown): void {
     this.#workerFeatures = workerFeatures(result);
-    const named = (
-      result as { capabilities?: { experimental?: { playground?: { features?: unknown } } } } | null
-    )?.capabilities?.experimental?.playground?.features;
+    const named = featuresNamed(result);
     if (named !== undefined && this.#workerFeatures.length === 0 && !isEmptyList(named))
       this.onMalformed("initialize: features is not a list of distinct feature names");
   }
@@ -917,8 +917,9 @@ export class Engine {
     params: ProduceParams,
     onItems?: (items: Item[]) => void,
     signal?: AbortSignal,
-    { timeoutMs, onStep }: RunLimits = {},
+    limits: RunLimits = {},
   ): Promise<ProduceResult> {
+    const { timeoutMs, onStep } = own(limits);
     const run = validate(produceParams, params);
     if (!run.ok)
       return Promise.reject(
@@ -933,8 +934,9 @@ export class Engine {
     params: ActionParams,
     onItems?: (items: Item[]) => void,
     signal?: AbortSignal,
-    { timeoutMs, onStep }: RunLimits = {},
+    limits: RunLimits = {},
   ): Promise<ProduceResult> {
+    const { timeoutMs, onStep } = own(limits);
     const during = heard(onItems, onStep);
     return this.#run(METHOD.action, params, { signal, timeoutMs, during });
   }
@@ -956,7 +958,8 @@ export class Engine {
    * does what it says it does while none runs. That one is sent before this returns, so it
    * follows the text told before it.
    */
-  async call<P, R>(row: Method<P, R>, params: P, options: Asking = {}): Promise<R> {
+  async call<P, R>(row: Method<P, R>, params: P, asking: Asking = {}): Promise<R> {
+    const options = own(asking);
     if (row.admits === "run")
       return this.#run(row as never, params as never, options) as Promise<never>;
     if (row.admits === "check") {

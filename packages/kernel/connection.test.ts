@@ -344,6 +344,34 @@ describe("the methods a connection takes (D133)", () => {
     expect(answer.validate(object({ contents: string() }))).toMatchObject({ ok: true });
   });
 
+  it("read own keys only: what a script puts on every object is no fact, no reason and no answer", async () => {
+    const { conn, engine } = await connection();
+    const put = {
+      ...{ admits: "none", sender: "page", idle: "skip", during: [], document: () => conn.uri },
+      ...{ why: why(reader), error: { code: 1, message: "never said" }, contents: "never said" },
+    };
+    const refused: unknown[] = [];
+    const refuse = (asked: Promise<unknown>) => asked.catch((error) => void refused.push(error));
+    let hover: unknown;
+    Object.assign(Object.prototype, put);
+    try {
+      await refuse(conn.call(METHOD.initialize as never, {} as never));
+      await refuse(conn.call(METHOD.produce, produce, {} as never));
+      await refuse(conn.call(METHOD.hover, { ...at, textDocument: elsewhere }));
+      const asked = conn.call(METHOD.hover, at);
+      engine.says(success((engine.told[0] as { id: string }).id, {}));
+      hover = await asked.catch((error) => error);
+    } finally {
+      for (const key of Object.keys(put)) delete (Object.prototype as Record<string, unknown>)[key];
+    }
+    expect(refused.map(String)).toEqual([
+      expect.stringMatching(/not a request of METHOD/),
+      expect.stringMatching(/needs why/),
+      expect.stringMatching(/its own document/),
+    ]);
+    expect(hover).toHaveProperty("validate");
+  });
+
   it("that a worker sends are served, for the connection's document, until it closes", async () => {
     const { conn, engine } = await connection();
     const got: string[] = [];

@@ -7,7 +7,8 @@
  * - **Checked before handled.** A handler sees a message once the method is one a worker may send,
  *   the feature it needs was named, the request it belongs to runs and its parameters fit. A caller
  *   gets an answer that fits its row, or a `Deferred`.
- * - **Objects.** Messages come parsed and leave as objects. The strings are the router's.
+ * - **Objects.** Messages come parsed and leave as objects. The strings are the router's. Of a
+ *   message, its parameters and an answer only their own keys count.
  *
  * What a worker is answered, and what becomes of a notification with the same fault:
  *
@@ -46,6 +47,7 @@ import {
   validate,
   type WorkerMethod,
 } from "../protocol/index.ts";
+import { own } from "../protocol/freeze.ts";
 import { deferred } from "../protocol/methods.ts";
 
 /** A worker's error answer. */
@@ -343,8 +345,8 @@ export class Peer {
   readonly #fast = new Set<Method>();
 
   constructor(options: PeerOptions) {
-    this.#options = options;
-    this.#rows = options.table ? rows(options.table) : known;
+    this.#options = own(options);
+    this.#rows = this.#options.table ? rows(this.#options.table) : known;
   }
 
   /** The row itself, if it is one of the table's that `from` sends as a `kind`. */
@@ -372,8 +374,9 @@ export class Peer {
   }
 
   /** Sends a request. Its result is checked by the row, and its limit is the row's unless given. */
-  call<P, R>(row: Method<P, R>, params: P, options: Sending = {}): Sent<R> {
+  call<P, R>(row: Method<P, R>, params: P, sending: Sending = {}): Sent<R> {
     this.#own(row as Method, "host", "request");
+    const options = own(sending);
     const { signal, owner } = options;
     const gone = new AbortController();
     const during = new Map<Method, Served>();
@@ -495,18 +498,19 @@ export class Peer {
   receive(message: Message, from?: Speaker): boolean {
     if (isResponse(message)) {
       const waiting = message.id === null ? undefined : this.#waiting.get(message.id);
-      waiting?.answer(message);
+      waiting?.answer(own(message));
       return waiting !== undefined;
     }
-    const row = this.#rows.get(message.method);
+    const { method, params: said } = own(message);
+    const row = this.#rows.get(method);
     if (row === METHOD.cancelRequest && isNotification(message)) {
-      const params = judge(METHOD.cancelRequest.params, message.params);
+      const params = judge(METHOD.cancelRequest.params, said);
       if (params.ok) this.#answering.get(params.value.id)?.stop.abort();
       return true;
     }
     const asks = isRequest(message) ? message : undefined;
     const refuse = (code: number, reason: string) => {
-      if (asks) this.#send(failure(asks.id, code, `${message.method}: ${reason}`));
+      if (asks) this.#send(failure(asks.id, code, `${method}: ${reason}`));
     };
     if (
       row?.from !== "worker" ||
@@ -523,7 +527,7 @@ export class Peer {
     }
     let of: Waiting | undefined;
     if (row.during) {
-      const id = (message.params as { request?: unknown } | null | undefined)?.request as Id;
+      const id = own(Object(said) as { request: Id }).request;
       of = this.#waiting.get(id);
       if (!of || of.gone.signal.aborted || !row.during.includes(of.row.name)) {
         // A worker that was cancelled may still say what it had to say: no fault.
@@ -533,7 +537,7 @@ export class Peer {
         return true;
       }
     }
-    const params = this.#read(row, row.params, message.params);
+    const params = this.#read(row, row.params, said);
     if (!params.ok) {
       const reason = told(params.issues);
       if (!asks) this.#options.malformed(`${row.name}: ${reason}`);
@@ -568,8 +572,8 @@ export class Peer {
 
   /** The handlers a message goes to: the request's own, else those of the owners it concerns. */
   #handlers(row: Method, of: Waiting | undefined, params: unknown): Served[] {
-    const own = of?.during.get(row);
-    if (own) return [own];
+    const its = of?.during.get(row);
+    if (its) return [its];
     const about = row.document?.(params);
     return this.#served.filter(
       ({ row: its, owner }) =>
@@ -645,9 +649,11 @@ export class Peer {
 
   /** A value as the row takes it: an entry of its `entries` lists that does not fit is left out and reported. */
   #read<T>(row: Method, schema: Schema<T>, value: unknown): Result<T> {
-    let read = value;
+    if (typeof value !== "object" || value === null || Array.isArray(value))
+      return judge(schema, value);
+    const read = own(value as Record<string, unknown>);
     for (const [name, entry] of Object.entries(row.entries ?? {})) {
-      const list = (value as Record<string, unknown> | null | undefined)?.[name];
+      const list = read[name];
       if (!Array.isArray(list)) continue;
       const judged = list.map((e) => judge(entry, e));
       const at = judged.findIndex((e) => !e.ok);
@@ -657,7 +663,7 @@ export class Peer {
       this.#options.malformed(
         `${row.name}: ${list.length - kept.length} of ${name} left out, the first ${name}[${at}]: ${told(first.issues)}`,
       );
-      read = { ...(read as object), [name]: kept };
+      read[name] = kept;
     }
     return judge(schema, read);
   }

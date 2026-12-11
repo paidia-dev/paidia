@@ -804,6 +804,27 @@ describe("engine", () => {
     engine.close();
   });
 
+  it("reads own keys only: no limit, table or feature is taken from every object (D133)", async () => {
+    const put = { timeoutMs: 1, table: {}, features: ["polluted"], experimental: 5 };
+    Object.assign(Object.prototype, put);
+    try {
+      const { engine } = spoken(({ id, method }, say) => {
+        if (method === "initialize") say({ id, result: { capabilities: { experimental: {} } } });
+        if (method === "playground/produce")
+          setTimeout(() => say({ id, result: { status: "ok" } }), 30);
+      });
+      await engine.activate();
+      await engine.initialize({ capabilities: {} });
+      const params = { output: "run", textDocument: { uri }, trigger: "run" as const };
+      expect(await engine.call(METHOD.produce, params)).toEqual({ status: "ok", items: [] });
+      expect((await engine.produce(params)).status).toBe("ok");
+      expect(engine.negotiated).toEqual({ host: [], worker: [] });
+      engine.close();
+    } finally {
+      for (const key of Object.keys(put)) delete (Object.prototype as Record<string, unknown>)[key];
+    }
+  });
+
   it("serves no worker before its answer to initialize, whatever is set before the start (D133)", async () => {
     const { engine, heard, say } = spoken(() => {});
     const edited = vi.fn(() => ({ applied: true }));

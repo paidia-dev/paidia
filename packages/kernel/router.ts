@@ -34,6 +34,7 @@ import {
   type ResponseMessage,
   request,
 } from "../protocol/index.ts";
+import { member, own } from "../protocol/freeze.ts";
 import { type Channel, Listeners, textOf } from "./channel.ts";
 import { judge, misfit, rowOf, type Speaker } from "./peer.ts";
 
@@ -267,11 +268,13 @@ export class Router implements Channel {
   }
 
   #fromWorker(worker: RoutedWorker, text: string): void {
-    const message = parseMessage(text);
-    if (message instanceof Error) {
-      this.onMalformed(worker.id, message.message);
+    const parsed = parseMessage(text);
+    if (parsed instanceof Error) {
+      this.onMalformed(worker.id, parsed.message);
       return;
     }
+    // Only what the worker said: an error it did not send is not read off `Object.prototype`.
+    const message = own(parsed);
     if (isResponse(message)) {
       if (message.id === null) return;
       const direct = this.#direct.get(message.id);
@@ -336,18 +339,14 @@ export class Router implements Channel {
     if (collect.row !== METHOD.initialize) return { jsonrpc: "2.0", id: collect.id, result: null };
     const lsp = this.#serving("lsp");
     const outputs = this.#serving("outputs");
-    const resultOf = (w: RoutedWorker | undefined) =>
-      (responses.find((r) => r.worker === w)?.response.result ?? {}) as {
-        capabilities?: { experimental?: Record<string, unknown> } & Record<string, unknown>;
-        serverInfo?: unknown;
-      };
+    const resultOf = (w: RoutedWorker | undefined): object =>
+      responses.find((r) => r.worker === w)?.response.result ?? {};
     const base = resultOf(lsp);
-    const playground = resultOf(outputs).capabilities?.experimental?.["playground"];
-    const capabilities = { ...base.capabilities };
-    const experimental = { ...capabilities.experimental };
+    const playground = member(resultOf(outputs), "capabilities", "experimental", "playground");
+    const experimental = { ...Object(member(base, "capabilities", "experimental")) };
     if (playground === undefined) delete experimental["playground"];
     else experimental["playground"] = playground;
-    capabilities.experimental = experimental;
+    const capabilities = { ...Object(member(base, "capabilities")), experimental };
     return { jsonrpc: "2.0", id: collect.id, result: { ...base, capabilities } };
   }
 

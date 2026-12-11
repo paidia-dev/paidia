@@ -17,6 +17,7 @@
  *   $/cancelRequest      notification  LSP's own, on produce and action
  */
 import { featureList, isLocaleTag, localeTag, MAX_FEATURES, RUN_INPUT_LIMITS } from "./features.ts";
+import { member } from "./freeze.ts";
 import {
   array,
   boolean,
@@ -424,9 +425,9 @@ export const initializeParams = object({
   ),
 });
 
-const playgroundOf = (value: unknown): unknown =>
-  (value as { capabilities?: { experimental?: { playground?: unknown } } } | null | undefined)
-    ?.capabilities?.experimental?.playground;
+/** The features one side named in what it sent at `initialize`, unread: own members only. */
+export const featuresNamed = (value: unknown): unknown =>
+  member(value, "capabilities", "experimental", "playground", "features");
 
 /**
  * The features the host named in `initialize`'s params, and its locale. A list
@@ -434,16 +435,16 @@ const playgroundOf = (value: unknown): unknown =>
  */
 export function hostNegotiation(params: unknown): { features: string[]; locale?: string } {
   const out: { features: string[]; locale?: string } = { features: [] };
-  const locale = (params as { locale?: unknown } | null | undefined)?.locale;
+  const locale = member(params, "locale");
   if (isLocaleTag(locale)) out.locale = locale;
-  const features = (playgroundOf(params) as { features?: unknown } | undefined)?.features;
+  const features = featuresNamed(params);
   if (features !== undefined && is(featureList(MAX_FEATURES), features)) out.features = features;
   return out;
 }
 
 /** The features the worker named in its `initialize` result; none if the list is not valid. */
 export function workerFeatures(result: unknown): string[] {
-  const features = (playgroundOf(result) as { features?: unknown } | undefined)?.features;
+  const features = featuresNamed(result);
   return features !== undefined && is(featureList(MAX_FEATURES), features) ? features : [];
 }
 
