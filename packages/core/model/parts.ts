@@ -12,8 +12,8 @@ import type {
   Model,
   OutputsState,
   SessionState,
-  SnapshotState,
 } from "./model.ts";
+import type { SnapshotState } from "./state.ts";
 import type { PlaygroundOptions } from "./types.ts";
 
 /** What one model is made of: the argument every function of the model's modules takes first. */

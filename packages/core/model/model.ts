@@ -26,8 +26,9 @@
  * that never shows one never loads it). The kernel's connection (../../kernel) is the one
  * place workers start.
  *
- * The class is the public object and the wiring (D137). What it does is below, as functions over
- * one record of the model's state (`parts.ts`), each taking it first, as `me`.
+ * The class is the public object and the wiring (D137). What it does is in the modules beside it:
+ * `state.ts` (the snapshot), as functions over one record of the model's state (`parts.ts`), each
+ * taking it first, as `me`.
  */
 
 import { composeChain, usedDocuments } from "../../data/chain.ts";
@@ -89,7 +90,7 @@ import type { Playground } from "../facade.ts";
 import type {} from "../features/input.ts";
 import type { Highlighter, Token } from "../highlight.ts";
 import type { Provenance } from "../storage.ts";
-import { createStore, type Selection, type Store } from "../store.ts";
+import { createStore, type Selection } from "../store.ts";
 import type {
   CodeChange,
   DocumentContribution,
@@ -112,14 +113,21 @@ import {
 } from "./internals.ts";
 import type { Parts } from "./parts.ts";
 import { trackSince } from "./since.ts";
+import {
+  buildSnapshot,
+  type CoreSnapshot,
+  fire,
+  publish,
+  refresh,
+  SnapshotState,
+  touched,
+} from "./state.ts";
 import type {
   EditorRung,
   LanguageInfo,
   Live,
   LoadMode,
-  ModelSnapshot,
   Phase,
-  PlaygroundEventMap,
   PlaygroundOptions,
   PlaygroundState,
   Run,
@@ -153,33 +161,6 @@ export class HostsState {
     this.loaders = loaders;
   }
 }
-
-/** A model's observable state: the store, the last state computed, the features' slices. */
-export class SnapshotState {
-  store!: Store<CoreSnapshot>;
-  everActive = false;
-  current: PlaygroundState;
-  lastSeen = "";
-  /** The keys the built-in features own, and each one's derived part. */
-  readonly slices: Record<string, unknown> = {};
-  readonly derived = new Set<() => object>();
-  readonly ext: Record<string, object> = {};
-  readonly extDerive = new Map<string, () => object>();
-
-  constructor() {
-    this.current = {
-      package: "loading",
-      editor: "none",
-      engine: "idle",
-      server: "off",
-      running: [],
-      stale: [],
-    };
-  }
-}
-
-/** What the core builds into the snapshot while cells and marks are still its own (D117). */
-type CoreSnapshot = ModelSnapshot;
 
 /** A model's editor: the host element, the adapter, the highlighter. */
 export class AttachState {
@@ -537,130 +518,6 @@ function language(me: Parts): LanguageInfo | undefined {
   };
 }
 
-function computeState(me: Parts): PlaygroundState {
-  const l = me.session.conn;
-  const engine = l?.state;
-  const hasServer = l ? hasLanguageServer(me, l) : true;
-  const kind = engine?.kind ?? "idle";
-  const server: PlaygroundState["server"] = !l
-    ? "off"
-    : !hasServer
-      ? "none"
-      : kind === "failed"
-        ? "failed"
-        : kind === "ready"
-          ? me.session.serverState
-          : me.session.serverState === "starting" && kind === "restarting"
-            ? "starting"
-            : "off";
-  const staleIds = [...me.outputs.outs.keys()].filter((id) => isStaleOut(me, id));
-  const owned = [...me.hosts.clients].map((c) => c.state?.(l));
-  const error =
-    me.session.packageError ?? owned.find((o) => o?.error)?.error ?? me.session.engineError;
-  const remote = owned.find((o) => o?.remote)?.remote;
-  const variant =
-    engine?.kind === "ready" && l
-      ? ({
-          runtime: l.download.runtime.includes("js") ? "js" : "wasm",
-          ...(engine.fallbackInfo ? { fallback: engine.fallbackInfo } : {}),
-        } as const)
-      : undefined;
-  return {
-    package: me.session.packageError ? "failed" : l ? "loaded" : "loading",
-    editor: me.attach.editor ? "ready" : "none",
-    engine: kind,
-    server,
-    ...(engine?.kind === "loading"
-      ? { progress: { loaded: engine.loaded, total: engine.total } }
-      : {}),
-    ...(variant ? { variant } : {}),
-    running: [...me.outputs.running],
-    stale: staleIds,
-    ...(error ? { error } : {}),
-    ...(remote ? { remote } : {}),
-  };
-}
-
-/** Recomputes the state; tells the listeners and, if the state changed, the `playground-state` listeners. */
-function refresh(me: Parts): void {
-  const next = computeState(me);
-  const seen = JSON.stringify(next, (_k, v: unknown) =>
-    v instanceof PlaygroundError ? v.toJSON() : v,
-  );
-  const changed = seen !== me.state.lastSeen;
-  me.state.lastSeen = seen;
-  me.state.current = next;
-  publish(me);
-  if (changed) fire(me, "playground-state", next);
-}
-
-/** Tells the listeners something besides the state changed. */
-function touched(me: Parts): void {
-  trackText(me);
-  refresh(me);
-}
-
-function fire(me: Parts, type: keyof PlaygroundEventMap, detail: unknown): void {
-  me.model.dispatchEvent(new CustomEvent(type, { detail }));
-}
-
-function phase(me: Parts): Phase {
-  if (me.disposed) return "ended";
-  if (me.outputs.running.size > 0) return "running";
-  if (me.state.current.engine !== "idle") {
-    me.state.everActive = true;
-    return "active";
-  }
-  if (me.state.everActive) return "ended";
-  return me.attach.host || me.attach.editor ? "mounted" : "static";
-}
-
-function buildSnapshot(me: Parts): Omit<CoreSnapshot, "version"> {
-  const ids = new Set<string>([...me.model.outputs.map((o) => o.id), ...me.outputs.outs.keys()]);
-  const outputs: Record<string, OutputSnapshot> = {};
-  const progress: Record<string, { step?: string; since?: number }> = {};
-  for (const id of ids) {
-    outputs[id] = snapshotOf(me, id);
-    if (me.outputs.running.has(id)) progress[id] = me.model.progressOf(id);
-  }
-  return {
-    phase: phase(me),
-    code: me.model.code,
-    provenance: me.document.provenance,
-    setup: me.document.setup,
-    prelude: me.document.prelude,
-    tests: me.document.tests,
-    state: me.state.current,
-    outputs,
-    progress,
-    selection: me.model.selection,
-    language: me.model.language,
-    readOnly: readOnly(me),
-    keymap: me.options.keymap,
-    examples: me.session.conn?.manifest.examples.length ?? 0,
-    ...sliced(me),
-  };
-}
-
-/** What the features own: their stored keys, then what each derives now. */
-function sliced(me: Parts): Record<string, unknown> {
-  const keys: Record<string, unknown> = { ...me.state.slices };
-  for (const derive of me.state.derived) Object.assign(keys, derive());
-  const ext = Object.entries(me.state.ext);
-  if (ext.length > 0)
-    keys["ext"] = Object.fromEntries(
-      ext.map(([name, stored]) => [name, { ...stored, ...me.state.extDerive.get(name)?.() }]),
-    );
-  return keys;
-}
-
-/** Commits the model's parts as a snapshot, and notifies once per microtask. */
-function publish(me: Parts): void {
-  me.state.store.commit(buildSnapshot(me));
-  // A change the snapshot does not carry (`label`, `readOnly`) still tells the listeners.
-  me.state.store.touch();
-}
-
 /**
  * The composed document's provenance: its most foreign part (D109 row 8, D115). The cells it
  * builds on count, so a page cell that builds on a link's code runs where that code does.
@@ -684,7 +541,7 @@ function sinceNow(me: Parts): number {
  * Notes that the composed text or its provenance may have changed: `since` becomes now when it
  * did. Gives the text before and after, for the admission the reader's typing carries.
  */
-function trackText(me: Parts): { before: string; after: string } {
+export function trackText(me: Parts): { before: string; after: string } {
   const doc = composedDocument(me);
   const key = JSON.stringify([doc.text, me.document.provenance]);
   const before = me.document.composed;
@@ -998,13 +855,13 @@ function staleness(me: Parts, out: OutState | undefined): boolean {
   return out.code !== undefined && out.code !== me.model.code;
 }
 
-function isStaleOut(me: Parts, id: string): boolean {
+export function isStaleOut(me: Parts, id: string): boolean {
   const o = me.outputs.outs.get(id);
   if (!o || (o.items.length === 0 && o.status === "idle")) return false;
   return staleness(me, o);
 }
 
-function snapshotOf(me: Parts, id: string): OutputSnapshot {
+export function snapshotOf(me: Parts, id: string): OutputSnapshot {
   const o = me.outputs.outs.get(id);
   return {
     snapshot: 1,
@@ -1219,7 +1076,7 @@ function editorRung(me: Parts): EditorRung {
 }
 
 /** Whether this playground has a language server: the `full` rung, and a worker that serves `lsp`. */
-function hasLanguageServer(me: Parts, l: Connection): boolean {
+export function hasLanguageServer(me: Parts, l: Connection): boolean {
   return (
     editorRung(me) === "full" &&
     l.manifest.workers.some((w) => w.serves.includes("lsp")) &&
@@ -1703,7 +1560,7 @@ function act(
 }
 
 /** Read-only, or with no editor to type in (the `none` rung implies it, D114). */
-function readOnly(me: Parts): boolean {
+export function readOnly(me: Parts): boolean {
   return (me.options.readOnly ?? false) || me.options.editor === "none";
 }
 

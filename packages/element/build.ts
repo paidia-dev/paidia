@@ -60,6 +60,7 @@ const GROUP_PATHS = {
     "core/queries/capabilities.ts",
     "core/store.ts",
     "core/model/model.ts",
+    "core/model/state.ts",
     "core/model/types.ts",
     "core/facade.ts",
     "view/playground.ts",
