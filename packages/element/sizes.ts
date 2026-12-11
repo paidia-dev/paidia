@@ -9,9 +9,10 @@
  *   node packages/element/sizes.ts <dir> --write    print it, then record it in `docs/sizes.md`
  *                                                   (D131 says who does, and when); refused while
  *                                                   a golden list names a file that was not built
- *   node packages/element/sizes.ts <dir> --check    print it, then fail when a built file belongs
- *                                                   to no module or a row names a file that was
- *                                                   not built
+ *   node packages/element/sizes.ts <dir> --check <graph>   print it, then fail when a module that
+ *                                                   an `import()` loads has no row or a row no
+ *                                                   built file; `<graph>` is the bundler's account
+ *                                                   of the build (`build.ts <dir> <graph>`)
  *
  * `<dir>` is the `cdn/element` that `build.ts` and then `embed-build.ts` write, with the theme
  * presets in `themes/` beside `cdn/`: `embed.js` lists them. `checks.element-size` has the
@@ -20,7 +21,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliCompressSync, constants } from "node:zlib";
-import { importsOf } from "./chunks.ts";
+import { type ChunkTable, chunkName, type Graph } from "./chunks.ts";
 import { CONFIGURATIONS, MODULES, type ModuleSpec } from "./modules.ts";
 
 export const brotli = (bytes: Uint8Array | string): number =>
@@ -29,14 +30,15 @@ export const brotli = (bytes: Uint8Array | string): number =>
   }).length;
 
 /**
- * The built files a row's name stands for: an entry as is, a chunk with its hash. Several
- * chunks may share a name (the bundler names a small re-exporting chunk after its module).
+ * The built files a row stands for: its `file`, or the chunk named after its entry, with its hash.
+ * A chunk the bundler named by itself may have that name too.
  */
-export function filesOf(name: string, built: readonly string[]): string[] {
-  if (/\.(js|css)$/.test(name)) return built.includes(name) ? [name] : [];
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const chunk = new RegExp(`^${escaped}-[A-Za-z0-9_-]{8}\\.js$`);
-  return built.filter((f) => chunk.test(f));
+function filesOf({ entry, file }: ModuleSpec, built: readonly string[]): string[] {
+  if (file !== undefined) return built.includes(file) ? [file] : [];
+  const prefix = `${chunkName(entry)}-`;
+  return built.filter(
+    (f) => f.startsWith(prefix) && /^[A-Za-z0-9_-]{8}\.js$/.test(f.slice(prefix.length)),
+  );
 }
 
 /**
@@ -57,8 +59,8 @@ export interface ModuleSize {
   size: number;
   /** The files that make it up: its own and the static imports its needs do not load. */
   files: string[];
-  /** Row names with no built file. */
-  missing: string[];
+  /** The built files its row stands for: none when it was not built. */
+  own: string[];
 }
 
 export interface Report {
@@ -74,24 +76,21 @@ const ALL = MODULES as Record<string, ModuleSpec>;
 /** The package whose pages the report measures: its outputs are text, so no item view loads. */
 const PACKAGE = "echo";
 
-/** The files each of `names` imports statically (none for a sheet). */
-function importsIn(dir: string, names: readonly string[]): Record<string, string[]> {
-  return Object.fromEntries(
-    names.map((name) => [
-      name,
-      name.endsWith(".js")
-        ? importsOf(readFileSync(join(dir, name), "utf8")).static.map((path) => path.slice(2))
-        : [],
-    ]),
-  );
+/** The files each script of `dir` imports statically, from its chunk table. */
+function importsIn(dir: string): Record<string, readonly string[]> {
+  const { chunks } = JSON.parse(readFileSync(join(dir, "chunks.json"), "utf8")) as ChunkTable;
+  return Object.fromEntries(Object.entries(chunks).map(([name, { imports }]) => [name, imports]));
 }
 
 /** Adds `start` and every file it imports statically, at any depth, to `seen`. */
-function closure(start: string, imports: Record<string, string[]>, seen: Set<string>): Set<string> {
-  const next = imports[start];
-  if (seen.has(start) || next === undefined) return seen;
+function closure(
+  start: string,
+  imports: Record<string, readonly string[]>,
+  seen: Set<string>,
+): Set<string> {
+  if (seen.has(start)) return seen;
   seen.add(start);
-  for (const name of next) closure(name, imports, seen);
+  for (const name of imports[start] ?? []) closure(name, imports, seen);
   return seen;
 }
 
@@ -99,8 +98,7 @@ export function measure(dir: string, modules: Record<string, ModuleSpec> = ALL):
   const built = readdirSync(dir).filter((n) => /\.(js|css)$/.test(n));
   if (existsSync(join(dir, "..", "embed.js"))) built.push("../embed.js");
   const files = Object.fromEntries(built.map((n) => [n, brotli(readFileSync(join(dir, n)))]));
-  const imports = importsIn(dir, built);
-  const named = (names: readonly string[]) => names.flatMap((n) => filesOf(n, built));
+  const imports = importsIn(dir);
   const needed = (name: string, seen = new Set<string>()): Set<string> => {
     for (const need of modules[name]?.needs ?? [])
       if (!seen.has(need)) {
@@ -114,27 +112,48 @@ export function measure(dir: string, modules: Record<string, ModuleSpec> = ALL):
   for (const [name, spec] of Object.entries(modules)) {
     const before = new Set<string>();
     for (const need of needed(name))
-      for (const f of named(modules[need]?.files ?? [])) closure(f, imports, before);
-    const own = new Set<string>();
-    for (const f of named(spec.files)) closure(f, imports, own);
-    const mine = [...own].filter((f) => !before.has(f)).sort();
+      for (const f of filesOf(modules[need] as ModuleSpec, built)) closure(f, imports, before);
+    const own = filesOf(spec, built);
+    const all = new Set<string>();
+    for (const f of own) closure(f, imports, all);
+    const mine = [...all].filter((f) => !before.has(f)).sort();
     for (const f of mine) claimed.add(f);
     report.modules[name] = {
       size: mine.reduce((total, f) => total + (files[f] ?? 0), 0),
       files: mine,
-      missing: spec.files.filter((n) => filesOf(n, built).length === 0),
+      own,
     };
   }
   report.unclaimed = built.filter((f) => !claimed.has(f)).sort();
   return report;
 }
 
-/** What `--check` fails for: a file no module claims, a row with no file. Never a size. */
-export function problems(report: Report): string[] {
+/** Whether `module` of a graph is a row's `entry`: the path itself, or a file of the npm package. */
+const isEntry = (module: string, entry: string): boolean =>
+  module === entry || module.includes(`node_modules/${entry}/`);
+
+/**
+ * What `--check` fails for: a module the source loads by `import()` that no row names, a row with
+ * no built file that holds its entry, a file no row reaches. Never a size.
+ */
+export function problems(
+  report: Report,
+  graph: Graph,
+  modules: Record<string, ModuleSpec> = ALL,
+): string[] {
   const found: string[] = [];
-  for (const [name, { missing }] of Object.entries(report.modules))
-    for (const file of missing) found.push(`${name}: no built file for ${file}`);
-  for (const file of report.unclaimed) found.push(`${file}: no module of modules.ts claims it`);
+  const rows = Object.entries(modules);
+  for (const [file, { entries }] of Object.entries(graph))
+    for (const module of entries)
+      if (!rows.some(([, { entry }]) => isEntry(module, entry)))
+        found.push(`${module} (in ${file}): no row of modules.ts names it`);
+  for (const [name, { entry }] of rows) {
+    // A sheet and `embed.js` are no part of the bundler's graph.
+    const holds = (file: string) =>
+      graph[file]?.modules.some((module) => isEntry(module, entry)) ?? true;
+    if (!report.modules[name]?.own.some(holds)) found.push(`${name}: no built file for ${entry}`);
+  }
+  for (const file of report.unclaimed) found.push(`${file}: no row of modules.ts reaches it`);
   return found;
 }
 
@@ -170,7 +189,7 @@ export function configurationSizes(
   pages: Readonly<Record<string, Fetched | undefined>>,
 ): Record<string, PageSizes | undefined> {
   const scripts = Object.keys(files).filter((name) => name.endsWith(".js"));
-  const imports = importsIn(dir, scripts);
+  const imports = importsIn(dir);
   const listed = new Map<string, string[]>();
   for (const file of scripts)
     for (const path of servedAt(file).map(normalisePath))
@@ -302,9 +321,9 @@ export function sizesText(
 }
 
 if (import.meta.main) {
-  const [dir, flag] = process.argv.slice(2);
-  if (!dir || (flag !== undefined && flag !== "--check" && flag !== "--write")) {
-    console.error("usage: sizes.ts <dir> [--check | --write]");
+  const [dir, flag, graph] = process.argv.slice(2);
+  if (!dir || !(flag === undefined || flag === "--write" || (flag === "--check" && graph))) {
+    console.error("usage: sizes.ts <dir> [--write | --check <graph>]");
     process.exit(2);
   }
   const root = join(import.meta.dirname, "..", "..");
@@ -332,8 +351,8 @@ if (import.meta.main) {
     }
     writeFileSync(record, sizesMarkdown(report, configurations));
   }
-  if (flag === "--check") {
-    const found = problems(report);
+  if (graph) {
+    const found = problems(report, JSON.parse(readFileSync(graph, "utf8")) as Graph);
     if (found.length > 0) {
       console.error(found.join("\n"));
       process.exit(1);

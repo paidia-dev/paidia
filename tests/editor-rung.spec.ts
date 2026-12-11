@@ -76,7 +76,7 @@ test("editor=none keeps the page's code and downloads no editor, and the rung is
   await test.step("basic: no accessibility violation", () => accessible(page));
   expect(fetched(scripts, "editor-lsp")).toBe(false);
   expect(fetched(scripts, "lsp")).toBe(false);
-  expect(fetched(scripts, "marked.esm")).toBe(false);
+  expect(fetched(scripts, "marked")).toBe(false);
   await expect(page.locator("#p .cm-lintRange-error")).toHaveCount(0);
 
   // The reader's edit is kept through every change of rung.

@@ -1,22 +1,23 @@
 /**
  * Every module a page can download, as data (docs/plan.md D108): what declares it,
- * when it loads, what it needs and what its code may reach. Nothing here runs; these
- * read it:
+ * when it loads, what it needs, the source it is entered by and what its code may reach.
+ * Nothing here runs; these read it:
  *
+ * - `build.ts`, which builds each `file` from its `entry` and names the other chunks after the
+ *   rows (`chunks.ts`' `chunkName`);
  * - `sizes.ts`, which reports each module's size and each tested page's (`docs/sizes.md`);
- *   with `--check` (`checks.element-size`) it fails for a built file no module claims and
- *   for a file a row names that was not built;
+ *   with `--check` (`checks.element-size`) it fails for a module of the source that an
+ *   `import()` loads and no row names, and for a row with no built file;
  * - `tests/configurations.spec.ts` (`checks.configurations`), which runs the pages of
  *   `CONFIGURATIONS`;
  * - `packages/build/module-report.ts`, the `--modules` report of a package;
  * - `packages/adapters/gen/modules.ts`, which prints `docs/modules.md`.
  *
- * A module is files of the built `element/` directory: an entry by its file name
- * (`define.js`), a chunk by its name without the hash (`editor` for
- * `editor-<hash>.js`). Its size is what it adds to what its `needs` load: the brotli
- * bytes (quality 11) of its files and their static imports, less those of its needs'
- * files and theirs. A shared chunk belongs to the first module whose files reach it.
- * A size is reported, never limited (D131).
+ * A row states what a person decides. Which files a module is made of, and which of them it
+ * shares with others, is the bundler's answer (D135): a module is the built file of its entry
+ * and what that file imports statically. Its size is what it adds to what its `needs` load:
+ * the brotli bytes (quality 11) of those files, less the ones its needs load too. A size is
+ * reported, never limited (D131).
  */
 
 /**
@@ -41,8 +42,14 @@ export interface ModuleSpec {
   loads: Phase;
   /** Modules loaded before it; their files do not count in its size. */
   needs: readonly string[];
-  /** Its files: entries by file name, chunks by name without the hash. */
-  files: readonly string[];
+  /**
+   * The source it is entered by: a path below `packages/`, or the name of an npm package. An
+   * `import()` names it, or a page or an export does (then it has a `file`). Three rows name a
+   * module that several others import, which the build gives a chunk of its own.
+   */
+  entry: string;
+  /** Its built file, for one a page or an export names. Any other is the chunk `chunkName(entry)`. */
+  file?: string;
   reach: Reach;
 }
 
@@ -52,7 +59,8 @@ export const MODULES = {
     by: ["the page's script"],
     loads: "parse",
     needs: [],
-    files: ["define.js"],
+    entry: "element/define.ts",
+    file: "define.js",
     reach: "kernel",
   },
   "static-sheet": {
@@ -60,7 +68,8 @@ export const MODULES = {
     by: ["the page's `<link>`"],
     loads: "parse",
     needs: [],
-    files: ["static.css"],
+    entry: "element/static.css",
+    file: "static.css",
     reach: "data",
   },
   upgrade: {
@@ -69,7 +78,7 @@ export const MODULES = {
     by: ["`data-upgrade` on the script", "`upgrade()`"],
     loads: "parse",
     needs: ["define"],
-    files: ["upgrade"],
+    entry: "element/upgrade.ts",
     reach: "page",
   },
   controls: {
@@ -81,7 +90,8 @@ export const MODULES = {
     ],
     loads: "near",
     needs: [],
-    files: ["controls.js"],
+    entry: "element/controls.ts",
+    file: "controls.js",
     reach: "page",
   },
   pane: {
@@ -90,7 +100,7 @@ export const MODULES = {
     by: ["`<paidia-playground>`", "`<paidia-output>`", "`<paidia-items>`"],
     loads: "near",
     needs: ["define", "controls"],
-    files: ["pane"],
+    entry: "view/pane.ts",
     reach: "page",
   },
   playground: {
@@ -99,7 +109,7 @@ export const MODULES = {
     by: ["`<paidia-playground>`"],
     loads: "near",
     needs: ["define", "controls", "pane"],
-    files: ["playground"],
+    entry: "element/playground.ts",
     reach: "kernel",
   },
   control: {
@@ -107,7 +117,7 @@ export const MODULES = {
     by: ["`<paidia-control>`"],
     loads: "near",
     needs: ["define", "controls", "playground"],
-    files: ["control"],
+    entry: "element/control.ts",
     reach: "page",
   },
   output: {
@@ -115,7 +125,7 @@ export const MODULES = {
     by: ["`<paidia-output>`"],
     loads: "near",
     needs: ["define", "controls", "pane"],
-    files: ["output"],
+    entry: "element/output.ts",
     reach: "page",
   },
   "item-host": {
@@ -124,7 +134,7 @@ export const MODULES = {
     by: ["an item of a kind the base pane does not draw"],
     loads: "item",
     needs: ["playground"],
-    files: ["host"],
+    entry: "view/items/host.ts",
     reach: "page",
   },
   "view-code": {
@@ -132,7 +142,7 @@ export const MODULES = {
     by: ["a code item"],
     loads: "item",
     needs: ["playground", "highlighter"],
-    files: ["view-code"],
+    entry: "view/items/view-code.ts",
     reach: "page",
   },
   "view-table": {
@@ -140,7 +150,7 @@ export const MODULES = {
     by: ["a table item"],
     loads: "item",
     needs: ["playground"],
-    files: ["view-table"],
+    entry: "view/items/view-table.ts",
     reach: "page",
   },
   "view-tree": {
@@ -148,7 +158,7 @@ export const MODULES = {
     by: ["a tree item"],
     loads: "item",
     needs: ["playground"],
-    files: ["view-tree"],
+    entry: "view/items/view-tree.ts",
     reach: "page",
   },
   "view-diagnostics": {
@@ -156,7 +166,7 @@ export const MODULES = {
     by: ["a diagnostics item"],
     loads: "item",
     needs: ["playground"],
-    files: ["view-diagnostics"],
+    entry: "view/items/view-diagnostics.ts",
     reach: "page",
   },
   "view-verdicts": {
@@ -164,7 +174,7 @@ export const MODULES = {
     by: ["a verdicts item"],
     loads: "item",
     needs: ["playground"],
-    files: ["view-verdicts"],
+    entry: "view/items/view-verdicts.ts",
     reach: "page",
   },
   "view-graph": {
@@ -172,7 +182,7 @@ export const MODULES = {
     by: ["a graph item"],
     loads: "item",
     needs: ["playground"],
-    files: ["view-graph"],
+    entry: "view/items/view-graph.ts",
     reach: "page",
   },
   "view-svg": {
@@ -180,7 +190,7 @@ export const MODULES = {
     by: ["an SVG item"],
     loads: "item",
     needs: ["playground"],
-    files: ["view-svg"],
+    entry: "view/items/view-svg.ts",
     reach: "page",
   },
   "view-frame": {
@@ -189,7 +199,7 @@ export const MODULES = {
     by: ["`text/html`", "a kind with a granted renderer", "a kind with no view"],
     loads: "item",
     needs: ["playground"],
-    files: ["view-frame"],
+    entry: "view/items/view-frame.ts",
     reach: "kernel",
   },
   "site-view": {
@@ -198,7 +208,7 @@ export const MODULES = {
     by: ["an item drawn on a page that called `defineItemView`"],
     loads: "item",
     needs: ["playground"],
-    files: ["site"],
+    entry: "view/items/site.ts",
     reach: "page",
   },
   "remote-notice": {
@@ -206,7 +216,7 @@ export const MODULES = {
     by: ["a held-back press of Run (D93)", "only the language server on a remote (D125)"],
     loads: "use",
     needs: ["playground"],
-    files: ["remote-notice"],
+    entry: "view/remote-notice.ts",
     reach: "page",
   },
   "pane-toolbar": {
@@ -214,7 +224,7 @@ export const MODULES = {
     by: ["`controls` on `<paidia-output>`"],
     loads: "use",
     needs: ["playground"],
-    files: ["pane-toolbar"],
+    entry: "view/pane-toolbar.ts",
     reach: "page",
   },
   items: {
@@ -222,7 +232,7 @@ export const MODULES = {
     by: ["`<paidia-items>`"],
     loads: "near",
     needs: ["define", "pane"],
-    files: ["items"],
+    entry: "element/items.ts",
     reach: "page",
   },
   highlighter: {
@@ -236,7 +246,7 @@ export const MODULES = {
     ],
     loads: "mount",
     needs: ["playground"],
-    files: ["highlight"],
+    entry: "core/highlight.ts",
     reach: "page",
   },
   "catalogue-check": {
@@ -245,7 +255,7 @@ export const MODULES = {
     by: ["a page in a language other than English: the file the loader fetched is checked"],
     loads: "use",
     needs: ["playground"],
-    files: ["messages"],
+    entry: "data/messages.ts",
     reach: "page",
   },
   "highlight-translate": {
@@ -256,7 +266,7 @@ export const MODULES = {
     ],
     loads: "mount",
     needs: ["highlighter"],
-    files: ["highlight-translate", "highlight-translate-lazy"],
+    entry: "core/highlight-translate-lazy.ts",
     reach: "page",
   },
   "editor-plain": {
@@ -265,7 +275,7 @@ export const MODULES = {
     by: ['`editor="plain"` on `<paidia-playground>`'],
     loads: "edit",
     needs: ["playground"],
-    files: ["plain"],
+    entry: "core/editor/plain.ts",
     reach: "page",
   },
   "editor-basic": {
@@ -274,7 +284,7 @@ export const MODULES = {
     by: ['`editor="basic"` or `"full"` (the default) on `<paidia-playground>`'],
     loads: "edit",
     needs: ["playground", "highlighter"],
-    files: ["editor"],
+    entry: "core/editor.ts",
     reach: "page",
   },
   "editor-lsp": {
@@ -283,7 +293,7 @@ export const MODULES = {
     by: ['`editor="full"` and a worker serving `lsp`, minus what `disable` names'],
     loads: "active",
     needs: ["editor-basic", "lsp"],
-    files: ["editor-lsp"],
+    entry: "core/editor-lsp.ts",
     reach: "page",
   },
   "editor-capable": {
@@ -292,7 +302,7 @@ export const MODULES = {
     by: ['`editor="full"` and a server that offers `documentHighlight` or `foldingRange`'],
     loads: "active",
     needs: ["editor-lsp"],
-    files: ["capable"],
+    entry: "core/editor/capable.ts",
     reach: "page",
   },
   "editor-refactor": {
@@ -304,7 +314,7 @@ export const MODULES = {
     ],
     loads: "use",
     needs: ["editor-lsp"],
-    files: ["refactor"],
+    entry: "core/editor/refactor.ts",
     reach: "page",
   },
   degradations: {
@@ -315,7 +325,7 @@ export const MODULES = {
     ],
     loads: "active",
     needs: ["playground"],
-    files: ["degradations"],
+    entry: "core/features/degradations.ts",
     reach: "page",
   },
   lsp: {
@@ -323,7 +333,7 @@ export const MODULES = {
     by: ['`editor="full"` and a worker serving `lsp`', "a query method (`hover`, `inlayHints`)"],
     loads: "active",
     needs: ["playground"],
-    files: ["lsp"],
+    entry: "core/features/lsp.ts",
     reach: "page",
   },
   "site-features": {
@@ -332,7 +342,7 @@ export const MODULES = {
     by: ["`configure({ features })`, on each playground"],
     loads: "active",
     needs: ["playground"],
-    files: ["site-features"],
+    entry: "core/site-features.ts",
     reach: "page",
   },
   "editor-extensions": {
@@ -340,7 +350,7 @@ export const MODULES = {
     by: ["`configure({ editorExtensions })` or the property, with CodeMirror"],
     loads: "active",
     needs: ["editor-basic"],
-    files: ["editor-extensions"],
+    entry: "core/editor-extensions.ts",
     reach: "page",
   },
   marks: {
@@ -351,7 +361,7 @@ export const MODULES = {
     ],
     loads: "active",
     needs: ["playground"],
-    files: ["marks"],
+    entry: "core/features/marks.ts",
     reach: "page",
   },
   bands: {
@@ -359,7 +369,7 @@ export const MODULES = {
     by: ["`bands` on `<paidia-playground>`, with an output part that maps to a source range"],
     loads: "use",
     needs: ["playground"],
-    files: ["bands"],
+    entry: "view/bands.ts",
     reach: "page",
   },
   "marks-sheet": {
@@ -367,7 +377,7 @@ export const MODULES = {
     by: ["the first band drawn on an output part", "`<paidia-output compare>`"],
     loads: "use",
     needs: ["playground"],
-    files: ["marks-sheet"],
+    entry: "view/marks-sheet.ts",
     reach: "page",
   },
   "diff-host": {
@@ -375,7 +385,7 @@ export const MODULES = {
     by: ["`diff` on `<paidia-playground>`"],
     loads: "near",
     needs: ["playground"],
-    files: ["diff-host"],
+    entry: "element/diff-host.ts",
     reach: "page",
   },
   "editor-markers": {
@@ -384,7 +394,7 @@ export const MODULES = {
     by: ["a playground with `markers`, `bands` or a `diff` fence, in an editor above `plain`"],
     loads: "edit",
     needs: ["editor-basic", "marks"],
-    files: ["markers"],
+    entry: "core/editor/markers.ts",
     reach: "page",
   },
   diff: {
@@ -393,7 +403,7 @@ export const MODULES = {
     by: ["`diff()` or `pin()`, a `<paidia-output compare>`, the Pin control"],
     loads: "use",
     needs: ["playground"],
-    files: ["diff"],
+    entry: "core/features/diff.ts",
     reach: "page",
   },
   compare: {
@@ -401,7 +411,7 @@ export const MODULES = {
     by: ["`<paidia-output compare>`"],
     loads: "use",
     needs: ["playground", "diff"],
-    files: ["compare"],
+    entry: "view/compare.ts",
     reach: "page",
   },
   cells: {
@@ -409,7 +419,7 @@ export const MODULES = {
     by: ["a playground with a `depends-on` (one with only an `id` is found without it)"],
     loads: "near",
     needs: ["playground"],
-    files: ["cells"],
+    entry: "core/features/cells.ts",
     reach: "page",
   },
   remote: {
@@ -418,7 +428,7 @@ export const MODULES = {
     by: ["a playground that names a remote, or whose package has a worker on one"],
     loads: "near",
     needs: ["playground"],
-    files: ["remote"],
+    entry: "core/features/remote.ts",
     reach: "page",
   },
   autorun: {
@@ -429,7 +439,7 @@ export const MODULES = {
     ],
     loads: "near",
     needs: ["playground"],
-    files: ["autorun"],
+    entry: "core/features/autorun.ts",
     reach: "page",
   },
   input: {
@@ -440,7 +450,7 @@ export const MODULES = {
     ],
     loads: "near",
     needs: ["playground"],
-    files: ["input"],
+    entry: "core/features/input.ts",
     reach: "page",
   },
   argv: {
@@ -448,7 +458,7 @@ export const MODULES = {
     by: ["a playground with `argv` and no `inputs`"],
     loads: "near",
     needs: ["playground"],
-    files: ["argv"],
+    entry: "core/features/argv.ts",
     reach: "page",
   },
   "input-fields": {
@@ -457,7 +467,7 @@ export const MODULES = {
     by: ["a playground with `inputs`, once its selected output declares input"],
     loads: "mount",
     needs: ["playground", "input"],
-    files: ["input-fields"],
+    entry: "view/input-fields.ts",
     reach: "page",
   },
   "control-copy": {
@@ -465,7 +475,7 @@ export const MODULES = {
     by: ['`copy` in a toolbar, `<paidia-control name="copy">`, `command="--copy"`'],
     loads: "use",
     needs: ["playground"],
-    files: ["copy"],
+    entry: "core/controls/copy.ts",
     reach: "page",
   },
   "control-download": {
@@ -473,7 +483,7 @@ export const MODULES = {
     by: ['`download` in a toolbar, `<paidia-control name="download">`, `command="--download"`'],
     loads: "use",
     needs: ["playground"],
-    files: ["download"],
+    entry: "core/controls/download.ts",
     reach: "page",
   },
   "control-pin": {
@@ -481,7 +491,7 @@ export const MODULES = {
     by: ['`diff` in a toolbar, `<paidia-control name="diff">`'],
     loads: "use",
     needs: ["playground"],
-    files: ["pin"],
+    entry: "core/controls/pin.ts",
     reach: "page",
   },
   "control-server": {
@@ -492,7 +502,7 @@ export const MODULES = {
     ],
     loads: "use",
     needs: ["playground"],
-    files: ["server"],
+    entry: "core/controls/server.ts",
     reach: "page",
   },
   examples: {
@@ -500,7 +510,7 @@ export const MODULES = {
     by: ["the examples menu, `examples()`"],
     loads: "active",
     needs: ["playground"],
-    files: ["examples"],
+    entry: "core/features/examples.ts",
     reach: "page",
   },
   "storage-codec": {
@@ -508,7 +518,7 @@ export const MODULES = {
     by: ["the `storage` or `share` feature"],
     loads: "active",
     needs: ["playground"],
-    files: ["storage"],
+    entry: "core/storage.ts",
     reach: "page",
   },
   stored: {
@@ -516,7 +526,7 @@ export const MODULES = {
     by: ["a playground that names a `storage` and a `storageKey`"],
     loads: "active",
     needs: ["playground", "storage-codec"],
-    files: ["stored"],
+    entry: "core/features/stored.ts",
     reach: "page",
   },
   share: {
@@ -524,7 +534,7 @@ export const MODULES = {
     by: ["a playground with `share`"],
     loads: "active",
     needs: ["playground", "storage-codec"],
-    files: ["share"],
+    entry: "core/features/share.ts",
     reach: "page",
   },
   markdown: {
@@ -534,7 +544,7 @@ export const MODULES = {
     ],
     loads: "use",
     needs: [],
-    files: ["marked.esm"],
+    entry: "marked",
     reach: "page",
   },
   "editor-vim": {
@@ -542,7 +552,7 @@ export const MODULES = {
     by: ['`keymap="vim"`', "the keymap control"],
     loads: "use",
     needs: ["editor-basic"],
-    files: ["dist"],
+    entry: "@replit/codemirror-vim",
     reach: "page",
   },
   "launch-remote": {
@@ -550,7 +560,7 @@ export const MODULES = {
     by: ["`configure({ remotes })` and a worker with `remote`"],
     loads: "active",
     needs: ["playground"],
-    files: ["launch-remote"],
+    entry: "kernel/launch-remote.ts",
     reach: "kernel",
   },
   "sandbox-network": {
@@ -559,7 +569,7 @@ export const MODULES = {
     by: ["`configure({ sandbox: { network } })`, built by `paidia site --network`"],
     loads: "active",
     needs: ["playground"],
-    files: ["sandbox-network"],
+    entry: "sandbox/network/page.ts",
     reach: "kernel",
   },
   "sandbox-renderers": {
@@ -568,7 +578,7 @@ export const MODULES = {
     by: ["`configure({ sandbox: { renderers } })`, built by `paidia site --renderers`"],
     loads: "active",
     needs: ["playground"],
-    files: ["sandbox-renderers"],
+    entry: "sandbox/renderers/page.ts",
     reach: "kernel",
   },
   "sandbox-markup": {
@@ -577,7 +587,7 @@ export const MODULES = {
     by: ['a Markdown answer, when `configure({ sandbox: { markup: "text" } })`'],
     loads: "use",
     needs: [],
-    files: ["sandbox-markup"],
+    entry: "sandbox/markup/page.ts",
     reach: "kernel",
   },
   "sandbox-autorun": {
@@ -588,7 +598,7 @@ export const MODULES = {
     ],
     loads: "near",
     needs: ["playground"],
-    files: ["sandbox-autorun"],
+    entry: "sandbox/autorun/page.ts",
     reach: "kernel",
   },
   dagre: {
@@ -596,7 +606,7 @@ export const MODULES = {
     by: ["a graph item without positions"],
     loads: "item",
     needs: [],
-    files: ["dagre.esm"],
+    entry: "@dagrejs/dagre",
     reach: "page",
   },
   index: {
@@ -604,7 +614,8 @@ export const MODULES = {
     by: ["a bundler's `import` of `paidia/element`"],
     loads: "parse",
     needs: [],
-    files: ["index.js"],
+    entry: "element/index.ts",
+    file: "index.js",
     reach: "kernel",
   },
   highlight: {
@@ -613,7 +624,8 @@ export const MODULES = {
     by: ["a page's import of the element's `highlight.js`"],
     loads: "parse",
     needs: [],
-    files: ["highlight.js"],
+    entry: "element/highlight.ts",
+    file: "highlight.js",
     reach: "page",
   },
   "highlight-build": {
@@ -622,7 +634,8 @@ export const MODULES = {
     by: ["a bundler's `import` of `paidia/highlight`"],
     loads: "parse",
     needs: [],
-    files: ["highlight-build.js"],
+    entry: "element/highlight-build.ts",
+    file: "highlight-build.js",
     reach: "page",
   },
   "items-api": {
@@ -630,7 +643,8 @@ export const MODULES = {
     by: ["a bundler's `import` of `paidia/items`"],
     loads: "parse",
     needs: [],
-    files: ["items.js"],
+    entry: "element/items-api.ts",
+    file: "items.js",
     reach: "page",
   },
   "highlight-sheet": {
@@ -638,7 +652,8 @@ export const MODULES = {
     by: ["the page's `<link>`"],
     loads: "parse",
     needs: [],
-    files: ["playground.css"],
+    entry: "view/playground.css",
+    file: "playground.css",
     reach: "data",
   },
   loader: {
@@ -647,7 +662,8 @@ export const MODULES = {
     by: ["the page's script"],
     loads: "parse",
     needs: [],
-    files: ["loader.js"],
+    entry: "element/loader.ts",
+    file: "loader.js",
     reach: "kernel",
   },
   embed: {
@@ -655,7 +671,8 @@ export const MODULES = {
     by: ["the page's script"],
     loads: "parse",
     needs: [],
-    files: ["../embed.js"],
+    entry: "element/embed.ts",
+    file: "../embed.js",
     reach: "kernel",
   },
 } as const satisfies Record<string, ModuleSpec>;

@@ -29,6 +29,7 @@ describe("module report", () => {
     const dir = await mkdtemp(join(tmpdir(), "report-"));
     await writeFile(join(dir, "define.js"), "export const a = 1;".repeat(200));
     await writeFile(join(dir, "view-table-abcdefgh.js"), "export const b = 2;".repeat(100));
+    await writeFile(join(dir, "chunks.json"), JSON.stringify({ chunks: {} }));
     const report = moduleReport(dir, manifest);
     const table = report.modules.find((m) => m.name === "view-table");
     expect(table).toMatchObject({ phase: "item" });

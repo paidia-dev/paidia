@@ -1,25 +1,74 @@
 /**
- * Builds the elements: `node packages/element/build.ts <out>` writes
- * `<out>/define.js` (registers the four elements as small shells) and
- * `<out>/index.js` (the classes), `<out>/highlight.js` (`highlight()`, no
- * engine), `<out>/highlight-build.js` (`paidia/highlight`: the same with the
- * build-time `Highlighter`, which holds the translator), `<out>/items.js` (items without a DOM) and `<out>/loader.js`
- * (`defineFrom()`, D88), with each element's implementation, the
- * editor (`editor`, and `editor-lsp` for the `full` rung), the language-server
- * session and the item views as chunks beside
- * them; `<out>/playground.css`, the
- * stylesheet a page links to colour `highlight()`'s HTML (D65); and
- * `<out>/static.css`, the static view's sheet (D80). Last, each lazy `import()` is
- * wrapped in the loader's guard and `<out>/chunks.json` lists every module's
- * SHA-384 and static imports (chunks.ts, D88).
+ * Builds the elements: `node packages/element/build.ts <out> [<graph>]` writes into `<out>`
+ *
+ * - each file that a page or an export names: the rows of `modules.ts` with a `file`, scripts and
+ *   sheets (`playground.css` colours `highlight()`'s HTML, D65; `static.css` is the static view's,
+ *   D80);
+ * - the modules those load with `import()`, and what several of them share, as chunks beside them;
+ * - `chunks.json`, every script's SHA-384 and static imports (D88), written last, when each lazy
+ *   `import()` is wrapped in the loader's guard (chunks.ts).
+ *
+ * `<graph>`, if given, is a JSON file for the tools: which modules the bundler put in which file
+ * (`Graph` in chunks.ts). It goes in no package and no built directory.
  */
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { build } from "vite";
-import { guardDynamicImports, inlineTinyChunks, writeChunkTable } from "./chunks.ts";
-import { minifyCss, minifyRawCss } from "./sheets.ts";
-import { noNodeEntry } from "./no-node-entry.ts";
+import { basename, isAbsolute, join, relative } from "node:path";
+import { build, type Plugin } from "vite";
+import {
+  type BuiltFile,
+  chunkName,
+  type Graph,
+  guardDynamicImports,
+  inlineTinyChunks,
+  writeChunkTable,
+} from "./chunks.ts";
+import { MODULES, type ModuleSpec } from "./modules.ts";
 import { noFramework } from "./no-framework.ts";
+import { noNodeEntry } from "./no-node-entry.ts";
+import { minifyCss, minifyRawCss } from "./sheets.ts";
+
+const PACKAGES = join(import.meta.dirname, "..");
+
+const ROWS: readonly ModuleSpec[] = Object.values(MODULES);
+
+/** The modules the rows name: the chunk that holds one is named after it. */
+const ENTRIES = new Set(ROWS.map(({ entry }) => entry));
+
+/** The files of the directory with a name of their own, and the source of each. */
+const FILES = ROWS.flatMap(({ entry, file }) =>
+  file !== undefined && file === basename(file) ? [{ file, source: join(PACKAGES, entry) }] : [],
+);
+
+/** A module of the bundler's, as the tools name it: a path below `packages/`, or from `node_modules/`. */
+function pathOf(id: string): string {
+  const npm = id.lastIndexOf("/node_modules/");
+  if (npm >= 0) return id.slice(npm + 1);
+  return isAbsolute(id) ? relative(PACKAGES, id) : id;
+}
+
+/** The same, as a row of `modules.ts` names an entry: an npm package by its name. */
+const entryOf = (id: string): string =>
+  /^node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(pathOf(id))?.[1] ?? pathOf(id);
+
+/** Fills `graph` with what the bundler put in each file. */
+const account = (graph: Record<string, BuiltFile>): Plugin => ({
+  name: "paidia-graph",
+  generateBundle(_options, bundle) {
+    const chunks = Object.values(bundle).filter((file) => file.type === "chunk");
+    const lazy = new Set(
+      chunks
+        .flatMap((chunk) => chunk.moduleIds)
+        .flatMap((id) => this.getModuleInfo(id)?.dynamicallyImportedIds ?? []),
+    );
+    for (const { fileName, facadeModuleId, moduleIds, imports, dynamicImports } of chunks)
+      graph[fileName] = {
+        modules: moduleIds.map(pathOf),
+        entries: moduleIds.filter((id) => id === facadeModuleId || lazy.has(id)).map(entryOf),
+        imports,
+        dynamicImports,
+      };
+  },
+});
 
 /**
  * The parse path's files, as groups of modules (paths below `packages/`):
@@ -100,12 +149,14 @@ const CHUNK_GROUPS = Object.entries(GROUP_PATHS).map(([name, paths]) => ({
   test: (id: string) => paths.some((path) => id.endsWith(`/packages/${path}`)),
 }));
 
-export async function buildElement(out: string): Promise<void> {
+/** Builds the elements into `out`; returns what the bundler put in each file. */
+export async function buildElement(out: string): Promise<Graph> {
+  const graph: Record<string, BuiltFile> = {};
   const minify = process.env["PG_NOMINIFY"] === undefined;
   await build({
     configFile: false,
     logLevel: "warn",
-    plugins: [noNodeEntry, noFramework, ...(minify ? [minifyRawCss] : [])],
+    plugins: [noNodeEntry, noFramework, account(graph), ...(minify ? [minifyRawCss] : [])],
     // Module paths in the bundle stay under node_modules, never the store path it links to (D74).
     resolve: { preserveSymlinks: true },
     // The element's files sit in `element/` of the built directory: its packages are one level up.
@@ -118,15 +169,12 @@ export async function buildElement(out: string): Promise<void> {
       minify,
       target: "es2022",
       lib: {
-        entry: {
-          define: join(import.meta.dirname, "define.ts"),
-          index: join(import.meta.dirname, "index.ts"),
-          highlight: join(import.meta.dirname, "highlight.ts"),
-          "highlight-build": join(import.meta.dirname, "highlight-build.ts"),
-          items: join(import.meta.dirname, "items-api.ts"),
-          controls: join(import.meta.dirname, "controls.ts"),
-          loader: join(import.meta.dirname, "loader.ts"),
-        },
+        entry: Object.fromEntries(
+          FILES.filter(({ file }) => file.endsWith(".js")).map(({ file, source }) => [
+            basename(file, ".js"),
+            source,
+          ]),
+        ),
         formats: ["es"],
       },
       rollupOptions: {
@@ -146,13 +194,14 @@ export async function buildElement(out: string): Promise<void> {
           // them from the file already loaded.
           codeSplitting: { includeDependenciesRecursively: false, groups: CHUNK_GROUPS },
           entryFileNames: "[name].js",
-          // A switch's page side is `packages/sandbox/<switch>/page.ts` (D119): its chunk is
-          // named `sandbox-<switch>`, not the file's own name, which every switch shares.
-          chunkFileNames: (chunk) => {
-            const switchPage = /\/packages\/sandbox\/([a-z-]+)\/page\.ts$/.exec(
-              chunk.facadeModuleId ?? "",
-            );
-            return switchPage ? `sandbox-${switchPage[1]}-[hash].js` : "[name]-[hash].js";
+          // A chunk is named after the module that enters it (`chunkName`); one the bundler split
+          // off, after the row it holds the entry of, or as the bundler names it.
+          chunkFileNames: ({ facadeModuleId, moduleIds }) => {
+            const entry =
+              facadeModuleId !== null
+                ? entryOf(facadeModuleId)
+                : moduleIds.map(entryOf).findLast((id) => ENTRIES.has(id));
+            return `${entry === undefined ? "[name]" : chunkName(entry)}-[hash].js`;
           },
           // Library mode keeps whitespace in ES output, for a bundler's pure annotations.
           // These files go to browsers as they are (from a site, a CDN, the npm package's
@@ -163,22 +212,21 @@ export async function buildElement(out: string): Promise<void> {
     },
   });
   // The sheets are written in a readable source and shipped minified (D130), hashed after.
-  for (const [from, to] of [
-    [join(import.meta.dirname, "..", "view", "playground.css"), "playground.css"],
-    [join(import.meta.dirname, "static.css"), "static.css"],
-  ] as const)
-    await writeFile(join(out, to), await minifyCss(await readFile(from, "utf8")));
+  for (const { file, source } of FILES.filter(({ file }) => file.endsWith(".css")))
+    await writeFile(join(out, file), await minifyCss(await readFile(source, "utf8")));
   // A split under 1.1 kB costs a request and a table entry for less than a copy adds (D112).
   inlineTinyChunks(out);
   guardDynamicImports(out);
   writeChunkTable(out);
+  return graph;
 }
 
 if (import.meta.main) {
-  const [out] = process.argv.slice(2);
+  const [out, graphFile] = process.argv.slice(2);
   if (!out) {
-    console.error("usage: build.ts <out>");
+    console.error("usage: build.ts <out> [<graph>]");
     process.exit(2);
   }
-  await buildElement(out);
+  const graph = await buildElement(out);
+  if (graphFile) await writeFile(graphFile, `${JSON.stringify(graph, null, 1)}\n`);
 }

@@ -5,9 +5,9 @@
 #   unit        vitest: the logic under packages/ (*.test.ts), and what
 #               biome.json lets a package import (biome-plugins/imports.test.ts)
 #   typecheck   tsc --noEmit: strict TypeScript over the repository
-#   element-size   every built file of the elements claimed by a row of
-#               packages/element/modules.ts, and every file a row names built;
-#               its log holds the sizes (brotli), which fail nothing (D131)
+#   element-size   every module of the elements that an `import()' loads named by
+#               a row of packages/element/modules.ts, and every row built; its
+#               log holds the sizes (brotli), which fail nothing (D131)
 #   configurations   the tested configurations (docs/plan.md D108) in Chromium,
 #               Firefox and WebKit: each page works, the files it fetches in each
 #               phase equal tests/golden/configurations/, the code's box does
@@ -149,10 +149,10 @@ in
           ];
           script = ''
             node packages/frame/build.ts frames
-            node packages/element/build.ts dist/cdn/element
+            node packages/element/build.ts dist/cdn/element graph.json
             cp -r packages/themes/css dist/themes
             node packages/element/embed-build.ts dist frames
-            node packages/element/sizes.ts dist/cdn/element --check
+            node packages/element/sizes.ts dist/cdn/element --check graph.json
           '';
         };
 

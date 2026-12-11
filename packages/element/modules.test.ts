@@ -2,19 +2,30 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { chunkName } from "./chunks.ts";
 import { CONFIGURATIONS, MODULES, type ModuleSpec } from "./modules.ts";
 import { configurationSizes, measure, problems, sizesMarkdown, sizesText } from "./sizes.ts";
 
 const modules = MODULES as Record<string, ModuleSpec>;
-const golden = join(import.meta.dirname, "..", "..", "tests", "golden", "configurations");
+const packages = join(import.meta.dirname, "..");
+const golden = join(packages, "..", "tests", "golden", "configurations");
 
 describe("the table of modules (docs/plan.md D108)", () => {
-  test("a built-in module's name has no dot, and it names its files and a declaration", () => {
+  test("a built-in module's name has no dot, and it names a declaration and a source that exists", () => {
     for (const [name, m] of Object.entries(modules)) {
       expect(name).toMatch(/^[a-z][a-z0-9-]*$/);
-      expect(m.files.length).toBeGreaterThan(0);
       expect(m.by.length).toBeGreaterThan(0);
+      const sources = [packages, join(packages, "..", "node_modules")];
+      expect(
+        sources.some((dir) => existsSync(join(dir, m.entry))),
+        m.entry,
+      ).toBe(true);
     }
+  });
+
+  test("no two modules have one built file's name", () => {
+    const names = Object.values(modules).map((m) => m.file ?? `${chunkName(m.entry)}-*.js`);
+    expect(names).toEqual([...new Set(names)]);
   });
 
   test("every module it needs is a row, and nothing needs itself through others", () => {
@@ -36,28 +47,48 @@ describe("the table of modules (docs/plan.md D108)", () => {
 
 describe("sizes of a built directory", () => {
   const dir = mkdtempSync(join(tmpdir(), "sizes-"));
-  writeFileSync(join(dir, "define.js"), 'import "./shells-AAAAAAAA.js";\nexport const a = 1;\n');
-  writeFileSync(join(dir, "shells-AAAAAAAA.js"), "export const shells = 1;\n");
-  writeFileSync(
-    join(dir, "view-BBBBBBBB.js"),
-    'import "./shells-AAAAAAAA.js";\nimport "./common-CCCCCCCC.js";\nexport const v = 1;\n',
+  // Each file with the files it imports and the modules the bundler put in it. The bundler gave
+  // two chunks one name: a golden list names both `common-*.js`.
+  const built: Record<string, { imports: string[]; modules: string[]; entries?: string[] }> = {
+    "define.js": { imports: ["shells-AAAAAAAA.js"], modules: ["element/define.ts"] },
+    "shells-AAAAAAAA.js": { imports: [], modules: ["element/shells.ts"] },
+    "view-BBBBBBBB.js": {
+      imports: ["shells-AAAAAAAA.js", "common-CCCCCCCC.js"],
+      modules: ["view/parts.ts", "view/view.ts"],
+      entries: ["view/view.ts"],
+    },
+    "common-CCCCCCCC.js": { imports: [], modules: ["view/dom.ts"] },
+    "common-AAAAAAAA.js": { imports: [], modules: ["core/common.ts"] },
+    "stray-DDDDDDDD.js": {
+      imports: [],
+      modules: ["core/stray.ts"],
+      entries: ["core/stray.ts"],
+    },
+    // Another module's file with the name of a row.
+    "moved-EEEEEEEE.js": { imports: [], modules: ["core/moved.ts"] },
+  };
+  for (const file of Object.keys(built))
+    writeFileSync(join(dir, file), `export const a = "${file}";\n`);
+  writeFileSync(join(dir, "view.css"), "a { color: red }\n");
+  writeFileSync(join(dir, "chunks.json"), JSON.stringify({ chunks: built }));
+  const graph = Object.fromEntries(
+    Object.entries(built).map(([file, b]) => [file, { entries: [], dynamicImports: [], ...b }]),
   );
-  writeFileSync(join(dir, "common-CCCCCCCC.js"), "export const common = 2;\n");
-  writeFileSync(join(dir, "stray-DDDDDDDD.js"), "export const s = 3;\n");
-  // The bundler gave two chunks one name: a golden list names both `common-*.js`.
-  writeFileSync(join(dir, "common-AAAAAAAA.js"), "export const another = 4;\n");
-  const row = (files: string[], needs: string[]): ModuleSpec => ({
+  const row = (entry: string, needs: string[], file?: string): ModuleSpec => ({
     holds: "",
     by: ["a test"],
     loads: "parse",
     needs,
-    files,
+    entry,
+    ...(file ? { file } : {}),
     reach: "page",
   });
   const table: Record<string, ModuleSpec> = {
-    define: row(["define.js"], []),
-    view: row(["view"], ["define"]),
-    gone: row(["gone"], []),
+    define: row("element/define.ts", [], "define.js"),
+    sheet: row("view/view.css", [], "view.css"),
+    view: row("view/view.ts", ["define"]),
+    gone: row("core/gone.ts", []),
+    moved: row("view/moved.ts", []),
   };
   const report = measure(dir, table);
 
@@ -66,11 +97,13 @@ describe("sizes of a built directory", () => {
     expect(report.modules["view"]?.files).toEqual(["common-CCCCCCCC.js", "view-BBBBBBBB.js"]);
   });
 
-  test("a file no module claims and a row with no file are problems, and nothing else is", () => {
-    expect(problems(report)).toEqual([
-      "gone: no built file for gone",
-      "common-AAAAAAAA.js: no module of modules.ts claims it",
-      "stray-DDDDDDDD.js: no module of modules.ts claims it",
+  test("a lazy module with no row, a row with no file and a file no row reaches are problems, and nothing else is", () => {
+    expect(problems(report, graph, table)).toEqual([
+      "core/stray.ts (in stray-DDDDDDDD.js): no row of modules.ts names it",
+      "gone: no built file for core/gone.ts",
+      "moved: no built file for view/moved.ts",
+      "common-AAAAAAAA.js: no row of modules.ts reaches it",
+      "stray-DDDDDDDD.js: no row of modules.ts reaches it",
     ]);
   });
 
@@ -94,6 +127,7 @@ describe("sizes of a built directory", () => {
       .replace(`| \`define\` | ${define} |`, `| \`define\` | ${2 * define} |`)
       .replace(`| \`view\` | ${view} |`, "| `view` | 50 |")
       .replace("| `gone` | 0 |\n", "");
+    const [sheet, moved] = [report.modules["sheet"]?.size, report.modules["moved"]?.size];
     expect(sizesText(report, sizes, recorded)).toBe(`\
 configuration page, echo, parse: ${define} B (unchanged)
 configuration page, echo, active: ${view} B (unchanged)
@@ -103,7 +137,9 @@ configuration stale, echo, parse: ${define} B (unchanged)
 configuration stale, echo: ${define} B (unchanged)
 configuration bundled: its script is not in this directory; the \`configurations\` test prints its bytes
 module define: ${define} B (-${define} B, -50.0 %)  define.js shells-AAAAAAAA.js
+module sheet: ${sheet} B (unchanged)  view.css
 module view: ${view} B (+${view - 50} B, +${(2 * (view - 50)).toFixed(1)} %)  common-CCCCCCCC.js view-BBBBBBBB.js
-module gone: 0 B (new)`);
+module gone: 0 B (new)
+module moved: ${moved} B (unchanged)  moved-EEEEEEEE.js`);
   });
 });

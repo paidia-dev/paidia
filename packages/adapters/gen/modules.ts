@@ -1,7 +1,7 @@
 /**
  * Prints `docs/modules.md` (docs/plan.md D108) from `packages/element/modules.ts`:
- * every module a page can download, what declares it, when it loads, what it needs and
- * what it may reach; then the tested configurations.
+ * every module a page can download, what declares it, when it loads, what it needs, its
+ * source and what it may reach; then the tested configurations.
  */
 import {
   CONFIGURATIONS,
@@ -11,6 +11,8 @@ import {
 } from "../../element/modules.ts";
 
 const cell = (text: string) => text.replace(/\|/g, "\\|");
+/** An npm package by its name, a source of this repository by its path. */
+const source = (entry: string) => (/\.(ts|css)$/.test(entry) ? `packages/${entry}` : entry);
 const list = (items: readonly string[]) => (items.length > 0 ? items.join(", ") : "–");
 
 export function modulesMarkdown(): string {
@@ -28,17 +30,19 @@ export function modulesMarkdown(): string {
     "",
     "What each weighs: [`sizes.md`](sizes.md).",
     "",
-    "| Module | Holds | Declared by | Loads | Needs | Reach |",
-    "|---|---|---|---|---|---|",
+    "| Module | Holds | Declared by | Loads | Needs | Entry | Reach |",
+    "|---|---|---|---|---|---|---|",
     ...modules.map(
       ([name, m]) =>
-        `| \`${name}\` | ${cell(m.holds)} | ${cell(list(m.by))} | ${m.loads} | ${list(m.needs.map((n) => `\`${n}\``))} | ${m.reach} |`,
+        `| \`${name}\` | ${cell(m.holds)} | ${cell(list(m.by))} | ${m.loads} | ${list(m.needs.map((n) => `\`${n}\``))} | \`${source(m.entry)}\` | ${m.reach} |`,
     ),
     "",
     "**Loads:** `parse` with the page's script; `near` when its element comes within one",
     "viewport of the visible area; `mount` when the view draws; `edit` when the editor is",
     "made; `active` on Run or Activate; `item` with the first item of its kind; `use` on",
     "the first call or press that needs it.",
+    "",
+    "**Entry:** the source that loads the rest of the module, or the npm package it is.",
     "",
     "**Reach:** `kernel` touches frames, ports, settings or markup; `page` the public model",
     "only; `data` is a sheet.",

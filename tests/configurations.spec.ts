@@ -427,9 +427,7 @@ for (const name of ["run", "parts", "plain", "basic", "full"] as const)
           fetched.filter((p) => /\/element\/(view-|pane-toolbar-|remote-notice-)/.test(p)),
         ).toEqual([]);
       if (name === "basic")
-        expect(fetched.filter((p) => /\/element\/(editor-lsp|lsp|marked\.esm)-/.test(p))).toEqual(
-          [],
-        );
+        expect(fetched.filter((p) => /\/element\/(editor-lsp|lsp|marked)-/.test(p))).toEqual([]);
       // `run`, `plain` and `basic` never start the `lsp` role: no file only its worker lists (D113, D114).
       if (name !== "full")
         for (const file of lspOnlyFiles(language)) expect(requested).not.toContain(file);
