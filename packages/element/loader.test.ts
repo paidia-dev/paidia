@@ -165,6 +165,32 @@ describe("what the loader refuses before it runs a module (D88)", () => {
   });
 });
 
+describe("what the table lists (D88)", () => {
+  it("takes no asset from Object.prototype: a frame document the table lacks is refused", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "loader-"));
+    const root = pathToFileURL(`${dir}/`).href;
+    writeFileSync(
+      join(dir, "define.js"),
+      `export const paidiaModuleUrl = ${JSON.stringify(`${root}define.js`)};\n` +
+        "export function configure(o) { globalThis.__frameDocument = o.frameDocument; }\n",
+    );
+    page(true);
+    const frames = { render: { path: "frame/render.html", hash: "sha384-r" } };
+    await (await loader()).defineWith(root, { ...table("define.js"), frames });
+    const slot = globalThis as unknown as { __frameDocument?: (kind: string) => Promise<string> };
+    const frameDocument = slot.__frameDocument;
+    delete slot.__frameDocument;
+    Object.assign(Object.prototype, { wasm: { path: "https://evil.example/f.html", hash: "x" } });
+    try {
+      await expect(async () => frameDocument?.("wasm")).rejects.toThrow(
+        /"wasm" is not in the table/,
+      );
+    } finally {
+      Reflect.deleteProperty(Object.prototype, "wasm");
+    }
+  });
+});
+
 describe("a second load of the same define.js (D111)", () => {
   it("sets the same frame-document source again, from any loader copy, so a frozen configure takes it as no change", async () => {
     const dir = mkdtempSync(join(tmpdir(), "loader-"));

@@ -277,7 +277,8 @@ export async function defineWith(base: string | URL, table: ChunkTable): Promise
     group: Record<string, { path: string; hash: string }> | undefined,
     name: string,
   ) => {
-    const asset = group?.[name];
+    // The table's own key: an asset on `Object.prototype` is not in it.
+    const asset = group && Object.hasOwn(group, name) ? group[name] : undefined;
     if (!asset) throw new ChunkError(`"${name}" is not in the table`);
     return { url: new URL(asset.path, root).href, hash: asset.hash };
   };

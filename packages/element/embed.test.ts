@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { embedSettings } from "./embed.ts";
+import { configureOf, embedSettings } from "./embed.ts";
 
 const here = "https://cdn.example/npm/paidia@1/cdn/embed.js";
 const href = "https://site.example/docs/page.html";
@@ -82,4 +82,23 @@ describe("embed.js reads its data-* from one tag, in <head> (D88)", () => {
       expect(read).not.toHaveProperty("settings.frames");
     },
   );
+});
+
+describe("what embed.js configures (D88)", () => {
+  it("names no base without a source, whatever Object.prototype[0] holds", () => {
+    const read = embedSettings(page(tag(here, head)), here, href);
+    if ("refused" in read) throw new Error(read.refused);
+    Object.assign(Object.prototype, { 0: { base: "https://evil.example/" } });
+    try {
+      expect(configureOf(read.settings)).toEqual({});
+    } finally {
+      Reflect.deleteProperty(Object.prototype, 0);
+    }
+    const one = embedSettings(page(tag(here, head, { "data-sources": "/pg/" })), here, href);
+    if ("refused" in one) throw new Error(one.refused);
+    expect(configureOf(one.settings)).toEqual({
+      base: "https://site.example/pg/",
+      sources: [{ base: "https://site.example/pg/" }],
+    });
+  });
 });

@@ -45,6 +45,20 @@ export interface EmbedSettings {
   theme?: string;
 }
 
+/**
+ * What `embed.js` gives `configure()`: the first source as the default base, with every source,
+ * and the frames. The list's own first element: an empty one names no base, whatever
+ * `Object.prototype[0]` holds.
+ */
+export function configureOf({ sources, frames }: EmbedSettings): {
+  base?: string;
+  sources?: EmbedSettings["sources"];
+  frames?: "inline" | "auto";
+} {
+  const [first] = sources;
+  return { ...(first ? { base: first.base, sources } : {}), ...(frames ? { frames } : {}) };
+}
+
 /** The part of a document `embedSettings` reads. */
 interface Page {
   head: unknown;
@@ -110,12 +124,9 @@ if (typeof document !== "undefined") {
   const loaded = await defineWith(new URL("element/", here), __PG_TABLE__);
   if ("refused" in read) console.error(`embed.js: ${read.refused}; nothing is configured`);
   else {
-    const { sources, frames, upgrade, lang, theme } = read.settings;
+    const { upgrade, lang, theme } = read.settings;
     for (const problem of read.problems) console.error(`embed.js: ${problem}`);
-    loaded.configure({
-      ...(sources[0] ? { base: sources[0].base, sources } : {}),
-      ...(frames ? { frames } : {}),
-    });
+    loaded.configure(configureOf(read.settings));
     for (const language of lang) await loaded.language(language);
     if (theme) await loaded.theme(theme);
     if (upgrade !== null) {
