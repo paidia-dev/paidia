@@ -42,16 +42,12 @@ export {
   type InitializeOptions,
   type OpenOptions,
   open,
-  QUERIES,
-  QUERY_NOTIFICATIONS,
-  type Query,
-  type QueryLink,
-  type QueryMethod,
-  type QueryNotification,
+  type PackageFacts,
+  type RemoteFacts,
 } from "./connection.ts";
 export type { Autorun, AutorunEntry, AutorunFacts } from "../sandbox/switch.ts";
 export { diagnoseSandbox } from "./diagnosis.ts";
-export type { EngineState, RunLimits } from "./engine.ts";
+export type { EngineState } from "./engine.ts";
 export type { GrammarSource } from "./grammar.ts";
 export { markupText } from "./switches.ts";
 export { HOST_FEATURES_NAMED } from "./negotiation.ts";

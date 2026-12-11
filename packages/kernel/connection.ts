@@ -5,42 +5,32 @@
  * (`protocol/methods.ts`), with admission (`admit.ts`) inside each path that sends a document or
  * makes a worker evaluate it:
  *
- * - `admit(why)`: a run's admission alone, before anything starts (a refused run touches nothing).
  * - `start(role, why)`: starts the workers of the role (D113): `outputs` for a run or an item's
  *   action, `lsp` for the language server; a package's other workers stay unstarted until asked.
  * - `sync(message, why)`: `didOpen`, `didChange`, `didClose` of this connection's document.
  * - `initialize(params, why)`: the start of a session with the workers.
  * - `call`, `tell`, `on`: what the page asks, what it tells, what it serves.
  *
- * These members say the same for one method each, over `call` and `initialize`:
- *
- * - `lsp(params, why)`: `initialize`, and a link for the language server's queries.
- * - `produce`, `action`, `reset`, `release`: an output, an item's button, the sessions, the refs.
- * - `request`, `notify`: queries only, from a closed list (`QUERIES`, `QUERY_NOTIFICATIONS`).
- *
- * Nothing in a connection is a port, a frame or a window: those stay in closures here.
+ * The rest is in three groups: `package` (the catalogue's entry and what the reader downloads),
+ * `admission` (the reader's admission of the document, alone) and `remote` (the site's remote and
+ * the reader's agreement to send code there). Nothing in a connection is a port, a frame or a
+ * window: those stay in closures here.
  */
 import {
-  type ActionParams,
   type ContextFile,
-  type Deferred,
   formatIssues,
   type Infer,
-  type Item,
   type Manifest,
   METHOD,
   type Method,
   type PageNotification,
   type PageRequest,
   PlaygroundError,
-  type ProduceParams,
-  type ProduceResult,
   type Role,
   validate,
   type WorkerMethod,
 } from "../protocol/index.ts";
 import { own } from "../protocol/freeze.ts";
-import { unknown } from "../protocol/schema.ts";
 import {
   Admission,
   admissionKey,
@@ -54,31 +44,10 @@ import type { CatalogEntry } from "./catalog.ts";
 import type { Autorun } from "../sandbox/switch.ts";
 import { chooseRemote, defaultBase } from "./config.ts";
 import { nameHost, startReader } from "./reader.ts";
-import { type Asking, type Engine, type EngineState, heard, type RunLimits } from "./engine.ts";
+import type { Asking, EngineState } from "./engine.ts";
 import { naming } from "./negotiation.ts";
 import { type Disposer, type Handler, type Owner, rowOf, type Serving, Timeout } from "./peer.ts";
 import { autorunGate, type Language, type Registry, registry } from "./registry.ts";
-
-type Rows = (typeof METHOD)[keyof typeof METHOD];
-
-/** A request `request()` sends. */
-export type QueryMethod = Extract<Rows, { from: "host"; role: "lsp" }>["name"];
-
-const queries: ReadonlyMap<string, Method> = /* @__PURE__ */ new Map(
-  Object.values<Method>(METHOD)
-    .filter((row) => row.role === "lsp" && row.from === "host")
-    .map((row) => [row.name, row]),
-);
-
-/** The requests `request()` sends: questions about a document, none that changes or runs it. */
-export const QUERIES: readonly QueryMethod[] = Object.freeze([
-  ...(queries.keys() as MapIterator<QueryMethod>),
-]);
-
-/** The notifications `notify()` sends. */
-export const QUERY_NOTIFICATIONS = Object.freeze([METHOD.cancelRequest.name] as const);
-
-export type QueryNotification = (typeof QUERY_NOTIFICATIONS)[number];
 
 /** A document's text going to the workers (LSP's text synchronisation). */
 export type DocumentSync =
@@ -108,31 +77,6 @@ export type DocumentSync =
 const synced: ReadonlyMap<string, Method> = /* @__PURE__ */ new Map(
   [METHOD.didOpen, METHOD.didChange, METHOD.didClose].map((row) => [row.name, row as Method]),
 );
-
-/** A pending query: its answer, and a way to cancel it. */
-export interface Query<T> {
-  readonly result: Promise<T>;
-  cancel(): void;
-}
-
-/**
- * The language server's queries, for a client that outlives one playground (the session's
- * connection, shared by an engine's playgrounds): it lives while the engine runs.
- */
-export interface QueryLink {
-  request<T = unknown>(
-    method: QueryMethod,
-    params?: unknown,
-    options?: { timeoutMs?: number },
-  ): Query<T>;
-  notify(method: QueryNotification, params?: unknown): void;
-  /** The server's notifications of `method`. */
-  onNotification(method: string, handler: (params: unknown) => void): () => void;
-  /** Answers the server's requests of `method`. */
-  onRequest(method: string, handler: (params: unknown) => unknown): void;
-  /** Rejects what waits and sends nothing more. */
-  close(reason?: string): void;
-}
 
 export interface OpenOptions {
   /** Where the built directory is (default: `settings().base`). */
@@ -203,18 +147,12 @@ export interface Connection extends Calls, Handshake {
      */
     names(element: Element, options?: { question?: boolean }): Disposer;
   };
-  readonly manifest: Manifest;
   /** This connection's document. */
   readonly uri: string;
   readonly state: EngineState;
   /** Why the engine failed, when its state is `failed`; while it is ready, why the remote refused the workers that run only there. */
   readonly failure: unknown;
-  readonly download: PackageFacts["download"];
-  downloadOf: PackageFacts["downloadOf"];
   readonly negotiated: Readonly<{ host: readonly string[]; worker: readonly string[] }>;
-  readonly remoteWorkers: readonly string[];
-  /** How many playgrounds hold this engine. */
-  readonly holders: number;
   /** Whether the engine runs in a registry of its own for foreign code (D105). */
   readonly foreign: boolean;
   /** Whose package it is (D109 row 9): `foreign` for a base the site did not name. */
@@ -224,7 +162,6 @@ export interface Connection extends Calls, Handshake {
   onState(handler: (state: EngineState) => void): () => void;
   /** The autorun switch's rules, loaded now; none when the site turned autorun off (D123). The page's `autorun` feature asks for them. */
   autorun(): Promise<Autorun | undefined>;
-  admit(why: Why): void;
   /**
    * Starts the workers for a run, an item's action (the `outputs` role) or the language server
    * (the `lsp` role), or the `roles` named; a run is admitted first. Roles started earlier are
@@ -235,48 +172,12 @@ export interface Connection extends Calls, Handshake {
     why: Why,
     options?: { roles?: readonly Role[] },
   ): Promise<void>;
-  reader(by: By): boolean;
-  carry(before: string, after: string): void;
-  dropCarry(): void;
   /** Sends this connection's document to the workers; nothing once the connection is closed. */
   sync(message: DocumentSync, why: Why): void;
-  /** The language server's `initialize` and `initialized`; the server's answer, and a link for its queries. */
-  lsp(
-    params: Record<string, unknown>,
-    why: Why,
-    options?: { timeoutMs?: number; roles?: readonly Role[] },
-  ): Promise<{ result: unknown; link: QueryLink }>;
-  produce(
-    params: ProduceParams,
-    why: Why,
-    onItems?: (items: Item[]) => void,
-    signal?: AbortSignal,
-    limits?: RunLimits,
-  ): Promise<ProduceResult>;
-  action(
-    params: ActionParams,
-    why: Why,
-    onItems?: (items: Item[]) => void,
-    signal?: AbortSignal,
-    limits?: RunLimits,
-  ): Promise<ProduceResult>;
-  request<T = unknown>(
-    method: QueryMethod,
-    params?: unknown,
-    options?: { timeoutMs?: number },
-  ): Query<T>;
-  notify(method: QueryNotification, params?: unknown): void;
   /** A value kept for the engine until it stops; `close` ends it then. */
   shared<T>(key: string, make: () => T, close?: (value: T) => void): T;
   /** Forgets what `shared` kept under `key`, if it is still `value`. */
   unshare(key: string, value: unknown): void;
-  allowRemote(by: By): boolean;
-  readonly consented: boolean;
-  names(element: Element, options?: { question?: boolean }): () => void;
-  /** Forgets every session in the workers. */
-  reset(): Promise<void>;
-  /** The page no longer shows items holding these refs. */
-  release(refs: readonly string[]): void;
   /** Stops the engine, unless another playground holds it. */
   stop(): void;
   /** Lets go of the engine; the connection does nothing more. */
@@ -362,59 +263,6 @@ export interface InitializeOptions {
   readonly roles?: readonly Role[];
   /** How long the workers may take to answer, in ms; by default the row's own limit. */
   readonly timeoutMs?: number;
-}
-
-/** The engine's queries, for a client that outlives one connection (`QueryLink`). */
-function queryLink(engine: Engine): QueryLink {
-  /** What ends each query that waits, when the link closes. */
-  const waiting = new Set<(error: Error) => void>();
-  /** What the link serves, by a key of each: one handler answers a request's method, the last one set. */
-  const served = new Map<unknown, Disposer>();
-  let closed = false;
-  // Each handler is the engine's own (no document): the link hears of all of them.
-  const serve = (method: string, handler: (params: unknown) => unknown, key: unknown): Disposer => {
-    const row = rowOf(method);
-    if (row?.from !== "worker") throw new TypeError(`${method} is not a method the workers send`);
-    served.get(key)?.();
-    const off = engine.serve(row, handler, {});
-    served.set(key, off);
-    return off;
-  };
-  return {
-    request: <T>(method: QueryMethod, params?: unknown, options: { timeoutMs?: number } = {}) => {
-      const row = queries.get(method);
-      if (!row)
-        throw new TypeError(`${method} is not a query: request() sends only ${QUERIES.join(", ")}`);
-      const stop = new AbortController();
-      const result = new Promise<T>((resolve, reject) => {
-        if (closed) return reject(new Error("the connection is closed"));
-        waiting.add(reject);
-        engine
-          .call(row as Method<unknown, Deferred>, params, { signal: stop.signal, ...options })
-          .then((answer) => {
-            const read = answer.validate(unknown());
-            resolve((read.ok ? read.value : undefined) as T);
-          }, reject)
-          .finally(() => waiting.delete(reject));
-      });
-      return { result, cancel: () => stop.abort() };
-    },
-    notify: (method: QueryNotification, params?: unknown) => {
-      if (method !== METHOD.cancelRequest.name)
-        throw new TypeError(
-          `${method} is not a query notification: notify() sends only $/cancelRequest`,
-        );
-      if (!closed) engine.tell(METHOD.cancelRequest, params as { id: string });
-    },
-    onNotification: (method, handler) => serve(method, handler, {}),
-    onRequest: (method, handler) => void serve(method, handler, method),
-    close: (reason = "the connection closed") => {
-      closed = true;
-      for (const off of served.values()) off();
-      for (const end of waiting) end(new Error(reason));
-      waiting.clear();
-    },
-  };
 }
 
 /** A row page code may send as a `kind`, itself: any other object is refused, and what only the kernel sends. */
@@ -520,7 +368,6 @@ function connect(
   const owner: Owner = Object.freeze({ uri });
   /** What this connection serves, taken back when it closes. */
   const serves = new Set<Disposer>();
-  const link = queryLink(l.engine);
   const facts: PackageFacts = Object.freeze({
     manifest: l.manifest,
     build: l.build,
@@ -693,19 +540,6 @@ function connect(
     return l.engine.initialize(named, timeoutMs);
   };
 
-  const run = (
-    row: Method,
-    params: unknown,
-    why: Why,
-    onItems?: (items: Item[]) => void,
-    signal?: AbortSignal,
-    limits: RunLimits = {},
-  ) => {
-    const { timeoutMs, onStep } = own(limits);
-    const during = heard(onItems, onStep);
-    return call(row, params, { why, signal, timeoutMs, during }) as Promise<never>;
-  };
-
   const connection: Connection = {
     call: call as Calls["call"],
     tell,
@@ -714,7 +548,6 @@ function connect(
     package: facts,
     admission: admitting,
     remote,
-    manifest: l.manifest,
     uri,
     foreign,
     get state() {
@@ -723,30 +556,14 @@ function connect(
     get failure() {
       return l.engine.failure;
     },
-    get download() {
-      return facts.download;
-    },
-    downloadOf: facts.downloadOf,
     get negotiated() {
       const n = l.engine.negotiated;
       return Object.freeze({ host: [...n.host], worker: [...n.worker] });
     },
-    get remoteWorkers() {
-      return remote.workers;
-    },
-    get holders() {
-      return holder.holders(id);
-    },
     packageProvenance: foreignPackage ? "foreign" : "site",
     suits: (trust) => foreignPackage || ownEngine(trust) === foreign,
-    get consented() {
-      return remote.consented;
-    },
-    names: remote.names,
-    allowRemote: remote.allow,
     onState: (handler) => l.engine.onState(handler),
     autorun: () => autorunGate(),
-    ...admitting,
     start: async (role, why, options = {}) => {
       noted(why);
       admission.admit(role === "lsp" ? "check" : "run", why);
@@ -765,28 +582,8 @@ function connect(
         admits ? (text) => admission.admit("check", why, text) : undefined,
       );
     },
-    lsp: async (params, why, options) => ({
-      result: await initialize(params, why, options),
-      link: queryLink(l.engine),
-    }),
-    produce: (params, ...rest) => run(METHOD.produce, params, ...rest),
-    action: (params, ...rest) => run(METHOD.action, params, ...rest),
-    request: (method, params, options) => {
-      live();
-      return link.request(method, params, options);
-    },
-    notify: (method, params) => {
-      live();
-      link.notify(method, params);
-    },
     shared: (key, make, close) => l.shared(`page:${key}`, make, close),
     unshare: (key, value) => l.unshare(`page:${key}`, value),
-    reset: async () => {
-      await call(METHOD.reset, undefined);
-    },
-    release: (refs) => {
-      if (!closed) l.engine.release([...refs]);
-    },
     stop: () => {
       if (!closed && holder.holders(id) <= 1) l.engine.close();
     },

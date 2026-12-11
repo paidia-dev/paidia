@@ -8,8 +8,6 @@ import * as kernel from "./index.ts";
 const KERNEL_EXPORTS = [
   "HOST_FEATURES_NAMED",
   "PlaygroundError",
-  "QUERIES",
-  "QUERY_NOTIFICATIONS",
   "RpcError",
   "catalog",
   "configure",
@@ -69,12 +67,5 @@ describe("the kernel's browser entry (D111)", () => {
       expect(said).toHaveBeenCalledWith(expect.stringContaining("is not drawn"), missing),
     );
     said.mockRestore();
-  });
-
-  it("lets a query through request() only from its closed list", () => {
-    expect(kernel.QUERIES).not.toContain("playground/produce");
-    expect(kernel.QUERIES).not.toContain("initialize");
-    expect(kernel.QUERIES.some((m) => m.startsWith("textDocument/did"))).toBe(false);
-    expect(kernel.QUERY_NOTIFICATIONS).toEqual(["$/cancelRequest"]);
   });
 });

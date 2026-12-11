@@ -133,6 +133,50 @@ describe("a connection (D111)", () => {
     expect("engine" in conn.package).toBe(false);
   });
 
+  it("has exactly its members, in three groups beside the calls (D133)", async () => {
+    const { conn } = await connection();
+    const names = (o: object) => Object.keys(o).sort();
+    expect(names(conn)).toEqual([
+      "admission",
+      "autorun",
+      "call",
+      "close",
+      "failure",
+      "foreign",
+      "initialize",
+      "negotiated",
+      "on",
+      "onState",
+      "package",
+      "packageProvenance",
+      "remote",
+      "shared",
+      "start",
+      "state",
+      "stop",
+      "suits",
+      "sync",
+      "tell",
+      "unshare",
+      "uri",
+    ]);
+    expect(names(conn.admission)).toEqual(["admit", "carry", "dropCarry", "reader"]);
+    expect(names(conn.remote)).toEqual(["allow", "consented", "facts", "names", "workers"]);
+    expect(names(conn.package)).toEqual([
+      "base",
+      "build",
+      "download",
+      "downloadOf",
+      "grammar",
+      "grammarSource",
+      "index",
+      "manifest",
+      "provenance",
+      "root",
+    ]);
+    for (const group of [conn.admission, conn.remote]) expect(Object.isFrozen(group)).toBe(true);
+  });
+
   it("starts the engine once, and admits a run there (D105)", async () => {
     const { conn, engine } = await connection();
     const foreign = { provenance: "foreign" as const, text: "evil()" };
