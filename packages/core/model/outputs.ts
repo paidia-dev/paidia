@@ -26,8 +26,9 @@ import { codeRangeOf, resolveRange, toDocumentRange } from "../code-range.ts";
 import { composedDocument, contributed, documentLayout, makeWhy } from "./document.ts";
 import { asError } from "./errors.ts";
 import { installed } from "./hosts.ts";
+import { reachesRemote } from "./internals.ts";
 import type { Parts } from "./parts.ts";
-import { connect, engineReady, holds, placed, START_STEP_MS, syncHeadless } from "./session.ts";
+import { connect, engineReady, placed, START_STEP_MS, syncHeadless } from "./session.ts";
 import { fire, touched } from "./state.ts";
 import type { Live, PlaygroundOptions, Run, RunOptions } from "./types.ts";
 
@@ -198,6 +199,24 @@ function isLiveOutput(me: Parts, id: string): boolean {
   if (live === "all") return true;
   if (live === "none" || live === "shown") return false;
   return live.includes(id);
+}
+
+// ---- running
+
+/** A feature holds this run, or output that follows the code, back (the remote, until the reader agrees). */
+export function holds(
+  me: Parts,
+  conn: Connection,
+  kind: "reader" | "host" | "auto",
+  by: By | "auto",
+  check = false,
+): boolean {
+  let held = false;
+  for (const client of me.hosts.clients) if (client.held?.(conn, kind, by, check)) held = true;
+  // No feature to ask the reader: an output that follows the code never starts a remote.
+  return (
+    held || (kind === "auto" && reachesRemote(conn, "outputs") && !me.hosts.features.has("remote"))
+  );
 }
 
 /** Produces the live `change` and `demand` outputs that are empty or stale, once the engine is ready. */

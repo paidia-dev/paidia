@@ -25,7 +25,7 @@ import { editorRung, needEditor } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
 import { installed } from "./hosts.ts";
 import { reachesRemote } from "./internals.ts";
-import { produceDue } from "./outputs.ts";
+import { holds, produceDue } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { refresh } from "./state.ts";
 import type { LanguageInfo } from "./types.ts";
@@ -179,24 +179,6 @@ export function language(me: Parts): LanguageInfo | undefined {
     license: conn.manifest.license,
     foreign: conn.packageProvenance === "foreign",
   };
-}
-
-// ---- running
-
-/** A feature holds this run, or output that follows the code, back (the remote, until the reader agrees). */
-export function holds(
-  me: Parts,
-  conn: Connection,
-  kind: "reader" | "host" | "auto",
-  by: By | "auto",
-  check = false,
-): boolean {
-  let held = false;
-  for (const client of me.hosts.clients) if (client.held?.(conn, kind, by, check)) held = true;
-  // No feature to ask the reader: an output that follows the code never starts a remote.
-  return (
-    held || (kind === "auto" && reachesRemote(conn, "outputs") && !me.hosts.features.has("remote"))
-  );
 }
 
 /**
