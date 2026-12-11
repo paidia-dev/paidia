@@ -8,13 +8,13 @@ import type {
   Engine,
   EngineOptions,
   EngineState,
-  FilesState,
   PlacementState,
   RunsState,
   WorkersState,
 } from "../engine.ts";
 import type { Peer } from "../peer.ts";
 import type { DocumentsState } from "./documents.ts";
+import type { FilesState } from "./files.ts";
 
 /** What one engine is made of: the argument every function of the engine's modules takes first. */
 export interface EngineParts {
