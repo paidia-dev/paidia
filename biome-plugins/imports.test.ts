@@ -93,6 +93,8 @@ const files: Record<string, { passes: string[]; refused: string[] }> = {
     refused: ["react", "void import(name);"],
   },
   "packages/core/features/node-rig.ts": { passes: ["../../build/x.ts"], refused: ["vue"] },
+  // The Node side's raw JSON-RPC driver: kernel/node.ts (in the loop below) and tests alone import it.
+  "packages/kernel/x.test.ts": { passes: ["./rpc.ts"], refused: [] },
   // Directories that bear the name of build output, which Biome skips at the root alone.
   "packages/core/result/y.ts": { passes: [], refused: ["../../kernel/x.ts"] },
   "packages/core/dist-x/y.ts": { passes: [], refused: ["../../kernel/x.ts"] },
@@ -101,12 +103,17 @@ const files: Record<string, { passes: string[]; refused: string[] }> = {
 };
 
 for (const [layer, may] of Object.entries(LAYERS)) {
-  // A file of the layer, and one a level down, which needs no rule of its own.
-  for (const [file, up] of [
+  // A file of the layer, and one a level down, which needs no rule of its own. The kernel's
+  // node.ts has an override of its own in biome.json: the kernel's rules, and the raw driver.
+  const variants: (readonly [string, string])[] = [
     [`packages/${layer}/x.ts`, "../"],
     [`packages/${layer}/sub/x.ts`, "../../"],
-  ] as const) {
+  ];
+  if (layer === "kernel") variants.push(["packages/kernel/node.ts", "../"]);
+  for (const [file, up] of variants) {
+    const driver = file.endsWith("/node.ts");
     const passes = ["./y.ts", "./sub/y.ts", ...may.map((name) => `${up}${name}/x.ts`)];
+    if (driver) passes.push("./rpc.ts");
     if (up !== "../") passes.push("../y.ts", "../other/y.ts");
     if (ENTRY.includes(layer)) passes.push(`${up}kernel/index.ts`);
     files[file] = {
@@ -118,7 +125,12 @@ for (const [layer, may] of Object.entries(LAYERS)) {
         "svelte",
         "solid-js",
         "@angular/core",
-        ...(layer === "kernel" ? ["paidia/core", "@codemirror/view"] : []),
+        ...(layer === "kernel"
+          ? [
+              ...["paidia/core", "@codemirror/view"],
+              ...(driver ? [] : [up === "../" ? "./rpc.ts" : "../rpc.ts"]),
+            ]
+          : []),
         ...(["kernel", ...ENTRY].includes(layer) ? [] : ["paidia/data"]),
         ...crooked(up).map((path) =>
           // From the kernel the wall is the other way round.

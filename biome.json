@@ -343,6 +343,43 @@
                       "{paidia,@codemirror,@lezer,shiki,@shikijs,marked}/**"
                     ],
                     "message": "Layers (docs/plan.md D108, D111): the kernel imports packages/protocol, packages/data, the frame's messages and the switches of packages/sandbox, never the model, a feature, the editor, the highlighter or the view."
+                  },
+                  {
+                    "group": ["**/rpc.ts"],
+                    "message": "kernel/rpc.ts is the Node side's raw JSON-RPC driver: only kernel/node.ts and tests import it (docs/plan.md D133)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/kernel/node.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": [
+                      "../../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
+                      "!**/../{protocol,data,frame,sandbox}/**",
+                      "{paidia,shiki,marked}",
+                      "{paidia,@codemirror,@lezer,shiki,@shikijs,marked}/**"
+                    ],
+                    "message": "Layers (docs/plan.md D108, D111): the kernel imports packages/protocol, packages/data, the frame's messages and the switches of packages/sandbox, never the model, a feature, the editor, the highlighter or the view."
                   }
                 ]
               }

@@ -1,8 +1,9 @@
 /**
- * A JSON-RPC client on a channel of strings, for code under Node and the tests' harness: requests
- * with timeouts and cancellation, notifications, and the requests a server sends back. It lets the
- * conformance kit drive a server by any method, also one the protocol does not have. A page's
- * connection goes through the kernel's peer (`peer.ts`), and no chunk of the page holds this file.
+ * The Node side's raw JSON-RPC driver on a channel of strings: requests with timeouts and
+ * cancellation, notifications, and the requests a server sends back. It lets the conformance kit
+ * drive a server by any method, also one the protocol does not have, and is exported to it as
+ * `Client` by `node.ts`. Only `node.ts`, tests and the tests' harness page import it (`biome.json`);
+ * a page's connection goes through the kernel's peer (`peer.ts`) and the protocol's table.
  *
  * Every message from a server is parsed and checked as JSON-RPC 2.0 before
  * anything reads it (`parseMessage`): a package's worker can say anything.
