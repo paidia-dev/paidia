@@ -40,12 +40,12 @@ import type {
  * the language server there and run the outputs here, or the reverse.
  */
 export function reachesRemote(
-  conn: Pick<Connection, "manifest" | "remoteWorkers">,
+  { package: { manifest }, remote }: Pick<Connection, "package" | "remote">,
   role: Role,
 ): boolean {
-  const { workers } = conn.manifest;
-  return workersFor(conn.manifest, [role]).some((i) =>
-    conn.remoteWorkers.includes((workers[i] as (typeof workers)[number]).id),
+  const { workers } = manifest;
+  return workersFor(manifest, [role]).some((i) =>
+    remote.workers.includes((workers[i] as (typeof workers)[number]).id),
   );
 }
 

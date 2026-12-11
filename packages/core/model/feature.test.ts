@@ -136,9 +136,7 @@ describe("a feature on the model core", () => {
     const model = modelOf();
     const link = model.use(
       third("acme.q", (host) => {
-        // The server's questions, as the kernel lists them.
-        expect(() => host.link(["textDocument/hover"], ["$/cancelRequest"])).not.toThrow();
-        // `initialize`, a document sync and `produce` are not queries: the kernel refuses them.
+        // `initialize`, a document sync and `produce` are not queries.
         for (const method of [
           "initialize",
           "textDocument/didOpen",
@@ -146,9 +144,9 @@ describe("a feature on the model core", () => {
           "textDocument/didClose",
           "playground/produce",
           "playground/action",
+          "$/cancelRequest",
         ])
           expect(() => host.link([method as never]), method).toThrow(TypeError);
-        expect(() => host.link([], ["textDocument/didOpen" as never])).toThrow(TypeError);
         return host.link(["textDocument/hover"]);
       }),
     ) as Link;

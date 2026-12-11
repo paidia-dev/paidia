@@ -4,13 +4,9 @@
  * `./internals.ts`).
  */
 
-import {
-  type Connection,
-  QUERIES,
-  QUERY_NOTIFICATIONS,
-  type QueryMethod,
-  type QueryNotification,
-} from "../../kernel/index.ts";
+import type { Connection } from "../../kernel/index.ts";
+import { type Deferred, METHOD, type Method, type PageRequest } from "../../protocol/index.ts";
+import { unknown } from "../../protocol/schema.ts";
 import {
   composedDocument,
   contributed,
@@ -23,7 +19,7 @@ import {
 } from "./document.ts";
 import { editorRung } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
-import type { Feature, FeatureApis, FeatureHost, Link } from "./feature.ts";
+import type { Feature, FeatureApis, FeatureHost, Link, QueryMethod } from "./feature.ts";
 import {
   BUILTIN,
   type BuiltinFeature,
@@ -120,7 +116,7 @@ function hostFor(me: Parts, feature: Feature, own: boolean): FeatureHost | Built
       me.document.codeListeners.add(listener);
       return off(me.document.codeListeners, listener);
     },
-    link: (methods, notifications = []) => link(me, methods, notifications),
+    link: (methods) => link(me, methods),
     onDispose: (run) => void me.hosts.disposers.push(run),
   };
   return own ? { ...host, core: internals(me) } : host;
@@ -186,31 +182,32 @@ function internals(me: Parts): Internals {
   };
 }
 
-/** The language server's queries from the methods a feature named, over the connection's closed list (D111). */
-function link(
-  me: Parts,
-  methods: readonly QueryMethod[],
-  notifications: readonly QueryNotification[],
-): Link {
+/** The rows of the language server's queries, by name: none needs an admission (D133). */
+const queries: ReadonlyMap<
+  string,
+  PageRequest<unknown, Deferred, "none">
+> = /* @__PURE__ */ new Map(
+  Object.values<Method>(METHOD)
+    .filter(({ from, role }) => from === "host" && role === "lsp")
+    .map((row) => [row.name, row as PageRequest<unknown, Deferred, "none">]),
+);
+
+/** The language server's queries from the methods a feature named, and no other method (D117). */
+function link(me: Parts, methods: readonly QueryMethod[]): Link {
   for (const m of methods)
-    if (!(QUERIES as readonly string[]).includes(m))
-      throw new TypeError(`${m} is not a query: a feature's link sends only ${QUERIES.join(", ")}`);
-  for (const n of notifications)
-    if (!(QUERY_NOTIFICATIONS as readonly string[]).includes(n))
+    if (!queries.has(m))
       throw new TypeError(
-        `${n} is not a query notification: a feature's link sends only ${QUERY_NOTIFICATIONS.join(", ")}`,
+        `${m} is not a query: a feature's link sends only ${[...queries.keys()].join(", ")}`,
       );
+  const named = new Set<string>(methods);
   return {
-    request: async <T>(method: QueryMethod, params?: unknown, options?: { timeoutMs?: number }) => {
-      if (!methods.includes(method))
-        throw new TypeError(`this feature's link did not name ${method}`);
+    request: async <T>(method: QueryMethod, params?: unknown, options = {}) => {
+      const row = named.has(method) ? queries.get(method) : undefined;
+      if (!row) throw new TypeError(`this feature's link did not name ${method}`);
       await me.session.ready;
-      return (await placed(me)).request<T>(method, params, options).result;
-    },
-    notify: (method, params) => {
-      if (!notifications.includes(method))
-        throw new TypeError(`this feature's link did not name ${method}`);
-      me.session.conn?.notify(method, params);
+      const answer = await (await placed(me)).call(row, params, options);
+      const read = answer.validate(unknown());
+      return (read.ok ? read.value : undefined) as T;
     },
   };
 }

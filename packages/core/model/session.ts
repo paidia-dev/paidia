@@ -118,7 +118,7 @@ function bind(me: Parts, conn: Connection): void {
     me.options.inputs &&
     me.hosts.loaders &&
     !me.hosts.features.has("input") &&
-    conn.manifest.outputs.some((o) => o.takes?.length || o.options?.length)
+    conn.package.manifest.outputs.some((o) => o.takes?.length || o.options?.length)
   )
     void me.model.loadFeature("input").catch(() => undefined);
   for (const client of me.hosts.clients) client.bind?.(conn);
@@ -205,13 +205,14 @@ export function asksServer(me: Parts): boolean {
 export function language(me: Parts): LanguageInfo | undefined {
   const conn = me.session.conn;
   if (!conn) return undefined;
+  const { manifest } = conn.package;
   return {
-    id: conn.manifest.id,
-    name: conn.manifest.name,
-    aliases: conn.manifest.aliases,
-    outputs: conn.manifest.outputs,
-    download: conn.downloadOf(roles(me)).bytes,
-    license: conn.manifest.license,
+    id: manifest.id,
+    name: manifest.name,
+    aliases: manifest.aliases,
+    outputs: manifest.outputs,
+    download: conn.package.downloadOf(roles(me)).bytes,
+    license: manifest.license,
     foreign: conn.packageProvenance === "foreign",
   };
 }
@@ -239,12 +240,12 @@ export async function engineReady(
   if (reachesRemote(l, "outputs") && !me.hosts.features.has("remote"))
     throw new PlaygroundError(
       "remote-consent",
-      `${l.manifest.name} runs on the site's remote, and this model has no \`remote\` feature to ask the reader`,
+      `${l.package.manifest.name} runs on the site's remote, and this model has no \`remote\` feature to ask the reader`,
     );
   const engine = l;
   const stepName = (s: EngineState): string =>
     s.kind === "loading"
-      ? `downloading ${l.manifest.name}`
+      ? `downloading ${l.package.manifest.name}`
       : s.kind === "restarting"
         ? "restarting the engine"
         : "starting the engine";
@@ -329,14 +330,14 @@ function startRoles(me: Parts, l: Connection): Role[] {
  * roles run.
  */
 function serverHeld(me: Parts, l: Connection): boolean {
-  return reachesRemote(l, "lsp") && !(l.consented && me.hosts.features.has("remote"));
+  return reachesRemote(l, "lsp") && !(l.remote.consented && me.hosts.features.has("remote"));
 }
 
 /** Whether this playground has a language server: the `full` rung, and a worker that serves `lsp`. */
 export function hasLanguageServer(me: Parts, l: Connection): boolean {
   return (
     editorRung(me) === "full" &&
-    l.manifest.workers.some((w) => w.serves.includes("lsp")) &&
+    l.package.manifest.workers.some((w) => w.serves.includes("lsp")) &&
     !serverHeld(me, l)
   );
 }
@@ -354,7 +355,7 @@ export async function connect(me: Parts, l: Connection): Promise<void> {
   )
     await me.model.loadFeature("lsp").catch(() => undefined);
   // This browser runs a fallback variant: the feature says what it lacks of the first's (D94, D130).
-  if (l.download.variant > 0 && me.hosts.loaders?.degradations)
+  if (l.package.download.variant > 0 && me.hosts.loaders?.degradations)
     await me.model.loadFeature("degradations").catch(() => undefined);
   await Promise.all([...me.hosts.clients].map((client) => client.connect?.(l)));
 }
@@ -373,7 +374,7 @@ function initialized(me: Parts, l: Connection): Promise<void> {
   const locale = me.options.locale;
   return l.shared("lsp-initialized", () => {
     const made = l
-      .lsp(
+      .initialize(
         {
           processId: null,
           rootUri: null,
@@ -393,7 +394,7 @@ function initialized(me: Parts, l: Connection): Promise<void> {
         // part of it, and one that did is told with the others.
         { roles: ["outputs"] },
       )
-      .then(({ link }) => link.close());
+      .then(() => undefined);
     made.catch(() => l.unshare("lsp-initialized", made));
     return made;
   });
@@ -418,7 +419,7 @@ export async function syncHeadless(me: Parts): Promise<void> {
       params: {
         textDocument: {
           uri: uri(me),
-          languageId: l.manifest.languageId ?? l.manifest.id,
+          languageId: l.package.manifest.languageId ?? l.package.manifest.id,
           version: 1,
           text,
         },
@@ -466,7 +467,7 @@ export async function activate(me: Parts, options: { by?: By } = {}): Promise<vo
   // A server on the site's remote starts with the press that agrees to check the code there (D125).
   const by = options.by ?? "host";
   const held = me.session.conn;
-  if (held && holds(me, held, held.reader(by) ? "reader" : "host", by, true)) return;
+  if (held && holds(me, held, held.admission.reader(by) ? "reader" : "host", by, true)) return;
   askServerAgain(me);
   const controller = new AbortController();
   const l = await engineReady(me, START_STEP_MS, controller.signal, "lsp", by).catch((e) => {

@@ -128,7 +128,7 @@ export function loadText(
   if (as === "foreign" || (me.document.provenance === "foreign" && next === me.model.code))
     provenanceIs(me, "foreign");
   else provenanceIs(me, "page");
-  me.session.conn?.dropCarry();
+  me.session.conn?.admission.dropCarry();
   if (me.attach.editor) me.attach.editor.applyRemote(diffText(me.attach.editor.text(), next));
   else {
     me.document.code = next;
@@ -151,7 +151,7 @@ export function documentLayout(me: Parts): DocumentLayout {
   return {
     setup: me.document.setup?.replace(/\n$/, ""),
     prelude: me.document.prelude?.replace(/\n$/, ""),
-    terminator: me.session.conn?.manifest.document?.terminator,
+    terminator: me.session.conn?.package.manifest.document?.terminator,
     usesLines: composedDocument(me).usesLines,
     code: me.model.code,
   };
@@ -183,15 +183,15 @@ function composable(
 }
 
 export function composedDocument(me: Parts): ComposedDocument {
-  const composed = composeChain(composable(me), me.session.conn?.manifest);
+  const composed = composeChain(composable(me), me.session.conn?.package.manifest);
   return { ...composed, hash: documentHash(composed.text) };
 }
 
 /** What an editor holds before the code: the used cells' documents, the setup and the prelude (D49, D92). */
 export function editorPrefix(me: Parts): Prefix | undefined {
-  const uses = usedDocuments(composable(me), me.session.conn?.manifest);
+  const uses = usedDocuments(composable(me), me.session.conn?.package.manifest);
   if (!me.document.setup && !me.document.prelude && uses.length === 0) return undefined;
-  const terminator = me.session.conn?.manifest.document?.terminator;
+  const terminator = me.session.conn?.package.manifest.document?.terminator;
   return {
     ...(uses.length > 0 ? { uses } : {}),
     ...(me.document.setup ? { setup: me.document.setup.replace(/\n$/, "") } : {}),
@@ -215,7 +215,7 @@ export function applyChanges(
   if (options.as === "reader") {
     // A server's edit or the site's call for the reader: not typing, so no admission follows it.
     readerWrote(me);
-    me.session.conn?.dropCarry();
+    me.session.conn?.admission.dropCarry();
     me.document.nextBy = "host";
     if (me.attach.editor) me.attach.editor.applyLocal(changes);
     else {
@@ -230,7 +230,7 @@ export function applyChanges(
   // A remote change is somebody else's text in the code (D105).
   if (changes.length > 0) {
     provenanceIs(me, "foreign");
-    me.session.conn?.dropCarry();
+    me.session.conn?.admission.dropCarry();
   }
   if (me.attach.editor) me.attach.editor.applyRemote(changes);
   else {
@@ -279,8 +279,8 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
     // carries the admission to the new text; any other edit stops it. The site's
     // `insertText()` does not make the code theirs (D105).
     if (me.document.nextBy !== "host") readerWrote(me);
-    if (typed) me.session.conn?.carry(before, after);
-    else me.session.conn?.dropCarry();
+    if (typed) me.session.conn?.admission.carry(before, after);
+    else me.session.conn?.admission.dropCarry();
     codeIs(me, code, me.document.nextBy === "host" ? "host" : "reader", "editor");
   }
 }
@@ -302,7 +302,7 @@ export async function loadStored(me: Parts, force = false): Promise<boolean> {
   const l = me.session.conn;
   // Disposed before the package was in: nothing to look up.
   if (!l) return false;
-  const names = new Set([options.language, l.manifest.id, ...l.manifest.aliases]);
+  const names = new Set([options.language, l.package.manifest.id, ...l.package.manifest.aliases]);
   let found: { text: string; provenance: Provenance; input?: unknown } | undefined;
   for (const source of [...me.document.sources].sort((a, b) => a.rank - b.rank)) {
     found = await source.lookup(names, force);
@@ -315,7 +315,7 @@ export async function loadStored(me: Parts, force = false): Promise<boolean> {
   }
   if (!force && (me.document.hostOwned || me.document.edited)) return true;
   provenanceIs(me, found.provenance);
-  me.session.conn?.dropCarry();
+  me.session.conn?.admission.dropCarry();
   me.document.code = found.text;
   if (me.attach.editor) me.attach.editor.applyRemote(diffText(me.attach.editor.text(), found.text));
   // The reader's input that came with it (D91).
@@ -365,7 +365,7 @@ function whyDocument(me: Parts): WhyDocument {
     // The composed document's most foreign part decides: a cell that builds on foreign code runs that code too (D92, D115).
     provenance: trust(me),
     since: sinceNow(me),
-    text: composeChain(composable(me), me.session.conn?.manifest).text,
+    text: composeChain(composable(me), me.session.conn?.package.manifest).text,
   };
 }
 

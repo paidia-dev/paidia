@@ -36,7 +36,7 @@
 
 import type { CodeRange, ItemsDetail, OutputSnapshot, RunResult } from "../../data/snapshot.ts";
 import { type By, type CatalogView, catalog } from "../../kernel/index.ts";
-import type { OutputDecl, Range } from "../../protocol/index.ts";
+import { METHOD, type OutputDecl, type Range } from "../../protocol/index.ts";
 import { CELL, type Cell, cellsOf } from "../cells.ts";
 import type { TextChange } from "../changes.ts";
 import { codeRangeOf, firstLineOf, toCodeRange as toCode } from "../code-range.ts";
@@ -220,7 +220,7 @@ export class Model extends EventTarget {
   }
 
   get outputs(): readonly OutputDecl[] {
-    return this.#m.session.conn?.manifest.outputs ?? [];
+    return this.#m.session.conn?.package.manifest.outputs ?? [];
   }
 
   get workerFeatures(): readonly string[] {
@@ -321,7 +321,7 @@ export class Model extends EventTarget {
 
   /** The package's id once it is loaded: dependencies in another language are refused by it. */
   get languageId(): string | undefined {
-    return this.#m.session.conn?.manifest.id;
+    return this.#m.session.conn?.package.manifest.id;
   }
 
   get dependsOn(): readonly (Playground | string)[] {
@@ -420,7 +420,7 @@ export class Model extends EventTarget {
   async reset(): Promise<void> {
     const l = this.#m.session.conn;
     this.cancel();
-    if (l && l.state.kind === "ready") await l.reset().catch(() => {});
+    if (l && l.state.kind === "ready") await l.call(METHOD.reset, undefined).catch(() => {});
     clearOutputs(this.#m);
     if (this.#m.attach.editor) this.#m.attach.editor.setText(this.#m.document.original);
     else {

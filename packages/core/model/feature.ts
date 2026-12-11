@@ -5,7 +5,7 @@
  * gets nothing more from the framework. It reaches the public model, a slice of the snapshot,
  * parts of the document, the changes of the code, and the language server's queries through
  * `link()`; never a port, a launcher, a setting, a document sync, `initialize`, `start`, or
- * `produce` (the kernel refuses those from a link).
+ * `produce` (a link refuses them).
  *
  * `use(feature)` installs one on a model, once; `loadFeature(name)` imports a built-in one by
  * its name in `modules.ts` (the facade and the elements use it). A site that bundles `createModel`
@@ -15,8 +15,7 @@
  * single user at the release goes.
  */
 
-import type { QueryMethod, QueryNotification } from "../../kernel/index.ts";
-import type { PlaygroundError } from "../../protocol/index.ts";
+import type { METHOD, PlaygroundError } from "../../protocol/index.ts";
 import type { Provenance } from "../storage.ts";
 import type { Model } from "./model.ts";
 
@@ -66,14 +65,20 @@ export interface DocumentContribution {
   readonly error?: PlaygroundError | undefined;
 }
 
+/** A question to the language server about the document, by its name in LSP (docs/protocol.md §4). */
+export type QueryMethod = Extract<
+  (typeof METHOD)[keyof typeof METHOD],
+  { from: "host"; role: "lsp" }
+>["name"];
+
 /** The language server's queries from a feature: the methods it named, nothing else. */
 export interface Link {
+  /** `params` fit the method and name this playground's document; aborting `signal` cancels the query. */
   request<T = unknown>(
     method: QueryMethod,
     params?: unknown,
-    options?: { timeoutMs?: number },
+    options?: { timeoutMs?: number; signal?: AbortSignal },
   ): Promise<T>;
-  notify(method: QueryNotification, params?: unknown): void;
 }
 
 /** What a feature may touch. */
@@ -96,11 +101,10 @@ export interface FeatureHost {
   /** Called with each change of the code (storage). */
   onCode(listener: (change: CodeChange) => void): Disposer;
   /**
-   * The language server's requests from `methods` and notifications from `notifications`:
-   * the kernel's closed list of queries. A method that carries or runs the document
+   * The language server's queries from `methods`. A method that carries or runs the document
    * (`initialize`, `textDocument/didOpen`, `playground/produce`) is refused with a `TypeError`.
    */
-  link(methods: readonly QueryMethod[], notifications?: readonly QueryNotification[]): Link;
+  link(methods: readonly QueryMethod[]): Link;
   /** Runs once when the model is disposed. */
   onDispose(run: () => void): void;
 }

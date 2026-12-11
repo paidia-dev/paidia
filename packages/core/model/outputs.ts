@@ -12,10 +12,11 @@ import {
   type RunResult,
   validateSnapshot,
 } from "../../data/snapshot.ts";
-import type { By, Connection, RunLimits } from "../../kernel/index.ts";
+import { type By, type Connection, serve } from "../../kernel/index.ts";
 import {
   applyItems,
   type Item,
+  METHOD,
   type OutputDecl,
   PlaygroundError,
   type ProduceParams,
@@ -182,7 +183,7 @@ export function scheduleLive(me: Parts): void {
   if (l?.state.kind !== "ready") return;
   clearTimeout(me.outputs.changeTimer);
   me.outputs.changeTimer = setTimeout(() => {
-    const due = l.manifest.outputs.filter(
+    const due = l.package.manifest.outputs.filter(
       (o) => o.triggers.includes("change") && isLiveOutput(me, o.id),
     );
     for (const o of due) void produce(me, o.id, "auto", "change").catch(() => {});
@@ -240,7 +241,7 @@ export function holds(
 export function produceDue(me: Parts): void {
   const l = me.session.conn;
   if (!l || me.disposed || l.state.kind !== "ready") return;
-  for (const o of l.manifest.outputs) {
+  for (const o of l.package.manifest.outputs) {
     if (!o.triggers.includes("change") && !o.triggers.includes("demand")) continue;
     if (!isLiveOutput(me, o.id) || me.outputs.running.has(o.id)) continue;
     if (me.outputs.autoTried.get(o.id) === composedDocument(me).hash && !isStaleOut(me, o.id))
@@ -296,7 +297,7 @@ export function snapshotOf(me: Parts, id: string): OutputSnapshot {
   return {
     snapshot: 1,
     output: id,
-    language: me.session.conn?.manifest.id ?? me.options.language,
+    language: me.session.conn?.package.manifest.id ?? me.options.language,
     items: o ? [...o.items] : [],
     status: o?.status ?? "idle",
     ...(o?.code === undefined ? {} : { code: o.code }),
@@ -338,7 +339,8 @@ function show(me: Parts, id: string, next: Item[], replace: boolean): void {
   const o = me.outputs.outs.get(id) as OutState;
   const before = o.items;
   const after = replace ? next : applyItems(before, next);
-  me.session.conn?.release(releasedRefs(o.seeded ? [] : before, after));
+  const refs = releasedRefs(o.seeded ? [] : before, after);
+  if (refs.length > 0) me.session.conn?.tell(METHOD.release, { refs });
   o.items = after;
 }
 
@@ -346,7 +348,7 @@ export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[
   const list = Array.isArray(given) ? given : [given];
   void me.session.ready.then(
     () => {
-      const manifest = (me.session.conn as Connection).manifest;
+      const manifest = (me.session.conn as Connection).package.manifest;
       for (const value of list) {
         const checked = validateSnapshot(value);
         const snapshot = checked.snapshot;
@@ -420,13 +422,13 @@ async function runMany(
   const conn = me.session.placing ? await placed(me) : (me.session.conn as Connection);
   // Foreign code waits for the reader's own Run (D105): the kernel refuses, before anything starts.
   const by = options.by ?? "host";
-  conn.admit(makeWhy(me, by));
-  run.by = conn.reader(by) ? "reader" : "host";
+  conn.admission.admit(makeWhy(me, by));
+  run.by = conn.admission.reader(by) ? "reader" : "host";
   // The reader's agreement to send the code to the site's remote (D93, D115): only a press through
   // an element that names its host carries it. A press without it is held back, and the view asks.
   if (holds(me, conn, run.by, by)) return { run, outputs: {} };
   askServerAgain(me);
-  const manifest = (me.session.conn as Connection).manifest;
+  const manifest = (me.session.conn as Connection).package.manifest;
   const ids =
     wanted === undefined
       ? manifest.outputs.filter((o) => o.triggers.includes("run")).map((o) => o.id)
@@ -497,7 +499,7 @@ async function produce(
     throw asError(e);
   });
   const l = me.session.conn as Connection;
-  const decl = l.manifest.outputs.find((o) => o.id === id) as OutputDecl;
+  const decl = l.package.manifest.outputs.find((o) => o.id === id) as OutputDecl;
   // An output that follows the code never starts a remote by itself (D93): it waits for the reader's Run.
   if (by === "auto" && holds(me, l, "auto", "auto")) return snapshotOf(me, id);
   const kind = trigger ?? ownTrigger(decl);
@@ -506,7 +508,7 @@ async function produce(
   if (joined) throw joined;
   const info: RunInfo = extra.run ?? {
     id: `run-${++nextRun}`,
-    by: by === "auto" ? "auto" : l.reader(by) ? "reader" : "host",
+    by: by === "auto" ? "auto" : l.admission.reader(by) ? "reader" : "host",
     trigger: kind,
     ...(extra.action ? { action: { id: extra.action.id, item: extra.action.item } } : {}),
   };
@@ -568,26 +570,31 @@ async function produce(
     await connect(me, conn);
     await syncHeadless(me);
     if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
-    const limits: RunLimits = {
-      ...(limit === undefined ? {} : { timeoutMs: limit }),
-      onStep: (step) => {
+    const during = [
+      serve(METHOD.items, ({ items }) => {
+        if (me.outputs.controllers.get(id) !== controller) return;
+        show(me, id, items, false);
+        outputMoved(me, id);
+        emit(me, id, false);
+      }),
+      serve(METHOD.progress, ({ step }) => {
         state.step = step;
         touched(me);
-      },
-    };
-    const stream = (streamed: Item[]) => {
-      if (me.outputs.controllers.get(id) !== controller) return;
-      show(me, id, streamed, false);
-      outputMoved(me, id);
-      emit(me, id, false);
-    };
+      }),
+    ];
     const selection = me.attach.editor?.selection();
     const firstLine = doc.firstLine;
     const range = decl.needs ? needsRange(me, options.range, selection, decl) : undefined;
     // The kernel admits the produce (D105) and makes a worker's timeout the error `timeout`.
-    const why = makeWhy(me, by);
+    const asking = {
+      why: makeWhy(me, by),
+      signal,
+      during,
+      ...(limit === undefined ? {} : { timeoutMs: limit }),
+    };
     const result = extra.action
-      ? await conn.action(
+      ? await conn.call(
+          METHOD.action,
           {
             output: id,
             textDocument: { uri: conn.uri },
@@ -595,12 +602,10 @@ async function produce(
             action: extra.action.id,
             ...(extra.action.args === undefined ? {} : { args: extra.action.args }),
           },
-          why,
-          stream,
-          signal,
-          limits,
+          asking,
         )
-      : await conn.produce(
+      : await conn.call(
+          METHOD.produce,
           {
             output: id,
             textDocument: { uri: conn.uri },
@@ -613,10 +618,7 @@ async function produce(
             ...(firstLine > 0 ? { firstLine } : {}),
             ...inputsOf(decl, runInputs(me, id, options)),
           },
-          why,
-          stream,
-          signal,
-          limits,
+          asking,
         );
     if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
     show(me, id, result.items ?? [], kind === "change" && !extra.action);
@@ -683,7 +685,7 @@ export function act(
     );
   const run: RunInfo = {
     id: `run-${++nextRun}`,
-    by: me.session.conn?.reader(by) ? "reader" : "host",
+    by: me.session.conn?.admission.reader(by) ? "reader" : "host",
     trigger: "demand",
     action: { id: action, item },
   };

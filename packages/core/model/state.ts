@@ -90,7 +90,7 @@ function computeState(me: Parts): PlaygroundState {
   const variant =
     engine?.kind === "ready" && l
       ? ({
-          runtime: l.download.runtime.includes("js") ? "js" : "wasm",
+          runtime: l.package.download.runtime.includes("js") ? "js" : "wasm",
           ...(engine.fallbackInfo ? { fallback: engine.fallbackInfo } : {}),
         } as const)
       : undefined;
@@ -171,7 +171,7 @@ function coreSlices(me: Parts): CoreSlices {
     state: slice(() => ({
       state: me.state.current,
       phase: phase(me),
-      examples: me.session.conn?.manifest.examples.length ?? 0,
+      examples: me.session.conn?.package.manifest.examples.length ?? 0,
     })),
     outputs: slice(() => outputKeys(me)),
     editor: slice(() => ({
