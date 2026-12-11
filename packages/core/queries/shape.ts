@@ -4,8 +4,25 @@
  * can make it say anything, so every answer is validated here before the session
  * hands it on, and what does not fit is dropped, not guessed. No DOM, no
  * CodeMirror.
+ *
+ * The schema library judges each value (D136). What this file adds is how much one that does not
+ * fit takes with it: a member this host can do without only itself, a member it needs its object,
+ * an entry never its list.
  */
 import type { Position, Range } from "../../protocol/index.ts";
+import {
+  is,
+  literal,
+  map,
+  number,
+  object,
+  oneOf,
+  type Schema,
+  string,
+  tuple,
+  union,
+  unknown,
+} from "../../protocol/schema.ts";
 
 /** The most entries of one list an answer may carry. */
 const MAX_ITEMS = 10_000;
@@ -111,63 +128,126 @@ export interface SemanticToken {
   type: string;
 }
 
-type Obj = Record<string, unknown>;
+/** Reads a value: what this host takes from it, or undefined when it does not fit. */
+type Read<T> = (value: unknown) => T | undefined;
+type Reads<T> = { readonly [K in keyof T]: Read<T[K]> };
+type Members = Record<string, unknown>;
 
-function obj(value: unknown): Obj | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Obj)
-    : undefined;
+/** What `to` makes of a value that fits the schema. */
+function reading<I, O>(schema: Schema<I>, to: (value: I) => O | undefined): Read<O> {
+  const reader = map(schema, to);
+  return (value) => {
+    const result = reader.read(value);
+    return result.ok ? result.value : undefined;
+  };
 }
 
-function list(value: unknown): unknown[] {
-  return Array.isArray(value) ? value.slice(0, MAX_ITEMS) : [];
+const fits = <T>(schema: Schema<T>): Read<T> => reading(schema, (value) => value);
+
+/**
+ * A list's first entries, each in its place: a hole, which a structured clone keeps, is an undefined
+ * entry. `array()` does not judge it, because it would walk the entries past the limit too.
+ */
+const entries: Read<unknown[]> = (value) =>
+  Array.isArray(value) ? Array.from(value.slice(0, MAX_ITEMS)) : undefined;
+
+/** The entries of a list that `read` takes. */
+const list =
+  <T>(read: Read<T>): Read<T[]> =>
+  (value) =>
+    entries(value)?.flatMap((entry) => {
+      const taken = read(entry);
+      return taken === undefined ? [] : [taken];
+    });
+
+/** The same, and no entries for what is no list. */
+function each<T>(read: Read<T>): (value: unknown) => T[] {
+  const taken = list(read);
+  return (value) => taken(value) ?? [];
 }
 
-function uint(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+/** The same, for a list with at least one entry that fits. */
+function some<T>(read: Read<T>): Read<T[]> {
+  const taken = list(read);
+  return (value) => {
+    const found = taken(value);
+    return found?.length ? found : undefined;
+  };
 }
 
-function position(value: unknown): Position | undefined {
-  const o = obj(value);
-  return o && uint(o["line"]) && uint(o["character"])
-    ? { line: o["line"], character: o["character"] }
-    : undefined;
+/**
+ * An object's members, each read on its own: every one of `needs`, or the object does not fit, and
+ * those of `may` that fit; or what `to` makes of them and of the server's own object.
+ */
+function fields<N extends object, M extends object>(
+  needs: Reads<N>,
+  may?: Reads<M>,
+): Read<N & Partial<M>>;
+function fields<N extends object, M extends object, O>(
+  needs: Reads<N>,
+  may: Reads<M>,
+  to: (taken: N & Partial<M>, value: Members) => O | undefined,
+): Read<O>;
+function fields(
+  needs: Reads<Members>,
+  may: Reads<Members> = {},
+  to: (taken: Members, value: Members) => unknown = (taken) => taken,
+): Read<unknown> {
+  const reads = Object.entries({ ...needs, ...may });
+  return reading(object({}), (value: Members) => {
+    const taken: Members = {};
+    for (const [name, read] of reads) {
+      const member = read(value[name]);
+      if (member !== undefined) taken[name] = member;
+      else if (Object.hasOwn(needs, name)) return undefined;
+    }
+    return to(taken, value);
+  });
 }
 
-export function range(value: unknown): Range | undefined {
-  const o = obj(value);
-  const start = position(o?.["start"]);
-  const end = position(o?.["end"]);
-  return start && end ? { start, end } : undefined;
-}
+const whole = number({ integer: true, minimum: 0 });
+const uint = fits(whole);
+const text = fits(string());
+/** A text with something in it. */
+const words = fits(string({ minLength: 1 }));
+const yes = fits(literal(true));
+/** An object, whatever its members are. */
+const anObject = fits(object({}));
 
-function text(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
-}
+const position: Read<Position> = fields({ line: uint, character: uint });
+export const range: Read<Range> = fields({ start: position, end: position });
+
+const markupObject = fields(
+  { value: text },
+  { language: text, kind: fits(oneOf(["markdown", "plaintext"])) },
+  ({ value, language, kind = "plaintext" }): Markup =>
+    language === undefined
+      ? { kind, value }
+      : {
+          kind: "markdown",
+          value: `\`\`\`${language.replace(/[^\w+#.-]/g, "")}\n${value}\n\`\`\``,
+        },
+);
 
 /** Markup from the forms LSP allows: a string, a `MarkupContent`, or a `MarkedString`. */
 export function markup(value: unknown, fallback: Markup["kind"] = "plaintext"): Markup | undefined {
-  if (typeof value === "string") return { kind: fallback, value };
-  const o = obj(value);
-  if (!o || typeof o["value"] !== "string") return undefined;
-  if (typeof o["language"] === "string")
-    return {
-      kind: "markdown",
-      value: `\`\`\`${o["language"].replace(/[^\w+#.-]/g, "")}\n${o["value"]}\n\`\`\``,
-    };
-  return { kind: o["kind"] === "markdown" ? "markdown" : "plaintext", value: o["value"] };
+  const bare = text(value);
+  return bare === undefined ? markupObject(value) : { kind: fallback, value: bare };
 }
 
-export function hover(raw: unknown): HoverAnswer | null {
-  const o = obj(raw);
-  if (!o) return null;
-  const parts = Array.isArray(o["contents"]) ? list(o["contents"]) : [o["contents"]];
-  // A bare string or marked string is Markdown, as LSP defines `MarkedString`.
-  const contents = parts.flatMap((p) => markup(p, "markdown") ?? []).filter((m) => m.value !== "");
-  if (contents.length === 0) return null;
-  const r = range(o["range"]);
-  return { contents, ...(r ? { range: r } : {}) };
-}
+/** One entry where LSP also allows a list of them, as a list. */
+const listed = (value: unknown): unknown => (Array.isArray(value) ? value : [value]);
+
+// A bare string or marked string is Markdown, as LSP defines `MarkedString`.
+const contents = some((part) => {
+  const said = markup(part, "markdown");
+  return said?.value === "" ? undefined : said;
+});
+const hoverAnswer: Read<HoverAnswer> = fields(
+  { contents: (value: unknown) => contents(listed(value)) },
+  { range },
+);
+export const hover = (raw: unknown): HoverAnswer | null => hoverAnswer(raw) ?? null;
 
 /** A snippet reduced to the text it would insert: placeholders give their default, tab stops nothing. */
 export function snippetText(snippet: string): string {
@@ -179,169 +259,125 @@ export function snippetText(snippet: string): string {
     .replace(/\uE000(.)/g, "$1");
 }
 
-function completionItem(raw: unknown): CompletionItem | undefined {
-  const o = obj(raw);
-  const label = text(o?.["label"]);
-  if (!o || label === undefined) return undefined;
-  const edit = obj(o["textEdit"]);
-  // `InsertReplaceEdit` has `replace` and `insert`; the replace range is what a word replaced means.
-  const editRange = edit ? (range(edit["range"]) ?? range(edit["replace"])) : undefined;
-  const inserted = text(edit?.["newText"]) ?? text(o["insertText"]) ?? label;
-  const snippet = o["insertTextFormat"] === 2;
-  const documentation = markup(o["documentation"]);
-  const detail = text(o["detail"]);
-  const commit = list(o["commitCharacters"]).filter((c): c is string => typeof c === "string");
-  return {
-    label,
-    ...(uint(o["kind"]) ? { kind: o["kind"] } : {}),
-    ...(detail ? { detail } : {}),
-    ...(documentation ? { documentation } : {}),
-    insertText: snippet ? snippetText(inserted) : inserted,
-    ...(editRange ? { range: editRange } : {}),
-    ...(text(o["filterText"]) ? { filterText: text(o["filterText"]) as string } : {}),
-    ...(text(o["sortText"]) ? { sortText: text(o["sortText"]) as string } : {}),
-    ...(commit.length > 0 ? { commitCharacters: commit } : {}),
-  };
-}
+const completionItem = fields(
+  { label: text },
+  {
+    kind: uint,
+    detail: words,
+    documentation: markup,
+    filterText: words,
+    sortText: words,
+    commitCharacters: some(text),
+    insertText: text,
+    insertTextFormat: fits(literal(2)),
+    // `InsertReplaceEdit` has `replace` and `insert`; the replace range is what a word replaced means.
+    textEdit: fields({}, { newText: text, range, replace: range }),
+  },
+  ({ insertText, insertTextFormat, textEdit, ...item }): CompletionItem => {
+    const inserted = textEdit?.newText ?? insertText ?? item.label;
+    const replaced = textEdit?.range ?? textEdit?.replace;
+    return {
+      ...item,
+      insertText: insertTextFormat ? snippetText(inserted) : inserted,
+      ...(replaced ? { range: replaced } : {}),
+    };
+  },
+);
+const completionList = fields(
+  {},
+  { items: list(completionItem), isIncomplete: yes },
+  ({ items = [], isIncomplete = false }): CompletionAnswer => ({ items, incomplete: isIncomplete }),
+);
+export const completion = (raw: unknown): CompletionAnswer =>
+  completionList(Array.isArray(raw) ? { items: raw } : raw) ?? { items: [], incomplete: false };
 
-export function completion(raw: unknown): CompletionAnswer {
-  const o = obj(raw);
-  const source = Array.isArray(raw) ? raw : o?.["items"];
-  return {
-    items: list(source).flatMap((i) => completionItem(i) ?? []),
-    incomplete: o?.["isIncomplete"] === true,
-  };
-}
-
-export function signatureHelp(raw: unknown): SignatureAnswer | null {
-  const o = obj(raw);
-  if (!o) return null;
-  const signatures = list(o["signatures"]).flatMap((s) => {
-    const so = obj(s);
-    const label = text(so?.["label"]);
-    if (!so || label === undefined) return [];
-    const documentation = markup(so["documentation"]);
-    const parameters = list(so["parameters"]).flatMap((p) => {
-      const po = obj(p);
-      const l = po?.["label"];
-      const pair =
-        Array.isArray(l) && l.length === 2 && uint(l[0]) && uint(l[1])
-          ? ([l[0], l[1]] as [number, number])
-          : undefined;
-      const parameterLabel = typeof l === "string" ? l : pair;
-      if (!po || parameterLabel === undefined) return [];
-      const doc = markup(po["documentation"]);
-      return [{ label: parameterLabel, ...(doc ? { documentation: doc } : {}) }];
-    });
-    return [
-      {
-        label,
-        ...(documentation ? { documentation } : {}),
-        parameters,
-        ...(uint(so["activeParameter"]) ? { activeParameter: so["activeParameter"] } : {}),
-      },
-    ];
-  });
-  if (signatures.length === 0) return null;
-  const active = uint(o["activeSignature"])
-    ? Math.min(o["activeSignature"], signatures.length - 1)
-    : 0;
-  return {
+const parameter = fields(
+  { label: fits(union([string(), tuple([whole, whole])])) },
+  { documentation: markup },
+  ({ label, ...rest }): SignatureAnswer["signatures"][number]["parameters"][number] => ({
+    label: typeof label === "string" ? label : [...label],
+    ...rest,
+  }),
+);
+const signature = fields(
+  { label: text, parameters: each(parameter) },
+  { documentation: markup, activeParameter: uint },
+);
+const signatureAnswer = fields(
+  { signatures: some(signature) },
+  { activeSignature: uint, activeParameter: uint },
+  ({ signatures, activeSignature = 0, activeParameter = 0 }): SignatureAnswer => ({
     signatures,
-    activeSignature: active,
-    activeParameter: uint(o["activeParameter"]) ? o["activeParameter"] : 0,
-  };
-}
+    activeSignature: Math.min(activeSignature, signatures.length - 1),
+    activeParameter,
+  }),
+);
+export const signatureHelp = (raw: unknown): SignatureAnswer | null => signatureAnswer(raw) ?? null;
 
+const location = fields(
+  {},
+  { uri: text, targetUri: text, range, targetSelectionRange: range, targetRange: range },
+  (l): Location | undefined => {
+    const uri = l.uri ?? l.targetUri;
+    const at = l.range ?? l.targetSelectionRange ?? l.targetRange;
+    return uri !== undefined && at ? { uri, range: at } : undefined;
+  },
+);
+const locationList = each(location);
 /** `Location`, `Location[]` or `LocationLink[]` as locations. */
-export function locations(raw: unknown): Location[] {
-  const items = Array.isArray(raw) ? raw : raw ? [raw] : [];
-  return list(items).flatMap((l) => {
-    const o = obj(l);
-    if (!o) return [];
-    const uri = text(o["uri"]) ?? text(o["targetUri"]);
-    const r = range(o["range"]) ?? range(o["targetSelectionRange"]) ?? range(o["targetRange"]);
-    return uri !== undefined && r ? [{ uri, range: r }] : [];
-  });
-}
+export const locations = (raw: unknown): Location[] => locationList(listed(raw));
 
-export function highlights(raw: unknown): Highlight[] {
-  return list(raw).flatMap((h) => {
-    const o = obj(h);
-    const r = range(o?.["range"]);
-    if (!o || !r) return [];
-    return [{ range: r, kind: o["kind"] === 2 ? "read" : o["kind"] === 3 ? "write" : "text" }];
-  });
-}
+export const highlights = each(
+  fields(
+    { range },
+    { kind: uint },
+    ({ range, kind }): Highlight => ({
+      range,
+      kind: kind === 2 ? "read" : kind === 3 ? "write" : "text",
+    }),
+  ),
+);
 
-export function foldingRanges(raw: unknown): FoldingRange[] {
-  return list(raw).flatMap((f) => {
-    const o = obj(f);
-    if (!o || !uint(o["startLine"]) || !uint(o["endLine"]) || o["endLine"] < o["startLine"])
-      return [];
-    return [
-      {
-        startLine: o["startLine"],
-        endLine: o["endLine"],
-        ...(uint(o["startCharacter"]) ? { startCharacter: o["startCharacter"] } : {}),
-        ...(uint(o["endCharacter"]) ? { endCharacter: o["endCharacter"] } : {}),
-        ...(text(o["kind"]) ? { kind: text(o["kind"]) as string } : {}),
-      },
-    ];
-  });
-}
+export const foldingRanges = each<FoldingRange>(
+  fields(
+    { startLine: uint, endLine: uint },
+    { startCharacter: uint, endCharacter: uint, kind: words },
+    (folded) => (folded.endLine < folded.startLine ? undefined : folded),
+  ),
+);
 
-export function inlayHints(raw: unknown): InlayHintAnswer[] {
-  return list(raw).flatMap((h) => {
-    const o = obj(h);
-    const at = position(o?.["position"]);
-    if (!o || !at) return [];
-    const l = o["label"];
-    const label =
-      typeof l === "string"
-        ? l
-        : list(l)
-            .map((p) => text(obj(p)?.["value"]) ?? "")
-            .join("");
-    return [
-      {
-        position: at,
-        label,
-        ...(uint(o["kind"]) ? { kind: o["kind"] } : {}),
-        ...(o["paddingLeft"] === true ? { paddingLeft: true } : {}),
-        ...(o["paddingRight"] === true ? { paddingRight: true } : {}),
-      },
-    ];
-  });
-}
+const labelParts = each(fields({ value: text }, {}, (part) => part.value));
+export const inlayHints = each<InlayHintAnswer>(
+  fields(
+    { position, label: (value: unknown) => text(value) ?? labelParts(value).join("") },
+    { kind: uint, paddingLeft: yes, paddingRight: yes },
+  ),
+);
 
-export function textEdits(raw: unknown): TextEdit[] {
-  return list(raw).flatMap((e) => {
-    const o = obj(e);
-    const r = range(o?.["range"]);
-    const newText = text(o?.["newText"]);
-    return r && newText !== undefined ? [{ range: r, newText }] : [];
-  });
-}
+const textEdit: Read<TextEdit> = fields({ range, newText: text });
+export const textEdits = each(textEdit);
 
-export function workspaceEdit(raw: unknown): WorkspaceEdit | undefined {
-  const o = obj(raw);
-  if (!o) return undefined;
-  const changes: Record<string, TextEdit[]> = Object.create(null) as Record<string, TextEdit[]>;
-  let unsupported = false;
-  const add = (uri: string, edits: TextEdit[]) => {
-    changes[uri] = [...(changes[uri] ?? []), ...edits];
-  };
-  const byUri = obj(o["changes"]);
-  if (byUri) for (const [uri, edits] of Object.entries(byUri)) add(uri, textEdits(edits));
-  for (const change of list(o["documentChanges"])) {
-    const c = obj(change);
-    const uri = text(obj(c?.["textDocument"])?.["uri"]);
-    if (c && uri !== undefined && Array.isArray(c["edits"])) add(uri, textEdits(c["edits"]));
-    else unsupported = true;
-  }
-  return { changes, unsupported };
-}
+const documentEdit = fields({ textDocument: fields({ uri: text }), edits: list(textEdit) });
+export const workspaceEdit = fields(
+  {},
+  {
+    changes: anObject,
+    // Null for one that is no text edit of a document, such as a file to create.
+    documentChanges: list((change) => documentEdit(change) ?? null),
+  },
+  (edit): WorkspaceEdit => {
+    const changes: Record<string, TextEdit[]> = Object.create(null) as Record<string, TextEdit[]>;
+    let unsupported = false;
+    const add = (uri: string, edits: TextEdit[]) => {
+      changes[uri] = [...(changes[uri] ?? []), ...edits];
+    };
+    for (const [uri, edits] of Object.entries(edit.changes ?? {})) add(uri, textEdits(edits));
+    for (const change of edit.documentChanges ?? [])
+      if (change) add(change.textDocument.uri, change.edits);
+      else unsupported = true;
+    return { changes, unsupported };
+  },
+);
 
 /** What `textDocument/prepareRename` says: the symbol's range and the name to start from, either left out when the server leaves it to the host. */
 export interface PrepareRename {
@@ -349,52 +385,54 @@ export interface PrepareRename {
   placeholder?: string;
 }
 
+const renameAnswer = fields(
+  {},
+  { range, placeholder: (value: unknown) => text(value)?.slice(0, 200), defaultBehavior: yes },
+  ({ defaultBehavior, ...answer }): PrepareRename | undefined =>
+    defaultBehavior ? {} : answer.range && answer,
+);
 /** The answer to `prepareRename`: null when the server refuses (no symbol there). */
 export function prepareRename(raw: unknown): PrepareRename | null {
-  if (raw === null || raw === undefined) return null;
   const direct = range(raw);
-  if (direct) return { range: direct };
-  const o = obj(raw);
-  if (!o) return null;
-  if (o["defaultBehavior"] === true) return {};
-  const r = range(o["range"]);
-  const placeholder = text(o["placeholder"]);
-  return r
-    ? { range: r, ...(placeholder === undefined ? {} : { placeholder: placeholder.slice(0, 200) }) }
-    : null;
+  return (direct ? { range: direct } : renameAnswer(raw)) ?? null;
 }
 
-export function codeActions(raw: unknown): CodeAction[] {
-  return list(raw).flatMap((a) => {
-    const o = obj(a);
-    const title = text(o?.["title"]);
-    // A bare `Command` (its `command` is a string) is not a code action this host can apply.
-    if (!o || title === undefined || typeof o["command"] === "string") return [];
-    const edit = workspaceEdit(o["edit"]);
-    const hasCommand = obj(o["command"]) !== undefined;
-    return [
-      {
-        title,
-        ...(text(o["kind"]) ? { kind: text(o["kind"]) as string } : {}),
-        ...(o["isPreferred"] === true ? { isPreferred: true } : {}),
-        ...(edit ? { edit } : {}),
-        hasCommand,
-        raw: o,
-        needsResolve: !edit && o["data"] !== undefined,
-      },
-    ];
-  });
-}
+export const codeActions = each(
+  fields(
+    { title: text },
+    {
+      kind: words,
+      isPreferred: yes,
+      edit: workspaceEdit,
+      command: fits(union([string(), object({})])),
+    },
+    ({ command, ...action }, raw): CodeAction | undefined =>
+      // A bare `Command` (its `command` is a string) is not a code action this host can apply.
+      typeof command === "string"
+        ? undefined
+        : {
+            ...action,
+            hasCommand: command !== undefined,
+            raw,
+            needsResolve: !action.edit && raw["data"] !== undefined,
+          },
+  ),
+);
 
-/** Tokens from LSP's relative encoding: `[deltaLine, deltaStart, length, type, modifiers]*`. */
+const tokenData = fields({ data: entries });
+/** A token in LSP's relative encoding: `deltaLine, deltaStart, length, type, modifiers`. */
+const encodedToken = tuple([whole, whole, whole, whole, unknown()]);
+
+/** Tokens from LSP's relative encoding, up to the first that does not fit: each counts from the one before it. */
 export function semanticTokens(raw: unknown, legend: readonly string[]): SemanticToken[] {
-  const data = list(obj(raw)?.["data"]);
+  const { data } = tokenData(raw) ?? { data: [] };
   const out: SemanticToken[] = [];
   let line = 0;
   let character = 0;
   for (let i = 0; i + 4 < data.length; i += 5) {
-    const [dLine, dStart, length, type] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
-    if (!uint(dLine) || !uint(dStart) || !uint(length) || !uint(type)) break;
+    const token: unknown = data.slice(i, i + 5);
+    if (!is(encodedToken, token)) break;
+    const [dLine, dStart, length, type] = token;
     line += dLine;
     character = dLine === 0 ? character + dStart : dStart;
     const name = legend[type];
@@ -411,30 +449,13 @@ export interface DiagnosticAnswer {
   message: string;
 }
 
-export function diagnostics(raw: unknown): DiagnosticAnswer[] {
-  return list(raw).flatMap((d) => {
-    const o = obj(d);
-    const r = range(o?.["range"]);
-    const message = text(o?.["message"]);
-    if (!o || !r || message === undefined) return [];
-    const severity = o["severity"];
-    const code = o["code"];
-    const source = text(o["source"]);
-    return [
-      {
-        range: r,
-        message,
-        ...(typeof severity === "number" &&
-        severity >= 1 &&
-        severity <= 4 &&
-        Number.isInteger(severity)
-          ? { severity }
-          : {}),
-        ...(typeof code === "string" || (typeof code === "number" && Number.isInteger(code))
-          ? { code }
-          : {}),
-        ...(source ? { source: source.slice(0, 100) } : {}),
-      },
-    ];
-  });
-}
+export const diagnostics = each<DiagnosticAnswer>(
+  fields(
+    { range, message: text },
+    {
+      severity: fits(number({ integer: true, minimum: 1, maximum: 4 })),
+      code: fits(union([string(), number({ integer: true })])),
+      source: (value: unknown) => words(value)?.slice(0, 100),
+    },
+  ),
+);

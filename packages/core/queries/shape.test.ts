@@ -336,6 +336,11 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
       Array(2).fill({ changes: {}, unsupported: true }),
     ],
     ["no object", shape.workspaceEdit([]), undefined],
+    [
+      "a Map, which a structured clone keeps: only a plain object has members",
+      edit(new Map()),
+      undefined,
+    ],
   ],
   prepareRename: [
     ["a range", shape.prepareRename(R), { range: R }],
