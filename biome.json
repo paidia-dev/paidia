@@ -8,9 +8,6 @@
         "**",
         "!packages/kernel/html.ts",
         "!packages/frame/**",
-        "!packages/adapters/react/server.ts",
-        "!packages/adapters/gen/svelte.ts",
-        "!packages/adapters/gen/vue.ts",
         "!tests/**",
         "!**/*.test.ts",
         "!**/*.test.tsx"

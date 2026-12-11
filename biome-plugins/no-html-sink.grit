@@ -12,8 +12,7 @@ language js
 //
 // A wrapper needs no exemption (D127): `StaticCode` takes the highlighter's tokens and draws them
 // with the framework's own elements, and the setup, prelude, tests and examples reach the
-// element as properties. `includes` still names packages/adapters/react/server.ts,
-// packages/adapters/gen/svelte.ts and packages/adapters/gen/vue.ts; none of them holds a sink.
+// element as properties.
 or {
   `$x.innerHTML = $y`,
   `$x.innerHTML += $y`,
