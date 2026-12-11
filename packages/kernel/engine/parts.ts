@@ -24,8 +24,6 @@ export interface EngineParts {
   readonly stateListeners: Set<(state: EngineState) => void>;
   /** What made the engine fail last, as thrown. */
   failure: unknown;
-  /** Counts `close()`s: a restart that began before one stops itself. */
-  epoch: number;
   readonly files: FilesState;
   readonly placement: PlacementState;
   readonly workers: WorkersState;

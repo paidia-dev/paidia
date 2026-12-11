@@ -8,6 +8,8 @@
  *   needs it, else the `wasm` one. A file two workers list is fetched once, by hash. A role
  *   that starts later joins the router (`Router.join`): it is initialized with the page's
  *   `initialize` and sent the open documents, and the engine's state stays `ready`.
+ * - **A start ends with its generation** (`generation.ts`): a restart or `close()` stops its workers
+ *   and ends each of its waits. A role that was starting begins again after the restart.
  * - **What a start holds to.** `startWorkers` freezes the page's sandbox settings (D105), and
  *   places no worker on a remote unless `allowed()` says so, whoever asks (D93).
  */
@@ -41,6 +43,7 @@ import { type RoutedWorker, Router } from "../router.ts";
 import type { Launched, Launcher } from "../sandbox.ts";
 import { openDocuments } from "./documents.ts";
 import { chooseVariant, fallbackFields, fetchFiles, variantCount, variantsAt } from "./files.ts";
+import { Generation, Restarted, until } from "./generation.ts";
 import { type EngineParts, setState } from "./parts.ts";
 import { placementOf, takenByRemote } from "./placement.ts";
 
@@ -54,24 +57,19 @@ export class WorkersState {
   readonly listeners = new Listeners();
   launcher: Launcher | undefined;
   launcherPolicy: Policy | undefined;
-  /** The launched workers, by their index in the manifest: those whose role started. */
-  launched: (Launched | undefined)[] = [];
+  /** The workers that run together now, and the router over them: another one after each restart and `close()`. */
+  generation = new Generation();
   /** The workers that ran since the engine was last closed: a restart starts these again. */
   readonly ran = new Set<number>();
   /** The remote's launcher, once a worker went there. */
   remoteLauncher: Launcher | undefined;
-  router: Router | undefined;
-  /** The activation of each set of roles, shared by every call for it. */
+  /** The activation under way of each set of roles, shared by every call for it. */
   readonly activations = new Map<string, Promise<void>>();
-  /** The activations run one after another: they share the sandbox and the router. */
-  chain: Promise<void> = Promise.resolve();
-  /** The restart in progress: runs wait for it. */
+  /** The restart in progress: activations wait for it. */
   restarting: Promise<void> | undefined;
   /** Whether the workers ever ran: only then can a failed restart be retried. */
   started = false;
   initialize: unknown;
-  /** The `initialize` params the activation in progress hands a joining worker (`activate`). */
-  joinWith: unknown;
   /** The id of the `initialize` request, to know its answer (D84). */
   initializeId: Id | undefined;
   workerFeatures: string[] = [];
@@ -87,32 +85,84 @@ function readFeatures(me: EngineParts, result: unknown): void {
 
 /** Whether the workers `role` needs are running. */
 function runsRole(me: EngineParts, role: Role): boolean {
-  return workersFor(me.engine.manifest, [role]).every((i) => me.workers.launched[i] !== undefined);
+  const { launched } = me.workers.generation;
+  return workersFor(me.engine.manifest, [role]).every((i) => launched[i] !== undefined);
 }
 
-export async function activateRoles(me: EngineParts, roles: readonly Role[]): Promise<void> {
-  await me.workers.restarting;
+/** Resolves once the workers of `roles` run; `initialize` is for those that join others. */
+export async function activateRoles(
+  me: EngineParts,
+  roles: readonly Role[],
+  initialize?: unknown,
+): Promise<void> {
+  const { workers } = me;
+  const needed = workersFor(me.engine.manifest, roles);
+  for (;;) {
+    // The last restart failed: whoever asks for the workers has it tried again, or hears why not.
+    if (me.state.kind === "failed" && workers.started)
+      void me.engine.restart("a start after a failure");
+    const mine = workers.generation;
+    try {
+      if (workers.restarting) await until(mine.signal, workers.restarting);
+      // Nobody who needs only what runs waits for the start of another role.
+      if (workers.started && needed.every((i) => mine.running.has(i))) return;
+      return await mine.inTurn(() => startRoles(me, mine, needed, initialize));
+    } catch (error) {
+      // A restart came first: what it did not start again begins among its workers.
+      if (!(error instanceof Restarted)) throw error;
+    }
+  }
+}
+
+/** Starts those of the `needed` workers that do not run: the engine's first start, or a role's later one. */
+async function startRoles(
+  me: EngineParts,
+  mine: Generation,
+  needed: readonly number[],
+  initialize: unknown,
+): Promise<void> {
+  // Nothing of this engine runs yet: a first start, with a state of its own and a variant to fall back from.
+  const first = !me.workers.started;
+  const asked = needed.filter((i) => !mine.running.has(i));
+  if (asked.length === 0 && !first) return;
+  const refusal = await startEach(me, mine, asked, first, initialize);
+  if (first) setState(me, { kind: "ready", variant: me.files.variant, ...fallbackFields(me) });
+  if (refusal) throw refusal;
+}
+
+/**
+ * Starts the `asked` workers and judges each one that the remote refuses: one with a browser
+ * variant runs here, one with none is left out. Resolves once the others run, with the refusal if
+ * one was left out; rejects if none runs. Once its generation ends, it changes nothing more and
+ * rejects with the reason.
+ */
+async function startEach(
+  me: EngineParts,
+  mine: Generation,
+  asked: readonly number[],
+  first: boolean,
+  initialize: unknown,
+): Promise<PlaygroundError | undefined> {
   /** The workers of this start that run only on the remote, once it refused them. */
   let refused: { workers: number[]; error: PlaygroundError } | undefined;
   for (;;) {
-    // Nothing of this engine runs yet: a first start, with a state of its own and a variant to fall back from.
-    const first = !me.workers.started;
     const placement = placementOf(me);
-    const wanted = workersFor(me.engine.manifest, roles).filter(
-      (i) => !me.workers.ran.has(i) && !refused?.workers.includes(i),
-    );
-    if (wanted.length === 0 && !first) return;
+    const wanted = asked.filter((i) => !refused?.workers.includes(i));
     // A file that does not come is no reason for another variant: that is for a worker that will not start.
-    const files = await fetchFiles(me, me.files.variant, placement, wanted, first).catch(
-      (error: unknown) => {
-        if (first) return failStart(me, error);
-        throw error;
-      },
-    );
+    const files = await until(
+      mine.signal,
+      fetchFiles(me, me.files.variant, placement, wanted, first),
+    ).catch((error: unknown) => {
+      mine.signal.throwIfAborted();
+      if (first) return failStart(me, error);
+      throw error;
+    });
+    mine.signal.throwIfAborted();
     try {
       if (first) setState(me, { kind: "starting" });
-      await startWorkers(me, files, placement, wanted);
+      await startWorkers(me, mine, files, placement, wanted, initialize);
     } catch (error) {
+      mine.signal.throwIfAborted();
       const reason = error instanceof Error ? error.message : String(error);
       if (
         error instanceof PlaygroundError &&
@@ -158,9 +208,8 @@ export async function activateRoles(me: EngineParts, roles: readonly Role[]): Pr
       me.files.variant = chooseVariant(me, me.files.variant + 1);
       continue;
     }
-    if (first) setState(me, { kind: "ready", variant: me.files.variant, ...fallbackFields(me) });
-    if (refused) throw refused.error;
-    return;
+    mine.signal.throwIfAborted();
+    return refused?.error;
   }
 }
 
@@ -171,12 +220,24 @@ function failStart(me: EngineParts, error: unknown): never {
   throw error;
 }
 
+/** Resolves once `keep` has the launcher. One that comes after the end of `mine` serves nobody, and is closed. */
+function opened(
+  mine: Generation,
+  opening: Promise<Launcher>,
+  keep: (launcher: Launcher) => void,
+): Promise<void> {
+  const kept = opening.then((l) => (mine.signal.aborted ? l.close() : keep(l)));
+  return until(mine.signal, kept);
+}
+
 /** Starts the `wanted` workers (the files are in `files`, by worker); the first start also makes the connection. */
 async function startWorkers(
   me: EngineParts,
+  mine: Generation,
   files: Record<string, Blob>[],
   placement: boolean[],
   wanted: number[],
+  initialize: unknown,
 ): Promise<void> {
   // The page's sandbox settings stop changing with the first engine (D105).
   freezeSandbox();
@@ -205,38 +266,56 @@ async function startWorkers(
     : here.every((v) => v.policy === "plain")
       ? "plain"
       : "wasm";
-  let launcher: Launcher | undefined;
   if (wanted.some((i) => !placement[i])) {
     if (me.workers.launcher && me.workers.launcherPolicy !== policy) closeLauncher(me);
-    if (!me.workers.launcher) {
-      me.workers.launcher = await me.options.launch(policy);
-      me.workers.launcherPolicy = policy;
-    }
-    launcher = me.workers.launcher;
+    if (!me.workers.launcher)
+      await opened(mine, me.options.launch(policy), (launcher) => {
+        me.workers.launcher = launcher;
+        me.workers.launcherPolicy = policy;
+      });
   }
   // The remote's code loads here, when a worker goes there: a page with no remote never has it.
-  if (away.length > 0) me.workers.remoteLauncher ??= await (remote as EngineRemote).launcher();
+  if (away.length > 0 && !me.workers.remoteLauncher)
+    await opened(mine, (remote as EngineRemote).launcher(), (launcher) => {
+      me.workers.remoteLauncher = launcher;
+    });
+  mine.signal.throwIfAborted();
   const launched = wanted.map((i) => {
     const w = me.engine.manifest.workers[i] as Manifest["workers"][number];
     if (placement[i]) return (me.workers.remoteLauncher as Launcher).start(w.id, "", false, {});
     const v = variants[i] as Variant;
-    return (launcher as Launcher).start(w.id, v.entry, v.module ?? false, files[i] ?? {});
+    return (me.workers.launcher as Launcher).start(
+      w.id,
+      v.entry,
+      v.module ?? false,
+      files[i] ?? {},
+    );
   });
   wanted.forEach((i, k) => {
-    me.workers.launched[i] = launched[k];
+    mine.launched[i] = launched[k];
   });
   try {
-    await Promise.all(launched.map((l) => l.ready));
+    await until(mine.signal, Promise.all(launched.map((l) => l.ready)));
+    mine.signal.throwIfAborted();
+    // One that fails while it joins fails its own start; one that runs restarts them all.
+    const failed = new Promise<never>((_, reject) => {
+      for (const [k, l] of launched.entries())
+        l.onFailed((message) => {
+          const reason = `a worker failed: ${message}`;
+          if (mine.running.has(wanted[k] as number)) void me.engine.restart(reason);
+          else reject(new Error(reason));
+        });
+    });
+    failed.catch(() => {});
+    if (mine.router) await joinWorkers(me, mine, wanted, failed, initialize);
+    else connectWorkers(me, mine);
+    mine.signal.throwIfAborted();
   } catch (error) {
-    for (const l of launched) l.stop();
-    for (const i of wanted) me.workers.launched[i] = undefined;
+    for (const i of wanted) mine.drop(i);
     throw error;
   }
-  for (const l of launched)
-    l.onFailed((message) => void me.engine.restart(`a worker failed: ${message}`));
-  if (me.workers.router) await joinWorkers(me, wanted);
-  else connectWorkers(me);
   for (const i of wanted) {
+    mine.running.add(i);
     me.workers.ran.add(i);
     me.placement.refusals.delete(i);
   }
@@ -244,33 +323,39 @@ async function startWorkers(
 }
 
 /** A worker of the manifest as the router sees it. */
-function routed(me: EngineParts, i: number): RoutedWorker {
+function routed(me: EngineParts, mine: Generation, i: number): RoutedWorker {
   const w = me.engine.manifest.workers[i] as Manifest["workers"][number];
-  return { id: w.id, serves: w.serves, channel: (me.workers.launched[i] as Launched).channel };
+  return { id: w.id, serves: w.serves, channel: (mine.launched[i] as Launched).channel };
 }
 
 /**
  * The workers of a role that started after the others join the router: initialized with what
  * the page sent at `initialize`, then told the open documents (D113).
  */
-async function joinWorkers(me: EngineParts, wanted: number[]): Promise<void> {
-  const router = me.workers.router as Router;
+async function joinWorkers(
+  me: EngineParts,
+  mine: Generation,
+  wanted: number[],
+  failed: Promise<never>,
+  initialize: unknown,
+): Promise<void> {
+  const router = mine.router as Router;
   // The caller's own `initialize` is what the page said last: later workers and restarts get it.
-  if (me.workers.joinWith !== undefined) me.workers.initialize = me.workers.joinWith;
-  const workers = wanted.map((i) => routed(me, i));
+  if (initialize !== undefined) me.workers.initialize = initialize;
+  const workers = wanted.map((i) => routed(me, mine, i));
   for (const worker of workers) router.add(worker);
   try {
     for (const worker of workers) {
-      await router.join(worker, me.workers.initialize, METHOD.initialize.limits.timeoutMs);
+      const { timeoutMs } = METHOD.initialize.limits;
+      const joined = router.join(worker, me.workers.initialize, timeoutMs);
+      await until(mine.signal, Promise.race([failed, joined]));
+      mine.signal.throwIfAborted();
       for (const opened of openDocuments(me))
         router.sendTo([worker], notification(METHOD.didOpen.name, opened));
     }
   } catch (error) {
-    for (const [k, worker] of workers.entries()) {
-      router.drop(worker);
-      me.workers.launched[wanted[k] as number]?.stop();
-      me.workers.launched[wanted[k] as number] = undefined;
-    }
+    // The router of a generation that ended is closed.
+    if (!mine.signal.aborted) for (const worker of workers) router.drop(worker);
     throw error;
   }
 }
@@ -281,14 +366,13 @@ function closeLauncher(me: EngineParts): void {
   me.workers.launcherPolicy = undefined;
 }
 
-function connectWorkers(me: EngineParts): void {
-  me.workers.router?.close();
+function connectWorkers(me: EngineParts, mine: Generation): void {
   const router = new Router(
-    me.engine.manifest.workers.flatMap((_, i) => (me.workers.launched[i] ? [routed(me, i)] : [])),
+    me.engine.manifest.workers.flatMap((_, i) => (mine.launched[i] ? [routed(me, mine, i)] : [])),
   );
   router.onMalformed = (worker, reason) => me.engine.onMalformed(`${worker}: ${reason}`);
   router.onMessage = (message, from) => receive(me, message, from);
-  me.workers.router = router;
+  mine.router = router;
 }
 
 /** A message from the workers: the peer's, or for the clients on `channel`. */
@@ -315,31 +399,26 @@ function receive(me: EngineParts, message: Message, from?: Speaker): void {
 export async function restartWorkers(me: EngineParts, reason: string): Promise<void> {
   // The workers that ran start again; roles that never started stay so.
   const running = [...me.workers.ran].sort((a, b) => a - b);
-  for (const l of me.workers.launched) l?.stop();
-  me.workers.launched = [];
-  me.workers.router?.close();
-  me.workers.router = undefined;
+  const mine = nextGeneration(me, new Restarted(reason));
   me.peer.stop(new RpcError({ code: ErrorCodes.ContentModified, message: reason }));
   for (const id of me.runs.pending)
     me.workers.listeners.emit(JSON.stringify(failure(id, ErrorCodes.ContentModified, reason)));
   me.runs.pending.clear();
   for (const timer of me.runs.watch.values()) clearTimeout(timer);
   me.runs.watch.clear();
-  const epoch = me.epoch;
   try {
     const placement = placementOf(me);
-    await startWorkers(
-      me,
-      await fetchFiles(me, me.files.variant, placement, running, false),
-      placement,
-      running,
+    const files = await until(
+      mine.signal,
+      fetchFiles(me, me.files.variant, placement, running, false),
     );
-    if (epoch !== me.epoch) return me.engine.close();
+    mine.signal.throwIfAborted();
+    await startWorkers(me, mine, files, placement, running, undefined);
+    mine.signal.throwIfAborted();
     if (me.workers.initialize !== undefined) {
-      readFeatures(
-        me,
-        await me.peer.call(METHOD.initialize, me.workers.initialize as never).result,
-      );
+      const answer = await me.peer.call(METHOD.initialize, me.workers.initialize as never).result;
+      mine.signal.throwIfAborted();
+      readFeatures(me, answer);
       me.peer.tell(METHOD.initialized, {});
     }
     for (const opened of openDocuments(me)) me.peer.tell(METHOD.didOpen, opened);
@@ -349,13 +428,20 @@ export async function restartWorkers(me: EngineParts, reason: string): Promise<v
       ...fallbackFields(me),
     });
   } catch (error) {
-    for (const l of me.workers.launched) l?.stop();
+    // Closed meanwhile: the engine is idle, and nothing of this restart is left.
+    if (mine.signal.aborted) return;
     me.failure = error;
-    setState(me, {
-      kind: "failed",
-      reason: error instanceof Error ? error.message : String(error),
-    });
+    const why = error instanceof Error ? error : new Error(String(error));
+    mine.end(why);
+    setState(me, { kind: "failed", reason: why.message });
   }
+}
+
+/** Ends the workers that run, with each start under way, and makes room for the next ones. */
+function nextGeneration(me: EngineParts, reason: Error): Generation {
+  me.workers.generation.end(reason);
+  me.workers.generation = new Generation();
+  return me.workers.generation;
 }
 
 export async function initializeWorkers(
@@ -365,7 +451,8 @@ export async function initializeWorkers(
 ): Promise<Infer<typeof METHOD.initialize.result>> {
   me.workers.initialize = params;
   me.workers.workerFeatures = [];
-  if (!me.workers.router) throw new RpcError({ code: NOT_RUNNING, message: "not activated" });
+  if (!me.workers.generation.router)
+    throw new RpcError({ code: NOT_RUNNING, message: "not activated" });
   const answer = await me.peer.call(METHOD.initialize, params, { timeoutMs }).result;
   readFeatures(me, answer);
   me.peer.tell(METHOD.initialized, {});
@@ -374,30 +461,28 @@ export async function initializeWorkers(
 
 /** Whether the workers a message of `row` goes to run. */
 export function serves(me: EngineParts, row: Method): boolean {
-  return me.workers.router !== undefined && (row.role === "every" || runsRole(me, row.role));
+  return (
+    me.workers.generation.router !== undefined && (row.role === "every" || runsRole(me, row.role))
+  );
 }
 
 export function closeEngine(me: EngineParts): void {
   for (const timer of me.runs.watch.values()) clearTimeout(timer);
   me.runs.watch.clear();
-  for (const l of me.workers.launched) l?.stop();
-  me.workers.launched = [];
+  const reason = new Error("the connection closed");
+  nextGeneration(me, reason);
   me.workers.ran.clear();
   me.placement.refusals.clear();
-  me.workers.router?.close();
   closeLauncher(me);
   me.workers.remoteLauncher?.close();
   me.workers.remoteLauncher = undefined;
-  me.workers.router = undefined;
-  me.peer.stop(new Error("the connection closed"));
+  me.peer.stop(reason);
   me.workers.activations.clear();
-  me.workers.chain = Promise.resolve();
   me.workers.restarting = undefined;
   me.workers.started = false;
   // A later activation is a fresh start: its language client initialises and opens its documents.
   me.workers.initialize = undefined;
   me.documents.open.clear();
   me.runs.pending.clear();
-  me.epoch++;
   setState(me, { kind: "idle" });
 }

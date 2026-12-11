@@ -684,6 +684,20 @@ describe("engine", () => {
     expect(engine.state.kind).toBe("ready");
   });
 
+  it("starts the workers again at the next activation once a restart failed, and says why if it fails too", async () => {
+    const { launch } = launcher(() => ({ name: "toy" }), [], [2, 3]);
+    const options = { manifest: manifest(), base, launch, fetch: fetchFiles, missing: () => [] };
+    const engine = new Engine(options);
+    await engine.activate();
+    await engine.restart("a worker failed");
+    expect(engine.state.kind).toBe("failed");
+    // Start 3 fails as the restart did: the activation says so at once. Start 4 does not.
+    await expect(engine.activate()).rejects.toThrow("no gc here");
+    expect(engine.state).toEqual({ kind: "failed", reason: "no gc here" });
+    await engine.activate();
+    expect(engine.state.kind).toBe("ready");
+  });
+
   it("survives a worker that answers wrongly, and reports it", async () => {
     let answer: (id: number | string) => void = () => {};
     const { engine, say } = spoken(({ id, method }, say) => {
@@ -756,6 +770,7 @@ describe("engine", () => {
     const run = engine.produce(params, () => {}, stop.signal);
     await expect(run).rejects.toMatchObject({ name: "AbortError" });
     // The start goes on for the runs to come, and the worker never hears of this one.
+    await engine.activate();
     expect(engine.state.kind).toBe("ready");
     expect(log).toEqual(["start"]);
     await new Promise((r) => setTimeout(r, 20));
@@ -1249,6 +1264,19 @@ describe("workers by role (D113)", () => {
         : { hover: (doc) => `hover ${doc.text}` }),
     });
     const started: string[] = [];
+    /** Where the next language server stays in its start, until the function returned is called. */
+    let held: { at: "download" | "ready" | "initialize"; over: Promise<void> } | undefined;
+    const hold = (at: "download" | "ready" | "initialize") => {
+      let release = () => {};
+      held = { at, over: new Promise((resolve) => (release = resolve)) };
+      return () => {
+        held = undefined;
+        release();
+      };
+    };
+    const holds = (at: string, id: string) => id === "lsp" && held?.at === at;
+    /** Makes the worker last started under an id fail. */
+    const fail: Record<string, (message: string) => void> = {};
     const launch = async (): Promise<Launcher> => ({
       start(id, _entry, _module, _files) {
         started.push(id);
@@ -1263,6 +1291,7 @@ describe("workers by role (D113)", () => {
               };
               if (message.method === "textDocument/didOpen")
                 opened[id as "out" | "lsp"]?.push(message.params?.textDocument?.text ?? "");
+              if (message.method === "initialize" && holds("initialize", id)) return;
               if (message.method === "initialize") {
                 initialized[id as "out" | "lsp"] = (initialized[id as "out" | "lsp"] ?? 0) + 1;
                 initParams[id] = (message as { params?: unknown }).params;
@@ -1272,8 +1301,11 @@ describe("workers by role (D113)", () => {
         });
         return {
           channel: host,
-          ready: Promise.resolve(),
-          onFailed: () => {},
+          // As in a browser: a worker that is stopped before it started never says so.
+          ready: holds("ready", id) ? new Promise(() => {}) : Promise.resolve(),
+          onFailed: (handler) => {
+            fail[id] = handler;
+          },
           refused: [],
           stop: () => {
             started.splice(started.indexOf(id), 1);
@@ -1284,8 +1316,10 @@ describe("workers by role (D113)", () => {
     });
     const fetched: string[] = [];
     const fetchLogged = async (url: URL) => {
-      fetched.push(url.pathname.replace(/^\//, ""));
-      const body = ROLE_FILES[url.pathname.replace(/^\//, "")];
+      const path = url.pathname.replace(/^\//, "");
+      fetched.push(path);
+      if (path === "lsp.js" && held?.at === "download") await held.over;
+      const body = ROLE_FILES[path];
       return body === undefined ? new Response("", { status: 404 }) : new Response(body);
     };
     const engine = new Engine({
@@ -1295,8 +1329,11 @@ describe("workers by role (D113)", () => {
       fetch: fetchLogged,
       missing: () => [],
     });
-    return { engine, started, fetched, initialized, opened, initParams };
+    return { engine, started, fetched, initialized, opened, initParams, hold, fail };
   }
+  const run = { output: "run", textDocument: { uri }, trigger: "run" as const };
+  /** Until every start that is not held has gone as far as it can. */
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
 
   it("says each role's download, a shared file once", () => {
     const { engine } = rig();
@@ -1444,6 +1481,112 @@ describe("workers by role (D113)", () => {
     expect((await engine.produce(run)).items).toEqual([{ kind: "text/plain", data: "ab" }]);
     engine.sync(METHOD.didClose, { textDocument: { uri } });
     expect(engine.text(uri)).toBeUndefined();
+  });
+
+  it.each(["download", "ready", "initialize"] as const)(
+    "waits for nothing a restart stopped: the language server's start was at its %s",
+    async (at) => {
+      const { engine, started, opened, hold } = rig();
+      await engine.activate(["outputs"]);
+      await engine.initialize({ capabilities: {} });
+      engine.sync(METHOD.didOpen, {
+        textDocument: { uri, languageId: "toy", version: 1, text: "hello" },
+      });
+      const release = hold(at);
+      const late = engine.activate(["lsp"]);
+      await settled();
+      // The next server is not held, but its file may still be on its way.
+      if (at !== "download") release();
+      await engine.restart("an output timed out");
+      expect(await engine.produce(run)).toMatchObject({ status: "ok" });
+      await engine.activate(["outputs"]);
+      release();
+      // The server that was starting is there in the end, once, with the open document.
+      await late;
+      expect(started.sort()).toEqual(["lsp", "out"]);
+      expect(opened["lsp"]).toEqual(["hello"]);
+      expect(engine.state.kind).toBe("ready");
+    },
+  );
+
+  it("loses no run to a restart that begins as the run is about to be sent", async () => {
+    for (let hops = 0; hops < 16; hops++) {
+      const { engine } = rig();
+      await engine.activate(["outputs"]);
+      await engine.initialize({ capabilities: {} });
+      engine.sync(METHOD.didOpen, {
+        textDocument: { uri, languageId: "toy", version: 1, text: "hello" },
+      });
+      const asked = engine.produce(run).then(
+        ({ status }) => status,
+        (error: Error) => error.message,
+      );
+      for (let hop = 0; hop < hops; hop++) await Promise.resolve();
+      await engine.restart("a worker failed");
+      // One that was sent before hears of the restart; any other waits for the new worker.
+      expect(await asked).toMatch(/^(ok|a worker failed)$/);
+    }
+  });
+
+  it("ends every wait with the reason when it closes while a worker starts", async () => {
+    const { engine, started, hold } = rig();
+    await engine.activate(["outputs"]);
+    const release = hold("ready");
+    const late = engine.activate(["lsp"]);
+    await settled();
+    engine.close();
+    await expect(late).rejects.toThrow("the connection closed");
+    release();
+    await engine.activate();
+    hold("ready");
+    const restarted = engine.restart("a worker failed");
+    const stop = new AbortController();
+    const cancelled = engine.produce(run, undefined, stop.signal);
+    const waits = engine.produce(run);
+    await settled();
+    stop.abort();
+    await expect(cancelled).rejects.toMatchObject({ name: "AbortError" });
+    engine.close();
+    await expect(waits).rejects.toThrow("the connection closed");
+    await restarted;
+    await settled();
+    expect(engine.state.kind).toBe("idle");
+    expect(started).toEqual([]);
+  });
+
+  it("shares a download with the start that comes after a close, and its state says how far it is", async () => {
+    const { engine, fetched, hold } = rig();
+    const states: object[] = [];
+    engine.onState((state) => states.push(state));
+    const release = hold("download");
+    const first = engine.activate(["lsp"]);
+    await settled();
+    engine.close();
+    await expect(first).rejects.toThrow("the connection closed");
+    states.length = 0;
+    const second = engine.activate(["lsp"]);
+    await settled();
+    expect(states).toEqual([{ kind: "loading", loaded: 1000, total: 1020 }]);
+    release();
+    await second;
+    expect(states.at(-1)).toMatchObject({ kind: "ready" });
+    expect(fetched.sort()).toEqual(["lsp.js", "shared.txt"]);
+  });
+
+  it("fails a server alone that fails while it joins: no worker restarts", async () => {
+    const { engine, started, hold, fail } = rig();
+    await engine.activate(["outputs"]);
+    await engine.initialize({ capabilities: {} });
+    const states: string[] = [];
+    engine.onState(({ kind }) => states.push(kind));
+    hold("initialize");
+    const late = engine.activate(["lsp"]);
+    await settled();
+    fail["lsp"]?.("out of memory");
+    await expect(late).rejects.toThrow("a worker failed: out of memory");
+    await settled();
+    expect(states).toEqual([]);
+    expect(started).toEqual(["out"]);
   });
 
   it("restarts the workers that ran, no others", async () => {

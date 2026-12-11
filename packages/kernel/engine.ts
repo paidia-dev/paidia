@@ -13,6 +13,7 @@
  *
  * - `engine/documents.ts`: the text of the open documents, for a restart to replay;
  * - `engine/files.ts`: which variant runs, and its files;
+ * - `engine/generation.ts`: the workers that run together, until a restart or `close()`;
  * - `engine/placement.ts`: which workers run on the site's remote;
  * - `engine/runs.ts`: a request under its limit, and the watchdog;
  * - `engine/workers.ts`: the workers started by role, joined, restarted and stopped.
@@ -148,7 +149,7 @@ export class Engine {
 
   /** What the kernel itself says to the workers and hears from them; it outlives a restart. */
   readonly #peer = new Peer({
-    send: (message) => this.#m.workers.router?.post(message),
+    send: (message) => this.#m.workers.generation.router?.post(message),
     negotiated: () => this.negotiated,
     malformed: (reason) => this.onMalformed(reason),
   });
@@ -165,7 +166,6 @@ export class Engine {
       state: { kind: "idle" },
       stateListeners: new Set(),
       failure: undefined,
-      epoch: 0,
       files: new FilesState(),
       placement: new PlacementState(),
       workers: new WorkersState(),
@@ -251,29 +251,22 @@ export class Engine {
 
   /**
    * Downloads and starts the workers `roles` need (all roles by default); safe to call again (it
-   * shares the first call). A role that starts after another joins the running workers and
-   * leaves the state as it is; the first start moves it through `loading` and `starting`.
+   * shares a call under way), and after a restart that failed the way to try again. A role that
+   * starts after another joins the running workers and leaves the state as it is; the first start
+   * moves it through `loading` and `starting`.
    * `initialize` is the `initialize` params a late worker is initialized with, in place of the
    * ones the page sent first (the language-server session's own, D113).
    */
   activate(roles: readonly Role[] = ROLES, options: { initialize?: unknown } = {}): Promise<void> {
+    const { activations } = this.#m.workers;
     const key = [...new Set(roles)].sort().join();
-    let activation = this.#m.workers.activations.get(key);
+    let activation = activations.get(key);
     if (!activation) {
-      const run = this.#m.workers.chain.then(async () => {
-        this.#m.workers.joinWith = options.initialize;
-        try {
-          await activateRoles(this.#m, roles);
-        } finally {
-          this.#m.workers.joinWith = undefined;
-        }
+      activation = activateRoles(this.#m, roles, options.initialize).finally(() => {
+        // After a `close()` a newer one may have the key.
+        if (activations.get(key) === activation) activations.delete(key);
       });
-      this.#m.workers.chain = run.catch(() => {});
-      activation = run.catch((error: unknown) => {
-        this.#m.workers.activations.delete(key);
-        throw error;
-      });
-      this.#m.workers.activations.set(key, activation);
+      activations.set(key, activation);
     }
     return activation;
   }
@@ -294,7 +287,7 @@ export class Engine {
           this.#m.workers.workerFeatures = [];
         }
         // Answered here, so it neither waits nor is watched.
-        if (!this.#m.workers.router)
+        if (!this.#m.workers.generation.router)
           return this.#m.workers.listeners.emit(
             JSON.stringify(failure(message.id, NOT_RUNNING, "not activated")),
           );
@@ -302,7 +295,7 @@ export class Engine {
         if (row?.role !== "every") watchRequest(this.#m, message.id, message.method);
       } else if (isNotification(message))
         trackDocument(this.#m, rowOf(message.method), message.params);
-      this.#m.workers.router?.post(message);
+      this.#m.workers.generation.router?.post(message);
     },
     subscribe: (h) => this.#m.workers.listeners.add(h),
     unsubscribe: (h) => this.#m.workers.listeners.delete(h),
@@ -326,7 +319,7 @@ export class Engine {
   /**
    * Restarts the workers (same variant, same files), and replays initialize and
    * the documents. Does nothing unless the engine is ready, or a restart
-   * failed: a run then tries again.
+   * failed: the next run or activation then tries again.
    */
   async restart(reason: string): Promise<void> {
     const retry = this.#m.state.kind === "failed" && this.#m.workers.started;

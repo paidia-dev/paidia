@@ -42,6 +42,9 @@ export class FilesState {
   fallbackInfo: Fallback | undefined;
   /** Each file fetched, by what is stored (D113): a file two workers list is one Blob. */
   readonly fileBlobs = new Map<string, Promise<Blob>>();
+  /** Those of them still on their way, and the stored bytes since none was: what came, of what was asked for. */
+  readonly arriving = new Set<string>();
+  progress = { loaded: 0, total: 0 };
 }
 
 export function fallbackFields(me: EngineParts): { fallback?: string; fallbackInfo?: Fallback } {
@@ -93,7 +96,8 @@ export function downloadOf(
  * The files of the variant at `index` for the `wanted` workers that run here, `{}` for the
  * others (they run on the remote, which holds the package, or are not wanted). Each stored
  * piece is fetched once, by hash, whichever file or worker lists it, and a file already
- * fetched for another worker is not fetched again (D113).
+ * fetched for another worker is not fetched again (D113). One on its way for a start that ended
+ * is waited for. With `report` the state says that they load.
  */
 export async function fetchFiles(
   me: EngineParts,
@@ -122,9 +126,12 @@ export async function fetchFiles(
   for (const f of todo.values())
     for (const piece of f.parts ?? [{ path: f.path, hash: f.hash, compressed: f.compressed }])
       sizes.set(piece.hash, piece.compressed);
-  const total = [...sizes.values()].reduce((n, m) => n + m, 0);
-  let loaded = 0;
-  if (report && todo.size > 0) setState(me, { kind: "loading", loaded, total });
+  if (me.files.arriving.size === 0) me.files.progress = { loaded: 0, total: 0 };
+  const { arriving, progress } = me.files;
+  for (const size of sizes.values()) progress.total += size;
+  for (const k of todo.keys()) arriving.add(k);
+  const tell = () => setState(me, { kind: "loading", ...progress });
+  if (report && variants.some((v) => v?.files.some((f) => arriving.has(key(f))))) tell();
   const piece = (
     file: FileEntry,
     part: { path: string; hash: string; compressed: number },
@@ -132,8 +139,8 @@ export async function fetchFiles(
     let pending = pieces.get(part.hash);
     if (!pending) {
       pending = fetchPiece(me, doFetch, file, part).then((buffer) => {
-        loaded += part.compressed;
-        if (report) setState(me, { kind: "loading", loaded, total });
+        progress.loaded += part.compressed;
+        if (me.state.kind === "loading") tell();
         return buffer;
       });
       pieces.set(part.hash, pending);
@@ -141,7 +148,7 @@ export async function fetchFiles(
     return pending;
   };
   for (const [k, file] of todo) {
-    const made = fetchFile(file, (part) => piece(file, part));
+    const made = fetchFile(file, (part) => piece(file, part)).finally(() => arriving.delete(k));
     me.files.fileBlobs.set(k, made);
     made.catch(() => {
       if (me.files.fileBlobs.get(k) === made) me.files.fileBlobs.delete(k);

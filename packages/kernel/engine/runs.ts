@@ -30,7 +30,8 @@ import {
   type Trigger,
 } from "../../protocol/index.ts";
 import type { Asking } from "../engine.ts";
-import { RpcError, type Sending, Timeout } from "../peer.ts";
+import { RpcError, type Sending, type Sent, Timeout } from "../peer.ts";
+import { until } from "./generation.ts";
 import type { EngineParts } from "./parts.ts";
 import { NOT_RUNNING, serves } from "./workers.ts";
 
@@ -69,30 +70,38 @@ export async function callWorkers<P, R>(
   const options = own(asking);
   if (row.admits === "run")
     return runRequest(me, row as never, params as never, options) as Promise<never>;
-  if (row.admits === "check") {
-    options.signal?.throwIfAborted();
-    await untilRunning(me, rolesOf(row as Method));
-  } else if (!serves(me, row as Method)) {
+  const send = () => me.peer.call(row, params, options);
+  let sent: Sent<R>;
+  if (row.admits === "check") sent = await onceRunning(me, row as Method, options.signal, send);
+  else if (serves(me, row as Method)) sent = send();
+  else {
     if (row.idle === "skip") return null as R;
     throw new RpcError({ code: NOT_RUNNING, message: `${row.name}: no worker of its role runs` });
   }
-  const { id, result } = me.peer.call(row, params, options);
+  const { id, result } = sent;
   if (row.role === "lsp") watchRequest(me, id, row.name);
   return result;
 }
 
-/** Waits until the workers of `roles` are ready: after a restart in progress, or a first start. */
-async function untilRunning(me: EngineParts, roles: readonly Role[]): Promise<void> {
-  await me.workers.restarting;
-  if (me.state.kind === "failed" && me.workers.started)
-    await me.engine.restart("a run after a failure");
+/**
+ * Sends a request of `row` once the workers of its roles are ready: after a restart in progress or
+ * a first start. It goes at once then: a restart that began between would lose it.
+ */
+async function onceRunning<T>(
+  me: EngineParts,
+  row: Method,
+  signal: AbortSignal | undefined,
+  send: () => T,
+): Promise<T> {
+  signal?.throwIfAborted();
   // The outputs worker may start after the language server did; a start is shared.
-  await me.engine.activate(roles);
-  await me.workers.restarting;
-  if (me.state.kind !== "ready" || !me.workers.router) {
+  do await until(signal, me.engine.activate(rolesOf(row)));
+  while (me.workers.restarting);
+  if (me.state.kind !== "ready" || !me.workers.generation.router) {
     const why = me.state.kind === "failed" ? `: ${me.state.reason}` : "";
     throw new Error(`the workers are not running${why}`);
   }
+  return send();
 }
 
 export async function runRequest<P extends { output: string }>(
@@ -112,11 +121,9 @@ export async function runRequest<P extends { output: string }>(
     trigger = run.trigger;
   }
   const timeoutMs = options.timeoutMs ?? defaultTimeout(output, trigger);
-  options.signal?.throwIfAborted();
-  await untilRunning(me, rolesOf(row as Method));
   /** The step under way, if the worker names its steps (D57): the limit is then each step's. */
   let step: string | undefined;
-  const sent = me.peer.call(row, params, {
+  const sending: Sending = {
     ...options,
     timeoutMs,
     notified: (its, given) => {
@@ -127,7 +134,10 @@ export async function runRequest<P extends { output: string }>(
       return { ...progress, step };
     },
     stuck: () => void me.engine.restart("an output timed out"),
-  });
+  };
+  const sent: Sent<ProduceResult> = await onceRunning(me, row as Method, options.signal, () =>
+    me.peer.call(row, params, sending),
+  );
   try {
     const { status, items = [] } = await sent.result;
     return { status, items };
