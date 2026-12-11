@@ -27,11 +27,12 @@ A change adds no new case.
   with a test that lints a bad and a good sample, a unit test that reads the sources. It is an
   error from its first commit, never `warn`, with no list of known cases inside the rule. A file
   that cannot follow yet is exempt in the configuration, and the rule's decision names the one
-  that ends the exemption.
+  that ends the exemption. A new `.grit` rule gets its lines in `biome-plugins/plugins.test.ts`.
 - **One validator library, at the boundary.** Untrusted data is checked with
   `packages/protocol/schema.ts` where it arrives: an index, an attribute and an argument of
   `configure()` too. The check is synchronous, never behind an `await`, and no validator is
-  written by hand beside it.
+  written by hand beside it. Where the code needs another shape than the data has, `map(schema, to)`
+  reads it (D136).
 - **A text a reader meets is a key of the one English catalogue**, in every package. Write the key
   out, never build it from strings.
 - **Import what you use.** Nothing is handed in as a parameter to keep it out of a chunk. No
@@ -92,10 +93,11 @@ A change adds no new case.
   `style` attribute (the CSP) and no framework import (Biome fails it).
 - **No literal text in the view** (`packages/element`, `packages/view`): every word a reader or
   a screen reader meets is a key of `Messages` (`packages/data/messages.ts`, with a note for
-  translators) said through the translator: `t("run")`. A Biome plugin
-  (`biome-plugins/`) fails literal JSX text and literal `aria-label`, `title`, `placeholder` and
-  `alt` (in a wrapper's JSX). A new key goes in `Messages` and `english`; `strings-gen.ts --write`
-  updates the table in `docs/styling.md` (`docs/plan.md` D81).
+  translators) said through the translator: `t("run")`. Biome plugins (`biome-plugins/`) fail a
+  literal text where the view writes one (`setText`, `textContent`, a child of `h()`, `aria-label`,
+  `title`, `placeholder`, `alt`) and a key built from strings. A new key goes in `Messages` and
+  `english`, which is frozen; `strings-gen.ts --write` updates the table in `docs/styling.md`
+  (`docs/plan.md` D81, D136).
 - **The kernel's wall** (`docs/plan.md` D111). Outside `packages/kernel`, import only
   `kernel/index.ts`; `packages/conformance` and `packages/testing` may also import
   `kernel/node.ts`, and no browser code may (the element build fails a chunk that holds it).

@@ -535,6 +535,25 @@ configure({ messages: { pt: { run: "Executar" } } }); // the same, from a bare o
 document.querySelector("paidia-playground").messages = { run: "Los" }; // one element, partial
 ```
 
+**Your own words.** A control, a feature or an item view of your own (docs/elements.md,
+"Extending") says its words through the same translator, in the page's language:
+
+```js
+import { registerMessages } from "paidia/i18n";
+const words = registerMessages(
+  "quiz", // your name for them: lower-case letters, digits and hyphens
+  { correct: "Correct", score_one: "{count} point", score_other: "{count} points" },
+  { tag: "de", texts: { correct: "Richtig", score_one: "{count} Punkt", score_other: "{count} Punkte" } },
+);
+defineControl({ name: "quiz.score", state: (snapshot, t) => ({ label: t(words.key("score"), { count: 3 }) }) /* … */ });
+```
+
+English comes first; each further language is one more call with the same English. Where the page
+speaks none of them, or one lacks a text, the words are English. The texts follow the format below;
+one that breaks a rule, other words under a name that is taken and a key that does not exist throw
+a `TypeError` at the call. The same call again changes nothing, so a module may run twice, as a
+development server does. To change a built-in text, use `messages` or a catalogue instead.
+
 **From the built directory.** `paidia site --messages <dir>` (or `assembleSite({ messages })`)
 writes each `<dir>/<tag>.json` as `messages/<tag>.js` and lists it, with its hash, in
 `index.json`. A playground whose language has no registered catalogue fetches that file, checks

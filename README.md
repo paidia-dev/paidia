@@ -363,7 +363,7 @@ is built in. A playground speaks its own `lang`, else an ancestor's, else `<html
 never the browser's language). `registerLocale(catalogue)` from `paidia/i18n` adds a
 language for the page, `el.messages = { run: "Go" }` overrides texts for one element, and
 `paidia site --messages <dir>` puts catalogues in the built directory for the elements to
-fetch. The catalogue is found by CLDR's rules (`zh-TW` reads `zh-Hant`, `es-MX` reads `es-419`).
+fetch. `registerMessages()` adds the words of your own controls and views, in each language you have. The catalogue is found by CLDR's rules (`zh-TW` reads `zh-Hant`, `es-MX` reads `es-419`).
 The format, the keys, right-to-left, the files a translator starts from (`locales/`) and how to
 contribute a translation are in [docs/styling.md](docs/styling.md#strings-and-languages).
 
@@ -466,7 +466,7 @@ Its exports: `paidia` (the framework-free model, an alias of `/core`); `paidia/s
 `/embed` (the one script for a page with no build);
 `paidia/highlight`; `paidia/items` (also the `schema` builders for `defineItemView`); `paidia/controls`; `paidia/core`;
 `paidia/data` (pure data, no DOM: the fence notation, output snapshots, items as Markdown and HTML,
-the message catalogue and its checks; docs/plan.md D132); `paidia/i18n` (`registerLocale`, `createTranslator`) and
+the message catalogue and its checks; docs/plan.md D132); `paidia/i18n` (`registerLocale`, `registerMessages`, `createTranslator`) and
 `paidia/locales/<language>` (a message catalogue to register); `paidia/headers`; `paidia/serve` (`serveDirectory`, a built
 directory with its headers); `paidia/build` (`assembleSite`, `verifySite`),
 `/precompute` and `/exercises`; `@paidia/worker` (`serve()`, for a language's worker);
