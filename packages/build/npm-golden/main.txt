@@ -218,6 +218,7 @@ core/locales-gen.js
 core/lsp-session.js
 core/model/document.js
 core/model/editor-attach.js
+core/model/errors.js
 core/model/feature.js
 core/model/hosts.js
 core/model/internals.js
@@ -227,6 +228,7 @@ core/model/parts.js
 core/model/session.js
 core/model/since.js
 core/model/state.js
+core/model/tokens.js
 core/model/types.js
 core/queries/capabilities.js
 core/queries/edits.js

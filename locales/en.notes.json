@@ -449,6 +449,12 @@
     "placeholders": [],
     "flags": "max-length:18"
   },
+  "editorLabelNamed": {
+    "note": "Name of the code field when its language is known: {name} is the language's name (screen readers).",
+    "max": 40,
+    "placeholders": ["name"],
+    "flags": "max-length:40, placeholders:\"{name}\""
+  },
   "preludeToggle_one": {
     "note": "Button that shows or hides the code before the reader's own: one line.",
     "max": 45,
@@ -520,6 +526,18 @@
     "max": 100,
     "placeholders": [],
     "flags": "max-length:100"
+  },
+  "hoverNoServer": {
+    "note": "What a screen reader hears when the type at the cursor is asked for in a language that has no language server.",
+    "max": 75,
+    "placeholders": [],
+    "flags": "max-length:75"
+  },
+  "hoverServerStarting": {
+    "note": "What a screen reader hears when the type at the cursor is asked for while the language server starts.",
+    "max": 65,
+    "placeholders": [],
+    "flags": "max-length:65"
   },
   "phraseControlCharacter": {
     "note": "The editor's own phrase for a control character it shows as a symbol (a screen reader names it).",

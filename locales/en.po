@@ -383,6 +383,11 @@ msgstr "Pinned"
 msgid "editorLabel"
 msgstr "Code"
 
+#. Name of the code field when its language is known: {name} is the language's name (screen readers).
+#, max-length:40, placeholders:"{name}", python-brace-format
+msgid "editorLabelNamed"
+msgstr "{name} code"
+
 #. The same, {count} lines.
 #, max-length:50, python-brace-format
 msgid "preludeToggle"
@@ -439,6 +444,16 @@ msgstr "Command"
 #, max-length:100
 msgid "nothingYet"
 msgstr "Nothing yet: the language server is not running."
+
+#. What a screen reader hears when the type at the cursor is asked for in a language that has no language server.
+#, max-length:75
+msgid "hoverNoServer"
+msgstr "This language has no language server."
+
+#. What a screen reader hears when the type at the cursor is asked for while the language server starts.
+#, max-length:65
+msgid "hoverServerStarting"
+msgstr "The language server is starting."
 
 #. The editor's own phrase for a control character it shows as a symbol (a screen reader names it).
 #, max-length:30
