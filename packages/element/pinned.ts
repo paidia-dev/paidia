@@ -11,7 +11,7 @@
  *   anything but a literal;
  * - gives `define.js` its own address (`paidiaModuleUrl`): the loader refuses one that ran from
  *   another directory than the table's, where its lazy imports would be in no table;
- * - writes `chunks.json` (`ChunkTable`) from the bundler's graph: the SHA-384 of each script, a
+ * - writes `chunks.json` (`ChunkTable`) from the scripts as they ship: the SHA-384 of each, a
  *   Subresource Integrity value, and the files it imports statically. `loader.ts` loads the
  *   graph by it, and `embed.js` holds the same table, so the page's one `integrity` on that script
  *   pins all;
@@ -46,6 +46,15 @@ function textOf(node: ESTree.Node): string | undefined {
   return node.quasis[0]?.value.cooked ?? undefined;
 }
 
+/** The files a built script imports statically or exports from, each once. */
+export const importsOf = (code: string): string[] => [
+  ...new Set(
+    parseAst(code).body.flatMap((statement) =>
+      "source" in statement && statement.source ? [statement.source.value.slice("./".length)] : [],
+    ),
+  ),
+];
+
 /** What an `import()` names, when that is a literal and nothing else is asked of it. */
 const specifierOf = ({ source, options, phase }: ESTree.ImportExpression): string | undefined =>
   options === null && phase === null ? textOf(source) : undefined;
@@ -78,11 +87,10 @@ export function pinned(): Plugin {
         const loaded = switchesLoaded(files);
         if (loaded.length > 0) this.error(loaded.join("\n"));
         const chunks: ChunkTable["chunks"] = {};
-        // The bundler can name a file twice, one that is also exported from.
-        for (const { fileName, code, imports } of files.toSorted((a, b) =>
+        for (const { fileName, code } of files.toSorted((a, b) =>
           a.fileName < b.fileName ? -1 : 1,
         ))
-          chunks[fileName] = { hash: sri(code), imports: [...new Set(imports)] };
+          chunks[fileName] = { hash: sri(code), imports: importsOf(code) };
         this.emitFile({
           type: "asset",
           fileName: "chunks.json",

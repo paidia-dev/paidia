@@ -5,7 +5,8 @@
  *   sheets (`playground.css` colours `highlight()`'s HTML, D65; `static.css` is the static view's,
  *   D80);
  * - the modules those load with `import()`, and what several of them share, as chunks beside them:
- *   the bundler runs twice, first for `groups.ts` to see what each row loads;
+ *   the bundler runs twice, first for `groups.ts` to see what each row loads. Each file that is
+ *   entered names every file it loads (`named.ts`);
  * - `chunks.json`, every script's SHA-384 and static imports, by which the loader checks each file
  *   before it runs (D88): `pinned.ts`. The last step reads the directory back and checks it.
  *
@@ -14,14 +15,15 @@
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join, relative } from "node:path";
-import { build, type Plugin } from "vite";
+import { build, type Plugin, type Rolldown } from "vite";
 import { hasSideEffects } from "./side-effects.ts";
 import { type BuiltFile, chunkName, type Graph, sharedName, sharedNames } from "./chunks.ts";
 import { groupsOf } from "./groups.ts";
 import { MODULES, type ModuleSpec } from "./modules.ts";
+import { unnamed } from "./named.ts";
 import { noFramework } from "./no-framework.ts";
 import { noNodeEntry } from "./no-node-entry.ts";
-import { checkPinned, pinned } from "./pinned.ts";
+import { checkPinned, importsOf, pinned } from "./pinned.ts";
 import { minifyCss, minifyRawCss } from "./sheets.ts";
 
 const PACKAGES = join(import.meta.dirname, "..");
@@ -47,25 +49,55 @@ function pathOf(id: string): string {
 const entryOf = (id: string): string =>
   /^node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(pathOf(id))?.[1] ?? pathOf(id);
 
-/** Fills `graph` with what the bundler put in each file. */
+type Chunk = Pick<Rolldown.OutputChunk, "fileName" | "facadeModuleId" | "moduleIds" | "imports">;
+
+/** What the bundler put in each of `chunks`. */
+function graphOf(
+  { getModuleInfo }: Pick<Rolldown.PluginContext, "getModuleInfo">,
+  chunks: readonly Chunk[],
+): Graph {
+  const lazy = new Set(
+    chunks
+      .flatMap(({ moduleIds }) => moduleIds)
+      .flatMap((id) => getModuleInfo(id)?.dynamicallyImportedIds ?? []),
+  );
+  return Object.fromEntries(
+    chunks.map(({ fileName, facadeModuleId, moduleIds, imports }) => [
+      fileName,
+      {
+        modules: moduleIds.map(pathOf),
+        entries: moduleIds.filter((id) => id === facadeModuleId || lazy.has(id)).map(entryOf),
+        imports,
+      },
+    ]),
+  );
+}
+
+/** Adds to each file that is entered an import of the files it loads deeper (`named.ts`). */
+const named: Plugin = {
+  name: "paidia-named",
+  renderChunk(code, { fileName }, _options, { chunks }) {
+    const deeper = unnamed(fileName, graphOf(this, Object.values(chunks)), MODULES);
+    if (deeper.length === 0) return null;
+    return { code: [code, ...deeper.map((name) => `import "./${name}";`)].join("\n"), map: null };
+  },
+};
+
+/** Fills `graph` with what the bundler put in each file, and the imports each has as it ships. */
 const account = (graph: Record<string, BuiltFile>): Plugin => ({
   name: "paidia-graph",
   generateBundle(_options, bundle) {
     const chunks = Object.values(bundle).filter((file) => file.type === "chunk");
-    const lazy = new Set(
-      chunks
-        .flatMap((chunk) => chunk.moduleIds)
-        .flatMap((id) => this.getModuleInfo(id)?.dynamicallyImportedIds ?? []),
-    );
     const twice = sharedNames(chunks.map(({ fileName }) => fileName));
     if (twice.length > 0)
       this.error(`two chunks have one name before their hashes: ${twice.join(", ")}`);
-    for (const { fileName, facadeModuleId, moduleIds, imports } of chunks)
-      graph[fileName] = {
-        modules: moduleIds.map(pathOf),
-        entries: moduleIds.filter((id) => id === facadeModuleId || lazy.has(id)).map(entryOf),
-        imports,
-      };
+    const shipped = chunks.map((chunk) => ({
+      fileName: chunk.fileName,
+      facadeModuleId: chunk.facadeModuleId,
+      moduleIds: chunk.moduleIds,
+      imports: importsOf(chunk.code),
+    }));
+    Object.assign(graph, graphOf(this, shipped));
   },
 });
 
@@ -85,6 +117,7 @@ async function bundle(output?: Output): Promise<Graph> {
     plugins: [
       noNodeEntry,
       noFramework,
+      ...(output ? [named] : []),
       pinned(),
       account(graph),
       ...(minify ? [minifyRawCss] : []),

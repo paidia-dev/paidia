@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildElement } from "./build.ts";
 import { closure, type Graph } from "./chunks.ts";
 import { MODULES, type ModuleSpec } from "./modules.ts";
+import { unnamed } from "./named.ts";
 import { measure, problems } from "./sizes.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "element-"));
@@ -29,6 +30,40 @@ test("the files of a first playground are found in one parse, and none is deep",
   expect([...closure(playground, graph)].filter((file) => !direct.includes(file))).toEqual([]);
   expect(chain(playground)).toBeLessThanOrEqual(5);
   expect(chain("define.js")).toBeLessThanOrEqual(2);
+});
+
+// Each level that a file does not name itself is found one round trip later.
+test.each([
+  [
+    "a page or an export",
+    ["define.js", "controls.js", "highlight.js", "highlight-build.js", "index.js", "items.js"],
+    [],
+  ],
+  [
+    "`define.js`",
+    [
+      "element/playground.ts",
+      "element/control.ts",
+      "element/output.ts",
+      "element/items.ts",
+      "element/upgrade.ts",
+    ],
+    ["define.js"],
+  ],
+])("a file that %s loads names every file that comes with it", (_, starts, before) => {
+  const known = new Set(before.flatMap((file) => [...closure(file, graph)]));
+  for (const file of starts.map(holding)) {
+    const direct = new Set([file, ...(graph[file]?.imports ?? [])]);
+    const deeper = [...closure(file, graph)].filter(
+      (name) => !direct.has(name) && !known.has(name),
+    );
+    expect({ file, deeper }).toEqual({ file, deeper: [] });
+  }
+});
+
+test("a chunk of any row names what its page has not loaded before it", () => {
+  const deeper = Object.keys(graph).flatMap((file) => unnamed(file, graph, MODULES));
+  expect(deeper).toEqual([]);
 });
 
 test.each([
