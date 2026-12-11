@@ -39,10 +39,11 @@ and not built:
 
 Next, D133 to D143 (the decision's file comes with the work): a table of the protocol's methods,
 the engine in several files; switches as objects; one bundler plugin for the chunks; every validator
-on `schema.ts`; the model split by concern, one feature host; `extend()` and editor parts per rung;
-attributes as a table; view parts that redraw only for their own state; the engine's code loaded at
-the first admitted start; the CLI as a table; behaviour lost to size restored. Then W19 to W22 and
-W25 to W27 (D108's table), the checked catalogues (19 languages), a review panel before 1.0.0.
+on `schema.ts`; a version per slice of the model, one feature host (the rest of D137); `extend()`
+and editor parts per rung; attributes as a table; view parts that redraw only for their own state;
+the engine's code loaded at the first admitted start; the CLI as a table; behaviour lost to size
+restored. Then W19 to W22 and W25 to W27 (D108's table), the checked catalogues (19 languages), a
+review panel before 1.0.0.
 
 ## Hard rules
 
@@ -120,7 +121,7 @@ no other.
 | `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only its `index.ts` (D111) |
 | `packages/sandbox/` | the default sandbox (`frame/`) and a directory per switch that changes it (D119) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
-| `packages/core/` | the model without a framework, its features, the editor, the highlighter, the language-server session, the controls as data, translation (D117, D114, D112, D85, D116, D103) |
+| `packages/core/` | the model without a framework (a module per concern, D137), its features, the editor, the highlighter, the language-server session, the controls as data, translation (D117, D114, D112, D85, D116, D103) |
 | `packages/view/` | the views in plain DOM, one per item kind in `items/` (D118, D126) |
 | `packages/element/` | the custom elements; their API (`api.ts`) and modules (`modules.ts`) as data; the loader and the embed for a CDN (D69, D108, D88) |
 | `packages/adapters/` | a wrapper per framework (D87, D89, D127), and `gen/`, which prints every generated file |
