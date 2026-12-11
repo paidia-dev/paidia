@@ -12,9 +12,10 @@
  * list as its last parameter: a test gives a list with a switch more.
  *
  * A value counts only as an object's own key: each function reads a copy that inherits nothing
- * (`ownCopy`), and what it returns inherits nothing. What another script of the page puts on
+ * (`own` of `protocol/freeze.ts`), and what it returns inherits nothing. What another script of the page puts on
  * `Object.prototype`, a deep merge of the URL's parameters say, is no setting.
  */
+import { own } from "../protocol/freeze.ts";
 import { type AutorunOption, autorun } from "./autorun/validate.ts";
 import { type MarkupOption, markup } from "./markup/validate.ts";
 import { type NetworkOption, network } from "./network/validate.ts";
@@ -48,15 +49,12 @@ export interface SwitchValues {
 /** Any list of switches: the one above, or a test's. */
 export type AnyRules = readonly SwitchRules<unknown>[];
 
-/** A copy of `given`'s own keys that inherits nothing, each getter read once. */
-export const ownCopy = <T extends object>(given: T): T => Object.assign(Object.create(null), given);
-
 /** The value of one switch. */
 export const switchValue = <S>(from: SwitchValues, of: SwitchRules<S>): S =>
   (from as unknown as Readonly<Record<string, S>>)[of.id] as S;
 
 /**
- * `given` as `checkSwitches` takes it, copied (`ownCopy`). Throws a `TypeError` for what is no
+ * `given` as `checkSwitches` takes it, copied (`own`). Throws a `TypeError` for what is no
  * object, and for a key that is neither a switch's nor `also`; `prefix` comes first in its text.
  */
 export function onlySwitches(
@@ -67,11 +65,11 @@ export function onlySwitches(
 ): Readonly<Record<string, unknown>> {
   if (typeof given !== "object" || given === null || Array.isArray(given))
     throw new TypeError(`${prefix}expected an object, got ${JSON.stringify(given)}`);
-  const own = ownCopy(given as Readonly<Record<string, unknown>>);
-  for (const [key, value] of Object.entries(own))
+  const keys = own(given as Readonly<Record<string, unknown>>);
+  for (const [key, value] of Object.entries(keys))
     if (value !== undefined && key !== also && !rules.some((s) => s.id === key))
       throw new TypeError(`${prefix}unknown key ${JSON.stringify(key)}`);
-  return own;
+  return keys;
 }
 
 /**
@@ -85,13 +83,13 @@ export function checkSwitches(
   prefix = "",
   rules: AnyRules = RULES,
 ): SwitchValues {
-  const own = ownCopy(given as Readonly<Record<string, unknown>>);
+  const keys = own(given as Readonly<Record<string, unknown>>);
   const checked = rules.map((s) => {
-    const value = own[s.id];
+    const value = keys[s.id];
     if (value === undefined) return [s.id, base ? switchValue(base, s) : s.default];
     return [s.id, s.validate(value, prefix + s.id)];
   });
-  return Object.freeze(ownCopy(Object.fromEntries(checked))) as SwitchValues;
+  return Object.freeze(own(Object.fromEntries(checked))) as SwitchValues;
 }
 
 /** Whether `next` is at least as strict as `current` for every switch (D119). */

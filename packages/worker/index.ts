@@ -232,11 +232,6 @@ interface Handling {
   readonly handle: (params: never, run: Run) => unknown;
 }
 
-/** `table[key]` if the table has it itself: not `constructor` or `toString` from Object.prototype. */
-function own<T>(table: Record<string, T> | undefined, key: string): T | undefined {
-  return table && Object.hasOwn(table, key) ? table[key] : undefined;
-}
-
 /** Runs `server` on `endpoint` until the worker ends. */
 export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): void {
   const documents = new Map<string, Document>();
@@ -317,7 +312,9 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
     });
   if (completion) on(METHOD.completion, true, (params) => completion(doc(params), params.position));
   on(METHOD.produce, true, async (p, { emit, step, signal }) => {
-    const run = own(server.produce, p.output);
+    // The server's own output: not `constructor` or `toString` from Object.prototype.
+    const outputs = server.produce;
+    const run = outputs && Object.hasOwn(outputs, p.output) ? outputs[p.output] : undefined;
     if (!run) throw new RpcError(ErrorCodes.InvalidParams, `no output ${p.output}`);
     // Inputs only for what the output declares (D84); without outputs given, nothing to check against.
     const decl = server.outputs?.find((o) => o.id === p.output);
@@ -408,7 +405,8 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
       };
       return handling.handle(params as never, run);
     }
-    const custom = own(server.requests, method);
+    const own = server.requests;
+    const custom = own && Object.hasOwn(own, method) ? own[method] : undefined;
     if (custom) return custom(params, signal);
     throw new RpcError(ErrorCodes.MethodNotFound, `unknown method ${method}`);
   };

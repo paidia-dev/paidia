@@ -9,6 +9,7 @@
  * fit takes with it: a member this host can do without only itself, a member it needs its object,
  * an entry never its list.
  */
+import { own } from "../../protocol/freeze.ts";
 import type { Position, Range } from "../../protocol/index.ts";
 import {
   is,
@@ -420,7 +421,8 @@ export const workspaceEdit = fields(
     documentChanges: list((change) => documentEdit(change) ?? null),
   },
   (edit): WorkspaceEdit => {
-    const changes: Record<string, TextEdit[]> = Object.create(null) as Record<string, TextEdit[]>;
+    // A URI such as `__proto__` is a key like any other.
+    const changes = own<Record<string, TextEdit[]>>({});
     let unsupported = false;
     const add = (uri: string, edits: TextEdit[]) => {
       changes[uri] = [...(changes[uri] ?? []), ...edits];

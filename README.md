@@ -117,7 +117,7 @@ which CSS cannot do).
 ```
 
 A page of plain Markdown output needs no markup: `upgrade("pre > code[class*='language-']")`
-(from `paidia/element`), or `data-upgrade` on the script tag of `define.js`, wraps each
+(from `paidia/element`), or `data-upgrade` on the one script tag of `define.js` in `<head>`, wraps each
 block whose markup names a language of the index (`language-x`, `lang-x`, `highlight-x`, `data-lang`,
 Pandoc's `sourceCode x`, on the `<code>`, the `<pre>` or its wrappers: the output of Hugo, MkDocs,
 Sphinx, Jekyll, Zola, mdBook and Pandoc). With `observe: true` (the script tag does) it also

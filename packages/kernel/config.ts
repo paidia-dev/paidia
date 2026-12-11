@@ -15,7 +15,7 @@
  */
 import type { Catalogue } from "../data/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
-import { freeze } from "../protocol/freeze.ts";
+import { freeze, own } from "../protocol/freeze.ts";
 import type { PageLimits } from "../protocol/remote.ts";
 import {
   array,
@@ -40,7 +40,6 @@ import type { FrameKind } from "../sandbox/frame/policy.ts";
 import {
   checkSwitches,
   onlySwitches,
-  ownCopy,
   type SwitchOptions,
   type SwitchValues,
   stricterBy,
@@ -201,7 +200,7 @@ export type KernelSandbox = Sandbox & SwitchValues & Readonly<Required<SwitchOpt
 
 /** The switches' values and the consent as one frozen object, which inherits nothing. */
 const sandboxOf = (switches: SwitchValues, consent: Consent): KernelSandbox =>
-  Object.freeze(ownCopy({ ...switches, consent })) as KernelSandbox;
+  Object.freeze(own({ ...switches, consent })) as KernelSandbox;
 
 /** What an element does when the page does not say (`configure({ defaults })`, D118). */
 export interface Defaults {
@@ -285,7 +284,7 @@ let now: State = Object.freeze({
   frames: "auto",
   frameDocument: undefined,
   integrity: undefined,
-  defaults: Object.freeze(ownCopy({})),
+  defaults: Object.freeze(own({})),
   messages: Object.freeze([]),
   features: Object.freeze([]),
   editorExtensions: Object.freeze([]),
@@ -305,7 +304,7 @@ function plainCopy(value: object, path: string): Record<string, unknown> {
     throw new TypeError(
       `${path}: expected a plain object ({ … }) of this page, not an instance of a class or an object of another window`,
     );
-  return ownCopy(value as Record<string, unknown>);
+  return own(value as Record<string, unknown>);
 }
 
 /** A copy of plain data to its leaves (`plainCopy`). A `URL` becomes its text; a function stays. */
@@ -593,9 +592,9 @@ export const SECTIONS: Readonly<Record<keyof ConfigureOptions, Section<unknown>>
     (raw, path) => {
       const given = snapshot(raw, path);
       const source = (item: unknown): unknown => {
-        if (typeof item === "string") return ownCopy({ base: item });
+        if (typeof item === "string") return own({ base: item });
         if (typeof item !== "object" || item === null || !("integrity" in item)) return item;
-        return ownCopy({ ...item, integrity: spelled(item.integrity) });
+        return own({ ...item, integrity: spelled(item.integrity) });
       };
       return checked(sourcesSchema, Array.isArray(given) ? given.map(source) : given, path);
     },
@@ -616,12 +615,12 @@ export const SECTIONS: Readonly<Record<keyof ConfigureOptions, Section<unknown>>
   defaults: section(plain(defaultsSchema), (given, next) => {
     const set = Object.entries(given).filter(([, value]) => value !== undefined);
     return {
-      defaults: Object.freeze(ownCopy({ ...next.defaults, ...Object.fromEntries(set) })),
+      defaults: Object.freeze(own({ ...next.defaults, ...Object.fromEntries(set) })),
     };
   }),
   messages: section(plain(messagesSchema), (given, next) => {
     const catalogues = Object.entries(given).map(([$lang, texts]) =>
-      Object.freeze(ownCopy({ ...texts, $lang })),
+      Object.freeze(own({ ...texts, $lang })),
     );
     return { messages: Object.freeze([...next.messages, ...catalogues]) };
   }),

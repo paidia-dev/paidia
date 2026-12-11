@@ -1,0 +1,19 @@
+language js
+
+// An object that inherits nothing is made in one place: `own` of packages/protocol/freeze.ts, which
+// copies what was given, each getter read once (docs/plan.md D134). A second helper, or an object made
+// by hand, is one more place where a key on `Object.prototype` could still count.
+//
+// It sees `null` written in the call or the literal. It does not see `null` held in a name
+// (`Object.create(proto)`, `Object.setPrototypeOf(x, proto)` with `proto` null): a name may hold
+// any prototype, and such a call is read in review.
+or {
+  `Object.create(null)`,
+  `Object.setPrototypeOf($_, null)`,
+  `Reflect.setPrototypeOf($_, null)`,
+  JsPropertyObjectMember() as $member where {
+    $member <: r"(?s)\s*(?:__proto__|[\x22\x27]__proto__[\x22\x27])\s*:\s*null\s*"
+  }
+} as $made where {
+  register_diagnostic(span = $made, message = "An object that inherits nothing comes from `own` of packages/protocol/freeze.ts, the one copy helper (docs/plan.md D134).", severity = "error")
+}

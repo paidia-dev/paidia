@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * A copy of `given`'s own keys that inherits nothing: what another script of the page put on
- * `Object.prototype` is no key of it.
+ * A copy of `given`'s own keys that inherits nothing, each getter read once: what another script
+ * of the page put on `Object.prototype` is no key of it. The one such copy in this repository.
  */
 export const own = <T extends object>(given: T): T => Object.assign(Object.create(null), given);
 

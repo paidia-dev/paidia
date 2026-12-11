@@ -14,8 +14,9 @@
  * switch more.
  */
 import { PlaygroundError } from "../protocol/error.ts";
+import { own } from "../protocol/freeze.ts";
 import { SWITCHES } from "../sandbox/index.ts";
-import { ownCopy, type SwitchValues, switchValue } from "../sandbox/rules.ts";
+import { type SwitchValues, switchValue } from "../sandbox/rules.ts";
 import type {
   Autorun,
   Hook,
@@ -31,7 +32,7 @@ import { sandboxSettings } from "./config.ts";
 type AnySwitches = readonly Switch<unknown>[];
 
 /** No hook. Nothing is inherited either: what a page's script put on `Object.prototype` is no hook. */
-const none: PageHooks = Object.freeze(ownCopy({}));
+const none: PageHooks = Object.freeze(own({}));
 
 /**
  * What loaded, by the switch itself and then its value: a switch of another list never answers for
@@ -59,7 +60,7 @@ function load(s: Switch<unknown>, host: HookHosts[Hook], values: SwitchValues): 
     .load()
     .then((side) => side.page(value, host))
     .then((answer) => {
-      const hooks = ownCopy(answer);
+      const hooks = own(answer);
       // Without its hook the kernel would do what the switch is there to change.
       if (!usable(hooks[rules.hook]))
         throw new Error(`its page side gives no usable "${rules.hook}"`);

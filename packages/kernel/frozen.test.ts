@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import * as protocol from "../protocol/index.ts";
 import * as remote from "../protocol/remote.ts";
 import "./index.ts";
+import { sink } from "./sink.ts";
 
 /** The source of each file of `dir` that is no test, without its comments. */
 const sources = (dir: string): string[] =>
@@ -76,5 +77,11 @@ describe("what the kernel checks with (D111)", () => {
   it("refuses a new check for a manifest or an index", () => {
     for (const schema of [protocol.manifestSchema, protocol.directoryIndex])
       expect(() => Object.assign(schema, { check: () => true })).toThrow(TypeError);
+  });
+});
+
+describe("the way to the HTML sink (D122)", () => {
+  it("cannot be put in another's place", () => {
+    expect(() => Object.assign(sink, { load: async () => ({}) })).toThrow(TypeError);
   });
 });

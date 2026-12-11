@@ -58,15 +58,17 @@ describe("the registry", () => {
     );
     configure({ base: "https://example.test/pg/" });
     const registry = new Registry("https://example.test/other/");
-    await expect(registry.catalog.rendererFrame()).rejects.toThrow(
+    await expect(registry.catalog.rendererFrameSource()).rejects.toThrow(
       /elements' own directory, https:\/\/example.test\/pg\/index.json .*HTTP 500/,
     );
     failing = false;
+    await expect(registry.catalog.rendererFrameSource()).resolves.toBeDefined();
     // The elements' own document, never the one of the directory that lists a package.
-    expect(await registry.catalog.rendererFrame()).toBe(
+    const { index: own, root } = await releaseFrames();
+    expect(root.href).toBe("https://example.test/pg/index.json");
+    expect(new URL(own.frames.render, root).href).toBe(
       "https://example.test/pg/frame/render/abc.html",
     );
-    expect((await releaseFrames()).root.href).toBe("https://example.test/pg/index.json");
   });
 
   it("refuses an index whose paths leave its directory, or that is not one", async () => {

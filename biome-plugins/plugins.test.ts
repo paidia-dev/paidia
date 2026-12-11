@@ -149,6 +149,24 @@ const rules: Record<string, Rule> = {
       'switch (method) { case "workspace/applyEdit": go(); }',
     ],
   },
+  "no-second-copy": {
+    message: "An object that inherits nothing comes from `own`",
+    file: "packages/core/second-copy.ts",
+    passes: [
+      "const a = own({});",
+      "const b = Object.create(proto);",
+      "const c = new Map();",
+      "const d = { proto: null };",
+    ],
+    refused: [
+      "const e = Object.create(null);",
+      "const f = Object.assign(Object.create(null), given);",
+      "Object.setPrototypeOf(g, null);",
+      "Reflect.setPrototypeOf(h, null);",
+      "const i = { __proto__: null, a: 1 };",
+      'const j = { "__proto__": null };',
+    ],
+  },
   "no-test-import": {
     message: "Code imports no test",
     file: "packages/view/test-import.ts",

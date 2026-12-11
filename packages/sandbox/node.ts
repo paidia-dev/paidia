@@ -8,6 +8,7 @@
  * takes the list as its last parameter: a test gives a list with a switch more.
  */
 import type { Finding } from "../protocol/finding.ts";
+import { own } from "../protocol/freeze.ts";
 import type { Manifest } from "../protocol/manifest.ts";
 import { autorunBuild } from "./autorun/build.ts";
 import { autorun } from "./autorun/validate.ts";
@@ -18,7 +19,7 @@ import { network } from "./network/validate.ts";
 import { networkVerify } from "./network/verify.ts";
 import { renderersBuild } from "./renderers/build.ts";
 import { renderers } from "./renderers/validate.ts";
-import { type AnyRules, ownCopy, RULES, type SwitchValues, switchValue } from "./rules.ts";
+import { type AnyRules, RULES, type SwitchValues, switchValue } from "./rules.ts";
 import type { FrameTarget, SwitchBuild, SwitchRules, SwitchVerify } from "./switch.ts";
 
 /** A switch, as the Node tools have it. */
@@ -72,10 +73,10 @@ export const usageOf = (tools: AnyTools = TOOLS): string =>
  * an `Error` for a text that a flag does not take.
  */
 export function readFlags(given: object, tools: AnyTools = TOOLS): Record<string, unknown> {
-  const own = ownCopy(given as Readonly<Record<string, string | string[] | undefined>>);
+  const keys = own(given as Readonly<Record<string, string | string[] | undefined>>);
   const read: Record<string, unknown> = {};
   for (const { rules, build } of tools) {
-    const texts = own[rules.id];
+    const texts = keys[rules.id];
     if (texts !== undefined) read[rules.id] = build.parse([texts].flat());
   }
   return read;
@@ -135,6 +136,6 @@ export const findingsOf = (
 
 /** Every switch with its value, in one line: of checked values, or of the `sandbox` of an `index.json`. */
 export function summaryOf(from: object, rules: AnyRules = RULES): string {
-  const own = ownCopy(from as Readonly<Record<string, unknown>>);
-  return rules.map((s) => `${s.id} ${s.describe(own[s.id] ?? s.default)}`).join(", ");
+  const keys = own(from as Readonly<Record<string, unknown>>);
+  return rules.map((s) => `${s.id} ${s.describe(keys[s.id] ?? s.default)}`).join(", ");
 }

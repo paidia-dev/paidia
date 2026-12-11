@@ -148,8 +148,9 @@ of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key a
 - Loop over those lists; never name a switch or read its key outside its directory. The values
   are opaque (`switchValue(values, network)`). D134 lists the exceptions, each with its reason; a
   new reader fails `packages/kernel/switch-readers.test.ts`.
-- Only an object's own keys are settings: read what a page or a build gives through `ownCopy`
-  (`sandbox/rules.ts`), so that nothing on `Object.prototype` lowers a switch.
+- Only an object's own keys are settings: read what a page or a build gives through `own`
+  (`protocol/freeze.ts`, the one copy helper), so that nothing on `Object.prototype` lowers a
+  switch.
 - `PageHost` and `PageHooks` (`sandbox/switch.ts`) are closed, and nothing registers a switch.
 - Only the kernel imports `index.ts` and the pages (the frame reads `network/policy.ts`, the
   build tools and `headers` the Node files); `checks.sandbox-default` fails a default page whose

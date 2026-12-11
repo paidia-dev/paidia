@@ -117,6 +117,10 @@ describe("validateNetwork", () => {
     "https://a.example:443",
     "HTTPS://A.EXAMPLE",
     "",
+    "https://a;b.example",
+    "https://a,b.example",
+    "https://a'b.example",
+    'https://a"b.example',
   ])("refuses %j", (origin) => {
     expect(() => validateNetwork([origin])).toThrow(TypeError);
   });

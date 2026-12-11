@@ -64,6 +64,10 @@
       "includes": ["packages/kernel/**", "!packages/kernel/catalog.ts", "!**/*.test.ts"]
     },
     {
+      "path": "./biome-plugins/no-second-copy.grit",
+      "includes": ["packages/**", "!packages/protocol/freeze.ts", "!**/*.test.ts"]
+    },
+    {
       "path": "./biome-plugins/no-html-sink.grit",
       "includes": [
         "**",

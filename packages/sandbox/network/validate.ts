@@ -50,6 +50,10 @@ export function validateNetwork(given: unknown, what = "network"): readonly stri
     if (url.username !== "" || url.password !== "") return bad(`${what}: ${shown} has credentials`);
     if (url.search !== "" || url.hash !== "" || value.includes("?") || value.includes("#"))
       return bad(`${what}: ${shown} has a query or a fragment`);
+    // A URL's host may hold them, and a policy would read them as its own: `;` ends a directive,
+    // `,` a policy, and quotes make a keyword.
+    if (/[;,"']/.test(url.host))
+      return bad(`${what}: ${shown} has ; , " or ' in its host, which a policy cannot hold`);
     if (!["https:", "wss:", "http:", "ws:"].includes(url.protocol))
       return bad(`${what}: ${shown} must be https or wss (http and ws for localhost)`);
     if (

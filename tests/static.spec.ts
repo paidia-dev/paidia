@@ -182,6 +182,20 @@ test("data-upgrade wraps a block and takes only what the allowlist names", async
   expect(await page.evaluate(() => typeof window.location.href)).toBe("string");
 });
 
+test("data-upgrade is read only from the one script in <head>", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await page.goto(`${FULL}/upgrade-body.html`);
+  await expect.poll(() => errors.join("\n")).toMatch(/data-upgrade is read from exactly one/);
+  await page.waitForTimeout(300);
+  expect(await page.locator("paidia-playground").count()).toBe(0);
+  expect(await page.evaluate(() => customElements.get("paidia-playground") !== undefined)).toBe(
+    true,
+  );
+});
+
 test("upgrade() reads a selector and options, skips what it did before, and is a promise", async ({
   page,
 }) => {

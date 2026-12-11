@@ -4,8 +4,11 @@
  */
 import type * as html from "./html.ts";
 
-/** For the kernel alone: `html.ts` also gives an inline frame its document. */
-export const sink = { load: () => import("./html.ts") };
+/**
+ * For the kernel alone: `html.ts` also gives an inline frame its document. Frozen: no other module
+ * can put another sink in its place.
+ */
+export const sink = Object.freeze({ load: () => import("./html.ts") });
 
 /** For code outside the kernel: what makes safe nodes of markup, and what writes them as HTML. */
 export async function htmlSink(): Promise<Pick<typeof html, "toNodes" | "htmlOf">> {

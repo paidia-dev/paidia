@@ -27,7 +27,8 @@
  */
 import type { DirectoryIndex } from "../protocol/directory.ts";
 import { PlaygroundError } from "../protocol/error.ts";
-import { type AnyRules, ownCopy, RULES, type SwitchValues, switchValue } from "../sandbox/rules.ts";
+import { own } from "../protocol/freeze.ts";
+import { type AnyRules, RULES, type SwitchValues, switchValue } from "../sandbox/rules.ts";
 import { type FrameKind, frameSettings, sandboxSettings } from "./config.ts";
 
 /** A frame document: where it is served, or its text. */
@@ -54,7 +55,7 @@ export function mismatchOf(
   page: SwitchValues,
   rules: AnyRules = RULES,
 ): string | undefined {
-  const built = ownCopy((recorded ?? {}) as Readonly<Record<string, unknown>>);
+  const built = own((recorded ?? {}) as Readonly<Record<string, unknown>>);
   // A list is shown in its brackets, a word in quotes.
   const quoted = (line: string) => (line.startsWith("[") ? line : `"${line}"`);
   for (const s of rules) {

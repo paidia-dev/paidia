@@ -77,7 +77,7 @@ export interface CatalogEntry {
 /** What item views need of a catalog. */
 export type CatalogView = Pick<
   Catalog,
-  "language" | "renderer" | "rendererFrame" | "rendererFrameSource" | "messages"
+  "language" | "renderer" | "rendererFrameSource" | "messages"
 >;
 
 /**
@@ -249,13 +249,10 @@ export class Catalog {
     return result.value;
   }
 
-  /** The renderer frame document's URL (D13): the elements' own, whatever directory this is. */
-  async rendererFrame(): Promise<string> {
-    const { index, root } = await releaseFrames();
-    return new URL(index.frames.render, root).href;
-  }
-
-  /** The renderer frame as the page opens it: the elements' own, served or inline (D88). */
+  /**
+   * The renderer frame as the page opens it (D13, D88): the elements' own, whatever directory this
+   * is, served or inline.
+   */
   async rendererFrameSource(): Promise<FrameSource> {
     return frameSource("render", await releaseFrames());
   }

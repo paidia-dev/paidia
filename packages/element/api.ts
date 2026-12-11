@@ -863,7 +863,7 @@ components (Angular 19 or later) take signal inputs and outputs (\`[(value)]\`, 
 \`paidia/angular\` reads the model as signals; only \`[formField]\` needs \`@angular/forms\` 21.1 or later. The README's "Frameworks" section has the rest.
 
 \`upgrade(selector?, options?)\` (from \`paidia/element\`; or \`data-upgrade="<selector>"\` on the
-script that loads \`define.js\`) wraps plain \`<pre><code class="language-x">\` blocks, the default
+one script in \`<head>\` that loads \`define.js\`) wraps plain \`<pre><code class="language-x">\` blocks, the default
 selector, in a \`<paidia-playground>\`. A block gives the element its text, its language (a class
 \`language-x\`, \`lang-x\` or \`highlight-x\`, \`data-lang\` or \`data-language\`, or Pandoc's \`sourceCode x\`, on the
 \`<code>\`, the \`<pre>\` or the one or two \`<div>\`s around it: the output of Hugo, MkDocs, Sphinx, Jekyll,

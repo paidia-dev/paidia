@@ -7,12 +7,12 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { own } from "../protocol/freeze.ts";
 import { summaryOf } from "../sandbox/node.ts";
 import {
   type AnyRules,
   checkSwitches,
   onlySwitches,
-  ownCopy,
   RULES,
   type SwitchOptions,
   switchValue,
@@ -28,11 +28,11 @@ export type SandboxBuild = SwitchOptions;
 export function recordedSandbox(dir: string, rules: AnyRules = RULES): Record<string, unknown> {
   let recorded: Readonly<Record<string, unknown>> = {};
   try {
-    recorded = ownCopy(JSON.parse(readFileSync(join(dir, "index.json"), "utf8")).sandbox ?? {});
+    recorded = own(JSON.parse(readFileSync(join(dir, "index.json"), "utf8")).sandbox ?? {});
   } catch {
     // No directory yet, or no index: what reads it next says so.
   }
-  const read: Record<string, unknown> = ownCopy({});
+  const read: Record<string, unknown> = own({});
   for (const s of rules) {
     const value = recorded[s.id] ?? s.default;
     if (Array.isArray(value) || value !== s.default) read[s.id] = value;

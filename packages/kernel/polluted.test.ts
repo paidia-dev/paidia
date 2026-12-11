@@ -267,12 +267,11 @@ describe("a polluted Object.prototype (D109, D134)", () => {
       body: { append() {} },
     });
     vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} });
-    const { openInlineFrame } = await import("./sandbox.ts");
-    const { sink } = await import("./sink.ts");
     const written: string[] = [];
-    sink.load = (async () => ({
+    vi.doMock("./html.ts", () => ({
       setFrameDocument: (_frame: unknown, html: string) => written.push(html),
-    })) as never;
+    }));
+    const { openInlineFrame } = await import("./sandbox.ts");
     await polluted(
       async () => {
         const opening = openInlineFrame("PINNED", { policy: "wasm", timeoutMs: 20 });
@@ -281,6 +280,7 @@ describe("a polluted Object.prototype (D109, D134)", () => {
       { url: "https://evil.example/frame.html" },
     );
     vi.unstubAllGlobals();
+    vi.doUnmock("./html.ts");
     expect(made[0]?.src).toBeUndefined();
     expect(written).toEqual(["PINNED"]);
   });

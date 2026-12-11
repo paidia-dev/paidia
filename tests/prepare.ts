@@ -810,6 +810,23 @@ await writeFile(
   ].join("\n"),
 );
 
+// `data-upgrade` on a script in the body: read from the one tag in <head> only, as embed.js reads
+// its data-* (D88), so it wraps nothing.
+await writeFile(
+  join(out, "upgrade-body.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds upgrade in the body</title></head>',
+    "<body><main>",
+    '<pre id="plain-pre"><code id="plain" class="language-echo">echo "stays"</code></pre>',
+    '<script type="module" src="/element/define.js" data-upgrade></script>',
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
 // A page that morphs its content (D128): idiomorph, the algorithm of htmx 4 and Turbo 8, is the
 // page's own `morph(html)`; `data-upgrade` observes, so a plain block the morph brings is upgraded.
 await cp(join("node_modules", "idiomorph", "dist", "idiomorph.esm.js"), join(out, "idiomorph.js"));
