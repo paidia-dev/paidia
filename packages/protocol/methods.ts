@@ -379,8 +379,8 @@ export const METHOD = Object.freeze({
     params: itemsParams,
     entries: { items: checkedItem },
   }),
-  // Any string is a step, and each starts the run's limit again (D57). `kernel/engine.ts` cuts it to
-  // the 200 characters the protocol allows (`progressParams`) before it hands it on.
+  // Any string is a step, and each starts the run's limit again (D57). `kernel/engine/runs.ts` cuts
+  // it to the 200 characters the protocol allows (`progressParams`) before it hands it on.
   progress: method({
     ...duringRun,
     name: "playground/progress",
