@@ -36,7 +36,7 @@ async function fetchJson(url: URL, hash: string | undefined, path: string): Prom
   if (!response.ok) throw httpError(url, response.status);
   const bytes = await response.arrayBuffer();
   await checkHash(bytes, hash, path);
-  return JSON.parse(new TextDecoder().decode(bytes));
+  return new Response(bytes).json();
 }
 
 /**

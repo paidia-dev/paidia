@@ -1,0 +1,25 @@
+language js
+
+// A method is a row of the table (packages/protocol/methods.ts, docs/plan.md D133): who sends it,
+// who answers, its limits and its schemas are read from `METHOD.hover`, never decided by a name in
+// a comparison, which a new method would pass by. `row === METHOD.initialize` and
+// `row.role === "outputs"` say the same. packages/worker/index.ts is exempt (biome.json) until it
+// serves by the rows.
+pattern name() {
+  JsStringLiteralExpression() as $literal where {
+    $literal <: r"[\x22\x27](?:(?:textDocument|completionItem|codeAction|workspace|window|playground|\$)/.*|initialized?|shutdown|exit)[\x22\x27]"
+  }
+}
+
+or {
+  `$_ === $name` where { $name <: name() },
+  `$_ !== $name` where { $name <: name() },
+  `$_ == $name` where { $name <: name() },
+  `$_ != $name` where { $name <: name() },
+  `$name === $_` where { $name <: name() },
+  `$name !== $_` where { $name <: name() },
+  `$_.startsWith($name)` where { $name <: name() },
+  JsCaseClause(test = $name) where { $name <: name() }
+} where {
+  register_diagnostic(span = $name, message = "A method compared by its name: read its row, as in `row === METHOD.hover` (packages/protocol/methods.ts, docs/plan.md D133).", severity = "error")
+}

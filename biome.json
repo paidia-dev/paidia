@@ -51,6 +51,25 @@
       ]
     },
     {
+      "path": "./biome-plugins/no-method-compare.grit",
+      "includes": [
+        "packages/kernel/**",
+        "packages/core/**",
+        "packages/worker/**",
+        "!packages/worker/index.ts",
+        "!**/*.test.ts",
+        "!packages/core/{lsp-fake,kernel-fake}.ts"
+      ]
+    },
+    {
+      "path": "./biome-plugins/no-message-parse.grit",
+      "includes": [
+        "packages/kernel/**",
+        "!packages/kernel/{catalog,launch-remote}.ts",
+        "!**/*.test.ts"
+      ]
+    },
+    {
       "path": "./biome-plugins/no-html-sink.grit",
       "includes": [
         "**",

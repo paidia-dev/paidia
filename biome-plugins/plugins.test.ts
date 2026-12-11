@@ -125,6 +125,30 @@ const rules: Record<string, Rule> = {
       'node.setAttribute("aria-label", "Run");',
     ],
   },
+  "no-message-parse": {
+    message: "The kernel parses a message",
+    file: "packages/kernel/message-parse.ts",
+    passes: ["parseMessage(text);", "new Response(bytes).json();", "JSON.stringify(message);"],
+    refused: ["JSON.parse(text);", "JSON.parse(text, reviver);"],
+  },
+  "no-method-compare": {
+    message: "A method compared by its name",
+    file: "packages/core/method-compare.ts",
+    passes: [
+      "if (row === METHOD.hover) go();",
+      'if (row.role === "outputs") go();',
+      'lsp.request("textDocument/hover", params);',
+      'switch (kind) { case "run": go(); }',
+    ],
+    refused: [
+      'if (method === "textDocument/hover") go();',
+      'if (message.method !== "$/cancelRequest") go();',
+      'if ("playground/items" === method) go();',
+      'if (method === "initialize") go();',
+      'if (method.startsWith("playground/")) go();',
+      'switch (method) { case "workspace/applyEdit": go(); }',
+    ],
+  },
   "no-test-import": {
     message: "Code imports no test",
     file: "packages/view/test-import.ts",

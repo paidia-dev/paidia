@@ -172,8 +172,9 @@ export class Router implements Channel {
     return live.find((w) => w.serves.includes(what)) ?? live[0];
   }
 
-  #target(method: string): RoutedWorker | undefined {
-    return method.startsWith("playground/") ? this.#serving("outputs") : this.#serving("lsp");
+  /** The worker that answers a method: the one that serves its role, the language server's for any other. */
+  #target(row: Method | undefined): RoutedWorker | undefined {
+    return this.#serving(row?.role === "outputs" ? "outputs" : "lsp");
   }
 
   #emit(message: Message, worker?: RoutedWorker): void {
@@ -231,7 +232,7 @@ export class Router implements Channel {
       this.sendTo(asked, message);
       return;
     }
-    const worker = this.#target(message.method);
+    const worker = this.#target(row);
     if (!worker) {
       this.#emit(failure(message.id, ErrorCodes.MethodNotFound, "no worker"));
       return;
@@ -251,7 +252,7 @@ export class Router implements Channel {
       return;
     }
     if (row?.role !== "every") {
-      const worker = this.#target(message.method);
+      const worker = this.#target(row);
       if (worker) this.sendTo([worker], message);
       return;
     }
