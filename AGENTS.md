@@ -38,12 +38,11 @@ and not built:
   `verify --online` (D71); the jail's check of a native language server (D99).
 
 Next, D133 to D143 (the decision's file comes with the work): a table of the protocol's methods,
-the engine in several files; one bundler plugin for the chunks; every validator on `schema.ts`; a
-version per slice of the model, one feature host (the rest of D137); `extend()` and editor parts per
-rung; attributes as a table; view parts that redraw only for their own state; the engine's code
-loaded at the first admitted start; the CLI as a table; behaviour lost to size restored. Then W19 to
-W22 and W25 to W27 (D108's table), the checked catalogues (19 languages), a review panel before
-1.0.0.
+the engine in several files; one bundler plugin for the chunks; every validator on `schema.ts`; one
+feature host (the rest of D137); `extend()` and editor parts per rung; attributes as a table; view
+parts that redraw only for their own state; the engine's code loaded at the first admitted start;
+the CLI as a table; behaviour lost to size restored. Then W19 to W22 and W25 to W27 (D108's table),
+the checked catalogues (19 languages), a review panel before 1.0.0.
 
 ## Hard rules
 
