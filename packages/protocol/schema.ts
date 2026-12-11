@@ -401,3 +401,25 @@ export function document(
       : {}),
   };
 }
+
+/** A schema and a function over what passes it: how untrusted data becomes a program's own value. */
+export interface Reader<I, O> {
+  readonly schema: Schema<I>;
+  /** The function's result for a value that fits the schema; the schema's issues for one that does not. */
+  read(value: unknown): Result<O>;
+}
+
+/**
+ * Reads a value with `to`, which is called only with one that fits `schema`. `to` gets the value
+ * itself, not a copy. A reader is no schema: `to` calls another reader's `read` for a part that has
+ * one of its own.
+ */
+export function map<I, O>(schema: Schema<I>, to: (value: I) => O): Reader<I, O> {
+  return {
+    schema,
+    read(value) {
+      const result = validate(schema, value);
+      return result.ok ? { ok: true, value: to(result.value) } : result;
+    },
+  };
+}

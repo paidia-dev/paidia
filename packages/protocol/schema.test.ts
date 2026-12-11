@@ -6,6 +6,7 @@ import {
   is,
   lazy,
   literal,
+  map,
   number,
   object,
   oneOf,
@@ -66,6 +67,20 @@ describe("schema", () => {
     const t: Schema<T> = lazy("T", () => object({ children: optional(array(t)) }));
     expect(is(t, { children: [{ children: [{}] }] })).toBe(true);
     expect(is(t, { children: [{ children: [1] }] })).toBe(false);
+  });
+
+  it("maps what passes, and only that", () => {
+    const value = { x: 2 };
+    const seen: unknown[] = [];
+    const doubled = map(point, (p) => {
+      seen.push(p);
+      return p.x * 2;
+    });
+    expect(doubled.read(value)).toEqual({ ok: true, value: 4 });
+    expect(seen[0]).toBe(value);
+    expect(doubled.read({ x: "2" })).toEqual(validate(point, { x: "2" }));
+    expect(seen).toHaveLength(1);
+    expect(doubled.schema).toBe(point);
   });
 
   it("writes JSON Schema", () => {

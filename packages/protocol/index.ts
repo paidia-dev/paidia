@@ -26,6 +26,8 @@ export {
   type Issue,
   is,
   type JsonSchema,
+  map,
+  type Reader,
   type Result,
   type Schema,
   validate,
