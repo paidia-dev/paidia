@@ -28,7 +28,14 @@ import { asError } from "./errors.ts";
 import { installed } from "./hosts.ts";
 import { reachesRemote } from "./internals.ts";
 import type { Parts } from "./parts.ts";
-import { connect, engineReady, placed, START_STEP_MS, syncHeadless } from "./session.ts";
+import {
+  askServerAgain,
+  connect,
+  engineReady,
+  placed,
+  START_STEP_MS,
+  syncHeadless,
+} from "./session.ts";
 import { fire, touched } from "./state.ts";
 import type { Live, PlaygroundOptions, Run, RunOptions } from "./types.ts";
 
@@ -391,6 +398,7 @@ async function runMany(
   // The reader's agreement to send the code to the site's remote (D93, D115): only a press through
   // an element that names its host carries it. A press without it is held back, and the view asks.
   if (holds(me, conn, run.by, by)) return { run, outputs: {} };
+  askServerAgain(me);
   const manifest = (me.session.conn as Connection).manifest;
   const ids =
     wanted === undefined

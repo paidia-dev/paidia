@@ -155,7 +155,7 @@ export const lsp = /* @__PURE__ */ builtin<LspApi>("lsp", (host) => {
 
   /** Connects when the engine is ready, the server is there and the model wants it (D113). */
   async function connect(l: Connection): Promise<void> {
-    if (core.hasServer(l) && core.wantsServer()) await connectSession(l);
+    if (core.hasServer(l) && core.asksServer()) await connectSession(l);
   }
 
   function closeSession(): void {

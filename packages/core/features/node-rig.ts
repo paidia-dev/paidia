@@ -54,16 +54,22 @@ function launcherFor(dir: string): Launcher {
   };
 }
 
+/** The engine as a test drives it. */
+export interface TestEngine {
+  /** Restarts the workers, as the engine does when one of them fails. Set by the rig. */
+  restart?: (reason: string) => Promise<void>;
+}
+
 /** A site's remote, as a test sets it while the model lives. */
-export interface TestRemote {
+export interface TestRemote extends TestEngine {
   /** Whether the reader agreed to send code there. */
   agreed: boolean;
   /** Why it refuses every worker; unset, it runs the echo worker. */
   refuses?: PlaygroundError | undefined;
   /** How many workers it was asked to start. Counted by the rig, from 0. */
   asked?: number;
-  /** Restarts the engine's workers, as it does when one of them fails. Set by the rig. */
-  restart?: (reason: string) => Promise<void>;
+  /** How many workers were started here instead. Counted by the rig, from 0. */
+  here?: number;
 }
 
 const remoteFor = (
@@ -97,7 +103,10 @@ const remoteFor = (
  * `server`, the language server is a second worker with no browser variant (D99), and runs on
  * that remote (D125).
  */
-export async function echoLanguage(server?: TestRemote): Promise<unknown> {
+export async function echoLanguage(
+  server?: TestRemote,
+  driven: TestEngine = server ?? {},
+): Promise<unknown> {
   const { dir, manifest: whole } = await echoPackage();
   const manifest: Manifest = server
     ? {
@@ -114,14 +123,24 @@ export async function echoLanguage(server?: TestRemote): Promise<unknown> {
   const engine = new Engine({
     manifest,
     base,
-    launch: async () => launcherFor(dir),
+    launch: async () => {
+      const launcher = launcherFor(dir);
+      return {
+        ...launcher,
+        start: (...args) => {
+          if (server) server.here = (server.here ?? 0) + 1;
+          return launcher.start(...args);
+        },
+      };
+    },
     fetch: async (url) => new Response(await readFile(fileURLToPath(url))),
     missing: () => [],
     ...(remote ? { remote } : {}),
   });
   if (server) {
     server.asked = 0;
-    server.restart = (reason) => engine.restart(reason);
+    server.here = 0;
   }
+  driven.restart = (reason) => engine.restart(reason);
   return fakeLanguage({ manifest, engine, ...(remote ? { remoteAllowed: remote.allowed } : {}) });
 }

@@ -35,14 +35,15 @@ import type { FeatureLoaders } from "./model.ts";
 import { scheduleLive } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import {
+  asksServer,
   closeHeadless,
   hasLanguageServer,
   placed,
   placeEngine,
+  sessionIs,
   sync,
   syncHeadless,
   uri,
-  wantsServer,
 } from "./session.ts";
 import { publish, refresh, touched } from "./state.ts";
 
@@ -176,10 +177,8 @@ function internals(me: Parts): Internals {
     uri: () => uri(me),
     rung: () => editorRung(me),
     hasServer: (conn) => hasLanguageServer(me, conn),
-    wantsServer: () => wantsServer(me),
-    serverState: (next) => {
-      me.session.serverState = next;
-    },
+    asksServer: () => asksServer(me),
+    serverState: (next) => sessionIs(me, next),
     get state() {
       return me.state.current;
     },

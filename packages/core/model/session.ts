@@ -51,6 +51,11 @@ export class SessionState {
    * documents, and the state shows the server `starting` until it is back (`serverNow`, `./state.ts`).
    */
   serverState: "off" | "starting" | "ready" | "failed" = "off";
+  /**
+   * The server failed to start, and neither a run nor `activate()` has asked for it since. While
+   * it belongs on the site's remote, nothing else asks again (`asksServer`).
+   */
+  serverGivenUp = false;
   /** The document with no session (below the `full` rung): its version, and the text the worker last heard. */
   headless: { version: number; text: string } | undefined;
 }
@@ -147,7 +152,7 @@ export async function placed(me: Parts): Promise<Connection> {
 /** The engine's connection is gone: a new activation makes a new one. */
 function dropConnection(me: Parts): void {
   me.session.headless = undefined;
-  me.session.serverState = "off";
+  sessionIs(me, "off");
   for (const client of me.hosts.clients) client.dropped?.();
 }
 
@@ -165,6 +170,28 @@ function engineChanged(me: Parts, conn: Connection, s: EngineState): void {
     queueMicrotask(() => produceDue(me));
   }
   refresh(me);
+}
+
+/** What the language server's session says of itself now. */
+export function sessionIs(me: Parts, state: SessionState["serverState"]): void {
+  me.session.serverState = state;
+  if (state === "failed") me.session.serverGivenUp = true;
+}
+
+/** A run or `activate()`: a language server that failed to start is asked for once more (D125). */
+export function askServerAgain(me: Parts): void {
+  me.session.serverGivenUp = false;
+}
+
+/**
+ * Whether the session asks for the language server now: it is wanted, and the site's remote did not
+ * refuse it since a run or `activate()` last asked. A remote counts each ask (D71, D125), so an
+ * editor being made, a live output or an engine that is back does not ask it again; a server that
+ * runs here costs nobody anything, and each of them does.
+ */
+export function asksServer(me: Parts): boolean {
+  const l = me.session.conn;
+  return wantsServer(me) && !(me.session.serverGivenUp && l && reachesRemote(l, "lsp"));
 }
 
 export function language(me: Parts): LanguageInfo | undefined {
@@ -249,7 +276,7 @@ export async function engineReady(
     if (s.kind === "ready") return done(resolve);
     arm(stepName(s));
     if (s.kind === "idle" || s.kind === "failed")
-      engine.start(role, makeWhy(me, by), { roles: roles(me) }).then(
+      engine.start(role, makeWhy(me, by), { roles: startRoles(me, l) }).then(
         () => {
           if (engine.state.kind === "ready") done(resolve);
         },
@@ -265,7 +292,7 @@ export async function engineReady(
  * need it); from then on always. A model with none of these runs on the `outputs` worker
  * alone, and the host's `initialize` and the document go to it (`initialized`, `syncHeadless`).
  */
-export function wantsServer(me: Parts): boolean {
+function wantsServer(me: Parts): boolean {
   me.session.serverWanted ||=
     editorRung(me) === "full" &&
     (me.session.activated || me.attach.host !== undefined || me.attach.editor !== undefined);
@@ -276,6 +303,15 @@ export function wantsServer(me: Parts): boolean {
 function roles(me: Parts): Role[] {
   const l = me.session.conn;
   return wantsServer(me) && !(l && serverHeld(me, l)) ? ["outputs", "lsp"] : ["outputs"];
+}
+
+/**
+ * The roles the engine starts with. A language server that runs here starts with Run's worker, so
+ * the files of both come at once. One on the site's remote starts with its session and nothing
+ * else: one place asks the remote for it, and a refusal ends no start of Run's worker (D125).
+ */
+function startRoles(me: Parts, l: Connection): Role[] {
+  return reachesRemote(l, "lsp") ? ["outputs"] : roles(me);
 }
 
 /**
@@ -423,6 +459,7 @@ export async function activate(me: Parts, options: { by?: By } = {}): Promise<vo
   const by = options.by ?? "host";
   const held = me.session.conn;
   if (held && holds(me, held, held.reader(by) ? "reader" : "host", by, true)) return;
+  askServerAgain(me);
   const controller = new AbortController();
   const l = await engineReady(me, START_STEP_MS, controller.signal, "lsp", by).catch((e) => {
     throw asError(e);

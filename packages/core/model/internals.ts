@@ -177,8 +177,11 @@ export interface Internals {
   uri(): string;
   rung(): EditorRung;
   hasServer(conn: Connection): boolean;
-  /** Whether the language server's worker is wanted; once it is, always (D113). */
-  wantsServer(): boolean;
+  /**
+   * Whether the session asks for the language server now: its worker is wanted (once it is,
+   * always, D113), and the site's remote did not refuse it since the last run or `activate()` (D125).
+   */
+  asksServer(): boolean;
   /** Sets `state.server`; the caller refreshes. */
   serverState(next: "off" | "starting" | "ready" | "failed"): void;
   readonly state: PlaygroundState;
