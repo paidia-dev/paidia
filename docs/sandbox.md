@@ -99,7 +99,7 @@ configure({ sandbox: { consent: "notice" } });
 script only. A fence, a `data-pg-*` attribute, an element attribute, `upgrade()`, `embed.js`'s
 `data-*`, `index.json`, a package's manifest, a message, the URL and stored data cannot set or
 change it: a page that shows other people's Markdown or merges third parties' indexes could
-otherwise lower its own sandbox. The call is validated (a bad value is a `TypeError` naming it)
+otherwise lower its own sandbox. The call is validated (a bad value or an unknown key is a `TypeError` naming it)
 and frozen when the first engine starts: a later call may only make a switch stricter (a
 shorter `network` list, fewer `renderers`, `consent: "ask"`, `autorun: "off"`, `markup: "text"`; the build must have been given
 the stricter value too, else the next engine is a `sandbox-mismatch`), and any other change
@@ -107,7 +107,8 @@ throws `sandbox-frozen`. Where packages and frames come from freezes with it: `s
 `frameDocument` and `integrity` (repeating a value passes). `configure` copies its argument,
 and the settings the page reads back are frozen snapshots, never the live values. A directory
 `sources` lists is matched by its resolved URL, never by prefix, and fetched with that source's
-own pin. No host is exempt from a pin for being loopback: only the page's own origin needs none.
+own pin, the one in force when its index is fetched. The page's own origin needs no pin, nor does a
+loopback host on a page that is on one itself.
 
 The setting holds these keys:
 
@@ -149,8 +150,8 @@ your list, and the world's `fetch` passes a listed origin to the browser's with
   directory was made for the same values and fail the build if not. `index.json` records the
   build's `sandbox`, and the core raises `sandbox-mismatch` if it differs from `configure`; it
   never adopts the record, because a page may merge indexes from third parties.
-- **Packages from another origin need `integrity`.** With a non-empty list, `configure` throws
-  if a package source or `base` on another origin has none. At the default it only warns.
+- **Packages from another origin need `integrity`.** At every setting, `configure` throws if a
+  package source on another origin has none, or a `base`, also one beside `sources`.
 - **Foreign code stays at the default.** Code from a link, another user's entry, a
   collaborator or `embed.html` runs in an engine of its own, in the default frame with no
   network, even on a page with a list. It cannot reach your listed hosts.
@@ -231,7 +232,7 @@ A language server answers a hover with Markdown. By default the page renders it 
 from the result in one function, `toNodes` (`packages/kernel/html.ts`): only the elements and
 attributes of a short list stay, a link is `http(s)` or `#`, opens in a new context with no
 referrer and shows its host, and a link with a long query or fragment is text. A foreign
-package's words are always text.
+package's words are always text, and so are a server's when the part that renders them does not load.
 
 ```ts
 configure({ sandbox: { markup: "text" } });
