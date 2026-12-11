@@ -363,6 +363,9 @@ When the time is up, the host:
 3. if there is still no answer, terminates the worker and starts it again;
 4. replays `initialize` and every open document.
 
+A run that is cancelled (Stop, a newer run, an edit) has the rest of its time to end. Its steps
+start the time no more, and a worker that is still at it then is restarted.
+
 The editor's requests (hover, completion, semantic tokens and the rest) are timed too: one
 left unanswered for 60 s restarts the workers the same way, so a check that never ends
 cannot hold the editor.
@@ -370,6 +373,25 @@ cannot hold the editor.
 A worker that computes without yielding cannot see a cancel, and that is fine: the restart
 is the cancel. Keep nothing a reader would miss in a worker's memory beyond what replay
 restores.
+
+### 4.5 What the host checks
+
+The host knows the methods of this document, each with its schema (`packages/protocol/methods.ts`),
+and judges each message a worker sends before it uses it.
+
+| A worker sends | The host |
+|---|---|
+| a request the host does not have, or that needs a feature the host did not name (§4.1) | answers `MethodNotFound` (-32601) |
+| anything but its answer to `initialize`, before that answer | answers a request with `InvalidRequest` (-32600), drops a notification |
+| a method of a role it does not serve: diagnostics from a worker that serves only `outputs`, items from one that serves only `lsp` | answers a request with `MethodNotFound` (-32601), drops a notification |
+| a request whose parameters do not fit | answers `InvalidParams` (-32602) |
+| a notification the host does not have, or whose parameters do not fit | drops it |
+| `playground/items` or `playground/progress` with a `request` that does not run: settled, cancelled, or never sent | drops it |
+| an answer to `initialize`, `produce`, `action` or `reset` that does not fit | fails the request, with the reason; of several workers' answers to `initialize`, each is judged |
+| an item that does not fit its kind (§5.3) | leaves out that item and keeps the others |
+| a message longer than 16 MiB, or that is no JSON-RPC message | drops it |
+
+A request gets one answer. Members the schemas do not name are ignored, as everywhere in version 1.
 
 ## 5. Outputs
 
@@ -508,7 +530,8 @@ The host no longer shows items carrying these `ref`s, so forget the state they s
 Forget every session and environment. The reader pressed Reset.
 
 `$/cancelRequest` applies to `produce` and `action`. Answer a cancelled request with
-error -32800, or at least stop streaming.
+error -32800, or at least stop streaming: the host uses nothing more of it, and waits for its end
+only as long as §4.4 says.
 
 ### 5.3 Items
 

@@ -15,6 +15,8 @@ repositories. The author approved version 1 on 2026-11-30 (`docs/plan.md` D2–D
 - **Additive changes are yours; breaking ones are the author's.** A new optional field,
   kind, probe or method within version 1: make it, and record it in a decision
   (`docs/decisions/`). Anything that breaks an existing package: ask first.
+- **A method is a row of `METHOD`** (`packages/protocol/methods.ts`, D133), with its real schemas;
+  nothing else sends or serves one.
 - **Three places, one change.** The types and validators (`packages/protocol`), the prose
   (`docs/protocol.md`) and the JSON Schemas (`schemas/`, regenerated with
   `node packages/protocol/write-schemas.ts`) change in the same commit.

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { HOST_FEATURES_NAMED, naming } from "./negotiation.ts";
 
 describe("host features (D84)", () => {
-  it("names no host features yet", () => {
+  it("names none that no method of the table needs", () => {
     expect(HOST_FEATURES_NAMED).toEqual([]);
   });
 

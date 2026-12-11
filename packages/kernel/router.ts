@@ -1,7 +1,7 @@
 /**
  * One connection over a package's several workers (docs/protocol.md §4.3): the methods whose row
- * says `every` (`initialize`, `shutdown`, document sync) go to every worker; `playground/*` to the
- * one serving `outputs`; the rest to the one serving `lsp`. `initialize`'s results are merged, the
+ * says `every` (`initialize`, `shutdown`, document sync) go to every worker; those whose row says
+ * `outputs` to the one serving it; the rest to the one serving `lsp`. `initialize`'s results are merged, the
  * playground capability taken from the outputs worker. Requests a worker sends the host get ids of
  * the router's own, so two workers' ids never collide.
  *

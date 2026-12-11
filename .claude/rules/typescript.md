@@ -19,7 +19,7 @@ A change adds no new case.
   uses it: the types, a type-level test (`expectTypeOf`), and only the implementation the types
   need.
 - **A shared table takes rows.** Add a row to the list the code loops over, never a branch to the
-  code that reads it: `KINDS` (`protocol/outputs.ts`), `BUILT_IN` (`core/controls/builtin.ts`),
+  code that reads it: `METHOD` (`protocol/methods.ts`), `KINDS` (`protocol/outputs.ts`), `BUILT_IN` (`core/controls/builtin.ts`),
   `RULES`, `SWITCHES` and `TOOLS` (`sandbox/{rules,index,node}.ts`), `MODULES` and `CONFIGURATIONS` (`element/modules.ts`),
   `generatedFiles()` (`adapters/gen/index.ts`).
 - **A rule becomes a check that fails**, in the series that builds its seam. In order of
@@ -108,6 +108,10 @@ A change adds no new case.
   `core/lsp-fake.ts`, `core/kernel-fake.ts` and `core/features/node-rig.ts`. A new export of
   `index.ts` changes the list in `kernel/index.test.ts`: never a port, a frame, a launcher, an
   engine or a writable setting.
+- **A method is a row** (`docs/plan.md` D133). Between the page and a worker, send and serve by
+  the rows of `METHOD`, through `call`, `tell` and `on` of a connection. Its sender, admission,
+  limits and schemas are read from the row. Two Biome plugins fail a comparison with a method's
+  name (`no-method-compare.grit`) and a `JSON.parse` in the kernel (`no-message-parse.grit`).
 - **One HTML sink** (`docs/plan.md` D111). Markup becomes nodes only through the kernel's
   `toNodes` (`packages/kernel/html.ts`); text goes in with `textContent`. A Biome plugin
   (`biome-plugins/no-html-sink.grit`) fails `innerHTML`, `outerHTML`, `srcdoc`,
