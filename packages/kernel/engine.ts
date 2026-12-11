@@ -8,12 +8,6 @@
  *   needs it, else the `wasm` one. A file two workers list is fetched once, by hash. A role
  *   that starts later joins the router (`Router.join`): it is initialized with the page's
  *   `initialize` and sent the open documents, and the engine's state stays `ready`.
- * - **Placement (D93).** Each worker runs in the sandbox or on the site's
- *   remote, by the worker: one with no variant runs only on the remote, and fails
- *   alone if it refuses; with `prefer: "remote"` every worker tries it first and a
- *   browser variant takes over if the remote refuses; with `prefer: "local"` a package no browser
- *   variant runs on is offered the remote at the next start. A worker goes to the
- *   remote only when `allowed()` says the reader (or the site) consented.
  * - **Connection.** `call`, `tell`, `sync`, `serve` and `initialize` are what a page's
  *   connection says to the workers, by the protocol's rows, over one `Peer` (D133). The
  *   engine keeps what `initialize` named and every open document's text, so that it can
@@ -35,6 +29,7 @@
  *
  * - `engine/documents.ts`: the text of the open documents, for a restart to replay;
  * - `engine/files.ts`: which variant runs, and its files;
+ * - `engine/placement.ts`: which workers run on the site's remote;
  * - the others are still below.
  */
 
@@ -88,6 +83,7 @@ import {
   variantsAt,
 } from "./engine/files.ts";
 import { type EngineParts, setState } from "./engine/parts.ts";
+import { PlacementState, placementOf, remoteWorkers, takenByRemote } from "./engine/placement.ts";
 import {
   type Disposer,
   type Handler,
@@ -181,42 +177,6 @@ export const heard = (
 
 /** The roles whose workers take a message of `row`. */
 const rolesOf = ({ role }: Method): readonly Role[] => (role === "every" ? ROLES : [role]);
-
-/** Which workers go to the remote, and which of them it refused. */
-export class PlacementState {
-  /**
-   * Which workers (by index in the manifest) go to the remote though they have a browser variant:
-   * with `prefer: "remote"`, and once no browser variant runs here, every one whose roles the
-   * remote takes (D125). A refusal clears only the workers of the start it ended.
-   */
-  away!: boolean[];
-  /** Why each worker that runs only on the remote was refused there, until it runs. */
-  readonly refusals = new Map<number, PlaygroundError>();
-}
-
-/**
- * Whether the remote takes each worker's roles (D125), in the manifest's order. A worker that
- * also serves a role it does not take stays: that role would leave too.
- */
-function takenByRemote(me: EngineParts): boolean[] {
-  const { roles = ROLES } = me.options.remote ?? {};
-  return me.engine.manifest.workers.map((w) => w.serves.every((r) => roles.includes(r)));
-}
-
-/**
- * Where each worker runs now, in the manifest's order: `true` on the remote. A worker with no
- * variant always does; the others do while they are `away`.
- */
-export function placementOf(me: EngineParts): boolean[] {
-  return me.engine.manifest.workers.map(
-    (w, i) => w.variants.length === 0 || me.placement.away[i] === true,
-  );
-}
-
-function remoteWorkers(me: EngineParts): string[] {
-  const placement = placementOf(me);
-  return me.engine.manifest.workers.filter((_, i) => placement[i]).map((w) => w.id);
-}
 
 /** The workers: their launchers, the router over them, and what starts and restarts them again. */
 export class WorkersState {

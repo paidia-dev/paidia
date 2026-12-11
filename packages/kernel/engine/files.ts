@@ -20,10 +20,10 @@ import {
   type Variant,
   workersFor,
 } from "../../protocol/index.ts";
-import { placementOf } from "../engine.ts";
 import { sha256 } from "../hash.ts";
 import { missingProbes } from "../probes.ts";
 import { type EngineParts, setState } from "./parts.ts";
+import { placementOf } from "./placement.ts";
 
 const TYPES: Record<string, string> = {
   js: "text/javascript",
