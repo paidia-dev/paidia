@@ -15,12 +15,21 @@ const table = (...files: string[]): ChunkTable => ({
 });
 
 /**
- * A document whose module scripts load (`ok`) or are refused, and that holds `links`. Returns the
- * URLs of the scripts it was asked for.
+ * A document whose module scripts load (`ok`) or are refused, and that holds `links`. A fetch
+ * answers each URL, from where `moved` redirects it. Returns the URLs of the scripts it was asked for.
  */
-function page(ok: boolean, links: { href: string; integrity: string }[] = []): string[] {
+function page(
+  ok: boolean,
+  links: { href: string; integrity: string }[] = [],
+  moved: Record<string, string> = {},
+): string[] {
   const asked: string[] = [];
   vi.stubGlobal("location", { origin: "https://site.example", href: "https://site.example/" });
+  vi.stubGlobal("fetch", async (url: string) => ({
+    ok: true,
+    redirected: url in moved,
+    url: moved[url] ?? url,
+  }));
   vi.stubGlobal("document", {
     createElement: () => ({ remove() {} }),
     head: {
@@ -105,6 +114,35 @@ describe("what the loader refuses before it runs a module (D88)", () => {
     await expect(defineWith("https://cdn.example/a/", table("define.js"))).rejects.toThrow(
       /was refused/,
     );
+  });
+
+  it("a module whose fetch was redirected, before any script runs", async () => {
+    const asked = page(true, [], {
+      "https://cdn.example/a/shells.js": "https://cdn.example/moved/shells.js",
+    });
+    const { defineWith } = await loader();
+    const chunks = table("define.js", "shells.js", "common.js");
+    chunks.chunks["define.js"] = { hash: "sha384-d", imports: ["shells.js"] };
+    chunks.chunks["shells.js"] = { hash: "sha384-s", imports: ["common.js"] };
+    await expect(defineWith("https://cdn.example/a/", chunks)).rejects.toMatchObject({
+      code: "integrity",
+      message: expect.stringMatching(
+        /shells\.js was redirected to https:\/\/cdn\.example\/moved\/shells\.js/,
+      ),
+    });
+    // The leaf ran; neither the redirected module nor its importer did.
+    expect(asked).toEqual(["https://cdn.example/a/common.js"]);
+  });
+
+  it("a chunk table pinned by anything but one whole sha384 hash, before a fetch", async () => {
+    page(true);
+    const fetched = vi.fn();
+    vi.stubGlobal("fetch", fetched);
+    const { defineFrom } = await loader();
+    const hash = "A".repeat(64);
+    for (const integrity of [`SHA384-${hash}`, `sha384-${hash.slice(1)}`, `sha256-${hash}`, ""])
+      await expect(defineFrom("https://cdn.example/a/", { integrity })).rejects.toThrow(TypeError);
+    expect(fetched).not.toHaveBeenCalled();
   });
 
   it("a define.js that ran from another URL than the table's directory", async () => {

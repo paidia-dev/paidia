@@ -14,9 +14,9 @@
  * - `embed.js` reads only its one tag in `<head>`: a second tag, a tag in the body, a `<base>`
  *   and a `data-frames` URL move nothing (an attacker's host, `evil.example`, gets no request);
  * - the loader's guard refuses a URL no table lists; two loaders share one map; a base that
- *   redirects is loaded from where it leads; a `define.js` moved by a redirect is refused; a
- *   `modulepreload` without the table's `integrity` stops the load (and what browsers do with
- *   one, measured).
+ *   redirects is loaded from where it leads; a chunk moved by a redirect, `define.js` or one
+ *   it imports, is refused before it runs; a `modulepreload` without the table's `integrity`
+ *   stops the load (and what browsers do with one, measured).
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -771,13 +771,38 @@ test("a redirecting base runs a playground", async ({ page }) => {
   await expect(page.locator("#p .pg-output")).toContainText('hello, echo "hi"');
 });
 
-test("a define.js that a redirect moved is refused", async ({ page }) => {
+test("a define.js that a redirect moved is refused before it runs", async ({ page }) => {
   const messages = logged(page);
   redirects.set("/paidia/cdn/element/define.js", "/moved/cdn/element/define.js");
   await page.goto(siteScript("moved-define", "echo"));
   await expect
     .poll(() => messages.find((m) => m.startsWith("site: ")))
-    .toMatch(/site: define\.js ran from \S+\/moved\/cdn\/element\/define\.js/);
+    .toMatch(/site: \S+\/define\.js was redirected to \S+\/moved\/cdn\/element\/define\.js/);
+  expect(await page.evaluate(() => customElements.get("paidia-playground"))).toBeUndefined();
+});
+
+/** The lazy chunk of a playground, which imports others, and its first import. */
+function lazyImporter(): { name: string; leaf: string } {
+  const { chunks } = JSON.parse(read("paidia/cdn/element/chunks.json").toString()) as {
+    chunks: Record<string, { imports: string[] }>;
+  };
+  const name = Object.keys(chunks).find((file) => file.startsWith("playground-")) ?? "";
+  return { name, leaf: chunks[name]?.imports[0] ?? "" };
+}
+
+test("a lazy chunk that a redirect moved to a copy of its bytes is refused: nothing it imports there runs", async ({
+  page,
+}) => {
+  // The copy is the same bytes, so its integrity holds; its imports would resolve beside it.
+  const messages = logged(page);
+  const { name, leaf } = lazyImporter();
+  redirects.set(`/paidia/cdn/element/${name}`, `/moved/cdn/element/${name}`);
+  tampered.set(`/moved/cdn/element/${leaf}`, PAYLOAD);
+  await page.goto(register("moved-chunk", { language: "echo" }));
+  await page.waitForTimeout(1500);
+  expect(await pwned(page)).toBeUndefined();
+  await expect(page.locator("#p .pg-run")).toHaveCount(0);
+  expect(messages.some((m) => m.includes(`${name} was redirected to`))).toBe(true);
 });
 
 test("a modulepreload of a chunk without the table's integrity stops the load", async ({

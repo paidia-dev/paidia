@@ -361,6 +361,12 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
 
 ## Residual risks
 
+- **A CDN that answers a script otherwise than a fetch.** The loader fetches each module with its
+  `integrity` and refuses one that was redirected, then loads it as a checked script. A CDN that
+  redirects only the script's request (it can tell the two apart) to a copy of the same bytes
+  elsewhere makes that module's imports resolve beside the copy, unchecked. For `define.js` the
+  loader sees it after it ran (`paidiaModuleUrl`). A page that cannot accept this loads the files
+  from its own origin.
 - **WebKit and `<link rel=preconnect>`.** A package's own renderer draws into a document, and in
   WebKit that document opens a TCP connection for a `<link rel=preconnect>` it contains. No
   header or meta tag stops it. What can leak is a host name (an address the connection goes to),

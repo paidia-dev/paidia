@@ -14,8 +14,11 @@
  * first and each awaited, stopping at the first refusal, and only then `import()`,
  * which the module map answers without a second fetch. The editor and the other
  * lazy chunks are loaded the same way when they are first needed: the build wraps
- * their `import()` in a guard (`pinned.ts`) that this loader installs. Nothing runs
- * from a file whose bytes differ from the table's.
+ * their `import()` in a guard (`pinned.ts`) that this loader installs. No file runs whose
+ * bytes differ from the table's, but for one case left open (docs/sandbox.md, residual risks):
+ * a CDN that redirects only a module's script request (`Sec-Fetch-Dest: script`), not the
+ * fetch, to a copy of the same bytes elsewhere makes that module's imports resolve beside the
+ * copy, unchecked. A page that cannot accept it serves the files from its own origin.
  *
  * `chunks.json` may also list the frame documents, the theme sheets and the
  * message catalogues of the same release; `defineFrom` gives an inline frame its
@@ -27,9 +30,12 @@
  *
  * - the guard refuses a lazy import of a URL no table lists, unless it is on the page's
  *   own origin; the checks sit on a global slot, one map for every copy of the loader;
- * - the directory is the URL `chunks.json` came from after redirects, and `define.js`
- *   must have run from that directory (`paidiaModuleUrl`, `pinned.ts`), else its lazy
- *   imports would resolve where no table looks;
+ * - the directory is the URL `chunks.json` came from after redirects, and no module may be
+ *   redirected from there: a module's imports resolve against the URL its response came
+ *   from, so a redirect to a copy of the same bytes elsewhere would load its imports
+ *   unchecked. Each module is fetched with its `integrity` before its script element, and
+ *   one whose response was redirected is refused before anything of it runs. `define.js`
+ *   must also report that it ran from that directory (`paidiaModuleUrl`, `pinned.ts`);
  * - a `<link rel="modulepreload">` of a listed chunk without the table's `integrity` stops
  *   the load. The loader writes no preload itself.
  *
@@ -187,12 +193,19 @@ function script(url: string, integrity: string): Promise<void> {
   });
 }
 
-/** A fetch whose result the browser checks against `integrity`. */
-async function checked(url: string, integrity: string): Promise<Response> {
+/**
+ * A fetch whose result the browser checks against `integrity`. `stay`: a response that was
+ * redirected is refused (a module, whose imports would resolve where it was redirected to).
+ */
+async function checked(url: string, integrity: string, stay = false): Promise<Response> {
   const response = await fetch(url, { integrity }).catch((cause: unknown) => {
     throw new ChunkError(`${url} was refused or could not be fetched: ${String(cause)}`);
   });
   if (!response.ok) throw new ChunkError(`${url}: HTTP ${response.status}`);
+  if (stay && response.redirected)
+    throw new ChunkError(
+      `${url} was redirected to ${response.url}: a module loads from its table's directory, else its imports are in no table`,
+    );
   return response;
 }
 
@@ -234,9 +247,11 @@ export async function defineWith(base: string | URL, table: ChunkTable): Promise
         if (!entry) throw new ChunkError(`${name} is not in the chunk table`);
         for (const dependency of entry.imports) visit(dependency);
         const before = entry.imports.flatMap((d) => loading.get(d) ?? []);
+        // Every module is fetched at once; each runs after its imports, if none was redirected.
+        const unmoved = checked(url(name), entry.hash, true);
         loading.set(
           name,
-          Promise.all(before).then(() => script(url(name), entry.hash)),
+          Promise.all([...before, unmoved]).then(() => script(url(name), entry.hash)),
         );
       };
       visit(file);
@@ -252,6 +267,7 @@ export async function defineWith(base: string | URL, table: ChunkTable): Promise
     if (!shared.has(url(file))) shared.set(url(file), () => load(file));
   await load("define.js");
   const define = (await import(/* @vite-ignore */ url("define.js"))) as DefineModule;
+  // A second line behind the fetch: a server may answer a script's request otherwise than a fetch's.
   if (define.paidiaModuleUrl !== url("define.js"))
     throw new ChunkError(
       `define.js ran from ${define.paidiaModuleUrl ?? "an unknown URL"}, not ${url("define.js")}: a redirect moved it, so its lazy imports are in no table; load from the final directory`,
@@ -314,13 +330,18 @@ export async function defineWith(base: string | URL, table: ChunkTable): Promise
 
 /**
  * Fetches `chunks.json` from `base` with `integrity` and loads the elements as it
- * says (`defineWith`). `integrity` is required: a table nobody checked would pin nothing.
+ * says (`defineWith`). `integrity` is required, as the build prints it: one whole
+ * `sha384-<base64>`. A table nobody checked would pin nothing, and a browser checks
+ * nothing for some other spellings (`SHA384-…`).
  */
 export async function defineFrom(
   base: string | URL,
   options: { integrity: string },
 ): Promise<Loaded> {
-  if (!options?.integrity) throw new TypeError("defineFrom needs { integrity } for chunks.json");
+  if (!/^sha384-[A-Za-z0-9+/]{64}$/.test(String(options?.integrity)))
+    throw new TypeError(
+      'defineFrom needs { integrity: "sha384-<base64>" } of chunks.json, as the build prints it',
+    );
   const root = new URL(base, globalThis.location?.href);
   if (!root.pathname.endsWith("/")) root.pathname += "/";
   const response = await checked(new URL("chunks.json", root).href, options.integrity);

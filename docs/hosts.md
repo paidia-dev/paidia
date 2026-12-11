@@ -35,7 +35,11 @@ answers a later request for it without looking at `integrity`, so a chunk loaded
 (`embed.js`, `defineFrom()`) refuses to start when it finds a `modulepreload` of a listed
 chunk without the table's `integrity`, and writes no preload itself. With a loader on the page,
 a lazy import of a URL that no chunk table lists is refused unless it is on the page's own
-origin, and `defineFrom()` loads from the URL `chunks.json` came from after redirects.
+origin, and `defineFrom()` loads from the URL `chunks.json` came from after redirects. Each
+module is fetched with its `integrity` before it runs, and one whose own request is redirected
+is refused: its imports would resolve where it was redirected to. So `connect-src` covers the
+element directory, as the lines below do. A CDN that answers a script's request otherwise than
+the fetch's is not caught (`docs/sandbox.md`, "Residual risks").
 
 What the page's policy needs:
 
@@ -44,9 +48,9 @@ paidia headers --cdn https://cdn.jsdelivr.net/npm/paidia@1.0.0/ \
   --cdn https://cdn.jsdelivr.net/npm/@scope/language@1.0.0/
 ```
 
-prints `script-src` and `connect-src` lines for those prefixes (add `--connect wss://…` for a
-remote the site operates, `--styles` for a theme preset linked from the CDN, `--served-frames` for
-`frame-src 'self'`). Never `'unsafe-eval'`, `'wasm-unsafe-eval'` or `blob:`, and no `worker-src`.
+prints `script-src` and `connect-src` lines for those prefixes (`--connect` replaces the prefixes in
+`connect-src`: give them again with `wss://…` for a remote the site operates; `--styles` for a
+theme preset linked from the CDN, `--served-frames` for `frame-src 'self'`). Never `'unsafe-eval'`, `'wasm-unsafe-eval'` or `blob:`, and no `worker-src`.
 Under host mode `none` put the same in a `<meta>` first in `<head>`.
 
 ### Enforcing Trusted Types

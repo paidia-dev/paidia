@@ -69,9 +69,13 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   `hello` within 2 s, else it is removed and `frame-policy` is raised: never assume a page's
   policy allows it. Both refuse to run unless `self.origin` is `"null"`. The escape tests run
   for each form.
-- **The hash chain.** Files from a CDN are checked by hash before anything runs: the page's
-  `integrity` pins `embed.js`, which holds the SHA-384 of every module, frame document, sheet and
-  catalogue of its release. Modules load as `<script type="module" integrity crossorigin>`,
+- **The hash chain.** Files from a CDN are checked by hash before anything runs, but for one
+  case left open (D88, `docs/sandbox.md`, residual risks): a CDN that redirects only a module's
+  script request (`Sec-Fetch-Dest: script`) to a copy of its bytes elsewhere makes that module's
+  imports resolve beside the copy, unchecked. The page's `integrity` pins `embed.js`, which holds
+  the SHA-384 of every module, frame document, sheet and catalogue of its release. Each module is first fetched with its `integrity` and refused if its
+  response was redirected (its imports would resolve beside the copy, unchecked); modules then load
+  as `<script type="module" integrity crossorigin>`,
   leaves first, each awaited, stopping at the first refusal, then `import()`; a lazy chunk goes
   through the same guard before its `import()`, and the guard refuses a URL no table lists
   unless it is on the page's origin. `packages/element/pinned.ts` puts the guard there, writes the
