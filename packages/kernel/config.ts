@@ -751,6 +751,24 @@ function checkIntegrity({ sources, base, integrity }: State): void {
   }
 }
 
+/**
+ * Why the default base is read for nothing, if it is (D109 row 19): under the loader (`embed.js`,
+ * `defineFrom()`, which give `frameDocument`), with neither `base` nor `sources`, it is the
+ * elements' own directory; on another origin than the page its `index.json` has no pin unless
+ * `configure({ integrity })` gives one, though the elements had one. Without the loader that
+ * origin supplies the page's code already.
+ */
+export function unpinnedDefault(): string | undefined {
+  const here = globalThis.location?.href;
+  const { base, integrity, frameDocument } = now;
+  if (base !== undefined || integrity !== undefined || frameDocument === undefined || !here) return;
+  const page = new URL(here);
+  const url = new URL(defaultBase(), here);
+  if (url.origin === page.origin || (LOOPBACK.test(url.hostname) && LOOPBACK.test(page.hostname)))
+    return;
+  return `the elements' own directory ${directoryOf(url)} is on another origin and has no integrity pin, so the page reads no packages from it: name the languages' directories with data-sources or configure({ sources }), each with its integrity, or pin this one with configure({ integrity })`;
+}
+
 /** The directory `base` names, as the URL its `index.json` is resolved against. */
 export function directoryOf(base: string | URL): string {
   try {

@@ -29,7 +29,14 @@ import {
   PlaygroundError,
   validate,
 } from "../protocol/index.ts";
-import { configure, defaultBase, directoryOf, frameSettings, pinOf } from "./config.ts";
+import {
+  configure,
+  defaultBase,
+  directoryOf,
+  frameSettings,
+  pinOf,
+  unpinnedDefault,
+} from "./config.ts";
 import { type FrameSource, frameSource, type Release } from "./frames.ts";
 import { type Grammar, type GrammarSource, loadGrammar } from "./grammar.ts";
 import { checkHash, httpError, sha256 } from "./hash.ts";
@@ -93,6 +100,8 @@ export interface Directory {
   readonly site: boolean;
   /** Further directories of packages (D88): asked when this one lacks a name. */
   readonly more: readonly Catalog[];
+  /** Why nothing of it is read, if so (`unpinnedDefault`): every read fails with `integrity-required`. */
+  readonly refused?: string | undefined;
 }
 
 /** What was read of a directory while the page said one thing of it. */
@@ -135,6 +144,7 @@ export class Catalog {
     if (
       kept?.pin === said.pin &&
       kept?.site === said.site &&
+      kept?.refused === said.refused &&
       kept.more.length === said.more.length &&
       kept.more.every((other, i) => other === said.more[i])
     )
@@ -212,7 +222,16 @@ export class Catalog {
    */
   layout(): Promise<DirectoryIndex> {
     return this.#settled((read) => {
-      read.index ??= this.#index(read.pin).catch((error: unknown) => {
+      const refused = read.refused;
+      read.index ??= (
+        refused === undefined
+          ? this.#index(read.pin)
+          : Promise.reject(
+              new PlaygroundError("integrity-required", refused, {
+                url: new URL("index.json", this.base).href,
+              }),
+            )
+      ).catch((error: unknown) => {
         read.index = undefined;
         throw error;
       });
@@ -259,7 +278,7 @@ export class Catalog {
       module = fetch(url).then(async (r) => {
         if (!r.ok) throw httpError(new URL(url), r.status);
         const bytes = await r.arrayBuffer();
-        await checkHash(bytes, entry.hash, entry.module);
+        await checkHash(bytes, entry.hash, entry.module, pinOf(language.root) !== undefined);
         return new Blob([bytes], { type: "text/javascript" });
       });
       renderers.set(url, module);
@@ -300,7 +319,7 @@ export class Catalog {
     const response = await fetch(url);
     if (!response.ok) throw httpError(url, response.status);
     const bytes = await response.arrayBuffer();
-    await checkHash(bytes, entry.hash, entry.path);
+    await checkHash(bytes, entry.hash, entry.path, this.#read.pin !== undefined);
     const text = new TextDecoder().decode(bytes).trim();
     const match = /^export default ([\s\S]*?);?$/.exec(text);
     const catalogue = JSON.parse(match?.[1] ?? "null") as Catalogue;
@@ -347,7 +366,7 @@ export class Catalog {
     if (owner !== this) return owner.language(name);
     let entry = read.entries.get(id);
     if (!entry) {
-      entry = this.#load(id, read.site);
+      entry = this.#load(id, read);
       read.entries.set(id, entry);
       entry.catch(() => read.entries.delete(id));
     }
@@ -362,11 +381,13 @@ export class Catalog {
 
   /**
    * `manifest.json`, checked against the index's hash when it lists one, and its build: the
-   * hash the index gives, else the sha256 of the bytes just read.
+   * hash the index gives, else the sha256 of the bytes just read. Under a pin (`pinned`) an
+   * entry with no hash is refused, never loaded unchecked.
    */
   async #manifest(
     url: URL,
     hash: string | undefined,
+    pinned: boolean,
   ): Promise<{ json: unknown; build: string | undefined }> {
     const response = await fetch(url).catch((cause: unknown) => {
       throw new PlaygroundError(
@@ -378,21 +399,22 @@ export class Catalog {
     });
     if (!response.ok) throw httpError(url, response.status);
     const bytes = await response.arrayBuffer();
-    await checkHash(bytes, hash, "manifest.json");
+    await checkHash(bytes, hash, url.href, pinned);
     return {
       json: JSON.parse(new TextDecoder().decode(bytes)),
       build: hash ?? (await sha256(bytes)),
     };
   }
 
-  async #load(id: string, site: boolean): Promise<CatalogEntry> {
+  async #load(id: string, read: Read): Promise<CatalogEntry> {
+    const { site, pin } = read;
     const index = await this.layout();
     const found = index.packages.find((p) => p.id === id);
     // A new pin or another list of sources since the name was found.
     if (found === undefined) throw this.#notFound(id);
     const base = new URL(found.path.endsWith("/") ? found.path : `${found.path}/`, this.base);
     const manifestUrl = new URL("manifest.json", base);
-    const loaded = await this.#manifest(manifestUrl, found.hash);
+    const loaded = await this.#manifest(manifestUrl, found.hash, pin !== undefined);
     const result = validate(manifestSchema, loaded.json);
     if (!result.ok)
       throw new PlaygroundError("package-invalid", `${found.id}: ${formatIssues(result.issues)}`, {
@@ -407,13 +429,20 @@ export class Catalog {
       build: loaded.build,
       base,
       grammar: manifest.grammar.scopeName,
-      grammarSource: () =>
-        (source ??=
+      grammarSource: () => {
+        // The page pinned the directory since this read: the grammar is the pinned read's, checked
+        // as it says, never this read's (D51, D109 row 19).
+        const now = this.#read;
+        if (now !== read && now.pin !== undefined)
+          return this.language(id).then((pinned) => pinned.grammarSource());
+        source ??=
           provenance === "foreign"
             ? Promise.resolve({
                 grammar: { name: manifest.id, scopeName: manifest.grammar.scopeName, patterns: [] },
               })
-            : loadGrammar(manifest, base)),
+            : loadGrammar(manifest, base, pin !== undefined);
+        return source;
+      },
       index,
       root: new URL("index.json", this.base),
       provenance,
@@ -449,7 +478,9 @@ export async function releaseFrames(): Promise<Release> {
  * The page's catalog for `base` (default: `defaultBase()`): one per directory, shared. A
  * directory `configure({ sources })` lists (D88), compared as a resolved directory URL, never
  * by prefix, is the site's, and the first one's catalog also asks the others. The elements' own
- * directory is the site's too (D115); any other is foreign. `pinOf` says what each is fetched with.
+ * directory is the site's too (D115), unless the loader gave the elements and it is on another
+ * origin with no pin: then nothing of it is read (`unpinnedDefault`, D109 row 19). Any other is
+ * foreign. `pinOf` says what each is fetched with.
  */
 export function catalog(base: string | URL = defaultBase()): Catalog {
   const key = directoryOf(base);
@@ -460,10 +491,12 @@ export function catalog(base: string | URL = defaultBase()): Catalog {
         ...new Set(frameSettings().sources.map((source) => directoryOf(source.base))),
       ];
       const others = listed.indexOf(key) === 0 ? listed.slice(1) : [];
+      const refused = key === directoryOf(defaultBase()) ? unpinnedDefault() : undefined;
       return {
         pin: pinOf(key),
-        site: listed.includes(key) || key === directoryOf(defaultBase()),
+        site: refused === undefined && (listed.includes(key) || key === directoryOf(defaultBase())),
         more: others.map((directory) => catalog(directory)),
+        refused,
       };
     });
     catalogs.set(key, c);

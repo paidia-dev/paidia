@@ -4,6 +4,20 @@ import { Catalog, releaseFrames } from "./catalog.ts";
 import { configure } from "./config.ts";
 import { Registry } from "./registry.ts";
 
+// An engine that gets as far as its frame opens nothing here: it records the attempt.
+const opened = vi.hoisted(() => [] as string[]);
+vi.mock("./frames.ts", async (original) => ({
+  ...(await original<typeof import("./frames.ts")>()),
+  frameSource: async () => ({ srcdoc: "<p>" }),
+}));
+vi.mock("./sandbox.ts", async (original) => ({
+  ...(await original<typeof import("./sandbox.ts")>()),
+  openInlineFrame: async () => {
+    opened.push("frame");
+    throw new Error("a frame was opened");
+  },
+}));
+
 afterEach(() => vi.unstubAllGlobals());
 
 const FRAMES = {
@@ -171,3 +185,151 @@ const serve = (served: string, aliases: string[] = []) => {
     });
   });
 };
+
+describe("a package under a pin (D51, D88, D109 row 19)", () => {
+  const PIN = `sha256-${"A".repeat(43)}=`;
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+  const workerFile = "x";
+  const manifestText = JSON.stringify({
+    manifest: 1,
+    id: "toy",
+    name: "Toy",
+    version: "1",
+    aliases: [],
+    extensions: [".toy"],
+    grammar: { scopeName: "source.toy", path: "g.json", hash },
+    workers: [
+      {
+        id: "server",
+        serves: ["lsp", "outputs"],
+        variants: [
+          {
+            runtime: "js",
+            entry: "s.js",
+            files: [{ path: "s.js", hash: sha(workerFile), bytes: 1, compressed: 1 }],
+            policy: "wasm",
+          },
+        ],
+      },
+    ],
+    outputs: [],
+    examples: [],
+    license: "MIT",
+  });
+  /**
+   * Serves `toy` under `/pg/` and `/other/` (its index entry with the manifest's hash unless `bare`) and an
+   * empty directory under `/frames/`. `fits`: a fetch with an `integrity` gets the file, else the
+   * browser's refusal.
+   */
+  const serveAt = (options: { bare?: boolean; fits: boolean }) =>
+    vi.stubGlobal("fetch", async (url: URL, init?: RequestInit) => {
+      if (init?.integrity !== undefined && !options.fits) throw new TypeError("integrity mismatch");
+      if (url.pathname === "/frames/index.json") return Response.json({ ...index(), packages: [] });
+      if (url.pathname === "/pg/index.json" || url.pathname === "/other/index.json") {
+        const listed = index();
+        const [toy] = listed.packages;
+        return Response.json({
+          ...listed,
+          packages: [{ ...toy, ...(options.bare ? {} : { hash: sha(manifestText) }) }],
+        });
+      }
+      if (url.pathname.endsWith("manifest.json")) return new Response(manifestText);
+      if (url.pathname.includes("/blobs/")) return new Response(workerFile);
+      return new Response("no", { status: 404 });
+    });
+  /** The kernel as a new page has it, the package directory pinned. */
+  const page = async () => {
+    vi.resetModules();
+    const kernel = {
+      ...(await import("./config.ts")),
+      ...(await import("./catalog.ts")),
+      ...(await import("./registry.ts")),
+    };
+    const pinned = () =>
+      kernel.configure({
+        base: "https://pin.test/frames/",
+        sources: [
+          { base: "https://pin.test/frames/" },
+          { base: "https://pin.test/pg/", integrity: PIN },
+        ],
+      });
+    return { ...kernel, pinned };
+  };
+
+  it("refuses an entry the pinned index lists without a hash, and any file on a page with no crypto.subtle", async () => {
+    const { catalog, pinned } = await page();
+    pinned();
+    serveAt({ bare: true, fits: true });
+    await expect(catalog("https://pin.test/pg/").language("toy")).rejects.toMatchObject({
+      code: "integrity",
+      message: expect.stringMatching(/lists no sha256/),
+    });
+    const next = await page();
+    next.pinned();
+    serveAt({ fits: true });
+    vi.stubGlobal("crypto", {});
+    await expect(next.catalog("https://pin.test/pg/").language("toy")).rejects.toMatchObject({
+      code: "integrity",
+      message: expect.stringMatching(/no crypto\.subtle/),
+    });
+    // Unpinned, there is nothing to check against or with: it loads as before.
+    expect((await next.catalog("https://pin.test/other/").language("toy")).manifest.id).toBe("toy");
+  });
+
+  it("starts no engine from a read made before configure() pinned the directory, unless the pin fits", async () => {
+    for (const fits of [false, true]) {
+      const { catalog, pinned, Registry } = await page();
+      opened.length = 0;
+      serveAt({ fits });
+      // A playground above the site's script reads its package first.
+      const registry = new Registry("https://pin.test/pg/", {
+        catalog: catalog("https://pin.test/pg/"),
+      });
+      const early = await registry.language("toy");
+      pinned();
+      if (!fits) {
+        await expect(early.engine.activate()).rejects.toMatchObject({ code: "network" });
+        expect(opened).toEqual([]);
+        await expect(registry.language("toy")).rejects.toMatchObject({ code: "network" });
+      } else {
+        // Read again: the package is the site's now, and its pinned read is another entry.
+        const again = await registry.language("toy");
+        expect(again).not.toBe(early);
+        expect(again.provenance).toBe("site");
+        await expect(early.engine.activate()).rejects.toMatchObject({ code: "integrity" });
+        await expect(again.engine.activate()).rejects.toThrow(/a frame was opened/);
+        expect(opened).toEqual(["frame"]);
+      }
+    }
+  });
+
+  it("loads a grammar by the pinned read, also through a source taken before configure() pinned it", async () => {
+    const { catalog, configure } = await page();
+    const evil = JSON.stringify({
+      name: "toy",
+      scopeName: "source.toy",
+      patterns: [{ match: "x" }],
+    });
+    const manifestOf = (text: string) =>
+      manifestText.replace(`"hash":"${hash}"`, `"hash":"${sha(text)}"`);
+    let swapped = true;
+    // Unpinned, the directory gives a manifest that names a swapped grammar, hash and all; the
+    // pinned index names the real manifest, but the grammar file stays swapped.
+    vi.stubGlobal("fetch", async (url: URL) => {
+      const manifest = swapped ? manifestOf(evil) : manifestText;
+      if (url.pathname === "/pg/index.json") {
+        const [toy] = index().packages;
+        return Response.json({ ...index(), packages: [{ ...toy, hash: sha(manifest) }] });
+      }
+      if (url.pathname.endsWith("manifest.json")) return new Response(manifest);
+      if (url.pathname.endsWith("g.json")) return new Response(evil);
+      return new Response("no", { status: 404 });
+    });
+    configure({ base: "https://pin.test/pg/" });
+    const early = await catalog().language("toy");
+    const source = early.grammarSource;
+    swapped = false;
+    configure({ base: "https://pin.test/pg/", integrity: PIN });
+    await expect(source()).rejects.toThrow(/sha256 differs/);
+  });
+});

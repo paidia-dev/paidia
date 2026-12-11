@@ -31,11 +31,16 @@ export interface GrammarSource {
 }
 
 /** A grammar file's bytes, checked against the hash the manifest lists (D51), as a grammar. */
-async function fetchJson(url: URL, hash: string | undefined, path: string): Promise<unknown> {
+async function fetchJson(
+  url: URL,
+  hash: string | undefined,
+  path: string,
+  pinned: boolean,
+): Promise<unknown> {
   const response = await fetch(url);
   if (!response.ok) throw httpError(url, response.status);
   const bytes = await response.arrayBuffer();
-  await checkHash(bytes, hash, path);
+  await checkHash(bytes, hash, path, pinned);
   return new Response(bytes).json();
 }
 
@@ -45,9 +50,14 @@ async function fetchJson(url: URL, hash: string | undefined, path: string): Prom
  * form holds the grammar, is checked against the hash the manifest lists, and must name the
  * grammar file the manifest lists. Without one, or if it is not usable (one console note),
  * the grammar file is fetched and checked against its own hash, and the highlighter
- * translates its patterns.
+ * translates its patterns. `pinned`: the site pinned the directory, so a file without a hash
+ * is refused (`checkHash`).
  */
-export async function loadGrammar(manifest: Manifest, base: URL): Promise<GrammarSource> {
+export async function loadGrammar(
+  manifest: Manifest,
+  base: URL,
+  pinned = false,
+): Promise<GrammarSource> {
   const compiled = manifest.grammar.compiled;
   if (compiled) {
     try {
@@ -55,6 +65,7 @@ export async function loadGrammar(manifest: Manifest, base: URL): Promise<Gramma
         new URL(compiled.path, base),
         compiled.hash,
         compiled.path,
+        pinned,
       )) as {
         compiled: unknown;
         grammar: unknown;
@@ -77,6 +88,7 @@ export async function loadGrammar(manifest: Manifest, base: URL): Promise<Gramma
       new URL(manifest.grammar.path, base),
       manifest.grammar.hash,
       manifest.grammar.path,
+      pinned,
     )) as Grammar,
   };
 }

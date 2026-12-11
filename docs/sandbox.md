@@ -151,7 +151,13 @@ your list, and the world's `fetch` passes a listed origin to the browser's with
   build's `sandbox`, and the core raises `sandbox-mismatch` if it differs from `configure`; it
   never adopts the record, because a page may merge indexes from third parties.
 - **Packages from another origin need `integrity`.** At every setting, `configure` throws if a
-  package source on another origin has none, or a `base`, also one beside `sources`.
+  package source on another origin has none, or a `base`, also one beside `sources`. Under a pin
+  nothing loads unchecked: a package the index lists without a hash, or any file on a page
+  without `crypto.subtle` (use https), is refused, and a package read before the pin was set
+  starts no engine from that read. The directory beside the elements, used when no source is
+  given, needs no pin without the loader: the page's code came from there anyway. Under `embed.js`
+  or `defineFrom()`, on another origin, nothing of it is read unless `configure({ integrity })`
+  pins it: such a page names its directories in `data-sources` or `sources`, each pinned.
 - **Foreign code stays at the default.** Code from a link, another user's entry, a
   collaborator or `embed.html` runs in an engine of its own, in the default frame with no
   network, even on a page with a list. It cannot reach your listed hosts.

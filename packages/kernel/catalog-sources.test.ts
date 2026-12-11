@@ -188,3 +188,23 @@ describe("a catalogue follows what the page says later (D109 row 19)", () => {
     expect(await ids(catalog("https://eight.test/b/"))).toEqual(["other"]);
   });
 });
+
+describe("the elements' own directory under the loader (D109 row 19)", () => {
+  test("on another origin with no source, nothing of it is read; a source of the site's is", async () => {
+    // The CDN tree: the default base is the directory above this module, not the page's origin.
+    vi.stubGlobal("__PAIDIA_BUILT__", true);
+    vi.stubGlobal("location", { origin: "https://site.test", href: "https://site.test/page.html" });
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: URL | string) => {
+      asked.push(String(url));
+      return Response.json(index([entry("toy")]));
+    });
+    configure({ frameDocument: async () => "<doc>" });
+    await expect(catalog().find("toy")).rejects.toMatchObject({ code: "integrity-required" });
+    expect(asked).toEqual([]);
+    // Pinned by the site, it is read with its pin.
+    configure({ integrity: A });
+    expect((await catalog().find("toy"))?.id).toBe("toy");
+    expect(asked).toHaveLength(1);
+  });
+});

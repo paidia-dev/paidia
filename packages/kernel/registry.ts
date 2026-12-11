@@ -85,7 +85,8 @@ export interface RegistryOptions {
 
 export class Registry {
   readonly catalog: Catalog;
-  readonly #languages = new Map<string, Promise<Language>>();
+  /** Each package by id, with the catalog's entry it was made from. */
+  readonly #languages = new Map<string, { entry: CatalogEntry; language: Promise<Language> }>();
   /** Holders per package id, and the timer that drops an engine nobody holds. */
   readonly #held = new Map<string, number>();
   readonly #dropping = new Map<string, ReturnType<typeof setTimeout>>();
@@ -102,7 +103,7 @@ export class Registry {
     // use the remote stop, and the reader's next Run starts them again (4001 `hidden`).
     if (this.#remote && typeof addEventListener === "function")
       addEventListener("pagehide", () => {
-        for (const language of this.#languages.values())
+        for (const { language } of this.#languages.values())
           void language.then((l) => {
             if (l.engine.remoteWorkers.length > 0) l.engine.close();
           });
@@ -153,9 +154,9 @@ export class Registry {
         id,
         setTimeout(() => {
           this.#dropping.delete(id);
-          const language = this.#languages.get(id);
+          const kept = this.#languages.get(id);
           this.#languages.delete(id);
-          void language?.then((l) => l.engine.close()).catch(() => {});
+          void kept?.language.then((l) => l.engine.close()).catch(() => {});
         }, this.#releaseAfterMs),
       );
     };
@@ -163,18 +164,39 @@ export class Registry {
 
   /**
    * A package, once per registry under its id: the catalog's entry now, the
-   * engine only when something reads `engine`.
+   * engine only when something reads `engine`. One made from an entry the catalog no longer
+   * gives (read before `configure()` pinned or listed its directory) is made again; its engine
+   * never started, since those settings freeze as the first engine starts.
    */
   async language(name: string): Promise<Language> {
     const entry = await this.catalog.language(name);
     const id = entry.manifest.id;
-    let language = this.#languages.get(id);
-    if (!language) {
-      language = this.#make(entry);
-      this.#languages.set(id, language);
-      language.catch(() => this.#languages.delete(id));
-    }
+    const kept = this.#languages.get(id);
+    if (kept?.entry === entry) return kept.language;
+    const language = this.#make(entry);
+    this.#languages.set(id, { entry, language });
+    language.catch(() => {
+      if (this.#languages.get(id)?.language === language) this.#languages.delete(id);
+    });
     return language;
+  }
+
+  /**
+   * Refuses to start an engine from `entry` unless the catalog still gives it, or an entry of the
+   * same build and provenance: a playground that read its package before `configure()` pinned
+   * the directory starts nothing from that read (D88, D109 row 19). Asked as an engine opens its
+   * first frame or remote, after the settings froze.
+   */
+  async #current(entry: CatalogEntry): Promise<void> {
+    const now = await this.catalog.language(entry.manifest.id);
+    if (now === entry) return;
+    if (now.build !== undefined && now.build === entry.build && now.provenance === entry.provenance)
+      return;
+    throw new PlaygroundError(
+      "integrity",
+      `${entry.manifest.name} was read before configure() pinned or listed its directory, and the directory now gives another build: nothing starts from the first read`,
+      { url: entry.root.href },
+    );
   }
 
   async #make(entry: CatalogEntry): Promise<Language> {
@@ -204,6 +226,7 @@ export class Registry {
           base,
           ...(blobs === undefined ? {} : { blobs: new URL(blobs, root) }),
           launch: async (policy) => {
+            await this.#current(entry);
             // The elements' own frame documents, whatever directory lists the package (D68).
             const byDefault: FrameOpener = async (kind) => {
               const source = await frameSource(kind, await releaseFrames());
@@ -228,6 +251,7 @@ export class Registry {
                   roles: remote.roles,
                   allowed: () => remoteAllowed(),
                   launcher: async () => {
+                    await this.#current(entry);
                     // The remote holds a build, named by the hash of the manifest the page read.
                     if (entry.build === undefined)
                       throw new PlaygroundError(
