@@ -1,0 +1,665 @@
+/**
+ * The kernel's one JSON-RPC peer (docs/plan.md D133): it sends the methods the page has for a
+ * worker and serves those a worker has for the page, each by its row (`protocol/methods.ts`).
+ *
+ * - **By row.** A row is known by identity; another object of the same shape is a `TypeError`. The
+ *   facts of a message that comes in are read from the table, never from the message.
+ * - **Checked before handled.** A handler sees a message once the method is one a worker may send,
+ *   the feature it needs was named, the request it belongs to runs and its parameters fit. A caller
+ *   gets an answer that fits its row, or a `Deferred`.
+ * - **Objects.** Messages come parsed and leave as objects. The strings are the router's.
+ *
+ * What a worker is answered, and what becomes of a notification with the same fault:
+ *
+ * | Fault | Request | Notification |
+ * |---|---|---|
+ * | no such method of a worker's, a feature nobody named, no handler | `MethodNotFound` | dropped |
+ * | the worker does not serve the method's role | `MethodNotFound` | dropped |
+ * | the worker has not answered `initialize` | `InvalidRequest` | dropped |
+ * | the request it belongs to does not run, or was cancelled; too many wait (`pending`) | `InvalidRequest` | dropped |
+ * | its parameters do not fit | `InvalidParams` | reported, dropped |
+ * | the handler failed, or its answer does not fit | `InternalError` | reported to the console |
+ * | more than `perSecond` | | reported once, the newest kept |
+ */
+import {
+  type Deferred,
+  ErrorCodes,
+  failure,
+  formatIssues,
+  type Id,
+  type Issue,
+  isNotification,
+  isRequest,
+  isResponse,
+  type Message,
+  METHOD,
+  type Method,
+  notification,
+  type RequestMessage,
+  type ResponseError,
+  type ResponseMessage,
+  type Result,
+  type Role,
+  request,
+  type Schema,
+  success,
+  validate,
+  type WorkerMethod,
+} from "../protocol/index.ts";
+import { deferred } from "../protocol/methods.ts";
+
+/** A worker's error answer. */
+export class RpcError extends Error {
+  readonly code: number;
+  readonly data: unknown;
+  constructor(error: ResponseError) {
+    super(error.message);
+    this.code = error.code;
+    this.data = error.data;
+  }
+}
+
+/** A request outlived its limit; the caller decides what to restart. */
+export class Timeout extends Error {
+  readonly step: string | undefined;
+  readonly ms: number | undefined;
+
+  constructor(message?: string, step?: string, ms?: number) {
+    super(message);
+    this.name = "Timeout";
+    this.step = step;
+    this.ms = ms;
+  }
+}
+
+/** Takes back what was set up; a second call does nothing. */
+export type Disposer = () => void;
+
+/** What a handler learns beside the parameters. */
+export interface HandlerContext {
+  /**
+   * Aborts when the answer is no longer wanted: the worker cancelled its request, the request it
+   * belongs to was cancelled or settled, or the connection closed.
+   */
+  readonly signal: AbortSignal;
+}
+
+/**
+ * Serves a method a worker sends. The parameters passed the row's schema; what it returns passes
+ * the row's `result` before it is sent (a notification's is ignored).
+ */
+export type Handler<P, R> = (params: P, context: HandlerContext) => R | Promise<R>;
+
+/** A handler for the time of one request, made by `serve()`. */
+export interface Serving {
+  readonly row: Method;
+  readonly handler: Handler<never, unknown>;
+}
+
+/** A handler of a row that names what it is valid `during`, for the options of one call. */
+export const serve = <P, R>(
+  row: WorkerMethod<P, R> & { readonly during: readonly string[] },
+  handler: NoInfer<Handler<P, R>>,
+): Serving => Object.freeze({ row: row as Method, handler: handler as Handler<never, unknown> });
+
+/** Whose handlers and calls these are: a connection's, with its document, or (no `uri`) the engine's. */
+export interface Owner {
+  readonly uri?: string;
+}
+
+/** What a request may say beside its parameters. */
+export interface Sending {
+  /**
+   * Aborting it sends `$/cancelRequest`. Nothing the worker says about the request is handed on
+   * then, and the call rejects with an `AbortError` once the worker answers or its limit is over.
+   */
+  readonly signal?: AbortSignal | undefined;
+  /** How long the worker may take, in ms; by default the row's own limit. */
+  readonly timeoutMs?: number | undefined;
+  /** Handlers for what the worker sends about this request, before those `serve()` set. */
+  readonly during?: readonly Serving[] | undefined;
+  /** Who asks: for a message about this request, only their handlers and the engine's count. */
+  readonly owner?: Owner | undefined;
+  /**
+   * The worker did not answer the cancel within `GRACE_MS` of the limit. Without it the request
+   * fails at the limit.
+   */
+  readonly stuck?: (() => void) | undefined;
+}
+
+/** The worker a message came from: what it may send depends on both. */
+export interface Speaker {
+  readonly serves: readonly Role[];
+  /** Its answer to `initialize` came and fits. Before it, a worker sends the page nothing else. */
+  readonly initialized: boolean;
+}
+
+/** A request on its way. */
+export interface Sent<R> {
+  readonly id: Id;
+  readonly result: Promise<R>;
+  /** Its limit starts again. */
+  restart(): void;
+}
+
+export interface PeerOptions {
+  send(message: Message): void;
+  /** The features each side named at `initialize` (D84). */
+  negotiated(): { readonly host: readonly string[]; readonly worker: readonly string[] };
+  /** Told what a worker said that could not be used. */
+  malformed(reason: string): void;
+  /** The methods there are. */
+  table?: Readonly<Record<string, Method>>;
+}
+
+/** How long a worker has to answer a cancel before it counts as stuck. */
+export const GRACE_MS = 250;
+
+const rows = (table: Readonly<Record<string, Method>>): ReadonlyMap<string, Method> =>
+  new Map(Object.values(table).map((row) => [row.name, row]));
+
+const known = /* @__PURE__ */ rows(METHOD);
+
+/** The row of a method by its name. */
+export const rowOf = (name: string): Method | undefined => known.get(name);
+
+/** What `read` makes of a worker's value. One it cannot follow (nested too deep) does not fit. */
+function safely<T>(read: () => Result<T>): Result<T> {
+  try {
+    return read();
+  } catch (error) {
+    return { ok: false, issues: [{ path: "", message: `cannot be checked: ${String(error)}` }] };
+  }
+}
+
+/** `value` as `schema` takes it. */
+export const judge = <T>(schema: Schema<T>, value: unknown): Result<T> =>
+  safely(() => validate(schema, value));
+
+/** The first issues as text, short however much a worker sent. */
+const told = (issues: readonly Issue[]): string =>
+  formatIssues(
+    issues
+      .slice(0, 5)
+      .map(({ path, message }) => ({ path: path.slice(0, 200), message: message.slice(0, 200) })),
+  );
+
+/** The start of a value a worker sent, as text. */
+function shown(value: unknown): string {
+  try {
+    return String(JSON.stringify(value)).slice(0, 100);
+  } catch {
+    return "a value nested too deep to show";
+  }
+}
+
+/** What is wrong with a worker's answer. */
+export const misfit = (row: Method, value: unknown, issues: readonly Issue[]): string =>
+  `${row.name}: the worker answered with ${shown(value)}: ${told(issues)}`;
+
+const aborted = () => new DOMException("cancelled", "AbortError");
+
+/** A limit that can start again, and stands still while something waits. */
+class Clock {
+  readonly #ms: number | undefined;
+  readonly #up: () => void;
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  #left = 0;
+  #since = 0;
+  #holds = 0;
+  #over = false;
+
+  constructor(ms: number | undefined, up: () => void) {
+    this.#ms = ms;
+    this.#up = () => {
+      this.#over = true;
+      up();
+    };
+    this.restart();
+  }
+
+  restart(): void {
+    this.#left = this.#ms ?? 0;
+    this.#run();
+  }
+
+  #run(): void {
+    clearTimeout(this.#timer);
+    if (this.#ms === undefined || this.#over || this.#holds > 0) return;
+    this.#since = performance.now();
+    this.#timer = setTimeout(this.#up, this.#left);
+  }
+
+  /** Stands still until the function it returns is called, for at most `ms`. */
+  hold(ms: number): Disposer {
+    if (this.#holds++ === 0) this.#left -= performance.now() - this.#since;
+    this.#run();
+    let held = true;
+    const go = () => {
+      clearTimeout(most);
+      if (!held) return;
+      held = false;
+      this.#holds--;
+      this.#run();
+    };
+    const most = setTimeout(go, ms);
+    return go;
+  }
+
+  stop(): void {
+    this.#over = true;
+    clearTimeout(this.#timer);
+  }
+}
+
+/** A rate: of more than `most` in a second, the newest waits for the next second and the others go. */
+class Pace {
+  readonly #most: number;
+  readonly #over: () => void;
+  #since = -Infinity;
+  #count = 0;
+  #newest: (() => void) | undefined;
+
+  constructor(most: number, over: () => void) {
+    this.#most = most;
+    this.#over = over;
+  }
+
+  take(hand: () => void): void {
+    const now = performance.now();
+    if (!this.#newest && now - this.#since >= 1000) this.#begin(now, 0);
+    if (this.#count < this.#most) {
+      this.#count++;
+      hand();
+      return;
+    }
+    if (!this.#newest) {
+      this.#over();
+      setTimeout(
+        () => {
+          const newest = this.#newest;
+          this.#begin(performance.now(), 1);
+          newest?.();
+        },
+        this.#since + 1000 - now,
+      );
+    }
+    this.#newest = hand;
+  }
+
+  #begin(since: number, count: number): void {
+    this.#since = since;
+    this.#count = count;
+    this.#newest = undefined;
+  }
+}
+
+/** A handler that is set. */
+interface Served extends Serving {
+  readonly owner: Owner | undefined;
+  /** Aborted when it is taken back. */
+  readonly gone: AbortController;
+  /** How fast messages reach it, for a row with `perSecond`. */
+  readonly pace: Pace | undefined;
+}
+
+/** A request that waits for its answer. */
+interface Waiting {
+  readonly row: Method;
+  readonly owner: Owner | undefined;
+  readonly during: ReadonlyMap<Method, Served>;
+  /** Aborted when the page gave the request up, or it settled: nothing about it is handed on then. */
+  readonly gone: AbortController;
+  readonly clock: Clock;
+  answer(message: ResponseMessage): void;
+  fail(error: Error): void;
+}
+
+/** A worker's request that a handler answers. */
+interface Answering {
+  readonly row: Method;
+  readonly of: Waiting | undefined;
+  readonly stop: AbortController;
+}
+
+/** An answer whose row defers it. */
+const defer = (value: unknown): Deferred =>
+  Object.freeze({
+    validate: <T>(schema: Schema<T>) => judge(schema, value),
+    read: <O>(reader: { read(value: unknown): Result<O> }) => safely(() => reader.read(value)),
+  });
+
+export class Peer {
+  readonly #options: PeerOptions;
+  readonly #rows: ReadonlyMap<string, Method>;
+  #next = 1;
+  readonly #waiting = new Map<Id, Waiting>();
+  #served: Served[] = [];
+  readonly #answering = new Map<Id, Answering>();
+  /** The rows that came faster than their rate, each reported once. */
+  readonly #fast = new Set<Method>();
+
+  constructor(options: PeerOptions) {
+    this.#options = options;
+    this.#rows = options.table ? rows(options.table) : known;
+  }
+
+  /** The row itself, if it is one of the table's that `from` sends as a `kind`. */
+  #own(row: Method, from: Method["from"], kind: Method["kind"] = row.kind): void {
+    if (this.#rows.get(row.name) !== row || row.from !== from || row.kind !== kind)
+      throw new TypeError(`${String(row.name)}: not a row of METHOD for a ${kind} of the ${from}`);
+  }
+
+  /** Whether the feature a row needs was named. */
+  #negotiated({ feature }: Method): boolean {
+    return !feature || this.#options.negotiated()[feature.side].includes(feature.name);
+  }
+
+  /** The host features that some handler serves now: what `initialize` may name. */
+  hostFeatures(): string[] {
+    const names = this.#served.flatMap(({ row: { feature } }) =>
+      feature?.side === "host" ? [feature.name] : [],
+    );
+    return [...new Set(names)].sort();
+  }
+
+  /** Whether a handler for the worker's method `name` is set. */
+  serves(name: string): boolean {
+    return this.#served.some(({ row }) => row.name === name);
+  }
+
+  /** Sends a request. Its result is checked by the row, and its limit is the row's unless given. */
+  call<P, R>(row: Method<P, R>, params: P, options: Sending = {}): Sent<R> {
+    this.#own(row as Method, "host", "request");
+    const { signal, owner } = options;
+    const gone = new AbortController();
+    const during = new Map<Method, Served>();
+    for (const it of options.during ?? []) {
+      this.#own(it.row, "worker");
+      if (!it.row.during?.includes(row.name))
+        throw new TypeError(`${it.row.name} is not sent during ${row.name}`);
+      if (during.has(it.row)) throw new TypeError(`${it.row.name} has two handlers in one call`);
+      during.set(it.row, this.#entry(it, owner, gone));
+    }
+    signal?.throwIfAborted();
+    if (!this.#negotiated(row as Method))
+      throw new RpcError({
+        code: ErrorCodes.MethodNotFound,
+        message: `${row.name} needs the feature ${row.feature?.name}, which the worker did not name`,
+      });
+    const id = `p${this.#next++}`;
+    const ms = options.timeoutMs ?? row.limits?.timeoutMs;
+    const late = () => new Timeout(`${row.name} took longer than ${ms} ms`, undefined, ms);
+    const cancel = () => this.#send(notification(METHOD.cancelRequest.name, { id }));
+    let resolve: (value: R) => void = () => {};
+    let reject: (error: Error) => void = () => {};
+    const result = new Promise<R>((yes, no) => {
+      resolve = yes;
+      reject = no;
+    });
+    let grace: ReturnType<typeof setTimeout> | undefined;
+    const settle = (): boolean => {
+      clock.stop();
+      clearTimeout(grace);
+      signal?.removeEventListener("abort", abort);
+      gone.abort();
+      return this.#waiting.delete(id);
+    };
+    const fail = (error: Error) => {
+      if (settle()) reject(error);
+    };
+    const abort = () => {
+      cancel();
+      gone.abort();
+    };
+    const clock = new Clock(ms, () => {
+      // The page gave it up before: the worker had the rest of the limit to answer the cancel.
+      if (signal?.aborted) {
+        fail(aborted());
+        options.stuck?.();
+        return;
+      }
+      cancel();
+      if (!options.stuck) return fail(late());
+      grace = setTimeout(() => {
+        fail(late());
+        options.stuck?.();
+      }, GRACE_MS);
+    });
+    this.#waiting.set(id, {
+      row: row as Method,
+      owner,
+      during,
+      gone,
+      clock,
+      fail: (error) => fail(signal?.aborted ? aborted() : error),
+      answer: ({ result: value, error }) => {
+        if (error && grace) return fail(late());
+        if (signal?.aborted) return fail(aborted());
+        if (error) return fail(new RpcError(error));
+        const read = this.#result(row as Method, value);
+        if (read instanceof Error) return fail(read);
+        settle();
+        resolve(read.value as R);
+      },
+    });
+    signal?.addEventListener("abort", abort, { once: true });
+    try {
+      this.#send(request(id, row.name, params));
+    } catch (error) {
+      // Parameters no JSON can hold (a site's own `args`): nothing was sent, so nothing is late.
+      settle();
+      throw error;
+    }
+    const restart = () => {
+      if (!gone.signal.aborted) clock.restart();
+    };
+    return { id, result, restart };
+  }
+
+  /** Sends a notification; nothing if the worker did not name its feature. */
+  tell<P>(row: Method<P>, params: P): void {
+    this.#own(row as Method, "host", "notification");
+    if (this.#negotiated(row as Method)) this.#send(notification(row.name, params));
+  }
+
+  /** Serves a worker's method for `owner`, until it is taken back; one handler per row and owner. */
+  serve<P, R>(row: Method<P, R>, handler: Handler<P, R>, owner: Owner): Disposer {
+    this.#own(row as Method, "worker");
+    if (this.#served.some((s) => s.row === row && s.owner === owner))
+      throw new TypeError(`${row.name} has a handler already`);
+    const entry = this.#entry(serve(row as never, handler as never), owner);
+    this.#served.push(entry);
+    return () => {
+      this.#served = this.#served.filter((s) => s !== entry);
+      entry.gone.abort();
+    };
+  }
+
+  /** The workers stopped: every request that waits fails with `error`, and no request of theirs is answered. */
+  stop(error: Error): void {
+    this.#fast.clear();
+    for (const { stop } of this.#answering.values()) stop.abort();
+    this.#answering.clear();
+    for (const waiting of [...this.#waiting.values()]) waiting.fail(error);
+  }
+
+  /**
+   * A worker's message. False for an answer to a request this peer did not send. Without the worker
+   * it came `from`, a request is refused and a notification dropped.
+   */
+  receive(message: Message, from?: Speaker): boolean {
+    if (isResponse(message)) {
+      const waiting = message.id === null ? undefined : this.#waiting.get(message.id);
+      waiting?.answer(message);
+      return waiting !== undefined;
+    }
+    const row = this.#rows.get(message.method);
+    if (row === METHOD.cancelRequest && isNotification(message)) {
+      const params = judge(METHOD.cancelRequest.params, message.params);
+      if (params.ok) this.#answering.get(params.value.id)?.stop.abort();
+      return true;
+    }
+    const asks = isRequest(message) ? message : undefined;
+    const refuse = (code: number, reason: string) => {
+      if (asks) this.#send(failure(asks.id, code, `${message.method}: ${reason}`));
+    };
+    if (
+      row?.from !== "worker" ||
+      (row.kind === "request") !== (asks !== undefined) ||
+      !(row.role === "every" ? from : from?.serves.includes(row.role)) ||
+      !this.#negotiated(row)
+    ) {
+      refuse(ErrorCodes.MethodNotFound, "no method the host takes here");
+      return true;
+    }
+    if (!from?.initialized) {
+      refuse(ErrorCodes.InvalidRequest, "it comes before the answer to initialize");
+      return true;
+    }
+    let of: Waiting | undefined;
+    if (row.during) {
+      const id = (message.params as { request?: unknown } | null | undefined)?.request as Id;
+      of = this.#waiting.get(id);
+      if (!of || of.gone.signal.aborted || !row.during.includes(of.row.name)) {
+        // A worker that was cancelled may still say what it had to say: no fault.
+        if (asks === undefined && typeof id !== "string" && typeof id !== "number")
+          this.#options.malformed(`${row.name}: request: expected the id of a request`);
+        refuse(ErrorCodes.InvalidRequest, "the request it belongs to does not run");
+        return true;
+      }
+    }
+    const params = this.#read(row, row.params, message.params);
+    if (!params.ok) {
+      const reason = told(params.issues);
+      if (!asks) this.#options.malformed(`${row.name}: ${reason}`);
+      refuse(ErrorCodes.InvalidParams, reason);
+      return true;
+    }
+    const handlers = this.#handlers(row, of, params.value);
+    const [first] = handlers;
+    if (!asks) for (const it of handlers) this.#hand(it, of, params.value as never);
+    else if (!first) refuse(ErrorCodes.MethodNotFound, "nothing serves it");
+    else if (this.#count(row, of) >= (row.limits?.pending ?? Infinity))
+      refuse(ErrorCodes.InvalidRequest, "another waits for its answer");
+    else void this.#answer(asks, first, of, params.value as never);
+    return true;
+  }
+
+  #send(message: Message): void {
+    this.#options.send(message);
+  }
+
+  #entry({ row, handler }: Serving, owner?: Owner, gone = new AbortController()): Served {
+    const most = row.limits?.perSecond;
+    const over = () => {
+      if (!this.#fast.has(row))
+        this.#options.malformed(`${row.name}: more than ${most} in a second`);
+      this.#fast.add(row);
+    };
+    return { row, handler, owner, gone, pace: most ? new Pace(most, over) : undefined };
+  }
+
+  /** The handlers a message goes to: the request's own, else those of the owners it concerns. */
+  #handlers(row: Method, of: Waiting | undefined, params: unknown): Served[] {
+    const own = of?.during.get(row);
+    if (own) return [own];
+    const about = row.document?.(params);
+    return this.#served.filter(
+      ({ row: its, owner }) =>
+        its === row &&
+        (owner?.uri === undefined ||
+          ((about === undefined || about === owner.uri) && (!of || of.owner === owner))),
+    );
+  }
+
+  /** How many requests of `row` that belong to `of` wait for their answer. */
+  #count(row: Method, of: Waiting | undefined): number {
+    return [...this.#answering.values()].filter((a) => a.row === row && a.of === of).length;
+  }
+
+  /** Aborts once a handler was taken back, or the request its message belongs to is over. */
+  #until(it: Served, of: Waiting | undefined): AbortSignal {
+    if (!of || of.gone === it.gone) return it.gone.signal;
+    return AbortSignal.any([it.gone.signal, of.gone.signal]);
+  }
+
+  /** Hands a notification on, at its row's rate. A handler that fails is no fault of the next one. */
+  #hand(it: Served, of: Waiting | undefined, params: never): void {
+    const signal = this.#until(it, of);
+    const hand = async () => {
+      try {
+        await it.handler(params, { signal });
+      } catch (error) {
+        console.error(error);
+      }
+    };
+    if (it.pace)
+      it.pace.take(() => {
+        if (!signal.aborted) void hand();
+      });
+    else void hand();
+  }
+
+  /** Answers a worker's request with what its handler gives, if it is still wanted and fits the row. */
+  async #answer(
+    { id }: RequestMessage,
+    it: Served,
+    of: Waiting | undefined,
+    params: never,
+  ): Promise<void> {
+    const { row } = it;
+    const stop = new AbortController();
+    const entry: Answering = { row, of, stop };
+    this.#answering.set(id, entry);
+    const signal = AbortSignal.any([stop.signal, this.#until(it, of)]);
+    const go = of && row.limits?.holdMs ? of.clock.hold(row.limits.holdMs) : undefined;
+    if (go) signal.addEventListener("abort", go, { once: true });
+    let answer: ResponseMessage;
+    try {
+      const value = (await it.handler(params, { signal })) ?? null;
+      const { answerBytes = Infinity } = row.limits ?? {};
+      const read = validate(row.result as Schema<unknown>, value);
+      if (!read.ok) throw new Error(formatIssues(read.issues));
+      if (new TextEncoder().encode(JSON.stringify(value)).length > answerBytes)
+        throw new Error(`the answer is longer than ${answerBytes} bytes`);
+      answer = success(id, value);
+    } catch (error) {
+      answer = failure(id, ErrorCodes.InternalError, `${row.name}: ${String(error)}`);
+    }
+    go?.();
+    // The workers that asked are gone: the id is no longer theirs.
+    if (this.#answering.get(id) !== entry) return;
+    this.#answering.delete(id);
+    // An answer that came too late is not sent: it may hold what the reader typed.
+    this.#send(
+      signal.aborted ? failure(id, ErrorCodes.RequestCancelled, `${row.name}: cancelled`) : answer,
+    );
+  }
+
+  /** A value as the row takes it: an entry of its `entries` lists that does not fit is left out and reported. */
+  #read<T>(row: Method, schema: Schema<T>, value: unknown): Result<T> {
+    let read = value;
+    for (const [name, entry] of Object.entries(row.entries ?? {})) {
+      const list = (value as Record<string, unknown> | null | undefined)?.[name];
+      if (!Array.isArray(list)) continue;
+      const judged = list.map((e) => judge(entry, e));
+      const at = judged.findIndex((e) => !e.ok);
+      const first = judged[at];
+      if (!first || first.ok) continue;
+      const kept = list.filter((_, i) => judged[i]?.ok);
+      this.#options.malformed(
+        `${row.name}: ${list.length - kept.length} of ${name} left out, the first ${name}[${at}]: ${told(first.issues)}`,
+      );
+      read = { ...(read as object), [name]: kept };
+    }
+    return judge(schema, read);
+  }
+
+  /** A request's answer: what fits the row, or what is wrong with it. */
+  #result(row: Method, value: unknown): { value: unknown } | Error {
+    if ((row.result as Schema<unknown> | undefined) === deferred) return { value: defer(value) };
+    const read = this.#read(row, row.result as Schema<unknown>, value);
+    return read.ok ? read : new Error(misfit(row, value, read.issues));
+  }
+}

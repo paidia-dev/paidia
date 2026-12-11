@@ -16,34 +16,13 @@ import {
   isResponse,
   notification,
   parseMessage,
-  type ResponseError,
   request,
   success,
 } from "../protocol/index.ts";
 import type { Channel } from "./channel.ts";
+import { RpcError, Timeout } from "./peer.ts";
 
-export class RpcError extends Error {
-  readonly code: number;
-  readonly data: unknown;
-  constructor(error: ResponseError) {
-    super(error.message);
-    this.code = error.code;
-    this.data = error.data;
-  }
-}
-
-/** The request outlived its timeout; the caller decides what to restart. */
-export class Timeout extends Error {
-  readonly step: string | undefined;
-  readonly ms: number | undefined;
-
-  constructor(message?: string, step?: string, ms?: number) {
-    super(message);
-    this.name = "Timeout";
-    this.step = step;
-    this.ms = ms;
-  }
-}
+export { RpcError, Timeout } from "./peer.ts";
 
 export interface Pending<T> {
   id: Id;

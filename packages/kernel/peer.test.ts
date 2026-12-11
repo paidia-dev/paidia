@@ -1,0 +1,491 @@
+/**
+ * The peer (`peer.ts`): what it sends, what it lets through and what it answers, over a worker the
+ * test speaks for. The rows of methods this version does not have are made here.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  ErrorCodes,
+  type Item,
+  KINDS,
+  type Message,
+  METHOD,
+  notification,
+  type RequestMessage,
+  request,
+  success,
+} from "../protocol/index.ts";
+import { method } from "../protocol/methods.ts";
+import { literal, map, number, object, optional, string, union } from "../protocol/schema.ts";
+import { GRACE_MS, Peer, RpcError, type Speaker, serve, Timeout } from "./peer.ts";
+
+const requestId = union([number(), string()]);
+const input = method({
+  name: "playground/input",
+  from: "worker",
+  kind: "request",
+  role: "outputs",
+  during: ["playground/produce"],
+  feature: { side: "host", name: "input" },
+  limits: { pending: 1, holdMs: 500, answerBytes: 30 },
+  params: object({ request: requestId, prompt: optional(string()) }),
+  result: union([object({ text: string() }), object({ eof: literal(true) })]),
+});
+const step = method({
+  name: "playground/step",
+  from: "host",
+  kind: "request",
+  role: "outputs",
+  admits: "check",
+  feature: { side: "worker", name: "steps" },
+  params: object({ to: string() }),
+  result: object({ position: number() }),
+});
+const viewRange = method({
+  name: "playground/viewRange",
+  from: "host",
+  kind: "notification",
+  role: "outputs",
+  admits: "none",
+  idle: "skip",
+  feature: { side: "worker", name: "viewRange" },
+  params: object({ line: number() }),
+});
+const checking = method({
+  name: "playground/checking",
+  from: "worker",
+  kind: "notification",
+  role: "outputs",
+  document: ({ uri }: { uri: string }) => uri,
+  feature: { side: "host", name: "checking" },
+  limits: { perSecond: 3 },
+  params: object({ uri: string(), line: number() }),
+});
+const table = { ...METHOD, input, step, viewRange, checking };
+
+const uri = "playground:///p1/main.toy";
+const a = { uri };
+const run = { output: "run", textDocument: { uri }, trigger: "run" as const };
+const text = (data: string): Item => ({ kind: "text/plain", data });
+/** A worker of both roles whose `initialize` was answered. */
+const ready: Speaker = { serves: ["outputs", "lsp"], initialized: true };
+
+function rig(named: { host?: string[]; worker?: string[] } = {}) {
+  const sent: Message[] = [];
+  const reasons: string[] = [];
+  const peer = new Peer({
+    table,
+    send: (message) => sent.push(message),
+    negotiated: () => ({ host: named.host ?? [], worker: named.worker ?? [] }),
+    malformed: (reason) => reasons.push(reason),
+  });
+  /** A worker's notification, and its request; the code of the error that answers it, or the result. */
+  const says = (name: string, params?: unknown, from = ready) =>
+    peer.receive(notification(name, params), from);
+  let asked = 0;
+  const asks = async (name: string, params?: unknown, from = ready): Promise<unknown> => {
+    const id = `w${++asked}`;
+    peer.receive(request(id, name, params), from);
+    await vi.advanceTimersByTimeAsync(0);
+    const answer = sent.find((m) => "id" in m && m.id === id && !("method" in m));
+    if (!answer || "method" in answer) return undefined;
+    return answer.error ? answer.error.code : answer.result;
+  };
+  return { peer, sent, reasons, says, asks };
+}
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+describe("what the peer sends", () => {
+  it("a request by its row, its items judged one by one, its answer checked", async () => {
+    const { peer, sent, reasons, says } = rig();
+    const got: Item[] = [];
+    const during = [serve(METHOD.items, ({ items }) => void got.push(...items))];
+    const { id, result } = peer.call(METHOD.produce, run, { during });
+    expect(sent).toEqual([request(id, "playground/produce", run)]);
+    says("playground/items", { request: id, items: [text("a"), 7, text("b")] });
+    expect(got).toEqual([text("a"), text("b")]);
+    expect(reasons).toEqual([expect.stringContaining("1 of items left out, the first items[1]")]);
+    expect(peer.receive(success(id, { status: "ok", items: [text("c"), {}] }))).toBe(true);
+    expect(await result).toEqual({ status: "ok", items: [text("c")] });
+
+    for (const answer of [null, { status: "maybe" }, { status: "ok", items: 5 }]) {
+      const wrong = peer.call(METHOD.produce, run);
+      peer.receive(success(wrong.id, answer));
+      await expect(wrong.result).rejects.toThrow(/playground\/produce: the worker answered with/);
+    }
+    // What nobody waits for is not the peer's, a second answer among it.
+    expect(peer.receive(success(id, { status: "ok" }))).toBe(false);
+  });
+
+  it("an answer its row defers comes as a Deferred, and only what fits is read from it", async () => {
+    const { peer } = rig();
+    const params = { textDocument: { uri }, position: { line: 0, character: 0 } };
+    const { id, result } = peer.call(METHOD.hover, params);
+    peer.receive(success(id, { contents: "hi" }));
+    const answer = await result;
+    expect(Object.keys(answer).sort()).toEqual(["read", "validate"]);
+    const hover = object({ contents: string() });
+    expect(answer.validate(hover)).toEqual({ ok: true, value: { contents: "hi" } });
+    expect(answer.read(map(hover, (h) => h.contents.length))).toEqual({ ok: true, value: 2 });
+    expect(answer.validate(object({ contents: number() })).ok).toBe(false);
+  });
+
+  it("fails a request at once for an answer that does not fit, however deep it is nested", async () => {
+    const { peer, reasons } = rig();
+    const nest = (open: string, close: string): unknown =>
+      JSON.parse(open.repeat(1e5) + close.repeat(1e5));
+    const deep = nest("[", "]");
+    const tree = nest('{"label":"","children":[', "]}");
+    for (const answer of [deep, { status: deep }, { status: "maybe", said: deep }]) {
+      const { id, result } = peer.call(METHOD.produce, run);
+      peer.receive(success(id, answer));
+      await expect(result).rejects.toThrow(/playground\/produce: the worker answered with/);
+    }
+    // A check that cannot end is a misfit too: of one item, or of what is read from a deferred answer.
+    const { id, result } = peer.call(METHOD.produce, run);
+    const item = { kind: "application/vnd.playground.tree+json", data: tree };
+    peer.receive(success(id, { status: "ok", items: [item, text("b")] }));
+    expect(await result).toEqual({ status: "ok", items: [text("b")] });
+    expect(reasons).toEqual([expect.stringContaining("1 of items left out")]);
+    const hover = peer.call(METHOD.hover, {
+      textDocument: { uri },
+      position: { line: 0, character: 0 },
+    });
+    peer.receive(success(hover.id, tree));
+    const answer = await hover.result;
+    const schema = KINDS["application/vnd.playground.tree+json"];
+    expect([answer.validate(schema).ok, answer.read(map(schema, (t) => t)).ok]).toEqual([
+      false,
+      false,
+    ]);
+  });
+
+  it("a cancel when the signal aborts, and hands on nothing the worker says about it then", async () => {
+    const { peer, sent, says, asks } = rig({ host: ["input"] });
+    const stop = new AbortController();
+    const got = vi.fn();
+    const call = { signal: stop.signal };
+    const during = [serve(METHOD.items, got), serve(METHOD.progress, got), serve(input, got)];
+    const { id, result } = peer.call(METHOD.produce, run, { ...call, during });
+    const answered = peer.call(METHOD.produce, run, call);
+    const wrong = peer.call(METHOD.produce, run, call);
+    stop.abort();
+    expect(sent.at(-3)).toEqual(notification("$/cancelRequest", { id }));
+    says("playground/items", { request: id, items: [text("late")] });
+    says("playground/progress", { request: id, step: "late" });
+    expect(await asks("playground/input", { request: id })).toBe(ErrorCodes.InvalidRequest);
+    expect(got).not.toHaveBeenCalled();
+    peer.receive({ jsonrpc: "2.0", id, error: { code: -32800, message: "cancelled" } });
+    peer.receive(success(answered.id, { status: "ok", items: [text("late")] }));
+    peer.receive(success(wrong.id, 5));
+    for (const late of [result, answered.result, wrong.result])
+      await expect(late).rejects.toMatchObject({ name: "AbortError" });
+    // Aborted before it is sent: it is not.
+    const before = sent.length;
+    expect(() => peer.call(METHOD.produce, run, { signal: stop.signal })).toThrow(/abort/i);
+    expect(sent).toHaveLength(before);
+  });
+
+  it("nothing, if the parameters are no JSON: no limit runs for it", () => {
+    const peer = new Peer({
+      send: (message) => void JSON.stringify(message),
+      negotiated: () => ({ host: [], worker: [] }),
+      malformed: () => {},
+    });
+    const stuck = vi.fn();
+    const args: Record<string, unknown> = {};
+    args["self"] = args;
+    expect(() => peer.call(METHOD.produce, { ...run, args }, { timeoutMs: 10, stuck })).toThrow(
+      /circular/i,
+    );
+    vi.advanceTimersByTime(1000);
+    expect(stuck).not.toHaveBeenCalled();
+  });
+
+  it("fails at its limit, which can start again; a worker that does not stop is stuck", async () => {
+    const { peer, sent } = rig();
+    const limited = peer.call(METHOD.reset, undefined, { timeoutMs: 100 });
+    const over = expect(limited.result).rejects.toMatchObject({ name: "Timeout", ms: 100 });
+    vi.advanceTimersByTime(90);
+    limited.restart();
+    vi.advanceTimersByTime(90);
+    expect(sent).toHaveLength(1);
+    vi.advanceTimersByTime(10);
+    expect(sent.at(-1)).toEqual(notification("$/cancelRequest", { id: limited.id }));
+    await over;
+
+    const stuck = vi.fn();
+    const deaf = peer.call(METHOD.reset, undefined, { timeoutMs: 100, stuck });
+    const polite = peer.call(METHOD.reset, undefined, { timeoutMs: 100, stuck });
+    const both = [deaf, polite].map((sent) => expect(sent.result).rejects.toThrow(Timeout));
+    vi.advanceTimersByTime(100);
+    peer.receive({ jsonrpc: "2.0", id: polite.id, error: { code: -32800, message: "cancelled" } });
+    vi.advanceTimersByTime(GRACE_MS);
+    await Promise.all(both);
+    expect(stuck).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives a cancelled request the rest of its limit, which nothing starts again (D133)", async () => {
+    const { peer, sent, says, asks } = rig({ host: ["input"] });
+    const stuck = vi.fn();
+    const stop = new AbortController();
+    const deaf = peer.call(METHOD.produce, run, {
+      signal: stop.signal,
+      timeoutMs: 100,
+      stuck,
+      during: [serve(input, () => new Promise<never>(() => {}))],
+    });
+    const over = expect(deaf.result).rejects.toMatchObject({ name: "AbortError" });
+    vi.advanceTimersByTime(40);
+    // The reader's answer is waited for, until the request is given up.
+    await asks("playground/input", { request: deaf.id });
+    vi.advanceTimersByTime(300);
+    stop.abort();
+    const told = sent.length;
+    for (let ms = 0; ms < 50; ms += 10) {
+      says("playground/progress", { request: deaf.id, step: "on and on" });
+      deaf.restart();
+      vi.advanceTimersByTime(10);
+    }
+    expect(stuck).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(10);
+    expect(stuck).toHaveBeenCalledTimes(1);
+    await over;
+    // Once cancelled is enough: the limit sends no second cancel.
+    expect(sent.slice(told).filter((m) => "method" in m)).toEqual([]);
+  });
+
+  it("nothing that needs a feature the worker did not name", () => {
+    const { peer, sent } = rig();
+    expect(() => peer.call(step, { to: "next" })).toThrow(RpcError);
+    peer.tell(viewRange, { line: 3 });
+    expect(sent).toEqual([]);
+    const named = rig({ worker: ["steps", "viewRange"] });
+    named.peer.tell(viewRange, { line: 3 });
+    expect(named.sent).toEqual([notification("playground/viewRange", { line: 3 })]);
+  });
+
+  it("fails what waits when the workers stop", async () => {
+    const { peer } = rig();
+    const { result } = peer.call(METHOD.reset, undefined);
+    peer.stop(new Error("a restart"));
+    await expect(result).rejects.toThrow("a restart");
+  });
+});
+
+describe("what the peer serves", () => {
+  it("a request during the one it belongs to, with its signal, and refuses it after", async () => {
+    const { peer, asks } = rig({ host: ["input"] });
+    let signal: AbortSignal | undefined;
+    const during = [
+      serve(input, ({ prompt }, context) => {
+        signal = context.signal;
+        return { text: `re: ${prompt}` };
+      }),
+    ];
+    const { id, result } = peer.call(METHOD.produce, run, { during });
+    expect(await asks("playground/input", { request: id, prompt: "name?" })).toEqual({
+      text: "re: name?",
+    });
+    const other = peer.call(METHOD.reset, undefined);
+    for (const request of [other.id, "p99", undefined])
+      expect(await asks("playground/input", { request })).toBe(ErrorCodes.InvalidRequest);
+    expect(signal?.aborted).toBe(false);
+    peer.receive(success(id, { status: "ok" }));
+    await result;
+    expect(signal?.aborted).toBe(true);
+    expect(await asks("playground/input", { request: id })).toBe(ErrorCodes.InvalidRequest);
+  });
+
+  it("nothing it has no row, feature or handler for, and no parameters that do not fit", async () => {
+    const { peer, reasons, says, asks } = rig({ host: ["input"] });
+    const got = vi.fn();
+    peer.serve(METHOD.diagnostics, got, a);
+    const { id } = peer.call(METHOD.produce, run, {
+      during: [serve(METHOD.progress, got), serve(input, got)],
+    });
+    expect(await asks("evil/method")).toBe(ErrorCodes.MethodNotFound);
+    expect(await asks("playground/produce", run)).toBe(ErrorCodes.MethodNotFound);
+    expect(await asks("playground/items", { request: id, items: [] })).toBe(
+      ErrorCodes.MethodNotFound,
+    );
+    expect(await asks("workspace/configuration", { items: [] })).toBe(ErrorCodes.MethodNotFound);
+    expect(await asks("playground/input", { request: id, prompt: 7 })).toBe(
+      ErrorCodes.InvalidParams,
+    );
+    expect(reasons).toEqual([]);
+    says("window/logMessage", { message: "started" });
+    says("textDocument/didOpen", { textDocument: { uri } });
+    says("playground/checking", { uri, line: 1 });
+    says("playground/progress", { request: "p99", step: "late" });
+    expect(reasons).toEqual([]);
+    says("playground/progress", { request: id });
+    says("playground/progress", null);
+    says("textDocument/publishDiagnostics", { uri });
+    expect(reasons).toHaveLength(3);
+    expect(got).not.toHaveBeenCalled();
+  });
+
+  it("nothing from a worker that has not answered initialize, or that does not serve the role", async () => {
+    const { peer, reasons, says, asks } = rig({ host: ["input"] });
+    const got = vi.fn();
+    peer.serve(METHOD.diagnostics, got, a);
+    peer.serve(METHOD.applyEdit, () => ({ applied: true }), a);
+    const { id } = peer.call(METHOD.produce, run, {
+      during: [serve(METHOD.items, got), serve(input, () => ({ text: "x" }))],
+    });
+    const from = (serves: Speaker["serves"], initialized = true): Speaker => ({
+      serves,
+      initialized,
+    });
+    const edit = { edit: { changes: {} } };
+    const about = { uri, diagnostics: [] };
+    const { MethodNotFound, InvalidRequest } = ErrorCodes;
+    const refusals: [Speaker, unknown, unknown][] = [
+      [from(["lsp", "outputs"], false), InvalidRequest, InvalidRequest],
+      [from(["lsp"]), { applied: true }, MethodNotFound],
+      [from(["outputs"]), MethodNotFound, { text: "x" }],
+      [from([]), MethodNotFound, MethodNotFound],
+    ];
+    for (const [worker, edited, given] of refusals) {
+      expect(await asks("workspace/applyEdit", edit, worker)).toEqual(edited);
+      expect(await asks("playground/input", { request: id }, worker)).toEqual(given);
+      if (!worker.initialized || !worker.serves.includes("lsp"))
+        says("textDocument/publishDiagnostics", about, worker);
+      if (!worker.initialized || !worker.serves.includes("outputs"))
+        says("playground/items", { request: id, items: [text("forged")] }, worker);
+    }
+    // A message that names no worker is nobody's.
+    peer.receive(notification("textDocument/publishDiagnostics", about));
+    expect(got).not.toHaveBeenCalled();
+    expect(reasons).toEqual([]);
+    says("textDocument/publishDiagnostics", about, from(["lsp"]));
+    says("playground/items", { request: id, items: [] }, from(["outputs"]));
+    expect(got).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends no answer that does not fit the row, is too long or comes too late", async () => {
+    const { peer, sent, asks, says } = rig({ host: ["input"] });
+    const answers: unknown[] = [{ text: 5 }, { text: "x".repeat(40) }];
+    let reader: (line: unknown) => void = () => {};
+    const waits = new Promise((resolve) => {
+      reader = resolve;
+    });
+    const during = [
+      serve(input, (async () => (answers.length > 0 ? answers.shift() : waits)) as never),
+    ];
+    const { id } = peer.call(METHOD.produce, run, { during });
+    for (let i = 0; i < 2; i++)
+      expect(await asks("playground/input", { request: id })).toBe(ErrorCodes.InternalError);
+    // One waits for the reader; `pending` is 1, so a second is refused.
+    expect(await asks("playground/input", { request: id })).toBeUndefined();
+    expect(await asks("playground/input", { request: id })).toBe(ErrorCodes.InvalidRequest);
+    says("$/cancelRequest", { id: "w3" });
+    reader({ text: "secret" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent.at(-1)).toMatchObject({ id: "w3", error: { code: ErrorCodes.RequestCancelled } });
+    expect(JSON.stringify(sent)).not.toContain("secret");
+  });
+
+  it("stops the clock of a request that waits for the reader, for `holdMs` at most", async () => {
+    const { peer, sent, asks } = rig({ host: ["input"] });
+    const during = [serve(input, () => new Promise<{ text: string }>(() => {}))];
+    const { id, result } = peer.call(METHOD.produce, run, { during, timeoutMs: 100 });
+    result.catch(() => {});
+    vi.advanceTimersByTime(60);
+    await asks("playground/input", { request: id });
+    vi.advanceTimersByTime(530);
+    expect(sent).toHaveLength(1);
+    vi.advanceTimersByTime(10);
+    expect(sent.at(-1)).toEqual(notification("$/cancelRequest", { id }));
+  });
+
+  it("a notification at its row's rate: the newest is kept, and the excess reported once", () => {
+    const { peer, reasons, says } = rig({ host: ["checking"] });
+    const lines: number[] = [];
+    peer.serve(checking, ({ line }) => void lines.push(line), a);
+    for (let line = 1; line <= 1000; line++) says("playground/checking", { uri, line });
+    expect(lines).toEqual([1, 2, 3]);
+    vi.advanceTimersByTime(1000);
+    expect(lines).toEqual([1, 2, 3, 1000]);
+    for (let line = 1001; line <= 2000; line++) says("playground/checking", { uri, line });
+    vi.advanceTimersByTime(1000);
+    expect(lines).toEqual([1, 2, 3, 1000, 1001, 1002, 2000]);
+    expect(reasons).toEqual(["playground/checking: more than 3 in a second"]);
+  });
+
+  it("each owner its own document, the rest to all, one handler each, until it is taken back", async () => {
+    const { peer, says, asks } = rig({ host: ["input"] });
+    const b = { uri: "playground:///p2/main.toy" };
+    const got: string[] = [];
+    const told = (who: string) => () => void got.push(who);
+    const off = peer.serve(METHOD.diagnostics, told("a"), a);
+    peer.serve(METHOD.diagnostics, told("b"), b);
+    peer.serve(METHOD.diagnostics, told("engine"), {});
+    expect(() => peer.serve(METHOD.diagnostics, told("again"), a)).toThrow(/a handler already/);
+    const diagnostics = (about: string) =>
+      says("textDocument/publishDiagnostics", { uri: about, diagnostics: [] });
+    diagnostics(uri);
+    diagnostics(b.uri);
+    diagnostics("playground:///p3/main.toy");
+    expect(got.splice(0)).toEqual(["a", "engine", "b", "engine", "engine"]);
+    off();
+    diagnostics(uri);
+    expect(got).toEqual(["engine"]);
+    // Of a request that names no document, the first that serves it.
+    peer.serve(METHOD.configuration, () => ["b"], b);
+    peer.serve(METHOD.configuration, () => ["a"], a);
+    expect(await asks("workspace/configuration", { items: [] })).toEqual(["b"]);
+    // What belongs to a request goes to its own connection.
+    peer.serve(input, () => ({ text: "b" }), b);
+    const { id } = peer.call(METHOD.produce, run, { owner: a });
+    expect(await asks("playground/input", { request: id })).toBe(ErrorCodes.MethodNotFound);
+    peer.serve(input, () => ({ text: "a" }), a);
+    expect(await asks("playground/input", { request: id })).toEqual({ text: "a" });
+  });
+
+  it("names a host feature while something serves it", () => {
+    const { peer } = rig();
+    const off = peer.serve(input, () => ({ eof: true as const }), a);
+    expect(peer.hostFeatures()).toEqual(["input"]);
+    off();
+    expect(peer.hostFeatures()).toEqual([]);
+  });
+
+  it("answers nobody once the workers that asked are gone, whose ids come again", async () => {
+    const { peer, sent } = rig();
+    let answer: (value: unknown[]) => void = () => {};
+    const old = new Promise<unknown[]>((resolve) => {
+      answer = resolve;
+    });
+    peer.serve(METHOD.configuration, () => old, a);
+    const ask: RequestMessage = request("router:1", "workspace/configuration", { items: [] });
+    peer.receive(ask, ready);
+    peer.stop(new Error("a restart"));
+    answer(["old"]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("a row", () => {
+  it("is known by identity: one of the same shape is refused, and one sent the wrong way", () => {
+    const { peer, sent } = rig({ worker: ["steps"] });
+    const forged = { ...METHOD.reset, admits: "none" as const };
+    expect(() => peer.call(forged, undefined)).toThrow(TypeError);
+    expect(() => peer.call(METHOD.diagnostics as never, undefined as never)).toThrow(TypeError);
+    expect(() => peer.call(METHOD.release as never, undefined as never)).toThrow(TypeError);
+    expect(() => peer.tell(METHOD.reset as never, undefined as never)).toThrow(TypeError);
+    expect(() => peer.serve(METHOD.hover as never, () => null, a)).toThrow(TypeError);
+    expect(() => peer.serve({ ...METHOD.diagnostics }, () => {}, a)).toThrow(TypeError);
+    const items = serve(METHOD.items, () => {});
+    expect(() => peer.call(METHOD.reset, undefined, { during: [items] })).toThrow(
+      /not sent during/,
+    );
+    expect(() => peer.call(METHOD.produce, run, { during: [items, items] })).toThrow(
+      /two handlers/,
+    );
+    expect(sent).toEqual([]);
+  });
+});

@@ -38,6 +38,7 @@ import {
   object,
   type Optional,
   optional,
+  type Reader,
   record,
   type Result,
   type Schema,
@@ -185,16 +186,20 @@ type Fits<R extends Row> = { readonly [K in Exclude<keyof R, keyof Method>]: nev
 /** A row, frozen with all it holds; its type keeps each fact as written. */
 export const method = <const R extends Row>(row: R & Fits<R>): Readonly<R> => freeze(row);
 
-/** An answer its row defers: the module that asked gives the schema, and reads only what passed it. */
+/**
+ * An answer its row defers: the module that asked gives the schema, or the reader made from one,
+ * and gets only what passed it.
+ */
 export interface Deferred {
   validate<T>(schema: Schema<T>): Result<T>;
+  read<I, O>(reader: Reader<I, O>): Result<O>;
 }
 
 /** The `result` of a row whose answer is a `Deferred`. As a schema it refuses everything. */
 export const deferred: Schema<Deferred> = {
   kind: "deferred",
   check: (_, path, issues) => {
-    issues.push({ path, message: "deferred: the answer is read through validate()" });
+    issues.push({ path, message: "deferred: the answer is read through validate() or read()" });
     return false;
   },
   json: () => ({}),
