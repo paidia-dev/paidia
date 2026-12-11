@@ -480,14 +480,11 @@ async function produce(
   me.outputs.controllers.get(id)?.abort(new DOMException("superseded", "AbortError"));
   const controller = new AbortController();
   me.outputs.controllers.set(id, controller);
-  const external = [options.signal, extra.ceiling?.signal].filter(
-    (s): s is AbortSignal => s !== undefined,
+  // What ends this output: a later run or `cancel()`, the caller's signal, the run's ceiling.
+  // Joined, not forwarded by a listener, so a signal that outlives the run holds nothing of it.
+  const signal = AbortSignal.any(
+    [controller.signal, options.signal, extra.ceiling?.signal].filter((s) => s !== undefined),
   );
-  const forward = (s: AbortSignal) => () => controller.abort(s.reason);
-  for (const s of external) {
-    if (s.aborted) controller.abort(s.reason);
-    else s.addEventListener("abort", forward(s), { once: true });
-  }
   const fresh = !extra.action;
   const doc = composedDocument(me);
   const state: OutState = me.outputs.outs.get(id) ?? { items: [], status: "idle", seeded: false };
@@ -523,12 +520,11 @@ async function produce(
     const conn = await engineReady(
       me,
       limit ?? START_STEP_MS,
-      controller.signal,
+      signal,
       extra.action ? "action" : "run",
       by,
     );
-    if (controller.signal.aborted)
-      throw controller.signal.reason ?? new DOMException("", "AbortError");
+    if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
     // A dependency changed a moment ago: the editor holds its text, and the server reads the
     // document from the editor, so the editor takes the new text in place before this run starts (D92).
     for (const client of me.hosts.clients) client.beforeRun?.();
@@ -536,8 +532,7 @@ async function produce(
     await installed(me);
     await connect(me, conn);
     await syncHeadless(me);
-    if (controller.signal.aborted)
-      throw controller.signal.reason ?? new DOMException("", "AbortError");
+    if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
     const limits: RunLimits = {
       ...(limit === undefined ? {} : { timeoutMs: limit }),
       onStep: (step) => {
@@ -567,7 +562,7 @@ async function produce(
           },
           why,
           stream,
-          controller.signal,
+          signal,
           limits,
         )
       : await conn.produce(
@@ -585,11 +580,10 @@ async function produce(
           },
           why,
           stream,
-          controller.signal,
+          signal,
           limits,
         );
-    if (controller.signal.aborted)
-      throw controller.signal.reason ?? new DOMException("", "AbortError");
+    if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
     show(me, id, result.items ?? [], kind === "change" && !extra.action);
     return finish(result.status);
   } catch (error) {
@@ -597,15 +591,13 @@ async function produce(
       // A later run took its place: it owns the output now.
       return { ...snapshotOf(me, id), status: "cancelled" };
     }
-    if (controller.signal.aborted && controller.signal.reason instanceof PlaygroundError)
-      return finish("timeout", controller.signal.reason);
-    if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError"))
+    if (signal.aborted && signal.reason instanceof PlaygroundError)
+      return finish("timeout", signal.reason);
+    if (signal.aborted || (error instanceof DOMException && error.name === "AbortError"))
       return finish("cancelled");
     if (error instanceof PlaygroundError && error.code === "timeout")
       return finish("timeout", error);
     return finish("failed", error);
-  } finally {
-    for (const s of external) s.removeEventListener("abort", forward(s));
   }
 }
 
