@@ -17,11 +17,11 @@
  *   browser variant takes over if the remote refuses; with `prefer: "local"` a package no browser
  *   variant runs on is offered the remote at the next start. A worker goes to the
  *   remote only when `allowed()` says the reader (or the site) consented.
- * - **Connection.** `channel` is one JSON-RPC connection over the workers
- *   (`Router`), for the editor's LSP client. The engine keeps the
- *   `initialize` request and every open document's text from what passes
- *   through it, so that it can restart the workers and replay both. What the engine says
- *   itself, a run and that replay, goes through its `Peer`.
+ * - **Connection.** `call`, `tell`, `sync`, `serve` and `initialize` are what a page's
+ *   connection says to the workers, by the protocol's rows, over one `Peer` (D133). The
+ *   engine keeps what `initialize` named and every open document's text, so that it can
+ *   restart the workers and replay both. `channel` is the same for a client of strings, under
+ *   Node and in the tests' harness.
  * - **Language-server watchdog** (D50). An editor request the workers leave
  *   unanswered for `languageTimeoutMs` (60 s) restarts them: a check that
  *   never ends (a macro, a splice, a slow document) would otherwise hold the
@@ -84,6 +84,7 @@ import {
   type Owner,
   Peer,
   RpcError,
+  rowOf,
   type Sending,
   type Serving,
   type Speaker,
@@ -154,9 +155,6 @@ export interface RunLimits {
 
 /** What a connection says beside a call's parameters. */
 export type Asking = Pick<Sending, "signal" | "timeoutMs" | "during" | "owner">;
-
-/** The editor requests the watchdog leaves alone: the engine times them itself. */
-const UNWATCHED = new Set(["initialize", "shutdown"]);
 
 /** The code of an error that says no worker runs for this. */
 const NOT_RUNNING = ErrorCodes.ServerNotInitialized;
@@ -776,7 +774,8 @@ export class Engine {
       const message = parseMessage(text);
       if (message instanceof Error) return;
       if (isRequest(message)) {
-        if (message.method === "initialize") {
+        const row = rowOf(message.method);
+        if (row === METHOD.initialize) {
           this.#initialize = message.params;
           this.#initializeId = message.id;
           this.#workerFeatures = [];
@@ -787,34 +786,51 @@ export class Engine {
             JSON.stringify(failure(message.id, NOT_RUNNING, "not activated")),
           );
         this.#pending.add(message.id);
-        if (!UNWATCHED.has(message.method)) this.#guard(message.id, message.method);
-      } else if (isNotification(message)) this.#track(message.method, message.params);
+        if (row?.role !== "every") this.#guard(message.id, message.method);
+      } else if (isNotification(message)) this.#track(rowOf(message.method), message.params);
       this.#router?.post(message);
     },
     subscribe: (h) => this.#listeners.add(h),
     unsubscribe: (h) => this.#listeners.delete(h),
   };
 
-  #track(method: string, params: unknown): void {
+  /**
+   * Tells every worker about a document's text and keeps the text, for a restart to open the
+   * document with. `admit` gets the text they will hold before anything changes, and refuses it by
+   * throwing: undefined where a change starts from a text nobody told.
+   */
+  sync<P>(row: Method<P>, params: P, admit?: (text: string | undefined) => void): void {
+    this.#track(row as Method, params, admit);
+    this.tell(row, params);
+  }
+
+  #track(
+    row: Method | undefined,
+    params: unknown,
+    admit: (text: string | undefined) => void = () => {},
+  ): void {
     const p = params as {
       textDocument?: { uri?: string; languageId?: string; version?: number; text?: string };
       contentChanges?: { text: string; range?: { start: Pos; end: Pos } }[];
     };
     const uri = p?.textDocument?.uri;
     if (typeof uri !== "string") return;
-    if (method === "textDocument/didOpen")
-      this.#documents.set(uri, {
-        languageId: p.textDocument?.languageId ?? this.manifest.languageId ?? this.manifest.id,
-        version: p.textDocument?.version ?? 0,
-        text: p.textDocument?.text ?? "",
-      });
-    else if (method === "textDocument/didChange") {
+    const { languageId = this.manifest.languageId ?? this.manifest.id, version } =
+      p.textDocument ?? {};
+    if (row === METHOD.didOpen) {
+      const text = p.textDocument?.text ?? "";
+      admit(text);
+      this.#documents.set(uri, { languageId, version: version ?? 0, text });
+    } else if (row === METHOD.didChange) {
       const doc = this.#documents.get(uri);
-      if (doc) {
-        doc.text = applyChanges(doc.text, p.contentChanges ?? []);
-        doc.version = p.textDocument?.version ?? doc.version + 1;
-      }
-    } else if (method === "textDocument/didClose") this.#documents.delete(uri);
+      const changes = p.contentChanges ?? [];
+      const known = doc !== undefined || changes.some((change) => !change.range);
+      const text = known ? applyChanges(doc?.text ?? "", changes) : undefined;
+      admit(text);
+      if (!doc || text === undefined) return;
+      doc.text = text;
+      doc.version = version ?? doc.version + 1;
+    } else if (row === METHOD.didClose) this.#documents.delete(uri);
   }
 
   /** The open documents' current text, as the workers last heard it. */

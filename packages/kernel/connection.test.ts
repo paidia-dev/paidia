@@ -212,6 +212,13 @@ describe("a connection (D111)", () => {
     expect(() =>
       conn.sync({ method: "playground/produce", params: {} } as never, why("host")),
     ).toThrow(/not document sync/);
+    // A foreign document's text reaches the workers once the reader admitted it.
+    const foreign = { provenance: "foreign" as const };
+    expect(() => conn.sync(open, why("host", foreign))).toThrow(/share link/);
+    expect(engine.sent).toHaveLength(1);
+    conn.sync(open, why(reader, foreign));
+    conn.sync(open, why("host", foreign));
+    expect(engine.sent).toHaveLength(3);
     conn.close();
     const before = engine.sent.length;
     conn.sync(open, why("host"));

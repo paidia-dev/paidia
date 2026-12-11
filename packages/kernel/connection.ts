@@ -30,7 +30,6 @@ import {
   type Manifest,
   METHOD,
   type Method,
-  notification,
   type PageNotification,
   type PageRequest,
   PlaygroundError,
@@ -41,7 +40,6 @@ import {
   type WorkerMethod,
 } from "../protocol/index.ts";
 import { unknown } from "../protocol/schema.ts";
-import { applyChanges } from "../protocol/text.ts";
 import { Admission, type By, type Provenance, type Why } from "./admit.ts";
 import type { CatalogEntry } from "./catalog.ts";
 import type { Autorun } from "../sandbox/switch.ts";
@@ -97,7 +95,10 @@ export type DocumentSync =
     }
   | { method: "textDocument/didClose"; params: { textDocument: { uri: string } } };
 
-const SYNC = new Set(["textDocument/didOpen", "textDocument/didChange", "textDocument/didClose"]);
+/** The rows of document sync, which `sync()` alone sends. */
+const synced: ReadonlyMap<string, Method> = /* @__PURE__ */ new Map(
+  [METHOD.didOpen, METHOD.didChange, METHOD.didClose].map((row) => [row.name, row as Method]),
+);
 
 /** A pending query: its answer, and a way to cancel it. */
 export interface Query<T> {
@@ -331,21 +332,6 @@ export interface InitializeOptions {
   readonly timeoutMs?: number;
 }
 
-/** The text a document sync leaves in the worker, given what it held: undefined for a close. */
-function textAfter(
-  message: { method: string; params?: unknown },
-  held: string | undefined,
-): string | undefined {
-  const p = message.params as {
-    textDocument?: { text?: string };
-    contentChanges?: Parameters<typeof applyChanges>[1];
-  };
-  if (message.method === "textDocument/didOpen") return p.textDocument?.text;
-  if (message.method !== "textDocument/didChange" || !p.contentChanges) return undefined;
-  const whole = p.contentChanges.some((c) => !c.range);
-  return held === undefined && !whole ? undefined : applyChanges(held ?? "", p.contentChanges);
-}
-
 /** The engine's queries, for a client that outlives one connection (`QueryLink`). */
 function queryLink(engine: Engine): QueryLink {
   /** What ends each query that waits, when the link closes. */
@@ -491,8 +477,6 @@ function connect(
     live();
     lastWhy = why;
   };
-  const send = (message: { method: string; params: unknown }) =>
-    l.engine.channel.send(JSON.stringify(notification(message.method, message.params)));
   /** Whose calls and handlers the engine takes these for. */
   const owner: Owner = Object.freeze({ uri });
   /** What this connection serves, taken back when it closes. */
@@ -705,15 +689,14 @@ function connect(
       // A closed connection's document is gone with it: a late `didClose` has nowhere to go.
       if (closed) return;
       noted(why);
-      if (!SYNC.has(message.method))
-        throw new TypeError(`${String(message.method)} is not document sync`);
-      if (message.params.textDocument.uri !== uri)
-        throw new TypeError(`a connection syncs its own document, ${uri}`);
-      if (message.method !== "textDocument/didClose" && why.document.provenance === "foreign") {
-        const sent = textAfter(message, l.engine.text(uri)) ?? why.document.text;
-        admission.admit("check", why, sent);
-      }
-      send(message);
+      const row = synced.get(message.method);
+      if (!row) throw new TypeError(`${String(message.method)} is not document sync`);
+      const admits = row !== METHOD.didClose && why.document.provenance === "foreign";
+      l.engine.sync(
+        row,
+        checked(row, message.params),
+        admits ? (text) => admission.admit("check", why, text) : undefined,
+      );
     },
     lsp: async (params, why, options) => ({
       result: await initialize(params, why, options),

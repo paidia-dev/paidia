@@ -78,6 +78,14 @@ function byRows(engine: Told) {
       );
     },
     tell: (row: Method, params: unknown): void => peer().tell(row, params),
+    sync: (row: Method, params: unknown, admit?: (text: string | undefined) => void): void => {
+      const { textDocument, contentChanges } = params as {
+        textDocument: { text?: string };
+        contentChanges?: { range?: unknown; text: string }[];
+      };
+      admit?.(textDocument.text ?? contentChanges?.findLast((change) => !change.range)?.text);
+      peer().tell(row, params);
+    },
     serve: (row: Method, handler: Handler<unknown, unknown>, owner: Owner): Disposer =>
       peer().serve(row, handler, owner),
     hostFeatures: (): string[] => peer().hostFeatures(),

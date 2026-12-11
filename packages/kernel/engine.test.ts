@@ -1389,13 +1389,40 @@ describe("workers by role (D113)", () => {
     await engine.activate(["outputs"]);
     await engine.initialize({});
     await expect(engine.call(METHOD.hover, start)).rejects.toMatchObject(waits);
-    new Client(engine.channel).notify("textDocument/didOpen", {
+    engine.sync(METHOD.didOpen, {
       textDocument: { uri, languageId: "toy", version: 1, text: "x" },
     });
     await engine.activate(["lsp"]);
     const answer = await engine.call(METHOD.hover, start);
     expect(answer.validate(unknown())).toMatchObject({ value: { contents: { value: "hover x" } } });
     expect(await engine.call(METHOD.reset, undefined)).toBeNull();
+  });
+
+  it("keeps a document's text as it tells the workers, once it is admitted (D133)", async () => {
+    const { engine } = rig();
+    await engine.activate(["outputs"]);
+    await engine.initialize({});
+    const admitted: (string | undefined)[] = [];
+    const admit = (text: string | undefined) => void admitted.push(text);
+    const change = (text: string, version: number, id = uri) => ({
+      textDocument: { uri: id, version },
+      contentChanges: [{ range: { start: start.position, end: start.position }, text }],
+    });
+    const document = { uri, languageId: "toy", version: 1, text: "b" };
+    engine.sync(METHOD.didOpen, { textDocument: document }, admit);
+    engine.sync(METHOD.didChange, change("a", 2), admit);
+    const refuse = () => {
+      throw new Error("refused");
+    };
+    expect(() => engine.sync(METHOD.didChange, change("evil ", 3), refuse)).toThrow("refused");
+    // A change of a text nobody told: what it leaves is not known here.
+    engine.sync(METHOD.didChange, change("?", 1, "playground:///p9/main.toy"), admit);
+    expect(admitted).toEqual(["b", "ab", undefined]);
+    expect(engine.text(uri)).toBe("ab");
+    const run = { output: "run", textDocument: { uri }, trigger: "run" as const };
+    expect((await engine.produce(run)).items).toEqual([{ kind: "text/plain", data: "ab" }]);
+    engine.sync(METHOD.didClose, { textDocument: { uri } });
+    expect(engine.text(uri)).toBeUndefined();
   });
 
   it("restarts the workers that ran, no others", async () => {
