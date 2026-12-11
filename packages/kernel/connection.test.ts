@@ -1,6 +1,6 @@
 /**
- * A connection (D111): admission inside its paths, the closed list of queries, a document's
- * own sync, and nothing of the engine on the object itself.
+ * A connection (D111): admission inside its paths, the rows it takes (D133), a document's own
+ * sync, and nothing of the engine on the object itself.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Manifest, type Message, METHOD, notification, success } from "../protocol/index.ts";
@@ -115,6 +115,7 @@ const doc = (over: Partial<WhyDocument> = {}): WhyDocument => ({
 });
 const reader = readerToken();
 const why = (by: Why["by"], over: Partial<WhyDocument> = {}): Why => ({ by, document: doc(over) });
+const asks = (by: Why["by"], over: Partial<WhyDocument> = {}) => ({ why: why(by, over) });
 const produce = {
   output: "run",
   textDocument: { uri: "playground:///1/main.toy" },
@@ -155,28 +156,31 @@ describe("a connection (D111)", () => {
   it("refuses a produce the reader did not consent to, and lets the reader's", async () => {
     const { conn, engine } = await connection();
     const foreign = { provenance: "foreign" as const, text: "evil()" };
-    await expect(conn.produce(produce, why("host", foreign))).rejects.toMatchObject({
+    await expect(conn.call(METHOD.produce, produce, asks("host", foreign))).rejects.toMatchObject({
       code: "foreign-code",
     });
     expect(engine.produced).toEqual([]);
-    expect(() => conn.admit(why("host", foreign))).toThrow(/share link/);
-    await conn.produce(produce, why(reader, foreign));
-    await conn.produce(produce, why("host", foreign));
+    expect(() => conn.admission.admit(why("host", foreign))).toThrow(/share link/);
+    await conn.call(METHOD.produce, produce, asks(reader, foreign));
+    await conn.call(METHOD.produce, produce, asks("host", foreign));
     expect(engine.produced).toHaveLength(2);
     // Other text the reader did not press on is refused again.
     await expect(
-      conn.produce(produce, why("host", { ...foreign, text: "other()" })),
+      conn.call(METHOD.produce, produce, asks("host", { ...foreign, text: "other()" })),
     ).rejects.toMatchObject({ code: "foreign-code" });
   });
 
   it("acts and produces for its own document only", async () => {
     const { conn } = await connection();
     const other = { ...produce, textDocument: { uri: "playground:///2/main.toy" } };
-    await expect(conn.produce(other, why(reader))).rejects.toThrow(/its own document/);
+    await expect(conn.call(METHOD.produce, other, asks(reader))).rejects.toThrow(
+      /its own document/,
+    );
     await expect(
-      conn.action(
+      conn.call(
+        METHOD.action,
         { output: "run", textDocument: other.textDocument, item: "i", action: "a" },
-        why(reader),
+        asks(reader),
       ),
     ).rejects.toThrow(/its own document/);
   });
@@ -186,7 +190,7 @@ describe("a connection (D111)", () => {
     engine.handler = async () => {
       throw new Timeout("compile took longer than 5 ms", "compile", 5);
     };
-    await expect(conn.produce(produce, why(reader))).rejects.toMatchObject({
+    await expect(conn.call(METHOD.produce, produce, asks(reader))).rejects.toMatchObject({
       code: "timeout",
       output: "run",
       step: "compile",
@@ -225,33 +229,17 @@ describe("a connection (D111)", () => {
     expect(engine.sent).toHaveLength(before);
   });
 
-  it("sends through request() and notify() only the queries of its closed list", async () => {
-    const { conn, engine } = await connection();
-    await conn.start("lsp", why("host"));
-    expect(() => conn.request("playground/produce" as never)).toThrow(/is not a query/);
-    expect(() => conn.request("initialize" as never)).toThrow(/is not a query/);
-    expect(() => conn.notify("textDocument/didOpen" as never)).toThrow(/not a query notification/);
-    const hover = conn.request("textDocument/hover", { position: { line: 0, character: 0 } });
-    hover.result.catch(() => {});
-    conn.notify("$/cancelRequest", { id: "q-1" });
-    const methods = engine.sent.map((s) => (JSON.parse(s) as { method: string }).method);
-    expect(methods).toEqual(["textDocument/hover", "$/cancelRequest"]);
-    // The engine's query link goes when it stops: what waits is rejected.
-    engine.close();
-    await expect(hover.result).rejects.toThrow();
-  });
-
   it("runs foreign code in an engine of its own on every page, and carries consents to the connection that follows", async () => {
     const { conn, engines, scope } = await connection("page");
     expect(conn.foreign).toBe(false);
     expect(conn.suits("page")).toBe(true);
     expect(conn.suits("foreign")).toBe(false);
     const foreign = { provenance: "foreign" as const, text: "evil()" };
-    conn.admit(why(reader, foreign));
+    conn.admission.admit(why(reader, foreign));
     const moved = await open("toy", { scope, uri: conn.uri, trust: "foreign", follows: conn });
     conn.close();
     expect(moved.foreign).toBe(true);
-    expect(() => moved.admit(why("host", foreign))).not.toThrow();
+    expect(() => moved.admission.admit(why("host", foreign))).not.toThrow();
     expect(engines).toHaveLength(2);
     // Back and forth: one registry of its own for the line, not one per move.
     const back = await open("toy", { scope, uri: conn.uri, trust: "page", follows: moved });
@@ -288,13 +276,12 @@ describe("the methods a connection takes (D133)", () => {
 
   it("admit inside the call, before anything else happens, and send what was admitted", async () => {
     const { conn, engine } = await connection();
-    const asks = (by: Why["by"], over = foreign) => ({ why: why(by, over) });
     await expect(conn.call(METHOD.produce, produce, {} as never)).rejects.toThrow(/needs why/);
-    await expect(conn.call(METHOD.produce, produce, asks("host"))).rejects.toMatchObject({
+    await expect(conn.call(METHOD.produce, produce, asks("host", foreign))).rejects.toMatchObject({
       code: "foreign-code",
     });
     expect(engine.produced).toEqual([]);
-    const pressed = asks(reader);
+    const pressed = asks(reader, foreign);
     const params = structuredClone(produce);
     const run = conn.call(METHOD.produce, params, pressed);
     // Too late: neither the text nor the document of the run changes.
@@ -302,13 +289,13 @@ describe("the methods a connection takes (D133)", () => {
     params.textDocument.uri = elsewhere.uri;
     await run;
     expect(engine.produced).toEqual([produce]);
-    expect(() => conn.admit(why("host", foreign))).not.toThrow();
-    expect(() => conn.admit(why("host", { ...foreign, text: "worse()" }))).toThrow();
+    expect(() => conn.admission.admit(why("host", foreign))).not.toThrow();
+    expect(() => conn.admission.admit(why("host", { ...foreign, text: "worse()" }))).toThrow();
   });
 
   it("admit the text the workers hold too; an item's action, that one alone", async () => {
     const { conn, engine } = await connection();
-    conn.admit(why(reader, foreign));
+    conn.admission.admit(why(reader, foreign));
     engine.held = "stale()";
     const host = { why: why("host", foreign) };
     const press = { output: "run", textDocument: produce.textDocument, item: "i", action: "a" };
