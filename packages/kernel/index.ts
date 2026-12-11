@@ -15,7 +15,6 @@ export {
   type CatalogView,
   catalog,
   type Grammar,
-  type IndexEntry,
 } from "./catalog.ts";
 export {
   configure,

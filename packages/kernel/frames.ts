@@ -25,6 +25,7 @@
  * The inline form needs `configure({ frameDocument })`, the source of its text
  * (`embed.js` and `defineFrom` set it, each checking the text against a hash).
  */
+import type { DirectoryIndex } from "../protocol/directory.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import { type AnyRules, ownCopy, RULES, type SwitchValues, switchValue } from "../sandbox/rules.ts";
 import { type FrameKind, frameSettings, sandboxSettings } from "./config.ts";
@@ -32,21 +33,10 @@ import { type FrameKind, frameSettings, sandboxSettings } from "./config.ts";
 /** A frame document: where it is served, or its text. */
 export type FrameSource = { url: string } | { srcdoc: string };
 
-/** What an `index.json` lists of frames, and the sandbox its build recorded (D105). */
-export interface FrameIndex {
-  frames: Record<FrameKind, string>;
-  /** The values the build was given, under the switches' keys (`mismatchOf` reads them). */
-  sandbox?:
-    | (Readonly<Record<string, unknown>> & {
-        /** The worker frames made for `network`, in the directory `frame/network/`. */
-        readonly frames?: Partial<Record<Exclude<FrameKind, "render">, string>> | undefined;
-      })
-    | undefined;
-}
-
 /** The elements' own frame documents: the index of the page's default base, and its URL. */
 export interface Release {
-  index: FrameIndex;
+  /** What it lists of frames, and the sandbox its build recorded (D105). */
+  index: Pick<DirectoryIndex, "frames" | "sandbox">;
   /** The URL of that `index.json`. */
   root: URL;
 }
@@ -81,7 +71,7 @@ export function mismatchOf(
  * the build and the page must be given the same values. The page never adopts the record
  * (a page merges indexes from third parties). An index with no record is the default's.
  */
-export function checkIndexSandbox(index: FrameIndex, served: boolean): void {
+export function checkIndexSandbox(index: Release["index"], served: boolean): void {
   if (index.sandbox === undefined && !served) return;
   const problem = mismatchOf(index.sandbox, sandboxSettings());
   if (problem !== undefined) throw new PlaygroundError("sandbox-mismatch", problem);
@@ -95,7 +85,7 @@ export function checkIndexSandbox(index: FrameIndex, served: boolean): void {
 export interface FrameVariant {
   directory: string;
   /** Where the index lists the variant's document of a worker policy. */
-  listed(index: FrameIndex, kind: Exclude<FrameKind, "render">): string | undefined;
+  listed(index: Release["index"], kind: Exclude<FrameKind, "render">): string | undefined;
   /** What the missing document asks the site to build. */
   missing: string;
   /** The inline frame's text for the variant, from the default document's. */

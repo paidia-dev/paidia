@@ -3,7 +3,7 @@ import { frameVariant } from "../sandbox/network/page.ts";
 import { connectSrc } from "../sandbox/network/policy.ts";
 import { policies } from "../sandbox/frame/policy.ts";
 import { configure } from "./config.ts";
-import { type FrameIndex, frameSource, type Release } from "./frames.ts";
+import { frameSource, type Release } from "./frames.ts";
 
 const cdn = new URL("https://cdn.example/npm/lang@1/cdn/index.json");
 const here = new URL("https://site.example/pg/index.json");
@@ -14,8 +14,8 @@ const frames = {
   plain: "frame/plain/0123456789ab.html",
   render: "frame/render/0123456789ab.html",
 };
-const index: FrameIndex = { frames };
-const release = (root: URL, from: FrameIndex = index): Release => ({ index: from, root });
+const index: Release["index"] = { frames };
+const release = (root: URL, from: Release["index"] = index): Release => ({ index: from, root });
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -72,10 +72,12 @@ describe("which way a frame document is opened (D88)", () => {
 describe("the frame for a network list (D105)", () => {
   const network = ["https://api.example.org"];
   const variant = frameVariant(network);
-  const built: FrameIndex = {
-    frames,
-    sandbox: { network, frames: { wasm: "frame/network/wasm/aaaaaaaaaaaa.html" } },
+  const made = {
+    wasm: "frame/network/wasm/aaaaaaaaaaaa.html",
+    eval: "frame/network/eval/aaaaaaaaaaaa.html",
+    plain: "frame/network/plain/aaaaaaaaaaaa.html",
   };
+  const built: Release["index"] = { frames, sandbox: { network, frames: made } };
 
   it("serves the document the build made for the list, and the default's for foreign code", async () => {
     page("https://site.example");
@@ -96,7 +98,8 @@ describe("the frame for a network list (D105)", () => {
   it("refuses a network document outside frame/network/", async () => {
     page("https://site.example");
     configure({ sandbox: { network } });
-    const odd = { frames, sandbox: { network, frames: { wasm: "frame/wasm/aaaaaaaaaaaa.html" } } };
+    const outside = { ...made, wasm: "frame/wasm/aaaaaaaaaaaa.html" };
+    const odd = { frames, sandbox: { network, frames: outside } };
     await expect(frameSource("wasm", release(here, odd), variant)).rejects.toMatchObject({
       code: "package-invalid",
     });

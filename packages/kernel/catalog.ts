@@ -20,12 +20,13 @@
  */
 import type { Catalogue } from "../data/messages.ts";
 import {
+  type DirectoryIndex,
   directoryIndex,
   formatIssues,
+  type IndexPackage,
   type Manifest,
   manifestSchema,
   PlaygroundError,
-  type Policy,
   validate,
 } from "../protocol/index.ts";
 import { configure, defaultBase, frameSettings } from "./config.ts";
@@ -35,15 +36,6 @@ import { checkHash, httpError, sha256 } from "./hash.ts";
 
 export { configure, defaultBase, httpError };
 export type { Grammar };
-
-export interface IndexEntry {
-  id: string;
-  aliases: string[];
-  /** The package's directory, relative to `base`. */
-  path: string;
-  /** The sha256 (hex) of its `manifest.json`, when the index pins it (D88). */
-  hash?: string;
-}
 
 /** A package as the catalog knows it: its manifest and what draws its code. */
 export interface CatalogEntry {
@@ -64,7 +56,7 @@ export interface CatalogEntry {
    */
   grammarSource: () => Promise<GrammarSource>;
   /** The `index.json` that lists the package (its blobs and messages), and its URL (D88). */
-  index: Index;
+  index: DirectoryIndex;
   root: URL;
   /**
    * Whose package it is (D109 row 9, D115): `site` when its directory is the elements' default
@@ -73,30 +65,6 @@ export interface CatalogEntry {
    * grammar run on the page, no renderer, no download, its Markdown as text, and never a remote.
    */
   provenance: "site" | "foreign";
-}
-
-/** The frame documents' paths, relative to `index.json`. */
-export type Frames = Record<Policy | "render", string>;
-
-export interface Index {
-  packages: IndexEntry[];
-  frames: Frames;
-  /**
-   * What the build recorded of the sandbox (D105): the `network` list, `renderers`, `autorun` and `markup` it was
-   * given, and the worker frames it made for that list. Data only: the page compares it
-   * with its own `configure({ sandbox })` and never adopts it.
-   */
-  sandbox?: {
-    network?: string[];
-    renderers?: "package" | readonly string[];
-    autorun?: "off";
-    markup?: "text";
-    frames?: Partial<Record<Policy, string>>;
-  };
-  /** The stored files' directory, relative to `index.json`. */
-  blobs?: string;
-  /** The message catalogues by language tag (D81): a file relative to `index.json`, and its sha256. */
-  messages?: Record<string, { path: string; hash: string }>;
 }
 
 /** What item views need of a catalog. */
@@ -120,7 +88,7 @@ export function useRendererGate(gate: (id: string) => Promise<boolean>): void {
 export class Catalog {
   readonly #baseInput: string | URL;
   #base: URL | undefined;
-  #index: Promise<Index> | undefined;
+  #index: Promise<DirectoryIndex> | undefined;
   /** Entries by package id. */
   readonly #entries = new Map<string, Promise<CatalogEntry>>();
   /** A name as given (an id or an alias) to the id it means, once found. */
@@ -167,7 +135,7 @@ export class Catalog {
     return undefined;
   }
 
-  async #own(name: string): Promise<IndexEntry | undefined> {
+  async #own(name: string): Promise<IndexPackage | undefined> {
     const index = (await this.layout()).packages;
     const entry = index.find((p) => p.id === name || p.aliases.includes(name));
     if (entry) this.#ids.set(name, entry.id);
@@ -205,7 +173,7 @@ export class Catalog {
    * `index.json` (the packages, the frame documents, the blobs' directory), fetched once and
    * validated; a failed fetch is tried again at the next use.
    */
-  layout(): Promise<Index> {
+  layout(): Promise<DirectoryIndex> {
     // `configure({ integrity })` pins `index.json`; the index pins each manifest (`hash`, D88).
     const url = new URL("index.json", this.base);
     this.#index ??= this.#json(url, this.#integrity)
@@ -217,7 +185,7 @@ export class Catalog {
             `${url.href}: ${formatIssues(result.issues)}`,
             { url: url.href },
           );
-        return result.value as Index;
+        return result.value;
       })
       .catch((error: unknown) => {
         this.#index = undefined;
@@ -308,7 +276,7 @@ export class Catalog {
   }
 
   /** The packages this base offers, and those of the other directories whose names are new. */
-  async index(): Promise<IndexEntry[]> {
+  async index(): Promise<IndexPackage[]> {
     const all = [...(await this.layout()).packages];
     for (const other of this.#more)
       for (const entry of await other.index()) {
@@ -320,7 +288,7 @@ export class Catalog {
   }
 
   /** The package for an id or alias (a code fence's label), or undefined; the first directory's wins. */
-  async find(name: string): Promise<IndexEntry | undefined> {
+  async find(name: string): Promise<IndexPackage | undefined> {
     const owner = await this.#owner(name);
     const entry = owner ? await owner.#own(name) : undefined;
     if (entry && owner !== this) this.#ids.set(name, entry.id);
@@ -375,7 +343,7 @@ export class Catalog {
 
   async #load(id: string): Promise<CatalogEntry> {
     const index = await this.layout();
-    const found = index.packages.find((p) => p.id === id) as IndexEntry;
+    const found = index.packages.find((p) => p.id === id) as IndexPackage;
     const base = new URL(found.path.endsWith("/") ? found.path : `${found.path}/`, this.base);
     const manifestUrl = new URL("manifest.json", base);
     const loaded = await this.#manifest(manifestUrl, found.hash);
