@@ -23,7 +23,7 @@ import {
 } from "./document.ts";
 import { editorRung } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
-import type { Feature, FeatureApis, FeatureHost, Link, Slice } from "./feature.ts";
+import type { Feature, FeatureApis, FeatureHost, Link } from "./feature.ts";
 import {
   BUILTIN,
   type BuiltinFeature,
@@ -45,7 +45,7 @@ import {
   syncHeadless,
   uri,
 } from "./session.ts";
-import { publish, refresh, touched } from "./state.ts";
+import { featureSlice, refresh, touched } from "./state.ts";
 
 /** A model's features: the loaders, what is installed, what follows the engine. */
 export class HostsState {
@@ -111,31 +111,7 @@ function hostFor(me: Parts, feature: Feature, own: boolean): FeatureHost | Built
       void set.delete(value);
   const host: FeatureHost = {
     model: me.model,
-    slice: <T extends object>(initial: T, derive?: () => Partial<T>): Slice<T> => {
-      if (own) {
-        Object.assign(me.state.slices, initial);
-        if (derive) me.state.derived.add(derive);
-        const keys = Object.keys(initial) as (keyof T)[];
-        publish(me);
-        return {
-          get: () => Object.fromEntries(keys.map((k) => [k, me.state.slices[k as string]])) as T,
-          set: (next) => {
-            Object.assign(me.state.slices, next);
-            publish(me);
-          },
-        };
-      }
-      me.state.ext[feature.name] = { ...initial };
-      if (derive) me.state.extDerive.set(feature.name, derive);
-      publish(me);
-      return {
-        get: () => me.state.ext[feature.name] as T,
-        set: (next) => {
-          me.state.ext[feature.name] = { ...me.state.ext[feature.name], ...next };
-          publish(me);
-        },
-      };
-    },
+    slice: (initial, derive) => featureSlice(me, { name: feature.name, own }, initial, derive),
     document: (contribute) => {
       me.document.contributions.add(contribute);
       return off(me.document.contributions, contribute);

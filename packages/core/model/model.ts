@@ -45,7 +45,7 @@ import type { Playground } from "../facade.ts";
 import type {} from "../features/input.ts";
 import type { Token } from "../highlight.ts";
 import type { Provenance } from "../storage.ts";
-import { createStore, type Selection } from "../store.ts";
+import type { Selection } from "../store.ts";
 import {
   applyChanges,
   DocumentState,
@@ -74,6 +74,7 @@ import { HostsState, installed, loadFeature, use } from "./hosts.ts";
 import type { BuiltinFeature } from "./internals.ts";
 import {
   act,
+  clearOutputs,
   follow,
   isLive,
   isStale,
@@ -87,11 +88,11 @@ import type { Parts } from "./parts.ts";
 import { activate, connectEngine, language, SessionState } from "./session.ts";
 import { trackSince } from "./since.ts";
 import {
-  buildSnapshot,
   type CoreSnapshot,
   publish,
   refresh,
   SnapshotState,
+  startSnapshot,
   touched,
 } from "./state.ts";
 import { TokensState, tokens } from "./tokens.ts";
@@ -137,8 +138,7 @@ export class Model extends EventTarget {
       hosts: new HostsState(facade?.loaders),
     };
     this.#m = me;
-    Object.assign(me.state.slices, facade?.empty);
-    me.state.store = createStore<CoreSnapshot>(buildSnapshot(me));
+    startSnapshot(me, facade?.empty);
     trackSince(this, () => me.document.since);
     const loadingPackage = connectEngine(me).then(
       () => {},
@@ -421,8 +421,7 @@ export class Model extends EventTarget {
     const l = this.#m.session.conn;
     this.cancel();
     if (l && l.state.kind === "ready") await l.reset().catch(() => {});
-    this.#m.outputs.outs.clear();
-    this.#m.outputs.autoTried.clear();
+    clearOutputs(this.#m);
     if (this.#m.attach.editor) this.#m.attach.editor.setText(this.#m.document.original);
     else {
       this.#m.document.code = this.#m.document.original;
@@ -483,6 +482,7 @@ export class Model extends EventTarget {
   setKeymap(keymap: Keymap): void {
     this.#m.options.keymap = keymap;
     void this.#m.attach.editor?.setKeymap(keymap);
+    publish(this.#m);
   }
 
   focus(options: FocusOptions & { at?: "start" | "end" } = {}): void {

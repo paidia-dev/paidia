@@ -42,6 +42,8 @@ import type { Live, PlaygroundOptions, Run, RunOptions } from "./types.ts";
 /** A model's outputs: each one's snapshot, the runs under way, what follows the code. */
 export class OutputsState {
   readonly outs = new Map<string, OutState>();
+  /** The outputs that changed since the snapshot was built last (`outputMoved`). */
+  readonly moved = new Set<string>();
   readonly controllers = new Map<string, AbortController>();
   readonly follows = new Map<string, number>();
   live: Live;
@@ -253,16 +255,40 @@ export function produceDue(me: Parts): void {
   }
 }
 
-function staleness(me: Parts, out: OutState | undefined): boolean {
+function staleness(
+  me: Parts,
+  out: OutState | undefined,
+  hash = () => composedDocument(me).hash,
+): boolean {
   if (!out) return false;
-  if (out.documentHash !== undefined) return out.documentHash !== composedDocument(me).hash;
+  if (out.documentHash !== undefined) return out.documentHash !== hash();
   return out.code !== undefined && out.code !== me.model.code;
 }
 
-export function isStaleOut(me: Parts, id: string): boolean {
+function isStaleOut(me: Parts, id: string, hash?: () => string): boolean {
   const o = me.outputs.outs.get(id);
   if (!o || (o.items.length === 0 && o.status === "idle")) return false;
-  return staleness(me, o);
+  return staleness(me, o, hash);
+}
+
+/** The outputs whose items came from other code; the document is composed once for all of them. */
+export function staleOuts(me: Parts): string[] {
+  let now: string | undefined;
+  const hash = () => (now ??= composedDocument(me).hash);
+  return [...me.outputs.outs.keys()].filter((id) => isStaleOut(me, id, hash));
+}
+
+/** An output's items or status changed: its snapshot is built again, and the listeners hear. */
+function outputMoved(me: Parts, id: string): void {
+  me.outputs.moved.add(id);
+  touched(me);
+}
+
+/** Every output is empty again, as before its first run. */
+export function clearOutputs(me: Parts): void {
+  for (const id of me.outputs.outs.keys()) me.outputs.moved.add(id);
+  me.outputs.outs.clear();
+  me.outputs.autoTried.clear();
 }
 
 export function snapshotOf(me: Parts, id: string): OutputSnapshot {
@@ -342,6 +368,7 @@ export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[
           ...(snapshot.documentHash === undefined ? {} : { documentHash: snapshot.documentHash }),
           seeded: true,
         });
+        me.outputs.moved.add(id);
       }
       touched(me);
     },
@@ -510,7 +537,7 @@ async function produce(
     state.seeded = false;
   }
   me.outputs.running.add(id);
-  touched(me);
+  outputMoved(me, id);
   emit(me, id, false);
 
   const finish = (status: OutputStatus, error?: unknown): OutputSnapshot => {
@@ -519,7 +546,7 @@ async function produce(
     state.status = status;
     delete state.step;
     if (error !== undefined) state.error = errorOf(error);
-    touched(me);
+    outputMoved(me, id);
     emit(me, id, true);
     return snapshotOf(me, id);
   };
@@ -551,7 +578,7 @@ async function produce(
     const stream = (streamed: Item[]) => {
       if (me.outputs.controllers.get(id) !== controller) return;
       show(me, id, streamed, false);
-      touched(me);
+      outputMoved(me, id);
       emit(me, id, false);
     };
     const selection = me.attach.editor?.selection();

@@ -5,15 +5,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineState } from "../../kernel/engine.ts";
 import type { Item, Manifest } from "../../protocol/index.ts";
+import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { lsp } from "../features/lsp.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "./model.ts";
+import { snapshotOf } from "./outputs.ts";
 import type { PlaygroundOptions } from "./types.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../../kernel/registry.ts", () => ({
   registry: (_base: unknown, scope: string) => fakes.get(scope),
 }));
+
+// The snapshots of outputs that the model's snapshot asks for, counted.
+vi.mock("./outputs.ts", { spy: true });
 
 const models: Model[] = [];
 afterEach(() => {
@@ -29,7 +34,10 @@ const toy = {
   extensions: [".toy"],
   grammar: { scopeName: "source.toy", path: "g.json" },
   workers: [{ id: "w", serves: ["outputs", "lsp"], variants: [] }],
-  outputs: [{ id: "run", title: "Output", triggers: ["run"] }],
+  outputs: [
+    { id: "run", title: "Output", triggers: ["run"] },
+    { id: "graph", title: "Graph", triggers: ["demand"] },
+  ],
   examples: [],
   license: "MIT",
 } as unknown as Manifest;
@@ -44,7 +52,7 @@ class FakeEngine {
   readonly negotiated = { host: [], worker: [] };
   readonly #states = new Set<(state: EngineState) => void>();
   readonly #texts = new Set<(text: string) => void>();
-  /** What a produce of `output` answers. */
+  /** What a produce of `output` streams, then answers. */
   items: (output: string) => Item[] = (output) => [{ kind: "text/plain", data: output }];
 
   readonly channel = {
@@ -73,7 +81,14 @@ class FakeEngine {
   async activate() {
     if (this.state.kind !== "ready") this.set({ kind: "ready", variant: 0 });
   }
-  async produce(params: { output: string }) {
+  async produce(
+    params: { output: string },
+    stream: (items: Item[]) => void,
+    _signal: unknown,
+    limits: { onStep?: (step: string) => void },
+  ) {
+    limits.onStep?.("working");
+    stream(this.items(params.output));
     return { status: "ok", items: this.items(params.output) };
   }
   text(_uri: string): string | undefined {
@@ -84,6 +99,30 @@ class FakeEngine {
   close() {
     this.set({ kind: "idle" });
   }
+}
+
+/** An editor of the site's own, with no page: it holds the text, and `type` is the reader's typing. */
+function siteEditor() {
+  let text = "";
+  let options: EditorOptions | undefined;
+  const editor: Partial<EditorAdapter> = {
+    text: () => text,
+    selection: () => ({ from: text.length, to: text.length }),
+    destroy: () => {},
+  };
+  return {
+    make(given: EditorOptions): EditorAdapter {
+      options = given;
+      text = given.doc;
+      return editor as EditorAdapter;
+    },
+    type(insert: string): void {
+      const at = text.length;
+      text += insert;
+      options?.onLocalChange?.([{ from: at, to: at, insert }], text, true);
+      options?.onChange?.(text, false);
+    },
+  };
 }
 
 let rigs = 0;
@@ -142,5 +181,95 @@ describe("the language server through a restart of the engine", () => {
     engine.set({ kind: "restarting", reason: "a worker failed" });
     engine.set({ kind: "ready", variant: 0 });
     expect(model.snapshot.state.server).toBe("off");
+  });
+});
+
+describe("the snapshot's slices", () => {
+  it("cost what changed: typing builds no output, an output leaves the rest as it is", async () => {
+    const { model } = rig();
+    const page = siteEditor();
+    await model.attach({} as HTMLElement, { editor: page.make });
+    await model.run(["run", "graph"]);
+    const ran = model.snapshot;
+    expect(snapshotOf).toHaveBeenCalled();
+    vi.mocked(snapshotOf).mockClear();
+    page.type("b");
+    const typed = model.snapshot;
+    expect(snapshotOf).not.toHaveBeenCalled();
+    expect(typed.code).toBe("ab");
+    expect(typed.state.stale).toEqual(["run", "graph"]);
+    expect(typed.outputs).toBe(ran.outputs);
+    expect(typed.language).toBe(ran.language);
+    await model.run("run");
+    const again = model.snapshot;
+    expect(vi.mocked(snapshotOf).mock.calls.every(([, id]) => id === "run")).toBe(true);
+    expect(again.outputs["run"]).not.toBe(typed.outputs["run"]);
+    expect(again.outputs["graph"]).toBe(typed.outputs["graph"]);
+    expect(again.selection).toBe(typed.selection);
+  });
+
+  it("agree with each output at every event of a run, a failure, a seed and a reset", async () => {
+    const { model, engine } = rig();
+    const agree = () => {
+      for (const id of ["run", "graph"])
+        expect(model.snapshot.outputs[id]).toEqual(model.output(id));
+    };
+    const steps: (string | undefined)[] = [];
+    model.subscribe(agree);
+    model.addEventListener("playground-items", () => {
+      agree();
+      steps.push(model.snapshot.progress["run"]?.step);
+    });
+    await model.run("run");
+    expect(steps).toEqual([undefined, "working", undefined]);
+    engine.items = () => {
+      throw new Error("no");
+    };
+    await model.run("run");
+    expect(model.snapshot.outputs["run"]).toMatchObject({ status: "failed" });
+    agree();
+    model.seed({ ...model.output("graph"), items: [{ kind: "text/plain", data: "kept" }] });
+    await Promise.resolve().then(() => {});
+    expect(model.snapshot.outputs["graph"]?.items).toHaveLength(1);
+    agree();
+    await model.reset();
+    expect(model.snapshot.outputs["run"]).toMatchObject({ status: "idle", items: [] });
+    agree();
+  });
+
+  it("say the key bindings as soon as they are switched", async () => {
+    const { model } = rig();
+    await model.ready;
+    const heard = vi.fn();
+    model.subscribe(heard);
+    model.setKeymap("vim");
+    expect(model.snapshot.keymap).toBe("vim");
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledOnce());
+  });
+
+  it("say a state once: the same failure made again is no news", async () => {
+    const { model, engine } = rig();
+    await model.ready;
+    const said: (string | undefined)[] = [];
+    model.addEventListener("playground-state", () => said.push(model.state.error?.message));
+    engine.set({ kind: "failed", reason: "no room" });
+    engine.set({ kind: "failed", reason: "no room" });
+    engine.set({ kind: "failed", reason: "gone" });
+    expect(said).toEqual(["no room", "gone"]);
+  });
+
+  it("are selected as they are: no copy, and nothing compared below a part that is the same", async () => {
+    const { model, engine } = rig();
+    await model.run("run");
+    const picked = model.select((s) => ({ outputs: s.outputs, code: s.code }));
+    const before = picked.get();
+    engine.items = () => [{ kind: "text/plain", data: "new" }];
+    await model.run("run");
+    expect(picked.get().outputs).toBe(model.snapshot.outputs);
+    model.loadText("other");
+    expect(picked.get()).toEqual({ outputs: model.snapshot.outputs, code: "other" });
+    expect(picked.get().outputs).toBe(model.snapshot.outputs);
+    expect(picked.get()).not.toBe(before);
+    expect(model.select((s) => s).get()).toBe(model.snapshot);
   });
 });

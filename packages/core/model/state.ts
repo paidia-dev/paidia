@@ -1,30 +1,35 @@
 /**
  * The model's observable state (docs/plan.md D79, D137): the state computed from the package,
- * the engine and the outputs, the snapshot built from it and from the features' slices, and
- * the store that tells the listeners.
+ * the engine and the outputs, the snapshot's slices, and the store that tells the listeners.
+ *
+ * A slice is the keys of the snapshot one concern owns, with a version that counts their changes.
+ * A change reads the core's slices again and compares each with what the snapshot holds; an
+ * output's snapshot is built only after that output moved. A slice is what the listeners are told,
+ * never what admission or a start is decided on: those read the model's own state.
  */
 
 import type { OutputSnapshot } from "../../data/snapshot.ts";
-import { PlaygroundError } from "../../protocol/index.ts";
-import type { Store } from "../store.ts";
+import type { PlaygroundError } from "../../protocol/index.ts";
+import { createStore, type Store, share } from "../store.ts";
 import { trackText } from "./document.ts";
 import { readOnly } from "./editor-attach.ts";
-import { isStaleOut, snapshotOf } from "./outputs.ts";
+import type { Slice } from "./feature.ts";
+import { snapshotOf, staleOuts } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { hasLanguageServer } from "./session.ts";
 import type { ModelSnapshot, Phase, PlaygroundEventMap, PlaygroundState } from "./types.ts";
 
-/** A model's observable state: the store, the last state computed, the features' slices. */
+/** A model's observable state: the store, the last state computed, the slices. */
 export class SnapshotState {
   store!: Store<CoreSnapshot>;
   everActive = false;
   current: PlaygroundState;
-  lastSeen = "";
-  /** The keys the built-in features own, and each one's derived part. */
-  readonly slices: Record<string, unknown> = {};
-  readonly derived = new Set<() => object>();
-  readonly ext: Record<string, object> = {};
-  readonly extDerive = new Map<string, () => object>();
+  /** The state the `playground-state` listeners were last told; none before the first `refresh()`. */
+  told: PlaygroundState | undefined;
+  /** The core's slices, each read again at each change. */
+  core!: CoreSlices;
+  /** The features' slices, in the order they were installed. */
+  readonly features: SnapshotSlice[] = [];
 
   constructor() {
     this.current = {
@@ -40,6 +45,16 @@ export class SnapshotState {
 
 /** What the core builds into the snapshot while cells and marks are still its own (D117). */
 export type CoreSnapshot = ModelSnapshot;
+
+/** The keys of the snapshot one concern owns. */
+interface SnapshotSlice {
+  /** Counts the changes of the keys. */
+  version: number;
+  /** The keys as they are now. */
+  readonly read: () => Partial<CoreSnapshot>;
+}
+
+type CoreSlices = Readonly<Record<"document" | "state" | "outputs" | "editor", SnapshotSlice>>;
 
 /**
  * The language server as the engine has it now: what its session says while the engine is ready,
@@ -58,10 +73,11 @@ function computeState(me: Parts): PlaygroundState {
   const l = me.session.conn;
   const engine = l?.state;
   const kind = engine?.kind ?? "idle";
-  const staleIds = [...me.outputs.outs.keys()].filter((id) => isStaleOut(me, id));
   const owned = [...me.hosts.clients].map((c) => c.state?.(l));
-  const error =
-    me.session.packageError ?? owned.find((o) => o?.error)?.error ?? me.session.engineError;
+  const error = sameError(
+    me.state.current.error,
+    me.session.packageError ?? owned.find((o) => o?.error)?.error ?? me.session.engineError,
+  );
   const remote = owned.find((o) => o?.remote)?.remote;
   const variant =
     engine?.kind === "ready" && l
@@ -80,23 +96,34 @@ function computeState(me: Parts): PlaygroundState {
       : {}),
     ...(variant ? { variant } : {}),
     running: [...me.outputs.running],
-    stale: staleIds,
+    stale: staleOuts(me),
     ...(error ? { error } : {}),
     ...(remote ? { remote } : {}),
   };
 }
 
-/** Recomputes the state; tells the listeners and, if the state changed, the `playground-state` listeners. */
+/** `next`, or `last` when it says the same: an error made again is no news. */
+function sameError(
+  last: PlaygroundError | undefined,
+  next: PlaygroundError | undefined,
+): PlaygroundError | undefined {
+  if (!last || !next || last === next) return next;
+  const said = last.toJSON();
+  return share(said, next.toJSON()) === said ? last : next;
+}
+
+/**
+ * Recomputes the state; tells the listeners and, if the state changed, the `playground-state`
+ * listeners.
+ */
 export function refresh(me: Parts): void {
-  const next = computeState(me);
-  const seen = JSON.stringify(next, (_k, v: unknown) =>
-    v instanceof PlaygroundError ? v.toJSON() : v,
-  );
-  const changed = seen !== me.state.lastSeen;
-  me.state.lastSeen = seen;
-  me.state.current = next;
+  me.state.current = computeState(me);
   publish(me);
-  if (changed) fire(me, "playground-state", next);
+  const { state } = me.state.store.get();
+  me.state.current = state;
+  if (state === me.state.told) return;
+  me.state.told = state;
+  fire(me, "playground-state", state);
 }
 
 /** Tells the listeners something besides the state changed. */
@@ -120,48 +147,90 @@ function phase(me: Parts): Phase {
   return me.attach.host || me.attach.editor ? "mounted" : "static";
 }
 
-export function buildSnapshot(me: Parts): Omit<CoreSnapshot, "version"> {
+/** The core's slices: what each reads, from the part of the model that owns it. */
+function coreSlices(me: Parts): CoreSlices {
+  const slice = (read: SnapshotSlice["read"]): SnapshotSlice => ({ version: 0, read });
+  return {
+    document: slice(() => ({
+      code: me.model.code,
+      provenance: me.document.provenance,
+      setup: me.document.setup,
+      prelude: me.document.prelude,
+      tests: me.document.tests,
+      selection: me.model.selection,
+    })),
+    // As `refresh()` computed it last.
+    state: slice(() => ({
+      state: me.state.current,
+      phase: phase(me),
+      examples: me.session.conn?.manifest.examples.length ?? 0,
+    })),
+    outputs: slice(() => outputKeys(me)),
+    editor: slice(() => ({
+      readOnly: readOnly(me),
+      keymap: me.options.keymap,
+      language: me.model.language,
+    })),
+  };
+}
+
+/** The outputs: one's snapshot is built again only if that output moved since (`outputMoved`). */
+function outputKeys(me: Parts): Pick<CoreSnapshot, "outputs" | "progress"> {
+  // There is no store yet while the first snapshot is made.
+  const last = me.state.store?.get().outputs;
   const ids = new Set<string>([...me.model.outputs.map((o) => o.id), ...me.outputs.outs.keys()]);
   const outputs: Record<string, OutputSnapshot> = {};
   const progress: Record<string, { step?: string; since?: number }> = {};
   for (const id of ids) {
-    outputs[id] = snapshotOf(me, id);
+    outputs[id] = (me.outputs.moved.has(id) ? undefined : last?.[id]) ?? snapshotOf(me, id);
     if (me.outputs.running.has(id)) progress[id] = me.model.progressOf(id);
   }
+  me.outputs.moved.clear();
+  return { outputs, progress };
+}
+
+/** Makes the model's snapshot, once its parts are there; `empty`: the keys of features not installed yet. */
+export function startSnapshot(me: Parts, empty: object = {}): void {
+  me.state.core = coreSlices(me);
+  me.state.store = createStore<CoreSnapshot>(
+    Object.assign({}, empty, ...Object.values(me.state.core).map((slice) => slice.read())),
+  );
+}
+
+/**
+ * A feature's slice (`FeatureHost.slice`): a built-in feature's keys sit at the top of the
+ * snapshot, a third party's under `ext[feature]`.
+ */
+export function featureSlice<T extends object>(
+  me: Parts,
+  feature: { readonly name: string; readonly own: boolean },
+  initial: T,
+  derive?: () => Partial<T>,
+): Slice<T> {
+  let stored: T = { ...initial };
+  const slice: SnapshotSlice = {
+    version: 0,
+    read() {
+      const keys = { ...stored, ...derive?.() };
+      return feature.own ? keys : { ext: { ...me.state.store.get().ext, [feature.name]: keys } };
+    },
+  };
+  me.state.features.push(slice);
+  publish(me);
   return {
-    phase: phase(me),
-    code: me.model.code,
-    provenance: me.document.provenance,
-    setup: me.document.setup,
-    prelude: me.document.prelude,
-    tests: me.document.tests,
-    state: me.state.current,
-    outputs,
-    progress,
-    selection: me.model.selection,
-    language: me.model.language,
-    readOnly: readOnly(me),
-    keymap: me.options.keymap,
-    examples: me.session.conn?.manifest.examples.length ?? 0,
-    ...sliced(me),
+    get: () => stored,
+    set(next) {
+      stored = { ...stored, ...next };
+      publish(me);
+    },
   };
 }
 
-/** What the features own: their stored keys, then what each derives now. */
-function sliced(me: Parts): Record<string, unknown> {
-  const keys: Record<string, unknown> = { ...me.state.slices };
-  for (const derive of me.state.derived) Object.assign(keys, derive());
-  const ext = Object.entries(me.state.ext);
-  if (ext.length > 0)
-    keys["ext"] = Object.fromEntries(
-      ext.map(([name, stored]) => [name, { ...stored, ...me.state.extDerive.get(name)?.() }]),
-    );
-  return keys;
-}
-
-/** Commits the model's parts as a snapshot, and notifies once per microtask. */
+/** Reads the slices again, makes what changed current, and notifies once per microtask. */
 export function publish(me: Parts): void {
-  me.state.store.commit(buildSnapshot(me));
+  const { store, core, features } = me.state;
+  for (const slice of [...Object.values(core), ...features])
+    if (store.commit(slice.read())) slice.version++;
   // A change the snapshot does not carry (`label`, `readOnly`) still tells the listeners.
-  me.state.store.touch();
+  store.touch();
 }
