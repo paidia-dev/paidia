@@ -10,11 +10,13 @@ error.js
 features.js
 finding.js
 framing.js
+freeze.js
 index.js
 items.js
 json-schemas.js
 jsonrpc.js
 manifest.js
+methods.js
 outputs.js
 package.json
 remote.js

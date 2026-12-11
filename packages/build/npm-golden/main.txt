@@ -273,6 +273,7 @@ kernel/connection.js
 kernel/diagnose.js
 kernel/engine.js
 kernel/frames.js
+kernel/frozen.js
 kernel/grammar.js
 kernel/hash.js
 kernel/html.js
