@@ -1,9 +1,9 @@
 version = 1
 
 # Licences by part (REUSE 3.3; docs/plan.md D73). A source file of the protocol
-# layer, the wrappers or the 0BSD set also says so in an SPDX header; the entries
-# here cover the files that cannot carry one (JSON, data, lock files, images,
-# generated files) and the default. `reuse lint` is the `reuse` flake check.
+# layer, of packages/data, of the wrappers or of the 0BSD set also says so in an SPDX
+# header; the entries here cover the files that cannot carry one (JSON, data, lock
+# files, images, generated files) and the default. `reuse lint` is the `reuse` flake check.
 # Nothing in this repository is vendored.
 
 # The default: the framework, its wrappers, the protocol layer, the message

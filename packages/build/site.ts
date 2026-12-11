@@ -58,10 +58,9 @@ import { autorunRecord, parseAutorun } from "../sandbox/autorun/build.ts";
 import { markupRecord, parseMarkup } from "../sandbox/markup/build.ts";
 import { noteRenderers, parseRenderers, rendererRecord } from "../sandbox/renderers/build.ts";
 import type { Renderers } from "./sandbox-record.ts";
+import { type Catalogue, checkCatalogue } from "../data/messages.ts";
 import {
   blobName,
-  type Catalogue,
-  checkCatalogue,
   type DirectoryIndex,
   distinctBytes,
   formatIssues,

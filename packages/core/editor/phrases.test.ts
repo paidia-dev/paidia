@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EditorState } from "@codemirror/state";
 import { afterEach, describe, expect, test } from "vitest";
-import { english } from "../../protocol/messages.ts";
+import { english } from "../../data/messages.ts";
 import { clearLocales, createTranslator, registerLocale } from "../i18n.ts";
 import { pseudoLatin } from "../testing-locales.ts";
 import { EDITOR_PHRASES, editorPhrases, PANEL_PHRASES } from "./phrases.ts";

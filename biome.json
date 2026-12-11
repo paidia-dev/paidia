@@ -361,12 +361,16 @@
                   {
                     "group": [
                       "../**",
-                      "!../core/encoding.ts",
-                      "!../core/items.ts",
-                      "!../core/svg.ts",
                       "!../protocol/**",
+                      "!../data/**",
                       "!../frame/**",
                       "!../sandbox/**",
+                      "./../**",
+                      "./**/../**",
+                      "../*/../**",
+                      "../**/*/../**",
+                      "paidia",
+                      "paidia/**",
                       "@codemirror/**",
                       "@lezer/**",
                       "shiki",
@@ -376,7 +380,7 @@
                       "solid-js/**",
                       "@solidjs/**"
                     ],
-                    "message": "Layers (docs/plan.md D108, D111): the kernel's files import the protocol, the frame's messages, the switches of packages/sandbox and each other, never the model, a feature, the editor, the highlighter or the view."
+                    "message": "Layers (docs/plan.md D108, D111): the kernel's files import the protocol, packages/data, the frame's messages, the switches of packages/sandbox and each other, never the model, a feature, the editor, the highlighter or the view."
                   }
                 ]
               }
@@ -671,8 +675,65 @@
                     "message": "Never React here."
                   },
                   {
-                    "group": ["../**", "paidia", "paidia/**"],
+                    "group": [
+                      "../**",
+                      "./../**",
+                      "./**/../**",
+                      "../*/../**",
+                      "../**/*/../**",
+                      "paidia",
+                      "paidia/**"
+                    ],
                     "message": "The protocol layer imports nothing from another package of this repository: the scoped packages stand alone (docs/plan.md D77)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/data/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "react",
+                      "react/**",
+                      "react-dom",
+                      "react-dom/**",
+                      "preact",
+                      "preact/**",
+                      "vue",
+                      "vue/**",
+                      "svelte",
+                      "svelte/**",
+                      "@angular/**",
+                      "solid-js",
+                      "solid-js/**",
+                      "@solidjs/**"
+                    ],
+                    "message": "No framework in packages/data (docs/plan.md D132): it is pure data."
+                  },
+                  {
+                    "group": [
+                      "../**",
+                      "!../protocol",
+                      "!../protocol/**",
+                      "./../**",
+                      "./**/../**",
+                      "../*/../**",
+                      "../**/*/../**",
+                      "paidia",
+                      "paidia/**"
+                    ],
+                    "message": "Layers (docs/plan.md D132): packages/data is pure data over the protocol and imports only packages/protocol from this repository."
                   }
                 ]
               }
@@ -695,8 +756,139 @@
                     "message": "Never React here."
                   },
                   {
-                    "group": ["../**", "!../protocol", "!../protocol/**", "paidia", "paidia/**"],
+                    "group": [
+                      "../**",
+                      "!../protocol",
+                      "!../protocol/**",
+                      "./../**",
+                      "./**/../**",
+                      "../*/../**",
+                      "../**/*/../**",
+                      "paidia",
+                      "paidia/**"
+                    ],
                     "message": "The worker library imports only packages/protocol from this repository: the scoped packages stand alone (docs/plan.md D77)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/sandbox/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!../protocol/**",
+                      "./../**",
+                      "./**/../**",
+                      "../*/../**",
+                      "../**/*/../**",
+                      "paidia",
+                      "paidia/**"
+                    ],
+                    "message": "Layers (docs/plan.md D132): packages/sandbox imports only packages/protocol from this repository; switch.ts also takes the types that the kernel lends a switch."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/sandbox/switch.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!../protocol/**",
+                      "!../kernel/admit.ts",
+                      "!../kernel/frames.ts",
+                      "!../kernel/sandbox.ts",
+                      "./../**",
+                      "./**/../**",
+                      "../*/../**",
+                      "../**/*/../**",
+                      "paidia",
+                      "paidia/**"
+                    ],
+                    "message": "Layers (docs/plan.md D132): packages/sandbox imports only packages/protocol from this repository; switch.ts also takes the types that the kernel lends a switch."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/sandbox/*/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../../**",
+                      "!../../protocol/**",
+                      "./../**",
+                      "./**/../**",
+                      "../*/../**",
+                      "../**/*/../**",
+                      "paidia",
+                      "paidia/**"
+                    ],
+                    "message": "Layers (docs/plan.md D132): packages/sandbox imports only packages/protocol from this repository; switch.ts also takes the types that the kernel lends a switch."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/frame/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!../protocol/**",
+                      "!../sandbox/frame/policy.ts",
+                      "!../sandbox/network/policy.ts",
+                      "./../**",
+                      "./**/../**",
+                      "../*/../**",
+                      "../**/*/../**",
+                      "paidia",
+                      "paidia/**"
+                    ],
+                    "message": "Layers (docs/plan.md D132): packages/frame imports only packages/protocol and the policies of packages/sandbox (frame/policy.ts, network/policy.ts) from this repository."
                   }
                 ]
               }

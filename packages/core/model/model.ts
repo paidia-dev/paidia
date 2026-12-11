@@ -46,29 +46,30 @@ import {
   type Why,
   type WhyDocument,
 } from "../../kernel/index.ts";
+import { composeChain, usedDocuments } from "../../data/chain.ts";
+import { documentHash } from "../../data/prefix.ts";
+import {
+  type CodeRange,
+  type ItemsDetail,
+  type OutputSnapshot,
+  type OutputStatus,
+  type RangeInput,
+  type RunInfo,
+  type RunResult,
+  validateSnapshot,
+} from "../../data/snapshot.ts";
 import {
   applyItems,
-  type CodeRange,
-  composeChain,
-  documentHash,
   type Item,
-  type ItemsDetail,
   isLocaleTag,
   KINDS,
   type OutputDecl,
-  type OutputSnapshot,
-  type OutputStatus,
   PlaygroundError,
   PROTOCOL_VERSION,
   type ProduceParams,
   type Range,
-  type RangeInput,
   type Role,
-  type RunInfo,
-  type RunResult,
   releasedRefs,
-  usedDocuments,
-  validateSnapshot,
 } from "../../protocol/index.ts";
 import { CELL, type Cell, cellsOf } from "../cells.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
@@ -84,7 +85,7 @@ import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
 
 import type { Playground } from "../facade.ts";
 import type { Highlighter, Token } from "../highlight.ts";
-import type { Prefix } from "../prefix.ts";
+import type { Prefix } from "../../data/prefix.ts";
 import type { Provenance } from "../storage.ts";
 import { createStore, type Selection, type Store } from "../store.ts";
 import type {

@@ -16,7 +16,7 @@
  * The element is a `raw` node: the serializer must let raw HTML through.
  * Typed structurally, so this package needs no `hast` or `unified`.
  */
-import { FENCE_ATTRIBUTES } from "../protocol/index.ts";
+import { FENCE_ATTRIBUTES } from "../data/fence.ts";
 import { Fences, type MarkdownOptions } from "./fences.ts";
 
 interface Node {

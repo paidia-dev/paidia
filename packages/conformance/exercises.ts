@@ -34,12 +34,11 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { Client, Router } from "../kernel/node.ts";
+import { composeChain, dependencyOrder } from "../data/chain.ts";
+import type { DocumentParts } from "../data/prefix.ts";
 import {
   applyItems,
   checkItem,
-  composeChain,
-  type DocumentParts,
-  dependencyOrder,
   formatIssues,
   type Item,
   type Manifest,
@@ -50,7 +49,8 @@ import {
   validate,
   type Variant,
 } from "../protocol/index.ts";
-import { hasProbe, type Finding, report } from "./findings.ts";
+import { hasProbe, report } from "./findings.ts";
+import type { Finding } from "../protocol/finding.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
 
 export type ExerciseMode = "tests" | "gaps";

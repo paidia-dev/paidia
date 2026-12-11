@@ -11,9 +11,15 @@
  * and attribute values the data would reach are cut to `[A-Za-z0-9_-]`.
  * The result is for an element's light DOM, and for a `<div>` of a page.
  */
-import { parseAnsi } from "./ansi.ts";
-import { applyItems, itemsToText } from "./items.ts";
-import { checkItem, type Diagnostic, type Item, type KindData, type Tree } from "./outputs.ts";
+import { parseAnsi } from "../protocol/ansi.ts";
+import { applyItems, itemsToText } from "../protocol/items.ts";
+import {
+  checkItem,
+  type Diagnostic,
+  type Item,
+  type KindData,
+  type Tree,
+} from "../protocol/outputs.ts";
 import type { LineMark, WordMark } from "./fence.ts";
 
 /** `&`, `<` and `>` as entities: for text between tags. */

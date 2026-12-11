@@ -9,7 +9,7 @@
 import type { LineDiff } from "../core/diff.ts";
 import type { Playground } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
-import type { OutputSnapshot } from "../protocol/index.ts";
+import type { OutputSnapshot } from "../data/snapshot.ts";
 import { h, set, setText } from "./dom.ts";
 import { useMarksSheet } from "./marks-sheet.ts";
 import type { Pane } from "./pane.ts";

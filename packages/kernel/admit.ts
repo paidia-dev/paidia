@@ -25,7 +25,8 @@
  * `"marked"` and only for a document the page wrote whole (provenance `page`): never the
  * reader's edit, never foreign text. It is not a press and admits nothing foreign.
  */
-import { documentHash, PlaygroundError } from "../protocol/index.ts";
+import { documentHash } from "../data/prefix.ts";
+import { PlaygroundError } from "../protocol/index.ts";
 import { sandboxSettings } from "./config.ts";
 import { eventOf, inspect, type Act, type Press } from "./reader.ts";
 

@@ -36,13 +36,12 @@ import { noFramework } from "./no-framework.ts";
 const GROUP_PATHS = {
   playground: [
     "protocol/blobs.ts",
-    "protocol/chain.ts",
+    "data/chain.ts",
     "protocol/jsonrpc.ts",
     "protocol/roles.ts",
     "kernel/admit.ts",
     "kernel/channel.ts",
-    "core/encoding.ts",
-    "core/items.ts",
+    "data/encoding.ts",
     "kernel/probes.ts",
     "kernel/router.ts",
     "kernel/rpc.ts",
@@ -79,9 +78,9 @@ const GROUP_PATHS = {
   ],
   // The translator and the texts of the first paint, one file (D130): `messages.ts`, with the whole
   // English catalogue and the checks, loads only for a language other than English.
-  i18n: ["core/i18n.ts", "protocol/messages-base.ts"],
+  i18n: ["core/i18n.ts", "data/messages-base.ts"],
   outputs: ["protocol/schema.ts", "protocol/features.ts", "protocol/outputs.ts"],
-  snapshot: ["protocol/snapshot.ts", "protocol/ansi.ts", "protocol/items.ts"],
+  snapshot: ["data/snapshot.ts", "protocol/ansi.ts", "protocol/items.ts"],
   catalog: [
     "protocol/directory.ts",
     "kernel/frames.ts",
@@ -129,10 +128,11 @@ export async function buildElement(out: string): Promise<void> {
       rollupOptions: {
         // Groups that keep to their own modules (below) need entries free to gain exports.
         preserveEntrySignatures: "allow-extension",
-        // The kernel's modules run nothing when imported (D111): a chunk that imports one name
-        // through its one entry (`configure`, `catalog`) gets that module, not the engine.
+        // The kernel's modules run nothing when imported (D111), nor do the protocol's and the
+        // pure data's: a chunk that imports one name through the kernel's one entry
+        // (`configure`, `catalog`) gets that module, not the engine.
         treeshake: {
-          moduleSideEffects: (id: string) => !/\/packages\/(kernel|protocol)\//.test(id),
+          moduleSideEffects: (id: string) => !/\/packages\/(kernel|protocol|data)\//.test(id),
         },
         output: {
           // What a page always fetches together is one file (docs/plan.md D126). Rolldown

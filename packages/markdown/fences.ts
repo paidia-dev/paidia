@@ -37,7 +37,7 @@ import {
   fenceAttributes,
   fenceInfo,
   parseFence,
-} from "../protocol/index.ts";
+} from "../data/fence.ts";
 import { renderStatic, type StaticInput } from "../static/index.ts";
 
 export interface MarkdownOptions {

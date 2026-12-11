@@ -5,7 +5,7 @@
  * of those frames' meta policy carries the list in `connect-src` and nothing else reaches the
  * network, and so does the header a host serves them with. Node only.
  */
-import type { Finding } from "../../conformance/findings.ts";
+import type { Finding } from "../../protocol/finding.ts";
 import { validateNetwork } from "./validate.ts";
 
 /** The recorded list is well formed, with a frame per worker policy exactly when there is one. */

@@ -1,13 +1,9 @@
 /**
  * What the conformance kit (./kit.ts) and the exercise harness
- * (./exercises.ts) share: a finding, its report, and the probes Node.js has.
+ * (./exercises.ts) share: the report of their findings, and the probes Node.js has.
  */
 
-export interface Finding {
-  check: string;
-  ok: boolean;
-  message?: string;
-}
+import type { Finding } from "../protocol/finding.ts";
 
 /** Whether the running Node.js has the WebAssembly feature a variant probes for. */
 export const hasProbe = (feature: string): boolean => {

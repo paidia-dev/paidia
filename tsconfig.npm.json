@@ -9,6 +9,7 @@
   },
   "include": [
     "packages/protocol",
+    "packages/data",
     "packages/core",
     "packages/kernel",
     "packages/headers",

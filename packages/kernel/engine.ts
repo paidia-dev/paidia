@@ -31,6 +31,7 @@
  *   batches document changes: `session.flush()` before `produce`, so the worker has the
  *   text the reader sees.
  */
+import type { Fallback } from "../data/snapshot.ts";
 import {
   blobName,
   checkItem,
@@ -48,7 +49,6 @@ import {
   type Manifest,
   METHODS,
   type ActionParams,
-  type Fallback,
   PlaygroundError,
   type ProduceParams,
   parseMessage,
@@ -71,8 +71,8 @@ import { applyChanges, type Position as Pos } from "../protocol/text.ts";
 import { type Channel, Listeners } from "./channel.ts";
 import { freezeSandbox } from "./config.ts";
 import { sha256 } from "./hash.ts";
-import { decodeBlob } from "../core/encoding.ts";
-import { streamedItems } from "../core/items.ts";
+import { decodeBlob } from "../data/encoding.ts";
+import { streamedItems } from "../protocol/items.ts";
 import { missingProbes } from "./probes.ts";
 import { Router, type RoutedWorker } from "./router.ts";
 import { Client, RpcError, Timeout } from "./rpc.ts";

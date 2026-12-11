@@ -20,7 +20,8 @@ import type { InputKind } from "../core/model/types.ts";
 import type { Storage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { settings } from "../kernel/index.ts";
-import { documentHash, type Marker } from "../protocol/index.ts";
+import type { Marker } from "../data/fence.ts";
+import { documentHash } from "../data/prefix.ts";
 import {
   mountPlayground,
   type PlaygroundView,

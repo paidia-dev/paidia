@@ -9,7 +9,8 @@
  * method is called; a model made by `createModel()` names it in `use(lsp)`.
  */
 import type { EditorView } from "@codemirror/view";
-import type { Position, Range, RangeInput } from "../../protocol/index.ts";
+import type { RangeInput } from "../../data/snapshot.ts";
+import type { Position, Range } from "../../protocol/index.ts";
 import type { Connection } from "../../kernel/index.ts";
 import { codeChanges } from "../queries/edits.ts";
 import { render } from "../queries/markup.ts";

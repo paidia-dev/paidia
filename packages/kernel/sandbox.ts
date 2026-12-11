@@ -9,7 +9,7 @@
  */
 import { fromFrame, listening } from "../frame/messages.ts";
 import { expectedPolicy, type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
-import { PlaygroundError } from "../protocol/snapshot.ts";
+import { PlaygroundError } from "../protocol/error.ts";
 import { is } from "../protocol/schema.ts";
 import { type Channel, Listeners } from "./channel.ts";
 import { diagnoseSandbox } from "./diagnose.ts";

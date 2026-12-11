@@ -33,7 +33,7 @@ import type {
   gutter,
   WidgetType,
 } from "@codemirror/view";
-import { type Marker, type MarkType, resolveMarkers } from "../../protocol/fence.ts";
+import { type Marker, type MarkType, resolveMarkers } from "../../data/fence.ts";
 import { addDefaultSheet } from "../styles.ts";
 import { plainOf } from "../tokens.ts";
 import { MARK_TOKENS } from "../tokens-marks.ts";

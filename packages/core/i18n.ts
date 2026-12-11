@@ -1,7 +1,7 @@
 /**
  * Translation (docs/plan.md D81, D103): which language a playground speaks, the
  * catalogues a page registered, and `Translator`, the function that turns a key
- * into text. A catalogue is a flat record (`packages/protocol/messages.ts`):
+ * into text. A catalogue is a flat record (`packages/data/messages.ts`):
  * `{name}` placeholders, plurals as `key_one`/`key_other` chosen by
  * `Intl.PluralRules`, numbers through `Intl.NumberFormat`. There is no parser.
  *
@@ -12,8 +12,8 @@
  * `zh-Hant`, `zh-TW`, `zh`; then English, key by key. Catalogues are page-wide and
  * shared by copies of the library.
  */
-import { english } from "../protocol/messages-base.ts";
-import type { Catalogue, MessageKey, MessageOverrides, Messages } from "../protocol/messages.ts";
+import { english } from "../data/messages-base.ts";
+import type { Catalogue, MessageKey, MessageOverrides, Messages } from "../data/messages.ts";
 
 import { settings } from "../kernel/index.ts";
 

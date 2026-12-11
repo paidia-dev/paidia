@@ -4,7 +4,7 @@
  */
 import { dedent } from "../core/dedent.ts";
 import type { Token } from "../core/highlight.ts";
-import type { OutputSnapshot } from "../protocol/index.ts";
+import type { OutputSnapshot } from "../data/snapshot.ts";
 
 /** An example a page offers in the toolbar's menu. */
 export interface ExampleItem {

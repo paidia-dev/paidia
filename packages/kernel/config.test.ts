@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { allowedAttributes } from "../element/upgrade.ts";
 import { paidiaItems, paidiaOutput, paidiaPlayground } from "../element/specs.ts";
-import { fenceAttributes, parseFence } from "../protocol/fence.ts";
+import { fenceAttributes, parseFence } from "../data/fence.ts";
 import { directoryIndex } from "../protocol/directory.ts";
 import { manifestSchema } from "../protocol/manifest.ts";
 import { is, validate } from "../protocol/schema.ts";

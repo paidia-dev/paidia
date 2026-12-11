@@ -16,14 +16,8 @@
 import type { Playground } from "../core/facade.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import { type CatalogView, catalog as catalogOf } from "../kernel/index.ts";
-import {
-  applyItems,
-  type Item,
-  type ItemsDetail,
-  type OutputSnapshot,
-  validateItems,
-  validateSnapshot,
-} from "../protocol/index.ts";
+import { type ItemsDetail, type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
+import { applyItems, type Item, validateItems } from "../protocol/index.ts";
 import { h, keyedList, set } from "./dom.ts";
 import { createItemEntry, type ItemEnv } from "./item.ts";
 import { type Linker, linkerFor } from "./linker.ts";

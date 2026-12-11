@@ -18,8 +18,8 @@
  * frame documents a page opens are the elements' own (`releaseFrames`, the default base's
  * index), never those of the index that lists a package (D68).
  */
+import type { Catalogue } from "../data/messages.ts";
 import {
-  type Catalogue,
   directoryIndex,
   formatIssues,
   type Manifest,
@@ -299,7 +299,7 @@ export class Catalog {
     const match = /^export default ([\s\S]*?);?$/.exec(text);
     const catalogue = JSON.parse(match?.[1] ?? "null") as Catalogue;
     // The check holds the whole English catalogue: a page in another language loads it (D130).
-    const problems = (await import("../protocol/messages.ts")).checkCatalogue(catalogue);
+    const problems = (await import("../data/messages.ts")).checkCatalogue(catalogue);
     if (problems.length > 0)
       throw new PlaygroundError("package-invalid", `${entry.path}: ${problems.join("; ")}`, {
         url: url.href,

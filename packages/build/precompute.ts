@@ -25,14 +25,13 @@ import { startNodeWorker, type NodeWorker } from "../conformance/node-host.ts";
 import { materialize } from "./blobs.ts";
 import { dedent } from "../core/dedent.ts";
 import { Client, Router } from "../conformance/index.ts";
+import { composeChain, dependencyOrder } from "../data/chain.ts";
+import { itemsToHtml } from "../data/items-html.ts";
+import type { DocumentParts } from "../data/prefix.ts";
 import {
   applyItems,
   checkItem,
-  composeChain,
-  type DocumentParts,
-  dependencyOrder,
   formatIssues,
-  itemsToHtml,
   type Item,
   KINDS,
   type Manifest,

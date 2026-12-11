@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { runInThisContext } from "node:vm";
 import { parentPort, workerData } from "node:worker_threads";
-import { decodeBlob } from "../core/encoding.ts";
+import { decodeBlob } from "../data/encoding.ts";
 import { installWorld, type WorldScope } from "../frame/world.ts";
 
 const { dir, files, parts, encodings, entry, module } = workerData as {

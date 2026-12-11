@@ -66,6 +66,7 @@ let
       lib.fileset.difference
         (lib.fileset.unions [
           ../packages/protocol
+          ../packages/data
           ../packages/build
           ../packages/headers
           ../packages/sandbox

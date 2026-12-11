@@ -11,7 +11,7 @@
  * argument, and the settings it hands out are frozen snapshots, never the live values.
  */
 import { renderersKey } from "../protocol/renderers.ts";
-import type { Catalogue } from "../protocol/messages.ts";
+import type { Catalogue } from "../data/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import type { FrameKind } from "../sandbox/frame/policy.ts";
 import { validateAutorun } from "../sandbox/autorun/validate.ts";

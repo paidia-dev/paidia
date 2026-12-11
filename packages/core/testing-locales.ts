@@ -12,7 +12,7 @@
  *
  * The pseudo-locales are generated here, never kept as files (a test holds `locales/` to that).
  */
-import { type Catalogue, english, messageKeys, pluralKeys } from "../protocol/messages.ts";
+import { type Catalogue, english, messageKeys, pluralKeys } from "../data/messages.ts";
 
 export const german: Catalogue = {
   $lang: "de",

@@ -2,9 +2,9 @@
 /**
  * An SVG as an image (docs/protocol.md §5.3, docs/plan.md D126): its scripts never run, and it can
  * reach nothing. Its `var(--pg-…)` and `currentColor` take the page's values where it is
- * shown (`core/svg.ts`), again when the colour scheme or a theme attribute changes.
+ * shown (`data/svg.ts`), again when the colour scheme or a theme attribute changes.
  */
-import { themeSvgFor } from "../../core/svg.ts";
+import { themeSvgFor } from "../../data/svg.ts";
 import { h } from "../dom.ts";
 import type { ItemViewFactory } from "./types.ts";
 

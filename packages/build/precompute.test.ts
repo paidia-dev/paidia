@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { echoDirectory } from "./fixtures.ts";
-import { composeDocument } from "../protocol/index.ts";
+import { composeDocument } from "../data/prefix.ts";
 import { outputsTemplate, partsOf, precomputePage, precomputeSite, textOf } from "./precompute.ts";
 
 /** A playgrounds directory with the echo fixture as its one package. */

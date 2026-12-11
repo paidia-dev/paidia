@@ -76,13 +76,15 @@ import {
   WidgetType,
 } from "@codemirror/view";
 import { Tag, tagHighlighter } from "@lezer/highlight";
-import type { Diagnostic, Marker, Position, Range, RemovedLine } from "../protocol/index.ts";
+import type { RemovedLine } from "../data/diff-fence.ts";
+import type { Marker } from "../data/fence.ts";
+import type { Diagnostic, Position, Range } from "../protocol/index.ts";
 import { checkChanges, diffText, type TextChange } from "./changes.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { ROLES } from "./highlight.ts";
 import { adoptStyles, sheetOf } from "./styles.ts";
 import { fallback } from "./tokens.ts";
-import { type Prefix, type PrefixLayout, prefixLayout } from "./prefix.ts";
+import { type Prefix, type PrefixLayout, prefixLayout } from "../data/prefix.ts";
 
 export type { Diagnostic, Position, Range };
 
@@ -189,7 +191,7 @@ class ReserveLine extends WidgetType {
 }
 
 /**
- * The prefix in the editor (packages/protocol/prefix.ts, D49): read-only, the setup
+ * The prefix in the editor (packages/data/prefix.ts, D49): read-only, the setup
  * hidden, the prelude and the documents of the cells this one builds on (D92) folded
  * behind one toggle, the cursor stepping over what is hidden, and line numbers
  * counted from the code. With `reserve`, the toggle's line is kept free until there is one.

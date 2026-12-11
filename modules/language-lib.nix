@@ -83,6 +83,7 @@ let
   # Only what the builder and the kit import, without tests.
   toolsFiles = [
     ../packages/protocol
+    ../packages/data
     ../packages/build
     ../packages/core
     ../packages/kernel
@@ -307,11 +308,13 @@ let
         } ${lib.optionalString (remote != { }) "--native ${native}"} $out $sourceJsonPath
       '';
 
-  # What `lib.mkLanguageNpm' runs: the site builder, the headers it imports and the protocol layer.
+  # What `lib.mkLanguageNpm' runs: the site builder, and the headers, the pure data and the
+  # protocol layer it imports.
   npmLanguageTools = lib.fileset.toSource {
     root = ../.;
     fileset = lib.fileset.difference (lib.fileset.unions [
       ../packages/protocol
+      ../packages/data
       ../packages/build
       ../packages/headers
     ]) withoutTests;

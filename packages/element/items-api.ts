@@ -4,16 +4,15 @@
  * as in a browser. Nothing here starts an engine or draws.
  */
 import { graphDataSvg } from "../core/graph.ts";
-import { itemsToMarkdown } from "../core/markdown.ts";
+import { itemsToMarkdown } from "../data/markdown.ts";
+import { toStorable, validateSnapshot } from "../data/snapshot.ts";
 import {
   applyItems,
   checkItem,
   type Item,
   type KindData,
   itemsToText,
-  toStorable,
   validateItems,
-  validateSnapshot,
 } from "../protocol/index.ts";
 import {
   array,
@@ -56,12 +55,8 @@ export const schema = {
   union,
 };
 export type { Infer, Schema } from "../protocol/schema.ts";
-export type {
-  Item,
-  ItemsDetail,
-  OutputSnapshot,
-  RunInfo,
-} from "../protocol/index.ts";
+export type { ItemsDetail, OutputSnapshot, RunInfo } from "../data/snapshot.ts";
+export type { Item } from "../protocol/index.ts";
 
 const GRAPH = "application/vnd.playground.graph+json";
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Decoding a stored file (docs/protocol.md §1): `assemble` gzips the files
  * hosts would not compress, and whoever hands the files to a worker (the

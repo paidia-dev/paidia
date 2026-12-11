@@ -8,24 +8,17 @@
  */
 export * from "./ansi.ts";
 export * from "./blobs.ts";
-export * from "./chain.ts";
 export * from "./compiled-grammar.ts";
-export * from "./diff-fence.ts";
 export * from "./directory.ts";
+export * from "./error.ts";
 export * from "./features.ts";
-export * from "./fence.ts";
 export * from "./framing.ts";
 export * from "./items.ts";
-export * from "./items-html.ts";
 export * from "./jsonrpc.ts";
 export * from "./manifest.ts";
-export * from "./messages.ts";
-export * from "./markdown.ts";
 export * from "./outputs.ts";
-export * from "./prefix.ts";
 export * from "./remote.ts";
 export * from "./roles.ts";
-export * from "./snapshot.ts";
 export * from "./text.ts";
 export {
   formatIssues,

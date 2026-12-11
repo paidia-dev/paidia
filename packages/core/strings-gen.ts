@@ -1,14 +1,14 @@
 /**
  * Writes the table of strings in `docs/styling.md` (docs/plan.md D81): every key
  * of the English catalogue with its text and the note for translators, the
- * comment above the key in `packages/protocol/messages.ts`.
+ * comment above the key in `packages/data/messages.ts`.
  *
  *   node packages/core/strings-gen.ts          check it
  *   node packages/core/strings-gen.ts --write  rewrite it
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { english, messageKeys } from "../protocol/messages.ts";
+import { english, messageKeys } from "../data/messages.ts";
 import { parseNotes } from "./locales-gen.ts";
 
 const root = join(import.meta.dirname, "..", "..");

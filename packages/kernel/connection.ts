@@ -15,6 +15,7 @@
  *
  * Nothing in a connection is a port, a frame or a window: those stay in closures here.
  */
+import { documentHash } from "../data/prefix.ts";
 import {
   type ActionParams,
   type Item,
@@ -24,7 +25,6 @@ import {
   type ProduceParams,
   type ProduceResult,
   type Role,
-  documentHash,
 } from "../protocol/index.ts";
 import { applyChanges } from "../protocol/text.ts";
 import { Admission, type By, type Provenance, type Why } from "./admit.ts";

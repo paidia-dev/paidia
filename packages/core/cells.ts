@@ -3,12 +3,13 @@
  * `id` is a **cell** in its page's `Cells`, one per root (the document, or a
  * shadow root; `cellsOf`); `dependsOn` names the cells whose documents come
  * before its own. `chainOf` finds them in dependency order; the document
- * itself is `composeChain` in the protocol layer.
+ * itself is `composeChain` in `packages/data`.
  *
  * Nothing here runs anything: a dependency's code is part of the document of
  * the cell that builds on it, and runs only when that cell runs.
  */
-import { dependencyOrder, PlaygroundError } from "../protocol/index.ts";
+import { dependencyOrder } from "../data/chain.ts";
+import { PlaygroundError } from "../protocol/index.ts";
 
 /** What a cell shows of the cells it builds on. */
 export interface Use {

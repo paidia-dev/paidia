@@ -18,7 +18,7 @@ import type {
 import type { PlaygroundError, Position } from "../../protocol/index.ts";
 import type { DocumentLayout } from "../code-range.ts";
 import type { EditorAdapter } from "../editor.ts";
-import type { Prefix } from "../prefix.ts";
+import type { Prefix } from "../../data/prefix.ts";
 import type { Provenance } from "../storage.ts";
 import type { Feature, FeatureHost } from "./feature.ts";
 import type {

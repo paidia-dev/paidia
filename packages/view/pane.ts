@@ -16,7 +16,8 @@
 import { failureText } from "../core/controls/index.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { Playground } from "../core/facade.ts";
-import type { Item, OutputSnapshot } from "../protocol/index.ts";
+import type { OutputSnapshot } from "../data/snapshot.ts";
+import type { Item } from "../protocol/index.ts";
 import { h, keyedList, set, setText } from "./dom.ts";
 import { createItemEntry, type ItemEnv } from "./item.ts";
 import { type Linker, linkerFor } from "./linker.ts";

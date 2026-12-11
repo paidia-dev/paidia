@@ -28,7 +28,7 @@ import {
   writeLicences,
 } from "./npm-common.ts";
 import { minifyCss } from "../element/sheets.ts";
-import { type Catalogue, checkCatalogue } from "../protocol/messages.ts";
+import { type Catalogue, checkCatalogue } from "../data/messages.ts";
 
 const [dir] = process.argv.slice(2);
 if (!dir) {
@@ -232,7 +232,7 @@ for (const [tag, catalogue] of Object.entries(catalogues)) {
   );
   await writeFile(
     join(dir, "locales", `${tag}.d.ts`),
-    'import type { Catalogue } from "@paidia/protocol";\ndeclare const catalogue: Catalogue;\nexport default catalogue;\n',
+    'import type { Catalogue } from "../data/messages.js";\ndeclare const catalogue: Catalogue;\nexport default catalogue;\n',
   );
 }
 // The Svelte components are source too (D89), with the declaration of each.

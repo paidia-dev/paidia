@@ -22,29 +22,30 @@
  * which may carry text of a stranger (a Markdown fence); `options.attributes`
  * is the site's own and is written as given, its names checked.
  */
+import { splitDiff } from "../data/diff-fence.ts";
+import {
+  type FenceRole,
+  FENCE_ROLES,
+  FENCE_ATTRIBUTES,
+  cleanFenceAttribute,
+  type LineMark,
+  type Marker,
+  parseFence,
+  printMarkers,
+  resolveMarkers,
+  type WordMark,
+} from "../data/fence.ts";
 import {
   type CodeToken,
   codeHtml,
   escapeAttribute,
   escapeText,
-  type FenceRole,
-  FENCE_ROLES,
-  FENCE_ATTRIBUTES,
   type ItemsHtmlOptions,
-  cleanFenceAttribute,
   itemsToHtml,
-  type LineMark,
-  type Marker,
-  type OutputSnapshot,
-  parseFence,
-  printMarkers,
-  resolveMarkers,
-  splitDiff,
-  validateSnapshot,
-  type WordMark,
-} from "../protocol/index.ts";
+} from "../data/items-html.ts";
+import { type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
 
-export { itemsToHtml } from "../protocol/index.ts";
+export { itemsToHtml } from "../data/items-html.ts";
 
 export interface StaticInput {
   /** The language package's id: the element's `language`. */

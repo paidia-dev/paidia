@@ -48,7 +48,8 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
-import { type Finding, report } from "../conformance/findings.ts";
+import { report } from "../conformance/findings.ts";
+import type { Finding } from "../protocol/finding.ts";
 import {
   type HeadersData,
   type Host,
@@ -61,10 +62,9 @@ import {
   toNginx,
   validateHeadersData,
 } from "../headers/index.ts";
+import { type Catalogue, checkCatalogue } from "../data/messages.ts";
 import {
   blobName,
-  type Catalogue,
-  checkCatalogue,
   type DirectoryIndex,
   formatIssues,
   type Manifest,

@@ -7,7 +7,8 @@
  * Items keep document positions (the package's own). `firstLine`, the line of
  * the document where the reader's code starts, converts between the two.
  */
-import type { CodeRange, HiddenPart, Position, RangeInput, Range } from "../protocol/index.ts";
+import type { CodeRange, HiddenPart, RangeInput } from "../data/snapshot.ts";
+import type { Position, Range } from "../protocol/index.ts";
 import { offsetAt } from "../protocol/text.ts";
 
 /** What the document is made of, as far as positions go. */

@@ -7,7 +7,7 @@ import {
   checkCatalogue,
   english,
   messageKeys,
-} from "../protocol/messages.ts";
+} from "../data/messages.ts";
 import { englishCatalogue, keyNotes, localeFiles, maxLengths, parseNotes } from "./locales-gen.ts";
 import { german, pseudoLatin, pseudoRtl } from "./testing-locales.ts";
 

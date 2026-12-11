@@ -11,7 +11,7 @@
  * Run and nothing else.
  */
 import type { AutorunFacts, By, Connection } from "../../kernel/index.ts";
-import { documentHash } from "../../protocol/index.ts";
+import { documentHash } from "../../data/prefix.ts";
 import { builtin } from "../model/internals.ts";
 
 /** Nothing to call: the feature runs the playground by itself. */

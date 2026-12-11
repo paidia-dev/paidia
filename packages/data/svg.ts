@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * An `image/svg+xml` item in the page's colours (docs/plan.md D39). The host
  * draws it as an `<img>`, which sees no page CSS, so before drawing it

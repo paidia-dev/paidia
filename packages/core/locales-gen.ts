@@ -1,6 +1,6 @@
 /**
  * The files a translator starts from (docs/plan.md D103), generated from the English
- * catalogue and the notes above each key in `packages/protocol/messages.ts`:
+ * catalogue and the notes above each key in `packages/data/messages.ts`:
  *
  * - `locales/en.json`: the English catalogue as flat JSON, plurals as `_one`/`_other`
  *   (the i18next layout, which Weblate, Crowdin and most tools read). A translation is a copy
@@ -21,10 +21,10 @@ import {
   messageKeys,
   placeholdersOf,
   pluralKeys,
-} from "../protocol/messages.ts";
+} from "../data/messages.ts";
 
 const root = join(import.meta.dirname, "..", "..");
-const SOURCE = join(root, "packages/protocol/messages.ts");
+const SOURCE = join(root, "packages/data/messages.ts");
 
 /** What the notes file says of one key. */
 export interface KeyNote {

@@ -15,8 +15,8 @@
  *   verdicts          a list: ✓ or ✗, name, message
  *   SVG, HTML, others a line naming the kind (no markup is copied)
  */
-import type { Diagnostic, Item, KindData, Tree } from "./outputs.ts";
-import { applyItems, itemsToText } from "./items.ts";
+import type { Diagnostic, Item, KindData, Tree } from "../protocol/outputs.ts";
+import { applyItems, itemsToText } from "../protocol/items.ts";
 
 /** A fence longer than any run of backticks in `text`. */
 function fenced(text: string, language = ""): string {

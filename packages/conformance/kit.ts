@@ -34,17 +34,17 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { decodeBlob } from "../core/encoding.ts";
+import { decodeBlob } from "../data/encoding.ts";
 import { translate } from "../core/highlight-translate.ts";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
 import { sampleText, verifyCompiled } from "../build/grammar-compile.ts";
 import { Client, Router, RpcError, Timeout } from "../kernel/node.ts";
+import { composeDocument } from "../data/prefix.ts";
 import {
   applyItems,
   checkItem,
   checkRemoteSpec,
   CloseCodes,
-  composeDocument,
   ErrorCodes,
   formatIssues,
   type Item,
@@ -66,7 +66,8 @@ import {
   workerFeatures,
   workersFor,
 } from "../protocol/index.ts";
-import { type Finding, hasProbe, report } from "./findings.ts";
+import { hasProbe, report } from "./findings.ts";
+import type { Finding } from "../protocol/finding.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
 import { checkSession } from "./session.ts";
 import {

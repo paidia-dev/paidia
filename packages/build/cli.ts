@@ -119,8 +119,8 @@ import { parseArgs } from "node:util";
 import { checkExercises, discover, type ExerciseMode } from "../conformance/exercises.ts";
 import { checkPackage, type KitOptions, report } from "../conformance/kit.ts";
 import { runWorld } from "../conformance/world-host.ts";
+import { composeDocument } from "../data/prefix.ts";
 import {
-  composeDocument,
   formatIssues,
   type Manifest,
   manifestSchema,

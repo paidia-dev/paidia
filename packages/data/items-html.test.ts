@@ -3,7 +3,7 @@ import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { type CodeToken, codeHtml, itemsToHtml } from "./items-html.ts";
 import { resolveMarkers } from "./fence.ts";
-import type { Item } from "./outputs.ts";
+import type { Item } from "../protocol/outputs.ts";
 
 const text = (data: string, extra: Partial<Item> = {}): Item => ({
   kind: "text/plain",

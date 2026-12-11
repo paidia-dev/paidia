@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, it } from "vitest";
-import { itemsToText, validateItems } from "./items.ts";
+import { itemsToText, validateItems } from "../protocol/items.ts";
 import {
   type ItemsDetail,
   type OutputSnapshot,

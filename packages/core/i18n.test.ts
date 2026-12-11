@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { catalogueWarnings, checkCatalogue, english, messageKeys } from "../protocol/messages.ts";
+import { catalogueWarnings, checkCatalogue, english, messageKeys } from "../data/messages.ts";
 import { configure } from "../kernel/config.ts";
 import {
   clearLocales,

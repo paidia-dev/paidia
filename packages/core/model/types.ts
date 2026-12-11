@@ -5,21 +5,23 @@
  */
 
 import type { By, EditorExtensionsSource } from "../../kernel/index.ts";
+import type { RemovedLine } from "../../data/diff-fence.ts";
+import type { Marker } from "../../data/fence.ts";
+import type {
+  CodeRange,
+  Fallback,
+  ItemsDetail,
+  OutputSnapshot,
+  RangeInput,
+  RunInfo,
+  RunResult,
+} from "../../data/snapshot.ts";
 import {
-  type CodeRange,
-  type Fallback,
-  type ItemsDetail,
   type OutputDecl,
-  type OutputSnapshot,
   PlaygroundError,
   type Position,
   type Diagnostic as ProtocolDiagnostic,
-  type Marker,
   type Range,
-  type RangeInput,
-  type RemovedLine,
-  type RunInfo,
-  type RunResult,
 } from "../../protocol/index.ts";
 import type { Cells, Use } from "../cells.ts";
 import type { TextChange } from "../changes.ts";

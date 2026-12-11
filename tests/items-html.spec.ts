@@ -3,7 +3,7 @@
  * markup, and class names and attributes with quotes, stay inert when the HTML is parsed.
  */
 import { expect, test } from "@playwright/test";
-import { itemsToHtml } from "../packages/protocol/index.ts";
+import { itemsToHtml } from "../packages/data/items-html.ts";
 import { renderStatic } from "../packages/static/index.ts";
 
 const HOSTILE = [

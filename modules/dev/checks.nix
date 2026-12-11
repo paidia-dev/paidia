@@ -18,8 +18,9 @@
 #               docs/*.md and .claude/rules/*.md is a tracked one, or is in the
 #               list of packages/build/doc-paths.ts (D144)
 #   reuse       reuse lint: REUSE 3.3 compliance (REUSE.toml, LICENSES/)
-#   license-headers   the SPDX header of the protocol layer (MIT OR Apache-2.0)
-#               and of the 0BSD set on every source file of each, and no GPL
+#   license-headers   the SPDX header of the protocol layer, the pure data and the
+#               worker library (MIT OR Apache-2.0) and of the 0BSD set on every
+#               source file of each, and no GPL
 #               header on any file outside packages/remote
 #   language-inputs   a package from `lib.mkLanguage' (the echo fixture, the two
 #               templates) and the scoped npm packages depend on no framework file
@@ -221,9 +222,9 @@ in
           touch $out
         '';
 
-        # The protocol layer and the 0BSD set carry their licence in a header, and
-        # no file outside the remote has a GPL one (docs/plan.md D73). The mapping
-        # of the other files is REUSE.toml's.
+        # The protocol layer, the pure data, the worker library and the 0BSD set carry
+        # their licence in a header, and no file outside the remote has a GPL one
+        # (docs/plan.md D73). The mapping of the other files is REUSE.toml's.
         license-headers =
           let
             sources = lib.fileset.toSource {
@@ -241,7 +242,7 @@ in
             cd ${sources}
             fail=0
             # REUSE-IgnoreStart
-            for f in $(find packages/protocol packages/worker -name '*.ts'); do
+            for f in $(find packages/protocol packages/data packages/worker -name '*.ts'); do
               head -n 1 "$f" | grep -qx '// SPDX-License-Identifier: MIT OR Apache-2.0' \
                 || { echo "$f: no MIT OR Apache-2.0 header"; fail=1; }
             done

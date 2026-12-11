@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { createTranslator, type MessageKey } from "../i18n.ts";
 import type { Playground } from "../facade.ts";
-import { english } from "../../protocol/messages.ts";
+import { english } from "../../data/messages.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
 import {
   BUILT_IN,

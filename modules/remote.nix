@@ -37,7 +37,7 @@ let
   ];
   worldSource = source [
     ../packages/protocol
-    ../packages/core/encoding.ts
+    ../packages/data/encoding.ts
     ../packages/frame/world.ts
     ../packages/conformance/world-cli.ts
     ../packages/conformance/world-host.ts

@@ -7,9 +7,9 @@
  * validates what it receives with `validateSnapshot` and prints it with
  * `itemsToMarkdown` or `itemsToText`, without a browser.
  */
-import { validateItems, type ItemIssue } from "./items.ts";
-import type { Item } from "./outputs.ts";
-import type { Probe } from "./manifest.ts";
+import { validateItems, type ItemIssue } from "../protocol/items.ts";
+import type { Item } from "../protocol/outputs.ts";
+import type { Probe } from "../protocol/manifest.ts";
 import {
   array,
   literal,
@@ -20,8 +20,8 @@ import {
   string,
   validate,
   unknown,
-} from "./schema.ts";
-import type { Position } from "./text.ts";
+} from "../protocol/schema.ts";
+import type { Position } from "../protocol/text.ts";
 
 /** Which hidden part of the document a range lies in; absent: the reader's code. */
 export type HiddenPart = "setup" | "prelude";
@@ -161,8 +161,8 @@ export {
   PlaygroundError,
   type PlaygroundErrorCode,
   type PlaygroundErrorDetails,
-} from "./error.ts";
-import type { PlaygroundError } from "./error.ts";
+} from "../protocol/error.ts";
+import type { PlaygroundError } from "../protocol/error.ts";
 
 /** Why a package's first variant did not run: no variant's probes pass, or the frame refused it. */
 export type Fallback =

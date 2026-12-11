@@ -7,7 +7,8 @@
  */
 import type { Playground } from "../core/facade.ts";
 import { rangeHas, rangesOverlap } from "../core/ranges.ts";
-import type { CodeRange, Range } from "../protocol/index.ts";
+import type { CodeRange } from "../data/snapshot.ts";
+import type { Range } from "../protocol/index.ts";
 
 /** What an item links to: the playground's document (D39). */
 export interface Linker {

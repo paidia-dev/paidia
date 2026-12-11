@@ -9,8 +9,9 @@
  * The facade loads it when a playground declares `markers`, `bands` or deleted lines, and at the
  * first read of what is marked, linked or hovered; a call made before it is in is held until it is.
  */
-import type { CodeRange, Item, Marker, Position, Range, RangeInput } from "../../protocol/index.ts";
-import { parseFence } from "../../protocol/fence.ts";
+import { type Marker, parseFence } from "../../data/fence.ts";
+import type { CodeRange, RangeInput } from "../../data/snapshot.ts";
+import type { Item, Position, Range } from "../../protocol/index.ts";
 import { resolveRange, toCodeRange, toDocumentRange } from "../code-range.ts";
 import { builtin } from "../model/internals.ts";
 import type { Band, MarksKeys } from "../model/types.ts";

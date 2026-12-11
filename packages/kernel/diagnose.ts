@@ -3,7 +3,7 @@
  * itself and names the cause. On its own so that a page's entry can offer it without the
  * frame host.
  */
-import { PlaygroundError } from "../protocol/snapshot.ts";
+import { PlaygroundError } from "../protocol/error.ts";
 
 /**
  * What the page finds when it fetches a frame document itself (docs/plan.md

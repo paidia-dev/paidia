@@ -23,7 +23,7 @@ import {
   union,
   unknown,
 } from "../protocol/schema.ts";
-import { tokenAt } from "../core/svg.ts";
+import { tokenAt } from "../data/svg.ts";
 import type { CatalogView } from "./catalog.ts";
 import { setFrameDocument } from "./html.ts";
 

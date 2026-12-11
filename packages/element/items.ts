@@ -7,7 +7,7 @@
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { Playground as Model } from "../core/facade.ts";
 import { refreshStyles } from "../core/styles.ts";
-import type { ItemsDetail, OutputSnapshot } from "../protocol/index.ts";
+import type { ItemsDetail, OutputSnapshot } from "../data/snapshot.ts";
 import { type ItemsView, type ItemsViewProps, mountItems } from "../view/items-view.ts";
 import { resolveTarget, watchModels } from "./bind.ts";
 import { adoptElementStyles, fire, messagesOf, setStates, watchSize } from "./common.ts";

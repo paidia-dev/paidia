@@ -7,7 +7,7 @@
 import type { MessageOverrides } from "../core/i18n.ts";
 import { refreshStyles } from "../core/styles.ts";
 import type { Playground as Model } from "../core/facade.ts";
-import type { OutputSnapshot } from "../protocol/index.ts";
+import type { OutputSnapshot } from "../data/snapshot.ts";
 import { h, set } from "../view/dom.ts";
 import { createViewMessages } from "../view/messages.ts";
 import type { CompareLayout } from "../view/compare.ts";

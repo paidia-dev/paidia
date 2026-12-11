@@ -6,7 +6,8 @@
  */
 
 import { type By, type CatalogView, siteSettings } from "../kernel/index.ts";
-import type { OutputDecl, Position, Range, RangeInput } from "../protocol/index.ts";
+import type { RangeInput } from "../data/snapshot.ts";
+import type { OutputDecl, Position, Range } from "../protocol/index.ts";
 import type { Use } from "./cells.ts";
 import type { TextChange } from "./changes.ts";
 import type { EditorFactory, Keymap } from "./editor.ts";
