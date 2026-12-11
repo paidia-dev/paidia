@@ -459,9 +459,10 @@ export class Model extends EventTarget {
 
   /**
    * The grammar's tokens of the code: empty until the highlighter's chunk has loaded (the first
-   * call starts it, and the listeners hear when it is there; D112).
+   * call starts it, and the listeners hear when it is there; D112). The same array until the code
+   * changes.
    */
-  tokens(): Token[] {
+  tokens(): readonly Token[] {
     return tokens(this.#m);
   }
 

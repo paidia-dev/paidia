@@ -187,7 +187,7 @@ export interface Playground extends EventTarget {
    * server that offers it, or in a read-only editor (D94).
    */
   command(name: "rename" | "code-actions"): Promise<boolean>;
-  tokens(): Token[];
+  tokens(): readonly Token[];
   mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
   /** What hovering an output marks (an item's range); `null` clears. */
   link(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;

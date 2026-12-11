@@ -9,8 +9,12 @@ import type { Highlighter, Token } from "../highlight.ts";
 import type { Parts } from "./parts.ts";
 import { touched } from "./state.ts";
 
-/** A model's highlighter: the one being loaded, the one that is there. */
+/** A model's tokens, made when they are read, and the highlighter that makes them. */
 export class TokensState {
+  /** What `tokens()` gave last; the same array until what it was made of changes. */
+  list: readonly Token[] = [];
+  /** What `list` was made of; nothing while there is no highlighter. */
+  of: { readonly highlighter: Highlighter; readonly code: string } | undefined;
   /** The highlighter of the package being used, once its chunk, grammar and patterns are there (D112, D121). */
   highlighter: Highlighter | undefined;
   highlighting: Promise<Highlighter> | undefined;
@@ -18,19 +22,34 @@ export class TokensState {
   highlightingFor: unknown;
 }
 
-export function tokens(me: Parts): Token[] {
+/**
+ * The tokens of the code as it is now: the array of the last call unless the code or the
+ * highlighter, which is one package's with its grammar, changed since. The first call loads the
+ * highlighter, and until it is there the array is empty.
+ */
+export function tokens(me: Parts): readonly Token[] {
+  const own = me.tokens;
   const l = me.session.conn?.package;
-  if (!l) return [];
-  if (!me.tokens.highlighter || me.tokens.highlightingFor !== l.grammarSource) {
-    void loadHighlight(me, l).then(
-      () => touched(me, true),
-      () => {},
-    );
-    return [];
+  const highlighter = l && own.highlightingFor === l.grammarSource ? own.highlighter : undefined;
+  if (!l || !highlighter) {
+    // The listeners hear once when it is there: they are told at most once a microtask.
+    if (l)
+      void loadHighlight(me, l).then(
+        () => touched(me, true),
+        () => {},
+      );
+    if (own.of) own.list = [];
+    own.of = undefined;
+    return own.list;
   }
-  return me.tokens.highlighter
-    .tokenize(l.grammar, me.model.code)
-    .filter((t) => t.classes !== "" && t.to > t.from);
+  const { code } = me.model;
+  if (own.of?.highlighter !== highlighter || own.of.code !== code) {
+    own.of = { highlighter, code };
+    own.list = highlighter
+      .tokenize(l.grammar, code)
+      .filter((t) => t.classes !== "" && t.to > t.from);
+  }
+  return own.list;
 }
 
 /** The package's highlighter: the chunk, then the grammar, which nothing fetched before this. */

@@ -9,6 +9,7 @@ import { Cells } from "../cells.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { cells } from "../features/cells.ts";
 import { lsp } from "../features/lsp.ts";
+import { Highlighter } from "../highlight.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "./model.ts";
 import { snapshotOf } from "./outputs.ts";
@@ -135,7 +136,12 @@ let rigs = 0;
 function rig(options: Partial<PlaygroundOptions> = {}, manifest = toy) {
   const engine = new FakeEngine();
   const scope = `model-${++rigs}`;
-  const language = fakeLanguage({ manifest, engine });
+  const grammarData = {
+    name: "toy",
+    scopeName: "source.toy",
+    patterns: [{ match: "\\blet\\b", name: "keyword.control.toy" }],
+  };
+  const language = fakeLanguage({ manifest, engine, grammarData });
   fakes.set(
     scope,
     fakeRegistry(async () => language),
@@ -325,5 +331,37 @@ describe("the snapshot's slices", () => {
     expect(picked.get().outputs).toBe(model.snapshot.outputs);
     expect(picked.get()).not.toBe(before);
     expect(model.select((s) => s).get()).toBe(model.snapshot);
+  });
+});
+
+describe("the tokens", () => {
+  it("are made once a change, when they are read, and announced once when they can be", async () => {
+    const { model } = rig({ code: "let x" });
+    const settled = () => new Promise((done) => setTimeout(done));
+    await model.ready;
+    await settled();
+    const tokenize = vi.spyOn(Highlighter.prototype, "tokenize");
+    const told = vi.fn();
+    model.subscribe(told);
+    const none = model.tokens();
+    expect(none).toEqual([]);
+    expect(model.tokens()).toBe(none);
+    await vi.waitFor(() => expect(told).toHaveBeenCalled());
+    await settled();
+    expect(told).toHaveBeenCalledOnce();
+    // Nobody read them since: nothing was tokenized.
+    expect(tokenize).not.toHaveBeenCalled();
+    const first = model.tokens();
+    expect(first).toEqual([{ from: 0, to: 3, classes: "pg-t-keyword" }]);
+    model.setup = "hidden";
+    expect(model.tokens()).toBe(first);
+    expect(tokenize).toHaveBeenCalledOnce();
+    model.loadText("x let");
+    model.loadText("xy let");
+    expect(tokenize).toHaveBeenCalledOnce();
+    expect(model.tokens()).toEqual([{ from: 3, to: 6, classes: "pg-t-keyword" }]);
+    expect(model.tokens()).toBe(model.tokens());
+    expect(tokenize).toHaveBeenCalledTimes(2);
+    tokenize.mockRestore();
   });
 });
