@@ -42,14 +42,13 @@ and not built:
   start (D141); the command line as a table, with its `--help` printed from it (D142); the
   catalogues in 19 languages (D103); the snapshot seam (D100).
 
-Next, the rest of D133 to D143 (the decision's file comes with the work): the core and the worker
-library on the rows of the protocol's methods (D133); every `import()` as the value of a `load`
-property (21 files are still exempt, D135); every validator on `schema.ts`; one feature host (the
-rest of D137); `extend()` and editor parts per rung; attributes as a table; view parts that redraw
-only for their own state; one matcher for headers, used by the server and by `paidia verify`, and a
-schema for the remote's limits file (D142). Then, by D108's table: sessions kept between runs (W22),
-input during a run (W21), behaviour lost to size restored, the documents, the release candidate
-(W27). Before 1.0.0, a review of security and of the public API.
+Next, the rest of D133 to D143 (the decision's file comes with the work): every `import()` as the
+value of a `load` property (21 files are still exempt, D135); every validator on `schema.ts`; one
+feature host (the rest of D137); `extend()` and editor parts per rung; attributes as a table; view
+parts that redraw only for their own state; one matcher for headers, used by the server and by
+`paidia verify`, and a schema for the remote's limits file (D142). Then, by D108's table: sessions
+kept between runs (W22), input during a run (W21), behaviour lost to size restored, the documents,
+the release candidate (W27). Before 1.0.0, a review of security and of the public API.
 
 ## Hard rules
 
@@ -124,7 +123,7 @@ no other.
 | `nix/inputs/` | the partition's inputs and their lock (D70) |
 | `packages/protocol/` | the manifest, JSON-RPC, every method between the page and a worker as a frozen row (`methods.ts`: `METHOD`, `METHODS`), and the items: types and validators; what a language package depends on (D77) |
 | `packages/data/` | pure data over the protocol: the fence notation, snapshots, items as Markdown and HTML, the composed document, the message catalogue (D67, D132); the export `paidia/data`, and an npm package of its own, `@paidia/data` (D135) |
-| `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only its `index.ts` (D111); an engine is its public class (`engine.ts`) and one module for each job in `engine/`, functions over one record, `EngineParts`, that no other file imports (D133; a test holds it); one peer that sends and serves every method by its row and checks what a worker says (`peer.ts`, D133; `rpc.ts`, the client of strings, under Node only); what it checks with, frozen when it loads (`frozen.ts`; a schema or list the kernel comes to use is named there, and `frozen.test.ts` finds one that is not) |
+| `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only its `index.ts` (D111); an engine is its public class (`engine.ts`) and one module for each job in `engine/`, functions over one record, `EngineParts`, that no other file imports (D133; a test holds it); one peer that sends and serves every method by its row and checks what a worker says (`peer.ts`, D133); a connection (`connection.ts`): `call`, `tell`, `on`, `initialize` by the rows, and the groups `package`, `admission` and `remote` (D133); `rpc.ts`, the raw JSON-RPC driver under Node, imported only by `node.ts` and tests (`biome.json`); the router (`router.ts`), which gives the workers integer request ids of its own (D133); what it checks with, frozen when it loads (`frozen.ts`; a schema or list the kernel comes to use is named there, and `frozen.test.ts` finds one that is not) |
 | `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists that the kernel and the build loop over (`rules.ts`, `index.ts`, `node.ts`) (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
 | `packages/core/` | the model without a framework (a module per concern, D137), its features, the editor, the highlighter, the language-server session, the controls as data, translation (D117, D114, D112, D85, D116, D103, D136) |
@@ -135,7 +134,7 @@ no other.
 | `packages/static/` | a playground as HTML, with no DOM (D86) |
 | `packages/themes/` | the theme presets and the builder page (D83) |
 | `packages/testing/` | helpers for browser tests, for any project (D69) |
-| `packages/worker/` | the library for a worker written in TypeScript (D77) |
+| `packages/worker/` | the library for a worker written in TypeScript: `serve()` handles each method by its row and answers parameters that do not fit with `InvalidParams` (D77, D133) |
 | `packages/remote/` | the server that runs a site's engines in jails (D71). AGPL-3.0-or-later |
 | `packages/build/` | the `paidia` command (`cli.ts`) and what it runs: packages, playgrounds directories, engines, npm packages (D67, D68, D82); the main npm package's exports as data (`npm-exports.ts`) and its tree for a bundler (`npm-dist.ts`, D135) |
 | `packages/headers/`, `packages/serve/` | headers as data, rendered per host; a built directory served with them (D68, D75) |
@@ -165,8 +164,8 @@ them.
 | `nix fmt` | format everything (a hook formats each edited file) |
 | `node packages/core/locales-gen.ts --write` | regenerate `locales/en.json`, `en.notes.json`, `en.po` after a message key or note changes (a test holds them equal; `strings-gen.ts --write` does the table in `docs/styling.md`) |
 | `node packages/themes/generate.ts --write` | regenerate `packages/themes/css/` after a token or preset change (a test holds them equal; `node packages/core/tokens-gen.ts --write` does the defaults in the view's sheets and the table in `docs/styling.md`) |
-| `node packages/protocol/write-schemas.ts` | regenerate `schemas/` after a protocol change |
-| `node packages/adapters/gen/write.ts --write` | regenerate what is printed from `packages/element/api.ts` and `modules.ts` (docs, manifests, wrappers, types) and from the first lines of `docs/decisions/` (`docs/plan.md`), after changing one |
+| `node packages/protocol/write-schemas.ts` | regenerate `schemas/` after a protocol change (a method's schemas are its row's; `methods.v1.json` holds those with no file of their own) |
+| `node packages/adapters/gen/write.ts --write` | regenerate what is printed from `packages/element/api.ts` and `modules.ts` (docs, manifests, wrappers, types), from the first lines of `docs/decisions/` (`docs/plan.md`) and from the rows of `packages/protocol/methods.ts` (the tables of methods in `docs/protocol.md`), after changing one |
 | `node packages/element/sizes.ts <element-dir> [--write\|--check <graph>]` | the size report, with each change against `docs/sizes.md`; `<graph>` is what `build.ts <element-dir> <graph>` writes; the file's header has the rest (D131, D135) |
 | `paidia check <dir>` | check a built language package; `--engines <dir>` or `--remote <url>` runs it through a remote. The command's other subcommands and options are in the header of `packages/build/cli.ts` |
 | `paidia remote status\|drain\|resume [--socket <path>]` | talks to a running remote's control socket (D93): drain refuses new sessions with 4503 while running ones finish |
