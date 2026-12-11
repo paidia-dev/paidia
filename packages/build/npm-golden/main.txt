@@ -289,6 +289,7 @@ kernel/index.js
 kernel/launch-remote.js
 kernel/negotiation.js
 kernel/node.js
+kernel/peer.js
 kernel/probes.js
 kernel/reader.js
 kernel/registry.js

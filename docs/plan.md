@@ -143,6 +143,7 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D130](decisions/D130.md). The size trim (2026-12-07)
 - [D131](decisions/D131.md). Seams before features, rules for code, and size as a report (2026-12-11)
 - [D132](decisions/D132.md). `packages/data`: the protocol package holds the protocol, pure data is a layer of its own (2026-12-11)
+- [D133](decisions/D133.md). One table of methods, and one peer that sends and serves by it (2026-12-11)
 - [D134](decisions/D134.md). The security switches are objects, and their users loop over a list (2026-12-11)
 - [D135](decisions/D135.md). The bundler makes the chunks, one plugin pins them, a check reads them back (2026-12-11)
 - [D136](decisions/D136.md). One reader for data from outside, a frozen catalogue, and a site's own words (2026-12-11)
