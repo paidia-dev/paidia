@@ -8,7 +8,7 @@ import type { OutputSnapshot } from "../../data/snapshot.ts";
 import { PlaygroundError } from "../../protocol/index.ts";
 import type { Store } from "../store.ts";
 import { trackText } from "./document.ts";
-import { readOnly } from "./model.ts";
+import { readOnly } from "./editor-attach.ts";
 import { isStaleOut, snapshotOf } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { hasLanguageServer } from "./session.ts";

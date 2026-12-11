@@ -6,7 +6,8 @@
 
 import type { CatalogView } from "../../kernel/index.ts";
 import type { DocumentState } from "./document.ts";
-import type { AttachState, HostsState, Model } from "./model.ts";
+import type { AttachState } from "./editor-attach.ts";
+import type { HostsState, Model } from "./model.ts";
 import type { OutputsState } from "./outputs.ts";
 import type { SessionState } from "./session.ts";
 import type { SnapshotState } from "./state.ts";

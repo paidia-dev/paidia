@@ -21,8 +21,9 @@ import {
   type Role,
 } from "../../protocol/index.ts";
 import { composedDocument, makeWhy, trust } from "./document.ts";
+import { editorRung, needEditor } from "./editor-attach.ts";
 import { reachesRemote } from "./internals.ts";
-import { editorRung, installed, needEditor } from "./model.ts";
+import { installed } from "./model.ts";
 import { produceDue } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { refresh } from "./state.ts";
