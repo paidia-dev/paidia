@@ -1,0 +1,31 @@
+{
+  "id": "hostile-methods",
+  "name": "Hostile methods",
+  "version": "1.0.0",
+  "aliases": [],
+  "extensions": [".hostile"],
+  "grammar": {
+    "scopeName": "source.hostile-methods",
+    "path": "hostile-methods.tmLanguage.json"
+  },
+  "workers": [
+    {
+      "id": "server",
+      "serves": ["lsp", "outputs"],
+      "variants": [
+        { "runtime": "js", "entry": "worker.js", "files": ["worker.js"], "policy": "wasm" }
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "run",
+      "title": "Output",
+      "triggers": ["run"],
+      "timeoutMs": 10000,
+      "kinds": ["text/plain"]
+    }
+  ],
+  "examples": [],
+  "license": "MIT OR Apache-2.0"
+}
