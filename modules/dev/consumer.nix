@@ -24,7 +24,8 @@
 #                           in one directory; the locks are made like the Astro site's;
 #                           tests/frameworks.spec.ts runs them (E2E_FRAMEWORKS); the Vite site
 #                           also has /ext/, a third party's control, feature and item view on a
-#                           strict page (tests/ext.spec.ts, D124)
+#                           strict page (tests/ext.spec.ts, D124), and /bundle/, /two-copies/ and
+#                           /tag-and-wrapper/, the pages of one kernel (tests/dist.spec.ts, D135)
 #
 # To change a site's dependencies: link `nix build .#npm', `.#npm-protocol' and `.#npm-worker'
 # to .paidia, .paidia-protocol and .paidia-worker in tests/consumer (or tests/consumers/<name>)
@@ -101,6 +102,18 @@
       playgrounds = self.lib.mkPlaygrounds pkgs {
         packages = [ config.packages.echo ];
       };
+      # With the hostile package of the escape tables, which tests/dist.spec.ts runs on bundled pages.
+      frameworksPlaygrounds = self.lib.mkPlaygrounds pkgs {
+        packages = [
+          config.packages.echo
+          (self.lib.mkLanguage pkgs {
+            id = "escape";
+            src = ../../tests/packages/escape;
+            source = lib.importJSON ../../tests/packages/escape/source.json;
+            nodeModules = config.packages.node-modules;
+          })
+        ];
+      };
     in
     {
       packages.consumer-site =
@@ -160,7 +173,7 @@
             # components have their own checkers).
             node node_modules/vue-tsc/bin/vue-tsc.js -p tsconfig.json
             node node_modules/svelte-check/bin/svelte-check --tsconfig tsconfig.svelte.json --fail-on-warnings
-            PLAYGROUNDS_DIR=${playgrounds} node build.ts $out
+            PLAYGROUNDS_DIR=${frameworksPlaygrounds} node build.ts $out
           '';
 
       # Angular (D89): its own build, which compiles the templates ahead of time and prerenders
@@ -222,6 +235,11 @@
           fi
         done
         [ -f $site/paidia/index.json ] || fail "no playgrounds directory"
+        # A site's bundler made these scripts: none may name what would give a frame the page's origin.
+        [ -f $site/assets/bundle-client.js ] || fail "no scripts in assets/"
+        if grep -rl --include='*.js' 'allow-same-origin' $site; then
+          fail "a script names allow-same-origin"
+        fi
         touch $out
       '';
     };

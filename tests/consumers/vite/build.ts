@@ -135,6 +135,22 @@ await build({
     },
   },
 });
+// One kernel for a page (D135, tests/dist.spec.ts): each page's bundle by itself, as a site's is.
+for (const name of ["client", "second", "wrapper"])
+  await build({
+    configFile: false,
+    logLevel: "warn",
+    plugins: [shares()],
+    build: {
+      outDir: out,
+      emptyOutDir: false,
+      target: "es2022",
+      rollupOptions: {
+        input: { [`bundle-${name}`]: join(import.meta.dirname, `src/bundle/${name}.ts`) },
+        output,
+      },
+    },
+  });
 process.env["NODE_ENV"] = "development";
 await build({
   configFile: false,
@@ -172,13 +188,22 @@ const hydrationHash = createHash("sha256")
 /** What the third party's page adds: Trusted Types enforced, with the framework's two policies only (D122). */
 const ENFORCED = "; require-trusted-types-for 'script'; trusted-types paidia paidia-loader";
 
-const page = (title: string, body: string, client: string, enforced = false) => `<!doctype html>
+/** The script tag of a page that loads the built elements as they are. */
+const SCRIPT_TAG = '<script type="module" src="/paidia/element/define.js"></script>';
+
+const page = (
+  title: string,
+  body: string,
+  client: string,
+  enforced = "",
+  head = "",
+) => `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="${(client.startsWith("solid") ? policy.replace("script-src 'self'", `script-src 'self' 'sha256-${hydrationHash}'`) : policy) + (enforced ? ENFORCED : "")}" />
+    <meta http-equiv="Content-Security-Policy" content="${(client.startsWith("solid") ? policy.replace("script-src 'self'", `script-src 'self' 'sha256-${hydrationHash}'`) : policy) + enforced}" />
     <title>${title}</title>
-    ${client.startsWith("solid") ? hydration : ""}
+    ${client.startsWith("solid") ? hydration : head}
   </head>
   <body>
     <div id="root">${body}</div>
@@ -234,8 +259,38 @@ const extBody = `<paidia-playground id="marked" language="echo" base="/paidia/" 
 await mkdir(join(out, "ext"), { recursive: true });
 await writeFile(
   join(out, "ext", "index.html"),
-  page("third-party extensions", extBody, "ext-client", true),
+  page("third-party extensions", extBody, "ext-client", ENFORCED),
 );
+// The pages of tests/dist.spec.ts (D135): a bundle with the model, the elements and the site's own
+// CodeMirror, under Trusted Types with the one policy a bundle needs; that mistake, a second copy
+// beside a script tag; and a wrapper beside a script tag, which is none.
+const playground = (id: string, attributes = "") =>
+  `<paidia-playground id="${id}" language="echo"${attributes}><pre><code class="language-echo">echo "${id}"</code></pre></paidia-playground>`;
+for (const [name, html] of [
+  [
+    "bundle",
+    page(
+      "a bundle",
+      `${playground("lesson")}${playground("remote", ' remote="school"')}<output id="model"></output>`,
+      "bundle-client",
+      "; require-trusted-types-for 'script'; trusted-types paidia",
+    ),
+  ],
+  [
+    "two-copies",
+    page(
+      "two copies",
+      `${playground("first")}<button type="button" id="second">Start the second copy</button><output id="configured"></output><output id="ran"></output>`,
+      "bundle-second",
+      "",
+      SCRIPT_TAG,
+    ),
+  ],
+  ["tag-and-wrapper", page("a script tag and a wrapper", "", "bundle-wrapper", "", SCRIPT_TAG)],
+] as const) {
+  await mkdir(join(out, name), { recursive: true });
+  await writeFile(join(out, name, "index.html"), html);
+}
 await cp(playgrounds, join(out, "paidia"), { recursive: true });
 
 // Each wrapper's own module, as a site's production build keeps it: the wrapper bundled alone,

@@ -19,7 +19,8 @@
     "src/solid",
     "src/vue",
     "src/server.ts",
-    "src/ext"
+    "src/ext",
+    "src/bundle"
   ],
   "exclude": [".paidia", "dist"]
 }
