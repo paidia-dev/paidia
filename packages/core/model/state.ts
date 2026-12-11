@@ -7,7 +7,8 @@
 import type { OutputSnapshot } from "../../data/snapshot.ts";
 import { PlaygroundError } from "../../protocol/index.ts";
 import type { Store } from "../store.ts";
-import { hasLanguageServer, isStaleOut, readOnly, snapshotOf, trackText } from "./model.ts";
+import { trackText } from "./document.ts";
+import { hasLanguageServer, isStaleOut, readOnly, snapshotOf } from "./model.ts";
 import type { Parts } from "./parts.ts";
 import type { ModelSnapshot, Phase, PlaygroundEventMap, PlaygroundState } from "./types.ts";
 

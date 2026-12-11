@@ -5,14 +5,8 @@
  */
 
 import type { CatalogView } from "../../kernel/index.ts";
-import type {
-  AttachState,
-  DocumentState,
-  HostsState,
-  Model,
-  OutputsState,
-  SessionState,
-} from "./model.ts";
+import type { DocumentState } from "./document.ts";
+import type { AttachState, HostsState, Model, OutputsState, SessionState } from "./model.ts";
 import type { SnapshotState } from "./state.ts";
 import type { PlaygroundOptions } from "./types.ts";
 

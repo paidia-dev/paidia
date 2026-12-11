@@ -27,12 +27,10 @@
  * place workers start.
  *
  * The class is the public object and the wiring (D137). What it does is in the modules beside it:
- * `state.ts` (the snapshot), as functions over one record of the model's state (`parts.ts`), each
- * taking it first, as `me`.
+ * `state.ts` (the snapshot), `document.ts` (code, provenance, composition), as functions over one
+ * record of the model's state (`parts.ts`), each taking it first, as `me`.
  */
 
-import { composeChain, usedDocuments } from "../../data/chain.ts";
-import { documentHash, type Prefix } from "../../data/prefix.ts";
 import {
   type CodeRange,
   type ItemsDetail,
@@ -59,8 +57,6 @@ import {
   type RunLimits,
   settings,
   siteSettings,
-  type Why,
-  type WhyDocument,
 } from "../../kernel/index.ts";
 import {
   applyItems,
@@ -76,10 +72,9 @@ import {
   releasedRefs,
 } from "../../protocol/index.ts";
 import { CELL, type Cell, cellsOf } from "../cells.ts";
-import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
+import { diffText, type TextChange } from "../changes.ts";
 import {
   codeRangeOf,
-  type DocumentLayout,
   firstLineOf,
   resolveRange,
   toCodeRange as toCode,
@@ -91,25 +86,33 @@ import type {} from "../features/input.ts";
 import type { Highlighter, Token } from "../highlight.ts";
 import type { Provenance } from "../storage.ts";
 import { createStore, type Selection } from "../store.ts";
-import type {
-  CodeChange,
-  DocumentContribution,
-  DocumentPart,
-  Feature,
-  FeatureApis,
-  FeatureHost,
-  Link,
-  Slice,
-} from "./feature.ts";
+import {
+  applyChanges,
+  codeChanged,
+  composedDocument,
+  contributed,
+  DocumentState,
+  documentChanged,
+  documentLayout,
+  editorPrefix,
+  hidden,
+  ignored,
+  insertText,
+  loadStored,
+  loadText,
+  localChange,
+  makeWhy,
+  provenanceIs,
+  trust,
+} from "./document.ts";
+import type { Feature, FeatureApis, FeatureHost, Link, Slice } from "./feature.ts";
 import {
   BUILTIN,
   type BuiltinFeature,
   type BuiltinHost,
-  type ComposedDocument,
   type EngineClient,
   type Internals,
   reachesRemote,
-  type StoredSource,
 } from "./internals.ts";
 import type { Parts } from "./parts.ts";
 import { trackSince } from "./since.ts";
@@ -317,46 +320,6 @@ function runHandle(
   return handle as Run;
 }
 
-/** A model's document: the code and its hidden parts, who wrote it, what features add to it. */
-export class DocumentState {
-  readonly original: string;
-  code: string;
-  setup: string | undefined;
-  prelude: string | undefined;
-  tests: string | undefined;
-  // The page's cells: this one is found by its id, and what it builds on is the `cells` feature's (D92, D117).
-  offCell: (() => void) | undefined;
-  declared: (Playground | string)[];
-  /** The host wrote the code: a stored or shared program never replaces it. */
-  hostOwned = false;
-  /** Who wrote the code (D105), and how many times that changed: a consent is for one stretch. */
-  provenance: Provenance = "page";
-  /** When (`performance.now()`) the composed text or its provenance last changed: a press before it admits nothing (D115). */
-  since = 0;
-  textKey = "";
-  /** The composed text as of the last change and the one before it: the reader's typing carries the admission from one to the other. */
-  composed = "";
-  lastTyped = false;
-  /** Stored or shared code is looked up: the editor waits for it. */
-  loaded!: Promise<void>;
-  nextBy: "host" | undefined;
-  readonly codeListeners = new Set<(change: CodeChange) => void>();
-  readonly contributions = new Set<() => DocumentContribution>();
-  /** Where code may come from at the start: a share link, a store. */
-  readonly sources = new Set<StoredSource>();
-  edited = false;
-  noted = false;
-
-  constructor(options: PlaygroundOptions) {
-    this.original = options.code ?? "";
-    this.code = this.original;
-    this.setup = options.setup;
-    this.prelude = options.prelude;
-    this.tests = options.tests;
-    this.declared = [...(options.dependsOn ?? [])];
-  }
-}
-
 /** The engine's side of a model: its connection and where that is being placed, the language server's state. */
 export class SessionState {
   /** The kernel's connection to the engine (D111): admission happens inside it. */
@@ -456,7 +419,7 @@ function bind(me: Parts, conn: Connection): void {
 }
 
 /** Moves the code to the engine its provenance calls for, when that changed. */
-function placeEngine(me: Parts): void {
+export function placeEngine(me: Parts): void {
   const current = me.session.conn;
   if (!current || me.disposed || me.session.placing || current.suits(trust(me))) return;
   me.session.offEngine?.call(me.model);
@@ -518,93 +481,8 @@ function language(me: Parts): LanguageInfo | undefined {
   };
 }
 
-/**
- * The composed document's provenance: its most foreign part (D109 row 8, D115). The cells it
- * builds on count, so a page cell that builds on a link's code runs where that code does.
- */
-function trust(me: Parts): Provenance {
-  if (me.document.provenance === "foreign") return "foreign";
-  // A part that does not say who wrote it is foreign (D117).
-  for (const part of contributed(me).before)
-    if (part.provenance === undefined || part.provenance === "foreign") return "foreign";
-  return me.document.provenance;
-}
-
-/** When the composed text, or what it builds on, last changed: the latest over the cells. */
-function sinceNow(me: Parts): number {
-  let latest = me.document.since;
-  for (const part of contributed(me).before) latest = Math.max(latest, part.since ?? 0);
-  return latest;
-}
-
-/**
- * Notes that the composed text or its provenance may have changed: `since` becomes now when it
- * did. Gives the text before and after, for the admission the reader's typing carries.
- */
-export function trackText(me: Parts): { before: string; after: string } {
-  const doc = composedDocument(me);
-  const key = JSON.stringify([doc.text, me.document.provenance]);
-  const before = me.document.composed;
-  if (key !== me.document.textKey) {
-    me.document.textKey = key;
-    me.document.composed = doc.text;
-    me.document.since = performance.now();
-  }
-  return { before, after: me.document.composed };
-}
-
-/** Records who wrote the code now; the snapshot follows. */
-function provenanceIs(me: Parts, provenance: Provenance): void {
-  if (me.document.provenance === provenance) return;
-  me.document.provenance = provenance;
-  trackText(me);
-  placeEngine(me);
-  touched(me);
-}
-
-/** The reader typed here: foreign text stays foreign (D115), any other becomes theirs. */
-function readerWrote(me: Parts): void {
-  if (me.document.provenance !== "foreign") provenanceIs(me, "reader");
-}
-
-function loadText(
-  me: Parts,
-  text: string,
-  options: { provenance?: "page" | "foreign" } = {},
-): void {
-  const next = String(text);
-  const as = options.provenance ?? "page";
-  if (as !== "page" && as !== "foreign")
-    throw new TypeError(
-      `loadText(text, { provenance }): "page" or "foreign", not ${JSON.stringify(as)}`,
-    );
-  me.document.hostOwned = true;
-  // The site wrote all of it, unless it says the text is not its own, or it sets the foreign
-  // text it already holds (`code = code` keeps `foreign`, D115).
-  if (as === "foreign" || (me.document.provenance === "foreign" && next === me.model.code))
-    provenanceIs(me, "foreign");
-  else provenanceIs(me, "page");
-  me.session.conn?.dropCarry();
-  if (me.attach.editor) me.attach.editor.applyRemote(diffText(me.attach.editor.text(), next));
-  else {
-    me.document.code = next;
-    documentChanged(me, "host");
-  }
-}
-
-/** The hidden parts changed: an editor holds them in its document, so it is made again. */
-function hidden(
-  me: Parts,
-  parts: { setup?: string | undefined; prelude?: string | undefined },
-): void {
-  if ("setup" in parts) me.document.setup = parts.setup;
-  if ("prelude" in parts) me.document.prelude = parts.prelude;
-  remakeEditor(me);
-  refresh(me);
-}
-
 /** An editor holds the hidden parts in its document: a new one is made with the code as it is. */
-function remakeEditor(me: Parts): void {
+export function remakeEditor(me: Parts): void {
   const host = me.attach.host;
   if (me.attach.editor && host) {
     me.document.code = me.attach.editor.text();
@@ -613,141 +491,7 @@ function remakeEditor(me: Parts): void {
   }
 }
 
-function documentLayout(me: Parts): DocumentLayout {
-  return {
-    setup: me.document.setup?.replace(/\n$/, ""),
-    prelude: me.document.prelude?.replace(/\n$/, ""),
-    terminator: me.session.conn?.manifest.document?.terminator,
-    usesLines: composedDocument(me).usesLines,
-    code: me.model.code,
-  };
-}
-
-/**
- * What the document is made of: the parts features put before the reader's own (the cells it
- * builds on), each with who wrote it, and the error that keeps them from joining.
- */
-function contributed(me: Parts): { before: DocumentPart[]; error?: PlaygroundError } {
-  const before: DocumentPart[] = [];
-  let error: PlaygroundError | undefined;
-  for (const contribute of me.document.contributions) {
-    const given = contribute();
-    before.push(...given.before);
-    error ??= given.error;
-  }
-  return { before, ...(error ? { error } : {}) };
-}
-
-/** The parts in order, the reader's own last, as the composition reads them. */
-function composable(
-  me: Parts,
-): { setup: string | undefined; prelude: string | undefined; code: string }[] {
-  return [
-    ...contributed(me).before,
-    { setup: me.document.setup, prelude: me.document.prelude, code: me.document.code },
-  ].map((p) => ({ setup: p.setup, prelude: p.prelude, code: p.code }));
-}
-
-function composedDocument(me: Parts): ComposedDocument {
-  const composed = composeChain(composable(me), me.session.conn?.manifest);
-  return { ...composed, hash: documentHash(composed.text) };
-}
-
-/** What an editor holds before the code: the used cells' documents, the setup and the prelude (D49, D92). */
-function editorPrefix(me: Parts): Prefix | undefined {
-  const uses = usedDocuments(composable(me), me.session.conn?.manifest);
-  if (!me.document.setup && !me.document.prelude && uses.length === 0) return undefined;
-  const terminator = me.session.conn?.manifest.document?.terminator;
-  return {
-    ...(uses.length > 0 ? { uses } : {}),
-    ...(me.document.setup ? { setup: me.document.setup.replace(/\n$/, "") } : {}),
-    ...(me.document.prelude ? { prelude: me.document.prelude.replace(/\n$/, "") } : {}),
-    ...(terminator ? { terminator } : {}),
-  };
-}
-
-/** The code changed with no editor to report it: a call of the site's, or a remote source's. */
-function documentChanged(me: Parts, by: "host" | "remote"): void {
-  codeIs(me, me.document.code, by, "model");
-  touched(me);
-  void syncHeadless(me).catch(() => {});
-}
-
-function applyChanges(
-  me: Parts,
-  changes: readonly TextChange[],
-  options: { as?: "host" | "reader" } = {},
-): void {
-  if (options.as === "reader") {
-    // A server's edit or the site's call for the reader: not typing, so no admission follows it.
-    readerWrote(me);
-    me.session.conn?.dropCarry();
-    me.document.nextBy = "host";
-    if (me.attach.editor) me.attach.editor.applyLocal(changes);
-    else {
-      const before = me.document.code;
-      me.document.code = applyTextChanges(before, changes);
-      localChange(me, [...changes], me.document.code, "host");
-    }
-    me.document.nextBy = undefined;
-    return;
-  }
-  me.document.hostOwned = true;
-  // A remote change is somebody else's text in the code (D105).
-  if (changes.length > 0) {
-    provenanceIs(me, "foreign");
-    me.session.conn?.dropCarry();
-  }
-  if (me.attach.editor) me.attach.editor.applyRemote(changes);
-  else {
-    me.document.code = applyTextChanges(me.document.code, changes);
-    documentChanged(me, "remote");
-  }
-}
-
-async function insertText(
-  me: Parts,
-  text: string,
-  options: { at?: "cursor" | "end" } = {},
-): Promise<boolean> {
-  const editor = await needEditor(me);
-  me.document.nextBy = "host";
-  try {
-    return editor.insert(String(text), options.at ?? "end");
-  } finally {
-    me.document.nextBy = undefined;
-  }
-}
-
-/** A change the reader (or `insertText`) made: storage, the live outputs, `start`, the event. */
-function localChange(me: Parts, changes: TextChange[], code: string, by: "reader" | "host"): void {
-  fire(me, "playground-change", { changes, code, by });
-}
-
-/** The editor's callback after every update that changed the code. */
-function codeChanged(me: Parts, code: string, remote: boolean): void {
-  me.document.code = code;
-  const typed = me.document.lastTyped && me.document.nextBy !== "host";
-  me.document.lastTyped = false;
-  const { before, after } = trackText(me);
-  if (!remote) {
-    me.document.edited = true;
-    // The reader's own typing, pasting or fix makes the code theirs, unless it is foreign: a
-    // foreign document stays foreign through edits (D115). Typing after their first press
-    // carries the admission to the new text; any other edit stops it. The site's
-    // `insertText()` does not make the code theirs (D105).
-    if (me.document.nextBy !== "host") readerWrote(me);
-    if (typed) me.session.conn?.carry(before, after);
-    else me.session.conn?.dropCarry();
-    codeIs(me, code, me.document.nextBy === "host" ? "host" : "reader", "editor");
-    if (me.options.start === "edit" && me.session.conn?.state.kind === "idle")
-      void me.model.activate().catch(() => {});
-    scheduleLive(me);
-  }
-  touched(me);
-}
-
-function scheduleLive(me: Parts): void {
+export function scheduleLive(me: Parts): void {
   const l = me.session.conn;
   if (l?.state.kind !== "ready") return;
   clearTimeout(me.outputs.changeTimer);
@@ -757,56 +501,6 @@ function scheduleLive(me: Parts): void {
     );
     for (const o of due) void produce(me, o.id, "auto", "change").catch(() => {});
   }, DEBOUNCE_MS);
-}
-
-// ---- stored and shared code
-
-/**
- * Looks up the code the page's share link and the store hold (the `share` and `storage`
- * features) and takes it unless the host wrote or the reader edited; `force`: only the store
- * is asked, and what it holds replaces the code whatever happened. True if there was some.
- * A read-only playground takes none: its code is the site's text (D117).
- */
-async function loadStored(me: Parts, force = false): Promise<boolean> {
-  const options = me.options;
-  try {
-    await me.session.ready;
-  } catch {
-    return false;
-  }
-  await installed(me);
-  const l = me.session.conn;
-  // Disposed before the package was in: nothing to look up.
-  if (!l) return false;
-  const names = new Set([options.language, l.manifest.id, ...l.manifest.aliases]);
-  let found: { text: string; provenance: Provenance; input?: unknown } | undefined;
-  for (const source of [...me.document.sources].sort((a, b) => a.rank - b.rank)) {
-    found = await source.lookup(names, force);
-    if (found) break;
-  }
-  if (!found || me.disposed) return false;
-  if (readOnly(me)) {
-    ignored(me);
-    return false;
-  }
-  if (!force && (me.document.hostOwned || me.document.edited)) return true;
-  provenanceIs(me, found.provenance);
-  me.session.conn?.dropCarry();
-  me.document.code = found.text;
-  if (me.attach.editor) me.attach.editor.applyRemote(diffText(me.attach.editor.text(), found.text));
-  // The reader's input that came with it (D91).
-  me.model.installed("input")?.take(found.input);
-  touched(me);
-  return true;
-}
-
-/** Says once that `share` and `storage` are ignored because the playground is read-only (D117). */
-function ignored(me: Parts): void {
-  if (me.document.noted) return;
-  me.document.noted = true;
-  console.info(
-    "paidia: a read-only playground ignores `share` and `storage`: it always shows the site's text",
-  );
 }
 
 function follow(me: Parts, output: string): () => void {
@@ -1147,7 +841,7 @@ function initialized(me: Parts, l: Connection): Promise<void> {
  * itself, and without an editor the model does; with none the model opens the document
  * and changes it, as the session would.
  */
-async function syncHeadless(me: Parts): Promise<void> {
+export async function syncHeadless(me: Parts): Promise<void> {
   const text = composedDocument(me).text;
   for (const client of me.hosts.clients) if (client.sync?.(text)) return;
   const l = me.session.conn;
@@ -1200,26 +894,6 @@ function closeHeadless(me: Parts): void {
     method: "textDocument/didClose",
     params: { textDocument: { uri: uri(me) } },
   });
-}
-
-/** Why the model asks its connection (D105): who asks, about the document as it is when the kernel looks. */
-function makeWhy(me: Parts, by: By | "auto"): Why {
-  return {
-    // An output that follows the code is the site's own call: it runs what the reader admitted.
-    by: by === "auto" ? "host" : by,
-    get document(): WhyDocument {
-      return whyDocument(me);
-    },
-  };
-}
-
-function whyDocument(me: Parts): WhyDocument {
-  return {
-    // The composed document's most foreign part decides: a cell that builds on foreign code runs that code too (D92, D115).
-    provenance: trust(me),
-    since: sinceNow(me),
-    text: composeChain(composable(me), me.session.conn?.manifest).text,
-  };
 }
 
 async function activate(me: Parts, options: { by?: By } = {}): Promise<void> {
@@ -1692,7 +1366,7 @@ function detach(me: Parts): void {
   refresh(me);
 }
 
-async function needEditor(me: Parts): Promise<EditorAdapter> {
+export async function needEditor(me: Parts): Promise<EditorAdapter> {
   if (me.attach.editor) return me.attach.editor;
   const host = me.attach.host;
   if (editorRung(me) === "none")
@@ -1872,7 +1546,7 @@ function loadFeature<N extends keyof FeatureApis>(me: Parts, name: N): Promise<F
 }
 
 /** The features this model started loading are in: a run and an editor wait for them. */
-async function installed(me: Parts): Promise<void> {
+export async function installed(me: Parts): Promise<void> {
   while (me.hosts.loading.size > 0)
     await Promise.all([...me.hosts.loading.values()]).catch(() => undefined);
 }
@@ -2018,11 +1692,6 @@ function link(
       me.session.conn?.notify(method, params);
     },
   };
-}
-
-/** Tells the features' code listeners. */
-function codeIs(me: Parts, code: string, by: CodeChange["by"], from: CodeChange["from"]): void {
-  for (const listener of [...me.document.codeListeners]) listener({ code, by, from });
 }
 
 export class Model extends EventTarget {
