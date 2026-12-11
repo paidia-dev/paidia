@@ -23,7 +23,7 @@ export function tokens(me: Parts): Token[] {
   if (!l) return [];
   if (!me.tokens.highlighter || me.tokens.highlightingFor !== l.grammarSource) {
     void loadHighlight(me, l).then(
-      () => touched(me),
+      () => touched(me, true),
       () => {},
     );
     return [];

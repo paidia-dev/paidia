@@ -158,8 +158,8 @@ function internals(me: Parts): Internals {
     get state() {
       return me.state.current;
     },
-    refresh: () => refresh(me),
-    touched: () => touched(me),
+    refresh: () => refresh(me, true),
+    touched: () => touched(me, true),
     fail: (error) => {
       me.session.engineError ??= asError(error);
     },

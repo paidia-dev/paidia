@@ -4,7 +4,8 @@
  *
  * A slice is the keys of the snapshot one concern owns, with a version that counts their changes.
  * A change reads the core's slices again and compares each with what the snapshot holds; an
- * output's snapshot is built only after that output moved. A slice is what the listeners are told,
+ * output's snapshot is built only after that output moved; a feature's slice is read after it was
+ * set, and one that derives a part, after anything moved. A slice is what the listeners are told,
  * never what admission or a start is decided on: those read the model's own state.
  */
 
@@ -29,7 +30,7 @@ export class SnapshotState {
   /** The core's slices, each read again at each change. */
   core!: CoreSlices;
   /** The features' slices, in the order they were installed. */
-  readonly features: SnapshotSlice[] = [];
+  readonly features: FeatureSlice[] = [];
 
   constructor() {
     this.current = {
@@ -52,6 +53,13 @@ interface SnapshotSlice {
   version: number;
   /** The keys as they are now. */
   readonly read: () => Partial<CoreSnapshot>;
+}
+
+interface FeatureSlice extends SnapshotSlice {
+  /** The feature computes a part of it, which may follow anything in the model. */
+  readonly derives: boolean;
+  /** It was set since it was last read. */
+  set: boolean;
 }
 
 type CoreSlices = Readonly<Record<"document" | "state" | "outputs" | "editor", SnapshotSlice>>;
@@ -114,11 +122,11 @@ function sameError(
 
 /**
  * Recomputes the state; tells the listeners and, if the state changed, the `playground-state`
- * listeners.
+ * listeners. `follow`: see `publish()`.
  */
-export function refresh(me: Parts): void {
+export function refresh(me: Parts, follow = false): void {
   me.state.current = computeState(me);
-  publish(me);
+  publish(me, follow);
   const { state } = me.state.store.get();
   me.state.current = state;
   if (state === me.state.told) return;
@@ -126,10 +134,10 @@ export function refresh(me: Parts): void {
   fire(me, "playground-state", state);
 }
 
-/** Tells the listeners something besides the state changed. */
-export function touched(me: Parts): void {
+/** Tells the listeners something besides the state changed. `follow`: see `publish()`. */
+export function touched(me: Parts, follow = false): void {
   trackText(me);
-  refresh(me);
+  refresh(me, follow);
 }
 
 export function fire(me: Parts, type: keyof PlaygroundEventMap, detail: unknown): void {
@@ -208,29 +216,49 @@ export function featureSlice<T extends object>(
   derive?: () => Partial<T>,
 ): Slice<T> {
   let stored: T = { ...initial };
-  const slice: SnapshotSlice = {
+  const slice: FeatureSlice = {
     version: 0,
+    derives: derive !== undefined,
+    set: true,
     read() {
       const keys = { ...stored, ...derive?.() };
       return feature.own ? keys : { ext: { ...me.state.store.get().ext, [feature.name]: keys } };
     },
   };
   me.state.features.push(slice);
-  publish(me);
+  publish(me, true);
   return {
     get: () => stored,
+    get version() {
+      return slice.version;
+    },
     set(next) {
       stored = { ...stored, ...next };
-      publish(me);
+      slice.set = true;
+      publish(me, true);
     },
   };
 }
 
-/** Reads the slices again, makes what changed current, and notifies once per microtask. */
-export function publish(me: Parts): void {
+/**
+ * Reads the slices that may have moved again, makes what changed current, and notifies once per
+ * microtask. `follow`: something moved that no slice of the core shows (what a feature keeps, the
+ * tokens, the editor's label), so what features derive is read again too.
+ */
+export function publish(me: Parts, follow = false): void {
   const { store, core, features } = me.state;
-  for (const slice of [...Object.values(core), ...features])
-    if (store.commit(slice.read())) slice.version++;
+  let moved = follow;
+  const read = (slice: SnapshotSlice): void => {
+    if (!store.commit(slice.read())) return;
+    slice.version++;
+    moved = true;
+  };
+  Object.values(core).forEach(read);
+  // Each derived part once, whichever of the features' slices before it moved.
+  for (const slice of moved ? features.filter((f) => f.set || f.derives) : []) {
+    slice.set = false;
+    read(slice);
+  }
   // A change the snapshot does not carry (`label`, `readOnly`) still tells the listeners.
   store.touch();
 }

@@ -29,6 +29,9 @@ export type Disposer = () => void;
  * `snapshot.ext[feature.name]`. `set` replaces the keys it names and tells the listeners.
  */
 export interface Slice<T extends object> {
+  /** Counts the changes of its keys in the snapshot, the derived ones too. */
+  readonly version: number;
+  /** The keys as they were set, without what `derive` gives. */
   get(): T;
   set(next: Partial<T>): void;
 }
@@ -79,7 +82,10 @@ export interface FeatureHost {
   readonly model: Model;
   /**
    * Snapshot keys this feature owns, with their first values. `derive` gives the part that
-   * is computed each time the snapshot is built (it follows the model without an event).
+   * follows the model without an event: it is called once when a change moved something (the
+   * code, the state, an output, an option, what a feature keeps), and not when nothing did. It
+   * reads another feature through that feature's API, never through `model.snapshot`: it may run
+   * before what the other one `set` is in the snapshot.
    */
   slice<T extends object>(initial: T, derive?: () => Partial<T>): Slice<T>;
   /**

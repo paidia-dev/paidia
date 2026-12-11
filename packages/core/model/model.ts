@@ -204,7 +204,7 @@ export class Model extends EventTarget {
       this.detach();
       void this.attach(host);
     }
-    refresh(this.#m);
+    refresh(this.#m, true);
   }
 
   get ready(): Promise<void> {
@@ -545,7 +545,7 @@ export class Model extends EventTarget {
     for (const run of this.#m.hosts.disposers.splice(0).reverse()) run();
     // After the editor and the session closed their document through it.
     this.#m.session.conn?.close();
-    publish(this.#m);
+    publish(this.#m, true);
     this.#m.state.store.dispose();
   }
 }

@@ -5,12 +5,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineState } from "../../kernel/engine.ts";
 import type { Item, Manifest } from "../../protocol/index.ts";
+import { Cells } from "../cells.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
+import { cells } from "../features/cells.ts";
 import { lsp } from "../features/lsp.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "./model.ts";
 import { snapshotOf } from "./outputs.ts";
-import type { PlaygroundOptions } from "./types.ts";
+import type { LspKeys, PlaygroundOptions } from "./types.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../../kernel/registry.ts", () => ({
@@ -59,7 +61,11 @@ class FakeEngine {
     send: (text: string) => {
       const { id, method } = JSON.parse(text) as { id?: number; method?: string };
       if (method !== "initialize" || id === undefined) return;
-      const answer = JSON.stringify({ jsonrpc: "2.0", id, result: { capabilities: {} } });
+      const answer = JSON.stringify({
+        jsonrpc: "2.0",
+        id,
+        result: { capabilities: { hoverProvider: true } },
+      });
       queueMicrotask(() => {
         for (const handler of [...this.#texts]) handler(answer);
       });
@@ -256,6 +262,54 @@ describe("the snapshot's slices", () => {
     engine.set({ kind: "failed", reason: "no room" });
     engine.set({ kind: "failed", reason: "gone" });
     expect(said).toEqual(["no room", "gone"]);
+  });
+
+  it("ask a feature for what it derives once when something moved, and not when nothing did", async () => {
+    const { model } = rig();
+    await model.ready;
+    const derive = vi.fn(() => ({ long: model.code.length > 3 }));
+    const slice = model.use({
+      name: "acme.length",
+      install: (host) => host.slice({ long: false, note: "" }, derive),
+    });
+    const other = model.use({ name: "acme.other", install: (host) => host.slice({ n: 0 }) });
+    const { version } = slice;
+    const ext = model.snapshot.ext;
+    derive.mockClear();
+    // The same code again: nothing moved.
+    model.loadText("a");
+    expect(derive).not.toHaveBeenCalled();
+    // It moved, and what was derived says the same: asked, and the slice is as it was.
+    model.loadText("ab");
+    expect(derive).toHaveBeenCalledOnce();
+    expect(slice.version).toBe(version);
+    expect(model.snapshot.ext).toBe(ext);
+    model.loadText("abcd");
+    expect(slice.version).toBe(version + 1);
+    expect(model.snapshot.ext?.["acme.length"]).toEqual({ long: true, note: "" });
+    expect(model.snapshot.ext?.["acme.other"]).toBe(ext?.["acme.other"]);
+    // Another feature's slice may be what it follows.
+    derive.mockClear();
+    other.set({ n: 1 });
+    expect(derive).toHaveBeenCalledOnce();
+    expect(slice.version).toBe(version + 1);
+    // So may an option that no slice shows, and the tokens once they are there.
+    model.update({ label: "Mine" });
+    expect(derive).toHaveBeenCalledTimes(2);
+    model.tokens();
+    await vi.waitFor(() => expect(derive).toHaveBeenCalledTimes(3));
+  });
+
+  it("have, after the model is disposed, what the features derive without it", async () => {
+    // The cell's own disposal changes what it builds on: a cycle becomes a missing cell.
+    const { model } = rig({ id: "a", cells: new Cells(), dependsOn: ["a"] });
+    model.use(cells);
+    model.use(lsp);
+    await model.activate();
+    const hover = () => (model.snapshot as unknown as LspKeys).capabilities.hover;
+    expect(hover()).toBe(true);
+    model.dispose();
+    expect(hover()).toBe(false);
   });
 
   it("are selected as they are: no copy, and nothing compared below a part that is the same", async () => {
