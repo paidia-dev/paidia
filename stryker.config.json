@@ -9,6 +9,7 @@
   "ignoreStatic": true,
   "reporters": ["clear-text", "json"],
   "jsonReporter": { "fileName": ".cache/mutation/report.json" },
+  "ignorePatterns": [".cache"],
   "tempDirName": ".cache/stryker-tmp",
   "cleanTempDir": true,
   "timeoutMS": 30000
