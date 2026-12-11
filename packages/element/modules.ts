@@ -255,7 +255,7 @@ export const MODULES = {
     by: ["a page in a language other than English: the file the loader fetched is checked"],
     loads: "use",
     needs: ["playground"],
-    entry: "data/messages.ts",
+    entry: "kernel/catalogue-check.ts",
     reach: "page",
   },
   "highlight-translate": {

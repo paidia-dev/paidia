@@ -299,7 +299,7 @@ export class Catalog {
     const match = /^export default ([\s\S]*?);?$/.exec(text);
     const catalogue = JSON.parse(match?.[1] ?? "null") as Catalogue;
     // The check holds the whole English catalogue: a page in another language loads it (D130).
-    const problems = (await import("../data/messages.ts")).checkCatalogue(catalogue);
+    const problems = (await import("./catalogue-check.ts")).checkCatalogue(catalogue);
     if (problems.length > 0)
       throw new PlaygroundError("package-invalid", `${entry.path}: ${problems.join("; ")}`, {
         url: url.href,
