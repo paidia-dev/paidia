@@ -105,7 +105,8 @@ A change adds no new case.
   A page reaches an engine only through a `Connection` from `open()`, whose paths admit what
   they send (`kernel/admit.ts`). Biome fails any other import of a kernel file. Two exceptions:
   `sandbox/switch.ts`, which takes three files' types (D132), and tests with the helpers
-  `core/lsp-fake.ts`, `core/kernel-fake.ts` and `core/features/node-rig.ts`. A new export of
+  `core/lsp-fake.ts`, `core/kernel-fake.ts` and `core/features/node-rig.ts`. Inside the kernel,
+  only `node.ts` and tests import `rpc.ts`, the raw JSON-RPC driver for code under Node. A new export of
   `index.ts` changes the list in `kernel/index.test.ts`: never a port, a frame, a launcher, an
   engine or a writable setting.
 - **A method is a row** (`docs/plan.md` D133). Between the page and a worker, send and serve by

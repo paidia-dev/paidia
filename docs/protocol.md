@@ -403,6 +403,13 @@ and judges each message a worker sends before it uses it.
 
 A request gets one answer. Members the schemas do not name are ignored, as everywhere in version 1.
 
+A language server's own requests get the answers of a client that has nothing to give, whether a
+document is open or not: `workspace/configuration` a `null` for each item;
+`window/workDoneProgress/create`, `client/registerCapability`, `client/unregisterCapability`,
+`window/showMessageRequest` (no action chosen) and `workspace/workspaceFolders` (no workspace)
+`null`. `workspace/applyEdit` applies an edit of the documents open on the server, whole or not at
+all, and answers `applied: false` for any other.
+
 ## 5. Outputs
 
 ### 5.1 Declarations
