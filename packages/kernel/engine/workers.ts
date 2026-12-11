@@ -59,7 +59,7 @@ export class WorkersState {
   launcherPolicy: Policy | undefined;
   /** The workers that run together now, and the router over them: another one after each restart and `close()`. */
   generation = new Generation();
-  /** The workers that ran since the engine was last closed: a restart starts these again. */
+  /** The workers that ran since the engine was last closed: a restart starts these again, or asks the remote to. */
   readonly ran = new Set<number>();
   /** The remote's launcher, once a worker went there. */
   remoteLauncher: Launcher | undefined;
@@ -125,33 +125,41 @@ async function startRoles(
   const first = !me.workers.started;
   const asked = needed.filter((i) => !mine.running.has(i));
   if (asked.length === 0 && !first) return;
-  const refusal = await startEach(me, mine, asked, first, initialize);
-  if (first) setState(me, { kind: "ready", variant: me.files.variant, ...fallbackFields(me) });
+  const refused = me.placement.refusals.size;
+  const refusal = await startEach(me, mine, asked, first ? "first" : "late", initialize);
+  // Ready already, and said again once a refusal is gone: every playground of the engine showed it.
+  if (first || me.placement.refusals.size < refused)
+    setState(me, { kind: "ready", variant: me.files.variant, ...fallbackFields(me) });
   if (refusal) throw refusal;
 }
 
 /**
  * Starts the `asked` workers and judges each one that the remote refuses: one with a browser
  * variant runs here, one with none is left out. Resolves once the others run, with the refusal if
- * one was left out; rejects if none runs. Once its generation ends, it changes nothing more and
- * rejects with the reason.
+ * one was left out; rejects if none runs. `start` is the engine's first start, a role that starts
+ * later (the engine is ready and stays so), or a restart. Once its generation ends, it changes
+ * nothing more and rejects with the reason.
  */
 async function startEach(
   me: EngineParts,
   mine: Generation,
   asked: readonly number[],
-  first: boolean,
-  initialize: unknown,
+  start: "first" | "late" | "restart",
+  initialize?: unknown,
 ): Promise<PlaygroundError | undefined> {
+  const first = start === "first";
   /** The workers of this start that run only on the remote, once it refused them. */
   let refused: { workers: number[]; error: PlaygroundError } | undefined;
   for (;;) {
     const placement = placementOf(me);
     const wanted = asked.filter((i) => !refused?.workers.includes(i));
+    // The state says what loads: a first start's files, or those of a worker that a restart finds
+    // refused and brings here. The files that were here are kept, so most restarts load none.
+    const told = start !== "late";
     // A file that does not come is no reason for another variant: that is for a worker that will not start.
     const files = await until(
       mine.signal,
-      fetchFiles(me, me.files.variant, placement, wanted, first),
+      fetchFiles(me, me.files.variant, placement, wanted, told),
     ).catch((error: unknown) => {
       mine.signal.throwIfAborted();
       if (first) return failStart(me, error);
@@ -159,7 +167,7 @@ async function startEach(
     });
     mine.signal.throwIfAborted();
     try {
-      if (first) setState(me, { kind: "starting" });
+      if (first || (told && me.state.kind === "loading")) setState(me, { kind: "starting" });
       await startWorkers(me, mine, files, placement, wanted, initialize);
     } catch (error) {
       mine.signal.throwIfAborted();
@@ -407,13 +415,9 @@ export async function restartWorkers(me: EngineParts, reason: string): Promise<v
   for (const timer of me.runs.watch.values()) clearTimeout(timer);
   me.runs.watch.clear();
   try {
-    const placement = placementOf(me);
-    const files = await until(
-      mine.signal,
-      fetchFiles(me, me.files.variant, placement, running, false),
-    );
-    mine.signal.throwIfAborted();
-    await startWorkers(me, mine, files, placement, running, undefined);
+    // Each where its start placed it, or here: a restart moves none to the remote. One that the
+    // remote refuses now is asked for again by the next restart, and by an activation of its role.
+    await startEach(me, mine, running, "restart");
     mine.signal.throwIfAborted();
     if (me.workers.initialize !== undefined) {
       const answer = await me.peer.call(METHOD.initialize, me.workers.initialize as never).result;

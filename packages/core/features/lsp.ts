@@ -24,7 +24,7 @@ import type { TextChange } from "../changes.ts";
 import { LspConnection, type LspSession } from "../lsp-session.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
 import type { EditorAdapter } from "../editor.ts";
-import { builtin } from "../model/internals.ts";
+import { builtin, reachesRemote } from "../model/internals.ts";
 import type {
   CodeAction,
   CodeLocation,
@@ -70,6 +70,8 @@ export const lsp = /* @__PURE__ */ builtin<LspApi>("lsp", (host) => {
   const model = host.model;
   let session: LspSession | undefined;
   let sessionFor: Promise<LspConnection> | undefined;
+  /** The remote refused the server at a restart (D125): the session keeps its document and waits. */
+  let waits = false;
   let offSession: (() => void) | undefined;
   let offDiagnostics: (() => void) | undefined;
   let closed = false;
@@ -117,19 +119,33 @@ export const lsp = /* @__PURE__ */ builtin<LspApi>("lsp", (host) => {
     return started;
   }
 
+  /**
+   * Whether the engine runs without the server, which the remote refused at a restart (D125): a
+   * connection made before has no worker then.
+   */
+  const without = (l: Connection): boolean => l.failure !== undefined && reachesRemote(l, "lsp");
+
   /** The session on the engine's connection: the document is opened there. */
   async function connectSession(l: Connection): Promise<void> {
-    if (session) return;
-    if (!sessionFor) {
+    if (session && !waits) return;
+    if (!sessionFor || waits) {
       core.serverState("starting");
       core.refresh();
-      sessionFor = lspConnection(l);
+      sessionFor ??= lspConnection(l);
     }
     const pending = sessionFor;
     try {
       const connection = await pending;
+      // The worker starts now, and the engine gives it the `initialize` and the open documents it has.
+      if (without(l)) await l.start("lsp", core.why("auto"), { roles: ["lsp"] });
+      if (pending !== sessionFor || closed) return;
       // Two callers wait on the same connection: the first to resume opens the document.
-      if (pending !== sessionFor || closed || session) return;
+      if (session) {
+        waits = false;
+        core.serverState("ready");
+        core.refresh();
+        return;
+      }
       core.closeHeadless();
       const opened = connection.open(
         core.uri(),
@@ -155,6 +171,13 @@ export const lsp = /* @__PURE__ */ builtin<LspApi>("lsp", (host) => {
 
   /** Connects when the engine is ready, the server is there and the model wants it (D113). */
   async function connect(l: Connection): Promise<void> {
+    // The engine restarted without the server, or has it again.
+    const left = session !== undefined && without(l);
+    if (left !== waits) {
+      waits = left;
+      core.serverState(left ? "failed" : "ready");
+      core.refresh();
+    }
     if (core.hasServer(l) && core.asksServer()) await connectSession(l);
   }
 
@@ -164,6 +187,7 @@ export const lsp = /* @__PURE__ */ builtin<LspApi>("lsp", (host) => {
     session?.detach();
     session = undefined;
     sessionFor = undefined;
+    waits = false;
   }
 
   /** The session's diagnostics are the model's when no editor shows them (an editor reports its own, placed over typing). */

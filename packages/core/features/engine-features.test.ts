@@ -15,6 +15,7 @@ import { lsp } from "./lsp.ts";
 import { echoLanguage, type TestEngine, type TestRemote } from "./node-rig.ts";
 import { remote } from "./remote.ts";
 import { PlaygroundError } from "../../protocol/index.ts";
+import { readerToken } from "../../kernel/node.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../../kernel/registry.ts", () => ({
@@ -38,10 +39,18 @@ function echoModel(
     scope,
     fakeRegistry(() => language),
   );
-  const model = createModel({ ...options, language: "echo", scope });
+  return beside(options);
+}
+
+/** Another playground on the engine of the last `echoModel`. */
+function beside(options: Omit<PlaygroundOptions, "language">): Model {
+  const model = createModel({ ...options, language: "echo", scope: `engine-${scopes}` });
   models.push(model);
   return model;
 }
+
+/** A model's state, also with the error it has not. */
+const stateOf = (model: Model) => ({ error: undefined, ...model.snapshot.state });
 
 /** An editor of the site's own, with no page: it holds the text, and `type` is the reader's typing. */
 function siteEditor() {
@@ -191,21 +200,103 @@ describe("a language server on the site's remote, Run in the browser (D125)", ()
     });
   }, 30000);
 
-  it("is connected again once a restart succeeds after one that the remote refused", async () => {
+  it("leaves Run working when the remote refuses a restart, and is asked for again by the next Run", async () => {
     const server: TestRemote = { agreed: true };
-    const model = echoModel({ code: 'echo "here"' }, server);
+    const model = echoModel({ code: 'echo "here"', live: "all" }, server);
     model.use(remote);
-    model.use(lsp);
+    const queries = model.use(lsp);
+    const page = siteEditor();
+    await model.attach({} as HTMLElement, { editor: page.make, defer: true });
     await model.activate();
     const state = (expected: object) =>
-      vi.waitFor(() => expect(model.snapshot.state).toMatchObject(expected), { timeout: 10000 });
-    await state({ engine: "ready", server: "ready", remote: { status: "connected" } });
+      vi.waitFor(() => expect(stateOf(model)).toMatchObject(expected), { timeout: 10000 });
+    await state({ server: "ready", remote: { status: "connected" }, running: [] });
     server.refuses = refuses;
     await server.restart?.("a worker failed");
-    await state({ engine: "failed", server: "failed", remote: { status: "refused" } });
+    const without = {
+      engine: "ready",
+      server: "failed",
+      error: { code: "remote-refused" },
+      remote: { status: "refused" },
+    };
+    await state(without);
+    // The start and the restart asked; the live output follows what the reader types, and does not.
+    const checked = new Promise((done) => model.addEventListener("playground-items", done));
+    page.type("!");
+    await checked;
+    await state({ ...without, running: [] });
+    expect(server.asked).toBe(2);
+    // A Run asks once, and runs whatever the answer.
+    expect((await model.run("run")).outputs["run"]).toMatchObject({ status: "ok" });
+    expect(server.asked).toBe(3);
+    await state(without);
+    // The remote has room again: the next Run brings the server, with the text as it is now, and
+    // the refusal is gone.
+    const whole = {
+      engine: "ready",
+      server: "ready",
+      error: undefined,
+      remote: { status: "connected" },
+    };
     server.refuses = undefined;
-    await server.restart?.("a run after a failure");
-    await state({ engine: "ready", remote: { status: "connected" } });
+    expect((await model.run("run")).outputs["run"]).toMatchObject({ status: "ok" });
+    expect(server.asked).toBe(4);
+    await state(whole);
+    expect((await queries.hover(1))?.text).toContain("12 characters");
+    // Refused at one restart and back at the next: nobody had to press.
+    server.refuses = refuses;
+    await server.restart?.("a worker failed");
+    await state(without);
+    server.refuses = undefined;
+    await server.restart?.("a worker failed");
+    await state({ engine: "ready", server: "ready", remote: { status: "connected" } });
+  }, 30000);
+
+  it("leaves a playground nobody pressed as it is, while the engine runs for another", async () => {
+    const server: TestRemote = { agreed: true };
+    // Each shows another author's code (D115), which goes to no worker before the reader's press.
+    const foreign: Feature = {
+      name: "acme.part",
+      install: (host) => {
+        host.document(() => ({ before: [{ code: 'echo "before"' }] }));
+        return {};
+      },
+    };
+    const shown = async (model: Model) => {
+      model.use(foreign);
+      model.use(remote);
+      model.use(lsp);
+      await model.attach({} as HTMLElement, { editor: siteEditor().make });
+      return model;
+    };
+    const pressed = await shown(echoModel({ code: 'echo "one"' }, server));
+    const other = await shown(beside({ code: 'echo "two"' }));
+    const both = (expected: object) =>
+      vi.waitFor(
+        () => {
+          expect(stateOf(pressed)).toMatchObject(expected);
+          expect(stateOf(other)).toMatchObject(expected);
+        },
+        { timeout: 10000 },
+      );
+    const whole = {
+      engine: "ready",
+      server: "ready",
+      error: undefined,
+      remote: { status: "connected" },
+      running: [],
+    };
+    const press = () => pressed.run("run", { by: readerToken() });
+    await press();
+    await both(whole);
+    server.refuses = refuses;
+    await server.restart?.("a worker failed");
+    await both({ engine: "ready", server: "failed", error: { code: "remote-refused" } });
+    server.refuses = undefined;
+    await press();
+    await both(whole);
+    // The start, the restart and the second press: the other playground asked for nothing.
+    expect(server.asked).toBe(3);
   }, 30000);
 });
 

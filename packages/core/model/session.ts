@@ -160,6 +160,14 @@ function engineChanged(me: Parts, conn: Connection, s: EngineState): void {
   if (me.disposed) return;
   if (s.kind === "restarting") me.session.engineError = asError(new Error(s.reason));
   if (s.kind === "failed") me.session.engineError = asError(conn.failure ?? new Error(s.reason));
+  // Ready without a worker that the remote refused (D125): that is the error, until it runs.
+  if (s.kind === "ready" && conn.failure !== undefined)
+    me.session.engineError = asError(conn.failure);
+  else if (s.kind === "ready" && me.session.engineError?.code.startsWith("remote-")) {
+    me.session.engineError = undefined;
+    // The server that this playground gave up runs: to ask for it costs the remote nothing.
+    me.session.serverGivenUp = false;
+  }
   if (s.kind === "idle") {
     me.session.engineError = undefined;
     // The engine stopped: the connection is gone, a new activation makes a new one.

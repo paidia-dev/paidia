@@ -470,12 +470,13 @@ function connect(
   const id = l.manifest.id;
   const release = holder.hold(id);
   let closed = false;
-  /** The roles this connection started (D113); an engine that stops forgets them. */
+  /** The roles this connection started (D113); an engine that stops or restarts forgets them. */
   const startedRoles = new Set<Role>();
   /** The roles being started now, each with the start that has it. */
   const starting = new Map<Role, Promise<void>>();
   const offIdle = l.engine.onState((s) => {
-    if (s.kind === "idle") startedRoles.clear();
+    // A restart may come back without a worker that the remote refused (D125).
+    if (s.kind === "idle" || s.kind === "restarting") startedRoles.clear();
   });
   /** The last reason given: the remote's consent is asked of this document (D115). */
   let lastWhy: Why | undefined;

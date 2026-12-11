@@ -1653,7 +1653,10 @@ describe("a role placed on a remote (D125)", () => {
       native?: boolean;
     } = {},
   ) {
-    const here = launcher(() => ({ name: "toy" }), over.broken);
+    const here = launcher(
+      () => ({ name: "toy", produce: { run: async () => "ok" as const } }),
+      over.broken,
+    );
     const away: string[] = [];
     const state = { agreed: false };
     const launcherAt: Launcher = {
@@ -1787,21 +1790,78 @@ describe("a role placed on a remote (D125)", () => {
     expect(alone.engine.failure).toBe(refusal);
   });
 
-  it("fails whole when the remote refuses a restart, and forgets the refusal once a restart succeeds", async () => {
+  it("runs what it can here when the remote refuses a restart, and asks for the rest again", async () => {
     const refusal = new PlaygroundError("remote-refused", "full");
     const over: Parameters<typeof rig>[0] = { prefer: "local", roles: undefined, native: true };
     const { engine, state, away } = rig(over);
     state.agreed = true;
     await engine.activate(["outputs", "lsp"]);
+    const textDocument = { uri: "playground:///a/main.toy" };
+    const page = new Client(engine.channel);
+    await page.request("initialize", { capabilities: {} }).result;
+    page.notify("textDocument/didOpen", {
+      textDocument: { ...textDocument, version: 1, text: "" },
+    });
     over.fails = refusal;
     await engine.restart("a worker failed");
-    expect(engine.state.kind).toBe("failed");
+    expect(engine.state).toEqual({ kind: "ready", variant: 0 });
     expect(engine.failure).toBe(refusal);
-    over.fails = undefined;
-    await engine.restart("a run after a failure");
+    const ran = await engine.produce({ output: "run", textDocument, trigger: "run" });
+    expect(ran).toMatchObject({ status: "ok" });
+    expect(away).toEqual(["lsp", "lsp"]);
+    // An activation of its role asks the remote again, and so does a restart.
+    await expect(engine.activate(["lsp"])).rejects.toBe(refusal);
     expect(engine.state.kind).toBe("ready");
-    expect(away).toEqual(["lsp", "lsp", "lsp"]);
+    over.fails = undefined;
+    await engine.restart("a worker failed");
+    expect(engine.state.kind).toBe("ready");
+    expect(away).toEqual(["lsp", "lsp", "lsp", "lsp"]);
     expect(engine.failure).toBeUndefined();
+  });
+
+  it("brings a worker here for good when the remote refuses a restart, and says so as a start does", async () => {
+    const refusal = new PlaygroundError("remote-refused", "full");
+    const over: Parameters<typeof rig>[0] = { roles: undefined };
+    const { engine, state, away, log } = rig(over);
+    const started = () => log.filter((l) => l.startsWith("start"));
+    state.agreed = true;
+    await engine.activate();
+    expect(started()).toEqual([]);
+    over.fails = refusal;
+    const kinds: string[] = [];
+    engine.onState((s) => void (kinds.at(-1) === s.kind || kinds.push(s.kind)));
+    await engine.restart("a worker failed");
+    // Their files were never here: the state says that they load.
+    expect(kinds).toEqual(["restarting", "loading", "starting", "ready"]);
+    expect(engine.state).toMatchObject({
+      kind: "ready",
+      fallback: "full",
+      fallbackInfo: { kind: "refused", error: refusal },
+    });
+    expect(started()).toEqual(["start out out.js out.js", "start lsp lsp.js lsp.js"]);
+    expect(engine.remoteWorkers).toEqual([]);
+    expect(engine.failure).toBeUndefined();
+    // The remote has room again, and no restart moves them back.
+    over.fails = undefined;
+    await engine.restart("a worker failed");
+    expect(engine.state.kind).toBe("ready");
+    expect(away).toEqual(["out", "lsp", "out", "lsp"]);
+  });
+
+  it("starts nothing on the remote at a restart that the start did not, nor without the reader's consent", async () => {
+    const { engine, state, away } = rig({ prefer: "local", roles: undefined, native: true });
+    state.agreed = true;
+    await engine.activate(["outputs"]);
+    await engine.restart("a worker failed");
+    expect(engine.state.kind).toBe("ready");
+    expect(away).toEqual([]);
+    await engine.activate(["lsp"]);
+    expect(away).toEqual(["lsp"]);
+    state.agreed = false;
+    await engine.restart("a worker failed");
+    expect(engine.state.kind).toBe("failed");
+    expect(engine.failure).toMatchObject({ code: "remote-consent" });
+    expect(away).toEqual(["lsp"]);
   });
 
   it("keeps a role the remote does not take in the browser when it does not start there", async () => {
