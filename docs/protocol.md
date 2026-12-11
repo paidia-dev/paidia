@@ -445,8 +445,9 @@ A language server's own requests get the answers of a client that has nothing to
 document is open or not: `workspace/configuration` a `null` for each item;
 `window/workDoneProgress/create`, `client/registerCapability`, `client/unregisterCapability`,
 `window/showMessageRequest` (no action chosen) and `workspace/workspaceFolders` (no workspace)
-`null`. `workspace/applyEdit` applies an edit of the documents open on the server, whole or not at
-all, and answers `applied: false` for any other.
+`null`. `workspace/applyEdit` applies an edit of documents whose current text the server holds,
+whole or not at all, and answers `applied: false` for any other (a document with a change not yet
+sent, or a foreign change held back until the reader's press, is not one).
 
 ## 5. Outputs
 

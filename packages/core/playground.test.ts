@@ -4,6 +4,7 @@ import type { Item, Manifest, OutputDecl } from "../protocol/index.ts";
 import { PlaygroundError } from "../protocol/index.ts";
 import { Cells } from "./cells.ts";
 import type { EngineState } from "../kernel/engine.ts";
+import type * as Reader from "../kernel/reader.ts";
 import { createPlayground, type Playground, type PlaygroundOptions } from "./facade.ts";
 import { configure } from "../kernel/config.ts";
 import { Timeout } from "../kernel/rpc.ts";
@@ -18,6 +19,18 @@ const reader = readerToken();
 const fakes = vi.hoisted(() => ({
   registries: new Map<string, unknown>(),
 }));
+/** Whether each element named as a remote's host was named as the question's button. */
+const questions = vi.hoisted(() => [] as boolean[]);
+vi.mock("../kernel/reader.ts", async (original) => {
+  const real = await original<typeof Reader>();
+  return {
+    ...real,
+    nameHost: (element: Element, host: string, question?: boolean) => {
+      questions.push(question === true);
+      return real.nameHost(element, host, question);
+    },
+  };
+});
 vi.mock("../kernel/registry.ts", () => ({
   registry: (_base: unknown, scope: string) => fakes.registries.get(scope),
 }));
@@ -1468,6 +1481,23 @@ describe("the model: the remote's consent (D93)", () => {
     // Replaced foreign text asks again.
     r.pg.applyChanges([{ from: 0, to: 0, insert: "b" }]);
     expect(r.pg.state.remote?.status).toBe("consent");
+  });
+
+  it("names an element as the question's button only by the caller's own key", async () => {
+    const r = rig();
+    r.engine.remote = { name: "run", host: "run.example.org" };
+    r.engine.remoteWorkers = ["w"];
+    await r.pg.ready;
+    questions.length = 0;
+    Object.assign(Object.prototype, { question: true });
+    try {
+      // The framework's Run names the host with no options (view/controls.ts).
+      const off = r.pg.nameRemoteHost({} as Element);
+      await vi.waitFor(() => expect(questions).toEqual([false]));
+      off();
+    } finally {
+      Reflect.deleteProperty(Object.prototype, "question");
+    }
   });
 
   it("an engine with no worker on the remote is unused: no consent, no notice", async () => {

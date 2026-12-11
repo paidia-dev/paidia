@@ -191,8 +191,8 @@ export interface Internals {
   touched(): void;
   /** Records why the engine failed, unless it already has a reason. */
   fail(error: unknown): void;
-  /** Tells the worker about the document through `conn`'s admission (a foreign change the reader has not admitted is not sent). */
-  sync(conn: Connection, message: DocumentSync): void;
+  /** Tells the worker about the document through `conn`'s admission (a foreign change the reader has not admitted is not sent); whether it was sent. */
+  sync(conn: Connection, message: DocumentSync): boolean;
   /** Closes the model's own document at the worker, for a session that takes it over. */
   closeHeadless(): void;
   /** The engine's and the editor's clients: the language server's session, storage. */

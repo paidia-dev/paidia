@@ -151,10 +151,12 @@ export const remote = /* @__PURE__ */ builtin<RemoteApi>("remote", (host) => {
 
   return {
     nameRemoteHost(element, options = {}) {
+      // The caller's own key, never one on `Object.prototype`: the question's button agrees for foreign text.
+      const question = Object.hasOwn(options, "question") && options.question === true;
       const entry = {
         element,
-        question: options.question === true,
-        off: core.connection()?.remote.names(element, { question: options.question === true }),
+        question,
+        off: core.connection()?.remote.names(element, { question }),
       };
       named.add(entry);
       return () => {

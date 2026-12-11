@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Manifest } from "../protocol/index.ts";
 import type { Channel } from "../kernel/channel.ts";
 import type { EngineState } from "../kernel/engine.ts";
+import { readerToken } from "../kernel/node.ts";
 import { echoServer, fake, type Handler } from "./lsp-fake.ts";
 import { createPlayground, type Playground, type PlaygroundOptions } from "./facade.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
@@ -199,6 +200,74 @@ describe("the model's edits from the server", () => {
     await pg.activate();
     return { pg, server };
   }
+
+  it("lets the server edit no document whose text it was never sent (D115)", async () => {
+    const server = fake(caps);
+    const engine = new Engine(server.channel);
+    const language = fakeLanguage({ manifest: toyManifest, engine });
+    const scope = `rig-${++rigs}`;
+    fakes.set(
+      scope,
+      fakeRegistry(async () => language),
+    );
+    const [a, b] = ["let a = 1", "let b = 2"].map((code) => {
+      const pg = createPlayground({ language: "toy", code, scope });
+      cleanups.push(() => pg.dispose());
+      return pg;
+    });
+    const [pa, pb] = [a as Playground, b as Playground];
+    await Promise.all([pa.ready, pb.ready]);
+    // Another's change makes B's text foreign; the reader never pressed for it, so its open is held back.
+    pb.applyChanges([{ from: 0, to: 0, insert: "x" }]);
+    await pa.activate();
+    await pb.activate();
+    await new Promise((r) => setTimeout(r, 20));
+    const opened = server.seen
+      .filter((m) => m.method === "textDocument/didOpen")
+      .map((m) => uri(m.params));
+    expect(opened).toHaveLength(1);
+    // Every document URI the page could have: only the one the server was sent is edited.
+    const uris = [
+      ...new Set([...opened, ...[1, 2, 3, 4, 5, 6].map((n) => `playground:///${n}/main.toy`)]),
+    ];
+    for (const [i, at] of uris.entries())
+      server.push({
+        id: `edit-${i}`,
+        method: "workspace/applyEdit",
+        params: { edit: { changes: { [at]: [{ range: range(0, 0, 3), newText: "LET" }] } } },
+      });
+    await new Promise((r) => setTimeout(r, 20));
+    const applied = server.responses.filter((r) => (r.result as { applied?: boolean })?.applied);
+    expect(applied).toHaveLength(1);
+    expect([pa.code, pb.code]).toEqual(["LET a = 1", "xlet b = 2"]);
+  });
+
+  it("lets the server edit a document only while it holds its current text (D115)", async () => {
+    const server = fake(caps);
+    const { pg } = rig(server.channel, toyManifest, { code: "let a = 1" });
+    await pg.ready;
+    // A foreign text the reader pressed for: the server is sent it.
+    pg.applyChanges([{ from: 0, to: 0, insert: "x" }]);
+    await pg.activate({ by: readerToken() });
+    const told = () =>
+      server.seen
+        .filter((m) => m.method.startsWith("textDocument/did"))
+        .map((m) => JSON.stringify(m.params));
+    await vi.waitFor(() => expect(told().join()).toContain("xlet a = 1"));
+    // Another's change, which nobody pressed for, is held back; the server still has the old text.
+    pg.applyChanges([{ from: 0, to: 4, insert: "SECRET" }]);
+    await pg.hover(0).catch(() => {});
+    expect(told().join()).not.toContain("SECRET");
+    const at = uri(server.seen.find((m) => m.method === "textDocument/didOpen")?.params ?? {});
+    server.push({
+      id: "edit",
+      method: "workspace/applyEdit",
+      params: { edit: { changes: { [at]: [{ range: range(0, 0, 4), newText: "LET" }] } } },
+    });
+    await vi.waitFor(() => expect(server.responses.at(-1)?.id).toBe("edit"));
+    expect(server.responses.at(-1)?.result).toMatchObject({ applied: false });
+    expect(pg.code).toBe("SECRET a = 1");
+  });
 
   it("formats the code as the reader's edit, and refuses edits that reach hidden code", async () => {
     let edits: unknown[] = [{ range: range(1, 0, 3), newText: "LET" }];

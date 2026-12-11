@@ -58,8 +58,14 @@ export interface Language extends CatalogEntry {
    * call, and never covers foreign code. Nothing without a remote.
    */
   allowRemote(hash?: string): void;
-  /** Whether code may go to the remote now: for foreign code, whether `hash` was agreed to. */
+  /**
+   * Whether code may go to the remote now: for foreign code, whether `hash` was agreed to; with
+   * no `hash`, whether every foreign text the engine holds was (`holds`), so that a start there
+   * replays no other.
+   */
   remoteAllowed(hash?: string): boolean;
+  /** The engine holds a foreign document's text, agreed to under `key`; undefined: no longer (D115). */
+  holds(uri: string, key: string | undefined): void;
   /**
    * A value kept for the engine until it stops (the language-server clients, D85): made by
    * `make` on first ask, closed by `close` when the engine goes idle.
@@ -207,11 +213,13 @@ export class Registry {
     let engine: Engine | undefined;
     let remoteAgreed = false;
     const agreedTo = new Set<string>();
+    /** The consent key of each foreign text the engine holds, by document. */
+    const held = new Map<string, string>();
     const isForeign = this.#isForeign;
     const remoteAllowed = (hash?: string): boolean =>
       isForeign
         ? hash === undefined
-          ? agreedTo.size > 0
+          ? agreedTo.size > 0 && [...held.values()].every((key) => agreedTo.has(key))
           : agreedTo.has(hash)
         : sandboxSettings().consent === "site" || remoteAgreed;
     const remote = this.#remote;
@@ -274,6 +282,7 @@ export class Registry {
         // What was kept for the engine goes with it: the next activation makes it again.
         e.onState((state) => {
           if (state.kind !== "idle") return;
+          held.clear();
           const kept = [...shared.values()];
           shared.clear();
           for (const { value, close } of kept) close?.(value as never);
@@ -293,6 +302,10 @@ export class Registry {
         } else remoteAgreed = true;
       },
       remoteAllowed,
+      holds: (uri, key) => {
+        if (key === undefined) held.delete(uri);
+        else held.set(uri, key);
+      },
       shared: <T>(key: string, make: () => T, close?: (value: T) => void): T => {
         const kept = shared.get(key);
         if (kept) return kept.value as T;

@@ -26,6 +26,7 @@ import {
   type PageNotification,
   type PageRequest,
   PlaygroundError,
+  ROLES,
   type Role,
   validate,
   type WorkerMethod,
@@ -327,10 +328,14 @@ interface Line {
 
 const lines = new WeakMap<Connection, Line>();
 
-/** What the reader's agreement to a remote is kept under: for a foreign document its text and context alone (D115); for another, nothing, and it holds for the engine. */
-const consentKey = (why: Why | undefined): string | undefined => {
+/**
+ * What the reader's agreement to a remote is kept under: for a foreign document its text (`text`,
+ * the document's by default) and context alone (D115); for another, nothing, and it holds for the
+ * engine.
+ */
+const consentKey = (why: Why | undefined, text = why?.document.text): string | undefined => {
   const d = why?.document;
-  return d?.provenance === "foreign" ? admissionKey(d.text, contextOf(d)) : undefined;
+  return d?.provenance === "foreign" ? admissionKey(text ?? "", contextOf(d)) : undefined;
 };
 
 /** Foreign code runs in an engine of its own, at the default sandbox, on every page (D109 row 7, D115). */
@@ -357,6 +362,8 @@ function connect(
   });
   /** The last reason given: the remote's consent is asked of this document (D115). */
   let lastWhy: Why | undefined;
+  /** Whether this connection told the engine a foreign text it holds (`Language.holds`). */
+  let holding = false;
   const live = () => {
     if (closed) throw new PlaygroundError("cancelled", "the connection is closed");
   };
@@ -420,9 +427,31 @@ function connect(
     },
     names: (element: Element, o: { question?: boolean } = {}) => {
       const host = l.engine.remote?.host;
-      return host === undefined ? () => {} : nameHost(element, host, o.question === true);
+      // Only the caller's own key makes the question's button, never one on `Object.prototype`.
+      return host === undefined ? () => {} : nameHost(element, host, own(o).question === true);
     },
   });
+
+  /**
+   * Refuses a foreign text, kept under `key` (`consentKey`), toward a worker of `roles` on the
+   * site's remote unless the reader agreed to that text (D115): another text's yes on the same
+   * engine does not carry it.
+   */
+  const toRemote = (key: string | undefined, roles: readonly Role[]): void => {
+    if (key === undefined || l.remoteAllowed(key)) return;
+    const away = new Set(l.engine.remoteWorkers);
+    const reached = l.manifest.workers.some(
+      (w) => away.has(w.id) && w.serves.some((r) => roles.includes(r)),
+    );
+    if (reached)
+      throw new PlaygroundError(
+        "remote-consent",
+        `this text goes to ${l.engine.remote?.host ?? "the site's remote"}: the reader has not agreed for it`,
+      );
+  };
+  /** The roles whose workers a row reaches. */
+  const rolesOf = (row: Method): readonly Role[] =>
+    row.role === "every" ? ROLES : [row.role === "outputs" ? "outputs" : "lsp"];
 
   /** Starts the `roles`' workers: a role this connection started and the engine still runs needs no second call; one being started is waited for, not asked for again. */
   const startRoles = async (roles: readonly Role[], initialize?: unknown): Promise<void> => {
@@ -506,6 +535,7 @@ function connect(
     }
     const sent = checked(row, given);
     if (why && row.admits !== "none") admitted(row, row.admits as "check" | "run", why, sent);
+    toRemote(consentKey(why), rolesOf(row));
     try {
       return await l.engine.call(row, sent, { ...asking, owner });
     } catch (error) {
@@ -535,6 +565,7 @@ function connect(
     const { roles = ["lsp"], timeoutMs } = own(options);
     noted(why);
     admission.admit("check", why);
+    toRemote(consentKey(why), ROLES);
     const named = naming(checked(METHOD.initialize, params), l.engine.hostFeatures());
     await startRoles(roles, named);
     return l.engine.initialize(named, timeoutMs);
@@ -567,7 +598,9 @@ function connect(
     start: async (role, why, options = {}) => {
       noted(why);
       admission.admit(role === "lsp" ? "check" : "run", why);
-      await startRoles(own(options).roles ?? [role === "lsp" ? "lsp" : "outputs"]);
+      const roles = own(options).roles ?? [role === "lsp" ? "lsp" : "outputs"];
+      toRemote(consentKey(why), roles);
+      await startRoles(roles);
     },
     sync: (message, why) => {
       // A closed connection's document is gone with it: a late `didClose` has nowhere to go.
@@ -576,11 +609,23 @@ function connect(
       const row = synced.get(message.method);
       if (!row) throw new TypeError(`${String(message.method)} is not document sync`);
       const admits = row !== METHOD.didClose && why.document.provenance === "foreign";
+      // Admission and the remote's consent judge the text the workers will hold, not the model's.
       l.engine.sync(
         row,
         checked(row, message.params),
-        admits ? (text) => admission.admit("check", why, text) : undefined,
+        admits
+          ? (text) => {
+              admission.admit("check", why, text);
+              toRemote(consentKey(why, text), ROLES);
+            }
+          : undefined,
       );
+      // What of a foreign text the engine holds, kept under its own key: it goes to the remote
+      // only once agreed to.
+      if (why.document.provenance !== "foreign") return;
+      const held = row === METHOD.didClose ? undefined : l.engine.text(uri);
+      holding = held !== undefined;
+      l.holds(uri, holding ? consentKey(why, held) : undefined);
     },
     shared: (key, make, close) => l.shared(`page:${key}`, make, close),
     unshare: (key, value) => l.unshare(`page:${key}`, value),
@@ -592,6 +637,7 @@ function connect(
       closed = true;
       for (const off of [...serves]) off();
       offIdle();
+      if (holding && l.engine.text(uri) === undefined) l.holds(uri, undefined);
       release();
     },
   };

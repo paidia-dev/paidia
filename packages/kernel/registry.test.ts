@@ -137,6 +137,22 @@ describe("the registry", () => {
     expect(fetched.filter((p) => p.endsWith("index.json"))).toHaveLength(1);
   });
 
+  it("lets foreign code to the remote only when every foreign text its engine holds was agreed to (D115)", async () => {
+    serve(grammar);
+    const foreign = new Registry("https://example.test/pg/").foreign();
+    const toy = await foreign.language("toy");
+    toy.holds("playground:///a.toy", "key-a");
+    toy.holds("playground:///b.toy", "key-b");
+    toy.allowRemote("key-a");
+    expect([toy.remoteAllowed("key-a"), toy.remoteAllowed("key-b"), toy.remoteAllowed()]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    toy.holds("playground:///b.toy", undefined);
+    expect(toy.remoteAllowed()).toBe(true);
+  });
+
   it("highlights through the catalog without making an engine", async () => {
     serve(grammar);
     const entry = await new Catalog("https://example.test/pg/").language("toy");

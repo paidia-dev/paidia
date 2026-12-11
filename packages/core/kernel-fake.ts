@@ -40,10 +40,13 @@ interface Told extends EngineLike {
 
 /**
  * The members of an engine that go by the protocol's rows, over a test engine's `channel`; a run
- * goes to its `produce` or `action`, with the handlers for its items and its steps.
+ * goes to its `produce` or `action`, with the handlers for its items and its steps. The text each
+ * document was synced to is its `text`, unless the engine says that itself.
  */
 function byRows(engine: Told) {
   let made: Peer | undefined;
+  /** What each document was synced to (whole texts only: a ranged change forgets it). */
+  const texts = new Map<string, string>();
   const peer = (): Peer => {
     if (made) return made;
     const own = new Peer({
@@ -80,12 +83,16 @@ function byRows(engine: Told) {
     tell: (row: Method, params: unknown): void => peer().tell(row, params),
     sync: (row: Method, params: unknown, admit?: (text: string | undefined) => void): void => {
       const { textDocument, contentChanges } = params as {
-        textDocument: { text?: string };
+        textDocument: { uri: string; text?: string };
         contentChanges?: { range?: unknown; text: string }[];
       };
-      admit?.(textDocument.text ?? contentChanges?.findLast((change) => !change.range)?.text);
+      const text = textDocument.text ?? contentChanges?.findLast((change) => !change.range)?.text;
+      admit?.(text);
+      if (row === METHOD.didClose || text === undefined) texts.delete(textDocument.uri);
+      else texts.set(textDocument.uri, text);
       peer().tell(row, params);
     },
+    ...("text" in engine ? {} : { text: (uri: string) => texts.get(uri) }),
     serve: (row: Method, handler: Handler<unknown, unknown>, owner: Owner): Disposer =>
       peer().serve(row, handler, owner),
     hostFeatures: (): string[] => peer().hostFeatures(),
@@ -145,6 +152,7 @@ export function fakeLanguage(options: {
     },
     remoteAllowed:
       options.remoteAllowed ?? ((hash?: string) => agreed.has(hash ?? "") || agreed.has("")),
+    holds: () => {},
     shared: <T>(key: string, make: () => T, close?: (value: T) => void): T => {
       const kept = shared.get(key);
       if (kept) return kept.value as T;

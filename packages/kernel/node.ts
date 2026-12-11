@@ -44,7 +44,7 @@ export const NODE_ENTRY = "paidia-kernel-node-entry";
  */
 export function linkOver(channel: Channel): Pick<Calls, "call" | "on"> & {
   initialize(params: Readonly<Record<string, unknown>>, timeoutMs: number): Promise<Initialized>;
-  sync(message: DocumentSync): void;
+  sync(message: DocumentSync): boolean;
   close(): void;
 } {
   let named: { host: readonly string[]; worker: readonly string[] } = { host: [], worker: [] };
@@ -69,7 +69,10 @@ export function linkOver(channel: Channel): Pick<Calls, "call" | "on"> & {
       peer.tell(METHOD.initialized, {});
       return result;
     },
-    sync: ({ method, params }) => peer.tell(rowOf(method) as Method, params),
+    sync: ({ method, params }) => {
+      peer.tell(rowOf(method) as Method, params);
+      return true;
+    },
     close: () => {
       router.close();
       peer.stop(new Error("the connection closed"));

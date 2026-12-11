@@ -403,7 +403,8 @@ function initialized(me: Parts, l: Connection): Promise<void> {
 /**
  * Tells the server the document before a run. With a session the editor tells it its text
  * itself, and without an editor the model does; with none the model opens the document
- * and changes it, as the session would.
+ * and changes it, as the session would. A text the kernel holds back stays unsent, for the next
+ * sync that passes.
  */
 export async function syncHeadless(me: Parts): Promise<void> {
   const text = composedDocument(me).text;
@@ -412,9 +413,9 @@ export async function syncHeadless(me: Parts): Promise<void> {
   if (!l) return;
   if (l.state.kind !== "ready") return;
   await initialized(me, l);
-  if (!me.session.headless) {
-    me.session.headless = { version: 1, text };
-    sync(me, l, {
+  const held = me.session.headless;
+  if (!held) {
+    const opened = sync(me, l, {
       method: "textDocument/didOpen",
       params: {
         textDocument: {
@@ -425,28 +426,32 @@ export async function syncHeadless(me: Parts): Promise<void> {
         },
       },
     });
-  } else if (me.session.headless.text !== text) {
-    me.session.headless.version++;
-    me.session.headless.text = text;
-    sync(me, l, {
+    if (opened) me.session.headless = { version: 1, text };
+  } else if (held.text !== text) {
+    const version = held.version + 1;
+    const sent = sync(me, l, {
       method: "textDocument/didChange",
-      params: {
-        textDocument: { uri: uri(me), version: me.session.headless.version },
-        contentChanges: [{ text }],
-      },
+      params: { textDocument: { uri: uri(me), version }, contentChanges: [{ text }] },
     });
+    if (sent) me.session.headless = { version, text };
   }
 }
 
 /**
  * Tells the worker about this document's text. Text the reader has not admitted (a foreign
- * change after their press) is not sent: the kernel refuses it, and the worker keeps the text it has (D115).
+ * change after their press), or a foreign text bound for the site's remote that the reader did
+ * not agree to, is not sent: the kernel refuses it, and the worker keeps the text it has (D115).
+ * Whether it was sent.
  */
-export function sync(me: Parts, l: Connection, message: DocumentSync): void {
+export function sync(me: Parts, l: Connection, message: DocumentSync): boolean {
   try {
     l.sync(message, makeWhy(me, "auto"));
+    return true;
   } catch (error) {
-    if (!(error instanceof PlaygroundError && error.code === "foreign-code")) throw error;
+    const held =
+      error instanceof PlaygroundError && /^(foreign-code|remote-consent)$/.test(error.code);
+    if (!held) throw error;
+    return false;
   }
 }
 

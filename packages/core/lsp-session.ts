@@ -6,12 +6,13 @@
  *
  * - `LspConnection`: one per engine. `initialize` (with the host's features and the page's
  *   locale, D84), the server's capabilities, and the answers to the server's own requests
- *   (progress, configuration, registration, `workspace/applyEdit`, which edits the documents
- *   open on it only) through each connection it speaks through, whether a document is open or
- *   not.
+ *   (progress, configuration, registration, `workspace/applyEdit`, which edits only a document
+ *   while the server holds its current text) through each connection it speaks through, whether
+ *   a document is open or not.
  * - `LspSession`: one per document. `didOpen` when it is made, `didChange` (full
  *   or ranged, as the server asks) once the text settles or a query needs it,
- *   `didClose` when closed; its diagnostics with the version they are for, the edits the
+ *   `didClose` when closed; a text the kernel held back (D115) stays unsent and goes with the
+ *   next sync that passes; its diagnostics with the version they are for, the edits the
  *   server applies to it, and the queries (`hover`, `completion`, `signatureHelp`, `definition`,
  *   `references`, `highlights`, `foldingRanges`, `inlayHints`, `codeActions`,
  *   `format`, `rename`, `semanticTokens`), each asking only what the server
@@ -162,8 +163,8 @@ export interface LspLink extends Pick<Calls, "call" | "on"> {
     params: Readonly<Record<string, unknown>>,
     timeoutMs: number,
   ): Promise<{ readonly capabilities?: Readonly<Record<string, unknown>> | undefined }>;
-  /** Tells the server the document's text. */
-  sync(message: DocumentSync): void;
+  /** Tells the server the document's text; `false` when it was held back (a foreign text not admitted, D115). */
+  sync(message: DocumentSync): boolean;
 }
 
 export interface ConnectionOptions {
@@ -184,7 +185,7 @@ const notHeld = { applied: false, failureReason: "only this document may be edit
 /**
  * Serves the server's own requests on `link`: those about no document with the answers of a client
  * that has nothing to give (none needs the reader, and none may do more than it says), and
- * `applyEdit` by `edit`, which applies to the documents open on the server only.
+ * `applyEdit` by `edit`, which applies only to documents whose current text the server holds.
  */
 function serveServer(
   link: LspLink,
@@ -282,8 +283,9 @@ export class LspConnection {
     if (!edit || edit.unsupported) return { applied: false, failureReason: "unsupported edit" };
     const uris = Object.keys(edit.changes);
     const sessions = uris.map((u) => this.#sessions.get(u));
-    // Edits apply to this host's documents only; anything else is refused whole.
-    if (uris.length === 0 || sessions.some((s) => !s?.applier)) return notHeld;
+    // Edits apply to this host's documents only, and only while the server holds a document's
+    // current text: it edits nothing it never saw. Anything else is refused whole.
+    if (uris.length === 0 || sessions.some((s) => !s?.applier || !s.synced)) return notHeld;
     for (const [i, uri] of uris.entries())
       if (!(sessions[i] as LspSession).applier?.(edit.changes[uri] as shape.TextEdit[]))
         return { applied: false };
@@ -331,8 +333,13 @@ export class LspSession {
   #diagnostics: SessionDiagnostics = { items: [], version: undefined };
   readonly #diagnosticListeners = new Set<(d: SessionDiagnostics) => void>();
   readonly #sentListeners = new Set<(version: number, text: string) => void>();
-  /** @internal Applies edits to this document when the server asks (`workspace/applyEdit`). */
+  /**
+   * @internal Applies edits to this document when the server asks (`workspace/applyEdit`), while
+   * the server holds its current text (`synced`).
+   */
   applier: ((edits: shape.TextEdit[]) => boolean) | undefined;
+  /** Whether the server has the document: its `didOpen` was not held back. */
+  #opened = false;
   /** Whether the server's Markdown is text: a foreign package, or a foreign document (D115). The model sets it. */
   foreignMarkup: () => boolean = () => false;
 
@@ -355,10 +362,22 @@ export class LspSession {
         if (p.uri === uri) this.#received(shape.diagnostics(p.diagnostics), p.version ?? undefined);
       }),
     ];
-    link.sync({
+    this.#open();
+  }
+
+  /** Opens the document at the server with its text now, unless the link holds it back. */
+  #open(): void {
+    const text = this.#text;
+    this.#opened = this.#link.sync({
       method: "textDocument/didOpen",
-      params: { textDocument: { uri, languageId, version: 1, text } },
+      params: {
+        textDocument: { uri: this.uri, languageId: this.languageId, version: this.#version, text },
+      },
     });
+    if (!this.#opened) return;
+    this.#sent = text;
+    this.#sentAt = Date.now();
+    for (const listener of [...this.#sentListeners]) listener(this.#version, text);
   }
 
   get capabilities(): Capabilities {
@@ -384,9 +403,9 @@ export class LspSession {
     return this.#closed;
   }
 
-  /** The server has the whole of `text` and nothing is waiting to be sent. */
+  /** The server has the whole of `text` and nothing is waiting to be sent, nor held back. */
   get synced(): boolean {
-    return this.#text === this.#sent;
+    return this.#opened && this.#text === this.#sent;
   }
 
   get diagnostics(): SessionDiagnostics {
@@ -412,11 +431,15 @@ export class LspSession {
     if (this.#timer === undefined) this.#timer = setTimeout(() => this.flush(), FLUSH_MS);
   }
 
-  /** Sends what the server has not heard. */
+  /** Sends what the server has not heard; what the link holds back stays unsent, for the next flush. */
   flush(): void {
     clearTimeout(this.#timer);
     this.#timer = undefined;
-    if (this.#closed || this.#text === this.#sent) return;
+    if (this.#closed || this.synced) return;
+    if (!this.#opened) {
+      this.#open();
+      return;
+    }
     const sync = this.#connection.server["textDocumentSync"];
     const kind = typeof sync === "number" ? sync : obj(sync)?.["change"];
     const before = this.#sent;
@@ -434,13 +457,15 @@ export class LspSession {
             },
           ]
         : [{ text: after }];
-    this.#version++;
+    const version = this.#version + 1;
+    const sent = this.#link.sync({
+      method: "textDocument/didChange",
+      params: { textDocument: { uri: this.uri, version }, contentChanges: content },
+    });
+    if (!sent) return;
+    this.#version = version;
     this.#sent = after;
     this.#sentAt = Date.now();
-    this.#link.sync({
-      method: "textDocument/didChange",
-      params: { textDocument: { uri: this.uri, version: this.#version }, contentChanges: content },
-    });
     for (const listener of [...this.#sentListeners]) listener(this.#version, after);
   }
 

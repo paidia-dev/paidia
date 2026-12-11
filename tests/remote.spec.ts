@@ -115,6 +115,46 @@ test("the reader agrees once: the code runs on the remote, over one socket, then
   await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
 });
 
+test("a foreign text runs as the editor holds it: held back until agreed, then sent", async ({
+  page,
+}) => {
+  await open(page);
+  type Changes = HTMLElement & { applyChanges(changes: unknown[]): void };
+  const change = (id: string, insert: string) =>
+    page.evaluate(
+      ([id, insert]) =>
+        (document.getElementById(id as string) as Changes).applyChanges([
+          { from: 0, to: 0, insert },
+        ]),
+      [id, insert],
+    );
+  const typeAtEnd = async (at: ReturnType<Page["locator"]>, text: string) => {
+    await at.locator(".cm-content").click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type(text);
+  };
+  // On the remote: the reader agrees to another's text, then types on its line, a new text the
+  // remote may not have until they agree again; once they do, the run is of what they typed.
+  const a = page.locator("#a");
+  await expect(a.locator(".pg-run")).toBeVisible();
+  await change("a", 'echo "F"\n');
+  await a.locator(".pg-run").click();
+  await a.locator(".pg-remote-send").click();
+  await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+  await typeAtEnd(a, " TYPED");
+  await a.locator(".pg-run").click();
+  await a.locator(".pg-remote-send").click();
+  await expect(a.locator(".pg-output")).toContainText('echo "a" TYPED');
+  // In the browser: another's change after the reader's run reaches the worker with their next Run.
+  const c = page.locator("#c");
+  await change("c", 'echo "F"\n');
+  await c.locator(".pg-run").click();
+  await expect(c.locator(".pg-output")).toContainText('echo "F"');
+  await change("c", 'echo "G"\n');
+  await c.locator(".pg-run").click();
+  await expect(c.locator(".pg-output")).toContainText('echo "G"');
+});
+
 test("notice: the drawn Run names the host and its press sends; a site's button asks", {
   tag: "@cross-browser",
 }, async ({ page }) => {

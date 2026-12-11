@@ -6,17 +6,30 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Manifest, type Message, METHOD, notification, success } from "../protocol/index.ts";
 import { object, string } from "../protocol/schema.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
-import type { Why, WhyDocument } from "./admit.ts";
+import { admissionKey, type Why, type WhyDocument } from "./admit.ts";
 import { configure } from "./config.ts";
 import type { EngineState } from "./engine.ts";
 import { open } from "./connection.ts";
 import { readerToken } from "./node.ts";
+import type * as Reader from "./reader.ts";
 import { Timeout } from "./rpc.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("./registry.ts", () => ({
   registry: (_base: unknown, scope: string) => fakes.get(scope),
 }));
+/** Whether each element named as a remote's host was named as the question's button. */
+const questions = vi.hoisted(() => [] as boolean[]);
+vi.mock("./reader.ts", async (original) => {
+  const real = await original<typeof Reader>();
+  return {
+    ...real,
+    nameHost: (element: Element, host: string, question?: boolean) => {
+      questions.push(question === true);
+      return real.nameHost(element, host, question);
+    },
+  };
+});
 
 afterEach(() => configure({ sandbox: { network: [] } }));
 
@@ -445,5 +458,82 @@ describe("the methods a connection takes (D133)", () => {
     engine.says(success(asked.id, { capabilities: { hoverProvider: true } }));
     expect(await started).toEqual({ capabilities: { hoverProvider: true } });
     expect(engine.told.at(-1)).toEqual(notification("initialized", {}));
+  });
+});
+
+describe("the reader's yes to a remote holds for the text agreed to (D115)", () => {
+  it("sends another foreign document of the same engine toward the remote by no path", async () => {
+    // Two foreign documents of one line share an engine whose worker runs on the site's remote;
+    // the reader pressed each, and agreed to the remote for the first alone.
+    const agreed = admissionKey("a()", []);
+    const engines: FakeEngine[] = [];
+    /** What the engine was said to hold of foreign texts, for its own start toward the remote. */
+    const held: [string, string | undefined][] = [];
+    const make = (): ReturnType<typeof fakeRegistry> => {
+      const engine = new FakeEngine();
+      engine.remoteWorkers.push("w");
+      Object.assign(engine, { remote: { name: "default", host: "run.example" } });
+      engines.push(engine);
+      const language = fakeLanguage({ manifest, engine, remoteAllowed: (h) => h === agreed });
+      Object.assign(language as object, {
+        holds: (at: string, key: string | undefined) => held.push([at, key]),
+      });
+      return fakeRegistry(async () => language, make);
+    };
+    const scope = `c-${++scopes}`;
+    fakes.set(scope, make());
+    const uri = (name: string) => `playground:///1/${name}.toy`;
+    const a = await open("toy", { scope, uri: uri("a"), trust: "foreign" });
+    const b = await open("toy", { scope, uri: uri("b"), trust: "foreign", follows: a });
+    const engine = engines[1] as FakeEngine;
+    expect(engines).toHaveLength(2);
+    const docOf = (text: string) => ({ provenance: "foreign" as const, text });
+    const opened = (name: string, text: string) => ({
+      method: "textDocument/didOpen" as const,
+      params: { textDocument: { uri: uri(name), languageId: "toy", version: 1, text } },
+    });
+    const run = (name: string) => ({ ...produce, textDocument: { uri: uri(name) } });
+    const params = { processId: null, capabilities: {} };
+    const refused = { code: "remote-consent" };
+
+    const other = why(reader, docOf("b()"));
+    expect(() => b.sync(opened("b", "b()"), other)).toThrow(/has not agreed/);
+    await expect(b.initialize(params, other)).rejects.toMatchObject(refused);
+    for (const role of ["run", "action", "lsp"] as const)
+      await expect(b.start(role, other)).rejects.toMatchObject(refused);
+    await expect(b.call(METHOD.produce, run("b"), { why: other })).rejects.toMatchObject(refused);
+    expect(engine.activations).toBe(0);
+
+    // The agreed text goes. Consent, and what the engine is said to hold, go by the text sent,
+    // not by the text the model says the document has.
+    const mine = why(reader, docOf("a()"));
+    expect(() => a.sync(opened("a", "b()"), mine)).toThrow(/has not agreed/);
+    engine.held = "a()";
+    a.sync(opened("a", "a()"), why(reader, docOf("b()")));
+    await a.start("run", mine);
+    await a.call(METHOD.produce, run("a"), { why: mine });
+    expect([engine.activations, engine.produced.length]).toEqual([1, 1]);
+    expect(JSON.stringify([engine.sent, engine.produced])).not.toContain("b()");
+    expect(JSON.stringify(engine.produced)).not.toContain(uri("b"));
+    a.sync({ method: "textDocument/didClose", params: { textDocument: { uri: uri("a") } } }, mine);
+    expect(held).toEqual([
+      [uri("a"), agreed],
+      [uri("a"), undefined],
+    ]);
+  });
+
+  it("names an element as the question's button only by the caller's own key", async () => {
+    const { conn, engines } = await connection("foreign");
+    for (const engine of engines)
+      Object.assign(engine, { remote: { name: "default", host: "run.example" } });
+    questions.length = 0;
+    Object.assign(Object.prototype, { question: true });
+    try {
+      conn.remote.names({} as Element)();
+      conn.remote.names({} as Element, { question: true })();
+    } finally {
+      Reflect.deleteProperty(Object.prototype, "question");
+    }
+    expect(questions).toEqual([false, true]);
   });
 });

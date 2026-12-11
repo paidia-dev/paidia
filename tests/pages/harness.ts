@@ -255,7 +255,10 @@ const harness = {
         engine.call(row, params, { signal, timeoutMs, owner })) as Calls["call"],
       on: (row, handler) => engine.serve(row, handler, owner),
       initialize: (params, timeoutMs) => engine.initialize(params, timeoutMs),
-      sync: ({ method, params }) => engine.sync(synced[method] as Method, params),
+      sync: ({ method, params }) => {
+        engine.sync(synced[method] as Method, params);
+        return true;
+      },
     });
     const opened = connection.open(uri, id, text);
     session = opened;
