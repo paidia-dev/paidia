@@ -10,6 +10,8 @@
  *
  * - the kernel hashes what it sends and admits that hash, per class: `check` (the language
  *   server starts, text is synced) or `run` (produce, an item's action); `run` includes `check`;
+ * - the hash covers the document's text and the context texts that go with it (`admissionKey`),
+ *   and a run sends no other context of the roles in `ADMITTED_ROLES` (`admitContext`);
  * - a press admits only if it is the reader's (`reader.ts`), younger than the text (`since`
  *   before its time stamp), on a control that names the act (`data-pg-act`) or the chord
  *   Mod+Enter: a click or focus in the editor admits nothing;
@@ -26,7 +28,8 @@
  * reader's edit, never foreign text. It is not a press and admits nothing foreign.
  */
 import { documentHash } from "../data/prefix.ts";
-import { PlaygroundError } from "../protocol/index.ts";
+import { own } from "../protocol/freeze.ts";
+import { type ContextFile, PlaygroundError } from "../protocol/index.ts";
 import { sandboxSettings } from "./config.ts";
 import { eventOf, inspect, type Act, type Press } from "./reader.ts";
 
@@ -66,7 +69,26 @@ export interface WhyDocument {
   since: number;
   /** The composed document (setup, prelude, the cells it builds on, the code), as it will be sent. */
   text: string;
+  /** The texts a run sends as context beside it, of the roles in `ADMITTED_ROLES`, in order. */
+  context?: readonly string[];
 }
+
+/**
+ * The roles of context that a foreign document's admission covers: text the reader could be shown
+ * as the document is. None: the context there is (`prelude`, `setup`, `tests`) is the page's or the
+ * document's own.
+ */
+export const ADMITTED_ROLES: readonly string[] = Object.freeze([]);
+
+/**
+ * What an admission is kept under: the hashes of the document's text and of the context texts, in
+ * order. The one encoding of both: for a document alone it is the hash of its text.
+ */
+export const admissionKey = (text: string, context: readonly string[]): string =>
+  [text, ...context].map(documentHash).join(" ");
+
+/** The context texts a document names. */
+export const contextOf = (document: WhyDocument): readonly string[] => own(document).context ?? [];
 
 /** Why a connection is asked to act: who asks, about which document. */
 export interface Why {
@@ -121,6 +143,21 @@ const refusal = (cls: Class) =>
       : "the language server was not started: the code, or a cell it builds on, came from a share link, another user or a remote change, and the reader has not activated or run it yet; it starts when the reader presses Activate or Run",
   );
 
+/**
+ * Refuses a run of a foreign document that sends context its admission does not cover: each entry
+ * of `roles` is one of the texts `why.document.context` names.
+ */
+export function admitContext(
+  why: Why,
+  context: readonly ContextFile[],
+  roles: readonly string[] = ADMITTED_ROLES,
+): void {
+  if (why.document.provenance !== "foreign") return;
+  const covered = contextOf(why.document);
+  if (context.some((file) => roles.includes(file.role) && !covered.includes(file.text)))
+    throw refusal("run");
+}
+
 /** The line an event was first used in: one press, one admission. */
 const claimed = new WeakMap<object, Admission>();
 
@@ -130,7 +167,7 @@ export class Admission {
   readonly #ran = new Set<string>();
   readonly #checked = new Set<string>();
   /** The hash the reader last admitted in this stretch of a foreign document, and for what. */
-  #carry: { hash: string; run: boolean } | undefined;
+  #carry: { hash: string; run: boolean; context: readonly string[] } | undefined;
   readonly #presses = new WeakMap<object, Press | undefined>();
 
   /**
@@ -166,8 +203,9 @@ export class Admission {
   }
 
   /**
-   * An act on `text` of class `cls`: refused with `foreign-code` unless the document is not
-   * foreign, the reader admitted this text for this class, or this press does now.
+   * An act on `text` of class `cls`, with the document's context: refused with `foreign-code`
+   * unless the document is not foreign, the reader admitted both for this class, or this press
+   * does now.
    */
   admit(cls: Class, why: Why, text: string = why.document.text): void {
     const d = why.document;
@@ -180,7 +218,8 @@ export class Admission {
       return;
     }
     if (d.provenance !== "foreign") return;
-    const hash = documentHash(text);
+    const context = contextOf(d);
+    const hash = admissionKey(text, context);
     if (this.#has(cls, hash)) return;
     const press = this.press(why.by);
     const names =
@@ -188,12 +227,8 @@ export class Admission {
       (press.chord || press.acts.has("run") || (cls === "check" && press.acts.has("activate")));
     if (!press || !names || !(d.since < press.stamp)) throw refusal(cls);
     (cls === "run" ? this.#ran : this.#checked).add(hash);
-    this.#carry = { hash, run: cls === "run" || (this.#carry?.hash === hash && this.#carry.run) };
-  }
-
-  /** Whether `text` of a foreign document is admitted for `cls` (a sync checks without throwing). */
-  admitted(cls: Class, text: string): boolean {
-    return this.#has(cls, documentHash(text));
+    const run = cls === "run" || (this.#carry?.hash === hash && this.#carry.run);
+    this.#carry = { hash, run, context };
   }
 
   /**
@@ -204,14 +239,14 @@ export class Admission {
   carry(before: string, after: string): void {
     const from = this.#carry;
     if (!from) return;
-    if (from.hash !== documentHash(before)) {
+    if (from.hash !== admissionKey(before, from.context)) {
       this.#carry = undefined;
       return;
     }
-    const hash = documentHash(after);
+    const hash = admissionKey(after, from.context);
     this.#checked.add(hash);
     if (from.run) this.#ran.add(hash);
-    this.#carry = { hash, run: from.run };
+    this.#carry = { ...from, hash };
   }
 
   /** A change that is not the reader's typing: the admission no longer follows the text. */

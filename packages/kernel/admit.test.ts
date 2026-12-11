@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { Admission, mintAutorun, mintToken, type Why, type WhyDocument } from "./admit.ts";
+import { documentHash } from "../data/prefix.ts";
+import {
+  ADMITTED_ROLES,
+  Admission,
+  admissionKey,
+  admitContext,
+  mintAutorun,
+  mintToken,
+  type Why,
+  type WhyDocument,
+} from "./admit.ts";
 import { configure } from "./config.ts";
 
 const doc = (over: Partial<WhyDocument> = {}): WhyDocument => ({
@@ -10,6 +20,16 @@ const doc = (over: Partial<WhyDocument> = {}): WhyDocument => ({
 });
 const why = (by: Why["by"], over: Partial<WhyDocument> = {}): Why => ({ by, document: doc(over) });
 const foreign = (text: string, since = 0) => ({ provenance: "foreign" as const, text, since });
+
+/** Whether the site's own call for a foreign document of this text passes. */
+function may(a: Admission, cls: "check" | "run", text: string): boolean {
+  try {
+    a.admit(cls, why("host", foreign(text)));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 afterEach(() => configure({ sandbox: { autorun: "marked" } }));
 
@@ -49,9 +69,40 @@ describe("admission (D105, D111, D115)", () => {
   it("admits the text it hashes, not a name the caller gives it", () => {
     const a = new Admission();
     a.admit("run", why(mintToken(), foreign("evil()")));
-    expect(a.admitted("run", "evil()")).toBe(true);
-    expect(a.admitted("run", "evil() ")).toBe(false);
-    expect(a.admitted("check", "evil()")).toBe(true);
+    expect(may(a, "run", "evil()")).toBe(true);
+    expect(may(a, "run", "evil() ")).toBe(false);
+    expect(may(a, "check", "evil()")).toBe(true);
+  });
+
+  it("covers the context texts that go with the document, and lets no other go (D133)", () => {
+    const a = new Admission();
+    const link = foreign("evil()");
+    const both = { ...link, context: ["one", "two"] };
+    a.admit("run", why(mintToken(), both));
+    expect(() => a.admit("run", why("host", both))).not.toThrow();
+    const others = [link, { ...both, context: ["two", "one"] }, { ...both, context: ["one"] }];
+    for (const other of others)
+      expect(() => a.admit("run", why("host", other))).toThrow(/share link/);
+    // The reader's typing keeps the context it was admitted with.
+    a.carry("evil()", "mine()");
+    expect(() => a.admit("run", why("host", { ...both, text: "mine()" }))).not.toThrow();
+    expect(() => a.admit("run", why("host", { ...link, text: "mine()" }))).toThrow(/share link/);
+    // A document alone has the key it always had, and no text stands for a list.
+    expect(admissionKey("a", [])).toBe(documentHash("a"));
+    expect(admissionKey("a", ["b"])).not.toBe(admissionKey("a b", []));
+
+    const roles = ["setup"];
+    const sent = (...texts: string[]) =>
+      texts.map((text) => ({ name: "lib.toy", role: "setup" as const, text }));
+    const host = why("host", both);
+    expect(() => admitContext(host, sent("two"), roles)).not.toThrow();
+    expect(() => admitContext(host, sent("two", "three"), roles)).toThrow(
+      expect.objectContaining({ code: "foreign-code" }),
+    );
+    expect(() => admitContext(why("host"), sent("three"), roles)).not.toThrow();
+    // No role of the protocol is the reader's to admit (a port that adds one lists it).
+    expect(ADMITTED_ROLES).toEqual([]);
+    expect(() => admitContext(host, sent("three"))).not.toThrow();
   });
 
   it("refuses the old strings and anything that is not an event", () => {
@@ -94,22 +145,22 @@ describe("admission (D105, D111, D115)", () => {
     const a = new Admission();
     a.admit("run", why(mintToken(), foreign("a")));
     a.carry("a", "ab");
-    expect(a.admitted("run", "ab")).toBe(true);
+    expect(may(a, "run", "ab")).toBe(true);
     a.carry("ab", "abc");
-    expect(a.admitted("run", "abc")).toBe(true);
+    expect(may(a, "run", "abc")).toBe(true);
     // Text that did not follow the admitted text carries nothing, and ends the carrying.
     a.carry("zzz", "zzzz");
-    expect(a.admitted("run", "zzzz")).toBe(false);
+    expect(may(a, "run", "zzzz")).toBe(false);
     a.carry("abc", "abcd");
-    expect(a.admitted("run", "abcd")).toBe(false);
+    expect(may(a, "run", "abcd")).toBe(false);
   });
 
   it("carries only what was admitted: a check does not become a run", () => {
     const a = new Admission();
     a.admit("check", why(mintToken(), foreign("a")));
     a.carry("a", "ab");
-    expect(a.admitted("check", "ab")).toBe(true);
-    expect(a.admitted("run", "ab")).toBe(false);
+    expect(may(a, "check", "ab")).toBe(true);
+    expect(may(a, "run", "ab")).toBe(false);
   });
 
   it("stops carrying on a change that is not the reader's typing", () => {
@@ -117,8 +168,8 @@ describe("admission (D105, D111, D115)", () => {
     a.admit("run", why(mintToken(), foreign("a")));
     a.dropCarry();
     a.carry("a", "ab");
-    expect(a.admitted("run", "ab")).toBe(false);
+    expect(may(a, "run", "ab")).toBe(false);
     // Nothing carries before a first press.
-    expect(new Admission().admitted("run", "a")).toBe(false);
+    expect(may(new Admission(), "run", "a")).toBe(false);
   });
 });

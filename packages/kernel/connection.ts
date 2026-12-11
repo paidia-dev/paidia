@@ -20,9 +20,9 @@
  *
  * Nothing in a connection is a port, a frame or a window: those stay in closures here.
  */
-import { documentHash } from "../data/prefix.ts";
 import {
   type ActionParams,
+  type ContextFile,
   type Deferred,
   formatIssues,
   type Infer,
@@ -41,7 +41,15 @@ import {
 } from "../protocol/index.ts";
 import { own } from "../protocol/freeze.ts";
 import { unknown } from "../protocol/schema.ts";
-import { Admission, type By, type Provenance, type Why } from "./admit.ts";
+import {
+  Admission,
+  admissionKey,
+  admitContext,
+  type By,
+  contextOf,
+  type Provenance,
+  type Why,
+} from "./admit.ts";
 import type { CatalogEntry } from "./catalog.ts";
 import type { Autorun } from "../sandbox/switch.ts";
 import { chooseRemote, defaultBase } from "./config.ts";
@@ -548,7 +556,9 @@ function connect(
    * Admits a check or a run: the composed text and, of a foreign document, the text the workers
    * hold, for that is what they evaluate. An item's action names no text, so only the held one counts.
    */
-  const admitted = (row: Method, cls: "check" | "run", why: Why): void => {
+  const admitted = (row: Method, cls: "check" | "run", why: Why, sent: unknown): void => {
+    const { context = [] } = own(Object(sent) as { context?: ContextFile[] });
+    admitContext(why, context);
     const foreign = why.document.provenance === "foreign";
     const held = foreign ? l.engine.text(uri) : undefined;
     if (held === undefined || row !== METHOD.action) admission.admit(cls, why);
@@ -573,7 +583,7 @@ function connect(
       given = structuredClone(params);
     }
     const sent = checked(row, given);
-    if (why && row.admits !== "none") admitted(row, row.admits as "check" | "run", why);
+    if (why && row.admits !== "none") admitted(row, row.admits as "check" | "run", why, sent);
     try {
       return await l.engine.call(row, sent, { ...asking, owner });
     } catch (error) {
@@ -658,7 +668,9 @@ function connect(
     suits: (trust) => foreignPackage || ownEngine(trust) === foreign,
     get consented() {
       const d = lastWhy?.document;
-      return l.remoteAllowed(d?.provenance === "foreign" ? documentHash(d.text) : undefined);
+      return l.remoteAllowed(
+        d?.provenance === "foreign" ? admissionKey(d.text, contextOf(d)) : undefined,
+      );
     },
     names: (element, o = {}) => {
       const host = l.engine.remote?.host;
@@ -671,7 +683,7 @@ function connect(
       const d = lastWhy?.document;
       if (d?.provenance === "foreign") {
         if (!press.asked.has(host)) return false;
-        l.allowRemote(documentHash(d.text));
+        l.allowRemote(admissionKey(d.text, contextOf(d)));
       } else {
         if (!press.hosts.has(host)) return false;
         l.allowRemote();
