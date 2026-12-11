@@ -116,9 +116,9 @@ no other.
 |---|---|
 | `flake.nix`, `modules/` | the Nix flake, one concern per module; `modules/templates/` and `modules/dev/` are the partition `full` (D70, `.claude/rules/nix.md`) |
 | `nix/inputs/` | the partition's inputs and their lock (D70) |
-| `packages/protocol/` | the manifest, JSON-RPC, `playground/*` and the items: types and validators; what a language package depends on (D77) |
+| `packages/protocol/` | the manifest, JSON-RPC, every method between the page and a worker as a frozen row (`methods.ts`: `METHOD`, `METHODS`), and the items: types and validators; what a language package depends on (D77) |
 | `packages/data/` | pure data over the protocol: the fence notation, snapshots, items as Markdown and HTML, the composed document, the message catalogue (D67, D132) |
-| `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only its `index.ts` (D111) |
+| `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only its `index.ts` (D111); what it checks with, frozen when it loads (`frozen.ts`; a schema or list the kernel comes to use is named there, and `frozen.test.ts` finds one that is not) |
 | `packages/sandbox/` | the default sandbox (`frame/`) and a directory per switch that changes it (D119) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
 | `packages/core/` | the model without a framework (a module per concern, D137), its features, the editor, the highlighter, the language-server session, the controls as data, translation (D117, D114, D112, D85, D116, D103, D136) |
