@@ -5,7 +5,6 @@
  */
 
 import type {
-  DocumentsState,
   Engine,
   EngineOptions,
   EngineState,
@@ -15,6 +14,7 @@ import type {
   WorkersState,
 } from "../engine.ts";
 import type { Peer } from "../peer.ts";
+import type { DocumentsState } from "./documents.ts";
 
 /** What one engine is made of: the argument every function of the engine's modules takes first. */
 export interface EngineParts {

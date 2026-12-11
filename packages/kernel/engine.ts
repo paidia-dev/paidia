@@ -33,8 +33,11 @@
  *   batches document changes: `session.flush()` before `produce`, so the worker has the
  *   text the reader sees.
  *
- * The class is the public object (D133). What it does is below, as functions over one record of the
- * engine's state (`engine/parts.ts`), each taking it first, as `me`.
+ * The class is the public object (D133). Its jobs are modules of functions over one record of the
+ * engine's state (`engine/parts.ts`), each taking it first, as `me`; no other file imports them:
+ *
+ * - `engine/documents.ts`: the text of the open documents, for a restart to replay;
+ * - the others are still below.
  */
 
 import { decodeBlob } from "../data/encoding.ts";
@@ -79,9 +82,9 @@ import {
   workersFor,
 } from "../protocol/index.ts";
 import { featuresNamed } from "../protocol/outputs.ts";
-import { applyChanges, type Position as Pos } from "../protocol/text.ts";
 import { type Channel, Listeners, textOf } from "./channel.ts";
 import { freezeSandbox } from "./config.ts";
+import { DocumentsState, openDocuments, trackDocument } from "./engine/documents.ts";
 import { type EngineParts, setState } from "./engine/parts.ts";
 import { sha256 } from "./hash.ts";
 import {
@@ -754,46 +757,6 @@ function closeEngine(me: EngineParts): void {
   me.runs.pending.clear();
   me.epoch++;
   setState(me, { kind: "idle" });
-}
-
-/** The documents the workers were told of. */
-export class DocumentsState {
-  readonly open = new Map<string, { languageId: string; version: number; text: string }>();
-}
-
-/** The open documents, as `didOpen` tells them. */
-function openDocuments(me: EngineParts) {
-  return [...me.documents.open].map(([uri, doc]) => ({ textDocument: { uri, ...doc } }));
-}
-
-function trackDocument(
-  me: EngineParts,
-  row: Method | undefined,
-  params: unknown,
-  admit: (text: string | undefined) => void = () => {},
-): void {
-  const p = params as {
-    textDocument?: { uri?: string; languageId?: string; version?: number; text?: string };
-    contentChanges?: { text: string; range?: { start: Pos; end: Pos } }[];
-  };
-  const uri = p?.textDocument?.uri;
-  if (typeof uri !== "string") return;
-  const { languageId = me.engine.manifest.languageId ?? me.engine.manifest.id, version } =
-    p.textDocument ?? {};
-  if (row === METHOD.didOpen) {
-    const text = p.textDocument?.text ?? "";
-    admit(text);
-    me.documents.open.set(uri, { languageId, version: version ?? 0, text });
-  } else if (row === METHOD.didChange) {
-    const doc = me.documents.open.get(uri);
-    const changes = p.contentChanges ?? [];
-    const known = doc !== undefined || changes.some((change) => !change.range);
-    const text = known ? applyChanges(doc?.text ?? "", changes) : undefined;
-    admit(text);
-    if (!doc || text === undefined) return;
-    doc.text = text;
-    doc.version = version ?? doc.version + 1;
-  } else if (row === METHOD.didClose) me.documents.open.delete(uri);
 }
 
 /** The requests that came over `channel` and wait for an answer. */
