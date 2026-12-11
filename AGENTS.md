@@ -44,7 +44,7 @@ and not built:
 
 Next, the rest of D133 to D143 (the decision's file comes with the work): the core and the worker
 library on the rows of the protocol's methods (D133), the engine in several files; every `import()`
-as the value of a `load` property (23 files are still exempt, D135); every validator on `schema.ts`;
+as the value of a `load` property (21 files are still exempt, D135); every validator on `schema.ts`;
 one feature host (the rest of D137); `extend()` and editor parts per rung; attributes as a table;
 view parts that redraw only for their own state; one matcher for headers, used by the server and by
 `paidia verify`, and a schema for the remote's limits file (D142). Then, by D108's table: sessions
@@ -129,7 +129,7 @@ no other.
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
 | `packages/core/` | the model without a framework (a module per concern, D137), its features, the editor, the highlighter, the language-server session, the controls as data, translation (D117, D114, D112, D85, D116, D103, D136) |
 | `packages/view/` | the views in plain DOM, one per item kind in `items/` (D118, D126) |
-| `packages/element/` | the custom elements; their API (`api.ts`) and modules (`modules.ts`) as data; the build, which modules share a file (`groups.ts`), the plugin that pins the files by hash (`pinned.ts`), the loader and the embed for a CDN (D69, D108, D88, D135) |
+| `packages/element/` | the custom elements; their API (`api.ts`) and modules (`modules.ts`) as data; the build, which modules share a file (`groups.ts`), what a file that is entered names (`named.ts`), the plugin that pins the files by hash (`pinned.ts`), the loader and the embed for a CDN (D69, D108, D88, D135) |
 | `packages/adapters/` | a wrapper per framework (D87, D89, D127), and `gen/`, which prints every generated file |
 | `packages/astro/`, `packages/markdown/` | the Astro integration; the Markdown and Vite plugins (D86) |
 | `packages/static/` | a playground as HTML, with no DOM (D86) |
