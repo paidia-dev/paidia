@@ -6,7 +6,7 @@
  * the item's buttons (`act`). Text and ANSI are drawn here, in the base; any other kind is a
  * view of its own (`items/`), loaded with the first item of its kind.
  */
-import { parseAnsi } from "../core/ansi.ts";
+import { parseAnsi } from "../protocol/ansi.ts";
 import type { Translator } from "../core/i18n.ts";
 import { type CatalogView, siteSettings } from "../kernel/index.ts";
 import type { Item, Range } from "../protocol/index.ts";

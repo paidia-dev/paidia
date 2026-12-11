@@ -68,14 +68,7 @@ const GROUP_PATHS = {
     "sandbox/frame/policy.ts",
     "kernel/html.ts",
   ],
-  pane: [
-    "view/pane.ts",
-    "view/item.ts",
-    "view/linker.ts",
-    "view/indicator.ts",
-    "core/ansi.ts",
-    "core/ranges.ts",
-  ],
+  pane: ["view/pane.ts", "view/item.ts", "view/linker.ts", "view/indicator.ts", "core/ranges.ts"],
   // The translator and the texts of the first paint, one file (D130): `messages.ts`, with the whole
   // English catalogue and the checks, loads only for a language other than English.
   i18n: ["core/i18n.ts", "data/messages-base.ts"],

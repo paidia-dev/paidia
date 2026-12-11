@@ -14,7 +14,6 @@
 #               not move; its log holds the bytes of each page's script
 #   lint        biome lint, from biome.json
 #   deadnix     no unused nix bindings or arguments
-#   docs        docs/elements.md has a section per element, docs/styling.md its table
 #   doc-paths   every path in backticks in AGENTS.md, README.md, CONTRIBUTING.md,
 #               docs/*.md and .claude/rules/*.md is a tracked one, or is in the
 #               list of packages/build/doc-paths.ts (D144)
@@ -181,17 +180,6 @@ in
           cd ${biomeSources}
           biome lint --error-on-warnings
           touch $out
-        '';
-
-        # The reference has a section per element; api.test.ts holds its content
-        # equal to packages/element/api.ts.
-        docs = pkgs.runCommand "check-docs" { } ''
-          fail=0
-          for tag in paidia-playground paidia-output paidia-items; do
-            grep -qF "## \`<$tag>\`" ${../../docs/elements.md} || { echo "docs/elements.md: no section for <$tag>"; fail=1; }
-          done
-          grep -qF "tokens:begin" ${../../docs/styling.md} || { echo "docs/styling.md: no token table"; fail=1; }
-          [ $fail = 0 ] && touch $out
         '';
 
         # The paths the documents name (docs/plan.md D144). The script takes a

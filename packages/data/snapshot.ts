@@ -3,10 +3,11 @@
  * The data a host and a page exchange about outputs, with no DOM and no
  * runtime beyond JavaScript (docs/plan.md D67): positions in the reader's
  * code, an output's snapshot (what a host stores, sends to a server, seeds
- * back), who started a run, and the errors a playground reports. A server
- * validates what it receives with `validateSnapshot` and prints it with
- * `itemsToMarkdown` or `itemsToText`, without a browser.
+ * back) and who started a run. A server validates what it receives with
+ * `validateSnapshot` and prints it with `itemsToMarkdown` or `itemsToText`,
+ * without a browser.
  */
+import type { PlaygroundError } from "../protocol/error.ts";
 import { validateItems, type ItemIssue } from "../protocol/items.ts";
 import type { Item } from "../protocol/outputs.ts";
 import type { Probe } from "../protocol/manifest.ts";
@@ -155,14 +156,6 @@ export function validateSnapshot(value: unknown): SnapshotCheck {
   const snapshot = toStorable({ ...result.value, items } as OutputSnapshot);
   return errors.length === 0 ? { ok: true, snapshot, errors: [] } : { ok: false, snapshot, errors };
 }
-
-export {
-  ERROR_CODES,
-  PlaygroundError,
-  type PlaygroundErrorCode,
-  type PlaygroundErrorDetails,
-} from "../protocol/error.ts";
-import type { PlaygroundError } from "../protocol/error.ts";
 
 /** Why a package's first variant did not run: no variant's probes pass, or the frame refused it. */
 export type Fallback =
