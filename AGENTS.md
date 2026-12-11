@@ -32,18 +32,24 @@ What is built is what `check` builds and tests; a decision's file says what it b
 and not built:
 
 - `frameSite`, the frames on another site (D105, D109);
-- the framed embed, `embed.html` (D78, D88);
 - lazy files: a worker's file fetched when it is first read (D69);
 - for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image,
-  `verify --online` (D71); the jail's check of a native language server (D99).
+  `verify --online` (D71); the jail's check of a native language server (D99);
+- deferred on 2026-12-11 until after the release candidate, or until someone needs it (D108):
+  stepping, following, progress, tags and proof goals (D95); notes on code (D96); the framed
+  embed, `embed.html` (D78, D88, D101);
+- deferred on 2026-12-11 until after 1.0.0 (D108): the engine's code loaded at the first admitted
+  start (D141); the command line as a table, with its `--help` printed from it (D142); the
+  catalogues in 19 languages (D103); the snapshot seam (D100).
 
-Next, D133 to D143 (the decision's file comes with the work): a table of the protocol's methods,
-the engine in several files; every `import()` as the value of a `load` property (23 files are still
-exempt, D135); every validator on `schema.ts`; one feature host (the rest of D137); `extend()` and
-editor parts per rung; attributes as a table; view parts that redraw only for their own state; the
-engine's code loaded at the first admitted start; the CLI as a table; behaviour lost to size
-restored. Then W19 to W22 and W25 to W27 (D108's table), the checked catalogues (19 languages), a
-review panel before 1.0.0.
+Next, the rest of D133 to D143 (the decision's file comes with the work): a table of the protocol's
+methods, the engine in several files; every `import()` as the value of a `load` property (23 files
+are still exempt, D135); every validator on `schema.ts`; one feature host (the rest of D137);
+`extend()` and editor parts per rung; attributes as a table; view parts that redraw only for their
+own state; one matcher for headers, used by the server and by `paidia verify`, and a schema for the
+remote's limits file (D142). Then, by D108's table: sessions kept between runs (W22), input during a
+run (W21), behaviour lost to size restored, the documents, the release candidate (W27). Before
+1.0.0, a review of security and of the public API.
 
 ## Hard rules
 
