@@ -193,6 +193,16 @@ export function follow(me: Parts, output: string): () => void {
   };
 }
 
+/**
+ * What follows an edit made here (the reader's, `insertText`, a fix; not a remote change): the
+ * engine starts where the page said `start: "edit"`, and the live outputs are due.
+ */
+export function followEdit(me: Parts): void {
+  if (me.options.start === "edit" && me.session.conn?.state.kind === "idle")
+    void me.model.activate().catch(() => {});
+  scheduleLive(me);
+}
+
 function isLiveOutput(me: Parts, id: string): boolean {
   if (me.outputs.follows.has(id)) return true;
   const live = me.outputs.live;

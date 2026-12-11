@@ -17,7 +17,6 @@ import { needEditor, readOnly, remakeEditor } from "./editor-attach.ts";
 import type { CodeChange, DocumentContribution, DocumentPart } from "./feature.ts";
 import { installed } from "./hosts.ts";
 import type { ComposedDocument, StoredSource } from "./internals.ts";
-import { scheduleLive } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { placeEngine, syncHeadless } from "./session.ts";
 import { fire, refresh, touched } from "./state.ts";
@@ -264,7 +263,10 @@ export function localChange(
   fire(me, "playground-change", { changes, code, by });
 }
 
-/** The editor's callback after every update that changed the code. */
+/**
+ * The editor's text changed: the document takes it, and says who wrote it. The caller tells the
+ * listeners (`touched`) once what follows an edit has started (`followEdit`, `./outputs.ts`).
+ */
 export function codeChanged(me: Parts, code: string, remote: boolean): void {
   me.document.code = code;
   const typed = me.document.lastTyped && me.document.nextBy !== "host";
@@ -280,11 +282,7 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
     if (typed) me.session.conn?.carry(before, after);
     else me.session.conn?.dropCarry();
     codeIs(me, code, me.document.nextBy === "host" ? "host" : "reader", "editor");
-    if (me.options.start === "edit" && me.session.conn?.state.kind === "idle")
-      void me.model.activate().catch(() => {});
-    scheduleLive(me);
   }
-  touched(me);
 }
 
 /**

@@ -9,9 +9,10 @@ import type { EditorAdapter, EditorFactory } from "../editor.ts";
 import { codeChanged, editorPrefix, localChange } from "./document.ts";
 import { asError } from "./errors.ts";
 import { installed } from "./hosts.ts";
+import { followEdit } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { connect, syncHeadless } from "./session.ts";
-import { refresh } from "./state.ts";
+import { refresh, touched } from "./state.ts";
 import { loadHighlight } from "./tokens.ts";
 import type { EditorRung, LoadMode } from "./types.ts";
 
@@ -254,7 +255,11 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
       me.document.lastTyped = typed;
       localChange(me, changes, text, me.document.nextBy ?? "reader");
     },
-    onChange: (text, remote) => codeChanged(me, text, remote),
+    onChange: (text, remote) => {
+      codeChanged(me, text, remote);
+      if (!remote) followEdit(me);
+      touched(me);
+    },
   });
   if (me.disposed || me.attach.host !== host) {
     editor.destroy();
