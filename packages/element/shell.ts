@@ -443,7 +443,15 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
   return shell;
 }
 
-/** Defines a tag once: a second module copy does not throw. */
+let warned = false;
+
+/** Defines a tag once: a second copy of this module does not throw, and says so once. */
 export function defineOnce(tag: string, element: CustomElementConstructor): void {
   if (!customElements.get(tag)) customElements.define(tag, element);
+  else if (!warned) {
+    warned = true;
+    console.warn(
+      `paidia: another copy of the framework defined <${tag}>, and this copy's elements are not used. Load the elements once on a page.`,
+    );
+  }
 }
