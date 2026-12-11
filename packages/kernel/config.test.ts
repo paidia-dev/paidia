@@ -14,11 +14,15 @@ import {
   defaultBase,
   frameSettings,
   freezeSandbox,
+  SECTIONS,
   type SandboxOptions,
   sandboxSettings,
   settings,
 } from "./config.ts";
 import { webStorage } from "../core/storage.ts";
+
+/** A well-formed pin, of one letter. */
+const pin = (letter: string) => `sha384-${letter.repeat(64)}`;
 
 /** What a page that never configured the sandbox has (the default, byte for byte). */
 const DEFAULT = {
@@ -42,6 +46,129 @@ describe("configure({ defaults }) (D118)", () => {
     expect(settings().defaults).toEqual({ editor: "basic", autorun: true });
     configure({ defaults: { editor: "plain" } });
     expect(settings().defaults).toEqual({ editor: "plain", autorun: true });
+  });
+});
+
+describe("the keys of configure (D134)", () => {
+  it("are these, in a table nothing can change", () => {
+    expect(Object.keys(SECTIONS)).toEqual([
+      "sandbox",
+      "remotes",
+      "remote",
+      "sources",
+      "base",
+      "frames",
+      "frameDocument",
+      "integrity",
+      "defaults",
+      "messages",
+      "features",
+      "editorExtensions",
+    ]);
+    expect(Object.isFrozen(SECTIONS)).toBe(true);
+    for (const section of Object.values(SECTIONS)) expect(Object.isFrozen(section)).toBe(true);
+  });
+
+  it.each(["sanbox", "experimental", "constructor", "__proto__"])(
+    "any other throws and is named: %s",
+    (key) => {
+      const given = JSON.parse(`{ ${JSON.stringify(key)}: { "autorun": "off" }, "base": "/x/" }`);
+      expect(() => configure(given)).toThrow(TypeError);
+      expect(() => configure(given)).toThrow(
+        `configure(): unknown key "${key}": the keys are sandbox, remotes,`,
+      );
+      expect(defaultBase()).toBe("/paidia/");
+    },
+  );
+
+  class Settings {
+    get base() {
+      return "/x/";
+    }
+  }
+  it.each([
+    [{ sandbox: new Settings() }, "configure({ sandbox }): expected a plain object"],
+    [{ remotes: "wss://run.example.org/" }, "configure({ remotes }): expected an object"],
+    [{ remote: new Settings() }, "configure({ remote }): expected a plain object"],
+    [{ remote: null }, "configure({ remote }): expected an object, got null"],
+    [{ sources: "/pg/" }, "configure({ sources }): expected an array, got a string"],
+    [{ sources: [new Settings()] }, "configure({ sources })[0]: expected a plain object"],
+    [{ sources: [{ integrity: pin("x") }] }, "configure({ sources })[0].base: missing"],
+    [
+      { sources: [{ base: "/", integrty: "x" }] },
+      'configure({ sources })[0]: unknown key "integrty"',
+    ],
+    [{ sources: [{ base: "/", integrity: "" }] }, 'configure({ sources })[0].integrity: "" is no'],
+    [{ base: 5 }, "configure({ base }): expected a string, got a number"],
+    [{ base: {} }, "configure({ base }): expected a string, got an object"],
+    [{ sources: [undefined] }, "configure({ sources })[0]: expected an object, got undefined"],
+    [{ defaults: Promise.resolve({}) }, "expected a plain object ({ … }) of this page, not an"],
+    [{ frames: 5 }, "configure({ frames }): expected a string, got a number"],
+    [{ frameDocument: "<doc>" }, "configure({ frameDocument }): expected a function"],
+    [
+      { integrity: "sha384:abc" },
+      'configure({ integrity }): "sha384:abc" is no Subresource Integrity',
+    ],
+    [{ defaults: "full" }, "configure({ defaults }): expected an object"],
+    [
+      { defaults: { autorun: "yes" } },
+      'configure({ defaults }): autorun "yes" must be true or false',
+    ],
+    [{ messages: { de: { run: 1 } } }, "configure({ messages }).de.run: expected a string"],
+    [{ messages: { de: new Settings() } }, "configure({ messages }).de: expected a plain object"],
+    [new Settings(), "configure(): expected a plain object"],
+    [[], "configure(): expected a plain object"],
+    [undefined, "configure(): expected a plain object"],
+  ])("throw at the call for a wrong value, and set nothing of it: %j", (given, message) => {
+    const wrong = given as Parameters<typeof configure>[0];
+    const all = Array.isArray(given) || given === undefined || given instanceof Settings;
+    const call = () => configure(all ? wrong : { messages: { fr: {} }, ...wrong });
+    const before = settings();
+    expect(call).toThrow(TypeError);
+    expect(call).toThrow(message);
+    expect(settings()).toEqual(before);
+  });
+
+  it("take a URL as its text", () => {
+    configure({ base: new URL("https://site.example/pg/") });
+    expect(defaultBase()).toBe("https://site.example/pg/");
+    configure({ base: "/paidia/" });
+  });
+
+  const [h256, h384, h512] = [`${"a/".repeat(21)}b`, "b+".repeat(32), "c".repeat(86)];
+  // Each in the one spelling that three browsers check (`tests/index-pin.spec.ts`).
+  it.each([
+    ["one hash", `sha256-${h256}=`, `sha256-${h256}=`],
+    ["no padding", `sha256-${h256} sha512-${h512}`, `sha256-${h256} sha512-${h512}`],
+    ["base64url", `sha384-${"-_".repeat(32)}`, `sha384-${"-_".repeat(32)}`],
+    ["white space", `\n sha256-${h256}=\t\fsha384-${h384}\r\n`, `sha256-${h256}= sha384-${h384}`],
+    ["options", `sha384-${h384}?a=b?c sha512-${h512}==?`, `sha384-${h384} sha512-${h512}==`],
+    ["an algorithm in capitals", `SHA384-${h384} Sha512-${h512}`, `sha384-${h384} sha512-${h512}`],
+    ["a word of no such algorithm beside one", `md5-x ${h384} sha384-${h384}`, `sha384-${h384}`],
+  ])("take a pin with %s, and keep the spelling every browser checks", (_, given, kept) => {
+    configure({ integrity: given, sources: [{ base: "/pg/", integrity: given }] });
+    expect(frameSettings().integrity).toBe(kept);
+    expect(frameSettings().sources).toEqual([{ base: "/pg/", integrity: kept }]);
+    configure({ sources: [], base: "/paidia/" });
+  });
+
+  it.each([
+    "",
+    " ",
+    h384,
+    `sha384:${h384}`,
+    "md5-x",
+    "sha384-",
+    "sha384-x",
+    `sha384-${h384}=`,
+    `sha384-${h384}\u00a0`,
+    `sha384-${h384}-x`,
+    // A part of a hash beside a whole one: a browser refuses every file.
+    `sha256-${h256}= sha512-AAAA`,
+  ])("refuse a pin that a browser would not check by, or never pass: %j", (integrity) => {
+    const message = `${JSON.stringify(integrity)} is no Subresource Integrity value`;
+    expect(() => configure({ integrity })).toThrow(message);
+    expect(() => configure({ sources: [{ base: "/pg/", integrity }] })).toThrow(message);
   });
 });
 
@@ -142,13 +269,32 @@ describe("a package source on another origin (D105)", () => {
     expect(() => configure({ sources: ["https://cdn.example/pg/"] })).toThrow(
       expect.objectContaining({ code: "integrity-required" }),
     );
-    configure({ sources: [{ base: "https://cdn.example/pg/", integrity: "sha384-x" }] });
+    configure({ sources: [{ base: "https://cdn.example/pg/", integrity: pin("x") }] });
     configure({ sources: ["https://site.example/pg/", "/local/"] });
+  });
+
+  it("a call it refuses sets nothing", () => {
+    page();
+    const all = () => [settings(), sandboxSettings(), frameSettings()];
+    const before = all();
+    expect(() =>
+      configure({
+        sources: ["https://cdn.example/pg/"],
+        sandbox: { autorun: "off" },
+        remote: { url: "wss://run.example.org/" },
+        frames: "inline",
+        integrity: pin("x"),
+        defaults: { editor: "plain" },
+        messages: { fr: {} },
+      }),
+    ).toThrow(expect.objectContaining({ code: "integrity-required" }));
+    expect(all()).toEqual(before);
+    expect(chooseRemote(undefined)).toEqual({ kind: "none" });
   });
 
   it("is refused whatever the sandbox lists, whichever call comes last", () => {
     page();
-    configure({ sources: [{ base: "https://cdn.example/pg/", integrity: "sha384-x" }] });
+    configure({ sources: [{ base: "https://cdn.example/pg/", integrity: pin("x") }] });
     configure({ sandbox: { network: ["https://api.example"] } });
     expect(() => configure({ sources: ["https://cdn.example/pg/"] })).toThrow(
       expect.objectContaining({ code: "integrity-required" }),
@@ -174,12 +320,12 @@ describe("a package source on another origin (D105)", () => {
 describe("configure copies its argument and hands out frozen snapshots (D105)", () => {
   it("reads each value once, and a later change to the argument changes nothing", () => {
     const network = ["https://api.example"];
-    const given = { sandbox: { network }, sources: [{ base: "/pg/", integrity: "sha384-x" }] };
+    const given = { sandbox: { network }, sources: [{ base: "/pg/", integrity: pin("x") }] };
     configure(given);
     network.push("https://evil.example");
     (given.sources[0] as { base: string }).base = "https://evil.example/";
     expect(sandboxSettings().network).toEqual(["https://api.example"]);
-    expect(frameSettings().sources).toEqual([{ base: "/pg/", integrity: "sha384-x" }]);
+    expect(frameSettings().sources).toEqual([{ base: "/pg/", integrity: pin("x") }]);
     let reads = 0;
     configure({
       get frames() {
@@ -412,35 +558,18 @@ describe("configure({ remotes }) (D93)", () => {
     expect(chosen.kind === "use" && Object.isFrozen(chosen.remote.roles)).toBe(true);
   });
 
-  it("reads a remote's settings wherever the object holds them, each once", () => {
-    const reads: string[] = [];
-    const read = <T>(name: string, value: T): T => {
-      reads.push(name);
-      return value;
-    };
-    const ticket = async () => "t";
+  it("refuses an instance of a class, whose settings a copy of its own keys would lose", () => {
     class SiteRemote {
-      get url() {
-        return read("url", "wss://run.example.org/");
-      }
-      get ticket() {
-        return read("ticket", ticket);
-      }
+      url = "wss://run.example.org/";
       get limits() {
-        return read("limits", { wallSeconds: 5 });
-      }
-      get prefer() {
-        return read("prefer", "local" as const);
-      }
-      get roles() {
-        return read("roles", ["lsp" as const]);
+        return { wallSeconds: 5 };
       }
     }
-    configure({ remotes: { run: new SiteRemote() } });
-    expect(reads.toSorted()).toEqual(["limits", "prefer", "roles", "ticket", "url"]);
-    expect(chooseRemote("run")).toMatchObject({
-      remote: { ticket, limits: { wallSeconds: 5 }, prefer: "local", roles: ["lsp"] },
-    });
+    const before = chooseRemote("run");
+    const set = () => configure({ remotes: { run: new SiteRemote() } });
+    expect(set).toThrow(TypeError);
+    expect(set).toThrow(/^configure\(\{ remotes \}\)\.run: expected a plain object/);
+    expect(chooseRemote("run")).toEqual(before);
   });
 
   it('a playground names a remote, never a URL: "off" is none, a URL is unknown, no name is "default"', () => {
@@ -484,16 +613,16 @@ describe("frozen when the first engine starts (D105)", () => {
   const settled = {
     base: "https://cdn.example/a/",
     sources: [
-      { base: "https://cdn.example/a/", integrity: "sha384-a" },
-      { base: "https://cdn.example/b/", integrity: "sha384-b" },
+      { base: "https://cdn.example/a/", integrity: pin("a") },
+      { base: "https://cdn.example/b/", integrity: pin("b") },
     ],
     frames: "inline",
     frameDocument: document,
-    integrity: "sha384-i",
+    integrity: pin("i"),
   } as const;
 
   it("takes where packages and frames come from, as often as asked, until then", () => {
-    configure({ base: "/elsewhere/", frames: "/frames/", integrity: "sha384-old" });
+    configure({ base: "/elsewhere/", frames: "/frames/", integrity: pin("o") });
     configure({ ...settled, sources: [...settled.sources] });
     expect(defaultBase()).toBe(settled.base);
   });
@@ -576,7 +705,7 @@ describe("frozen when the first engine starts (D105)", () => {
       { frames: "https://evil.example/f/" },
       { frames: "auto" },
       { frameDocument: async () => "<evil>" },
-      { integrity: "sha384-evil" },
+      { integrity: pin("e") },
     ])
       expect(() => configure(change), JSON.stringify(Object.keys(change))).toThrowError(frozen);
     // A refused call sets nothing, not even its other values.
@@ -585,7 +714,7 @@ describe("frozen when the first engine starts (D105)", () => {
     expect(frameSettings()).toMatchObject({
       frames: "inline",
       frameDocument: document,
-      integrity: "sha384-i",
+      integrity: pin("i"),
     });
   });
 });

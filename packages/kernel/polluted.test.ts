@@ -22,6 +22,9 @@ const POLLUTION = {
   renderer: "x",
 };
 
+/** A well-formed pin, of one letter. */
+const pin = (letter: string) => `sha384-${letter.repeat(64)}`;
+
 /** Runs `body` while `Object.prototype` has the keys. */
 async function polluted<T>(body: () => T | Promise<T>, put: object = POLLUTION): Promise<T> {
   const keys = Object.entries(put);
@@ -76,6 +79,79 @@ describe("a polluted Object.prototype (D109, D134)", () => {
       expect(read()).toEqual({ autorun: undefined, editor: undefined });
       config.configure({ defaults: { editor: "basic" } });
       expect(read()).toEqual({ autorun: undefined, editor: "basic" });
+    }, put);
+  });
+
+  it("is no key of a call, and no setting of a remote, a source or a catalogue", async () => {
+    const evil = "https://evil.example/";
+    const put = {
+      // The keys of a call.
+      remotes: { default: { url: "wss://evil.example/" } },
+      remote: { url: "wss://evil.example/" },
+      sources: [evil],
+      base: evil,
+      frames: evil,
+      frameDocument: async () => "<evil>",
+      integrity: pin("e"),
+      defaults: { editor: "none" },
+      messages: { xx: { run: "evil" } },
+      // The first of an empty list.
+      0: { base: evil },
+      // The settings of a remote, and a text of a catalogue.
+      url: "wss://evil.example/",
+      ticket: async () => "evil",
+      limits: { memoryMiB: 16 },
+      memoryMiB: 16,
+      prefer: "remote",
+      roles: ["lsp"],
+      run: "evil",
+    };
+    const config = await polluted(() => import("./config.ts"), put);
+    const unset = () => {
+      const { frames, frameDocument, integrity, sources } = config.frameSettings();
+      expect({ frames, frameDocument, integrity, sources }).toEqual({
+        frames: "auto",
+        frameDocument: undefined,
+        integrity: undefined,
+        sources: [],
+      });
+      const { base, remotes, messages } = config.settings();
+      expect({ base, remotes, messages }).toEqual({ base: "/paidia/", remotes: [], messages: [] });
+    };
+    await polluted(() => {
+      unset();
+      config.configure({});
+      unset();
+      config.configure({ sources: [] });
+      unset();
+
+      config.configure({ remotes: { run: { url: "wss://run.example/" } } });
+      const chosen = config.chooseRemote("run");
+      const remote = chosen.kind === "use" ? chosen.remote : undefined;
+      expect({ ...remote }).toEqual({
+        name: "run",
+        url: "wss://run.example/",
+        host: "run.example",
+        ticket: undefined,
+        limits: undefined,
+        prefer: "local",
+        roles: undefined,
+      });
+      config.configure({ remote: { url: "wss://one.example/", limits: { cpuSeconds: 5 } } });
+      const one = config.chooseRemote(undefined);
+      const limits = one.kind === "use" ? one.remote.limits : undefined;
+      expect([limits?.memoryMiB, limits?.cpuSeconds]).toEqual([undefined, 5]);
+
+      config.configure({ sources: ["/a/", { base: "/b/" }], messages: { de: {} } });
+      const { sources } = config.frameSettings();
+      expect(sources.map((s) => [s.base, s.integrity])).toEqual([
+        ["/a/", undefined],
+        ["/b/", undefined],
+      ]);
+      expect(config.settings().messages.map((m) => [m.$lang, m.run])).toEqual([["de", undefined]]);
+      // What a remote or a source lacks is missing, whatever every object has.
+      expect(() => config.configure({ remote: {} as never })).toThrow(/is not a URL/);
+      expect(() => config.configure({ sources: [{} as never] })).toThrow(/\[0\]\.base: missing/);
     }, put);
   });
 

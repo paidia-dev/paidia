@@ -2,16 +2,40 @@
  * What a page sets once (docs/plan.md D69): where its playgrounds are served.
  * A module of its own, so that setting it loads nothing else.
  *
+ * `configure` takes the keys of one closed table, `SECTIONS`, and throws for any other (D134). A
+ * section reads its value once, as a copy that inherits nothing, checks that copy and keeps it
+ * frozen. A call sets all of its values or, when one is refused, none.
+ *
  * When the first engine starts (`freezeSandbox`), what decides where code runs and what it
  * may reach stops changing: `sandbox`, `remotes`, `sources`, `base`, `frames`,
  * `frameDocument` and `integrity` (D105). A later call may repeat a value, and it may make a
  * switch stricter, as the switch says (D119: `stricter` of its `validate.ts`; the build must have
  * been given the stricter value too, else the next engine is a `sandbox-mismatch`), and `consent`
- * along `site`, `notice`, `ask`; any other change is `sandbox-frozen`. `configure` copies its
- * argument, and the settings it hands out are frozen snapshots, never the live values.
+ * along `site`, `notice`, `ask`; any other change is `sandbox-frozen`.
  */
 import type { Catalogue } from "../data/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
+import { freeze } from "../protocol/freeze.ts";
+import type { PageLimits } from "../protocol/remote.ts";
+import {
+  array,
+  boolean,
+  formatIssues,
+  type Infer,
+  type InferObject,
+  is,
+  type Issue,
+  number,
+  object,
+  oneOf,
+  type Optional,
+  optional,
+  record,
+  refine,
+  type Schema,
+  string,
+  unknown,
+} from "../protocol/schema.ts";
 import type { FrameKind } from "../sandbox/frame/policy.ts";
 import {
   checkSwitches,
@@ -21,8 +45,8 @@ import {
   type SwitchValues,
   stricterBy,
 } from "../sandbox/rules.ts";
-import type { PageLimits } from "../protocol/remote.ts";
 import { startReader } from "./reader.ts";
+
 /**
  * What a site adds besides settings (D124), raw: `configure` only keeps what it was given, and the
  * chunks that use it (`core/site-features.ts`, `core/editor-extensions.ts`, `view/items/site.ts`)
@@ -30,24 +54,21 @@ import { startReader } from "./reader.ts";
  */
 export interface SiteSettings {
   /** Each `configure({ features })` object, in order. */
-  features: unknown[];
+  readonly features: unknown[];
   /** Each `configure({ editorExtensions })` value, in order. */
-  editorExtensions: unknown[];
+  readonly editorExtensions: unknown[];
   /** Each `defineItemView` spec, in order. */
   readonly views: unknown[];
 }
 export const siteSettings: SiteSettings = {
-  features: [],
-  editorExtensions: [],
+  get features() {
+    return now.features;
+  },
+  get editorExtensions() {
+    return now.editorExtensions;
+  },
   views: [],
 };
-
-/**
- * Catalogues `configure` was given, each frozen, in order (`settings().messages`). The
- * translation module registers the ones it has not seen; the shells, which read
- * `defaultBase`, do not load the translation code with this module.
- */
-const catalogues: Readonly<Catalogue>[] = [];
 
 /**
  * Where playgrounds are served when nothing says (D69): beside the element's
@@ -55,7 +76,6 @@ const catalogues: Readonly<Catalogue>[] = [];
  * `/paidia/`; `configure({ base })` sets it for a page.
  */
 declare const __PAIDIA_BUILT__: boolean | undefined;
-let configured: string | undefined;
 
 /**
  * CodeMirror extensions of the site (D124): given as they are, or as a lazy import of a module
@@ -96,19 +116,8 @@ export interface Source {
   integrity?: string;
 }
 
-let sources: readonly Readonly<Source>[] = [];
-let framesMode: FramesOption = "auto";
-let frameDocument: FrameDocument | undefined;
-let indexIntegrity: string | undefined;
-
-/**
- * Sets what a page needs once: the default base of its playgrounds, message
- * catalogues by language tag (`{ de: { run: "Ausführen" } }`, D81), and where
- * frame documents come from (D88): `frames`, with `frameDocument`, the source of
- * an inline frame's document (`embed.js` and `defineFrom` set it), and `integrity`,
- * the Subresource Integrity value `index.json` must match.
- */
-export function configure(given: {
+/** What `configure` takes: each key has its row in `SECTIONS`. */
+interface ConfigureOptions {
   base?: string | URL;
   messages?: Record<string, Omit<Catalogue, "$lang">>;
   /** The sandbox's settings (D105, D109): the switches' values, and `consent`. */
@@ -150,57 +159,6 @@ export function configure(given: {
    * bundler that gives the site and the framework one copy of `@codemirror/state` and `view`.
    */
   editorExtensions?: EditorExtensionsSource;
-}): void {
-  startReader();
-  // A copy, each getter read once: what is checked is what is set, and nothing is inherited.
-  const options = ownCopy(given);
-  // Everything is checked first: a refused value leaves the rest of this call undone.
-  const next = options.sandbox === undefined ? undefined : checkSandbox(options.sandbox);
-  const named =
-    options.remotes !== undefined || options.remote !== undefined
-      ? namedRemotes(options.remotes, options.remote)
-      : undefined;
-  const nextSources =
-    options.sources === undefined
-      ? undefined
-      : Object.freeze(
-          options.sources.map((s) => Object.freeze(typeof s === "string" ? { base: s } : { ...s })),
-        );
-  const nextBase =
-    options.base !== undefined
-      ? String(options.base)
-      : options.sources !== undefined && nextSources?.[0]
-        ? nextSources[0].base
-        : configured;
-  const integrity = options.integrity ?? indexIntegrity;
-  const nextDefaults = options.defaults === undefined ? undefined : checkDefaults(options.defaults);
-  if (frozen) {
-    const changed = Object.entries({
-      sources: nextSources !== undefined && JSON.stringify(nextSources) !== JSON.stringify(sources),
-      base: nextBase !== configured,
-      frames: options.frames !== undefined && options.frames !== framesMode,
-      frameDocument: options.frameDocument !== undefined && options.frameDocument !== frameDocument,
-      integrity: integrity !== indexIntegrity,
-    }).flatMap(([key, differs]) => (differs ? [key] : []));
-    if (changed.length > 0)
-      throw new PlaygroundError(
-        "sandbox-frozen",
-        `configure({ ${changed.join(", ")} }) changed after the first engine started: set it once, before any playground runs`,
-      );
-  }
-  checkIntegrity(nextSources ?? sources, nextBase, integrity);
-  if (named !== undefined) setRemotes(named);
-  if (next !== undefined) sandbox = next;
-  if (nextSources !== undefined) sources = nextSources;
-  if (nextDefaults !== undefined) defaults = nextDefaults;
-  configured = nextBase;
-  if (options.frames !== undefined) framesMode = options.frames;
-  if (options.frameDocument !== undefined) frameDocument = options.frameDocument;
-  if (options.integrity !== undefined) indexIntegrity = options.integrity;
-  for (const [$lang, texts] of Object.entries(options.messages ?? {}))
-    catalogues.push(Object.freeze({ ...texts, $lang }));
-  for (const key of ["features", "editorExtensions"] as const)
-    if (options[key] !== undefined) siteSettings[key].push(options[key]);
 }
 
 /**
@@ -241,102 +199,12 @@ export type KernelSandbox = Sandbox & SwitchValues & Readonly<Required<SwitchOpt
 const sandboxOf = (switches: SwitchValues, consent: Consent): KernelSandbox =>
   Object.freeze(ownCopy({ ...switches, consent })) as KernelSandbox;
 
-/** The settings, replaced (never changed in place) by `configure`: what callers hold stays as it was. */
-let sandbox: KernelSandbox = sandboxOf(checkSwitches({}), "notice");
-let frozen = false;
-
-/** The settings a `configure({ sandbox })` value makes, or a `TypeError`; nothing is changed. */
-function checkSandbox(given: unknown): KernelSandbox {
-  const call = "configure({ sandbox }): ";
-  // A copy that inherits nothing: what is checked is what is kept.
-  const own = onlySwitches(given, call, "consent");
-  const { consent = sandbox.consent } = own;
-  if (!CONSENTS.includes(consent as Consent))
-    throw new TypeError(
-      `${call}consent ${JSON.stringify(consent)} must be "notice", "ask" or "site"`,
-    );
-  const next = sandboxOf(checkSwitches(own, sandbox, call), consent as Consent);
-  if (
-    frozen &&
-    !(
-      stricterBy(next, sandbox) &&
-      CONSENTS.indexOf(next.consent) >= CONSENTS.indexOf(sandbox.consent)
-    )
-  )
-    throw new PlaygroundError(
-      "sandbox-frozen",
-      "configure({ sandbox }) widened or changed a setting after the first engine started: set it once, before any playground runs (a later call may only make a switch stricter)",
-    );
-  return next;
-}
-
 /** What an element does when the page does not say (`configure({ defaults })`, D118). */
 export interface Defaults {
   /** The editor rung of a playground with no `editor` attribute (D114); `"full"` where unset. */
   editor?: "none" | "plain" | "basic" | "full";
   /** Mark every playground to run when it comes near (D123): the page's own text only, refused by `sandbox.autorun: "off"`. */
   autorun?: boolean;
-}
-
-let defaults: Readonly<Defaults> = Object.freeze(ownCopy({}));
-
-/** The defaults `configure` was given, as a new frozen object that inherits nothing; a `TypeError` for anything else. */
-function checkDefaults(given: unknown): Readonly<Defaults> {
-  const bad = (what: string): never => {
-    throw new TypeError(`configure({ defaults }): ${what}`);
-  };
-  if (typeof given !== "object" || given === null || Array.isArray(given))
-    bad(`expected an object, got ${JSON.stringify(given)}`);
-  const next: Defaults = ownCopy(defaults);
-  for (const [key, value] of Object.entries(ownCopy(given as Record<string, unknown>))) {
-    if (value === undefined) continue;
-    if (key === "editor") {
-      if (value !== "none" && value !== "plain" && value !== "basic" && value !== "full")
-        bad(`editor ${JSON.stringify(value)} must be "none", "plain", "basic" or "full"`);
-      next.editor = value as NonNullable<Defaults["editor"]>;
-    } else if (key === "autorun") {
-      if (typeof value !== "boolean") bad(`autorun ${JSON.stringify(value)} must be true or false`);
-      next.autorun = value as boolean;
-    } else bad(`unknown key ${JSON.stringify(key)}`);
-  }
-  return Object.freeze(next);
-}
-
-/**
- * A package source on another origin than the page needs an `integrity` pin (D109 row 19, D115):
- * a swapped package shows false output, reads its engine's other documents and, with `network`,
- * sends them. The page's own origin needs none, and a loopback source needs none when the page
- * itself is on a loopback host (development). `paidia site` prints the hash.
- */
-function checkIntegrity(
-  list: readonly Source[],
-  base: string | undefined,
-  pinned: string | undefined,
-): void {
-  const here = globalThis.location?.href;
-  if (here === undefined) return;
-  const page = new URL(here);
-  const all: Source[] =
-    list.length > 0
-      ? [...list]
-      : base === undefined
-        ? []
-        : [{ base, ...(pinned ? { integrity: pinned } : {}) }];
-  for (const source of all) {
-    if (source.integrity !== undefined) continue;
-    let url: URL;
-    try {
-      url = new URL(source.base, here);
-    } catch {
-      continue;
-    }
-    if (url.origin === page.origin) continue;
-    if (LOOPBACK.test(url.hostname) && LOOPBACK.test(page.hostname)) continue;
-    throw new PlaygroundError(
-      "integrity-required",
-      `the package source ${source.base} is on another origin and has no integrity pin: its index.json is not checked against a hash. Give the source an integrity (\`paidia site\` prints it)`,
-    );
-  }
 }
 
 /**
@@ -386,129 +254,456 @@ export interface RemoteSettings {
   readonly roles: readonly ("outputs" | "lsp")[] | undefined;
 }
 
-const remotes = new Map<string, RemoteSettings>();
+/**
+ * What `configure` has set, as one frozen object: a call makes the next one and puts it here whole,
+ * so what a caller holds stays as it was.
+ */
+interface State {
+  readonly sandbox: KernelSandbox;
+  readonly remotes: ReadonlyMap<string, RemoteSettings>;
+  readonly sources: readonly Readonly<Source>[];
+  readonly base: string | undefined;
+  readonly frames: FramesOption;
+  readonly frameDocument: FrameDocument | undefined;
+  readonly integrity: string | undefined;
+  readonly defaults: Readonly<Defaults>;
+  /** The catalogues in the order given. The translation module registers the ones it has not seen. */
+  readonly messages: readonly Readonly<Catalogue>[];
+  readonly features: unknown[];
+  readonly editorExtensions: unknown[];
+}
+
+let now: State = Object.freeze({
+  sandbox: sandboxOf(checkSwitches({}), "notice"),
+  remotes: new Map<string, RemoteSettings>(),
+  sources: Object.freeze([]),
+  base: undefined,
+  frames: "auto",
+  frameDocument: undefined,
+  integrity: undefined,
+  defaults: Object.freeze(ownCopy({})),
+  messages: Object.freeze([]),
+  features: [],
+  editorExtensions: [],
+});
+let frozen = false;
+
+// How a value is read: copied first, then the copy is checked and kept.
+
+/**
+ * A copy of the own keys of a plain object, each getter read once, that inherits nothing. Any
+ * other object throws: the settings of a class's instance may be accessors of its prototype, and a
+ * copy would leave them out without a word.
+ */
+function plainCopy(value: object, path: string): Record<string, unknown> {
+  const prototype: unknown = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null)
+    throw new TypeError(
+      `${path}: expected a plain object ({ … }) of this page, not an instance of a class or an object of another window`,
+    );
+  return ownCopy(value as Record<string, unknown>);
+}
+
+/** A copy of plain data to its leaves (`plainCopy`). A `URL` becomes its text; a function stays. */
+function snapshot(value: unknown, path: string): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  if (value instanceof URL) return value.href;
+  if (Array.isArray(value)) return Array.from(value, (item, i) => snapshot(item, `${path}[${i}]`));
+  const own = plainCopy(value, path);
+  for (const key of Object.keys(own)) own[key] = snapshot(own[key], `${path}.${key}`);
+  return own;
+}
+
+/** `value`, a copy, frozen to its leaves; a `TypeError` that names what does not fit `schema`. */
+function checked<T>(schema: Schema<T>, value: unknown, path: string): T {
+  const issues: Issue[] = [];
+  if (!schema.check(value, path, issues))
+    // The library's articles are put right here: the frame documents hold it, and stay as they are.
+    throw new TypeError(
+      formatIssues(issues)
+        .replaceAll("got a object", "got an object")
+        .replaceAll("got a undefined", "got undefined"),
+    );
+  return freeze(value as T);
+}
+
+/** The `read` of a section whose value is plain data that fits `schema`. */
+const plain =
+  <T>(schema: Schema<T>) =>
+  (raw: unknown, path: string): T =>
+    checked(schema, snapshot(raw, path), path);
+
+// The schemas. Their errors are for the site's developer, in English.
+
+/** An object of these keys alone: a misspelt one throws, and is not a setting lost in silence. */
+const closed = <const S extends Parameters<typeof object>[0]>(
+  shape: S,
+  refused = (key: string) => `unknown key ${JSON.stringify(key)}`,
+): Schema<InferObject<S>> =>
+  refine(object(shape), (own) => {
+    const other = Object.keys(own).find((key) => !Object.hasOwn(shape, key));
+    return other === undefined ? undefined : refused(other);
+  });
+
+/**
+ * The optional setting `name`, its error in words of its own: the name, then `words` of the value,
+ * at the path of the object that holds it.
+ */
+const setting = <T>(
+  name: string,
+  schema: Schema<T>,
+  words: (value: string | undefined) => string,
+): Optional<T> =>
+  optional({
+    ...schema,
+    check(value, path, issues) {
+      if (is(schema, value)) return true;
+      const holder = path.slice(0, -name.length - 1);
+      issues.push({ path: holder, message: `${name} ${words(JSON.stringify(value))}` });
+      return false;
+    },
+  });
+
+const func = <F extends (...args: never[]) => unknown>(expected: string): Schema<F> =>
+  refine(unknown(), (value) =>
+    typeof value === "function" ? undefined : `expected ${expected}`,
+  ) as Schema<F>;
+
+const RUNGS = ["none", "plain", "basic", "full"] as const;
+const defaultsSchema = freeze(
+  closed({
+    editor: setting(
+      "editor",
+      oneOf(RUNGS),
+      (v) => `${v} must be "none", "plain", "basic" or "full"`,
+    ),
+    autorun: setting("autorun", boolean(), (v) => `${v} must be true or false`),
+  }),
+);
+
+/** The hashes a browser checks by, with the whole digest of each and the options after it. */
+const HASH = /^sha(256-[\w+/-]{43}=?|384-[\w+/-]{64}|512-[\w+/-]{86}(?:==)?)(?:\?.*)?$/i;
+
+/**
+ * The hashes of a Subresource Integrity value in the one spelling every browser checks: lower case,
+ * a space between two, no options. Chromium and Firefox check nothing for `SHA384-…`, nor Firefox
+ * for hashes with a form feed beside them. Undefined without a whole hash, or with a part of one:
+ * a browser checks nothing for the first and refuses every file for the second. As in a browser,
+ * a word of any other algorithm does not count.
+ */
+function hashesOf(value: string): string | undefined {
+  const words = value.split(/[\t\n\f\r ]+/).filter((word) => /^sha(256|384|512)-/i.test(word));
+  const hashes = words.flatMap((word) => HASH.exec(word)?.[1] ?? []);
+  if (words.length === 0 || hashes.length < words.length) return undefined;
+  return hashes.map((hash) => `sha${hash}`).join(" ");
+}
+
+/** A pin as the site wrote it, in that spelling; a text that is none stays, for the schema to name. */
+const spelled = (value: unknown): unknown =>
+  typeof value === "string" ? (hashesOf(value) ?? value) : value;
+
+const integritySchema = freeze(
+  refine(string(), (value) =>
+    hashesOf(value) !== undefined
+      ? undefined
+      : `${JSON.stringify(value)} is no Subresource Integrity value of whole sha256, sha384 or sha512 hashes, like "sha384-…" (\`paidia site\` prints it)`,
+  ),
+);
+const sourcesSchema = freeze(
+  array(closed({ base: string(), integrity: optional(integritySchema) })),
+);
 
 /** The names a remote may have; `off` is the attribute's own word. */
 const REMOTE_NAME = /^(?!off$)[a-z][a-z0-9-]{0,31}$/;
 const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.localhost)$/;
-const LIMIT_MINIMUM = { memoryMiB: 16, cpuSeconds: 1, wallSeconds: 1, idleSeconds: 1 } as const;
 
-/** One remote, checked; throws a `TypeError` naming what is wrong. */
-function checkedRemote(name: string, value: unknown): RemoteSettings {
-  const bad = (what: string): never => {
-    throw new TypeError(`configure({ remotes }): ${name}: ${what}`);
-  };
-  if (!REMOTE_NAME.test(name))
-    bad(
-      `a remote's name is lowercase letters, digits and hyphens, from a letter, 32 at most, and not "off"`,
-    );
-  if (typeof value !== "object" || value === null || Array.isArray(value))
-    return bad(`expected an object, got ${JSON.stringify(value)}`);
-  for (const key of Object.keys(value))
-    if (!["url", "ticket", "limits", "prefer", "roles"].includes(key))
-      bad(`unknown key ${JSON.stringify(key)}`);
-  // Each setting is read once, also from a prototype: what is checked below is what is kept.
-  const {
-    url: address,
-    ticket,
-    limits: lower,
-    prefer: first,
-    roles: listed,
-  } = value as Record<string, unknown>;
+/** A limit a page may ask for, and the least it may be. */
+const limit = (name: string, least: number) =>
+  setting(
+    `limits.${name}`,
+    number({ integer: true, minimum: least }),
+    (v) => `is ${v}: a whole number, ${least} or more`,
+  );
+
+/** What is wrong with the address of a remote, if anything. */
+function addressProblem(address: string | undefined): string | undefined {
   let url: URL;
   try {
     url = new URL(String(address));
   } catch {
-    return bad(`url ${JSON.stringify(address)} is not a URL`);
+    return `url ${JSON.stringify(address)} is not a URL`;
   }
   if (url.protocol !== "wss:" && !(url.protocol === "ws:" && LOOPBACK.test(url.hostname)))
-    bad(`url must be wss://, or ws:// to a loopback host: ${url.protocol}//${url.host}`);
+    return `url must be wss://, or ws:// to a loopback host: ${url.protocol}//${url.host}`;
   if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "")
-    bad("url holds credentials, a query or a fragment: a ticket goes in the hello, never in a URL");
-  if (ticket !== undefined && typeof ticket !== "function")
-    bad("ticket is a function that returns the ticket");
-  // The site keeps its own list: this copy is what is checked and kept.
-  const roles = Array.isArray(listed) ? Object.freeze([...listed]) : listed;
-  if (
-    roles !== undefined &&
-    !(
-      Array.isArray(roles) &&
-      roles.length > 0 &&
-      new Set(roles).size === roles.length &&
-      roles.every((r) => r === "outputs" || r === "lsp")
-    )
-  )
-    bad(`roles ${JSON.stringify(roles)} must be a list of "outputs" and "lsp", each once`);
-  const prefer = first ?? (roles === undefined ? "local" : "remote");
-  if (prefer !== "local" && prefer !== "remote")
-    bad(`prefer ${JSON.stringify(prefer)} must be "local" or "remote"`);
-  let limits: PageLimits | undefined;
-  if (lower !== undefined) {
-    if (typeof lower !== "object" || lower === null || Array.isArray(lower))
-      return bad("limits is an object");
-    limits = {};
-    for (const [key, amount] of Object.entries(lower as Record<string, unknown>)) {
-      const least = (LIMIT_MINIMUM as Record<string, number>)[key];
-      if (least === undefined) bad(`limits.${key} is not a limit a page may ask for`);
-      if (!Number.isInteger(amount) || (amount as number) < (least as number))
-        bad(`limits.${key} is ${JSON.stringify(amount)}: a whole number, ${least} or more`);
-      (limits as Record<string, number>)[key] = amount as number;
-    }
-  }
-  return {
+    return "url holds credentials, a query or a fragment: a ticket goes in the hello, never in a URL";
+  return undefined;
+}
+
+const remoteSchema = freeze(
+  refine(
+    closed({
+      url: setting("url", string(), (v) => `${v} is not a URL`),
+      ticket: setting(
+        "ticket",
+        func<() => Promise<string>>("a function"),
+        () => "is a function that returns the ticket",
+      ),
+      limits: optional(
+        closed(
+          {
+            memoryMiB: limit("memoryMiB", 16),
+            cpuSeconds: limit("cpuSeconds", 1),
+            wallSeconds: limit("wallSeconds", 1),
+            idleSeconds: limit("idleSeconds", 1),
+          },
+          (key) => `limits.${key} is not a limit a page may ask for`,
+        ),
+      ),
+      prefer: setting(
+        "prefer",
+        oneOf(["local", "remote"]),
+        (v) => `${v} must be "local" or "remote"`,
+      ),
+      roles: setting(
+        "roles",
+        refine(array(oneOf(["outputs", "lsp"])), (roles) =>
+          roles.length > 0 && new Set(roles).size === roles.length ? undefined : "each once",
+        ),
+        (v) => `${v} must be a list of "outputs" and "lsp", each once`,
+      ),
+    }),
+    (remote) => addressProblem(remote.url),
+  ),
+);
+const remotesSchema = freeze(
+  refine(record(remoteSchema), (remotes) => {
+    const bad = Object.keys(remotes).find((name) => !REMOTE_NAME.test(name));
+    return bad === undefined
+      ? undefined
+      : `${bad}: a remote's name is lowercase letters, digits and hyphens, from a letter, 32 at most, and not "off"`;
+  }),
+);
+
+/** A checked remote as the kernel holds it. */
+function remoteOf(name: string, given: Infer<typeof remoteSchema>): RemoteSettings {
+  const url = new URL(String(given.url));
+  return Object.freeze({
     name,
     url: url.href,
     host: url.host,
-    ticket: ticket as (() => Promise<string>) | undefined,
-    limits: limits === undefined ? undefined : Object.freeze(limits),
-    prefer: prefer as "local" | "remote",
-    roles: roles as readonly ("outputs" | "lsp")[] | undefined,
-  };
+    ticket: given.ticket,
+    limits: given.limits,
+    prefer: given.prefer ?? (given.roles === undefined ? "local" : "remote"),
+    roles: given.roles,
+  });
 }
 
-/** `remotes` and the short `remote` as one validated map. */
-function namedRemotes(
-  many: Record<string, RemoteConfig> | undefined,
-  one: RemoteConfig | undefined,
-): Map<string, RemoteSettings> {
-  if (many !== undefined && (typeof many !== "object" || many === null || Array.isArray(many)))
-    throw new TypeError("configure({ remotes }): expected an object of name to remote");
-  const found = new Map<string, RemoteSettings>();
-  for (const [name, value] of Object.entries(many ?? {}))
-    found.set(name, checkedRemote(name, value));
-  if (one !== undefined) {
-    if (found.has("default"))
+const baseSchema = freeze(string());
+const framesSchema = freeze(string());
+const frameDocumentSchema = freeze(
+  func<FrameDocument>("a function that gives the text of a frame document"),
+);
+const messagesSchema = freeze(record(record(string())));
+
+/** One key of `configure`. */
+interface Section<T> {
+  /**
+   * What the site gave, read once, checked and frozen, or a `TypeError`. `path` names the value in
+   * the error; `before` is what earlier calls set.
+   */
+  read(raw: unknown, path: string, before: State): T;
+  /** What the value changes in `next`, which has the changes of the rows above it. */
+  apply(value: T, next: State, before: State): Partial<State>;
+}
+const section = <T>(read: Section<T>["read"], apply: Section<T>["apply"]): Section<T> =>
+  Object.freeze({ read, apply });
+
+/**
+ * The keys of `configure`, all of them: any other throws. The table is complete as written, and
+ * nothing adds to it at run time, so no code can take or widen a key (D134). The rows apply in
+ * this order.
+ */
+export const SECTIONS: Readonly<Record<keyof ConfigureOptions, Section<unknown>>> = Object.freeze({
+  sandbox: section(
+    (raw, path, before) => {
+      const call = `${path}: `;
+      const own = onlySwitches(snapshot(raw, path), call, "consent");
+      const { consent = before.sandbox.consent } = own;
+      if (!CONSENTS.includes(consent as Consent))
+        throw new TypeError(
+          `${call}consent ${JSON.stringify(consent)} must be "notice", "ask" or "site"`,
+        );
+      return sandboxOf(checkSwitches(own, before.sandbox, call), consent as Consent);
+    },
+    (sandbox) => ({ sandbox }),
+  ),
+  remotes: section(
+    (raw, path) =>
+      new Map(
+        Object.entries(plain(remotesSchema)(raw, path)).map(([name, r]) => [
+          name,
+          remoteOf(name, r),
+        ]),
+      ),
+    (remotes) => ({ remotes }),
+  ),
+  remote: section(
+    (raw, path) => remoteOf("default", plain(remoteSchema)(raw, path)),
+    (remote, next, before) => {
+      // Beside `remotes` of the same call it is one more of them; alone it is the site's only one.
+      const others = next.remotes === before.remotes ? [] : next.remotes;
+      const remotes = new Map(others);
+      if (remotes.has("default"))
+        throw new TypeError(
+          'configure({ remote }): "default" is also in remotes: use one of the two forms',
+        );
+      return { remotes: remotes.set("default", remote) };
+    },
+  ),
+  sources: section(
+    (raw, path) => {
+      const given = snapshot(raw, path);
+      const source = (item: unknown): unknown => {
+        if (typeof item === "string") return ownCopy({ base: item });
+        if (typeof item !== "object" || item === null || !("integrity" in item)) return item;
+        return ownCopy({ ...item, integrity: spelled(item.integrity) });
+      };
+      return checked(sourcesSchema, Array.isArray(given) ? given.map(source) : given, path);
+    },
+    (sources) => {
+      // Not `sources[0]`: of an empty list that is what another script put on `Object.prototype`.
+      const [first] = sources;
+      return { sources, ...(first ? { base: first.base } : {}) };
+    },
+  ),
+  // After `sources`, whose first is the base of a call that gives none.
+  base: section(plain(baseSchema), (base) => ({ base })),
+  frames: section(plain(framesSchema), (frames) => ({ frames })),
+  frameDocument: section(plain(frameDocumentSchema), (frameDocument) => ({ frameDocument })),
+  integrity: section(
+    (raw, path) => checked(integritySchema, spelled(raw), path),
+    (integrity) => ({ integrity }),
+  ),
+  defaults: section(plain(defaultsSchema), (given, next) => {
+    const set = Object.entries(given).filter(([, value]) => value !== undefined);
+    return {
+      defaults: Object.freeze(ownCopy({ ...next.defaults, ...Object.fromEntries(set) })),
+    };
+  }),
+  messages: section(plain(messagesSchema), (given, next) => {
+    const catalogues = Object.entries(given).map(([$lang, texts]) =>
+      Object.freeze(ownCopy({ ...texts, $lang })),
+    );
+    return { messages: Object.freeze([...next.messages, ...catalogues]) };
+  }),
+  features: section(
+    (raw) => raw,
+    (given, next) => ({ features: [...next.features, given] }),
+  ),
+  editorExtensions: section(
+    (raw) => raw,
+    (given, next) => ({ editorExtensions: [...next.editorExtensions, given] }),
+  ),
+});
+
+/**
+ * Sets what a page needs once: the default base of its playgrounds, message
+ * catalogues by language tag (`{ de: { run: "Ausführen" } }`, D81), and where
+ * frame documents come from (D88): `frames`, with `frameDocument`, the source of
+ * an inline frame's document (`embed.js` and `defineFrom` set it), and `integrity`,
+ * the Subresource Integrity value `index.json` must match.
+ *
+ * Throws, and sets nothing, for a wrong value and for a key that is not in `SECTIONS`.
+ */
+export function configure(given: ConfigureOptions): void {
+  startReader();
+  if (typeof given !== "object" || given === null || Array.isArray(given))
+    throw new TypeError("configure(): expected a plain object ({ … }) of settings");
+  const own = plainCopy(given, "configure()");
+  for (const key of Object.keys(own))
+    if (!Object.hasOwn(SECTIONS, key))
       throw new TypeError(
-        'configure({ remote }): "default" is also in remotes: use one of the two forms',
+        `configure(): unknown key ${JSON.stringify(key)}: the keys are ${Object.keys(SECTIONS).join(", ")}`,
       );
-    found.set("default", checkedRemote("default", one));
-  }
-  return found;
+  const values = Object.entries(SECTIONS).flatMap(([key, row]) =>
+    own[key] === undefined
+      ? []
+      : [{ row, value: row.read(own[key], `configure({ ${key} })`, now) }],
+  );
+  let next = now;
+  for (const { row, value } of values) next = { ...next, ...row.apply(value, next, now) };
+  if (frozen) checkFrozen(next, now);
+  checkIntegrity(next);
+  now = Object.freeze(next);
 }
 
-const sameRemote = (a: RemoteSettings, b: RemoteSettings): boolean =>
+const sameRemote = (a: RemoteSettings, b: RemoteSettings | undefined): boolean =>
+  b !== undefined &&
   a.url === b.url &&
   a.prefer === b.prefer &&
   JSON.stringify(a.roles) === JSON.stringify(b.roles) &&
   a.ticket === b.ticket &&
   JSON.stringify(a.limits) === JSON.stringify(b.limits);
 
-function setRemotes(next: Map<string, RemoteSettings>): void {
-  // Naming where code may go is as fixed as the sandbox: a change after an engine started is refused.
+/** After the first engine: where code runs and what it reaches is the same or stricter, else `sandbox-frozen`. */
+function checkFrozen(next: State, before: State): void {
+  const refuse = (what: string): never => {
+    throw new PlaygroundError("sandbox-frozen", what);
+  };
   if (
-    frozen &&
-    (next.size !== remotes.size ||
-      [...next].some(([name, remote]) => {
-        const had = remotes.get(name);
-        return had === undefined || !sameRemote(had, remote);
-      }))
+    !stricterBy(next.sandbox, before.sandbox) ||
+    CONSENTS.indexOf(next.sandbox.consent) < CONSENTS.indexOf(before.sandbox.consent)
   )
-    throw new PlaygroundError(
-      "sandbox-frozen",
+    refuse(
+      "configure({ sandbox }) widened or changed a setting after the first engine started: set it once, before any playground runs (a later call may only make a switch stricter)",
+    );
+  const changed = Object.entries({
+    sources: JSON.stringify(next.sources) !== JSON.stringify(before.sources),
+    base: next.base !== before.base,
+    frames: next.frames !== before.frames,
+    frameDocument: next.frameDocument !== before.frameDocument,
+    integrity: next.integrity !== before.integrity,
+  }).flatMap(([key, differs]) => (differs ? [key] : []));
+  if (changed.length > 0)
+    refuse(
+      `configure({ ${changed.join(", ")} }) changed after the first engine started: set it once, before any playground runs`,
+    );
+  if (
+    next.remotes.size !== before.remotes.size ||
+    [...next.remotes].some(([name, remote]) => !sameRemote(remote, before.remotes.get(name)))
+  )
+    refuse(
       "configure({ remotes }) changed after the first engine started: name the site's remotes once, before any playground runs",
     );
-  remotes.clear();
-  for (const [name, remote] of next) remotes.set(name, remote);
+}
+
+/**
+ * A package source on another origin than the page needs an `integrity` pin (D109 row 19, D115):
+ * a swapped package shows false output, reads its engine's other documents and, with `network`,
+ * sends them. The page's own origin needs none, and a loopback source needs none when the page
+ * itself is on a loopback host (development). `paidia site` prints the hash.
+ */
+function checkIntegrity({ sources, base, integrity }: State): void {
+  const here = globalThis.location?.href;
+  if (here === undefined) return;
+  const page = new URL(here);
+  const all = sources.length > 0 || base === undefined ? sources : [{ base, integrity }];
+  for (const source of all) {
+    if (source.integrity !== undefined) continue;
+    let url: URL;
+    try {
+      url = new URL(source.base, here);
+    } catch {
+      continue;
+    }
+    if (url.origin === page.origin) continue;
+    if (LOOPBACK.test(url.hostname) && LOOPBACK.test(page.hostname)) continue;
+    throw new PlaygroundError(
+      "integrity-required",
+      `the package source ${source.base} is on another origin and has no integrity pin: its index.json is not checked against a hash. Give the source an integrity (\`paidia site\` prints it)`,
+    );
+  }
 }
 
 /** Which remote a playground uses (D93): the page's choice, by name. */
@@ -525,7 +720,7 @@ export type RemoteChoice =
  */
 export function chooseRemote(name: string | undefined): RemoteChoice {
   if (name === "off") return { kind: "none" };
-  const found = remotes.get(name ?? "default");
+  const found = now.remotes.get(name ?? "default");
   if (found) return { kind: "use", remote: found };
   return name === undefined ? { kind: "none" } : { kind: "unknown", name };
 }
@@ -547,16 +742,16 @@ export interface Settings {
 export function settings(): Settings {
   return Object.freeze({
     base: defaultBase(),
-    sandbox: Object.freeze({ consent: sandbox.consent }),
-    remotes: Object.freeze([...remotes.keys()]),
-    messages: Object.freeze([...catalogues]),
-    defaults,
+    sandbox: Object.freeze({ consent: now.sandbox.consent }),
+    remotes: Object.freeze([...now.remotes.keys()]),
+    messages: now.messages,
+    defaults: now.defaults,
   });
 }
 
 /** The page's sandbox settings (D105), for the kernel alone: a frozen snapshot. */
 export function sandboxSettings(): KernelSandbox {
-  return sandbox;
+  return now.sandbox;
 }
 
 /** Called when the first engine starts: the sandbox, the remotes and where packages and frames come from no longer change. */
@@ -571,12 +766,13 @@ export function frameSettings(): Readonly<{
   integrity: string | undefined;
   sources: readonly Readonly<Source>[];
 }> {
-  return Object.freeze({ frames: framesMode, frameDocument, integrity: indexIntegrity, sources });
+  const { frames, frameDocument, integrity, sources } = now;
+  return Object.freeze({ frames, frameDocument, integrity, sources });
 }
 
 /** The default base: configured, else beside the built element, else `/paidia/`. */
 export function defaultBase(): string {
-  if (configured !== undefined) return configured;
+  if (now.base !== undefined) return now.base;
   if (typeof __PAIDIA_BUILT__ !== "undefined" && __PAIDIA_BUILT__) return builtBase();
   return "/paidia/";
 }
