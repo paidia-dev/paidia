@@ -623,8 +623,8 @@ and `@paidia/worker` (`lib.npmWorkerOverrides`); `lib.checkLanguageInputs`
 fails a build that reaches further, and `checks.language-inputs` runs it on the templates
 (docs/plan.md D77).
 
-Version control is Jujutsu. `docs/plan.md` records the architecture and its decisions;
-`AGENTS.md` is for coding agents.
+Version control is Jujutsu. Every decision, with its reasons, is a file in `docs/decisions/`;
+`docs/plan.md` lists them. `AGENTS.md` is for coding agents.
 
 ## Licence
 

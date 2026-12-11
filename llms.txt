@@ -40,5 +40,5 @@ on this repository, read AGENTS.md.
 
 ## Optional
 
-- [docs/plan.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/plan.md): the architecture and every decision, with sources
+- [docs/plan.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/plan.md): the list of every decision, each linked to its file with the reasons and sources
 - [README.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/README.md): overview for people
