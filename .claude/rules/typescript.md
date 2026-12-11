@@ -7,6 +7,52 @@ paths:
 
 # TypeScript
 
+## Designing a change
+
+These rules bind each change from D131 on; the reasons are in `docs/decisions/D131.md`. Code older
+than a rule may still break it, until the decision that builds the rule's check brings it there.
+A change adds no new case.
+
+- **Seams before features.** A feature uses the seams as they are. A hook, a member of a shared
+  interface or a column of a table that is missing is a commit of its own, before the code that
+  uses it: the types, a type-level test (`expectTypeOf`), and only the implementation the types
+  need.
+- **A shared table takes rows.** Add a row to the list the code loops over, never a branch to the
+  code that reads it: `KINDS` (`protocol/outputs.ts`), `BUILT_IN` (`core/controls/builtin.ts`),
+  `PAGES` (`sandbox/index.ts`), `MODULES` and `CONFIGURATIONS` (`element/modules.ts`),
+  `generatedFiles()` (`adapters/gen/index.ts`).
+- **A rule becomes a check that fails**, in the series that builds its seam. In order of
+  preference: the type checker, Biome's `noRestrictedImports`, a GritQL rule in `biome-plugins/`
+  with a test that lints a bad and a good sample, a unit test that reads the sources. It is an
+  error from its first commit, never `warn`, with no list of known cases inside the rule. A file
+  that cannot follow yet is exempt in the configuration, and the rule's decision names the one
+  that ends the exemption.
+- **One validator library, at the boundary.** Untrusted data is checked with
+  `packages/protocol/schema.ts` where it arrives: an index, an attribute and an argument of
+  `configure()` too. The check is synchronous, never behind an `await`, and no validator is
+  written by hand beside it.
+- **A text a reader meets is a key of the one English catalogue**, in every package. Write the key
+  out, never build it from strings.
+- **Import what you use.** Nothing is handed in as a parameter to keep it out of a chunk. No
+  constant or function is copied across a layer with a test that the copies are equal.
+- **Import a chunk of the framework only as the value of a `load` property**, with a literal path.
+- **Types are true at run time:** no cast that makes a partial object look whole, no optional
+  member that is always there, no member for one caller.
+- **Errors at the call:** a wrong argument to a public function throws a `TypeError` there that
+  names the argument.
+- **Every attribute is live:** changing it after the element is built has its documented effect.
+- **The toolchain does the tool's work:** the bundler makes the chunks, its minifier minifies,
+  a style sheet is a `.css` file.
+- **Until 1.0.0 a breaking change needs no shim, alias or fallback**, only its row in
+  `docs/migrating.md` and its change fragment.
+- **The elements' size is reported, never gated.** To save bytes, never defer or weaken a check
+  of untrusted data, write an untrue type, copy code, reach across a layer, steer the chunks with
+  a list of paths and no measurement, put a small module into eager code, or remove a text, an
+  attribute or a behaviour. A feature's handlers, views, controls and sheets load on declared use;
+  its rows, schemas and texts are complete in the first paint.
+
+## Writing the code
+
 - **Strict, erasable TypeScript.** `tsconfig.json` sets `strict`, `exactOptionalPropertyTypes`,
   `noUncheckedIndexedAccess` and `erasableSyntaxOnly`: no enums, namespaces or parameter
   properties. Node runs the files directly (type stripping), so imports name the `.ts` file.

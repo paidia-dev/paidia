@@ -13,8 +13,8 @@ The protocol is the contract with every language package, including ones written
 repositories. The author approved version 1 on 2026-11-30 (`docs/plan.md` D2–D4).
 
 - **Additive changes are yours; breaking ones are the author's.** A new optional field,
-  kind, probe or method within version 1: make it, and record it in `docs/plan.md`. Anything
-  that breaks an existing package: ask first.
+  kind, probe or method within version 1: make it, and record it in a decision
+  (`docs/decisions/`). Anything that breaks an existing package: ask first.
 - **Three places, one change.** The types and validators (`packages/protocol`), the prose
   (`docs/protocol.md`) and the JSON Schemas (`schemas/`, regenerated with
   `node packages/protocol/write-schemas.ts`) change in the same commit.

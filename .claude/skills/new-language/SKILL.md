@@ -19,7 +19,7 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
    checker behind a small LSP layer.
 3. Find the ready-made package on the nearest route in `paidia-dev/languages` (its
    `docs/guide.md` has the table of routes) and read it beside the template: its build, its
-   workers, its decision in this repository's `docs/plan.md`.
+   workers, its decision in this repository (`docs/decisions/`).
 4. List what the readers should see besides Run (an intermediate form, a desugaring, a
    tree, a graph, goals). Each becomes an output with a trigger: `run`, `change` or `demand`. A `change` output
    answers `error` with its reason when the text cannot be produced from (protocol §5.2).

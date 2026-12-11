@@ -25,28 +25,6 @@ The author's standing instruction (2026-11-30). It covers every text a person re
 - **Current.** A change that makes a text wrong fixes it in the same commit. Wrong guidance
   reads exactly like right guidance. The author's standing instruction (2026-11-30, made
   explicit 2026-12-04): the docs for people and for agents are always up to date.
-
-## Texts that repeat a list
-
-A change to one of these updates every place that lists it. `rg` finds the rest.
-
-| What changed | Where it is listed |
-|---|---|
-| A template added or renamed | `docs/guide.md` (the table of templates), AGENTS.md's layout, `docs/plan.md` §4, the `new-language` skill |
-| The element's or the Solid API | README ("Using it on a site"), its decision in `docs/plan.md`, AGENTS.md's status |
-| The protocol | `docs/protocol.md`, `docs/guide.md`, `packages/protocol`, `schemas/`, the templates, the `new-language` skill |
-| The npm package's exports | README ("In an npm build"), `docs/plan.md` D35, the README that `packages/build/npm.ts` writes |
-| What `paidia-dev/languages` depends on (D72's list) | its `flake.lock` (moved after the push), `docs/plan.md` D72, `docs/migrating.md` |
-| A flake input, or where one is declared | `flake.nix` or `nix/inputs/flake.nix` (the header comments), README ("Development"), AGENTS.md (layout), `.claude/rules/nix.md` |
-| A part's licence, or a part added | README ("Licence"), AGENTS.md rule 7 and layout, `REUSE.toml`, `LICENSES/`, `docs/plan.md` D73, `packages/build/npm.ts`, the `license` of `package.json` and each `source.json` |
-| A framework wrapper added, or the element's API (`packages/element/api.ts`) | the generated files (wrappers, JSX and framework types, `custom-elements.json`, `html-custom-data.json`, `web-types.json`: regenerate), README's per-framework install table, `docs/elements.md`, `docs/migrating.md` |
-| A theme preset added, or a token | `packages/themes`, `docs/styling.md` (tokens, presets), every preset (a test checks it), the builder |
-| A message key, or a message catalogue | the `Messages` type and the note above the key (`@max N` is its limit), every catalogue (a check compares keys), `locales/en.json`, `en.notes.json`, `en.po` (`node packages/core/locales-gen.ts --write`), `docs/styling.md` (strings table: `node packages/core/strings-gen.ts --write`), `docs/elements.md` |
-| A protocol addition | the table of additions in `docs/protocol.md` and in `docs/plan.md` D78, plus the row for "The protocol" above |
-| A change anyone using the package sees | `changes/<slug>.md` (`changes/README.md`), and `docs/migrating.md` for a rename or removal |
-| Commands, layout, tools | AGENTS.md's tables, README ("Development"), `modules/dev/devshell.nix`'s menu |
-| The kernel's browser entry (`packages/kernel/index.ts`) | its list in `packages/kernel/index.test.ts`, `docs/plan.md` D111, `.claude/rules/typescript.md` (the wall) |
-| A chunk or entry of the elements added, split or moved | its row in `packages/element/modules.ts`, `docs/modules.md` (regenerate), the golden lists of the configurations that fetch it (`tests/golden/configurations/`, `UPDATE_GOLDEN=1 configurations --project chromium`); quote the size change that `sizes.ts` prints (`docs/sizes.md` itself is written when the change lands on main, D131) |
 - **Public.** This repository is public. A file or commit message may name the author's other
   projects only if they are public repositories meant for anyone to use (a public library
   this one builds on); never their sites, private projects, people, a local path (`~/…`), or
@@ -56,6 +34,49 @@ A change to one of these updates every place that lists it. `rg` finds the rest.
 
 Code comments say what the code does and why, where the code alone does not. They do not
 describe the change that introduced them.
+
+## Texts that repeat a list
+
+A change to one of these updates every place that lists it. `rg` finds the rest.
+
+| What changed | Where it is listed |
+|---|---|
+| A template added or renamed | `docs/guide.md` (the table of templates), AGENTS.md's layout, the `new-language` skill |
+| The element's or the Solid API | README ("Using it on a site"), its decision (`docs/decisions/`) |
+| A decision, added or amended | its own file (AGENTS.md rule 4, D144), each document that states what it changed, the printed `docs/plan.md` |
+| The protocol | `docs/protocol.md`, `docs/guide.md`, `packages/protocol`, `schemas/`, the templates, the `new-language` skill |
+| The npm package's exports | README ("In an npm build"), `docs/decisions/D35.md`, the README that `packages/build/npm.ts` writes |
+| What `paidia-dev/languages` depends on (D72's list) | its `flake.lock` (moved after the push), `docs/decisions/D72.md`, `docs/migrating.md` |
+| A flake input, or where one is declared | `flake.nix` or `nix/inputs/flake.nix` (the header comments), README ("Development"), AGENTS.md (layout), `.claude/rules/nix.md` |
+| A part's licence, or a part added | README ("Licence"), AGENTS.md rule 7 and layout, `REUSE.toml`, `LICENSES/`, `docs/decisions/D73.md`, `packages/build/npm.ts`, the `license` of `package.json` and each `source.json` |
+| A framework wrapper added, or the element's API (`packages/element/api.ts`) | the printed files (below), README's per-framework install table, `docs/migrating.md` |
+| A theme preset added, or a token | `packages/themes`, `docs/styling.md` (tokens, presets), every preset (a test checks it), the builder |
+| A message key, or a message catalogue | the `Messages` type and the note above the key (`@max N` is its limit), every catalogue (a check compares keys), the printed files (below) |
+| A protocol addition | the table of additions in `docs/protocol.md` and in `docs/decisions/D78.md`, plus the row for "The protocol" above |
+| A change anyone using the package sees | `changes/<slug>.md` (`changes/README.md`), and `docs/migrating.md` for a rename or removal |
+| Commands, layout, tools | AGENTS.md's tables, README ("Development"), `modules/dev/devshell.nix`'s menu |
+| The kernel's browser entry (`packages/kernel/index.ts`) | its list in `packages/kernel/index.test.ts`, `docs/decisions/D111.md`, `.claude/rules/typescript.md` (the wall) |
+| A chunk or entry of the elements added, split or moved | its row in `packages/element/modules.ts`, the printed files (below: `docs/modules.md`, the golden lists of the configurations that fetch it); quote the size change that `sizes.ts` prints (`docs/sizes.md` itself is written when the change lands on main, D131) |
+
+## Printed files
+
+A command writes these from the code or from other texts (AGENTS.md, "Commands"). Change the
+source and run the command. Never edit or merge one by hand: a conflict in one is resolved by
+running the command again.
+
+- From the decisions' first lines: `docs/plan.md`.
+- From `packages/element/api.ts` and `modules.ts`: `docs/elements.md`, `docs/modules.md`, in
+  `packages/element` the files `custom-elements.json`, `html-custom-data.json`, `web-types.json` and
+  `generated/`, and each wrapper's `generated/` (`packages/adapters`).
+- From `packages/protocol`: `schemas/`; and from its `messages.ts`: `locales/en.json`, `en.notes.json`,
+  `en.po` and the table of strings in `docs/styling.md`.
+- From the tokens and the presets: `packages/themes/css/`, and between their markers the defaults
+  in `packages/view/playground.css` and `marks.css` and the table of tokens in `docs/styling.md`.
+- From a build: `tests/golden/configurations/`, `packages/build/npm-golden/`,
+  `packages/build/npm-budget.json`, and `docs/sizes.md` (written when a change lands on main, D131).
+- `docs/logo/`, from its `make.py`.
+
+The sandbox's goldens and escape tables are not among them (`.claude/rules/sandbox.md`).
 
 ## For LLMs
 

@@ -23,7 +23,14 @@ every feature works as `docs/plan.md` decides it.
 - **Extend an existing test before adding one.** A scenario that needs a page boots it once;
   use `test.step` so a failure still names its step.
 - **A new test names the behaviour no other test covers** (a comment or its title). Before
-  adding, search the unit and browser tests for the same assertion.
+  adding, search the unit and browser tests for the same assertion. A change that keeps the
+  behaviour adds no test and changes none. The tests of a removed mechanism go with it.
+- **From D131 on, one contract test per new seam** (a hook, a registry, a shared interface),
+  written as a site's code would use it, on the fakes. A row added to a table needs no test of the
+  table.
+- **From D131 on, a consumer page per new public claim.** What a change lets the README or a
+  document say a site can do is done by a page under `tests/consumers`, built from the npm package
+  as published. Older claims may have none.
 - **Fakes over mocks:** the echo fixture, the Node launcher and the test packages. A test that
   only checks that a mock was called gives way to one that checks the outcome.
 - **Web-first assertions** (`expect(locator)…`); no fixed waits.
