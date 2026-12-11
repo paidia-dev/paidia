@@ -20,35 +20,38 @@
  * - **Connection.** `channel` is one JSON-RPC connection over the workers
  *   (`Router`), for the editor's LSP client. The engine keeps the
  *   `initialize` request and every open document's text from what passes
- *   through it, so that it can restart the workers and replay both.
+ *   through it, so that it can restart the workers and replay both. What the engine says
+ *   itself, a run and that replay, goes through its `Peer`.
  * - **Language-server watchdog** (D50). An editor request the workers leave
  *   unanswered for `languageTimeoutMs` (60 s) restarts them: a check that
  *   never ends (a macro, a splice, a slow document) would otherwise hold the
  *   editor until the page reloads.
  * - **Outputs.** `produce` and `action` stream items, time out (cancel, wait
  *   250 ms, restart), and fail with `Timeout` when they do. A worker that
- *   announces its steps (`playground/progress`, D57) is timed per step. The session
+ *   announces its steps (`playground/progress`, D57) is timed per step. A cancelled one has the
+ *   rest of its limit to end, or the workers restart too. The session
  *   batches document changes: `session.flush()` before `produce`, so the worker has the
  *   text the reader sees.
  */
 import type { Fallback } from "../data/snapshot.ts";
 import {
   blobName,
-  checkItem,
   checkRunInputs,
   defaultTimeout,
   ErrorCodes,
   failure,
   formatIssues,
   hostNegotiation,
+  type Infer,
   type Id,
   isNotification,
   isRequest,
   isResponse,
   type Item,
   type Manifest,
+  type Message,
   METHOD,
-  METHODS,
+  type Method,
   notification,
   type ActionParams,
   PlaygroundError,
@@ -70,14 +73,21 @@ import {
   workersFor,
 } from "../protocol/index.ts";
 import { applyChanges, type Position as Pos } from "../protocol/text.ts";
-import { type Channel, Listeners } from "./channel.ts";
+import { type Channel, Listeners, textOf } from "./channel.ts";
 import { freezeSandbox } from "./config.ts";
 import { sha256 } from "./hash.ts";
 import { decodeBlob } from "../data/encoding.ts";
-import { streamedItems } from "../protocol/items.ts";
 import { missingProbes } from "./probes.ts";
+import {
+  Peer,
+  RpcError,
+  type Sending,
+  type Serving,
+  type Speaker,
+  serve,
+  Timeout,
+} from "./peer.ts";
 import { Router, type RoutedWorker } from "./router.ts";
-import { Client, RpcError, Timeout } from "./rpc.ts";
 import type { Launched, Launcher } from "./sandbox.ts";
 
 export type EngineState =
@@ -142,8 +152,14 @@ export interface RunLimits {
 /** The editor requests the watchdog leaves alone: the engine times them itself. */
 const UNWATCHED = new Set(["initialize", "shutdown"]);
 
-/** How long a restarted worker may take to answer the replayed `initialize`. */
-const RESTART_TIMEOUT_MS = 120_000;
+/** The handlers of a run, for what its worker sends meanwhile. */
+export const heard = (
+  onItems: (items: Item[]) => void = () => {},
+  onStep: (step: string) => void = () => {},
+): Serving[] => [
+  serve(METHOD.items, ({ items }) => onItems(items)),
+  serve(METHOD.progress, ({ step }) => onStep(step)),
+];
 
 const TYPES: Record<string, string> = {
   js: "text/javascript",
@@ -177,7 +193,12 @@ export class Engine {
    */
   #away: boolean[];
   #router: Router | undefined;
-  #client: Client | undefined;
+  /** What the kernel itself says to the workers and hears from them; it outlives a restart. */
+  readonly #peer = new Peer({
+    send: (message) => this.#router?.post(message),
+    negotiated: () => this.negotiated,
+    malformed: (reason) => this.onMalformed(reason),
+  });
   /** Each file fetched, by what is stored (D113): a file two workers list is one Blob. */
   readonly #fileBlobs = new Map<string, Promise<Blob>>();
   /** The activation of each set of roles, shared by every call for it. */
@@ -201,13 +222,10 @@ export class Engine {
   /** Why each worker that runs only on the remote was refused there, until it runs. */
   readonly #refusals = new Map<number, PlaygroundError>();
   readonly #documents = new Map<string, { languageId: string; version: number; text: string }>();
-  /** The editor's requests in flight, answered with an error if the workers restart. */
+  /** The requests in flight of the clients on `channel`, answered with an error if the workers restart. */
   readonly #pending = new Set<Id>();
   /** The watchdog's timer for each of those requests (D50). */
   readonly #watch = new Map<Id, ReturnType<typeof setTimeout>>();
-  readonly #items = new Map<Id, (items: Item[]) => void>();
-  /** A step of each request in flight begins: its timer starts again (D57). */
-  readonly #steps = new Map<Id, (step: string) => void>();
   /** Reasons the engine could not use something a worker said. */
   onMalformed: (reason: string) => void = () => {};
 
@@ -682,19 +700,9 @@ export class Engine {
     for (const worker of workers) router.add(worker);
     try {
       for (const worker of workers) {
-        await router.join(worker, this.#initialize, RESTART_TIMEOUT_MS);
-        for (const [uri, doc] of this.#documents)
-          router.sendTo(
-            [worker],
-            notification(METHOD.didOpen.name, {
-              textDocument: {
-                uri,
-                languageId: doc.languageId,
-                version: doc.version,
-                text: doc.text,
-              },
-            }),
-          );
+        await router.join(worker, this.#initialize, METHOD.initialize.limits.timeoutMs);
+        for (const opened of this.#opened())
+          router.sendTo([worker], notification(METHOD.didOpen.name, opened));
       }
     } catch (error) {
       for (const [k, worker] of workers.entries()) {
@@ -712,47 +720,28 @@ export class Engine {
     this.#launcherPolicy = undefined;
   }
 
+  /** The open documents, as `didOpen` tells them. */
+  #opened() {
+    return [...this.#documents].map(([uri, doc]) => ({ textDocument: { uri, ...doc } }));
+  }
+
   #connect(): void {
     this.#router?.close();
-    this.#client?.close();
     const router = new Router(
       this.manifest.workers.flatMap((_, i) => (this.#launched[i] ? [this.#routed(i)] : [])),
     );
     router.onMalformed = (worker, reason) => this.onMalformed(`${worker}: ${reason}`);
-    router.subscribe(this.#fromWorkers);
+    router.onMessage = (message, from) => this.#receive(message, from);
     this.#router = router;
-    const client = new Client(router, { idPrefix: "pg-", answersRequests: false });
-    client.onMalformed = this.onMalformed;
-    client.onNotification(METHODS.items, (params) => {
-      const streamed = streamedItems(params);
-      if (!streamed) return this.onMalformed(`${METHODS.items}: expected { request, items }`);
-      this.#items.get(streamed.request)?.(this.#validItems(streamed.items));
-    });
-    client.onNotification(METHODS.progress, (params) => {
-      const { request, step } = (params ?? {}) as { request?: unknown; step?: unknown };
-      if ((typeof request !== "number" && typeof request !== "string") || typeof step !== "string")
-        return this.onMalformed(`${METHODS.progress}: expected { request, step }`);
-      this.#steps.get(request)?.(step.slice(0, 200));
-    });
-    this.#client = client;
   }
 
-  #validItems(raw: unknown[]): Item[] {
-    const items: Item[] = [];
-    for (const r of raw) {
-      const item = checkItem(r);
-      if (typeof item === "string") this.onMalformed(`an item: ${item}`);
-      else items.push(item);
-    }
-    return items;
-  }
-
-  /** Messages from the workers to the editor: answers end a pending request. */
-  #fromWorkers = (text: string): void => {
-    const message = parseMessage(text);
-    if (message instanceof Error) return;
+  /** A message from the workers: the peer's, or for the clients on `channel`. */
+  #receive(message: Message, from?: Speaker): void {
+    const clients = this.#listeners.size > 0;
+    // A request the peer has no handler for is left to a client that may have one.
+    const left = clients && isRequest(message) && !this.#peer.serves(message.method);
+    if (!left && this.#peer.receive(message, from) && !isNotification(message)) return;
     if (isResponse(message) && message.id !== null) {
-      if (typeof message.id === "string" && message.id.startsWith("pg-")) return;
       if (message.id === this.#initializeId && "result" in message) {
         this.#initializeId = undefined;
         this.#readFeatures(message.result);
@@ -761,8 +750,8 @@ export class Engine {
       clearTimeout(this.#watch.get(message.id));
       this.#watch.delete(message.id);
     }
-    this.#listeners.emit(text);
-  };
+    if (clients) this.#listeners.emit(textOf(message));
+  }
 
   /** The editor's connection: LSP (and anything else) to the workers. */
   readonly channel: Channel = {
@@ -778,14 +767,11 @@ export class Engine {
         this.#pending.add(message.id);
         if (!UNWATCHED.has(message.method)) this.#guard(message.id, message.method);
       } else if (isNotification(message)) this.#track(message.method, message.params);
-      if (!this.#router) {
-        if (isRequest(message))
-          this.#listeners.emit(
-            JSON.stringify(failure(message.id, ErrorCodes.ServerNotInitialized, "not activated")),
-          );
-        return;
-      }
-      this.#router.send(text);
+      if (this.#router) this.#router.post(message);
+      else if (isRequest(message))
+        this.#listeners.emit(
+          JSON.stringify(failure(message.id, ErrorCodes.ServerNotInitialized, "not activated")),
+        );
     },
     subscribe: (h) => this.#listeners.add(h),
     unsubscribe: (h) => this.#listeners.delete(h),
@@ -853,8 +839,8 @@ export class Engine {
     for (const l of this.#launched) l?.stop();
     this.#launched = [];
     this.#router?.close();
-    this.#client?.close(reason);
     this.#router = undefined;
+    this.#peer.stop(new RpcError({ code: ErrorCodes.ContentModified, message: reason }));
     for (const id of this.#pending)
       this.#listeners.emit(JSON.stringify(failure(id, ErrorCodes.ContentModified, reason)));
     this.#pending.clear();
@@ -869,18 +855,13 @@ export class Engine {
         running,
       );
       if (epoch !== this.#epoch) return this.close();
-      const client = this.#client as Client;
       if (this.#initialize !== undefined) {
-        const answer = await client.request("initialize", this.#initialize, {
-          timeoutMs: RESTART_TIMEOUT_MS,
-        }).result;
-        this.#readFeatures(answer);
-        client.notify("initialized", {});
+        this.#readFeatures(
+          await this.#peer.call(METHOD.initialize, this.#initialize as never).result,
+        );
+        this.#peer.tell(METHOD.initialized, {});
       }
-      for (const [uri, doc] of this.#documents)
-        client.notify("textDocument/didOpen", {
-          textDocument: { uri, languageId: doc.languageId, version: doc.version, text: doc.text },
-        });
+      for (const opened of this.#opened()) this.#peer.tell(METHOD.didOpen, opened);
       this.#set({
         kind: "ready",
         variant: this.#variant,
@@ -896,127 +877,91 @@ export class Engine {
   /**
    * Produces an output for a document, streaming items to `onItems` as they
    * come; resolves with the final result (its items included). Rejects with
-   * `Timeout` after a restart, `RpcError` if the worker refused.
+   * `Timeout` past the limit, `RpcError` if the worker refused.
    */
   produce(
     params: ProduceParams,
-    onItems: (items: Item[]) => void = () => {},
+    onItems?: (items: Item[]) => void,
     signal?: AbortSignal,
-    limits: RunLimits = {},
+    { timeoutMs, onStep }: RunLimits = {},
   ): Promise<ProduceResult> {
-    return this.#run(METHODS.produce, params, params.trigger, onItems, signal, limits);
+    const during = heard(onItems, onStep);
+    return this.#run(METHOD.produce, params, { signal, timeoutMs, during });
   }
 
   /** A button an item offered. */
   action(
     params: ActionParams,
-    onItems: (items: Item[]) => void = () => {},
+    onItems?: (items: Item[]) => void,
     signal?: AbortSignal,
-    limits: RunLimits = {},
+    { timeoutMs, onStep }: RunLimits = {},
   ): Promise<ProduceResult> {
-    return this.#run(METHODS.action, params, "demand", onItems, signal, limits);
+    const during = heard(onItems, onStep);
+    return this.#run(METHOD.action, params, { signal, timeoutMs, during });
   }
 
   /** Forgets every session in the workers. */
   async reset(): Promise<void> {
     // Only the outputs worker holds sessions; one that never started has none to forget.
-    if (this.#has("outputs")) await this.#client?.request(METHODS.reset).result;
+    if (this.#router && this.#has("outputs")) await this.#peer.call(METHOD.reset, undefined).result;
   }
 
   /** The host no longer shows items holding these refs. */
   release(refs: string[]): void {
-    if (refs.length > 0 && this.#has("outputs")) this.#client?.notify(METHODS.release, { refs });
+    if (refs.length > 0 && this.#has("outputs")) this.#peer.tell(METHOD.release, { refs });
   }
 
-  /** The client of workers that are ready: after a restart in progress, or a first start. */
-  async #running(): Promise<Client> {
+  /** Waits until the workers are ready: after a restart in progress, or a first start. */
+  async #running(): Promise<void> {
     await this.#restarting;
     if (this.#state.kind === "failed" && this.#started) await this.restart("a run after a failure");
     // The outputs worker runs (it may start after the language server did); a start is shared.
     await this.activate(["outputs"]);
     await this.#restarting;
-    const client = this.#client;
-    if (this.#state.kind !== "ready" || !client) {
+    if (this.#state.kind !== "ready" || !this.#router) {
       const why = this.#state.kind === "failed" ? `: ${this.#state.reason}` : "";
       throw new Error(`the workers are not running${why}`);
     }
-    return client;
   }
 
-  async #run(
-    method: string,
-    params: { output: string },
-    trigger: Trigger,
-    onItems: (items: Item[]) => void,
-    signal?: AbortSignal,
-    limits: RunLimits = {},
+  async #run<P extends { output: string }>(
+    row: Method<P, ProduceResult>,
+    params: P,
+    options: Sending,
   ): Promise<ProduceResult> {
     const output = this.manifest.outputs.find((o) => o.id === params.output);
     if (!output) throw new Error(`no output ${params.output}`);
+    let trigger: Trigger = "demand";
     // What the host sends must fit what the output declares and the protocol's limits (D84).
-    if (method === METHODS.produce) {
-      const checked = validate(produceParams, params);
-      const problem = checked.ok
-        ? checkRunInputs(output, params as ProduceParams)
-        : formatIssues(checked.issues);
+    if ((row as Method) === METHOD.produce) {
+      const run = validate(produceParams, params);
+      const problem = run.ok ? checkRunInputs(output, run.value) : formatIssues(run.issues);
       if (problem) throw new PlaygroundError("protocol", problem, { output: output.id });
+      if (run.ok) trigger = run.value.trigger;
     }
-    const timeoutMs = limits.timeoutMs ?? defaultTimeout(output, trigger);
-    signal?.throwIfAborted();
-    const client = await this.#running();
-    const pending = client.request<unknown>(method, params);
-    this.#items.set(pending.id, onItems);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let grace: ReturnType<typeof setTimeout> | undefined;
-    /** The step under way, if the worker names its steps (D57). */
+    const timeoutMs = options.timeoutMs ?? defaultTimeout(output, trigger);
+    options.signal?.throwIfAborted();
+    await this.#running();
+    /** The step under way, if the worker names its steps (D57): the limit is then each step's. */
     let step: string | undefined;
-    const onAbort = () => pending.cancel();
-    signal?.addEventListener("abort", onAbort, { once: true });
-    const timedOut = new Promise<never>((_, reject) => {
-      // The limit applies to the request, or to each step the worker announces.
-      const arm = () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          this.#steps.delete(pending.id);
-          pending.cancel();
-          grace = setTimeout(() => {
-            reject(
-              new Timeout(`${step ?? method} took longer than ${timeoutMs} ms`, step, timeoutMs),
-            );
-            void this.restart("an output timed out");
-          }, 250);
-        }, timeoutMs);
-      };
-      this.#steps.set(pending.id, (next) => {
-        step = next;
-        limits.onStep?.(next);
-        arm();
-      });
-      arm();
+    const sent = this.#peer.call(row, params, {
+      ...options,
+      timeoutMs,
+      notified: (its, given) => {
+        if (its !== METHOD.progress) return given;
+        const progress = given as Infer<typeof METHOD.progress.params>;
+        step = progress.step.slice(0, 200);
+        sent.restart();
+        return { ...progress, step };
+      },
+      stuck: () => void this.restart("an output timed out"),
     });
     try {
-      const result = await Promise.race([pending.result, timedOut]);
-      if (typeof result !== "object" || result === null)
-        throw new Error(`${method}: the worker answered with ${JSON.stringify(result)}`);
-      const { status, items } = result as { status?: unknown; items?: unknown };
-      return {
-        status: status === "error" ? "error" : "ok",
-        items: this.#validItems(Array.isArray(items) ? items : []),
-      };
+      const { status, items = [] } = await sent.result;
+      return { status, items };
     } catch (error) {
-      if (
-        error instanceof RpcError &&
-        error.code === ErrorCodes.RequestCancelled &&
-        signal?.aborted
-      )
-        throw new DOMException("cancelled", "AbortError");
-      throw error;
-    } finally {
-      clearTimeout(timer);
-      clearTimeout(grace);
-      signal?.removeEventListener("abort", onAbort);
-      this.#items.delete(pending.id);
-      this.#steps.delete(pending.id);
+      if (!(error instanceof Timeout) || step === undefined) throw error;
+      throw new Timeout(`${step} took longer than ${timeoutMs} ms`, step, timeoutMs);
     }
   }
 
@@ -1029,12 +974,11 @@ export class Engine {
     this.#ran.clear();
     this.#refusals.clear();
     this.#router?.close();
-    this.#client?.close();
     this.#closeLauncher();
     this.#remoteLauncher?.close();
     this.#remoteLauncher = undefined;
     this.#router = undefined;
-    this.#client = undefined;
+    this.#peer.stop(new Error("the connection closed"));
     this.#activations.clear();
     this.#chain = Promise.resolve();
     this.#restarting = undefined;

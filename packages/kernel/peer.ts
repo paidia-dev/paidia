@@ -118,6 +118,8 @@ export interface Sending {
   readonly timeoutMs?: number | undefined;
   /** Handlers for what the worker sends about this request, before those `serve()` set. */
   readonly during?: readonly Serving[] | undefined;
+  /** Sees each notification about this request before its handlers, and gives what they get. */
+  readonly notified?: ((row: Method, params: unknown) => unknown) | undefined;
   /** Who asks: for a message about this request, only their handlers and the engine's count. */
   readonly owner?: Owner | undefined;
   /**
@@ -311,6 +313,7 @@ interface Waiting {
   /** Aborted when the page gave the request up, or it settled: nothing about it is handed on then. */
   readonly gone: AbortController;
   readonly clock: Clock;
+  readonly notified: Sending["notified"];
   answer(message: ResponseMessage): void;
   fail(error: Error): void;
 }
@@ -432,6 +435,7 @@ export class Peer {
       during,
       gone,
       clock,
+      notified: options.notified,
       fail: (error) => fail(signal?.aborted ? aborted() : error),
       answer: ({ result: value, error }) => {
         if (error && grace) return fail(late());
@@ -538,8 +542,10 @@ export class Peer {
     }
     const handlers = this.#handlers(row, of, params.value);
     const [first] = handlers;
-    if (!asks) for (const it of handlers) this.#hand(it, of, params.value as never);
-    else if (!first) refuse(ErrorCodes.MethodNotFound, "nothing serves it");
+    if (!asks) {
+      const given = of?.notified ? of.notified(row, params.value) : params.value;
+      for (const it of handlers) this.#hand(it, of, given as never);
+    } else if (!first) refuse(ErrorCodes.MethodNotFound, "nothing serves it");
     else if (this.#count(row, of) >= (row.limits?.pending ?? Infinity))
       refuse(ErrorCodes.InvalidRequest, "another waits for its answer");
     else void this.#answer(asks, first, of, params.value as never);

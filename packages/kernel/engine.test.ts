@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ErrorCodes,
   type Item,
@@ -96,6 +96,49 @@ function launcher(server: () => Server, unavailable: string[] = [], failStarts: 
     };
   };
   return { log, launch: async (policy: Policy) => make(policy) };
+}
+
+type Heard = { id?: number | string; method?: string; result?: unknown; error?: { code: number } };
+
+/** An engine over a worker the test speaks for: `hear` gets each message, and `say` answers. */
+function spoken(hear: (message: Heard, say: (message: object) => void) => void) {
+  const log: string[] = [];
+  const heard: Heard[] = [];
+  let say: (message: object) => void = () => {};
+  const launch = async (): Promise<Launcher> => ({
+    start: () => {
+      log.push("start");
+      const [host, worker] = pair();
+      let stopped = false;
+      const speak = (message: object) => {
+        if (!stopped) worker.send(JSON.stringify({ jsonrpc: "2.0", ...message }));
+      };
+      say = speak;
+      worker.subscribe((text) => {
+        const message = JSON.parse(text) as Heard;
+        heard.push(message);
+        hear(message, speak);
+      });
+      return {
+        channel: host,
+        ready: Promise.resolve(),
+        onFailed: () => {},
+        refused: [],
+        stop: () => {
+          stopped = true;
+        },
+      };
+    },
+    close: () => {},
+  });
+  const engine = new Engine({
+    manifest: manifest(),
+    base,
+    launch,
+    fetch: fetchFiles,
+    missing: () => [],
+  });
+  return { engine, log, heard, say: (message: object) => say(message) };
 }
 
 const fetchFiles = async (url: URL) => {
@@ -629,30 +672,13 @@ describe("engine", () => {
   });
 
   it("survives a worker that answers wrongly, and reports it", async () => {
-    const [host, worker] = pair();
-    const say = (m: object) => worker.send(JSON.stringify(m));
     let answer: (id: number | string) => void = () => {};
-    worker.subscribe((text) => {
-      const m = JSON.parse(text) as { id?: number | string; method?: string };
-      if (m.method === "playground/produce" && m.id !== undefined) answer(m.id);
+    const { engine, say } = spoken(({ id, method }, say) => {
+      if (method === "initialize") say({ id, result: { capabilities: {} } });
+      if (method === "playground/produce" && id !== undefined) answer(id);
     });
-    const launch = async (): Promise<Launcher> => ({
-      start: () => ({
-        channel: host,
-        ready: Promise.resolve(),
-        onFailed: () => {},
-        refused: [],
-        stop: () => {},
-      }),
-      close: () => {},
-    });
-    const engine = new Engine({
-      manifest: manifest(),
-      base,
-      launch,
-      fetch: fetchFiles,
-      missing: () => [],
-    });
+    await engine.activate();
+    await new Client(engine.channel).request("initialize", { capabilities: {} }).result;
     const reasons: string[] = [];
     engine.onMalformed = (r) => reasons.push(r);
     const produce = () =>
@@ -666,7 +692,7 @@ describe("engine", () => {
       notify(null);
       notify({ request: id, items: "not a list" });
       notify({ request: id, items: [{ kind: "text/plain", data: "fine" }, 7] });
-      say({ jsonrpc: "2.0", id, result: { status: "ok", items: 5 } });
+      say({ jsonrpc: "2.0", id, result: { status: "ok" } });
     };
     expect(await produce()).toEqual({ status: "ok", items: [] });
     expect(got).toEqual([{ kind: "text/plain", data: "fine" }]);
@@ -693,6 +719,64 @@ describe("engine", () => {
       ),
     ).rejects.toMatchObject({ name: "AbortError" });
     expect(log).toEqual([]);
+  });
+
+  it("sends nothing of a run that was cancelled while its workers started (D133)", async () => {
+    const { engine, log, heard } = spoken(({ id }, say) => say({ id, result: { status: "ok" } }));
+    const stop = new AbortController();
+    engine.onState(({ kind }) => {
+      if (kind === "starting") stop.abort();
+    });
+    const params = { output: "run", textDocument: { uri }, trigger: "run" as const };
+    const run = engine.produce(params, () => {}, stop.signal);
+    await expect(run).rejects.toMatchObject({ name: "AbortError" });
+    // The start goes on for the runs to come, and the worker never hears of this one.
+    expect(engine.state.kind).toBe("ready");
+    expect(log).toEqual(["start"]);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(heard).toEqual([]);
+    engine.close();
+  });
+
+  it("restarts a worker that goes on with its steps after a cancel (D133)", async () => {
+    let turn: ReturnType<typeof setInterval> | undefined;
+    const { engine, log } = spoken(({ id, method }, say) => {
+      if (method === "initialize") say({ id, result: { capabilities: {} } });
+      if (method !== "playground/produce") return;
+      turn = setInterval(() => {
+        const items = [{ kind: "text/plain", data: "more" }];
+        say({ method: "playground/progress", params: { request: id, step: "on and on" } });
+        say({ method: "playground/items", params: { request: id, items } });
+      }, 10);
+    });
+    await engine.activate();
+    await new Client(engine.channel).request("initialize", { capabilities: {} }).result;
+    const stop = new AbortController();
+    const got: string[] = [];
+    const onStep = (step: string) => got.push(step);
+    const restarted = new Promise<void>((resolve) =>
+      engine.onState(({ kind }) => {
+        if (kind === "restarting") resolve();
+      }),
+    );
+    const run = engine.produce(
+      { output: "run", textDocument: { uri }, trigger: "run" },
+      (items) => got.push(...items.map((item) => String(item.data))),
+      stop.signal,
+      { onStep },
+    );
+    const over = expect(run).rejects.toMatchObject({ name: "AbortError" });
+    await vi.waitFor(() => expect(got).toContain("more"));
+    stop.abort();
+    const before = got.length;
+    const since = performance.now();
+    await Promise.all([over, restarted]);
+    clearInterval(turn);
+    expect(got).toHaveLength(before);
+    expect(performance.now() - since).toBeLessThan(1000);
+    await vi.waitFor(() => expect(engine.state.kind).toBe("ready"));
+    expect(log).toEqual(["start", "start"]);
+    engine.close();
   });
 
   describe("negotiation and run inputs (D84)", () => {
