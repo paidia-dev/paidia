@@ -34,7 +34,15 @@ let policy: ReturnType<TrustedTypes["createPolicy"]> | undefined;
 function typed(text: string): string {
   const types = (globalThis as { trustedTypes?: TrustedTypes }).trustedTypes;
   if (types === undefined) return text;
-  policy ??= types.createPolicy("paidia", { createHTML: (input) => input });
+  try {
+    policy ??= types.createPolicy("paidia", { createHTML: (input) => input });
+  } catch (cause) {
+    const why = cause instanceof Error ? cause.message : String(cause);
+    throw new Error(
+      `Trusted Types refused the policy "paidia" (${why}): the page's \`trusted-types\` directive must list \`paidia\` (\`paidia headers --trusted-types\` prints it)`,
+      { cause },
+    );
+  }
   return policy.createHTML(text) as string;
 }
 

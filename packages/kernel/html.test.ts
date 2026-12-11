@@ -7,6 +7,7 @@ type Rules = { createHTML(input: string): string };
 
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "trustedTypes");
+  vi.unstubAllGlobals();
   vi.resetModules();
 });
 
@@ -31,7 +32,7 @@ describe("the paidia policy", () => {
     expect(made).toEqual(["paidia"]);
   });
 
-  it("is not made without Trusted Types, and the browser's refusal is not hidden", async () => {
+  it("is not made without Trusted Types, and the browser's refusal says what to list", async () => {
     const { setFrameDocument } = await import("./html.ts");
     const iframe = frame();
     setFrameDocument(iframe, "<p>plain");
@@ -46,6 +47,16 @@ describe("the paidia policy", () => {
       },
     });
     const again = await import("./html.ts");
-    expect(() => again.setFrameDocument(frame(), "<p>x")).toThrow(/Policy with name paidia/);
+    const set = () => again.setFrameDocument(frame(), "<p>x");
+    expect(set).toThrow(/Policy with name paidia/);
+    expect(set).toThrow(/`trusted-types` directive must list `paidia`/);
+    expect(set).toThrow(expect.objectContaining({ cause: expect.any(TypeError) }));
+
+    // An engine's inline frame also says what needs no policy.
+    vi.stubGlobal("document", { createElement: () => ({ setAttribute: () => {} }) });
+    const { openInlineFrame } = await import("./sandbox.ts");
+    await expect(openInlineFrame("<p>x", { policy: "wasm" })).rejects.toThrow(
+      /must list `paidia`.*configure\(\{ frames: <their URL> \}\)/,
+    );
   });
 });

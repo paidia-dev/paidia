@@ -96,6 +96,23 @@ export async function openFrame(
   }
 }
 
+/** Gives an inline frame its document. Where Trusted Types refuse it, the error also names the way that needs none. */
+function setInline(
+  iframe: HTMLIFrameElement,
+  html: string,
+  { setFrameDocument }: Awaited<ReturnType<typeof sink.load>>,
+): void {
+  try {
+    setFrameDocument(iframe, html);
+  } catch (cause) {
+    const why = cause instanceof Error ? cause.message : String(cause);
+    throw new Error(
+      `${why}. Or serve the frame files (\`paidia frames <dir>\`) and call configure({ frames: <their URL> }): a served frame needs no inline document`,
+      { cause },
+    );
+  }
+}
+
 async function openFrameOnce(
   source: { url: string } | { srcdoc: string },
   options: {
@@ -115,7 +132,7 @@ async function openFrameOnce(
   iframe.tabIndex = -1;
   iframe.hidden = true;
   if ("url" in source) iframe.src = source.url;
-  else (await sink.load()).setFrameDocument(iframe, source.srcdoc);
+  else setInline(iframe, source.srcdoc, await sink.load());
   const parent = options.parent ?? document.body;
 
   const port = await new Promise<MessagePort>((resolve, reject) => {
