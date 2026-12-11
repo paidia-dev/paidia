@@ -249,14 +249,68 @@ const hoverAnswer: Read<HoverAnswer> = fields(
 );
 export const hover = (raw: unknown): HoverAnswer | null => hoverAnswer(raw) ?? null;
 
-/** A snippet reduced to the text it would insert: placeholders give their default, tab stops nothing. */
+/** The variables LSP defines. This host sets none of them. */
+const VARIABLES: ReadonlySet<string> = new Set([
+  "TM_SELECTED_TEXT",
+  "TM_CURRENT_LINE",
+  "TM_CURRENT_WORD",
+  "TM_LINE_INDEX",
+  "TM_LINE_NUMBER",
+  "TM_FILENAME",
+  "TM_FILENAME_BASE",
+  "TM_DIRECTORY",
+  "TM_FILEPATH",
+]);
+
+/**
+ * What is not plain text in a snippet, by the grammar of LSP 3.17 ("Snippet Syntax", under
+ * `textDocument/completion`). In order: an escaped character, a choice, a variable with a
+ * transform, the start of a placeholder or of a variable's default, a tab stop, a variable, and the
+ * end of what was started. No part can match the same text in two ways, so a long snippet is read
+ * in one pass.
+ */
+const SNIPPET = new RegExp(
+  [
+    String.raw`\\(?<escaped>[$}\\])`,
+    String.raw`\$\{\d+\|(?<choice>(?:\\.|[^\\,|])*)(?:,(?:\\.|[^\\,|])*)*\|\}`,
+    String.raw`\$\{[A-Z_a-z]\w*/(?:\\.|[^\\/])*/(?:\\.|\$\{\d+:/\w+\}|[^\\/])*/\w*\}`,
+    String.raw`(?<start>\$\{(?:\d+|[A-Z_a-z]\w*):)`,
+    String.raw`\$(?:\d+|\{\d+\})`,
+    String.raw`\$(?:(?<bare>[A-Z_a-z]\w*)|\{(?<braced>[A-Z_a-z]\w*)\})`,
+    String.raw`(?<end>\})`,
+  ].join("|"),
+  "gs",
+);
+
+/**
+ * The text a snippet inserts where there are no tab stops to visit: a placeholder is its text, also
+ * one inside another, a choice its first text, a tab stop nothing. A variable is its default; with
+ * none, one that LSP defines is empty, as it is not set, and an unknown one is its name. (LSP does
+ * not say which comes first for an unknown one with a default; VS Code inserts the default.) A
+ * transform inserts nothing: its expression is the server's, and an untrusted one can run forever
+ * even on the empty text it would get. What the grammar does not have stays as it is written.
+ */
 export function snippetText(snippet: string): string {
-  return snippet
-    .replace(/\\([\\$}])/g, "\uE000$1")
-    .replace(/\$\{\d+:([^}]*)\}/g, "$1")
-    .replace(/\$\{\d+\|([^,}|]*)[^}]*\}/g, "$1")
-    .replace(/\$\{\d+\}|\$\d+/g, "")
-    .replace(/\uE000(.)/g, "$1");
+  const parts: string[] = [];
+  /** What was started and has not ended: its place in `parts`, and how it was written. */
+  const open: [at: number, written: string][] = [];
+  let read = 0;
+  for (const found of snippet.matchAll(SNIPPET)) {
+    const { escaped, choice, start, bare, braced, end } = found.groups ?? {};
+    const name = bare ?? braced;
+    parts.push(snippet.slice(read, found.index));
+    read = found.index + found[0].length;
+    if (start !== undefined) open.push([parts.length, start]);
+    parts.push(
+      escaped ??
+        choice?.replace(/\\([$}\\,|])/g, "$1") ??
+        (end !== undefined && open.pop() === undefined ? end : undefined) ??
+        (name !== undefined && !VARIABLES.has(name) ? name : ""),
+    );
+  }
+  parts.push(snippet.slice(read));
+  for (const [at, written] of open) parts[at] = written;
+  return parts.join("");
 }
 
 const completionItem = fields(
