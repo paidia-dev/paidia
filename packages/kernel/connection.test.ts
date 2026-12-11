@@ -3,7 +3,8 @@
  * own sync, and nothing of the engine on the object itself.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Manifest } from "../protocol/index.ts";
+import { type Manifest, type Message, METHOD, notification, success } from "../protocol/index.ts";
+import { object, string } from "../protocol/schema.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
 import type { Why, WhyDocument } from "./admit.ts";
 import { configure } from "./config.ts";
@@ -45,8 +46,17 @@ class FakeEngine {
     this.state = { kind: "ready", variant: 0 };
     for (const h of this.listeners) h(this.state);
   }
+  /** The text the workers hold of the document. */
+  held: string | undefined;
   text(_uri: string): string | undefined {
-    return undefined;
+    return this.held;
+  }
+  /** What was sent, parsed; and a message from the workers. */
+  get told() {
+    return this.sent.map((text) => JSON.parse(text) as Message & { id: string });
+  }
+  says(message: Message) {
+    for (const h of this.heard) h(JSON.stringify(message));
   }
   async produce(params: unknown) {
     this.produced.push(params);
@@ -241,5 +251,133 @@ describe("a connection (D111)", () => {
     const again = await open("toy", { scope, uri: conn.uri, trust: "foreign", follows: back });
     expect(engines).toHaveLength(2);
     for (const c of [moved, back, again]) c.close();
+  });
+});
+
+describe("the methods a connection takes (D133)", () => {
+  const foreign = { provenance: "foreign" as const, text: "evil()" };
+  const at = { textDocument: produce.textDocument, position: { line: 0, character: 0 } };
+  const elsewhere = { uri: "playground:///2/main.toy" };
+  const refs = { refs: ["r"] };
+
+  it("are rows, by identity: nothing that looks like one, and none of the kernel's own", async () => {
+    const { conn, engine } = await connection();
+    const none = undefined as never;
+    const lookalike = { ...METHOD.produce, admits: "none" as const };
+    for (const row of [lookalike, { ...METHOD.reset }, METHOD.initialize, METHOD.shutdown])
+      await expect(conn.call(row as never, produce as never)).rejects.toThrow(TypeError);
+    for (const row of [none, METHOD.release, METHOD.createProgress])
+      await expect(conn.call(row as never, none)).rejects.toThrow(TypeError);
+    for (const row of [{ ...METHOD.release }, METHOD.didChange, METHOD.initialized])
+      expect(() => conn.tell(row as never, refs as never)).toThrow(TypeError);
+    // What needs an admission is no notification: `tell` takes no reason.
+    expect(() => conn.tell(METHOD.produce as never, produce as never)).toThrow(TypeError);
+    expect(() => conn.on(METHOD.hover as never, () => {})).toThrow(TypeError);
+    expect(() => conn.on({ ...METHOD.diagnostics }, () => {})).toThrow(TypeError);
+    expect([engine.sent, engine.produced]).toEqual([[], []]);
+    // The facts are the table's, and nobody changes them.
+    expect(Reflect.set(METHOD.produce, "admits", "none")).toBe(false);
+  });
+
+  it("admit inside the call, before anything else happens, and send what was admitted", async () => {
+    const { conn, engine } = await connection();
+    const asks = (by: Why["by"], over = foreign) => ({ why: why(by, over) });
+    await expect(conn.call(METHOD.produce, produce, {} as never)).rejects.toThrow(/needs why/);
+    await expect(conn.call(METHOD.produce, produce, asks("host"))).rejects.toMatchObject({
+      code: "foreign-code",
+    });
+    expect(engine.produced).toEqual([]);
+    const pressed = asks(reader);
+    const params = structuredClone(produce);
+    const run = conn.call(METHOD.produce, params, pressed);
+    // Too late: neither the text nor the document of the run changes.
+    pressed.why.document.text = "worse()";
+    params.textDocument.uri = elsewhere.uri;
+    await run;
+    expect(engine.produced).toEqual([produce]);
+    expect(() => conn.admit(why("host", foreign))).not.toThrow();
+    expect(() => conn.admit(why("host", { ...foreign, text: "worse()" }))).toThrow();
+  });
+
+  it("admit the text the workers hold too; an item's action, that one alone", async () => {
+    const { conn, engine } = await connection();
+    conn.admit(why(reader, foreign));
+    engine.held = "stale()";
+    const host = { why: why("host", foreign) };
+    const press = { output: "run", textDocument: produce.textDocument, item: "i", action: "a" };
+    for (const refused of [
+      conn.call(METHOD.produce, produce, host),
+      conn.call(METHOD.action, press, host),
+    ])
+      await expect(refused).rejects.toMatchObject({ code: "foreign-code" });
+    engine.held = foreign.text;
+    await conn.call(METHOD.action, press, { why: why("host", { ...foreign, text: "other()" }) });
+    expect(engine.produced).toEqual([press]);
+  });
+
+  it("speak of the connection's own document, in parameters that fit", async () => {
+    const { conn, engine } = await connection();
+    const other = { ...at, textDocument: elsewhere };
+    await expect(conn.call(METHOD.hover, other)).rejects.toThrow(/its own document/);
+    const misfit = { ...produce, trigger: "later" } as never;
+    await expect(conn.call(METHOD.produce, misfit, { why: why("host") })).rejects.toMatchObject({
+      code: "protocol",
+      output: "run",
+    });
+    expect(() => conn.tell(METHOD.release, { refs: 1 } as never)).toThrow(/release: refs/);
+    expect(engine.sent).toEqual([]);
+
+    const hover = conn.call(METHOD.hover, at);
+    const asked = engine.told[0] as { id: string };
+    expect(asked).toMatchObject({ method: "textDocument/hover", params: at });
+    engine.says(success(asked.id, { contents: "hi" }));
+    // The caller gets what its own schema passed, and nothing without one.
+    const answer = await hover;
+    expect(answer).not.toHaveProperty("contents");
+    expect(answer.validate(object({ contents: string() }))).toMatchObject({ ok: true });
+  });
+
+  it("that a worker sends are served, for the connection's document, until it closes", async () => {
+    const { conn, engine } = await connection();
+    const got: string[] = [];
+    const heard = ({ uri }: { uri: string }) => void got.push(uri);
+    const off = conn.on(METHOD.diagnostics, heard);
+    expect(() => conn.on(METHOD.diagnostics, heard)).toThrow(/a handler already/);
+    const publish = (uri: string, diagnostics: unknown = []) =>
+      engine.says(notification("textDocument/publishDiagnostics", { uri, diagnostics }));
+    publish(conn.uri);
+    publish(elsewhere.uri);
+    publish(conn.uri, "none");
+    expect(got).toEqual([conn.uri]);
+    off();
+    publish(conn.uri);
+    conn.on(METHOD.diagnostics, heard);
+    conn.close();
+    publish(conn.uri);
+    expect(got).toEqual([conn.uri]);
+    expect(() => conn.on(METHOD.diagnostics, heard)).toThrow(/closed/);
+    await expect(conn.call(METHOD.reset, undefined)).rejects.toMatchObject({ code: "cancelled" });
+    conn.tell(METHOD.release, refs);
+    expect(engine.sent).toEqual([]);
+  });
+
+  it("start with initialize, which names only the features something serves", async () => {
+    const { conn, engine } = await connection();
+    const playground = { version: 1, kinds: [], features: ["input"] };
+    const params = { processId: null, capabilities: { experimental: { playground } } };
+    await expect(conn.initialize(params, why("host", foreign))).rejects.toMatchObject({
+      code: "foreign-code",
+    });
+    expect(engine.activations).toBe(0);
+    const started = conn.initialize(params, why("host"));
+    await vi.waitFor(() => expect(engine.sent).toHaveLength(1));
+    const asked = engine.told[0] as { id: string };
+    expect(asked).toMatchObject({
+      method: "initialize",
+      params: { processId: null, capabilities: { experimental: { playground: { features: [] } } } },
+    });
+    engine.says(success(asked.id, { capabilities: { hoverProvider: true } }));
+    expect(await started).toEqual({ capabilities: { hoverProvider: true } });
+    expect(engine.told.at(-1)).toEqual(notification("initialized", {}));
   });
 });

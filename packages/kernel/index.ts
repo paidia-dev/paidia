@@ -35,8 +35,12 @@ export {
   settings,
 } from "./config.ts";
 export {
+  type CallOptions,
+  type Calls,
   type Connection,
   type DocumentSync,
+  type Handshake,
+  type InitializeOptions,
   type OpenOptions,
   open,
   QUERIES,
@@ -54,5 +58,12 @@ export { htmlOf, toNodes } from "./html.ts";
 export { markupText } from "./switches.ts";
 export { HOST_FEATURES_NAMED } from "./negotiation.ts";
 export { type Drawing, drawInFrame } from "./render-host.ts";
-export { RpcError } from "./rpc.ts";
+export {
+  type Disposer,
+  type Handler,
+  type HandlerContext,
+  RpcError,
+  type Serving,
+  serve,
+} from "./peer.ts";
 export { PlaygroundError } from "../protocol/error.ts";

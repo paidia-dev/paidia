@@ -19,6 +19,7 @@ const KERNEL_EXPORTS = [
   "htmlOf",
   "markupText",
   "open",
+  "serve",
   "settings",
   "siteSettings",
   "toNodes",

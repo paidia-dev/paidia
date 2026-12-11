@@ -25,7 +25,8 @@ import {
   union,
 } from "../protocol/schema.ts";
 import type { By, Why } from "./admit.ts";
-import type { CallOptions, Calls, Disposer, Handshake, Serve } from "./connection.ts";
+import type { CallOptions, Calls, Handshake } from "./connection.ts";
+import { type Disposer, serve } from "./peer.ts";
 
 const uri = "playground:///p1/main";
 const textDocument = { uri };
@@ -33,7 +34,7 @@ const at = { line: 0, character: 4 };
 
 describe("what the kernel sends for its connection", () => {
   it("a run, with what the worker sends meanwhile", () => {
-    const run = async (conn: Calls, serve: Serve, why: Why, signal: AbortSignal) => {
+    const run = async (conn: Calls, why: Why, signal: AbortSignal) => {
       const shown: Item[] = [];
       let step = "";
       const during = [
@@ -72,7 +73,7 @@ describe("what the kernel sends for its connection", () => {
   });
 
   it("refuses what is not the page's to send, a run without its reason, and a wrong parameter", () => {
-    const refused = (conn: Calls, serve: Serve, why: Why) => {
+    const refused = (conn: Calls, why: Why) => {
       const run: ProduceParams = { output: "run", textDocument, trigger: "run" };
       const change = { textDocument: { uri, version: 2 }, contentChanges: [{ text: "x" }] };
       // @ts-expect-error a notification, and the kernel's own: text goes through `sync()`
@@ -127,7 +128,7 @@ describe("what the model and the language-server session send", () => {
   });
 
   it("the members a connection has had, as rows", () => {
-    const members = async (conn: Calls, serve: Serve, why: Why, controller: AbortController) => {
+    const members = async (conn: Calls, why: Why, controller: AbortController) => {
       // lsp(): the server's own messages.
       const off: Disposer[] = [
         conn.on(METHOD.diagnostics, ({ uri: of, version, diagnostics }) => {
@@ -336,7 +337,6 @@ describe("methods a later version adds, each a row", () => {
   it("a worker that asks the reader for a line while a produce runs", () => {
     const asks = async (
       conn: Calls,
-      serve: Serve,
       why: Why,
       ask: (prompt: string | undefined, signal: AbortSignal) => Promise<string | null>,
     ) => {

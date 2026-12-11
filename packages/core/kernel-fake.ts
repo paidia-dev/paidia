@@ -9,14 +9,87 @@
  *
  * Not shipped (`tsconfig.npm.json` excludes it).
  */
-import type { EngineState } from "../kernel/engine.ts";
+import type { Channel } from "../kernel/channel.ts";
+import type { Asking, EngineState } from "../kernel/engine.ts";
 import type { Grammar } from "../kernel/grammar.ts";
-import type { Manifest } from "../protocol/index.ts";
+import { type Disposer, type Handler, type Owner, Peer } from "../kernel/peer.ts";
+import {
+  type Infer,
+  type Item,
+  type Manifest,
+  type Message,
+  METHOD,
+  type Method,
+  ROLES,
+} from "../protocol/index.ts";
 
 /** What the connection reads of an engine before anything runs; a test's engine has the rest. */
 export interface EngineLike {
   readonly state: EngineState;
   onState(handler: (state: EngineState) => void): () => void;
+}
+
+/** What a test's engine may have of the old kind: a string channel, and a function per output. */
+interface Told extends EngineLike {
+  readonly channel: Channel;
+  readonly negotiated?: { readonly host: readonly string[]; readonly worker: readonly string[] };
+  produce(...run: unknown[]): Promise<unknown>;
+  action(...run: unknown[]): Promise<unknown>;
+  reset(): Promise<void>;
+}
+
+/**
+ * The members of an engine that go by the protocol's rows, over a test engine's `channel`; a run
+ * goes to its `produce` or `action`, with the handlers for its items and its steps.
+ */
+function byRows(engine: Told) {
+  let made: Peer | undefined;
+  const peer = (): Peer => {
+    if (made) return made;
+    const own = new Peer({
+      send: (message) => engine.channel.send(JSON.stringify(message)),
+      negotiated: () => engine.negotiated ?? { host: [], worker: [] },
+      malformed: () => {},
+    });
+    // The test's engine is one worker for both roles, started long ago.
+    const from = { serves: ROLES, initialized: true };
+    engine.channel.subscribe((text) => void own.receive(JSON.parse(text) as Message, from));
+    made = own;
+    return own;
+  };
+  engine.onState((state) => {
+    if (state.kind === "idle") made?.stop(new Error("the connection closed"));
+  });
+  return {
+    call: async (row: Method, params: unknown, options: Asking = {}): Promise<unknown> => {
+      if (row === METHOD.reset) return engine.reset();
+      if (row !== METHOD.produce && row !== METHOD.action)
+        return peer().call(row, params, options).result;
+      const { signal = new AbortController().signal, timeoutMs } = options;
+      const hand = (its: Method) => (said: unknown) => {
+        for (const { row, handler } of options.during ?? [])
+          if (row === its) void (handler as Handler<unknown, unknown>)(said, { signal });
+      };
+      return engine[row === METHOD.produce ? "produce" : "action"](
+        params,
+        (items: Item[]) => hand(METHOD.items)({ request: 1, items }),
+        options.signal,
+        { timeoutMs, onStep: (step: string) => hand(METHOD.progress)({ request: 1, step }) },
+      );
+    },
+    tell: (row: Method, params: unknown): void => peer().tell(row, params),
+    serve: (row: Method, handler: Handler<unknown, unknown>, owner: Owner): Disposer =>
+      peer().serve(row, handler, owner),
+    hostFeatures: (): string[] => peer().hostFeatures(),
+    initialize: async (
+      params: Infer<typeof METHOD.initialize.params>,
+      timeoutMs?: number,
+    ): Promise<unknown> => {
+      const answer = await peer().call(METHOD.initialize, params, { timeoutMs }).result;
+      peer().tell(METHOD.initialized, {});
+      return answer;
+    },
+  };
 }
 
 /** A package as the registry knows it, over `engine`. */
@@ -28,6 +101,8 @@ export function fakeLanguage(options: {
   provenance?: "site" | "foreign";
   grammarData?: unknown;
 }): unknown {
+  // An engine made for a test says no more than the test needs; the kernel's own has it all.
+  if (!("call" in options.engine)) Object.assign(options.engine, byRows(options.engine as Told));
   const agreed = new Set<string>();
   const shared = new Map<
     string,

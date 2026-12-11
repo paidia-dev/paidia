@@ -79,6 +79,9 @@ import { sha256 } from "./hash.ts";
 import { decodeBlob } from "../data/encoding.ts";
 import { missingProbes } from "./probes.ts";
 import {
+  type Disposer,
+  type Handler,
+  type Owner,
   Peer,
   RpcError,
   type Sending,
@@ -149,8 +152,14 @@ export interface RunLimits {
   onStep?: (step: string) => void;
 }
 
+/** What a connection says beside a call's parameters. */
+export type Asking = Pick<Sending, "signal" | "timeoutMs" | "during" | "owner">;
+
 /** The editor requests the watchdog leaves alone: the engine times them itself. */
 const UNWATCHED = new Set(["initialize", "shutdown"]);
+
+/** The code of an error that says no worker runs for this. */
+const NOT_RUNNING = ErrorCodes.ServerNotInitialized;
 
 /** The handlers of a run, for what its worker sends meanwhile. */
 export const heard = (
@@ -160,6 +169,9 @@ export const heard = (
   serve(METHOD.items, ({ items }) => onItems(items)),
   serve(METHOD.progress, ({ step }) => onStep(step)),
 ];
+
+/** The roles whose workers take a message of `row`. */
+const rolesOf = ({ role }: Method): readonly Role[] => (role === "every" ? ROLES : [role]);
 
 const TYPES: Record<string, string> = {
   js: "text/javascript",
@@ -740,6 +752,10 @@ export class Engine {
     const clients = this.#listeners.size > 0;
     // A request the peer has no handler for is left to a client that may have one.
     const left = clients && isRequest(message) && !this.#peer.serves(message.method);
+    if (isResponse(message) && message.id !== null) {
+      clearTimeout(this.#watch.get(message.id));
+      this.#watch.delete(message.id);
+    }
     if (!left && this.#peer.receive(message, from) && !isNotification(message)) return;
     if (isResponse(message) && message.id !== null) {
       if (message.id === this.#initializeId && "result" in message) {
@@ -747,13 +763,14 @@ export class Engine {
         this.#readFeatures(message.result);
       }
       this.#pending.delete(message.id);
-      clearTimeout(this.#watch.get(message.id));
-      this.#watch.delete(message.id);
     }
     if (clients) this.#listeners.emit(textOf(message));
   }
 
-  /** The editor's connection: LSP (and anything else) to the workers. */
+  /**
+   * The same workers for a client of strings: the harness's, and a check's under Node. A page's
+   * connection goes through `call`, `tell` and `serve`.
+   */
   readonly channel: Channel = {
     send: (text) => {
       const message = parseMessage(text);
@@ -764,14 +781,15 @@ export class Engine {
           this.#initializeId = message.id;
           this.#workerFeatures = [];
         }
+        // Answered here, so it neither waits nor is watched.
+        if (!this.#router)
+          return this.#listeners.emit(
+            JSON.stringify(failure(message.id, NOT_RUNNING, "not activated")),
+          );
         this.#pending.add(message.id);
         if (!UNWATCHED.has(message.method)) this.#guard(message.id, message.method);
       } else if (isNotification(message)) this.#track(message.method, message.params);
-      if (this.#router) this.#router.post(message);
-      else if (isRequest(message))
-        this.#listeners.emit(
-          JSON.stringify(failure(message.id, ErrorCodes.ServerNotInitialized, "not activated")),
-        );
+      this.#router?.post(message);
     },
     subscribe: (h) => this.#listeners.add(h),
     unsubscribe: (h) => this.#listeners.delete(h),
@@ -826,7 +844,7 @@ export class Engine {
       id,
       setTimeout(() => {
         this.#watch.delete(id);
-        if (this.#pending.has(id) && this.#state.kind === "ready")
+        if (this.#state.kind === "ready")
           void this.restart(`the language server did not answer ${method} within ${ms / 1000} s`);
       }, ms),
     );
@@ -885,8 +903,13 @@ export class Engine {
     signal?: AbortSignal,
     { timeoutMs, onStep }: RunLimits = {},
   ): Promise<ProduceResult> {
+    const run = validate(produceParams, params);
+    if (!run.ok)
+      return Promise.reject(
+        new PlaygroundError("protocol", formatIssues(run.issues), { output: params.output }),
+      );
     const during = heard(onItems, onStep);
-    return this.#run(METHOD.produce, params, { signal, timeoutMs, during });
+    return this.#run(METHOD.produce, run.value, { signal, timeoutMs, during });
   }
 
   /** A button an item offered. */
@@ -903,20 +926,75 @@ export class Engine {
   /** Forgets every session in the workers. */
   async reset(): Promise<void> {
     // Only the outputs worker holds sessions; one that never started has none to forget.
-    if (this.#router && this.#has("outputs")) await this.#peer.call(METHOD.reset, undefined).result;
+    await this.call(METHOD.reset, undefined);
   }
 
   /** The host no longer shows items holding these refs. */
   release(refs: string[]): void {
-    if (refs.length > 0 && this.#has("outputs")) this.#peer.tell(METHOD.release, { refs });
+    if (refs.length > 0) this.tell(METHOD.release, { refs });
   }
 
-  /** Waits until the workers are ready: after a restart in progress, or a first start. */
-  async #running(): Promise<void> {
+  /**
+   * Sends a connection's request, whose parameters passed its row, and resolves with the checked
+   * answer. A row that admits a run or a check starts its role's worker; one that admits nothing
+   * does what it says it does while none runs. That one is sent before this returns, so it
+   * follows the text told before it.
+   */
+  async call<P, R>(row: Method<P, R>, params: P, options: Asking = {}): Promise<R> {
+    if (row.admits === "run")
+      return this.#run(row as never, params as never, options) as Promise<never>;
+    if (row.admits === "check") {
+      options.signal?.throwIfAborted();
+      await this.#running(rolesOf(row as Method));
+    } else if (!this.#serves(row as Method)) {
+      if (row.idle === "skip") return null as R;
+      throw new RpcError({ code: NOT_RUNNING, message: `${row.name}: no worker of its role runs` });
+    }
+    const { id, result } = this.#peer.call(row, params, options);
+    if (row.role === "lsp") this.#guard(id, row.name);
+    return result;
+  }
+
+  /** Sends a connection's notification; nothing while no worker of its role runs. */
+  tell<P>(row: Method<P>, params: P): void {
+    if (this.#serves(row as Method)) this.#peer.tell(row, params);
+  }
+
+  /** Serves a worker's method for `owner`, until it is taken back; it outlives the workers. */
+  serve<P, R>(row: Method<P, R>, handler: Handler<P, R>, owner: Owner): Disposer {
+    return this.#peer.serve(row, handler, owner);
+  }
+
+  /** The host features something serves now: what `initialize` may name. */
+  hostFeatures(): string[] {
+    return this.#peer.hostFeatures();
+  }
+
+  /** Sends the running workers `initialize` with `params`, then `initialized`; a restart says it again. */
+  async initialize(
+    params: Infer<typeof METHOD.initialize.params>,
+    timeoutMs?: number,
+  ): Promise<Infer<typeof METHOD.initialize.result>> {
+    this.#initialize = params;
+    this.#workerFeatures = [];
+    if (!this.#router) throw new RpcError({ code: NOT_RUNNING, message: "not activated" });
+    const answer = await this.#peer.call(METHOD.initialize, params, { timeoutMs }).result;
+    this.#readFeatures(answer);
+    this.#peer.tell(METHOD.initialized, {});
+    return answer;
+  }
+
+  /** Whether the workers a message of `row` goes to run. */
+  #serves(row: Method): boolean {
+    return this.#router !== undefined && (row.role === "every" || this.#has(row.role));
+  }
+
+  /** Waits until the workers of `roles` are ready: after a restart in progress, or a first start. */
+  async #running(roles: readonly Role[]): Promise<void> {
     await this.#restarting;
     if (this.#state.kind === "failed" && this.#started) await this.restart("a run after a failure");
-    // The outputs worker runs (it may start after the language server did); a start is shared.
-    await this.activate(["outputs"]);
+    // The outputs worker may start after the language server did; a start is shared.
+    await this.activate(roles);
     await this.#restarting;
     if (this.#state.kind !== "ready" || !this.#router) {
       const why = this.#state.kind === "failed" ? `: ${this.#state.reason}` : "";
@@ -932,16 +1010,16 @@ export class Engine {
     const output = this.manifest.outputs.find((o) => o.id === params.output);
     if (!output) throw new Error(`no output ${params.output}`);
     let trigger: Trigger = "demand";
-    // What the host sends must fit what the output declares and the protocol's limits (D84).
     if ((row as Method) === METHOD.produce) {
-      const run = validate(produceParams, params);
-      const problem = run.ok ? checkRunInputs(output, run.value) : formatIssues(run.issues);
+      const run = params as P & ProduceParams;
+      // What the host sends must fit what the output declares (D84).
+      const problem = checkRunInputs(output, run);
       if (problem) throw new PlaygroundError("protocol", problem, { output: output.id });
-      if (run.ok) trigger = run.value.trigger;
+      trigger = run.trigger;
     }
     const timeoutMs = options.timeoutMs ?? defaultTimeout(output, trigger);
     options.signal?.throwIfAborted();
-    await this.#running();
+    await this.#running(rolesOf(row as Method));
     /** The step under way, if the worker names its steps (D57): the limit is then each step's. */
     let step: string | undefined;
     const sent = this.#peer.call(row, params, {

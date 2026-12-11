@@ -2,9 +2,9 @@
 /**
  * Every method between the page and a package's workers, one row each (docs/protocol.md §4, §5.2):
  * who sends it, whether it is a request, the worker it concerns, the admission and the feature it
- * needs, what its sender is held to, and the schemas of what it carries. The kernel does not read
- * the rows yet: it goes by `METHODS` and names of its own. `Calls` (`kernel/connection.ts`) types
- * the calls that take a row.
+ * needs, what its sender is held to, and the schemas of what it carries. The kernel's peer sends
+ * and serves by the rows (`kernel/peer.ts`), and a page's connection takes them (`Calls`,
+ * `kernel/connection.ts`).
  *
  * - A row is known by identity: one of the same shape made elsewhere is not a row of the table.
  * - A schema is a real one, which refuses something. An answer that the module asking for it checks

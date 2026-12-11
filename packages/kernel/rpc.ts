@@ -1,8 +1,8 @@
 /**
- * The core's JSON-RPC client: requests with timeouts and cancellation,
- * notifications, and the requests a server sends back. The editor talks LSP
- * through the language-server session (D85) on the same connection; this client runs
- * outputs (`playground/*`) and lets the conformance kit drive a server.
+ * A JSON-RPC client on a channel of strings, for code under Node and the tests' harness: requests
+ * with timeouts and cancellation, notifications, and the requests a server sends back. It lets the
+ * conformance kit drive a server by any method, also one the protocol does not have. A page's
+ * connection goes through the kernel's peer (`peer.ts`), and no chunk of the page holds this file.
  *
  * Every message from a server is parsed and checked as JSON-RPC 2.0 before
  * anything reads it (`parseMessage`): a package's worker can say anything.

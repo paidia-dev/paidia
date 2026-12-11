@@ -5,11 +5,13 @@ import {
   ErrorCodes,
   type Item,
   type Manifest,
+  METHOD,
   PlaygroundError,
   type Policy,
 } from "../protocol/index.ts";
 import { type Server, serve } from "../worker/index.ts";
 import { pair } from "./channel.ts";
+import { unknown } from "../protocol/schema.ts";
 import { applyChanges } from "../protocol/text.ts";
 import { Engine, type EngineState } from "./engine.ts";
 import { Client, Timeout } from "./rpc.ts";
@@ -149,6 +151,7 @@ const fetchFiles = async (url: URL) => {
 
 const base = new URL("https://packages.invalid/");
 const uri = "playground:///p1/main.toy";
+const start = { textDocument: { uri }, position: { line: 0, character: 0 } };
 
 describe("engine", () => {
   it("takes the first variant whose probes pass, and says its download", () => {
@@ -592,6 +595,7 @@ describe("engine", () => {
         "test/wait": () => new Promise(() => {}),
         "test/quick": () => "done",
       },
+      hover: () => new Promise(() => {}),
       produce: { run: async () => "ok" as const },
     });
     const { launch, log } = launcher(server);
@@ -622,6 +626,15 @@ describe("engine", () => {
     expect(engine.state.kind).toBe("ready");
     expect(log.filter((l) => l.startsWith("start"))).toHaveLength(2);
     expect(await editor.request("test/quick", {}).result).toBe("done");
+
+    // So is a connection's own, while a run has limits of its own.
+    editor.notify("textDocument/didOpen", {
+      textDocument: { uri, languageId: "toy", version: 1, text: "x" },
+    });
+    await expect(engine.call(METHOD.hover, start)).rejects.toMatchObject({
+      code: ErrorCodes.ContentModified,
+      message: expect.stringContaining("did not answer textDocument/hover"),
+    });
     engine.close();
   });
 
@@ -678,7 +691,7 @@ describe("engine", () => {
       if (method === "playground/produce" && id !== undefined) answer(id);
     });
     await engine.activate();
-    await new Client(engine.channel).request("initialize", { capabilities: {} }).result;
+    await engine.initialize({ capabilities: {} });
     const reasons: string[] = [];
     engine.onMalformed = (r) => reasons.push(r);
     const produce = () =>
@@ -700,6 +713,18 @@ describe("engine", () => {
 
     answer = (id) => say({ jsonrpc: "2.0", id, result: null });
     await expect(produce()).rejects.toThrow(/answered with null/);
+
+    // Whoever reads a message, it is parsed once (D133).
+    answer = (id) => {
+      notify({ request: id, items: [{ kind: "text/plain", data: "once" }] });
+      say({ jsonrpc: "2.0", id, result: { status: "ok" } });
+    };
+    const parse = vi.spyOn(JSON, "parse");
+    await produce();
+    const parsed = parse.mock.calls.filter(([text]) => text.includes("once"));
+    parse.mockRestore();
+    expect(got.at(-1)).toEqual({ kind: "text/plain", data: "once" });
+    expect(parsed).toHaveLength(1);
   });
 
   it("does not start a run that was cancelled before it began", async () => {
@@ -750,7 +775,7 @@ describe("engine", () => {
       }, 10);
     });
     await engine.activate();
-    await new Client(engine.channel).request("initialize", { capabilities: {} }).result;
+    await engine.initialize({ capabilities: {} });
     const stop = new AbortController();
     const got: string[] = [];
     const onStep = (step: string) => got.push(step);
@@ -776,6 +801,29 @@ describe("engine", () => {
     expect(performance.now() - since).toBeLessThan(1000);
     await vi.waitFor(() => expect(engine.state.kind).toBe("ready"));
     expect(log).toEqual(["start", "start"]);
+    engine.close();
+  });
+
+  it("serves no worker before its answer to initialize, whatever is set before the start (D133)", async () => {
+    const { engine, heard, say } = spoken(() => {});
+    const edited = vi.fn(() => ({ applied: true }));
+    const marked = vi.fn();
+    engine.serve(METHOD.applyEdit, edited, { uri });
+    engine.serve(METHOD.diagnostics, marked, { uri });
+    await engine.activate();
+    const answered = engine.initialize({ capabilities: {} });
+    const speak = async (id: string) => {
+      say({ id, method: "workspace/applyEdit", params: { edit: { changes: {} } } });
+      say({ method: "textDocument/publishDiagnostics", params: { uri, diagnostics: [] } });
+      await vi.waitFor(() => expect(heard.map((m) => m.id)).toContain(id));
+      return heard.find((m) => m.id === id);
+    };
+    expect(await speak("early")).toMatchObject({ error: { code: ErrorCodes.InvalidRequest } });
+    expect([edited, marked].map((f) => f.mock.calls.length)).toEqual([0, 0]);
+    say({ id: heard.find((m) => m.method === "initialize")?.id, result: { capabilities: {} } });
+    await answered;
+    expect(await speak("then")).toMatchObject({ result: { applied: true } });
+    expect([edited, marked].map((f) => f.mock.calls.length)).toEqual([1, 1]);
     engine.close();
   });
 
@@ -831,7 +879,7 @@ describe("engine", () => {
     const init = (editor: Client, params: object) => editor.request("initialize", params).result;
     const host = (features: string[]) => ({
       locale: "de",
-      capabilities: { experimental: { playground: { version: 1, kinds: [], features } } },
+      capabilities: { experimental: { playground: { version: 1 as const, kinds: [], features } } },
     });
     const run = { output: "run", textDocument: { uri }, trigger: "run" as const };
 
@@ -908,8 +956,9 @@ describe("engine", () => {
     });
 
     it("keeps the first restart's features after the workers restart", async () => {
-      const { engine, editor } = await start(["inspect"]);
-      await init(editor, host(["input"]));
+      const { engine } = await start(["inspect"]);
+      await engine.initialize(host(["input"]));
+      expect(engine.negotiated).toEqual({ host: ["input"], worker: ["inspect"], locale: "de" });
       await engine.restart("a test");
       expect(engine.negotiated.worker).toEqual(["inspect"]);
     });
@@ -1326,6 +1375,27 @@ describe("workers by role (D113)", () => {
     const result = await engine.produce({ output: "run", textDocument: { uri }, trigger: "run" });
     expect(started.sort()).toEqual(["lsp", "out"]);
     expect(result.items).toEqual([{ kind: "text/plain", data: "x" }]);
+  });
+
+  it("starts nothing for a method that admits nothing: a query fails, a reset is none (D133)", async () => {
+    const { engine, started } = rig();
+    const waits = { code: ErrorCodes.ServerNotInitialized };
+    await expect(engine.call(METHOD.hover, start)).rejects.toMatchObject(waits);
+    await expect(engine.initialize({})).rejects.toMatchObject(waits);
+    expect(await engine.call(METHOD.reset, undefined)).toBeNull();
+    engine.tell(METHOD.release, { refs: ["r"] });
+    expect(started).toEqual([]);
+    // Nor is the language server's worker asked before it started.
+    await engine.activate(["outputs"]);
+    await engine.initialize({});
+    await expect(engine.call(METHOD.hover, start)).rejects.toMatchObject(waits);
+    new Client(engine.channel).notify("textDocument/didOpen", {
+      textDocument: { uri, languageId: "toy", version: 1, text: "x" },
+    });
+    await engine.activate(["lsp"]);
+    const answer = await engine.call(METHOD.hover, start);
+    expect(answer.validate(unknown())).toMatchObject({ value: { contents: { value: "hover x" } } });
+    expect(await engine.call(METHOD.reset, undefined)).toBeNull();
   });
 
   it("restarts the workers that ran, no others", async () => {
