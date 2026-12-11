@@ -1,0 +1,65 @@
+language js
+
+// A text a reader meets is a key of the catalogue (docs/plan.md D81, D136): `setText(node, t("run"))`,
+// never words in the code. A word is two letters in a row, so punctuation and symbols pass. Read
+// are the places a view writes a text: the DOM's own (`textContent`, `append`, …), `setText`, a child
+// of `h()` or `s()`, and the attributes a reader or a screen reader meets, also as properties. A
+// value from elsewhere (a title of a manifest, a name in a variable) is not a literal and passes.
+pattern words() {
+  or {
+    JsStringLiteralExpression() as $text where { $text <: r"(?s).*\p{L}{2}.*" },
+    JsTemplateExpression() as $text where {
+      $text <: r"(?s)`(?:[^$`]|\$\{[^}]*\})*\p{L}{2}.*"
+    },
+    `($a)` where { $a <: words() },
+    `$a as $_` where { $a <: words() },
+    `$a satisfies $_` where { $a <: words() },
+    `$_ ? $a : $b` where { or { $a <: words(), $b <: words() } },
+    `$_ ?? $b` where { $b <: words() },
+    `$_ || $b` where { $b <: words() },
+    `$_ && $b` where { $b <: words() },
+    `$a + $b` where { or { $a <: words(), $b <: words() } }
+  }
+}
+
+// The attributes, and what holds a text on an element: its content and the attributes' properties.
+pattern attribute() {
+  r"[\x22\x27]?(?:aria-label|aria-description|title|placeholder|alt)[\x22\x27]?"
+}
+pattern property() {
+  r"(?:textContent|innerText|ariaLabel|ariaDescription|title|placeholder|alt)"
+}
+
+or {
+  `$_.$name = $found` where { $name <: property(), $found <: words() },
+  `$_.$name += $found` where { $name <: property(), $found <: words() },
+  `Object.assign($_, $members)` where {
+    $members <: contains JsPropertyObjectMember(name = $name, value = $found) where {
+      $name <: property(),
+      $found <: words()
+    }
+  },
+  `new Text($found)` where { $found <: words() },
+  `$_.createTextNode($found)` where { $found <: words() },
+  `$_.insertAdjacentText($_, $found)` where { $found <: words() },
+  `setText($_, $found)` where { $found <: words() },
+  `set($_, $name, $found)` where { $name <: attribute(), $found <: words() },
+  `$_.setAttribute($name, $found)` where { $name <: attribute(), $found <: words() },
+  JsCallExpression(callee = $add, arguments = JsCallArguments(args = $args)) where {
+    $add <: r"(?s).*\.(?:append|prepend|before|after|replaceChildren|replaceWith)",
+    $args <: some $found where { $found <: words() }
+  },
+  JsCallExpression(callee = $make, arguments = JsCallArguments(args = $args)) where {
+    $make <: or { `h`, `s` },
+    or {
+      // The first argument is the tag.
+      $args <: some $found where { $found <: words(), ! $found <: $args[0] },
+      $args[1] <: contains JsPropertyObjectMember(name = $name, value = $found) where {
+        $name <: attribute(),
+        $found <: words()
+      }
+    }
+  }
+} where {
+  register_diagnostic(span = $found, message = "Literal text in the view: say it through the translator, t('key') (docs/plan.md D136).", severity = "error")
+}

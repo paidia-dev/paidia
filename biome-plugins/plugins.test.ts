@@ -1,0 +1,140 @@
+// Each rule of this directory, on a line it lets through and on lines it refuses: Biome reads a
+// rule that matches nothing as a rule that nothing breaks (docs/plan.md D131). What the rules on
+// imports let through and refuse, layer by layer, is in imports.test.ts.
+import { readdirSync } from "node:fs";
+import { beforeAll, describe, expect, test } from "vitest";
+import { type Finding, lint } from "./lint.ts";
+
+interface Rule {
+  /** A part of its message. */
+  message: string;
+  /** A file it reads. */
+  file: string;
+  passes: string[];
+  refused: string[];
+}
+
+const rules: Record<string, Rule> = {
+  "no-built-key": {
+    message: "A key built from strings",
+    file: "packages/view/built-key.ts",
+    passes: [
+      't("run");',
+      't(ok ? "passed" : "failed");',
+      `t("runOn", { host: \`\${name}:\${port}\` });`,
+      "t(words.key(name));",
+      't()("run");',
+    ],
+    refused: [
+      `t(\`run\${end}\`);`,
+      't("run" + end, { name });',
+      't()("run" + end);',
+      `c.translator(\`run\${end}\`);`,
+      `this.#t(\`run\${end}\`);`,
+      `t(\`run\${end}\` as MessageKey);`,
+      `t((\`run\${end}\` satisfies MessageKey));`,
+      `t(ok ? \`size\${unit}\` : "run");`,
+    ],
+  },
+  "no-computed-import": {
+    message: "An import names its module by a string literal",
+    file: "packages/view/computed-import.ts",
+    passes: ['void import("./y.ts");'],
+    refused: ["void import(name);"],
+  },
+  "no-crooked-import": {
+    message: "An import's path climbs at its start only",
+    file: "packages/view/crooked-import.ts",
+    passes: ['import "../core/x.ts";'],
+    refused: ['import "../core/../core/x.ts";'],
+  },
+  "no-html-sink": {
+    message: "An HTML sink",
+    file: "packages/view/html-sink.ts",
+    passes: ["node.textContent = text;", 'node.setAttribute("class", text);'],
+    refused: [
+      "node.innerHTML = text;",
+      'node.setAttribute("srcdoc", text);',
+      'node.insertAdjacentHTML("beforeend", text);',
+      "new DOMParser();",
+    ],
+  },
+  "no-literal-text": {
+    message: "Literal text in the view",
+    file: "packages/view/literal-text.ts",
+    passes: [
+      'setText(node, t("run"));',
+      `setText(node, \`\${place}: \${message}\`);`,
+      'setText(node, "…");',
+      'h("span", { class: "pg-sr", role: "status" }, " ", text);',
+      'h("input", { placeholder: t("stdin"), title });',
+      'set(node, "class", "pg-run");',
+      'node.append(icon, t("run"), "…");',
+      'node.title = t("run");',
+      'Object.assign(node, { className: "pg-run" });',
+    ],
+    refused: [
+      'setText(node, "Run");',
+      `setText(node, \`Run \${name}\`);`,
+      'setText(node, name ?? "Nobody");',
+      'setText(node, ("Run" as string));',
+      'node.textContent = "Run";',
+      'node.textContent += "Run";',
+      'node.innerText = "Run";',
+      'node.append(icon, "Run");',
+      'node.prepend("Run");',
+      'node.before("Run");',
+      'node.after("Run");',
+      'node.replaceChildren("Run");',
+      'node.replaceWith("Run");',
+      'node.insertAdjacentText("beforeend", "Run");',
+      'new Text("Run");',
+      'node.ariaLabel = "Run";',
+      'node.ariaDescription = "Run";',
+      'node.title = "Run";',
+      'input.placeholder = "Input";',
+      'image.alt = ok ? "A graph" : "";',
+      'Object.assign(node, { textContent: "Run" });',
+      'document.createTextNode("Run");',
+      'h("span", { class: "pg-sr" }, " ", ok ? "Passed" : null);',
+      's("text", { x: 1 }, "Run");',
+      'h("button", { class: "pg-run", "aria-label": "Run" });',
+      'h("input", { placeholder: "Input" });',
+      'set(node, "title", "Run");',
+      'node.setAttribute("aria-label", "Run");',
+    ],
+  },
+  "no-test-import": {
+    message: "Code imports no test",
+    file: "packages/view/test-import.ts",
+    passes: ['import "./y.ts";'],
+    refused: ['import "./y.test.ts";'],
+  },
+};
+
+let findings: Finding[];
+
+beforeAll(() => {
+  findings = lint(
+    Object.fromEntries(
+      Object.values(rules).map(({ file, passes, refused }) => [
+        file,
+        `${[...passes, ...refused].join("\n")}\n`,
+      ]),
+    ),
+  );
+});
+
+test("every rule is here", () => {
+  const files = readdirSync(import.meta.dirname).filter((name) => name.endsWith(".grit"));
+  expect(Object.keys(rules).map((name) => `${name}.grit`)).toEqual(files.sort());
+});
+
+describe.each(Object.entries(rules))("%s", (_, { message, file, passes, refused }) => {
+  test("refuses each line it is for, once, and no other", () => {
+    const found = findings
+      .filter((finding) => finding.path === file && finding.message.includes(message))
+      .map(({ line }) => [...passes, ...refused][line - 1]);
+    expect(found.sort()).toEqual([...refused].sort());
+  });
+});

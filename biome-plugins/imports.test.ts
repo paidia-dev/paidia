@@ -2,21 +2,11 @@
 // this file: the kernel's wall (docs/plan.md D111), the layers (D132) and a wrapper's imports (D87).
 // One run of Biome, with the repository's own configuration, over files that hold only imports: no
 // other test shows that a path is refused, and the wall is a part of the sandbox.
-import { spawnSync } from "node:child_process";
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { beforeAll, describe, expect, test } from "vitest";
+import { lint, root } from "./lint.ts";
 
-const root = join(import.meta.dirname, "..");
 const packages = readdirSync(join(root, "packages"));
 
 /** What each layer may import of this repository; `kernel` is its entry alone, but for the kernel. */
@@ -167,39 +157,21 @@ for (const [name, framework] of Object.entries(own)) {
 
 const line = (row: string) => (row.includes(" ") ? row : `import ${JSON.stringify(row)};`);
 
-let dir: string;
 /** The rows of each file on which Biome reports an error. */
 const refused = new Map<string, Set<string>>();
 
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), "imports-"));
-  for (const name of ["biome.json", "package.json"]) cpSync(join(root, name), join(dir, name));
-  cpSync(join(root, "biome-plugins"), join(dir, "biome-plugins"), { recursive: true });
-  for (const [file, { passes, refused: no }] of Object.entries(files)) {
+  const texts = Object.entries(files).map(([file, { passes, refused: no }]) => {
     const code = [...passes, ...no].map(line);
     const text = file.endsWith(".astro") ? ["---", ...code, "---"] : ["", ...code];
-    mkdirSync(dirname(join(dir, file)), { recursive: true });
-    writeFileSync(join(dir, file), `${text.join("\n")}\n`);
-  }
-  // `biome lint` exits 1 for what it finds; a run that did not happen prints no report.
-  const { stdout, stderr, error } = spawnSync(
-    "biome",
-    ["lint", "--reporter=rdjson", "--max-diagnostics=none"],
-    { cwd: dir, encoding: "utf8" },
-  );
-  if (error || !stdout) throw new Error(`biome did not run: ${error?.message ?? stderr}`);
-  const report = JSON.parse(stdout) as {
-    diagnostics: { location: { path: string; range: { start: { line: number } } } }[];
-  };
-  for (const { location } of report.diagnostics) {
-    const { passes = [], refused: no = [] } = files[location.path] ?? {};
-    const row = [...passes, ...no][location.range.start.line - 2];
-    const rows = refused.get(location.path) ?? new Set();
-    refused.set(location.path, rows.add(row ?? `line ${location.range.start.line}`));
+    return [file, `${text.join("\n")}\n`] as const;
+  });
+  for (const { path, line: at } of lint(Object.fromEntries(texts))) {
+    const { passes = [], refused: no = [] } = files[path] ?? {};
+    const rows = refused.get(path) ?? new Set();
+    refused.set(path, rows.add([...passes, ...no][at - 2] ?? `line ${at}`));
   }
 });
-
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("what an import of packages/ may name", () => {
   test.each(Object.entries(files))("%s", (file, { passes, refused: no }) => {

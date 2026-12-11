@@ -1,0 +1,27 @@
+language js
+
+// A key of the catalogue is written whole where it is said (docs/plan.md D136): a search for it finds
+// its uses, and `tsc` sees a key that is gone. A template or a `+` whose parts are typed passes
+// `tsc`, and a cast lets any other pass, so this rule refuses them, also in parentheses or as one
+// side of a choice. A choice between whole keys passes: `t(ok ? "passed" : "failed")`.
+pattern built() {
+  or {
+    `$_ + $_`,
+    JsTemplateExpression() as $template where { $template <: r"(?s).*\$\{.*" },
+    `($a)` where { $a <: built() },
+    `$a as $_` where { $a <: built() },
+    `$a satisfies $_` where { $a <: built() },
+    `$a!` where { $a <: built() },
+    `$_ ? $a : $b` where { or { $a <: built(), $b <: built() } },
+    `$_ ?? $b` where { $b <: built() },
+    `$_ || $b` where { $b <: built() },
+    `$_ && $b` where { $b <: built() }
+  }
+}
+
+JsCallExpression(callee = $say, arguments = JsCallArguments(args = $args)) where {
+  $say <: r"(?s)(?:.*\.)?#?(?:t|tr|translator)(?:\(\))?",
+  $key = $args[0],
+  $key <: built(),
+  register_diagnostic(span = $key, message = "A key built from strings: write each key whole (docs/plan.md D136).", severity = "error")
+}

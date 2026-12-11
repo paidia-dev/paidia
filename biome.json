@@ -1,7 +1,13 @@
 {
   "plugins": [
-    "./biome-plugins/no-literal-ui-text.grit",
-    "./biome-plugins/no-literal-ui-attribute.grit",
+    {
+      "path": "./biome-plugins/no-literal-text.grit",
+      "includes": ["packages/view/**", "packages/element/**", "!**/*.test.ts"]
+    },
+    {
+      "path": "./biome-plugins/no-built-key.grit",
+      "includes": ["packages/view/**", "packages/element/**", "!**/*.test.ts"]
+    },
     {
       "path": "./biome-plugins/no-crooked-import.grit",
       "includes": ["packages/**"]
