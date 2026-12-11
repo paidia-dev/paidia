@@ -481,7 +481,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           return 0;
         }
         if (values.cdn !== undefined) {
-          let network: string[] | undefined;
+          let network: readonly string[] | undefined;
           try {
             network =
               values.network === undefined
@@ -491,7 +491,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             return usage(error instanceof Error ? error.message : String(error));
           }
           const additions = cdnAdditions({
-            ...(network === undefined ? {} : { network }),
+            ...(network === undefined ? {} : { network: [...network] }),
             cdn: values.cdn,
             ...(values.connect === undefined ? {} : { connect: values.connect }),
             ...(values["served-frames"] ? { servedFrames: true } : {}),
@@ -534,7 +534,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           );
         await cp(from, target, { recursive: true });
         if (values.network !== undefined) {
-          let network: string[];
+          let network: readonly string[];
           try {
             network = validateNetwork(values.network, "--network");
           } catch (error) {

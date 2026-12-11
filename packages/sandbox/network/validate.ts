@@ -1,13 +1,25 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * The network switch's value (docs/plan.md D105, D119): the origins a site lists in
- * `sandbox.network`. In `define.js` with the other validators, so that `configure()`
- * throws at the call; no imports.
+ * The network switch's rules (docs/plan.md D105, D119, D134): the origins a site lists in
+ * `sandbox.network`. In the page's first script with the other switches' rules, so that
+ * `configure()` throws at the call; no imports but types.
  */
+import type { SwitchRules } from "../switch.ts";
+
+/** The switch's key in `configure({ sandbox })` and in the build's options. */
+export interface NetworkOption {
+  /**
+   * Origins programs may reach, exact (`https://api.example.org`, `wss://…`; `http://localhost`
+   * for development); none by default. A listed origin can send what programs send it and can
+   * supply code: list only hosts you trust to serve code. The build must be given the same
+   * list (`paidia site --network`), or the page refuses its frames (`sandbox-mismatch`).
+   */
+  network?: readonly string[];
+}
 
 /**
  * The origins a site lists in `sandbox.network` (D105): exact origins, checked the same way
- * by the page's `configure`, the build's flags and the frame's policy. Returns them sorted
+ * by the page's `configure`, the build's flags and the frame's policy. Returns them frozen, sorted
  * and without repeats, or throws a `TypeError` saying what is wrong with one.
  *
  * Allowed: `https://host[:port]` and `wss://host[:port]` for any host, and `http://` and
@@ -15,7 +27,7 @@
  * scheme alone, `'self'`, `data:`, `blob:`, a wildcard host, a path (a trailing slash too),
  * a query, a fragment and credentials.
  */
-export function validateNetwork(given: unknown, what = "network"): string[] {
+export function validateNetwork(given: unknown, what = "network"): readonly string[] {
   const bad = (message: string): never => {
     throw new TypeError(message);
   };
@@ -51,5 +63,17 @@ export function validateNetwork(given: unknown, what = "network"): string[] {
       );
     out.add(url.origin);
   }
-  return [...out].sort();
+  return Object.freeze([...out].sort());
 }
+
+export const network = Object.freeze<SwitchRules<readonly string[], "launcher">>({
+  id: "network",
+  default: Object.freeze([]),
+  validate: validateNetwork,
+  stricter: (next, current) => next.every((origin) => current.includes(origin)),
+  describe: (value) => `[${[...value].sort().join(" ")}]`,
+  remedy: "give `paidia site` (`--network`) and configure the same list",
+  loads: (value) => value.length > 0,
+  at: "engine",
+  hook: "launcher",
+});

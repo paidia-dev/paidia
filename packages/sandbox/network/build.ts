@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { SwitchBuild } from "../switch.ts";
 import { withNetwork } from "./policy.ts";
 
 /**
@@ -47,3 +48,10 @@ export function networkRecord(
       : {}),
   };
 }
+
+export const networkBuild = Object.freeze<SwitchBuild<readonly string[]>>({
+  flag: Object.freeze({ takes: "<origin>", multiple: true }),
+  parse: (texts) => texts,
+  record: (value) => (value.length > 0 ? value : undefined),
+  frames: (value, { out, frames, prefix }) => networkFrames(out, frames, value, prefix),
+});

@@ -6,12 +6,13 @@
  * network, and so does the header a host serves them with. Node only.
  */
 import type { Finding } from "../../protocol/finding.ts";
+import type { SwitchVerify } from "../switch.ts";
 import { validateNetwork } from "./validate.ts";
 
 /** The recorded list is well formed, with a frame per worker policy exactly when there is one. */
 export function recordFindings(recorded: {
-  network?: readonly string[] | undefined;
-  frames?: unknown;
+  readonly network?: readonly string[] | undefined;
+  readonly frames?: unknown;
 }): Finding[] {
   const findings: Finding[] = [];
   const network = recorded.network ?? [];
@@ -41,6 +42,8 @@ export function recordFindings(recorded: {
     });
   return findings;
 }
+
+export const networkVerify: SwitchVerify = Object.freeze({ findings: recordFindings });
 
 /** What is wrong with a network frame's `connect-src` (meta or header), if anything. */
 export function connectProblem(

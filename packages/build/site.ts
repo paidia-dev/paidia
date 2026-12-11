@@ -281,7 +281,7 @@ export async function copyFrames(dir: string, out: string): Promise<FrameEntries
  * `configure` with the values `index.json` records. A page loads this in place of `define.js`.
  */
 export function sandboxScript(sandbox: {
-  network: string[];
+  network: readonly string[];
   renderers?: Renderers;
   autorun?: "off";
   markup?: "text";
