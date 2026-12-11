@@ -36,19 +36,6 @@ export async function networkFrames(
   return made;
 }
 
-/** What `index.json`'s `sandbox` records for a list: the list, and the documents made for it. */
-export function networkRecord(
-  network: readonly string[],
-  listed: Record<"wasm" | "eval" | "plain", { path: string }> | undefined,
-): Record<string, unknown> {
-  return {
-    ...(network.length > 0 ? { network } : {}),
-    ...(listed
-      ? { frames: { wasm: listed.wasm.path, eval: listed.eval.path, plain: listed.plain.path } }
-      : {}),
-  };
-}
-
 export const networkBuild = Object.freeze<SwitchBuild<readonly string[]>>({
   flag: Object.freeze({ takes: "<origin>", multiple: true }),
   parse: (texts) => texts,

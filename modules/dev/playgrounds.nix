@@ -165,6 +165,12 @@ in
                   name = "λ-calculus (template)";
                 };
               };
+              # The defaults spelled out are the defaults (D134).
+              perSystem.paidia.sandbox = {
+                renderers = "built-in";
+                autorun = "marked";
+                markup = "html";
+              };
             }
           ];
           # A consumer's lock: its root, this flake's node (`paidia') and
@@ -182,6 +188,7 @@ in
         pkgs.runCommand "check-flake-module" { nativeBuildInputs = [ pkgs.jq ]; } ''
           ids() { jq -S '[.packages[].id] | sort' "$1/index.json"; }
           diff <(ids ${site.allSystems.${system}.packages.playgrounds}) <(ids ${directory})
+          jq -e 'has("sandbox") | not' ${site.allSystems.${system}.packages.playgrounds}/index.json
           touch $out
         '';
 

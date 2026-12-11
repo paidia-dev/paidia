@@ -42,6 +42,16 @@ describe("the sandbox a directory records and a site expects (D105)", () => {
     expect(() => checkSandboxRecord(plain, { network: ["*"] })).toThrow(TypeError);
   });
 
+  it("refuses a record that no build wrote, close as it is", async () => {
+    const dir = await echoDirectory();
+    const recording = async (sandbox: object) =>
+      writeFile(join(dir, "index.json"), JSON.stringify({ sandbox }));
+    await recording({ network: [...NETWORK, ...NETWORK] });
+    expect(() => checkSandboxRecord(dir, { network: NETWORK })).toThrow(/same values/);
+    await recording({ autorun: ["off"] });
+    expect(() => checkSandboxRecord(dir, { autorun: "off" })).toThrow(/same values/);
+  });
+
   it("is checked by the Astro integration's setup and the Vite plugin", async () => {
     const lowered = await echoDirectory({ network: NETWORK });
     const setup = (options: Parameters<typeof paidiaAstro>[0]) =>

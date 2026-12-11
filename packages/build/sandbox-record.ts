@@ -7,74 +7,54 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { validateNetwork } from "../sandbox/network/validate.ts";
-import { type Renderers, renderersKey } from "../protocol/directory.ts";
+import { summaryOf } from "../sandbox/node.ts";
+import {
+  type AnyRules,
+  checkSwitches,
+  ownCopy,
+  RULES,
+  type SwitchOptions,
+  switchValue,
+} from "../sandbox/rules.ts";
 
-export type { Renderers };
+/**
+ * What a site says its sandbox is, a key per switch, as its page's `configure({ sandbox })`: the
+ * values given to `mkPlaygrounds { sandbox }` or to the flags of `paidia site`.
+ */
+export type SandboxBuild = SwitchOptions;
 
-/** What a site says its sandbox is: `mkPlaygrounds { sandbox }`, `paidia site --network --renderers --autorun --markup`. */
-export interface SandboxBuild {
-  /** Origins programs may reach, exact (`https://api.example.org`). */
-  network?: readonly string[];
-  /** Whose renderers run; left out, a package's own renderers do not run. */
-  renderers?: Renderers;
-  /** `"off"` refuses every `autorun` mark (D123); left out, a marked playground runs. */
-  autorun?: "off";
-  /** `"text"` shows a server's Markdown as text (D122); left out, it is made into nodes. */
-  markup?: "text";
-}
-
-/** The sandbox an `index.json` records: `network` sorted, `renderers`, `autorun` and `markup` only when set. */
-export function recordedSandbox(
-  dir: string,
-): Required<Pick<SandboxBuild, "network">> &
-  Pick<SandboxBuild, "renderers" | "autorun" | "markup"> {
-  let index: {
-    sandbox?: { network?: string[]; renderers?: Renderers; autorun?: "off"; markup?: "text" };
-  };
+/** The sandbox an `index.json` records, each value as it is there: a default that is a list too, a word only when it is not the default. */
+export function recordedSandbox(dir: string, rules: AnyRules = RULES): Record<string, unknown> {
+  let recorded: Readonly<Record<string, unknown>> = {};
   try {
-    index = JSON.parse(readFileSync(join(dir, "index.json"), "utf8"));
+    recorded = ownCopy(JSON.parse(readFileSync(join(dir, "index.json"), "utf8")).sandbox ?? {});
   } catch {
-    return { network: [] };
+    // No directory yet, or no index: what reads it next says so.
   }
-  const recorded = index.sandbox;
-  return {
-    network: [...(recorded?.network ?? [])].sort(),
-    ...(recorded?.renderers ? { renderers: renderersOf(recorded.renderers) } : {}),
-    ...(recorded?.autorun === "off" ? { autorun: "off" as const } : {}),
-    ...(recorded?.markup === "text" ? { markup: "text" as const } : {}),
-  };
+  const read: Record<string, unknown> = ownCopy({});
+  for (const s of rules) {
+    const value = recorded[s.id] ?? s.default;
+    if (Array.isArray(value) || value !== s.default) read[s.id] = value;
+  }
+  return read;
 }
-
-const renderersOf = (value: Renderers): Renderers =>
-  typeof value === "string" ? value : [...new Set(value)].sort();
 
 /**
  * Throws unless the directory at `dir` was built for the `sandbox` the site expects (none
- * means the default). The origins are checked as `configure` checks them.
+ * means the default). The values are checked as `configure` checks them.
  */
-export function checkSandboxRecord(dir: string, expected: SandboxBuild | undefined): void {
-  const want = {
-    network: validateNetwork(expected?.network ?? [], "sandbox.network"),
-    renderers: expected?.renderers === undefined ? undefined : renderersOf(expected.renderers),
-    autorun: expected?.autorun,
-    markup: expected?.markup,
-  };
-  const have = recordedSandbox(dir);
-  const show = (s: {
-    network: readonly string[];
-    renderers?: Renderers | undefined;
-    autorun?: "off" | undefined;
-    markup?: "text" | undefined;
-  }) =>
-    `network [${s.network.join(" ")}], renderers ${renderersKey(s.renderers)}, autorun ${s.autorun ?? "marked"}, markup ${s.markup ?? "html"}`;
-  if (
-    want.network.join(" ") !== have.network.join(" ") ||
-    renderersKey(want.renderers) !== renderersKey(have.renderers) ||
-    want.autorun !== have.autorun ||
-    want.markup !== have.markup
-  )
+export function checkSandboxRecord(
+  dir: string,
+  expected: SandboxBuild | undefined,
+  rules: AnyRules = RULES,
+): void {
+  const want = checkSwitches(expected ?? {}, undefined, "sandbox.", rules);
+  const have = recordedSandbox(dir, rules);
+  // Switch by switch, the record as it is: an origin twice, or a word in a list, is no build's.
+  const same = (s: AnyRules[number]) =>
+    s.describe(have[s.id] ?? s.default) === s.describe(switchValue(want, s));
+  if (!rules.every(same))
     throw new Error(
-      `the playgrounds directory ${dir} was built for ${show(have)} and the site's sandbox option says ${show(want)}: build the directory with the same values (mkPlaygrounds { sandbox }, or paidia site --network --renderers --autorun --markup)`,
+      `the playgrounds directory ${dir} was built for ${summaryOf(have, rules)} and the site's sandbox option says ${summaryOf(want, rules)}: build the directory with the same values (mkPlaygrounds { sandbox }, or paidia site ${rules.map((s) => `--${s.id}`).join(" ")})`,
     );
 }

@@ -124,6 +124,8 @@ import {
   formatIssues,
   type Manifest,
   manifestSchema,
+  POLICIES,
+  type Policy,
   type RemoteWorker,
   signRemoteToken,
   validate,
@@ -140,11 +142,9 @@ import {
   toJson,
   validateHeadersData,
 } from "../headers/index.ts";
-import { networkFrames } from "../sandbox/network/build.ts";
-import { validateNetwork } from "../sandbox/network/validate.ts";
-import { parseAutorun } from "../sandbox/autorun/build.ts";
-import { parseMarkup } from "../sandbox/markup/build.ts";
-import { parseRenderers } from "../sandbox/renderers/build.ts";
+import { network } from "../sandbox/network/validate.ts";
+import { buildSwitches, FRAME_TOOLS, flagsOf, readFlags, usageOf } from "../sandbox/node.ts";
+import { checkSwitches, type SwitchValues } from "../sandbox/rules.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 import { customValues, PRESETS, scopedCss, themeCss } from "../themes/theme.ts";
 import { writeEngine } from "./engines.ts";
@@ -157,7 +157,6 @@ import {
 } from "./remote-control.ts";
 import { formatReport, type ModuleReport, moduleReport } from "./module-report.ts";
 import { precomputeSite } from "./precompute.ts";
-import type { Renderers } from "./sandbox-record.ts";
 import { assembleSite } from "./site.ts";
 import { verifySite } from "./verify.ts";
 
@@ -177,8 +176,8 @@ const USAGE = `usage: paidia <command> …
   headers <dir> --base <base> --for cloudflare|netlify|nginx|caddy|json [--frame-ancestors <sources>] [--x-frame-options keep|detach]
   headers --cdn <url>… [--connect <source>…] [--served-frames] [--styles] [--network <origin>…] [--trusted-types]
   headers --trusted-types
-  frames <out-dir> [--from <dir>] [--network <origin>…]
-  site <out> [--base <base>] [--precompress] [--messages <dir>] [--frames <dir>] [--element <dir>] [--network <origin>…] [--renderers package|<ids>] [--autorun off] [--markup text] <package>…
+  frames <out-dir> [--from <dir>] ${usageOf(FRAME_TOOLS)}
+  site <out> [--base <base>] [--precompress] [--messages <dir>] [--frames <dir>] [--element <dir>] ${usageOf()} <package>…
   verify <site-dir> --base <base> [--host cloudflare|netlify|nginx|caddy|none] [--frame-ancestors <sources>] [--x-frame-options keep|detach]
   serve [<dir>] [--base <base>] [--port <n>] [--html-handling none|cloudflare] [--precompressed]
         [--engines <dir>… [--origin <origin>…] [--listen <host:port>] --sandbox bubblewrap|unsafe-process
@@ -481,17 +480,16 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           return 0;
         }
         if (values.cdn !== undefined) {
-          let network: readonly string[] | undefined;
+          // The page's own policy, which an inline frame inherits: the origins of this one switch.
+          let origins: readonly string[] | undefined;
           try {
-            network =
-              values.network === undefined
-                ? undefined
-                : validateNetwork(values.network, "--network");
+            if (values.network !== undefined)
+              origins = network.validate(values.network, "--network");
           } catch (error) {
             return usage(error instanceof Error ? error.message : String(error));
           }
           const additions = cdnAdditions({
-            ...(network === undefined ? {} : { network: [...network] }),
+            ...(origins === undefined ? {} : { network: [...origins] }),
             cdn: values.cdn,
             ...(values.connect === undefined ? {} : { connect: values.connect }),
             ...(values["served-frames"] ? { servedFrames: true } : {}),
@@ -522,7 +520,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         const { positionals, values } = parseArgs({
           args: rest,
           allowPositionals: true,
-          options: { from: { type: "string" }, network: { type: "string", multiple: true } },
+          options: { from: { type: "string" }, ...flagsOf(FRAME_TOOLS) },
         });
         const [target] = positionals;
         if (!target) return usage("frames needs an output directory");
@@ -533,20 +531,21 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             `no frame documents in ${from}: run this from the npm package, or pass --from <cdn dir>`,
           );
         await cp(from, target, { recursive: true });
-        if (values.network !== undefined) {
-          let network: readonly string[];
+        const flags = readFlags(values, FRAME_TOOLS);
+        if (Object.keys(flags).length > 0) {
+          let switches: SwitchValues;
           try {
-            network = validateNetwork(values.network, "--network");
+            switches = checkSwitches(flags, undefined, "--");
           } catch (error) {
             return usage(error instanceof Error ? error.message : String(error));
           }
-          const names = {} as Record<"wasm" | "eval" | "plain", { path: string }>;
-          for (const kind of ["wasm", "eval", "plain"] as const) {
+          const frames = {} as Record<Policy, { path: string }>;
+          for (const kind of POLICIES) {
             const [name] = (await readdir(join(target, kind))).filter((f) => f.endsWith(".html"));
             if (name === undefined) return usage(`${from}/${kind}/ holds no frame document`);
-            names[kind] = { path: `${kind}/${name}` };
+            frames[kind] = { path: `${kind}/${name}` };
           }
-          await networkFrames(target, names, network, "");
+          await buildSwitches(switches, { out: target, frames, prefix: "" });
         }
         io.out(
           `copied the frame documents to ${target}: serve that directory (as text/html) and call configure({ frames: "<its URL>" }); the page's policy needs frame-src 'self'`,
@@ -563,21 +562,14 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             messages: { type: "string" },
             frames: { type: "string" },
             element: { type: "string" },
-            network: { type: "string", multiple: true },
-            renderers: { type: "string" },
-            autorun: { type: "string" },
-            markup: { type: "string" },
+            ...flagsOf(),
             modules: { type: "boolean" },
             json: { type: "boolean" },
           },
         });
-        let renderers: Renderers | undefined;
-        let autorun: "off" | undefined;
-        let markup: "text" | undefined;
+        let sandbox: Record<string, unknown>;
         try {
-          renderers = values.renderers === undefined ? undefined : parseRenderers(values.renderers);
-          autorun = values.autorun === undefined ? undefined : parseAutorun(values.autorun);
-          markup = values.markup === undefined ? undefined : parseMarkup(values.markup);
+          sandbox = readFlags(values);
         } catch (error) {
           return usage(error instanceof Error ? error.message : String(error));
         }
@@ -598,10 +590,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           ...(values.base === undefined ? {} : { base: values.base }),
           ...(values.precompress ? { precompress: true } : {}),
           ...(values.messages === undefined ? {} : { messages: values.messages }),
-          ...(values.network === undefined ? {} : { network: values.network }),
-          ...(renderers === undefined ? {} : { renderers }),
-          ...(autorun === undefined ? {} : { autorun }),
-          ...(markup === undefined ? {} : { markup }),
+          ...sandbox,
           ...(root.version === undefined ? {} : { version: root.version }),
         });
         io.out(`wrote ${out}`);

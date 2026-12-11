@@ -15,9 +15,12 @@
 #       Caddy. The directory references no store path (D74), so copying or
 #       substituting it moves nothing else. `sandbox' is the page's
 #       `configure({ sandbox })' (D105), as `{ network = [ origins ]; renderers =
-#       "built-in"; autorun = "off"; markup = "text"; }': the directory also holds the frames made for the list
-#       and `element/sandbox.js', which a page loads in place of `define.js'
-#       to configure the same values; `index.json' records them.
+#       "package"; autorun = "off"; markup = "text"; }', a default spelled out too
+#       (a key left out or null is the default). For a value that is not the
+#       default, and only then, the directory also holds the frames made for
+#       the list and `element/sandbox.js', which a page loads in place of
+#       `define.js' to configure the same values, and `index.json' records
+#       them. They go to the build as one JSON object (D134).
 #   lib.checkPlaygrounds pkgs directory
 #       A derivation that fails unless the directory's index is version 2,
 #       lists a manifest for each package and a blob for each file, and no id
@@ -100,18 +103,7 @@ let
         ''
           node ${tools}/packages/build/site.ts ${lib.optionalString precompress "--precompress"} \
             ${lib.optionalString (base != null) "--base ${lib.escapeShellArg base}"} \
-            ${
-              lib.concatMapStrings (origin: "--network ${lib.escapeShellArg origin} ") (sandbox.network or [ ])
-            } \
-            ${
-              let
-                r = sandbox.renderers or null;
-              in
-              lib.optionalString (r != null)
-                "--renderers ${if builtins.isList r then lib.concatStringsSep "," r else r}"
-            } \
-            ${lib.optionalString ((sandbox.autorun or null) != null) "--autorun ${sandbox.autorun}"} \
-            ${lib.optionalString ((sandbox.markup or null) != null) "--markup ${sandbox.markup}"} \
+            --sandbox ${lib.escapeShellArg (builtins.toJSON (lib.filterAttrs (_: v: v != null) sandbox))} \
             $out ${config.packages.frame} ${config.packages.element} ${lib.escapeShellArgs packages}
         ''
     );
@@ -261,21 +253,34 @@ let
                 description = "Origins programs may reach (D105), exact: `https://api.example.org`, `wss://…`, `http://localhost` for development. The page's `configure({ sandbox: { network } })` must list the same; `element/sandbox.js` in the directory does it. A listed origin can send what programs send it and can supply code: list only hosts you trust to serve code.";
               };
               autorun = lib.mkOption {
-                type = lib.types.nullOr (lib.types.enum [ "off" ]);
+                type = lib.types.nullOr (
+                  lib.types.enum [
+                    "marked"
+                    "off"
+                  ]
+                );
                 default = null;
-                description = "`\"off\"` refuses every `autorun` mark (D109 row 4, D123), for a site that takes markup from strangers; `null` (the default), a marked playground runs its own text. The page's `configure({ sandbox: { autorun } })` must say the same; `element/sandbox.js` does it.";
+                description = "`\"off\"` refuses every `autorun` mark (D109 row 4, D123), for a site that takes markup from strangers; `\"marked\"` or `null` (the default), a marked playground runs its own text. The page's `configure({ sandbox: { autorun } })` must say the same; `element/sandbox.js` does it.";
               };
               markup = lib.mkOption {
-                type = lib.types.nullOr (lib.types.enum [ "text" ]);
+                type = lib.types.nullOr (
+                  lib.types.enum [
+                    "html"
+                    "text"
+                  ]
+                );
                 default = null;
-                description = "`\"text\"` shows a server's Markdown as text for every package (D109 rows 13 and 29, D122); `null` (the default), it is made into nodes by the one sanitiser. The page's `configure({ sandbox: { markup } })` must say the same; `element/sandbox.js` does it.";
+                description = "`\"text\"` shows a server's Markdown as text for every package (D109 rows 13 and 29, D122); `\"html\"` or `null` (the default), it is made into nodes by the one sanitiser. The page's `configure({ sandbox: { markup } })` must say the same; `element/sandbox.js` does it.";
               };
               renderers = lib.mkOption {
                 type = lib.types.nullOr (
-                  lib.types.either (lib.types.enum [ "package" ]) (lib.types.listOf lib.types.str)
+                  lib.types.either (lib.types.enum [
+                    "built-in"
+                    "package"
+                  ]) (lib.types.listOf lib.types.str)
                 );
                 default = null;
-                description = "Whose own renderers run (D109 row 12): `null` (the default), none; `\"package\"`, every package's; or a list of package ids. The page configures the same.";
+                description = "Whose own renderers run (D109 row 12): `\"built-in\"` or `null` (the default), none; `\"package\"`, every package's; or a list of package ids. The page configures the same.";
               };
             };
             languages = lib.mkOption {
@@ -352,15 +357,7 @@ let
             (lib.mkIf (languagePackages != { }) {
               packages.playgrounds = mkPlaygrounds pkgs {
                 packages = lib.attrValues languagePackages;
-                inherit (cfg) base precompress;
-                sandbox = {
-                  inherit (cfg.sandbox)
-                    network
-                    renderers
-                    autorun
-                    markup
-                    ;
-                };
+                inherit (cfg) base precompress sandbox;
               };
               checks.playgrounds = checkPlaygrounds pkgs config.packages.playgrounds;
             })

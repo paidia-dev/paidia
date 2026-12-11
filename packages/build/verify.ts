@@ -74,10 +74,8 @@ import {
 } from "../protocol/index.ts";
 import { type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
 import { connectSrc } from "../sandbox/network/policy.ts";
-import { connectProblem, recordFindings } from "../sandbox/network/verify.ts";
-import { autorunSummary } from "../sandbox/autorun/verify.ts";
-import { markupSummary } from "../sandbox/markup/verify.ts";
-import { recordSummary } from "../sandbox/renderers/verify.ts";
+import { connectProblem } from "../sandbox/network/verify.ts";
+import { findingsOf, summaryOf } from "../sandbox/node.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
 import { pieces } from "./site.ts";
 
@@ -314,20 +312,12 @@ function listedFrames(index: DirectoryIndex): { policy: string; path: string; ne
   ];
 }
 
-/** The recorded sandbox is well formed: a sound list, with a frame per worker policy exactly when there is one. */
+/** The recorded sandbox is sound, as each switch says of its part; its values, for the page to configure. */
 const sandboxRecordCheck: Check = ({ index }) => {
   const recorded = index.sandbox;
   if (recorded === undefined) return [];
-  const findings = recordFindings(recorded);
-  const network = recorded.network ?? [];
-  if (findings.length === 0)
-    findings.push(
-      ok(
-        "sandbox record",
-        `network [${network.join(" ")}], ${recordSummary(recorded.renderers)}, ${autorunSummary(recorded.autorun)}, ${markupSummary(recorded.markup)}`,
-      ),
-    );
-  return findings;
+  const findings = findingsOf(recorded);
+  return findings.length > 0 ? findings : [ok("sandbox record", summaryOf(recorded))];
 };
 
 /** The frame documents exist, in the directory of their own policy. */

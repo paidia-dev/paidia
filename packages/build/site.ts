@@ -37,12 +37,12 @@
  * The frame documents come from `frames`: the frame build's output (`frames.json` and
  * `frame/`), or the framework's npm package `cdn/` (`frames/<policy>/<hash>.html`).
  *
- *   node packages/build/site.ts [--precompress] [--base <base>] [--messages <dir>] [--network <origin>]… [--renderers package|<ids>] [--autorun off] [--markup text] <out> <frames-dir> <element-dir|-> <package-dir>…
+ *   node packages/build/site.ts [--precompress] [--base <base>] [--messages <dir>] [--sandbox <json>] <out> <frames-dir> <element-dir|-> <package-dir>…
  */
 import { createHash } from "node:crypto";
 import { chmod, copyFile, cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
-import { promisify } from "node:util";
+import { parseArgs, promisify } from "node:util";
 import { brotliCompress, constants } from "node:zlib";
 import {
   headersData,
@@ -52,12 +52,13 @@ import {
   toHeadersFile,
   toNginx,
 } from "../headers/index.ts";
-import { networkFrames, networkRecord } from "../sandbox/network/build.ts";
-import { validateNetwork } from "../sandbox/network/validate.ts";
-import { autorunRecord, parseAutorun } from "../sandbox/autorun/build.ts";
-import { markupRecord, parseMarkup } from "../sandbox/markup/build.ts";
-import { noteRenderers, parseRenderers, rendererRecord } from "../sandbox/renderers/build.ts";
-import type { Renderers } from "./sandbox-record.ts";
+import { buildSwitches, notesOn, recordOf } from "../sandbox/node.ts";
+import {
+  checkSwitches,
+  onlySwitches,
+  type SwitchOptions,
+  type SwitchValues,
+} from "../sandbox/rules.ts";
 import { type Catalogue, checkCatalogue } from "../data/messages.ts";
 import {
   blobName,
@@ -74,7 +75,8 @@ import {
   variantsAt,
 } from "../protocol/index.ts";
 
-export interface SiteOptions {
+/** What a directory is made of, its sandbox apart. */
+export interface DirectoryOptions {
   out: string;
   /** Where the site will serve it: also renders `headers/` for that base. Without it, none. */
   base?: string;
@@ -93,27 +95,14 @@ export interface SiteOptions {
    * elements to load when a page speaks that language. Each is checked.
    */
   messages?: string;
-  /**
-   * The origins programs may reach (`sandbox.network`, D105), exact (`https://api.example.org`):
-   * the frame documents are also made for this list, and the page must configure the same.
-   */
-  network?: string[];
-  /**
-   * `"package"` or package ids: whose own renderers may run (D109 row 12); the page sets
-   * `sandbox.renderers` the same. Recorded in `index.json`; left out, none run.
-   */
-  renderers?: Renderers;
-  /**
-   * `"off"`: every `autorun` mark is refused (D123); the page sets `sandbox.autorun` the same.
-   * Recorded in `index.json`; left out, a marked playground runs.
-   */
-  autorun?: "off";
-  /**
-   * `"text"`: a server's Markdown is shown as text (D122); the page sets `sandbox.markup` the
-   * same. Recorded in `index.json`; left out, it is made into nodes.
-   */
-  markup?: "text";
 }
+
+/**
+ * The options of `assembleSite`: the directory's, and the page's `sandbox` (D105), a key per
+ * switch. The page must configure the same values, which `index.json` records and
+ * `element/sandbox.js` configures.
+ */
+export interface SiteOptions extends DirectoryOptions, SwitchOptions {}
 
 /**
  * Extensions of the files hosts compress (Cloudflare's list), as
@@ -280,20 +269,12 @@ export async function copyFrames(dir: string, out: string): Promise<FrameEntries
  * The page's script for a sandbox the build was given (D105): it loads `define.js` and calls
  * `configure` with the values `index.json` records. A page loads this in place of `define.js`.
  */
-export function sandboxScript(sandbox: {
-  network: readonly string[];
-  renderers?: Renderers;
-  autorun?: "off";
-  markup?: "text";
-}): string {
-  const value = {
-    ...(sandbox.network.length > 0 ? { network: sandbox.network } : {}),
-    ...(sandbox.renderers ? { renderers: sandbox.renderers } : {}),
-    ...(sandbox.autorun ? { autorun: sandbox.autorun } : {}),
-    ...(sandbox.markup ? { markup: sandbox.markup } : {}),
-  };
-  return `import { configure } from "./define.js";\nconfigure({ sandbox: ${JSON.stringify(value)} });\n`;
+export function sandboxScript(sandbox: SwitchOptions): string {
+  return scriptFor(recordOf(checkSwitches(sandbox)));
 }
+
+const scriptFor = (value: Record<string, unknown>): string =>
+  `import { configure } from "./define.js";\nconfigure({ sandbox: ${JSON.stringify(value)} });\n`;
 
 /**
  * The packages of a built directory from npm (`<dir>/cdn/index.json`, or `<dir>/index.json`):
@@ -326,32 +307,24 @@ async function addBuilt(dir: string, out: string): Promise<IndexPackage[]> {
   return index.packages;
 }
 
+/** Writes the directory; throws a `TypeError` for a switch's value that is none. */
 export async function assembleSite(options: SiteOptions): Promise<void> {
+  await writeSite(options, checkSwitches(options));
+}
+
+/** The same with the switches' values checked: they are opaque here, so each step below is for all of them. */
+async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Promise<void> {
   const { out } = options;
   await mkdir(join(out, "packages"), { recursive: true });
   await mkdir(join(out, "blobs"), { recursive: true });
-  const network = validateNetwork(options.network ?? [], "network");
   const frameEntries = await copyFrames(options.frames, out);
-  const lowered =
-    network.length > 0 ||
-    options.renderers !== undefined ||
-    options.autorun !== undefined ||
-    options.markup !== undefined;
-  const listed = network.length > 0 ? await networkFrames(out, frameEntries, network) : undefined;
+  const switches = await buildSwitches(sandbox, { out, frames: frameEntries, prefix: "frame/" });
   if (options.element) {
     await cp(options.element, join(out, "element"), { recursive: true });
-    if (lowered) {
+    if (switches.record) {
       // A copy from the Nix store keeps its read-only directory.
       await chmod(join(out, "element"), 0o755);
-      await writeFile(
-        join(out, "element", "sandbox.js"),
-        sandboxScript({
-          network,
-          ...(options.renderers ? { renderers: options.renderers } : {}),
-          ...(options.autorun ? { autorun: options.autorun } : {}),
-          ...(options.markup ? { markup: options.markup } : {}),
-        }),
-      );
+      await writeFile(join(out, "element", "sandbox.js"), scriptFor(recordOf(sandbox)));
     }
   }
 
@@ -399,7 +372,7 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
       ...indexEntry(manifest, path),
       hash: createHash("sha256").update(text).digest("hex"),
     });
-    noteRenderers(manifest, options.renderers);
+    for (const note of notesOn(manifest, sandbox)) console.warn(`note: ${note}`);
   }
 
   const messages = options.messages ? await writeMessages(options.messages, out) : undefined;
@@ -415,16 +388,7 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
     packages: entries,
     ...(messages && Object.keys(messages).length > 0 ? { messages } : {}),
     frames,
-    ...(lowered
-      ? {
-          sandbox: {
-            ...networkRecord(network, listed),
-            ...rendererRecord(options.renderers),
-            ...autorunRecord(options.autorun),
-            ...markupRecord(options.markup),
-          },
-        }
-      : {}),
+    ...(switches.record ? { sandbox: switches.record } : {}),
     ...(base === undefined ? {} : { headers: { base } }),
   };
   await writeFile(join(out, "index.json"), `${JSON.stringify(index, null, 2)}\n`);
@@ -438,12 +402,7 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
       ...Object.fromEntries(
         Object.entries(frameEntries).map(([policy, f]) => [policy, { header: f.header }]),
       ),
-      ...Object.fromEntries(
-        Object.entries(listed ?? {}).map(([policy, f]) => [
-          `network/${policy}`,
-          { header: f.header },
-        ]),
-      ),
+      ...switches.headers,
     },
     ...(options.precompress ? { precompressed: true } : {}),
   });
@@ -458,78 +417,58 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
   if (options.precompress) await precompress(out);
 }
 
-if (import.meta.main) {
-  const args = process.argv.slice(2);
-  let precompressed = false;
-  let base: string | undefined;
-  let messages: string | undefined;
-  const origins: string[] = [];
-  let renderers: Renderers | undefined;
-  let autorun: "off" | undefined;
-  let markup: "text" | undefined;
-  for (;;) {
-    if (args[0] === "--precompress") {
-      precompressed = true;
-      args.shift();
-    } else if (args[0] === "--base") {
-      args.shift();
-      base = args.shift();
-    } else if (args[0] === "--messages") {
-      args.shift();
-      messages = args.shift();
-    } else if (args[0] === "--network") {
-      args.shift();
-      origins.push(args.shift() ?? "");
-    } else if (args[0] === "--renderers") {
-      args.shift();
-      try {
-        renderers = parseRenderers(args.shift() ?? "");
-      } catch (error) {
-        console.error(error instanceof Error ? error.message : String(error));
-        process.exit(2);
-      }
-    } else if (args[0] === "--autorun") {
-      args.shift();
-      try {
-        autorun = parseAutorun(args.shift() ?? "");
-      } catch (error) {
-        console.error(error instanceof Error ? error.message : String(error));
-        process.exit(2);
-      }
-    } else if (args[0] === "--markup") {
-      args.shift();
-      try {
-        markup = parseMarkup(args.shift() ?? "");
-      } catch (error) {
-        console.error(error instanceof Error ? error.message : String(error));
-        process.exit(2);
-      }
-    } else break;
+const USAGE =
+  "usage: site.ts [--precompress] [--base <base>] [--messages <dir>] [--sandbox <json>] <out> <frames-dir> <element-dir|-> <package-dir>…";
+
+/** What the command line asks for; throws, with what is wrong, for anything it does not know. */
+function readArgs(): { options: DirectoryOptions; sandbox: SwitchValues } {
+  const { values, positionals } = parseArgs({
+    options: {
+      precompress: { type: "boolean", default: false },
+      base: { type: "string" },
+      messages: { type: "string" },
+      // The switches' values as one JSON object: one flag whatever switches there are (mkPlaygrounds).
+      sandbox: { type: "string", default: "{}" },
+    },
+    allowPositionals: true,
+  });
+  const { base, messages, precompress } = values;
+  const [out, frames, element, ...packages] = positionals;
+  if (!out || !frames || element === undefined) throw new Error("a directory is missing");
+  let sandbox: SwitchValues;
+  try {
+    sandbox = checkSwitches(onlySwitches(JSON.parse(values.sandbox)));
+  } catch (cause) {
+    throw new Error(`--sandbox: ${cause instanceof Error ? cause.message : String(cause)}`, {
+      cause,
+    });
   }
-  const [out, frames, element, ...packages] = args;
-  if (!out || !frames || element === undefined) {
-    console.error(
-      "usage: site.ts [--precompress] [--base <base>] [--messages <dir>] [--network <origin>]… [--renderers package|<ids>] [--autorun off] [--markup text] <out> <frames-dir> <element-dir|-> <package-dir>…",
-    );
+  return {
+    options: {
+      out,
+      ...(base === undefined ? {} : { base }),
+      frames,
+      ...(element === "-" ? {} : { element }),
+      packages,
+      ...(messages === undefined ? {} : { messages }),
+      precompress,
+    },
+    sandbox,
+  };
+}
+
+if (import.meta.main) {
+  let args: ReturnType<typeof readArgs>;
+  try {
+    args = readArgs();
+  } catch (error) {
+    console.error(`${error instanceof Error ? error.message : String(error)}\n${USAGE}`);
     process.exit(2);
   }
-  const root = JSON.parse(
+  const { version } = JSON.parse(
     await readFile(join(dirname(import.meta.filename), "..", "..", "package.json"), "utf8").catch(
       () => "{}",
     ),
   ) as { version?: string };
-  await assembleSite({
-    out,
-    ...(base === undefined ? {} : { base }),
-    frames,
-    ...(element === "-" ? {} : { element }),
-    packages,
-    ...(messages === undefined ? {} : { messages }),
-    ...(origins.length > 0 ? { network: origins } : {}),
-    ...(renderers === undefined ? {} : { renderers }),
-    ...(autorun === undefined ? {} : { autorun }),
-    ...(markup === undefined ? {} : { markup }),
-    ...(precompressed ? { precompress: true } : {}),
-    ...(root.version === undefined ? {} : { version: root.version }),
-  });
+  await writeSite({ ...args.options, ...(version === undefined ? {} : { version }) }, args.sandbox);
 }

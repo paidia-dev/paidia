@@ -5,20 +5,6 @@
  */
 import type { SwitchBuild } from "../switch.ts";
 
-/** The value a flag or option gives: `text` (`html` is the default and is left out). */
-export function parseMarkup(value: string): "text" {
-  if (value === "text") return value;
-  throw new Error(
-    value === "html"
-      ? 'markup "html" is the default: leave --markup out, or give "text" to show a server\'s Markdown as text'
-      : `markup takes "text", got "${value}"`,
-  );
-}
-
-/** What `index.json`'s `sandbox` records for the value: nothing for the default. */
-export const markupRecord = (markup: "text" | undefined): Record<string, unknown> =>
-  markup === "text" ? { markup: "text" } : {};
-
 export const markupBuild = Object.freeze<SwitchBuild<"html" | "text">>({
   flag: Object.freeze({ takes: "text" }),
   parse([text = ""]) {
