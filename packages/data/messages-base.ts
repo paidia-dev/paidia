@@ -89,6 +89,7 @@ export const english: Readonly<Messages> = Object.freeze({
   comparePinned: "Pinned",
 
   editorLabel: "Code",
+  editorLabelNamed: "{name} code",
   preludeToggle_one: "Prelude ({count} line)",
   preludeToggle_other: "Prelude ({count} lines)",
   markInserted: "inserted",
@@ -101,6 +102,8 @@ export const english: Readonly<Messages> = Object.freeze({
   modControl: "Control",
   modCommand: "Command",
   nothingYet: "Nothing yet: the language server is not running.",
+  hoverNoServer: "This language has no language server.",
+  hoverServerStarting: "The language server is starting.",
   phraseControlCharacter: "Control character",
   phraseCompletions: "Completions",
   phraseSelectionDeleted: "Selection deleted",

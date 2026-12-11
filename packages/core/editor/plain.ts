@@ -116,7 +116,11 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
 
   const words = () => {
     description.textContent = keysOf(!!options.onRun, t);
-    field.setAttribute("aria-label", options.label ?? t("editorLabel"));
+    field.setAttribute(
+      "aria-label",
+      options.label ??
+        (options.name ? t("editorLabelNamed", { name: options.name }) : t("editorLabel")),
+    );
   };
   words();
 

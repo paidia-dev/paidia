@@ -678,6 +678,7 @@ The keys:
 | `compareWaiting` | `Nothing to compare yet: run both outputs, or pin a result and run again.` | Shown in a pane that compares two outputs while one of them has no result yet. |
 | `comparePinned` | `Pinned` | The name of the result a reader pinned, in the pane that compares an output with it. |
 | `editorLabel` | `Code` | Name of the code field (screen readers). |
+| `editorLabelNamed` | `{name} code` | Name of the code field when its language is known: {name} is the language's name (screen readers). |
 | `preludeToggle_one` | `Prelude ({count} line)` | Button that shows or hides the code before the reader's own: one line. |
 | `preludeToggle_other` | `Prelude ({count} lines)` | The same, {count} lines. |
 | `markInserted` | `inserted` | Said before a line of code that the page marked as inserted (screen readers). |
@@ -690,6 +691,8 @@ The keys:
 | `modControl` | `Control` | The Control key's name. |
 | `modCommand` | `Command` | The Command key's name (Apple keyboards). |
 | `nothingYet` | `Nothing yet: the language server is not running.` | What a screen reader hears when the type at the cursor is asked for and the language server is not running. |
+| `hoverNoServer` | `This language has no language server.` | What a screen reader hears when the type at the cursor is asked for in a language that has no language server. |
+| `hoverServerStarting` | `The language server is starting.` | What a screen reader hears when the type at the cursor is asked for while the language server starts. |
 | `phraseControlCharacter` | `Control character` | The editor's own phrase for a control character it shows as a symbol (a screen reader names it). |
 | `phraseCompletions` | `Completions` | The editor's own phrase: the name of the list of completions (screen readers). |
 | `phraseSelectionDeleted` | `Selection deleted` | The editor's own phrase: what a screen reader hears when a selection was deleted. |

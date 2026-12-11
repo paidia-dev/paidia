@@ -178,6 +178,8 @@ export interface Messages {
   // ---- The editor
   /** Name of the code field (screen readers). @max 18 */
   editorLabel: string;
+  /** Name of the code field when its language is known: {name} is the language's name (screen readers). @max 40 */
+  editorLabelNamed: string;
   /** Button that shows or hides the code before the reader's own: one line. */
   preludeToggle_one: string;
   /** The same, {count} lines. */
@@ -202,6 +204,10 @@ export interface Messages {
   modCommand: string;
   /** What a screen reader hears when the type at the cursor is asked for and the language server is not running. */
   nothingYet: string;
+  /** What a screen reader hears when the type at the cursor is asked for in a language that has no language server. */
+  hoverNoServer: string;
+  /** What a screen reader hears when the type at the cursor is asked for while the language server starts. */
+  hoverServerStarting: string;
   /** The editor's own phrase for a control character it shows as a symbol (a screen reader names it). @max 30 */
   phraseControlCharacter: string;
   /** The editor's own phrase: the name of the list of completions (screen readers). @max 30 */

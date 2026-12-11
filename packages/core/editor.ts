@@ -22,6 +22,7 @@
 import type { EditorExtensionsSource } from "../kernel/index.ts";
 import {
   createTranslator,
+  type MessageKey,
   onLocales,
   resolveLanguage,
   type Translator,
@@ -547,8 +548,10 @@ export interface EditorOptions {
   onHover?: (position: Position | null) => void;
   /** The editor takes focus. */
   onFocus?: () => void;
-  /** Accessible name. */
+  /** Accessible name, the site's own text. */
   label?: string;
+  /** The language's name: without a `label` the editor is called after it, in the reader's language. */
+  name?: string;
   /** Key bindings: CodeMirror's (default), or Vim's, loaded on first use. */
   keymap?: Keymap;
   /**
@@ -563,8 +566,8 @@ export interface EditorOptions {
    * marks keep their precedence.
    */
   extensions?: readonly unknown[];
-  /** What Ctrl/Cmd+I says while no language server answers (default: the translated sentence). */
-  unavailable?: () => string;
+  /** Why no language server answers now, for Ctrl/Cmd+I to say (default: `nothingYet`). */
+  unavailable?: () => MessageKey;
   /**
    * The words of the editor's own controls (default: the host's language, from `lang`, followed:
    * a page that switches its language, or registers a catalogue, changes the editor's words).
@@ -797,7 +800,9 @@ export function createEditor(options: EditorOptions): Editor {
   const fieldAttributes = () =>
     EditorView.contentAttributes.of({
       part: "editor-content",
-      "aria-label": options.label ?? t("editorLabel"),
+      "aria-label":
+        options.label ??
+        (options.name ? t("editorLabelNamed", { name: options.name }) : t("editorLabel")),
       "aria-describedby": described,
     });
   const disabled = new Set<EditorFeature>(options.disable ?? []);
@@ -869,10 +874,12 @@ export function createEditor(options: EditorOptions): Editor {
           {
             key: "Mod-i",
             run: (view) => {
-              void hoverText(view, options.unavailable ?? (() => t("nothingYet"))).then((text) => {
-                said.textContent = "";
-                said.textContent = text;
-              });
+              void hoverText(view, () => t(options.unavailable?.() ?? "nothingYet")).then(
+                (text) => {
+                  said.textContent = "";
+                  said.textContent = text;
+                },
+              );
               return true;
             },
             preventDefault: true,

@@ -6,6 +6,7 @@
 import { type Connection, settings, siteSettings } from "../../kernel/index.ts";
 import { PlaygroundError } from "../../protocol/index.ts";
 import type { EditorAdapter, EditorFactory } from "../editor.ts";
+import type { MessageKey } from "../i18n.ts";
 import { codeChanged, editorPrefix, localChange } from "./document.ts";
 import { asError } from "./errors.ts";
 import { installed } from "./hosts.ts";
@@ -14,7 +15,13 @@ import type { Parts } from "./parts.ts";
 import { connect, syncHeadless } from "./session.ts";
 import { refresh, touched } from "./state.ts";
 import { loadHighlight } from "./tokens.ts";
-import type { EditorRung, LoadMode } from "./types.ts";
+import type { EditorRung, LoadMode, PlaygroundState } from "./types.ts";
+
+/** Why no language server answers, for a reader who asks for the type at the cursor. */
+const UNAVAILABLE: { readonly [S in PlaygroundState["server"]]?: MessageKey } = {
+  none: "hoverNoServer",
+  starting: "hoverServerStarting",
+};
 
 /** A model's editor: the host element and the adapter. */
 export class AttachState {
@@ -229,17 +236,13 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     language: l.grammar,
     readOnly: readOnly(me),
     ...(options.keymap ? { keymap: options.keymap } : {}),
-    label: options.label ?? `${l.manifest.name} code`,
+    ...(options.label === undefined ? {} : { label: options.label }),
+    name: l.manifest.name,
     ...(l.manifest.editor?.indentUnit ? { indent: l.manifest.editor.indentUnit } : {}),
     ...(l.manifest.editor?.wordChars ? { wordChars: l.manifest.editor.wordChars } : {}),
     ...(options.disable ? { disable: options.disable } : {}),
     ...(extensions.length > 0 ? { extensions } : {}),
-    unavailable: () =>
-      me.state.current.server === "none"
-        ? "This language has no language server."
-        : me.state.current.server === "starting"
-          ? "The language server is starting."
-          : "Nothing yet: the language server is not started.",
+    unavailable: () => UNAVAILABLE[me.state.current.server] ?? "nothingYet",
     onRun: (event) => void me.model.run(undefined, { by: event ?? "host" }).catch(() => {}),
     onHover: (position) => {
       for (const client of me.hosts.clients) client.hover?.(position);

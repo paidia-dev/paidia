@@ -115,6 +115,8 @@ function siteEditor() {
   const editor: Partial<EditorAdapter> = {
     text: () => text,
     selection: () => ({ from: text.length, to: text.length }),
+    onDiagnostics: () => () => {},
+    setServer: () => {},
     destroy: () => {},
   };
   return {
@@ -363,5 +365,28 @@ describe("the tokens", () => {
     expect(model.tokens()).toBe(model.tokens());
     expect(tokenize).toHaveBeenCalledTimes(2);
     tokenize.mockRestore();
+  });
+});
+
+describe("the words of the editor", () => {
+  it("are left to it: the language's name, and the key of why no server answers", async () => {
+    const given = async (options: Partial<PlaygroundOptions>, manifest = toy) => {
+      const { model, engine } = rig(options, manifest);
+      const make = vi.fn(siteEditor().make);
+      await model.attach({} as HTMLElement, { editor: make });
+      return { model, engine, editor: make.mock.calls[0]?.[0] as EditorOptions };
+    };
+    const { model, engine, editor } = await given({});
+    expect(editor).toMatchObject({ name: "Toy" });
+    expect(editor).not.toHaveProperty("label");
+    expect(editor.unavailable?.()).toBe("nothingYet");
+    model.use(lsp);
+    await model.activate();
+    engine.set({ kind: "restarting", reason: "a worker failed" });
+    expect(editor.unavailable?.()).toBe("hoverServerStarting");
+    const workers = [{ id: "w", serves: ["outputs"], variants: [] }];
+    const bare = await given({ label: "Mine" }, { ...toy, workers } as unknown as Manifest);
+    expect(bare.editor).toMatchObject({ label: "Mine" });
+    expect(bare.editor.unavailable?.()).toBe("hoverNoServer");
   });
 });

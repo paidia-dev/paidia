@@ -210,7 +210,7 @@ test("editor=plain: the browser's own field, named, run by its key, Tab and Esca
     expect(await box()).toEqual(before);
     await expect(field).toHaveValue(BODY);
     // The accessibility tree names the field, and its description says how to leave it.
-    await expect(field).toHaveAccessibleName(/code/i);
+    await expect(field).toHaveAccessibleName("Echo code");
     await expect(field).toHaveAccessibleDescription(/Escape/);
   });
 
