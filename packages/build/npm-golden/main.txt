@@ -157,7 +157,6 @@ conformance/node-worker.js
 conformance/remote-host.js
 conformance/session.js
 conformance/world-host.js
-core/ansi.js
 core/argv.js
 core/cells.js
 core/changes.js
