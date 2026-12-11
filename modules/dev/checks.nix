@@ -14,6 +14,9 @@
 #   lint        biome lint, from biome.json
 #   deadnix     no unused nix bindings or arguments
 #   docs        docs/elements.md has a section per element, docs/styling.md its table
+#   doc-paths   every path in backticks in AGENTS.md, README.md, CONTRIBUTING.md,
+#               docs/*.md and .claude/rules/*.md is a tracked one, or is in the
+#               list of packages/build/doc-paths.ts (D144)
 #   reuse       reuse lint: REUSE 3.3 compliance (REUSE.toml, LICENSES/)
 #   license-headers   the SPDX header of the protocol layer (MIT OR Apache-2.0)
 #               and of the 0BSD set on every source file of each, and no GPL
@@ -177,6 +180,22 @@ in
           grep -qF "tokens:begin" ${../../docs/styling.md} || { echo "docs/styling.md: no token table"; fail=1; }
           [ $fail = 0 ] && touch $out
         '';
+
+        # The paths the documents name (docs/plan.md D144). The script takes a
+        # directory of the tracked files, which the source tree is.
+        doc-paths = config.npmTask {
+          name = "doc-paths";
+          sources = lib.fileset.unions [
+            fileSets.npm
+            ../../packages/build/doc-paths.ts
+          ];
+          script = "node packages/build/doc-paths.ts ${
+            lib.fileset.toSource {
+              root = ../../.;
+              fileset = ../../.;
+            }
+          }";
+        };
 
         # The protocol layer, the worker library and the builder are all a
         # language package depends on of this repository (D77): so a change to
