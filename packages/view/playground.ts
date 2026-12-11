@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * A playground's view in plain DOM (docs/plan.md D10–D12, D69, D81, D106, D118): toolbar,
- * code and output tabs, a face of the `Playground` model. No framework: `createElement`,
+ * A playground's view in plain DOM (docs/plan.md D10–D12, D69, D81, D106, D118):
+ * `mountPlayground` draws the toolbar, the code, the output tabs and the live region that tells a
+ * screen reader what happens, a face of the `Playground` model. No framework: `createElement`,
  * `setAttribute` and `textContent` (`dom.ts`), and the one HTML sink stays the kernel's.
  *
  * The view subscribes to the model once and, at each change, reads the parts it draws and sets

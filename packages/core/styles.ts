@@ -3,14 +3,13 @@
  * D76). Constructed stylesheets only: no `<style>` element and no `style`
  * attribute, so a strict page policy is not involved.
  *
- * Every shadow root a playground makes (an element's, and the editor's inside
- * it, also when the Solid front end draws the rest in the page) is given, in
- * this order: the sheet the code needs (`required`), the default look
+ * Every shadow root a playground makes (an element's, and the editor's, also
+ * when a page's own view holds the editor) is given, in this order: the sheet the code needs (`required`), the default look
  * (`defaults`, unless dropped), then the page's sheets in the order they were
  * added. A sheet added later reaches roots that exist already.
  *
  * The state is kept under a global symbol, so that two copies of this module
- * on a page (an element bundle and a Solid app, say) share it.
+ * on a page (the elements' bundle and an app's own, say) share it.
  */
 
 /** What a root adopts besides the page's sheets. */

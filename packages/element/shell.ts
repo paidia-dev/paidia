@@ -1,7 +1,7 @@
 /**
  * An element that answers before its chunk is there (docs/plan.md D69). The
  * four elements are defined by `define.js` as these small shells; each loads
- * its implementation (the model, the Solid UI) when its `load` attribute says
+ * its implementation (the model, the plain-DOM view) when its `load` attribute says
  * (D110): `visible` (the default) when it comes within one viewport of the
  * visible area, `idle` when the browser is idle, `click` on the first pointer,
  * focus or key in it, `eager` when it is connected. A method, a property it owns
@@ -16,7 +16,8 @@
  *   that waits for it; `early` members answer from what is known (`state` is
  *   `loading`, `outputs` is empty);
  * - a property set before the element was upgraded is taken over by its accessor;
- * - states for CSS go to `ElementInternals.states` (`:state(name)`).
+ * - states for CSS go to `ElementInternals.states` (`:state(name)`);
+ * - an element whose spec has a `form` value (`<paidia-playground>`: its code) is a form control.
  *
  * The implementation does the rest, and fires the events on the shell.
  */

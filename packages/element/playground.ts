@@ -1,8 +1,8 @@
 /**
  * `<paidia-playground>`'s implementation (docs/plan.md D69): a `Playground`
- * model made from the element's attributes and children, the Solid UI in a
- * shadow root, and the model's events and state on the element. Loaded by the
- * shell when its `load` attribute says (shell.ts).
+ * model made from the element's attributes and children, the plain-DOM view
+ * (`packages/view`, D118) in a shadow root, and the model's events and state on
+ * the element. Loaded by the shell when its `load` attribute says (shell.ts).
  */
 import type { EditorFeature, Keymap } from "../core/editor.ts";
 import { cellsOf } from "../core/cells.ts";

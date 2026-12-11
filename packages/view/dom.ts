@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * The three helpers every view is built from (docs/plan.md D118): an element builder, a keyed
+ * The helpers every view is built from (docs/plan.md D118): element builders, setters, a keyed
  * list and an output sink. Internal: the npm package does not export them.
  *
  * - `h()` and `s()` make an element with `createElement` and `setAttribute`, `textContent` and
  *   listeners. Never `style`, never markup: the one HTML sink is the kernel's `toNodes`.
+ * - `set()` writes an attribute and `setText()` a node's text, each only when the value differs.
  * - `keyedList()` keeps each item's node and moves only the nodes outside the longest run
  *   already in order, with `moveBefore()` where the browser has it (it keeps focus and a frame's
  *   document) and `insertBefore()` elsewhere.

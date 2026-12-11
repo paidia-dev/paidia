@@ -8,6 +8,7 @@
  *   validateHeadersData(v)   a `headers.json`, checked
  *   rulesFor(data, options)  the rules under a base, with the frames' `frame-ancestors`
  *   pageAdditions(options)   what a page with playgrounds adds to its own CSP
+ *   cdnAdditions(options)    the same for a page that loads the files from a CDN (D88)
  *   toHeadersFile(rules)     Cloudflare (Pages and Workers static assets) and Netlify `_headers`
  *   toNginx(rules)           `location` blocks
  *   toCaddy(rules)           a `header` block per path

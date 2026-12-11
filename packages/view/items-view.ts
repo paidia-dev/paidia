@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * Items a page holds, drawn as an output pane draws them (docs/plan.md D65, D69, D126): for a page
- * that keeps outputs itself, such as a chat's tabs. Given a `snapshot` (an `ItemsDetail` from
- * `playground-items`, or a stored `OutputSnapshot`; it is checked, and an invalid item is
- * dropped) or plain `items`; with neither, a bound `playground` and an `output`, it follows that
- * playground's output.
+ * `<paidia-items>`'s view: items a page holds, drawn as an output pane draws them
+ * (docs/plan.md D65, D69, D126), for a page that keeps outputs itself, such as a chat's tabs.
+ * Given a `snapshot` (an `ItemsDetail` from `playground-items`, or a stored `OutputSnapshot`; it
+ * is checked, and an invalid item is dropped) or plain `items`; with neither, a bound
+ * `playground` and an `output`, it follows that playground's output.
  *
  * Its buttons act only while the snapshot is live in the bound `playground` (this model's own
  * current snapshot of that output, from a run here, not stale), and never with `readonly`; it

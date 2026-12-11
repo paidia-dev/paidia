@@ -8,15 +8,12 @@ language js
 // Files exempt (biome.json, the plugin's `includes`), each with its reason:
 // - packages/kernel/html.ts: the sink itself.
 // - packages/frame/**: the frame's own files run inside the sandboxed frame, on its origin.
-// - packages/adapters/react/server.ts: `StaticCode` takes HTML the site's build made,
-//   documented as trusted, never a reader's.
-// - packages/adapters/gen/svelte.ts, packages/adapters/gen/vue.ts: a `<template>` child made
-//   of escaped text; neither framework can give a template element a text child.
 // - tests/**, **/*.test.ts: tests build pages and inputs.
 //
-// A wrapper has no exemption (D127): `StaticCode` draws the highlighter's tokens with the
-// framework's own elements, and the setup, prelude, tests and examples reach the element as
-// properties.
+// A wrapper needs no exemption (D127): `StaticCode` takes the highlighter's tokens and draws them
+// with the framework's own elements, and the setup, prelude, tests and examples reach the
+// element as properties. `includes` still names packages/adapters/react/server.ts,
+// packages/adapters/gen/svelte.ts and packages/adapters/gen/vue.ts; none of them holds a sink.
 or {
   `$x.innerHTML = $y`,
   `$x.innerHTML += $y`,
