@@ -38,12 +38,12 @@ and not built:
   `verify --online` (D71); the jail's check of a native language server (D99).
 
 Next, D133 to D143 (the decision's file comes with the work): a table of the protocol's methods,
-the engine in several files; switches as objects; one bundler plugin for the chunks; every validator
-on `schema.ts`; a version per slice of the model, one feature host (the rest of D137); `extend()`
-and editor parts per rung; attributes as a table; view parts that redraw only for their own state;
-the engine's code loaded at the first admitted start; the CLI as a table; behaviour lost to size
-restored. Then W19 to W22 and W25 to W27 (D108's table), the checked catalogues (19 languages), a
-review panel before 1.0.0.
+the engine in several files; one bundler plugin for the chunks; every validator on `schema.ts`; a
+version per slice of the model, one feature host (the rest of D137); `extend()` and editor parts per
+rung; attributes as a table; view parts that redraw only for their own state; the engine's code
+loaded at the first admitted start; the CLI as a table; behaviour lost to size restored. Then W19 to
+W22 and W25 to W27 (D108's table), the checked catalogues (19 languages), a review panel before
+1.0.0.
 
 ## Hard rules
 
@@ -119,7 +119,7 @@ no other.
 | `packages/protocol/` | the manifest, JSON-RPC, every method between the page and a worker as a frozen row (`methods.ts`: `METHOD`, `METHODS`), and the items: types and validators; what a language package depends on (D77) |
 | `packages/data/` | pure data over the protocol: the fence notation, snapshots, items as Markdown and HTML, the composed document, the message catalogue (D67, D132) |
 | `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only its `index.ts` (D111); what it checks with, frozen when it loads (`frozen.ts`; a schema or list the kernel comes to use is named there, and `frozen.test.ts` finds one that is not) |
-| `packages/sandbox/` | the default sandbox (`frame/`) and a directory per switch that changes it (D119) |
+| `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists that the kernel and the build loop over (`rules.ts`, `index.ts`, `node.ts`) (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
 | `packages/core/` | the model without a framework (a module per concern, D137), its features, the editor, the highlighter, the language-server session, the controls as data, translation (D117, D114, D112, D85, D116, D103, D136) |
 | `packages/view/` | the views in plain DOM, one per item kind in `items/` (D118, D126) |
