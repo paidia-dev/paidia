@@ -15,6 +15,7 @@
  * The schemas written here are LSP's: the members this host sends or reads. Other members pass.
  */
 import { freeze, own } from "./freeze.ts";
+import { MAX_MESSAGE_LENGTH } from "./jsonrpc.ts";
 import {
   actionParams,
   checkItem,
@@ -52,8 +53,17 @@ export type Admits = "none" | "check" | "run";
 
 /** What the kernel holds the other side to; the sizes of a message are in its schemas. */
 export interface Limits {
-  /** A worker's notification: the most handed on in a second. The newest is kept, older ones go. */
+  /**
+   * A worker's notification: the most handed on in a second. Past it, the newest is kept for the
+   * next second and older ones go, unless the row has `heldBytes`.
+   */
   readonly perSecond?: number;
+  /**
+   * A worker's notification past `perSecond` that must not be lost: up to this many bytes of JSON
+   * wait, and go together in the next second, or before the answer of the request they belong to
+   * (their lists of `entries` joined). Past it, that request fails (`protocol`), its output cut.
+   */
+  readonly heldBytes?: number;
   /** A request to a worker: how long it may take, in ms, unless the call says. */
   readonly timeoutMs?: number;
   /** A worker's request: the most that wait for an answer at once, for each request they belong to. */
@@ -291,7 +301,9 @@ const query = {
   result: deferred,
 } as const;
 const ofDocument = { ...query, document: itsDocument } as const;
-const asked = { from: "worker", kind: "request", role: "lsp" } as const;
+// A server's own request: answered at once with nothing to give (`core/lsp-session.ts`), so 16
+// waiting is far past what any server sends.
+const asked = { from: "worker", kind: "request", role: "lsp", limits: { pending: 16 } } as const;
 
 /**
  * The methods, by the name code gives them. Nothing else is sent; a worker's request for any other
@@ -373,17 +385,24 @@ export const METHOD = Object.freeze({
     idle: "skip",
     params: releaseParams,
   }),
+  // A run's items: 40 times what a batching worker sends (25 a second), 5 times the largest burst
+  // one sends in a run (201). None is lost: past the rate they wait, up to one message's longest
+  // (`MAX_MESSAGE_LENGTH`), as much as a worker may send at once anyway.
   items: method({
     ...duringRun,
     name: "playground/items",
+    limits: { perSecond: 1000, heldBytes: MAX_MESSAGE_LENGTH },
     params: itemsParams,
     entries: { items: checkedItem },
   }),
   // Any string is a step, and each starts the run's limit again (D57). `kernel/engine/runs.ts` cuts
   // it to the 200 characters the protocol allows (`progressParams`) before it hands it on.
+  // Each step starts the clock as it comes (`kernel/engine/runs.ts`); the rate bounds only what
+  // the page draws, and the newest step is the one it shows.
   progress: method({
     ...duringRun,
     name: "playground/progress",
+    limits: { perSecond: 100 },
     params: object({ request: requestId, step: string() }),
   }),
 
@@ -490,12 +509,15 @@ export const METHOD = Object.freeze({
   }),
 
   // What a language server sends by itself.
+  // Of one document: the newest set is kept, so only sets a later one replaces are dropped. A
+  // reader types about 10 changes a second.
   diagnostics: method({
     name: "textDocument/publishDiagnostics",
     from: "worker",
     kind: "notification",
     role: "lsp",
     document: itsUri,
+    limits: { perSecond: 30 },
     params: object({
       uri: string(),
       version: optional(union([number(), literal(null)])),
@@ -533,15 +555,19 @@ export const METHOD = Object.freeze({
     params: omissible(union([literal(null), object({})])),
     result: union([literal(null), array(object({ uri: string(), name: string() }))]),
   }),
+  // A `null` per item: 65536 bytes are 13,000 items.
   configuration: method({
     ...asked,
     name: "workspace/configuration",
+    limits: { pending: 16, answerBytes: 65_536 },
     params: object({ items: array(unknown()) }),
     result: array(unknown()),
   }),
+  // An edit changes what the reader sees: few at once, and an answer of a line.
   applyEdit: method({
     ...asked,
     name: "workspace/applyEdit",
+    limits: { pending: 4, answerBytes: 1024 },
     params: object({
       edit: object({
         changes: optional(union([record(unknown()), literal(null)])),

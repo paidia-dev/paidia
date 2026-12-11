@@ -51,6 +51,8 @@ type Collect = {
   /** The client's id. */
   id: Id;
   row: Method | undefined;
+  /** The workers it was sent to: only their answers count. */
+  asked: ReadonlySet<RoutedWorker>;
   waiting: number;
   responses: Map<string, ResponseMessage>;
 };
@@ -243,7 +245,13 @@ export class Router implements Channel {
         if (answer) cached.set(worker.id, answer);
         else asked.push(worker);
       }
-      const collect: Collect = { id: message.id, row, waiting: asked.length, responses: cached };
+      const collect: Collect = {
+        id: message.id,
+        row,
+        asked: new Set(asked),
+        waiting: asked.length,
+        responses: cached,
+      };
       if (asked.length === 0) {
         this.#emit(this.#merge(collect));
         return;
@@ -310,8 +318,8 @@ export class Router implements Channel {
       }
       const collect = this.#collecting.get(id);
       if (collect) {
-        // One answer per worker: a repeat must not stand in for another worker's.
-        if (collect.responses.has(worker.id)) return;
+        // One answer per worker asked: a repeat, or a worker still joining, stands in for none.
+        if (!collect.asked.has(worker) || collect.responses.has(worker.id)) return;
         const initialize = collect.row === METHOD.initialize;
         collect.responses.set(worker.id, initialize ? this.#judged(worker, message) : message);
         if (--collect.waiting === 0) {
@@ -340,12 +348,14 @@ export class Router implements Channel {
           this.#emit(notification(message.method, { id }), worker);
     } else if (rowOf(message.method)?.during) {
       // Items and steps name the request by the id the worker saw: the host knows it by its own.
-      // One about a request that waits for no answer of this worker is dropped, as the peer drops
-      // it; one that names none goes on, for the peer to judge.
+      // One that names no request of the router's that waits for this worker's answer is dropped:
+      // a host's id (a string, say) would let a worker speak into another worker's run. A late
+      // one names a number; anything else is reported.
       const params = member(message, "params");
       const request = member(params, "request");
       const routed = typeof request === "number" ? this.#routed.get(request) : undefined;
-      if (typeof request !== "number") this.#emit(message, worker);
+      if (typeof request !== "number")
+        this.onMalformed(worker.id, `${message.method}: request is no id it was sent`);
       else if (routed?.worker === worker)
         this.#emit({ ...message, params: { ...Object(params), request: routed.id } }, worker);
     } else this.#emit(message, worker);

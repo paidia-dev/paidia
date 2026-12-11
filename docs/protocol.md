@@ -434,7 +434,10 @@ and judges each message a worker sends before it uses it.
 | a method of a role it does not serve: diagnostics from a worker that serves only `outputs`, items from one that serves only `lsp` | answers a request with `MethodNotFound` (-32601), drops a notification |
 | a request whose parameters do not fit | answers `InvalidParams` (-32602) |
 | a notification the host does not have, or whose parameters do not fit | drops it |
-| `playground/items` or `playground/progress` with a `request` that does not run: settled, cancelled, or never sent | drops it |
+| `playground/items` or `playground/progress` with a `request` that does not run: settled, cancelled, sent to another worker, or never sent | drops it (one that is not an id the worker was sent is also reported) |
+| more than 1000 `playground/items` a second for one run | holds the rest and hands them on together in the next second, or before the run's answer; past 16 MiB held, fails the run (`protocol`) with its output cut there |
+| more than 100 `playground/progress` a second for one run, or 30 `textDocument/publishDiagnostics` for one document | keeps the newest for the next second and drops the rest |
+| more than 16 of its own requests waiting at once (4 `workspace/applyEdit`) | answers `InvalidRequest` (-32600) |
 | an answer to `initialize`, `produce`, `action` or `reset` that does not fit | fails the request, with the reason; of several workers' answers to `initialize`, each is judged |
 | an item that does not fit its kind (§5.3) | leaves out that item and keeps the others |
 | a message longer than 16 MiB, or that is no JSON-RPC message | drops it |
@@ -442,7 +445,8 @@ and judges each message a worker sends before it uses it.
 A request gets one answer. Members the schemas do not name are ignored, as everywhere in version 1.
 
 A language server's own requests get the answers of a client that has nothing to give, whether a
-document is open or not: `workspace/configuration` a `null` for each item;
+document is open or not, until the last playground that spoke to the server closes; then
+`MethodNotFound` (-32601): `workspace/configuration` a `null` for each item;
 `window/workDoneProgress/create`, `client/registerCapability`, `client/unregisterCapability`,
 `window/showMessageRequest` (no action chosen) and `workspace/workspaceFolders` (no workspace)
 `null`. `workspace/applyEdit` applies an edit of documents whose current text the server holds,

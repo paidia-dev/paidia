@@ -85,7 +85,7 @@ describe("the router", () => {
         const from: (Speaker | undefined)[] = [];
         router.onMessage = (_, speaker) => from.push(speaker);
         say(lsp, notification("textDocument/publishDiagnostics"));
-        say(out, notification("playground/items"));
+        say(out, notification("window/logMessage"));
         await tick();
         expect(from).toEqual([
           { serves: ["lsp"], initialized: at !== "lsp" },
@@ -116,6 +116,44 @@ describe("the router", () => {
     await tick();
     expect(toOut.map((m) => m["method"])).toEqual(["playground/produce"]);
     expect(toLsp.map((m) => m["method"])).toEqual(["textDocument/hover"]);
+  });
+
+  it("counts a broadcast's answers only from the workers it asked, not one still joining", async () => {
+    const { router, lsp, heard, seen, say, tick } = setup();
+    const [lateHost, late] = pair();
+    router.add({ id: "late", serves: ["lsp"], channel: lateHost });
+    const toLsp = seen(lsp);
+    router.post(request("p1", "shutdown", null));
+    await tick();
+    const id = toLsp.at(-1)?.["id"];
+    // The outputs worker is silent; the joining one answers in its place.
+    say(lsp, success(id as number, null));
+    say(late, success(id as number, null));
+    await tick();
+    expect(heard).toEqual([]);
+  });
+
+  it("hands on a worker's items only for a request of the router's that waits for that worker", async () => {
+    const { router, lsp, out, heard, seen, say, tick } = setup();
+    const toOut = seen(out);
+    const reported: string[] = [];
+    router.onMalformed = (worker, reason) => reported.push(`${worker}: ${reason}`);
+    router.post(request("p2", "playground/produce", {}));
+    await tick();
+    const id = toOut.at(-1)?.["id"] as number;
+    // The host's own id, a string, and the produce of another worker reach nobody.
+    say(out, notification("playground/items", { request: "p2", items: [] }));
+    say(lsp, notification("playground/items", { request: id, items: [] }));
+    say(out, notification("playground/progress", { request: "p2", step: "x" }));
+    await tick();
+    expect(heard).toEqual([]);
+    expect(reported).toEqual([
+      "outputs: playground/items: request is no id it was sent",
+      "outputs: playground/progress: request is no id it was sent",
+    ]);
+    say(out, notification("playground/items", { request: id, items: [] }));
+    await tick();
+    expect(heard).toEqual([notification("playground/items", { request: "p2", items: [] })]);
   });
 
   it("takes an answer only from the worker the request went to", async () => {
@@ -183,17 +221,21 @@ describe("the router", () => {
     await tick();
     const ids = heard.map((m) => m["id"]);
     expect(new Set(ids).size).toBe(2);
-    // The worker that cancels its own request is heard under the router's id.
+    // Both wait under id 1: the worker that cancels its own request is heard, under the router's
+    // id, and the other's request is not cancelled by it.
+    const cancels = () => heard.filter((m) => m["method"] === "$/cancelRequest");
     say(out, { jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 1 } });
     await tick();
-    expect(heard.at(-1)).toEqual({
-      jsonrpc: "2.0",
-      method: "$/cancelRequest",
-      params: { id: ids[1] },
-    });
+    expect(cancels()).toEqual([
+      { jsonrpc: "2.0", method: "$/cancelRequest", params: { id: ids[1] } },
+    ]);
     router.send(JSON.stringify({ jsonrpc: "2.0", id: ids[0], result: [] }));
     await tick();
     expect(toLsp).toEqual([{ jsonrpc: "2.0", id: 1, result: [] }]);
+    // A request the page answered is cancelled no more.
+    say(lsp, { jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 1 } });
+    await tick();
+    expect(cancels()).toHaveLength(1);
   });
 
   it("parses a worker's message once and hands the object on; an answer reaches a lone worker", async () => {

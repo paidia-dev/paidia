@@ -20,7 +20,8 @@
  * | the request it belongs to does not run, or was cancelled; too many wait (`pending`) | `InvalidRequest` | dropped |
  * | its parameters do not fit | `InvalidParams` | reported, dropped |
  * | the handler failed, or its answer does not fit | `InternalError` | reported to the console |
- * | more than `perSecond` | | reported once, the newest kept |
+ * | more than `perSecond` | | reported once; the newest kept, or with `heldBytes` all of them, handed on together the next second |
+ * | more than `heldBytes` waiting | | the request it belongs to fails (`protocol`), its output cut there |
  */
 import {
   type Deferred,
@@ -36,6 +37,7 @@ import {
   METHOD,
   type Method,
   notification,
+  PlaygroundError,
   type RequestMessage,
   type ResponseError,
   type ResponseMessage,
@@ -256,45 +258,94 @@ class Clock {
   }
 }
 
-/** A rate: of more than `most` in a second, the newest waits for the next second and the others go. */
+/** What a rate keeps of the messages past it, for a row that loses none (`heldBytes`). */
+interface Keep {
+  /** The most bytes of JSON that may wait. */
+  readonly bytes: number;
+  /** The parameters of the messages that waited, as one message's. */
+  merge(held: readonly unknown[]): unknown;
+  /** More would wait than `bytes`: nothing more is taken. */
+  cut(): void;
+}
+
+/**
+ * A rate: of more than `most` in a second, the rest wait for the next second. Then only the newest
+ * goes, as a newer message says all an older one did; with `keep`, all of them go, merged into one.
+ */
 class Pace {
   readonly #most: number;
   readonly #over: () => void;
+  readonly #keep: Keep | undefined;
   #since = -Infinity;
   #count = 0;
-  #newest: (() => void) | undefined;
+  /** What waits for the next second, and how it is handed on; none waits without `hand`. */
+  #held: unknown[] = [];
+  #bytes = 0;
+  #hand: ((params: unknown) => void) | undefined;
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  #cut = false;
 
-  constructor(most: number, over: () => void) {
+  constructor(most: number, over: () => void, keep?: Keep) {
     this.#most = most;
     this.#over = over;
+    this.#keep = keep;
   }
 
-  take(hand: () => void): void {
+  take(params: unknown, hand: (params: unknown) => void): void {
+    if (this.#cut) return;
     const now = performance.now();
-    if (!this.#newest && now - this.#since >= 1000) this.#begin(now, 0);
-    if (this.#count < this.#most) {
+    if (!this.#hand && now - this.#since >= 1000) this.#begin(now, 0);
+    if (!this.#hand && this.#count < this.#most) {
       this.#count++;
-      hand();
+      hand(params);
       return;
     }
-    if (!this.#newest) {
+    if (!this.#keep) {
+      this.#wait(now, hand);
+      this.#held = [params];
+      return;
+    }
+    const bytes = new TextEncoder().encode(JSON.stringify(params)).length;
+    if (this.#bytes + bytes > this.#keep.bytes) {
+      this.#cut = true;
+      this.#keep.cut();
+      return;
+    }
+    this.#wait(now, hand);
+    this.#bytes += bytes;
+    this.#held.push(params);
+  }
+
+  /** Hands on what waits now. */
+  flush(): void {
+    clearTimeout(this.#timer);
+    const hand = this.#hand;
+    const held = this.#held;
+    this.#hand = undefined;
+    this.#held = [];
+    this.#bytes = 0;
+    if (hand && held.length > 0) hand(this.#keep ? this.#keep.merge(held) : held[0]);
+  }
+
+  /** The first message past the rate in this second: reported, and handed on with the next. */
+  #wait(now: number, hand: (params: unknown) => void): void {
+    if (!this.#hand) {
       this.#over();
-      setTimeout(
+      this.#timer = setTimeout(
         () => {
-          const newest = this.#newest;
-          this.#begin(performance.now(), 1);
-          newest?.();
+          const since = performance.now();
+          this.flush();
+          this.#begin(since, 1);
         },
         this.#since + 1000 - now,
       );
     }
-    this.#newest = hand;
+    this.#hand = hand;
   }
 
   #begin(since: number, count: number): void {
     this.#since = since;
     this.#count = count;
-    this.#newest = undefined;
   }
 }
 
@@ -305,6 +356,19 @@ interface Served extends Serving {
   readonly gone: AbortController;
   /** How fast messages reach it, for a row with `perSecond`. */
   readonly pace: Pace | undefined;
+}
+
+/** The parameters of messages of `row` as one: its lists judged entry by entry (`entries`) joined, in order. */
+function merged(row: Method, held: readonly unknown[]): unknown {
+  const first = Object(held[0]) as Record<string, unknown>;
+  const joined = Object.keys(row.entries ?? {}).map((list) => [
+    list,
+    held.flatMap((params) => {
+      const entries = Object(params) as Record<string, unknown>;
+      return Object.hasOwn(entries, list) && Array.isArray(entries[list]) ? entries[list] : [];
+    }),
+  ]);
+  return { ...first, ...Object.fromEntries(joined) };
 }
 
 /** A request that waits for its answer. */
@@ -380,12 +444,20 @@ export class Peer {
     const { signal, owner } = options;
     const gone = new AbortController();
     const during = new Map<Method, Served>();
+    // Past what a row may hold back, the request fails with its output cut there.
+    const cut = (its: Method) => () =>
+      fail(
+        new PlaygroundError(
+          "protocol",
+          `${its.name}: more than ${its.limits?.heldBytes} bytes waited past ${its.limits?.perSecond} in a second, so the output stops here`,
+        ),
+      );
     for (const it of options.during ?? []) {
       this.#own(it.row, "worker");
       if (!it.row.during?.includes(row.name))
         throw new TypeError(`${it.row.name} is not sent during ${row.name}`);
       if (during.has(it.row)) throw new TypeError(`${it.row.name} has two handlers in one call`);
-      during.set(it.row, this.#entry(it, owner, gone));
+      during.set(it.row, this.#entry(it, owner, gone, cut(it.row)));
     }
     signal?.throwIfAborted();
     if (!this.#negotiated(row as Method))
@@ -409,6 +481,8 @@ export class Peer {
       clock.stop();
       clearTimeout(grace);
       signal?.removeEventListener("abort", abort);
+      // What waited past a rate goes before the answer, unless the page gave the request up.
+      if (!gone.signal.aborted) for (const it of during.values()) it.pace?.flush();
       gone.abort();
       return this.#waiting.delete(id);
     };
@@ -561,14 +635,22 @@ export class Peer {
     this.#options.send(message);
   }
 
-  #entry({ row, handler }: Serving, owner?: Owner, gone = new AbortController()): Served {
-    const most = row.limits?.perSecond;
+  #entry(
+    { row, handler }: Serving,
+    owner?: Owner,
+    gone = new AbortController(),
+    cut = () => this.#options.malformed(`${row.name}: more waited than it holds; the rest dropped`),
+  ): Served {
+    const { perSecond: most, heldBytes: bytes } = row.limits ?? {};
     const over = () => {
       if (!this.#fast.has(row))
         this.#options.malformed(`${row.name}: more than ${most} in a second`);
       this.#fast.add(row);
     };
-    return { row, handler, owner, gone, pace: most ? new Pace(most, over) : undefined };
+    const keep = bytes
+      ? { bytes, merge: (held: readonly unknown[]) => merged(row, held), cut }
+      : undefined;
+    return { row, handler, owner, gone, pace: most ? new Pace(most, over, keep) : undefined };
   }
 
   /** The handlers a message goes to: the request's own, else those of the owners it concerns. */
@@ -598,18 +680,18 @@ export class Peer {
   /** Hands a notification on, at its row's rate. A handler that fails is no fault of the next one. */
   #hand(it: Served, of: Waiting | undefined, params: never): void {
     const signal = this.#until(it, of);
-    const hand = async () => {
+    const hand = async (given: never) => {
       try {
-        await it.handler(params, { signal });
+        await it.handler(given, { signal });
       } catch (error) {
         console.error(error);
       }
     };
     if (it.pace)
-      it.pace.take(() => {
-        if (!signal.aborted) void hand();
+      it.pace.take(params, (given) => {
+        if (!signal.aborted) void hand(given as never);
       });
-    else void hand();
+    else void hand(params);
   }
 
   /** Answers a worker's request with what its handler gives, if it is still wanted and fits the row. */

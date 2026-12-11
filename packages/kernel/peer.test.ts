@@ -415,6 +415,93 @@ describe("what the peer serves", () => {
     expect(reasons).toEqual(["playground/checking: more than 3 in a second"]);
   });
 
+  it("a worker that floods the page is held to each row's rate: items, steps and diagnostics", async () => {
+    const { peer, reasons, says } = rig();
+    const items: string[] = [];
+    const steps: string[] = [];
+    const during = [
+      serve(METHOD.items, ({ items: got }) => void items.push(...got.map((i) => String(i.data)))),
+      serve(METHOD.progress, ({ step }) => void steps.push(step)),
+    ];
+    const { id } = peer.call(METHOD.produce, run, { during, timeoutMs: 60_000 });
+    const sets: number[] = [];
+    peer.serve(
+      METHOD.diagnostics,
+      ({ diagnostics }) => void sets.push(diagnostics?.length ?? 0),
+      a,
+    );
+    for (let n = 1; n <= 5000; n++) {
+      says("playground/items", { request: id, items: [text(`${n}`)] });
+      says("playground/progress", { request: id, step: `${n}` });
+      says("textDocument/publishDiagnostics", { uri, diagnostics: Array(n % 7).fill({}) });
+    }
+    expect([items.length, steps.length, sets.length]).toEqual([1000, 100, 30]);
+    vi.advanceTimersByTime(1000);
+    // Steps and diagnostics: the newest says it all. Items: every one, in order.
+    expect([steps.length, steps.at(-1), sets.length, sets.at(-1)]).toEqual([
+      101,
+      "5000",
+      31,
+      5000 % 7,
+    ]);
+    expect(items).toEqual(Array.from({ length: 5000 }, (_, n) => `${n + 1}`));
+    expect(reasons).toEqual([
+      "textDocument/publishDiagnostics: more than 30 in a second",
+      "playground/progress: more than 100 in a second",
+      "playground/items: more than 1000 in a second",
+    ]);
+  });
+
+  it("a run's items past the rate all reach the page before its answer, or the run fails cut", async () => {
+    const { peer, says } = rig();
+    const items: string[] = [];
+    const during = [
+      serve(METHOD.items, ({ items: got }) => void items.push(...got.map((i) => String(i.data)))),
+    ];
+    const sent = peer.call(METHOD.produce, run, { during, timeoutMs: 60_000 });
+    for (let n = 1; n <= 5000; n++)
+      says("playground/items", { request: sent.id, items: [text(`${n}`)] });
+    peer.receive(success(sent.id, { status: "ok", items: [] }));
+    await sent.result;
+    expect(items).toHaveLength(5000);
+    expect(items.at(-1)).toBe("5000");
+
+    // More waiting than one message may hold: the run fails, with what came before the cut.
+    items.length = 0;
+    const flood = peer.call(METHOD.produce, run, { during, timeoutMs: 60_000 });
+    const failed = expect(flood.result).rejects.toMatchObject({ code: "protocol" });
+    for (let n = 1; n <= 1000; n++)
+      says("playground/items", { request: flood.id, items: [text(`${n}`)] });
+    const long = text("x".repeat(1024 * 1024));
+    for (let n = 0; n < 17; n++) says("playground/items", { request: flood.id, items: [long] });
+    await failed;
+    expect(items.length).toBeGreaterThan(1000);
+    expect(items.length).toBeLessThan(1017);
+    peer.receive(success(flood.id, { status: "ok", items: [] }));
+    vi.advanceTimersByTime(1000);
+    expect(items.length).toBeLessThan(1017);
+  });
+
+  it("a server's own requests: so many wait at once, and an answer so long, then a refusal", async () => {
+    const { peer, asks } = rig();
+    peer.serve(METHOD.registerCapability, () => new Promise<null>(() => {}), a);
+    const waiting = [];
+    for (let n = 0; n < 16; n++)
+      waiting.push(asks("client/registerCapability", { registrations: [] }));
+    expect(await asks("client/registerCapability", { registrations: [] })).toBe(
+      ErrorCodes.InvalidRequest,
+    );
+    peer.serve(METHOD.configuration, ({ items }) => items.map(() => null), a);
+    expect(await asks("workspace/configuration", { items: Array(13_000).fill({}) })).toHaveLength(
+      13_000,
+    );
+    expect(await asks("workspace/configuration", { items: Array(14_000).fill({}) })).toBe(
+      ErrorCodes.InternalError,
+    );
+    peer.serve(METHOD.applyEdit, () => ({ applied: false, failureReason: "x".repeat(1000) }), a);
+    expect(await asks("workspace/applyEdit", { edit: {} })).toBe(ErrorCodes.InternalError);
+  });
+
   it("each owner its own document, the rest to all, one handler each, until it is taken back", async () => {
     const { peer, says, asks } = rig({ host: ["input"] });
     const b = { uri: "playground:///p2/main.toy" };

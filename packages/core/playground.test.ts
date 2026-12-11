@@ -1149,6 +1149,23 @@ describe("the model: a Run", () => {
     expect((await run).outputs["run"]?.status).toBe("ok");
   });
 
+  it("ends a run whose waiting output the kernel cut as failed, with the items that came and why", async () => {
+    const { pg, engine } = rig();
+    const why =
+      "toy: more than 16777216 bytes waited past 1000 in a second, so the output stops here";
+    engine.handler = async (_p, emit) => {
+      emit(items(1));
+      await settle();
+      emit(items(2));
+      await settle();
+      throw new PlaygroundError("protocol", why);
+    };
+    const out = (await pg.run("run")).outputs["run"];
+    expect(out).toMatchObject({ status: "failed", error: { code: "protocol", message: why } });
+    expect(out?.items).toEqual([...items(1), ...items(2)]);
+    expect(pg.output("run")).toMatchObject({ status: "failed", items: [...items(1), ...items(2)] });
+  });
+
   it("does not mix in another run's batches", async () => {
     const { pg } = rig();
     const one = pg.run("run");
