@@ -12,6 +12,8 @@
  * - no `/nix/store` string in any file,
  * - no import of Solid outside `dist/adapters/solid/` and `dist/astro/index.js`, and none of the tests' `axe-core`,
  * - its size budget (`npm-budget.json`, bytes),
+ * - `sideEffects`: a module of `dist/` that does something to another one when it loads is in the
+ *   list (`packages/element/side-effects.ts`), or a site's bundler would leave it out,
  * - a consumer: the packages installed into one `node_modules`, and every
  *   export resolved, and imported where Node can (the elements and the Solid
  *   components need a browser or a JSX plugin),
@@ -41,6 +43,8 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { type ESTree, parseAst } from "vite";
+import { SIDE_EFFECTS } from "../element/side-effects.ts";
 import { licenses, names, type PackageId } from "./npm-common.ts";
 import { targets } from "./npm-exports.ts";
 
@@ -107,6 +111,40 @@ export function forbiddenImports(file: string, text: string): string[] {
   return [...text.matchAll(names)]
     .map((m) => m[1] ?? "")
     .filter((name) => !(solidAllowed && /^(solid-js|@solidjs\/)/.test(name)));
+}
+
+/** Modules whose effects only the users of their exports would miss, and so not in `SIDE_EFFECTS`. */
+const OWN_EFFECTS = ["./dist/core/model/model.js"];
+
+/**
+ * The statements of a module that run when it loads, its declarations aside, each by its first
+ * line. Left out, since none does anything to another module:
+ *
+ * - a tool's own run (`if (import.meta.main)`),
+ * - a schema whose name the bundler dropped (a call of a function of `@paidia/protocol/schema`),
+ * - what Angular's compiler declares of a class (`ɵɵngDeclareClassMetadata`).
+ */
+export function moduleEffects(code: string): string[] {
+  const { body } = parseAst(code);
+  const builders = new Set(
+    body.flatMap((node) =>
+      node.type === "ImportDeclaration" && node.source.value === "@paidia/protocol/schema"
+        ? node.specifiers.map(({ local }) => local.name)
+        : [],
+    ),
+  );
+  const text = ({ start, end }: ESTree.Span) => code.slice(start, end);
+  const harmless = (node: ESTree.Statement) => {
+    if (node.type === "IfStatement") return text(node.test) === "import.meta.main";
+    if (node.type !== "ExpressionStatement") return false;
+    if ("directive" in node && typeof node.directive === "string") return true;
+    const callee = node.expression.type === "CallExpression" ? text(node.expression.callee) : "";
+    return builders.has(callee) || /\.ɵɵngDeclare\w+$/.test(callee);
+  };
+  return body
+    .filter((node) => !/^(?:Import|Export|Variable|Function|Class|Empty)/.test(node.type))
+    .filter((node) => !harmless(node as ESTree.Statement))
+    .map((node) => text(node).split("\n", 1)[0] ?? "");
 }
 
 /** The exports that name a file of the kernel, which only the package's own files import (D111). */
@@ -361,18 +399,30 @@ if (checkCatalogue({ $lang: "en", none: "x" }).length !== 1 || typeof validateSn
   );
   if (!reads.ok) fail("data", `a program of ${names.data}:\n${reads.output}`);
 
+  // Each module of `dist/` that does something when it loads is in `sideEffects`, and no other is.
+  const main = join(installed, names.main);
+  for (const f of listFiles(join(main, "dist")).filter((name) => name.endsWith(".js"))) {
+    const path = `./dist/${f}`;
+    const [effect] = moduleEffects(readFileSync(join(main, path), "utf8"));
+    const listed = [...SIDE_EFFECTS, ...OWN_EFFECTS].some((entry) => entry === path);
+    if (effect !== undefined && !listed)
+      fail("main", `${path} does something when it loads, and sideEffects lacks it: ${effect}`);
+    if (effect === undefined && listed)
+      fail("main", `${path} is in sideEffects and does nothing when it loads`);
+  }
+
   // React's bundlers read "use client" at the head of a file: each file that is written with it.
   const wrapper = "adapters/react";
   for (const f of listFiles(join(here, "..", wrapper)).filter((name) => /\.ts$/.test(name))) {
     const first = (path: string) => readFileSync(path, "utf8").split("\n", 1)[0];
-    const built = join(installed, names.main, "dist", wrapper, f.replace(/ts$/, "js"));
+    const built = join(main, "dist", wrapper, f.replace(/ts$/, "js"));
     if (first(join(here, "..", wrapper, f)) === '"use client";' && first(built) !== '"use client";')
       fail("main", `dist/${wrapper}/${f.replace(/ts$/, "js")} does not start with "use client"`);
   }
 
   // The installed command and every module it ships under `dist/build/`: each import must resolve
   // inside the package (or its dependencies), not in the source tree.
-  const tools = join(installed, names.main, "dist", "build");
+  const tools = join(main, "dist", "build");
   const help = run("node", [join(tools, "cli.js"), "--help"], consumer);
   if (!help.ok) fail("main", `paidia --help:\n${help.output}`);
   for (const f of readdirSync(tools).filter((name) => name.endsWith(".js"))) {

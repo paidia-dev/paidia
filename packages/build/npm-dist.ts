@@ -82,10 +82,7 @@ export async function buildDist(pkg: string): Promise<void> {
           }),
         ),
         external: (id) => !/^[./\0]/.test(id) || id.endsWith(".svelte"),
-        treeshake: {
-          // An import of a package that gives a file nothing is dropped.
-          moduleSideEffects: (id, external) => !external && hasSideEffects(id),
-        },
+        treeshake: { moduleSideEffects: hasSideEffects },
         output: {
           preserveModules: true,
           preserveModulesRoot: PACKAGES,

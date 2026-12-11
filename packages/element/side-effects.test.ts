@@ -10,6 +10,7 @@ test.each([
   // The sheet as a string.
   ["packages/view/playground.css?raw", false],
   ["packages/core/lsp-session.ts", false],
+  ["packages/element/define.ts", true],
   ["node_modules/marked/lib/marked.esm.js", true],
   ["tests/configurations-headless.ts", true],
 ])("%s does something when it is imported: %s", (path, expected) => {

@@ -5,8 +5,10 @@
  * the sources. A site's bundler drops any other module that nobody takes a name from; so do the
  * elements' build and the one of the tested page `headless`.
  *
- * A module that the list leaves out may do something that only the users of its exports would
- * miss: `kernel/grammar.ts` freezes what the kernel checks with (D111).
+ * A module that does something to another one is in the list (`packages/build/npm-check.ts` reads
+ * every file of `dist/` for a statement that runs when it loads). One that the list leaves out may
+ * do something that only the users of its exports would miss: `core/model/model.ts` gives its own
+ * class a `[Symbol.dispose]`.
  */
 import { basename, isAbsolute, join, relative } from "node:path";
 
@@ -15,9 +17,16 @@ const PACKAGES = join(import.meta.dirname, "..");
 /** As package.json has it: a pattern with no slash is a file's name, in any directory. */
 export const SIDE_EFFECTS = [
   "*.css",
+  // Defines the elements.
   "./dist/element/define.js",
-  "./cdn/element/define.js",
-  "./cdn/embed.js",
+  // Freezes what the kernel checks with (D111).
+  "./dist/kernel/grammar.js",
+  // Gives the catalogue the gate a renderer passes (D119).
+  "./dist/kernel/registry.js",
+  // Sets up the worker thread it runs in.
+  "./dist/conformance/node-worker.js",
+  // A built file holds many modules.
+  "./cdn/**",
 ] as const;
 
 /**

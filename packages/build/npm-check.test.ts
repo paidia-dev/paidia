@@ -4,6 +4,7 @@ import {
   goldenList,
   identifiers,
   kernelExports,
+  moduleEffects,
   normalize,
 } from "./npm-check.ts";
 import { moduleExports, rewriteImports } from "./npm-common.ts";
@@ -44,6 +45,31 @@ describe("forbiddenImports", () => {
       "axe-core",
     ]);
     expect(forbiddenImports("dist/core/a.js", 'import x from "../core/index.js";')).toEqual([]);
+  });
+});
+
+describe("moduleEffects", () => {
+  it("finds what a module does to another one when it loads", () => {
+    for (const effect of [
+      "define(Thing);",
+      "shared.gate = gate;",
+      "for (const x of list) freeze(x);",
+      "if (!registry.has(x)) registry.add(x);",
+    ])
+      expect(moduleEffects(`import { a } from "./a.js";\nconst b = a();\n${effect}`)).toEqual([
+        effect,
+      ]);
+  });
+
+  it("passes a module that only declares, a tool's own run and a schema with no name", () => {
+    for (const code of [
+      '"use client";\nexport const a = () => globalThis.x();',
+      "export class A { static b = c(); }",
+      "if (import.meta.main) run();",
+      'import { object } from "@paidia/protocol/schema";\nobject({});',
+      'import * as i0 from "@angular/core";\ni0.ɵɵngDeclareClassMetadata({});',
+    ])
+      expect(moduleEffects(code)).toEqual([]);
   });
 });
 
