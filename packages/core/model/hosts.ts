@@ -11,19 +11,17 @@ import {
   type QueryMethod,
   type QueryNotification,
 } from "../../kernel/index.ts";
-import { diffText } from "../changes.ts";
 import {
   composedDocument,
   contributed,
   documentLayout,
   editorPrefix,
-  ignored,
+  fallbackText,
   loadStored,
   makeWhy,
-  provenanceIs,
   trust,
 } from "./document.ts";
-import { editorRung, readOnly } from "./editor-attach.ts";
+import { editorRung } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
 import type { Feature, FeatureApis, FeatureHost, Link, Slice } from "./feature.ts";
 import {
@@ -203,13 +201,7 @@ function internals(me: Parts): Internals {
     set edited(value: boolean) {
       me.document.edited = value;
     },
-    fallback: (text) => {
-      if (readOnly(me)) return ignored(me);
-      provenanceIs(me, "page");
-      if (me.attach.editor) me.attach.editor.applyRemote(diffText(me.attach.editor.text(), text));
-      else me.document.code = text;
-      touched(me);
-    },
+    fallback: (text) => fallbackText(me, text),
     engine: (client) => {
       me.hosts.clients.add(client);
       // A feature loaded after the editor was made (`lsp` loads when the engine connects) follows it from now.

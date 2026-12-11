@@ -326,8 +326,24 @@ export async function loadStored(me: Parts, force = false): Promise<boolean> {
   return true;
 }
 
+/**
+ * Makes `text` the code, as the page's own: what a storage key starts with when nothing is kept
+ * under it. The site did not write it, so a stored program may still replace it. A read-only
+ * playground ignores it, as it does the store.
+ */
+export function fallbackText(me: Parts, text: string): void {
+  if (readOnly(me)) {
+    ignored(me);
+    return;
+  }
+  provenanceIs(me, "page");
+  if (me.attach.editor) me.attach.editor.applyRemote(diffText(me.attach.editor.text(), text));
+  else me.document.code = text;
+  touched(me);
+}
+
 /** Says once that `share` and `storage` are ignored because the playground is read-only (D117). */
-export function ignored(me: Parts): void {
+function ignored(me: Parts): void {
   if (me.document.noted) return;
   me.document.noted = true;
   console.info(
