@@ -1,0 +1,11 @@
+language js;
+
+// An `import()` names its module by a string literal (docs/plan.md D132). The rules of the layers and
+// of the kernel's wall (`noRestrictedImports`, biome.json) read no other: a template string or a
+// name would pass them. biome.json exempts the files that load a module whose address they are
+// given: the loader, the frame, and three tools that run under Node.
+JsImportCallExpression(arguments = $arguments) as $call where {
+  $arguments <: JsCallArguments(args = $list),
+  ! $list <: [JsStringLiteralExpression(), ...],
+  register_diagnostic(span = $call, message = "An import names its module by a string literal: the layers' rules do not read another expression (docs/plan.md D132).", severity = "error")
+}

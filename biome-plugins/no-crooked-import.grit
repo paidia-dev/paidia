@@ -1,0 +1,32 @@
+language js;
+
+// One spelling of an import's path (docs/plan.md D132): steps up at its start only, then real names,
+// then a file with its extension (`./x.ts`, `../../protocol/x.ts`). The rules of the layers and of
+// the kernel's wall (`noRestrictedImports`, biome.json) compare the path as it is written, so
+// `./../kernel/x.ts`, `../core/../kernel/x.ts` and `../core` would pass them. So would a template
+// string in `import()`: one with no substitution is a string literal in another spelling, refused
+// also in the files that no-computed-import.grit lets compute a path.
+//
+// Those rules do not see a type query (`typeof import("../x.ts")`) at all, so one that climbs is
+// refused: `import type` takes its place.
+or {
+  or {
+    JsModuleSource() as $found,
+    JsStringLiteralExpression() as $found where { $found <: within JsImportCallExpression() }
+  } where {
+    $found <: r"(?s).[./].*",
+    ! $found <: r".(?:\./|(?:\.\./)+)(?:\.?[^./\\][^/\\]*/)*\.?[^./\\][^/\\]*\.[^/\\]+",
+    $message = "An import's path climbs at its start only, and names a file with its extension (docs/plan.md D132)."
+  },
+  JsTemplateExpression() as $found where {
+    $found <: within JsImportCallExpression(),
+    ! $found <: r"(?s).*\$\{.*",
+    $message = "Write an import's path as a string literal, not as a template string (docs/plan.md D132)."
+  },
+  TsImportTypeArguments() as $found where {
+    $found <: r"(?s)\(\s*[\x22\x27](?:/|\.\./|.*/\.\./).*",
+    $message = "Take a type from another directory with `import type`: the layers' rules do not see a type query (docs/plan.md D132)."
+  }
+} where {
+  register_diagnostic(span = $found, message = $message, severity = "error")
+}

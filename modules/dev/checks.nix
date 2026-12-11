@@ -2,7 +2,8 @@
 # on its own and `playwright-version' (playwright.nix). Each check is also a
 # target of its own: `nix build --no-link .#checks.x86_64-linux.<name>'.
 #
-#   unit        vitest: the logic under packages/ (*.test.ts)
+#   unit        vitest: the logic under packages/ (*.test.ts), and what
+#               biome.json lets a package import (biome-plugins/imports.test.ts)
 #   typecheck   tsc --noEmit: strict TypeScript over the repository
 #   element-size   every built file of the elements claimed by a row of
 #               packages/element/modules.ts, and every file a row names built;
@@ -60,7 +61,7 @@ in
       };
 
       # Biome enables a rule domain when package.json depends on its library,
-      # so the manifest comes along; only the files Biome reads otherwise.
+      # so the manifest comes along; otherwise every kind of file it lints.
       biomeSources = lib.fileset.toSource {
         root = ../../.;
         fileset = lib.fileset.unions [
@@ -72,6 +73,13 @@ in
             lib.any f.hasExt [
               "ts"
               "tsx"
+              "js"
+              "mjs"
+              "cjs"
+              "astro"
+              "svelte"
+              "vue"
+              "html"
               "css"
               "json"
               "jsonc"
@@ -96,6 +104,9 @@ in
         ../../tests
         # The templates' grammars, which the highlighter's token-equality test reads (D112).
         (lib.fileset.fileFilter (f: lib.hasSuffix ".tmLanguage.json" f.name) ../../templates)
+        # The lint rules, which a test runs on files of its own (D132).
+        ../../biome-plugins
+        ../../biome.json
         ../../vitest.config.ts
         ../../playwright.config.ts
       ];
@@ -109,6 +120,7 @@ in
             npm test
           '';
           sources = typescriptSources;
+          nativeBuildInputs = [ pkgs.biome ];
         };
 
         typecheck = config.npmTask {

@@ -1,0 +1,229 @@
+// What an import of packages/ may name, held by `biome.json` and the no-*-import.grit rules beside
+// this file: the kernel's wall (docs/plan.md D111), the layers (D132) and a wrapper's imports (D87).
+// One run of Biome, with the repository's own configuration, over files that hold only imports: no
+// other test shows that a path is refused, and the wall is a part of the sandbox.
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+
+const root = join(import.meta.dirname, "..");
+const packages = readdirSync(join(root, "packages"));
+
+/** What each layer may import of this repository; `kernel` is its entry alone, but for the kernel. */
+const LAYERS: Record<string, string[]> = {
+  protocol: [],
+  data: ["protocol"],
+  worker: ["protocol"],
+  sandbox: ["protocol"],
+  frame: ["protocol"],
+  kernel: ["protocol", "data", "frame", "sandbox"],
+  core: ["protocol", "data"],
+  view: ["protocol", "data", "core"],
+  element: ["protocol", "data", "core", "view"],
+};
+const ENTRY = ["core", "view", "element"];
+
+/** Other spellings of `../kernel/x.ts`, from a file `up` (`../`, `../../`) below `packages/`. */
+const crooked = (up: string) => [
+  `./${up}kernel/x.ts`,
+  `${up}core/../kernel/x.ts`,
+  `${up}./kernel/x.ts`,
+  `${up}/kernel/x.ts`,
+  `${up}../packages/kernel/x.ts`,
+  `${up}../../../kernel/x.ts`,
+  `${up}kernel/index.ts/../x.ts`,
+  `${up}kernel`,
+  "/packages/kernel/x.ts",
+];
+
+/** An `import()` of something other than a string literal: the other rules do not read it. */
+const computed = ["void import(`../kernel/x.ts`);", "void import(name);"];
+
+/** Each file with the paths it may import and the paths it may not. A row with a space is code. */
+const files: Record<string, { passes: string[]; refused: string[] }> = {
+  // Any package but the layers: all but the kernel's files.
+  "packages/build/x.ts": {
+    passes: [
+      ...["../kernel/index.ts", "../element/x.ts", "./x.css?raw", "../../package.json"],
+      'void import(/* why */ "./y.json", { with: { type: "json" } });',
+    ],
+    refused: [
+      ...["../kernel/x.ts", "../kernel/node.ts", "react", ...crooked("../"), ...computed],
+      ...["./y.test.ts", "../core/kernel-fake.ts", "../core/features/node-rig.ts"],
+      'export * from "../kernel/x.ts";',
+      'export type { T } from "../kernel/x.ts";',
+      'void import("../kernel/x.ts");',
+      'void import("./y.test.ts");',
+      'export type U = typeof import("../kernel/x.ts");',
+      'export const x = require("../kernel/x.ts");',
+    ],
+  },
+  "packages/astro/X.astro": {
+    passes: ["../kernel/index.ts"],
+    refused: ["../kernel/x.ts", "./../kernel/x.ts"],
+  },
+  "packages/conformance/x.ts": {
+    passes: ["../kernel/node.ts", "../kernel/index.ts"],
+    refused: ["../kernel/x.ts", "./../kernel/node.ts"],
+  },
+  // The one switch file that takes types from the kernel.
+  "packages/sandbox/switch.ts": {
+    passes: ["../kernel/admit.ts", "../protocol/x.ts"],
+    refused: ["../kernel/x.ts", "../kernel/index.ts", "../core/x.ts"],
+  },
+  "packages/sandbox/network/x.ts": {
+    passes: ["../frame/policy.ts"],
+    refused: ["../../frame/x.ts", "../../kernel/admit.ts"],
+  },
+  "packages/frame/wire/x.ts": {
+    passes: ["../../sandbox/frame/policy.ts", "../../sandbox/network/policy.ts"],
+    refused: ["../../sandbox/network/page.ts"],
+  },
+  // The files that load a module whose address they are given, with every other rule.
+  "packages/element/loader.ts": {
+    passes: ["void import(name);"],
+    refused: [
+      ...["../kernel/x.ts", "./../kernel/x.ts", "./y.test.ts"],
+      "void import(`../kernel/x.ts`);",
+    ],
+  },
+  // Tests and the test helpers of core.
+  "packages/core/x.test.ts": {
+    passes: ["../kernel/x.ts", "../view/x.ts", "./lsp-fake.ts", "./y.test.ts"],
+    refused: ["react", "void import(name);"],
+  },
+  "packages/core/features/node-rig.ts": { passes: ["../../build/x.ts"], refused: ["vue"] },
+  // Directories that bear the name of build output, which Biome skips at the root alone.
+  "packages/core/result/y.ts": { passes: [], refused: ["../../kernel/x.ts"] },
+  "packages/core/dist-x/y.ts": { passes: [], refused: ["../../kernel/x.ts"] },
+  "packages/core/generated/y.ts": { passes: [], refused: ["../../kernel/x.ts"] },
+  "result-x/y.ts": { passes: ["react"], refused: [] },
+};
+
+for (const [layer, may] of Object.entries(LAYERS)) {
+  // A file of the layer, and one a level down, which needs no rule of its own.
+  for (const [file, up] of [
+    [`packages/${layer}/x.ts`, "../"],
+    [`packages/${layer}/sub/x.ts`, "../../"],
+  ] as const) {
+    const passes = ["./y.ts", "./sub/y.ts", ...may.map((name) => `${up}${name}/x.ts`)];
+    if (up !== "../") passes.push("../y.ts", "../other/y.ts");
+    if (ENTRY.includes(layer)) passes.push(`${up}kernel/index.ts`);
+    files[file] = {
+      passes,
+      refused: [
+        ...packages.filter((name) => !may.includes(name)).map((name) => `${up}${name}/x.ts`),
+        ...["./y.test.ts", `${up}core/lsp-fake.ts`, ...computed],
+        `${up}../package.json`,
+        "svelte",
+        "solid-js",
+        "@angular/core",
+        ...(layer === "kernel" ? ["paidia/core", "@codemirror/view"] : []),
+        ...(["kernel", ...ENTRY].includes(layer) ? [] : ["paidia/data"]),
+        ...crooked(up).map((path) =>
+          // From the kernel the wall is the other way round.
+          layer === "kernel" ? path.replaceAll("core", "data").replaceAll("kernel", "core") : path,
+        ),
+      ],
+    };
+  }
+}
+
+const own: Record<string, string[]> = {
+  react: ["react", "react-dom/client"],
+  preact: ["preact"],
+  vue: ["vue"],
+  svelte: ["svelte/store"],
+  solid: ["solid-js", "@solidjs/web"],
+  angular: ["@angular/core", "rxjs"],
+};
+for (const [name, framework] of Object.entries(own)) {
+  files[`packages/adapters/${name}/x.ts`] = {
+    passes: [
+      ...["../../element/generated/elements.ts", "./generated/x.ts", "./y.ts"],
+      ...["paidia/element/define", "paidia/loader", ...framework],
+    ],
+    refused: [
+      ...["../../element/playground.ts", "../../kernel/index.ts", "../gen/x.ts"],
+      "../../element/generated/../playground.ts",
+      "./generated/../../../kernel/x.ts",
+      "./../../kernel/x.ts",
+      name === "preact" ? "./../react/index.ts" : "./../preact/index.ts",
+      ...["paidia", "paidia/element", "@paidia/protocol", "@codemirror/view"],
+      ...Object.entries(own).flatMap(([other, names]) => (other === name ? [] : names)),
+    ],
+  };
+}
+
+const line = (row: string) => (row.includes(" ") ? row : `import ${JSON.stringify(row)};`);
+
+let dir: string;
+/** The rows of each file on which Biome reports an error. */
+const refused = new Map<string, Set<string>>();
+
+beforeAll(() => {
+  dir = mkdtempSync(join(tmpdir(), "imports-"));
+  for (const name of ["biome.json", "package.json"]) cpSync(join(root, name), join(dir, name));
+  cpSync(join(root, "biome-plugins"), join(dir, "biome-plugins"), { recursive: true });
+  for (const [file, { passes, refused: no }] of Object.entries(files)) {
+    const code = [...passes, ...no].map(line);
+    const text = file.endsWith(".astro") ? ["---", ...code, "---"] : ["", ...code];
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    writeFileSync(join(dir, file), `${text.join("\n")}\n`);
+  }
+  // `biome lint` exits 1 for what it finds; a run that did not happen prints no report.
+  const { stdout, stderr, error } = spawnSync(
+    "biome",
+    ["lint", "--reporter=rdjson", "--max-diagnostics=none"],
+    { cwd: dir, encoding: "utf8" },
+  );
+  if (error || !stdout) throw new Error(`biome did not run: ${error?.message ?? stderr}`);
+  const report = JSON.parse(stdout) as {
+    diagnostics: { location: { path: string; range: { start: { line: number } } } }[];
+  };
+  for (const { location } of report.diagnostics) {
+    const { passes = [], refused: no = [] } = files[location.path] ?? {};
+    const row = [...passes, ...no][location.range.start.line - 2];
+    const rows = refused.get(location.path) ?? new Set();
+    refused.set(location.path, rows.add(row ?? `line ${location.range.start.line}`));
+  }
+});
+
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+describe("what an import of packages/ may name", () => {
+  test.each(Object.entries(files))("%s", (file, { passes, refused: no }) => {
+    const found = refused.get(file) ?? new Set<string>();
+    expect(passes.filter((row) => found.has(row))).toEqual([]);
+    expect(no.filter((row) => !found.has(row))).toEqual([]);
+    // Nothing but the rows: the file is read, and its other lines are sound.
+    expect(found.size).toBe(no.length);
+  });
+
+  test("no comment in packages/ turns these rules off outside tests", () => {
+    const off = readdirSync(join(root, "packages"), { recursive: true, encoding: "utf8" })
+      .filter((file) => /\.([cm]?[jt]sx?|astro|svelte|vue|html)$/.test(file))
+      .filter((file) => !/(^|\/)node_modules\/|\.test\.ts$/.test(file))
+      .flatMap((file) => {
+        const text = readFileSync(join(root, "packages", file), "utf8");
+        // What a comment names before its reason: one rule, a group (`lint/style`) or all of `lint`.
+        return [...text.matchAll(/biome-ignore(?:-all|-start)?\s([^:\n]*)/g)]
+          .flatMap(([, names = ""]) => names.trim().split(/\s+/))
+          .filter((name) =>
+            /^lint(\/plugin.*|\/style(\/(noRestrictedImports|noCommonJs))?)?$/.test(name),
+          )
+          .map((name) => `${file}: ${name}`);
+      });
+    expect(off).toEqual([]);
+  });
+});

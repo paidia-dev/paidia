@@ -59,13 +59,17 @@ A change adds no new case.
   Decorators are only in `packages/adapters/angular`, which `tsconfig.angular.json` covers
   (`experimentalDecorators`; the root config leaves it out) and `ngc` compiles (D127).
 - **A file in `packages/protocol`, `packages/data` or `packages/worker`** starts with the SPDX
-  header of an MIT OR Apache-2.0 file (copy one). `protocol` imports nothing from another package
-  of the repository, `data` and `worker` only `protocol`: Biome's `noRestrictedImports` fails
-  anything else (`docs/plan.md` D77, D132). It also keeps `packages/sandbox` to `protocol` and
-  `packages/frame` to `protocol` and the sandbox's policies, and refuses a path with `..` after
-  another segment in all of these and in the kernel (D132). `data` takes no DOM node; `svg.ts` is
-  the one exception (D132). Import a name from its module (`packages/data/chain.ts`), not from
-  `packages/data/index.ts`, the entry of the npm package.
+  header of an MIT OR Apache-2.0 file (copy one).
+- **The layers** (`docs/plan.md` D132). Biome fails an import that leaves its layer: `protocol`
+  imports nothing of this repository; `data`, `worker` and `sandbox` only `protocol`; `frame` also the
+  sandbox's two policies; `kernel` `protocol`, `data`, `frame` and `sandbox`; `core` `protocol`,
+  `data` and the kernel's entry; `view` also `core`; `element` also `view`. A path is written one way:
+  a string literal with `./` or `../` steps at its start, then a file with its extension. Code imports
+  no test and no test's helper, and no comment turns these rules off.
+  `biome-plugins/imports.test.ts` is the list of what passes and what fails; a new package goes into
+  the list of names in `biome.json`.
+- `data` takes no DOM node; `svg.ts` is the one exception (D132). Import a name from its module
+  (`packages/data/chain.ts`), not from `packages/data/index.ts`, the entry of the npm package.
 - **No framework in the framework** (`packages/protocol`, `data`, `kernel`, `core`, `frame`, `worker`,
   `conformance`, `build`, `view`, `element`: all plain DOM and plain TypeScript). A site's framework
   (React, Preact, Vue, Svelte, Solid, Angular) lives only in `packages/adapters/<name>` (the Solid
@@ -95,8 +99,9 @@ A change adds no new case.
   `kernel/index.ts`; `packages/conformance` and `packages/testing` may also import
   `kernel/node.ts`, and no browser code may (the element build fails a chunk that holds it).
   A page reaches an engine only through a `Connection` from `open()`, whose paths admit what
-  they send (`kernel/admit.ts`). Biome's `noRestrictedImports` fails any other kernel import;
-  tests and the fakes `core/lsp-fake.ts` and `core/kernel-fake.ts` are exempt. A new export of
+  they send (`kernel/admit.ts`). Biome fails any other import of a kernel file. Two exceptions:
+  `sandbox/switch.ts`, which takes three files' types (D132), and tests with the helpers
+  `core/lsp-fake.ts`, `core/kernel-fake.ts` and `core/features/node-rig.ts`. A new export of
   `index.ts` changes the list in `kernel/index.test.ts`: never a port, a frame, a launcher, an
   engine or a writable setting.
 - **One HTML sink** (`docs/plan.md` D111). Markup becomes nodes only through the kernel's

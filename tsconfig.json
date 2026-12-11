@@ -27,7 +27,7 @@
     "jsx": "preserve",
     "jsxImportSource": "@solidjs/web"
   },
-  "include": ["packages", "tests", "*.ts"],
+  "include": ["packages", "tests", "biome-plugins", "*.ts"],
   "exclude": [
     "node_modules",
     "dist",

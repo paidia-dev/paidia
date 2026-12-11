@@ -3,6 +3,29 @@
     "./biome-plugins/no-literal-ui-text.grit",
     "./biome-plugins/no-literal-ui-attribute.grit",
     {
+      "path": "./biome-plugins/no-crooked-import.grit",
+      "includes": ["packages/**"]
+    },
+    {
+      "path": "./biome-plugins/no-computed-import.grit",
+      "includes": [
+        "packages/**",
+        "!packages/element/loader.ts",
+        "!packages/frame/{bootstrap,render}.ts",
+        "!packages/build/{cli,npm-check}.ts",
+        "!packages/conformance/node-worker.ts"
+      ]
+    },
+    {
+      "path": "./biome-plugins/no-test-import.grit",
+      "includes": [
+        "packages/**",
+        "!packages/**/*.test.ts",
+        "!packages/core/{lsp-fake,kernel-fake}.ts",
+        "!packages/core/features/node-rig.ts"
+      ]
+    },
+    {
       "path": "./biome-plugins/no-html-sink.grit",
       "includes": [
         "**",
@@ -18,26 +41,25 @@
     "includes": [
       "**",
       "!!**/node_modules",
-      "!!**/dist",
-      "!!**/dist-*",
-      "!!**/result*",
-      "!!**/.direnv",
-      "!!**/.astro",
-      "!!**/.cache",
-      "!!**/playwright-report",
-      "!!**/test-results",
+      "!!dist",
+      "!!dist-*",
+      "!!result",
+      "!!result-*",
+      "!!.direnv",
+      "!!.cache",
+      "!!playwright-report",
+      "!!test-results",
       "!!**/package-lock.json",
-      "!!**/vendor",
-      "!!**/_build",
       "!!**/*.md",
       "!!schemas",
-      "!!**/generated",
+      "!!packages/element/generated",
+      "!!packages/adapters/*/generated",
       "!!packages/element/html-custom-data.json",
       "!!packages/element/web-types.json",
       "!!packages/conformance/fixtures",
       "!!tests/packages",
-      "!!tests/consumer/.paidia",
-      "!!tests/consumers/*/.paidia*"
+      "!!tests/consumer/{.paidia,.astro,dist}",
+      "!!tests/consumers/*/{.paidia*,dist}"
     ]
   },
   "formatter": {
@@ -69,23 +91,15 @@
             "patterns": [
               {
                 "group": [
-                  "react",
-                  "react/**",
-                  "react-dom",
-                  "react-dom/**",
-                  "preact",
-                  "preact/**",
-                  "vue",
-                  "vue/**",
-                  "svelte",
-                  "svelte/**",
-                  "@angular/**"
+                  "{react,react-dom,preact,vue,svelte}",
+                  "{react,react-dom,preact,vue,svelte,@angular}/**"
                 ],
-                "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, only in packages/adapters/solid."
+                "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
               }
             ]
           }
-        }
+        },
+        "noCommonJs": "error"
       }
     }
   },
@@ -108,14 +122,202 @@
       }
     },
     {
+      "includes": ["packages/**", "!packages/{kernel,sandbox}/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "{react,react-dom,preact,vue,svelte}",
+                      "{react,react-dom,preact,vue,svelte,@angular}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": ["**/kernel/**", "!**/../kernel/index.ts"],
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/{conformance,testing}/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "{react,react-dom,preact,vue,svelte}",
+                      "{react,react-dom,preact,vue,svelte,@angular}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": ["**/kernel/**", "!**/../kernel/{index,node}.ts"],
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/core/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": [
+                      "../../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
+                      "!**/../{protocol,data,kernel}/**"
+                    ],
+                    "message": "Layers (docs/plan.md D108, D132): packages/core (the model, its features, the editor) imports only packages/protocol, packages/data and the kernel's entry from this repository."
+                  },
+                  {
+                    "group": ["**/kernel/**", "!**/../kernel/index.ts"],
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/view/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": [
+                      "../../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
+                      "!**/../{protocol,data,kernel,core}/**"
+                    ],
+                    "message": "Layers (docs/plan.md D108, D132): packages/view imports only packages/protocol, packages/data, the kernel's entry and packages/core from this repository."
+                  },
+                  {
+                    "group": ["**/kernel/**", "!**/../kernel/index.ts"],
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/element/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": [
+                      "../../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
+                      "!**/../{protocol,data,kernel,core,view}/**"
+                    ],
+                    "message": "Layers (docs/plan.md D108, D132): packages/element imports only packages/protocol, packages/data, the kernel's entry, packages/core and packages/view from this repository; a wrapper imports the element, never the other way (D87)."
+                  },
+                  {
+                    "group": ["**/kernel/**", "!**/../kernel/index.ts"],
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/kernel/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": [
+                      "../../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
+                      "!**/../{protocol,data,frame,sandbox}/**",
+                      "{paidia,shiki,marked}",
+                      "{paidia,@codemirror,@lezer,shiki,@shikijs,marked}/**"
+                    ],
+                    "message": "Layers (docs/plan.md D108, D111): the kernel imports packages/protocol, packages/data, the frame's messages and the switches of packages/sandbox, never the model, a feature, the editor, the highlighter or the view."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": [
-        "packages/**",
-        "!packages/kernel/**",
-        "!packages/sandbox/**",
-        "!**/*.test.ts",
-        "!**/*.test.tsx",
-        "!packages/core/lsp-fake.ts",
-        "!packages/core/kernel-fake.ts"
+        "packages/**/*.test.ts",
+        "packages/core/{lsp-fake,kernel-fake}.ts",
+        "packages/core/features/node-rig.ts"
       ],
       "linter": {
         "rules": {
@@ -126,530 +328,10 @@
                 "patterns": [
                   {
                     "group": [
-                      "../kernel/**",
-                      "!../kernel/index.ts",
-                      "../../kernel/**",
-                      "!../../kernel/index.ts",
-                      "../../../kernel/**",
-                      "!../../../kernel/index.ts"
+                      "{react,react-dom,preact,vue,svelte}",
+                      "{react,react-dom,preact,vue,svelte,@angular}/**"
                     ],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel (and the switches of packages/sandbox, its own, D119), code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "packages/conformance/**",
-        "packages/testing/**",
-        "!**/*.test.ts",
-        "!**/*.test.tsx"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "../kernel/**",
-                      "!../kernel/index.ts",
-                      "!../kernel/node.ts",
-                      "../../kernel/**",
-                      "!../../kernel/index.ts",
-                      "!../../kernel/node.ts",
-                      "../../../kernel/**",
-                      "!../../../kernel/index.ts",
-                      "!../../../kernel/node.ts"
-                    ],
-                    "message": "The kernel's wall (docs/plan.md D111): the conformance kit and paidia/testing import kernel/index.ts and kernel/node.ts, nothing else of packages/kernel."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "packages/core/**",
-        "!**/*.test.ts",
-        "!**/*.test.tsx",
-        "!packages/core/lsp-fake.ts",
-        "!packages/core/kernel-fake.ts"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "react",
-                      "react/**",
-                      "react-dom",
-                      "react-dom/**",
-                      "preact",
-                      "preact/**",
-                      "vue",
-                      "vue/**",
-                      "svelte",
-                      "svelte/**",
-                      "@angular/**"
-                    ],
-                    "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, only in packages/adapters/solid."
-                  },
-                  {
-                    "group": [
-                      "../element/**",
-                      "../../element/**",
-                      "../../../element/**",
-                      "../adapters/**",
-                      "../../adapters/**",
-                      "../../../adapters/**",
-                      "solid-js",
-                      "solid-js/**",
-                      "@solidjs/**"
-                    ],
-                    "message": "Layers (docs/plan.md D108): the kernel, the model, its features and the editor import no view, element or wrapper."
-                  },
-                  {
-                    "group": [
-                      "../kernel/**",
-                      "!../kernel/index.ts",
-                      "../../kernel/**",
-                      "!../../kernel/index.ts",
-                      "../../../kernel/**",
-                      "!../../../kernel/index.ts"
-                    ],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel (and the switches of packages/sandbox, its own, D119), code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/view/**", "!**/*.test.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "react",
-                      "react/**",
-                      "react-dom",
-                      "react-dom/**",
-                      "preact",
-                      "preact/**",
-                      "vue",
-                      "vue/**",
-                      "svelte",
-                      "svelte/**",
-                      "@angular/**",
-                      "solid-js",
-                      "solid-js/**",
-                      "@solidjs/**"
-                    ],
-                    "message": "No framework inside the framework (docs/plan.md D118): packages/view is plain DOM on dom.ts."
-                  },
-                  {
-                    "group": ["../element/**", "../adapters/**"],
-                    "message": "Layers (docs/plan.md D108): the view imports no Solid code, element or wrapper."
-                  },
-                  {
-                    "group": ["../kernel/**", "!../kernel/index.ts"],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/element/**", "!**/*.test.ts", "!**/*.test.tsx"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "react",
-                      "react/**",
-                      "react-dom",
-                      "react-dom/**",
-                      "preact",
-                      "preact/**",
-                      "vue",
-                      "vue/**",
-                      "svelte",
-                      "svelte/**",
-                      "@angular/**"
-                    ],
-                    "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, only in packages/adapters/solid."
-                  },
-                  {
-                    "group": ["../adapters/**", "../../adapters/**", "../../../adapters/**"],
-                    "message": "Layers (docs/plan.md D108): an element imports no wrapper; a wrapper imports the element by package name (D87)."
-                  },
-                  {
-                    "group": [
-                      "../kernel/**",
-                      "!../kernel/index.ts",
-                      "../../kernel/**",
-                      "!../../kernel/index.ts",
-                      "../../../kernel/**",
-                      "!../../../kernel/index.ts"
-                    ],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel (and the switches of packages/sandbox, its own, D119), code imports only kernel/index.ts; the conformance kit and paidia/testing may also import kernel/node.ts."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/kernel/**", "!**/*.test.ts", "!**/*.test.tsx"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "react",
-                      "react/**",
-                      "react-dom",
-                      "react-dom/**",
-                      "preact",
-                      "preact/**",
-                      "vue",
-                      "vue/**",
-                      "svelte",
-                      "svelte/**",
-                      "@angular/**"
-                    ],
-                    "message": "Another framework's code lives only in packages/adapters/<name> (docs/plan.md D78); Solid, only in packages/adapters/solid."
-                  },
-                  {
-                    "group": [
-                      "../**",
-                      "!../protocol/**",
-                      "!../data/**",
-                      "!../frame/**",
-                      "!../sandbox/**",
-                      "./../**",
-                      "./**/../**",
-                      "../*/../**",
-                      "../**/*/../**",
-                      "paidia",
-                      "paidia/**",
-                      "@codemirror/**",
-                      "@lezer/**",
-                      "shiki",
-                      "@shikijs/**",
-                      "marked",
-                      "solid-js",
-                      "solid-js/**",
-                      "@solidjs/**"
-                    ],
-                    "message": "Layers (docs/plan.md D108, D111): the kernel's files import the protocol, packages/data, the frame's messages, the switches of packages/sandbox and each other, never the model, a feature, the editor, the highlighter or the view."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/adapters/react/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "../**",
-                      "!../../element/generated/**",
-                      "!../../../element/generated/**",
-                      "!../generated/**",
-                      "paidia",
-                      "paidia/**",
-                      "!paidia/element/define",
-                      "!paidia/loader",
-                      "@paidia/**",
-                      "@solidjs/**",
-                      "solid-js",
-                      "solid-js/**",
-                      "@codemirror/**",
-                      "@lezer/**",
-                      "preact",
-                      "preact/**",
-                      "vue",
-                      "svelte",
-                      "@angular/**",
-                      "vue/**",
-                      "svelte/**",
-                      "rxjs",
-                      "rxjs/**"
-                    ],
-                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87)."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/adapters/preact/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "../**",
-                      "!../../element/generated/**",
-                      "!../../../element/generated/**",
-                      "!../generated/**",
-                      "paidia",
-                      "paidia/**",
-                      "!paidia/element/define",
-                      "!paidia/loader",
-                      "@paidia/**",
-                      "@solidjs/**",
-                      "solid-js",
-                      "solid-js/**",
-                      "@codemirror/**",
-                      "@lezer/**",
-                      "react",
-                      "react/**",
-                      "react-dom",
-                      "react-dom/**",
-                      "vue",
-                      "svelte",
-                      "@angular/**",
-                      "vue/**",
-                      "svelte/**",
-                      "rxjs",
-                      "rxjs/**"
-                    ],
-                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87)."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/adapters/vue/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "../**",
-                      "!../../element/generated/**",
-                      "!../../../element/generated/**",
-                      "!../generated/**",
-                      "paidia",
-                      "paidia/**",
-                      "!paidia/element/define",
-                      "!paidia/loader",
-                      "@paidia/**",
-                      "@solidjs/**",
-                      "solid-js",
-                      "solid-js/**",
-                      "@codemirror/**",
-                      "@lezer/**",
-                      "react",
-                      "react/**",
-                      "react-dom",
-                      "react-dom/**",
-                      "preact",
-                      "preact/**",
-                      "svelte",
-                      "svelte/**",
-                      "@angular/**",
-                      "rxjs",
-                      "rxjs/**"
-                    ],
-                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89)."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/adapters/svelte/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "../**",
-                      "!../../element/generated/**",
-                      "!../../../element/generated/**",
-                      "!../generated/**",
-                      "paidia",
-                      "paidia/**",
-                      "!paidia/element/define",
-                      "!paidia/loader",
-                      "@paidia/**",
-                      "@solidjs/**",
-                      "solid-js",
-                      "solid-js/**",
-                      "@codemirror/**",
-                      "@lezer/**",
-                      "react",
-                      "react/**",
-                      "react-dom",
-                      "react-dom/**",
-                      "preact",
-                      "preact/**",
-                      "vue",
-                      "vue/**",
-                      "@angular/**",
-                      "rxjs",
-                      "rxjs/**"
-                    ],
-                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89)."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/adapters/angular/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "../**",
-                      "!../../element/generated/**",
-                      "!../../../element/generated/**",
-                      "!../generated/**",
-                      "paidia",
-                      "paidia/**",
-                      "!paidia/element/define",
-                      "!paidia/loader",
-                      "@paidia/**",
-                      "@solidjs/**",
-                      "solid-js",
-                      "solid-js/**",
-                      "@codemirror/**",
-                      "@lezer/**",
-                      "react",
-                      "react/**",
-                      "react-dom",
-                      "react-dom/**",
-                      "preact",
-                      "preact/**",
-                      "vue",
-                      "vue/**",
-                      "svelte",
-                      "svelte/**"
-                    ],
-                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89)."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/adapters/solid/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "../**",
-                      "!../../element/generated/**",
-                      "!../../../element/generated/**",
-                      "!../generated/**",
-                      "paidia",
-                      "paidia/**",
-                      "!paidia/element/define",
-                      "!paidia/loader",
-                      "@paidia/**",
-                      "@codemirror/**",
-                      "@lezer/**",
-                      "react",
-                      "react/**",
-                      "react-dom",
-                      "react-dom/**",
-                      "preact",
-                      "preact/**",
-                      "vue",
-                      "vue/**",
-                      "svelte",
-                      "svelte/**",
-                      "@angular/**",
-                      "rxjs",
-                      "rxjs/**"
-                    ],
-                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D127)."
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
                   }
                 ]
               }
@@ -668,16 +350,16 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["react", "react/**", "react-dom", "react-dom/**"],
-                    "message": "Never React here."
+                    "group": [
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
                   },
                   {
                     "group": [
-                      "../**",
-                      "./../**",
-                      "./**/../**",
-                      "../*/../**",
-                      "../**/*/../**",
+                      "../../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
                       "paidia",
                       "paidia/**"
                     ],
@@ -701,32 +383,16 @@
                 "patterns": [
                   {
                     "group": [
-                      "react",
-                      "react/**",
-                      "react-dom",
-                      "react-dom/**",
-                      "preact",
-                      "preact/**",
-                      "vue",
-                      "vue/**",
-                      "svelte",
-                      "svelte/**",
-                      "@angular/**",
-                      "solid-js",
-                      "solid-js/**",
-                      "@solidjs/**"
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
                     ],
-                    "message": "No framework in packages/data (docs/plan.md D132): it is pure data."
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
                   },
                   {
                     "group": [
-                      "../**",
-                      "!../protocol",
-                      "!../protocol/**",
-                      "./../**",
-                      "./**/../**",
-                      "../*/../**",
-                      "../**/*/../**",
+                      "../../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
+                      "!**/../protocol/**",
                       "paidia",
                       "paidia/**"
                     ],
@@ -749,18 +415,17 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["react", "react/**", "react-dom", "react-dom/**"],
-                    "message": "Never React here."
+                    "group": [
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
                   },
                   {
                     "group": [
-                      "../**",
-                      "!../protocol",
-                      "!../protocol/**",
-                      "./../**",
-                      "./**/../**",
-                      "../*/../**",
-                      "../**/*/../**",
+                      "../../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
+                      "!**/../protocol/**",
                       "paidia",
                       "paidia/**"
                     ],
@@ -774,7 +439,7 @@
       }
     },
     {
-      "includes": ["packages/sandbox/*.ts"],
+      "includes": ["packages/frame/**"],
       "linter": {
         "rules": {
           "style": {
@@ -784,16 +449,21 @@
                 "patterns": [
                   {
                     "group": [
-                      "../**",
-                      "!../protocol/**",
-                      "./../**",
-                      "./**/../**",
-                      "../*/../**",
-                      "../**/*/../**",
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": [
+                      "../../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
+                      "!**/../protocol/**",
+                      "!**/../sandbox/{frame,network}/policy.ts",
                       "paidia",
                       "paidia/**"
                     ],
-                    "message": "Layers (docs/plan.md D132): packages/sandbox imports only packages/protocol from this repository; switch.ts also takes the types that the kernel lends a switch."
+                    "message": "Layers (docs/plan.md D132): packages/frame imports only packages/protocol and the policies of packages/sandbox (frame/policy.ts, network/policy.ts) from this repository."
                   }
                 ]
               }
@@ -803,7 +473,7 @@
       }
     },
     {
-      "includes": ["packages/sandbox/switch.ts"],
+      "includes": ["packages/sandbox/**"],
       "linter": {
         "rules": {
           "style": {
@@ -813,15 +483,16 @@
                 "patterns": [
                   {
                     "group": [
-                      "../**",
-                      "!../protocol/**",
-                      "!../kernel/admit.ts",
-                      "!../kernel/frames.ts",
-                      "!../kernel/sandbox.ts",
-                      "./../**",
-                      "./**/../**",
-                      "../*/../**",
-                      "../**/*/../**",
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": [
+                      "../../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
+                      "!**/../protocol/**",
                       "paidia",
                       "paidia/**"
                     ],
@@ -845,12 +516,17 @@
                 "patterns": [
                   {
                     "group": [
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": [
                       "../../**",
-                      "!../../protocol/**",
-                      "./../**",
-                      "./**/../**",
-                      "../*/../**",
-                      "../**/*/../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
+                      "!**/../protocol/**",
+                      "!../frame/**",
                       "paidia",
                       "paidia/**"
                     ],
@@ -864,7 +540,41 @@
       }
     },
     {
-      "includes": ["packages/frame/**"],
+      "includes": ["packages/sandbox/switch.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": [
+                      "../../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
+                      "!**/../protocol/**",
+                      "!../kernel/{admit,frames,sandbox}.ts",
+                      "paidia",
+                      "paidia/**"
+                    ],
+                    "message": "Layers (docs/plan.md D132): packages/sandbox imports only packages/protocol from this repository; switch.ts also takes the types that the kernel lends a switch."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/adapters/react/**"],
       "linter": {
         "rules": {
           "style": {
@@ -875,17 +585,142 @@
                   {
                     "group": [
                       "../**",
-                      "!../protocol/**",
-                      "!../sandbox/frame/policy.ts",
-                      "!../sandbox/network/policy.ts",
-                      "./../**",
-                      "./**/../**",
-                      "../*/../**",
-                      "../**/*/../**",
-                      "paidia",
-                      "paidia/**"
+                      "!**/../element/generated/**",
+                      "{paidia,preact,vue,svelte,solid-js,rxjs}",
+                      "{paidia,@paidia,@codemirror,@lezer,preact,vue,svelte,solid-js,rxjs,@angular,@solidjs}/**",
+                      "!paidia/{element/define,loader}"
                     ],
-                    "message": "Layers (docs/plan.md D132): packages/frame imports only packages/protocol and the policies of packages/sandbox (frame/policy.ts, network/policy.ts) from this repository."
+                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89, D127)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/adapters/preact/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!**/../element/generated/**",
+                      "{paidia,react,react-dom,vue,svelte,solid-js,rxjs}",
+                      "{paidia,@paidia,@codemirror,@lezer,react,react-dom,vue,svelte,solid-js,rxjs,@angular,@solidjs}/**",
+                      "!paidia/{element/define,loader}"
+                    ],
+                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89, D127)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/adapters/vue/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!**/../element/generated/**",
+                      "{paidia,react,react-dom,preact,svelte,solid-js,rxjs}",
+                      "{paidia,@paidia,@codemirror,@lezer,react,react-dom,preact,svelte,solid-js,rxjs,@angular,@solidjs}/**",
+                      "!paidia/{element/define,loader}"
+                    ],
+                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89, D127)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/adapters/svelte/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!**/../element/generated/**",
+                      "{paidia,react,react-dom,preact,vue,solid-js,rxjs}",
+                      "{paidia,@paidia,@codemirror,@lezer,react,react-dom,preact,vue,solid-js,rxjs,@angular,@solidjs}/**",
+                      "!paidia/{element/define,loader}"
+                    ],
+                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89, D127)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/adapters/angular/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!**/../element/generated/**",
+                      "{paidia,react,react-dom,preact,vue,svelte,solid-js}",
+                      "{paidia,@paidia,@codemirror,@lezer,react,react-dom,preact,vue,svelte,solid-js,@solidjs}/**",
+                      "!paidia/{element/define,loader}"
+                    ],
+                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89, D127)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/adapters/solid/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!**/../element/generated/**",
+                      "{paidia,react,react-dom,preact,vue,svelte,rxjs}",
+                      "{paidia,@paidia,@codemirror,@lezer,react,react-dom,preact,vue,svelte,rxjs,@angular}/**",
+                      "!paidia/{element/define,loader}"
+                    ],
+                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89, D127)."
                   }
                 ]
               }

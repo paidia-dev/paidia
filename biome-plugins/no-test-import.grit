@@ -1,0 +1,12 @@
+language js;
+
+// Code does not import a test or a test's helper (docs/plan.md D132). Both may import any file of this
+// repository, so a name taken through one would pass the rules of the layers and of the kernel's
+// wall. The helpers are named here, and in biome.json where those rules let them through.
+or {
+  JsModuleSource() as $found,
+  JsStringLiteralExpression() as $found where { $found <: within JsImportCallExpression() }
+} where {
+  $found <: r"(?s).(?:.*/)?(?:[^/]+\.test|lsp-fake|kernel-fake|node-rig)\.[^/]+.",
+  register_diagnostic(span = $found, message = "Code imports no test and no test's helper: they pass the layers' rules (docs/plan.md D132).", severity = "error")
+}
