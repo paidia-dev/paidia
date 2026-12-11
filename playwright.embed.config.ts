@@ -1,11 +1,11 @@
-// The browser tests of the one-script embed (tests/embed.spec.ts, docs/plan.md D88): it
+// The browser tests of files from a CDN (tests/embed*.spec.ts, docs/plan.md D88): each
 // starts its own two servers, so no webServer here. `E2E_EMBED` names the directory
 // tests/embed-prepare.ts built.
 import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "tests",
-  testMatch: "embed.spec.ts",
+  testMatch: "embed*.spec.ts",
   fullyParallel: false,
   workers: 1,
   reporter: process.env["CI"] ? "line" : "list",

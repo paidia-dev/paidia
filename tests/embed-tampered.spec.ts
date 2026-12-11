@@ -1,0 +1,134 @@
+/**
+ * A tampered chunk of each lazy kind (docs/plan.md D88, D135): what a CDN changed is refused, and
+ * nothing of it runs. One page, loaded with the loader and, as the control, without it: then every
+ * changed file runs, so the page does ask for each and the change is one that shows.
+ *
+ * `embed.spec.ts` has the same for a chunk of the first graph and for the playground itself, and
+ * the refusals that are not about a file's bytes. Run with it, by `checks.embed` (`embed`).
+ */
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { extname, join, normalize } from "node:path";
+import { expect, type Page, test } from "@playwright/test";
+
+const dir = process.env["E2E_EMBED"];
+test.skip(dir === undefined, "E2E_EMBED names the directory tests/embed-prepare.ts built");
+
+/** The chunk of each kind that the page below loads. */
+const KINDS = {
+  "a switch's page side": "sandbox-autorun",
+  "a feature": "stored",
+  "the editor": "editor",
+  "an item view": "view-table",
+};
+
+const TYPES: Record<string, string> = {
+  ".js": "text/javascript",
+  ".json": "application/json",
+  ".css": "text/css",
+  ".html": "text/html",
+};
+
+/** The chunks the servers change, and the files they were asked for. */
+let tampered: string[] = [];
+let requested: string[] = [];
+/** The page's origin and the CDN's: the same files on two ports, and the page at `/`. */
+let servers: Server[] = [];
+let SITE = "";
+let CDN = "";
+let html = "";
+
+/** The name of a chunk of the elements, less its hash. */
+const chunkOf = (path: string) => /\/element\/(.+)-[\w-]{8}\.js$/.exec(path)?.[1];
+
+const read = (path: string) => readFileSync(join(dir ?? "", "cdn-root", path));
+const sri = (path: string, algorithm: string) =>
+  `${algorithm}-${createHash(algorithm).update(read(path)).digest("base64")}`;
+
+test.beforeAll(async () => {
+  if (dir === undefined) return;
+  const root = join(dir, "cdn-root");
+  const serve = (): Promise<string> => {
+    const server = createServer((req, res) => {
+      const path = new URL(req.url ?? "/", "http://x").pathname;
+      if (path === "/") {
+        res.writeHead(200, { "content-type": "text/html" }).end(html);
+        return;
+      }
+      const file = normalize(join(root, path));
+      try {
+        if (!file.startsWith(root)) throw new Error("outside");
+        const changed = tampered.filter((name) => chunkOf(path) === name);
+        const payload = changed.map((name) => `\n;(globalThis.ran ??= []).push("${name}");\n`);
+        const body = Buffer.concat([readFileSync(file), Buffer.from(payload.join(""))]);
+        requested.push(...changed);
+        res
+          .writeHead(200, {
+            "content-type": TYPES[extname(file)] ?? "application/octet-stream",
+            "access-control-allow-origin": "*",
+            "cache-control": "no-store",
+          })
+          .end(body);
+      } catch {
+        res.writeHead(404).end();
+      }
+    });
+    servers.push(server);
+    return new Promise((resolve) =>
+      server.listen(0, "127.0.0.1", () => {
+        const address = server.address();
+        resolve(`http://127.0.0.1:${typeof address === "object" ? address?.port : 0}`);
+      }),
+    );
+  };
+  SITE = await serve();
+  CDN = await serve();
+});
+
+test.afterAll(() => {
+  for (const server of servers) server.close();
+  servers = [];
+});
+
+/** Opens the page: a marked playground that keeps its edits, whose `Lines` output is a table. */
+async function open(page: Page, names: string[], loader: boolean): Promise<void> {
+  tampered = names;
+  requested = [];
+  const element = `${CDN}/paidia/cdn/element/`;
+  const configure = loader
+    ? [
+        'import { defineFrom } from "/paidia/cdn/element/loader.js";',
+        `const { configure } = await defineFrom("${element}", { integrity: "${sri("paidia/cdn/element/chunks.json", "sha384")}" });`,
+      ]
+    : [`import { configure } from "${element}define.js";`];
+  html = [
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>tampered</title>',
+    '<script type="module">',
+    ...configure,
+    `configure({ base: "${CDN}/echo/cdn/", integrity: "${sri("echo/cdn/index.json", "sha256")}", frames: "/paidia/cdn/frames/" });`,
+    "</script></head><body><main>",
+    '<paidia-playground id="p" language="echo" autorun storage="local">echo "hi"</paidia-playground>',
+    "</main></body></html>",
+  ].join("\n");
+  await page.goto(SITE);
+  await page.locator("#p .pg-tab", { hasText: "Lines" }).click();
+}
+
+const ran = (page: Page) => page.evaluate(() => (globalThis as { ran?: string[] }).ran ?? []);
+
+test("without the loader, the page runs a changed chunk of every kind", async ({ page }) => {
+  const names = Object.values(KINDS);
+  await open(page, names, false);
+  await expect.poll(async () => (await ran(page)).sort()).toEqual([...names].sort());
+});
+
+for (const [kind, name] of Object.entries(KINDS))
+  test(`with the loader, nothing of a changed chunk runs: ${kind}`, async ({ page }) => {
+    await open(page, [name], true);
+    await expect.poll(() => requested).toContain(name);
+    // The code of the page still shows, and no later step imports what was refused.
+    await page.waitForTimeout(500);
+    expect(await ran(page)).toEqual([]);
+    await expect(page.locator("#p")).toContainText('echo "hi"');
+  });
