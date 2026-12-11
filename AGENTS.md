@@ -43,13 +43,13 @@ and not built:
   catalogues in 19 languages (D103); the snapshot seam (D100).
 
 Next, the rest of D133 to D143 (the decision's file comes with the work): the core and the worker
-library on the rows of the protocol's methods (D133), the engine in several files; every `import()`
-as the value of a `load` property (21 files are still exempt, D135); every validator on `schema.ts`;
-one feature host (the rest of D137); `extend()` and editor parts per rung; attributes as a table;
-view parts that redraw only for their own state; one matcher for headers, used by the server and by
-`paidia verify`, and a schema for the remote's limits file (D142). Then, by D108's table: sessions
-kept between runs (W22), input during a run (W21), behaviour lost to size restored, the documents,
-the release candidate (W27). Before 1.0.0, a review of security and of the public API.
+library on the rows of the protocol's methods (D133); every `import()` as the value of a `load`
+property (21 files are still exempt, D135); every validator on `schema.ts`; one feature host (the
+rest of D137); `extend()` and editor parts per rung; attributes as a table; view parts that redraw
+only for their own state; one matcher for headers, used by the server and by `paidia verify`, and a
+schema for the remote's limits file (D142). Then, by D108's table: sessions kept between runs (W22),
+input during a run (W21), behaviour lost to size restored, the documents, the release candidate
+(W27). Before 1.0.0, a review of security and of the public API.
 
 ## Hard rules
 
@@ -124,7 +124,7 @@ no other.
 | `nix/inputs/` | the partition's inputs and their lock (D70) |
 | `packages/protocol/` | the manifest, JSON-RPC, every method between the page and a worker as a frozen row (`methods.ts`: `METHOD`, `METHODS`), and the items: types and validators; what a language package depends on (D77) |
 | `packages/data/` | pure data over the protocol: the fence notation, snapshots, items as Markdown and HTML, the composed document, the message catalogue (D67, D132); the export `paidia/data`, and an npm package of its own, `@paidia/data` (D135) |
-| `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only its `index.ts` (D111); one peer that sends and serves every method by its row and checks what a worker says (`peer.ts`, D133; `rpc.ts`, the client of strings, under Node only); what it checks with, frozen when it loads (`frozen.ts`; a schema or list the kernel comes to use is named there, and `frozen.test.ts` finds one that is not) |
+| `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only its `index.ts` (D111); an engine is its public class (`engine.ts`) and one module for each job in `engine/`, functions over one record, `EngineParts`, that no other file imports (D133; a test holds it); one peer that sends and serves every method by its row and checks what a worker says (`peer.ts`, D133; `rpc.ts`, the client of strings, under Node only); what it checks with, frozen when it loads (`frozen.ts`; a schema or list the kernel comes to use is named there, and `frozen.test.ts` finds one that is not) |
 | `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists that the kernel and the build loop over (`rules.ts`, `index.ts`, `node.ts`) (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
 | `packages/core/` | the model without a framework (a module per concern, D137), its features, the editor, the highlighter, the language-server session, the controls as data, translation (D117, D114, D112, D85, D116, D103, D136) |
