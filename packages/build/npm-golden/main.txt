@@ -209,6 +209,7 @@ dist/core/features/marks.js
 dist/core/features/remote.js
 dist/core/features/share.js
 dist/core/features/stored.js
+dist/core/features/table.js
 dist/core/grammar-engine.js
 dist/core/graph.js
 dist/core/highlight-translate-lazy.js
