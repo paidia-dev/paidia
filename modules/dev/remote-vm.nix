@@ -244,7 +244,6 @@
                   jails = 4;
                   perClient = 32;
                   perMinute = 1000;
-                  monitorMs = 1000;
                   defaults.memoryMiB = 1024;
                   floors.memoryMiB = 64;
                 };

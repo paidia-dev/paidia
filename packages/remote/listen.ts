@@ -73,7 +73,7 @@ export async function listen(options: ListenOptions): Promise<Listening> {
       audience: publicUrl ?? url,
     });
   } catch (error) {
-    server.close();
+    await new Promise((closed) => server.close(closed));
     throw error;
   }
   let controlSocket: Control | undefined;

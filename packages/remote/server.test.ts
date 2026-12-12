@@ -482,8 +482,14 @@ describe("limits", () => {
     await small.close();
   });
 
-  it("ends an idle session with 4507 idle", async () => {
-    const small = await startEngineServer({ engines: [engines], limits: { idleMs: 150 } });
+  it.each([
+    ["the remote's idleMs", { idleMs: 150 }],
+    [
+      "the jail's idleSeconds, shorter than idleMs",
+      { idleMs: 60_000, defaults: { idleSeconds: 1 } },
+    ],
+  ])("ends an idle session with 4507 idle, at %s", async (_, limits) => {
+    const small = await startEngineServer({ engines: [engines], limits });
     const client = new Client(small.url);
     await client.opened();
     client.send(
@@ -814,14 +820,15 @@ describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
 
   it("holds a limit at the operator's floor, and a version 1 welcome says nothing of limits", async () => {
     const { remote, seen } = await recording({
-      limits: { floors: { memoryMiB: 128, wallSeconds: 30 } },
+      // A field set to undefined keeps its default, as the schema reads it.
+      limits: { floors: { memoryMiB: 128, wallSeconds: 30 }, caps: { cpuSeconds: undefined } },
     });
     const low = new Client(remote.url, { protocols: ["paidia-remote.2"] });
     await low.opened();
     low.send(await hello2(remote, { limits: { memoryMiB: 16, wallSeconds: 1 } }));
     const welcome = await welcomeOf(low);
     expect(welcome.limits).toMatchObject({ memoryMiB: 128, sessionMs: 30_000 });
-    expect(seen[0]).toMatchObject({ memoryMiB: 128, wallSeconds: 30 });
+    expect(seen[0]).toMatchObject({ memoryMiB: 128, wallSeconds: 30, cpuSeconds: 300 });
     low.ws.close();
     await low.closed;
     const old = new Client(remote.url, { protocols: ["paidia-remote.1"] });
@@ -841,7 +848,7 @@ describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
         engines: [engines],
         origins: [],
         sandbox: unsafeProcess(),
-        limits: { caps: { memoryMiB: 64 } as never, floors: { memoryMiB: 128 } },
+        limits: { caps: { memoryMiB: 64 }, floors: { memoryMiB: 128 } },
       }),
     ).rejects.toThrow(/floors\.memoryMiB \(128\) is above its cap limits\.caps\.memoryMiB \(64\)/);
     await expect(
@@ -851,7 +858,7 @@ describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
         sandbox: unsafeProcess(),
         limits: { floors: { cpus: 1 } as never },
       }),
-    ).rejects.toThrow(/floors\.cpus is not a limit/);
+    ).rejects.toThrow("limits: floors.cpus: unexpected key");
   });
 
   it("in maintenance refuses a new hello with 4503 and a retry time, and lets running sessions finish", async () => {

@@ -2,12 +2,12 @@
 /**
  * The command lines' view of a sandbox (`paidia serve --sandbox`, the
  * remote's own `cli.ts`): a name and a few paths in, a `Sandbox` out; and a
- * limits file in, `RemoteLimits` out.
+ * limits file in, `LimitSettings` out.
  */
 import { readFile } from "node:fs/promises";
 import { bubblewrap } from "./bubblewrap.ts";
+import { type LimitSettings, readSettings } from "./limits.ts";
 import { type Sandbox, unsafeProcess } from "./sandbox.ts";
-import type { RemoteLimits } from "./server.ts";
 
 export const SANDBOX_NAMES = ["bubblewrap", "unsafe-process"] as const;
 
@@ -47,12 +47,19 @@ export function sandboxFromFlags(flags: SandboxFlags): Sandbox {
 }
 
 /**
- * Limits from a JSON file: any of `RemoteLimits`' fields, and `defaults` and
- * `caps` as partial objects that are merged into the built-in ones.
+ * Limits from a JSON file (./limits.ts): any of `RemoteLimits`' fields, and `caps`, `defaults`
+ * and `floors` as partial objects that are merged into the built-in ones. An unknown key or a
+ * number out of its range throws, naming the file and the key; a file that is not JSON throws
+ * with its name alone.
  */
-export async function readLimits(file: string): Promise<Partial<RemoteLimits>> {
-  const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
-    throw new Error(`${file}: limits are a JSON object`);
-  return parsed as Partial<RemoteLimits>;
+export async function readLimits(file: string): Promise<LimitSettings> {
+  let value: unknown;
+  try {
+    value = JSON.parse(await readFile(file, "utf8"));
+  } catch (error) {
+    // JSON's own message quotes the file: no part of a file named by mistake is printed.
+    if (error instanceof SyntaxError) throw new Error(`${file}: not JSON`);
+    throw error;
+  }
+  return readSettings(value, file);
 }

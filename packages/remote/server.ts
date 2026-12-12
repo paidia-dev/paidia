@@ -41,6 +41,7 @@ import {
 } from "./address.ts";
 import { memoryBudget } from "./cgroup.ts";
 import { type Engine, loadEngines } from "./engines.ts";
+import { type LimitSettings, readSettings, withSettings } from "./limits.ts";
 import type { Jail, JailExit, JailLimits, Limit, Sandbox } from "./sandbox.ts";
 
 /** Where this software's source is: the welcome says so by default (the AGPL's duty to its users). */
@@ -55,7 +56,7 @@ export interface RemoteLimits extends AdmissionLimits {
   down: number;
   /** The hello's deadline after the handshake. */
   helloMs: number;
-  /** No frame either way for this long ends a session (4507 `idle`). */
+  /** No frame either way for this long, or a jail's `idleSeconds` if shorter, ends a session (4507 `idle`). */
   idleMs: number;
   /** A session's wall clock (4507 `time`). */
   sessionMs: number;
@@ -113,7 +114,7 @@ export function defaultLimits(cpus: number, memoryBytes: number): RemoteLimits {
     outputPerSecond: 1 * MiB,
     outputSeconds: 5,
     outputBurstBytes: 32 * MiB,
-    monitorMs: 5000,
+    monitorMs: 250,
     caps: {
       memoryMiB: 4096,
       cpuSeconds: 3600,
@@ -128,14 +129,11 @@ export function defaultLimits(cpus: number, memoryBytes: number): RemoteLimits {
 }
 
 /**
- * Fails, naming the limit, when a floor is above its cap or is not a number of 0 or
- * more: a configuration that could never be met.
+ * Fails, naming the limit, when a floor is above its cap: a configuration that could never be
+ * met. The schema (./limits.ts) has checked each value before.
  */
 export function checkFloors(limits: Pick<RemoteLimits, "caps" | "floors">): void {
   for (const [key, floor] of Object.entries(limits.floors) as [keyof JailLimits, number][]) {
-    if (!(key in limits.caps)) throw new Error(`limits.floors.${key} is not a limit of a jail`);
-    if (!Number.isFinite(floor) || floor < 0)
-      throw new Error(`limits.floors.${key} is ${floor}: a floor is a number, 0 or more`);
     const cap = limits.caps[key];
     if (floor > cap)
       throw new Error(
@@ -167,7 +165,8 @@ export interface RemoteOptions {
   /** Exact origins; `*` is refused. A client that sends no Origin (not a browser) is let in. */
   origins: string[];
   sandbox: Sandbox;
-  limits?: Partial<RemoteLimits>;
+  /** What the operator sets (./limits.ts); an unknown key or a number out of its range throws. */
+  limits?: LimitSettings;
   /** `required` makes the supervisor refuse a hello without a ticket. */
   token?: { secret: Uint8Array; required: boolean };
   /** The remote's own URL (`wss://run.example.org/`), the ticket's `aud`; needed with `token`. */
@@ -233,18 +232,14 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
     throw new Error(`the ${sandbox.name} sandbox needs a ticket secret (token.required)`);
   if (token && options.audience === undefined)
     throw new Error("token needs audience: the remote's own URL");
-  const base = defaultLimits(availableParallelism(), await memoryBudget());
-  const limits: RemoteLimits = {
-    ...base,
-    ...options.limits,
-    // What an engine asks for and what it may ask for merge field by field.
-    caps: { ...base.caps, ...options.limits?.caps },
-    defaults: { ...base.defaults, ...options.limits?.defaults },
-    floors: { ...base.floors, ...options.limits?.floors },
-  };
+  const settings = readSettings(options.limits ?? {}, "limits");
+  const limits = withSettings(
+    defaultLimits(availableParallelism(), await memoryBudget()),
+    settings,
+  );
   checkFloors(limits);
   // Jails are admitted so that their default memory fits the service's.
-  if (options.limits?.jails === undefined)
+  if (settings.jails === undefined)
     limits.jails = Math.max(
       1,
       Math.min(
@@ -283,6 +278,8 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
     #entry: Entry | undefined;
     #timers: ReturnType<typeof setTimeout>[] = [];
     #idle: ReturnType<typeof setTimeout> | undefined;
+    /** How long a session may go without a frame: the remote's, then the welcome's. */
+    #idleMs = limits.idleMs;
     #pinger: ReturnType<typeof setInterval> | undefined;
     #poll: ReturnType<typeof setInterval> | undefined;
     #monitor: ReturnType<typeof setInterval> | undefined;
@@ -499,6 +496,7 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
       };
       this.#state = "open";
       this.#send(JSON.stringify(welcome));
+      this.#idleMs = welcome.limits.idleMs;
       this.#touch();
       this.#timers.push(setTimeout(() => this.#limit("time"), welcome.limits.sessionMs));
     }
@@ -602,7 +600,7 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
 
     #touch(): void {
       clearTimeout(this.#idle);
-      this.#idle = setTimeout(() => this.#limit("idle"), limits.idleMs);
+      this.#idle = setTimeout(() => this.#limit("idle"), this.#idleMs);
     }
 
     #onClose(code: number, reason: string): void {

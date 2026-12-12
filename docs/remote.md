@@ -175,14 +175,14 @@ and the page is told which: close code 4507 with the word `memory`, `cpu`, `proc
 | Limit | Default | Cap | How |
 |---|---|---|---|
 | memory | 512 MiB | 4 GiB | `memory.max`, no swap, `memory.oom.group`; includes `/work` and `/tmp` |
-| CPU | 300 s | 3600 s | the cgroup's usage, read every `monitorMs`; one CPU at a time (`cpu.max`) |
+| CPU | 300 s | 3600 s | the cgroup's usage, read every `monitorMs` (250 ms); one CPU at a time (`cpu.max`) |
 | `busyMs` | 60 s | 600 s | the jail uses CPU that long and sends no frame |
 | processes | 128 | | `pids.max`, threads included |
 | disk | `/work` 64 MiB, `/tmp` 16 MiB, one file 64 MiB | | tmpfs sizes, `RLIMIT_FSIZE` |
 | open files | 256 | | `RLIMIT_NOFILE` |
 | output | 1 MiB/s for 5 s, or 32 MiB in one second | | counted at the supervisor |
 | wall clock | 30 min | 2 h | per session |
-| idle | 10 min | 1 h | no frame either way |
+| idle | 10 min | 1 h | no frame either way; also `idleMs` of the remote, if shorter |
 
 ### What a page may ask for
 
@@ -213,7 +213,13 @@ count and the memory over 512 MiB, and never more than `MemoryMax` allows), `per
 `perMinute` 30 per address, a queue of 16 that waits at most 20 s (the page is told its place),
 and sockets before their hello capped per address and in all. Set any of them in `limits`
 (NixOS) or `--limits-file`: the fields of `RemoteLimits` in `packages/remote/server.ts`, with
-`defaults` and `caps` as partial objects.
+`caps`, `defaults` and `floors` as partial objects. Each is a whole number, 0 or more; the
+bounds of each, with their reasons, are in `packages/remote/limits.ts` (the durations a timer
+holds up to 2^31 - 1 ms, `pingMs` 1000 or more, `monitorMs` 10 to 250, `memoryMiB` 1 to 2^33).
+A key the remote does not know, or a number out of its range, stops the start before a socket
+opens, naming the file and the key (`limits.json: perCleint: unexpected key`); a file that is
+not JSON is named and not quoted. The NixOS option refuses the same when the system is
+evaluated.
 
 ## Maintenance
 

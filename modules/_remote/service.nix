@@ -40,7 +40,61 @@
 let
   cfg = config.services.paidia-remote;
   inherit (lib) mkOption types;
-  limitsFile = pkgs.writeText "paidia-remote-limits.json" (builtins.toJSON cfg.limits);
+
+  # The limits file's fields and bounds, as packages/remote/limits.ts reads them: the remote
+  # refuses an unknown key or a number out of its range at start, so the option refuses them
+  # when the system is evaluated. A field left `null` keeps the remote's default.
+  limit =
+    type:
+    mkOption {
+      type = types.nullOr type;
+      default = null;
+    };
+  count = limit types.ints.unsigned;
+  positive = limit types.ints.positive;
+  timer = limit (types.ints.between 0 2147483647);
+  jail = mkOption {
+    type = types.submodule {
+      options = {
+        memoryMiB = limit (types.ints.between 1 8589934592);
+        cpuSeconds = positive;
+        wallSeconds = count;
+        idleSeconds = count;
+        busyMs = count;
+      };
+    };
+    default = { };
+  };
+  limitsOptions = {
+    jails = positive;
+    perClient = positive;
+    perMinute = positive;
+    queueMax = count;
+    queueMs = timer;
+    preauthPerAddress = positive;
+    preauthTotal = positive;
+    up = positive;
+    down = positive;
+    helloMs = timer;
+    idleMs = timer;
+    sessionMs = timer;
+    pingMs = limit (types.ints.between 1000 2147483647);
+    framesPerSecond = positive;
+    backlogBytes = count;
+    outputPerSecond = count;
+    outputSeconds = positive;
+    outputBurstBytes = count;
+    monitorMs = limit (types.ints.between 10 250);
+    caps = jail;
+    defaults = jail;
+    floors = jail;
+    maintenanceRetrySeconds = limit (types.ints.between 0 999999);
+  };
+  # What is set: no null, and no jail group left empty.
+  limits = lib.filterAttrs (_: value: value != { }) (
+    lib.filterAttrsRecursive (_: value: value != null) cfg.limits
+  );
+  limitsFile = pkgs.writeText "paidia-remote-limits.json" (builtins.toJSON limits);
   unit = name: extraArgs: {
     description = "Paidia remote: engines in jails";
     wantedBy = [ "multi-user.target" ];
@@ -67,7 +121,7 @@ let
           "--trusted-proxy"
           p
         ]) cfg.trustedProxies
-        ++ lib.optionals (cfg.limits != { }) [
+        ++ lib.optionals (limits != { }) [
           "--limits-file"
           "${limitsFile}"
         ]
@@ -190,7 +244,7 @@ in
     };
 
     limits = mkOption {
-      type = types.attrsOf types.anything;
+      type = types.submodule { options = limitsOptions; };
       default = { };
       example = {
         defaults.memoryMiB = 1024;
@@ -199,9 +253,10 @@ in
         perClient = 4;
       };
       description = ''
-        `RemoteLimits` as JSON (docs/remote.md); fields not given keep their defaults.
-        `caps` is the most a jail may get, `floors` the least (a page may lower its limits
-        down to them, never below; a floor above its cap fails the start).
+        The remote's limits, written as its `--limits-file` (docs/remote.md); fields not
+        given keep their defaults. `caps` is the most a jail may get, `floors` the least (a
+        page may lower its limits down to them, never below; a floor above its cap fails the
+        start). An unknown field, or a number out of its range, fails the evaluation.
       '';
     };
 

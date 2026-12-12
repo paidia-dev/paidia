@@ -17,7 +17,8 @@
  *                          unless `--tickets optional`
  *   --trusted-proxy <cidr>…   whose `X-Forwarded-For` is believed
  *   --public-url <url>   where readers reach it (a ticket's audience)
- *   --limits-file <file>   `RemoteLimits` as JSON (docs/remote.md)
+ *   --limits-file <file>   `RemoteLimits`' fields as JSON, checked at start
+ *                          (./limits.ts, docs/remote.md)
  *   --control <socket>   the control socket (mode 0600) `paidia remote
  *                          status|drain|resume` talks to
  *   --maintenance   start refusing new sessions (4503 `maintenance`)
