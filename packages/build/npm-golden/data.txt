@@ -2,6 +2,7 @@ LICENSES/Apache-2.0.txt
 LICENSES/MIT.txt
 README.md
 REUSE.toml
+attributes.js
 chain.js
 diff-fence.js
 encoding.js

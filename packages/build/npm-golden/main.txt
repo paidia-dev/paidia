@@ -245,6 +245,7 @@ dist/core/tokens-all.js
 dist/core/tokens-marks.js
 dist/core/tokens.js
 dist/core/zip.js
+dist/data/attributes.js
 dist/data/chain.js
 dist/data/diff-fence.js
 dist/data/encoding.js

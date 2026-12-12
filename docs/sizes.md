@@ -15,16 +15,16 @@ with the elements inside; the `configurations` test prints its bytes.
 | Configuration | parse | near | active | edit | total |
 |---|---:|---:|---:|---:|---:|
 | `static` | 0 | – | – | – | 0 |
-| `below-fold` | 11780 | 184713 | 15459 | – | 211952 |
-| `upgrade` | 20562 | 177567 | 15459 | – | 213588 |
-| `run` | 76758 | – | 0 | – | 76758 |
-| `parts` | 78536 | – | 0 | – | 78536 |
-| `readonly-none` | 78536 | – | 0 | 135194 | 213730 |
-| `plain` | 78913 | – | 0 | – | 78913 |
-| `basic` | 196493 | – | 0 | – | 196493 |
-| `full` | 196493 | – | 15459 | – | 211952 |
+| `below-fold` | 11779 | 184713 | 15459 | – | 211951 |
+| `upgrade` | 21091 | 177567 | 15459 | – | 214117 |
+| `run` | 76757 | – | 0 | – | 76757 |
+| `parts` | 78535 | – | 0 | – | 78535 |
+| `readonly-none` | 78535 | – | 0 | 135194 | 213729 |
+| `plain` | 78912 | – | 0 | – | 78912 |
+| `basic` | 196492 | – | 0 | – | 196492 |
+| `full` | 196492 | – | 15459 | – | 211951 |
 | `headless` | – | – | – | – | – |
-| `embed` | 205859 | – | 1787 | – | 207646 |
+| `embed` | 205853 | – | 1787 | – | 207640 |
 | `wrappers` | – | – | – | – | – |
 
 ## Modules
@@ -33,9 +33,9 @@ What each module of [`modules.md`](modules.md#every-module) adds to the modules 
 
 | Module | bytes |
 |---|---:|
-| `define` | 11780 |
+| `define` | 11779 |
 | `static-sheet` | 1169 |
-| `upgrade` | 8782 |
+| `upgrade` | 9312 |
 | `controls` | 14103 |
 | `snapshot` | 3828 |
 | `pane` | 8141 |
@@ -104,4 +104,4 @@ What each module of [`modules.md`](modules.md#every-module) adds to the modules 
 | `items-api` | 6389 |
 | `highlight-sheet` | 3681 |
 | `loader` | 1636 |
-| `embed` | 9366 |
+| `embed` | 9361 |
