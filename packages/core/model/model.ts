@@ -69,9 +69,14 @@ import {
   rungChanged,
 } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
-import type { Feature, FeatureApis } from "./feature.ts";
-import { HostsState, installed, loadFeature, use } from "./hosts.ts";
-import type { BuiltinFeature } from "./internals.ts";
+import type { CoreFeature } from "./core-port.ts";
+import type {
+  PlaygroundEventDetailListener,
+  PlaygroundEventForwarder,
+  PlaygroundEventListener,
+} from "./events.ts";
+import type { Disposer, Feature, FeatureApis } from "./feature.ts";
+import { feature, HostsState, heard, installed, use } from "./hosts.ts";
 import {
   act,
   clearOutputs,
@@ -104,6 +109,7 @@ import type {
   Phase,
   PlaygroundOptions,
   PlaygroundState,
+  PlaygroundUpdate,
   Run,
   RunOptions,
 } from "./types.ts";
@@ -113,7 +119,7 @@ export type FeatureLoaders = {
   [N in keyof FeatureApis]?: (
     model: Model,
     options: PlaygroundOptions,
-  ) => Promise<BuiltinFeature<FeatureApis[N]>>;
+  ) => Promise<CoreFeature<FeatureApis[N]> | Feature<FeatureApis[N]>>;
 };
 
 let nextId = 0;
@@ -157,34 +163,14 @@ export class Model extends EventTarget {
   }
 
   /**
-   * Changes what a page may change on a live playground: where edits are kept
-   * (a new `storageKey` loads that key's program at once), `share`, `start`,
-   * `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`. `readOnly`
-   * and `editor` change the editor in place (D114: the selection, scroll and history stay;
-   * a higher rung loads its chunk now, a lower one keeps the text); the editor is made
+   * Changes what a page may change on a live playground (`PlaygroundUpdate`): where edits are
+   * kept (a new `storageKey` loads that key's program at once), `share`, `start`, `label`,
+   * `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `argv`, `inputs`.
+   * `readOnly` and `editor` change the editor in place (D114: the selection, scroll and history
+   * stay; a higher rung loads its chunk now, a lower one keeps the text); the editor is made
    * again for `label` and `disable`.
    */
-  update(
-    changes: Partial<
-      Pick<
-        PlaygroundOptions,
-        | "start"
-        | "label"
-        | "share"
-        | "storage"
-        | "storageKey"
-        | "runTimeout"
-        | "readOnly"
-        | "editor"
-        | "disable"
-        | "keymap"
-        | "live"
-        | "markers"
-        | "bands"
-        | "removed"
-      >
-    >,
-  ): void {
+  update(changes: PlaygroundUpdate): void {
     const options = this.#m.options as unknown as Record<string, unknown>;
     const editorOnes = ["label", "disable"];
     let rebuild = false;
@@ -499,19 +485,46 @@ export class Model extends EventTarget {
 
   /**
    * Installs `feature` once (its `needs` first) and gives its API; the same API after. A
-   * built-in feature gets the model's internals too; a third party's gets `FeatureHost` and
-   * nothing more, and its name has a dot (`acme.grader`).
+   * built-in feature (`cellsFeature`, …) gets the core's port and the model's internals too; a
+   * third party's gets `FeatureHost` and nothing more, and its name has a dot (`acme.grader`).
    */
-  use<Api>(feature: Feature<Api>): Api {
+  use<Api>(feature: Feature<Api>): Api;
+  use<Api>(feature: CoreFeature<Api>): Api;
+  use<Api>(feature: Feature<Api> | CoreFeature<Api>): Api {
     return use(this.#m, feature);
   }
 
   /**
-   * Installs the built-in feature `name` (a row of `modules.ts`), importing its chunk now. A
-   * model that came from `createModel()` has no loader: it takes `use(feature)` instead.
+   * The API of the feature `name`. A built-in one (a row of the core's table,
+   * `../features/table.ts`) is installed first if it is not, importing its chunk now; a model
+   * that came from `createModel()` has no table and rejects: it takes `use(feature)`. A site's
+   * feature (a name with a dot) is the one `use()` installed, else a `TypeError`.
    */
-  loadFeature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]> {
-    return loadFeature(this.#m, name);
+  feature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]> {
+    return feature(this.#m, name);
+  }
+
+  /**
+   * Hears every event the playground dispatches, the framework's (`playground-…`) and a site's
+   * feature's (a name with a dot): the element forwards them with it. Returning `false` cancels a
+   * cancelable one for the feature that dispatched it.
+   */
+  onEvent(listener: PlaygroundEventListener): Disposer;
+  onEvent(listener: PlaygroundEventDetailListener): Disposer;
+  onEvent(listener: PlaygroundEventForwarder): Disposer;
+  onEvent(
+    listener: PlaygroundEventListener | PlaygroundEventDetailListener | PlaygroundEventForwarder,
+  ): Disposer {
+    const listeners = this.#m.hosts.listeners;
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  }
+
+  /** Also hands the event to `onEvent`'s listeners, after the DOM's. */
+  override dispatchEvent(event: Event): boolean {
+    super.dispatchEvent(event);
+    if (!heard(this.#m, event)) event.preventDefault();
+    return !event.defaultPrevented;
   }
 
   /** The API of the built-in feature `name` if it is installed, else nothing (it does not load it). */

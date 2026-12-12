@@ -1,5 +1,16 @@
 # Migrating
 
+## One host for every feature (D137)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `model.loadFeature(name)` | `model.feature(name)`; a site's feature by its name is the one `use()` installed | `s/\.loadFeature(/.feature(/g` |
+| a feature's `host.document(get)`, which returned the way to remove it | `host.document.contribute(get)`, which returns `{ invalidate(), remove() }`; `get` may return nothing | `s/host\.document(/host.document.contribute(/g` |
+| `host.onCode(listener)` | `host.document.onCode(listener)` | `s/host\.onCode(/host.document.onCode(/g` |
+| `host.link(methods).request(method, params, { signal })`, and the type `Link` | `host.engine.call(METHOD.hover, params, { signal })` with a row of `METHOD` from `paidia/core`; leave `textDocument.uri` out, the host names the document. The answer of a query is a `Deferred`: `.validate(schema)` reads it | none: name the row |
+| a `DocumentPart` without a name | `name` is required: a cell's id or label, what a message calls the part | add `name` |
+| the `playground-input` event with no detail | `detail` is `{ output }`, the output whose inputs changed | none |
+
 ## The npm package in two trees (D135)
 
 | Before | Now | `sed` |

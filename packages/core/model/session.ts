@@ -112,7 +112,7 @@ function bind(me: Parts, conn: Connection): void {
   me.session.conn = conn;
   // A package with a worker on the site's remote needs the feature that asks the reader first.
   if (conn.remote.facts !== undefined && me.hosts.loaders && !me.hosts.features.has("remote"))
-    void me.model.loadFeature("remote").catch(() => undefined);
+    void me.model.feature("remote").catch(() => undefined);
   // An output that asks the reader for input up front gets its fields' feature (D91).
   if (
     me.options.inputs &&
@@ -120,7 +120,7 @@ function bind(me: Parts, conn: Connection): void {
     !me.hosts.features.has("input") &&
     conn.package.manifest.outputs.some((o) => o.takes?.length || o.options?.length)
   )
-    void me.model.loadFeature("input").catch(() => undefined);
+    void me.model.feature("input").catch(() => undefined);
   for (const client of me.hosts.clients) client.bind?.(conn);
   me.session.offEngine = conn.onState((s) => engineChanged(me, conn, s));
   engineChanged(me, conn, conn.state);
@@ -353,10 +353,10 @@ export async function connect(me: Parts, l: Connection): Promise<void> {
     !me.hosts.features.has("lsp") &&
     me.hosts.loaders?.lsp
   )
-    await me.model.loadFeature("lsp").catch(() => undefined);
+    await me.model.feature("lsp").catch(() => undefined);
   // This browser runs a fallback variant: the feature says what it lacks of the first's (D94, D130).
   if (l.package.download.variant > 0 && me.hosts.loaders?.degradations)
-    await me.model.loadFeature("degradations").catch(() => undefined);
+    await me.model.feature("degradations").catch(() => undefined);
   await Promise.all([...me.hosts.clients].map((client) => client.connect?.(l)));
 }
 

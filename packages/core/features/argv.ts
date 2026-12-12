@@ -7,7 +7,7 @@
 import { splitArgv } from "../argv.ts";
 import { builtin } from "../model/internals.ts";
 
-/** What `loadFeature("argv")` gives: nothing, it only supplies the page's `argv` to each run. */
+/** What `feature("argv")` gives: nothing, it only supplies the page's `argv` to each run. */
 export type ArgvApi = Record<never, never>;
 
 declare module "../model/feature.ts" {

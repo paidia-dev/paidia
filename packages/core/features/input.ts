@@ -23,7 +23,7 @@ import type { InputKeys, InputKind, InputValues } from "../model/types.ts";
 import type { ProgramInput } from "../storage.ts";
 import { splitArgv } from "../argv.ts";
 
-/** What `loadFeature("input")` gives. */
+/** What `feature("input")` gives. */
 export interface InputApi {
   /** Sets fields of an output; the fields and storage follow. */
   set(output: string, values: Partial<InputValues>): void;
@@ -106,7 +106,7 @@ export const input = /* @__PURE__ */ builtin<InputApi>("input", (host) => {
     if (!was) return;
     slice.set({ input: { ...now, [output]: { ...was, ...values } } });
     // Storage keeps the reader's input as it keeps an edit of the code.
-    model.dispatchEvent(new CustomEvent("playground-input"));
+    model.dispatchEvent(new CustomEvent("playground-input", { detail: { output } }));
   };
 
   const carried = (): ProgramInput | undefined => {

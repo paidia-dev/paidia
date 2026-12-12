@@ -16,7 +16,7 @@ import { resolveRange, toCodeRange, toDocumentRange } from "../code-range.ts";
 import { builtin } from "../model/internals.ts";
 import type { Band, MarksKeys } from "../model/types.ts";
 
-/** What `loadFeature("marks")` gives, and the facade's `mark()` and `link()` call. */
+/** What `feature("marks")` gives, and the facade's `mark()` and `link()` call. */
 export interface MarksApi {
   /** Marks `ranges` (none clears them); `scroll` brings the first into view. */
   mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;

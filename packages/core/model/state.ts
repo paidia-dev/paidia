@@ -15,6 +15,7 @@ import { createStore, type Store, share } from "../store.ts";
 import { trackText } from "./document.ts";
 import { readOnly } from "./editor-attach.ts";
 import type { Slice } from "./feature.ts";
+import { featureStates } from "./hosts.ts";
 import { snapshotOf, staleOuts } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { hasLanguageServer } from "./session.ts";
@@ -144,6 +145,24 @@ export function fire(me: Parts, type: keyof PlaygroundEventMap, detail: unknown)
   me.model.dispatchEvent(new CustomEvent(type, { detail }));
 }
 
+/** The states for `:state()`: the model's own by its state, then the features' (`host.state`), sorted. */
+function statesOf(me: Parts, state: PlaygroundState): readonly string[] {
+  const states = featureStates(me);
+  if (state.package === "loading") states.push("loading");
+  if (state.package === "failed" || state.engine === "failed") states.push("failed");
+  if (state.engine === "idle" && state.package === "loaded") states.push("idle");
+  if (state.engine === "loading" || state.engine === "starting") states.push("activating");
+  if (state.engine === "ready") states.push("ready");
+  if (state.engine === "restarting") states.push("restarting");
+  if (state.running.length > 0) states.push("running");
+  if (state.stale.length > 0) states.push("stale");
+  if (state.server === "starting") states.push("server-starting");
+  if (state.server === "ready") states.push("server-ready");
+  if (state.variant?.fallback) states.push("fallback");
+  // A built-in feature may hold a name the model gives itself too: listed once.
+  return [...new Set(states)].sort();
+}
+
 function phase(me: Parts): Phase {
   if (me.disposed) return "ended";
   if (me.outputs.running.size > 0) return "running";
@@ -170,6 +189,7 @@ function coreSlices(me: Parts): CoreSlices {
     // As `refresh()` computed it last.
     state: slice(() => ({
       state: me.state.current,
+      states: statesOf(me, me.state.current),
       phase: phase(me),
       examples: me.session.conn?.package.manifest.examples.length ?? 0,
     })),

@@ -140,6 +140,13 @@ export function rungChanged(me: Parts): void {
   refresh(me);
 }
 
+/**
+ * The features' editor parts changed (`host.editor.part()`, `me.hosts.editorParts`): the editor
+ * mounted now takes them. Not applied yet: until the editor's extension point is built, a part
+ * reaches no editor.
+ */
+export function editorPartsChanged(_me: Parts): void {}
+
 /** The editor goes, its text stays: the page's own code shows again (`editor="none"`). */
 function dropEditor(me: Parts): void {
   const editor = me.attach.editor;

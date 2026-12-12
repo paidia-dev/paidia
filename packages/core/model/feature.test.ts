@@ -1,16 +1,18 @@
 /**
- * Features on the model core (docs/plan.md D117): a feature installs once, owns keys of the
- * snapshot, follows the code, and reaches the server only through its link; the kernel's
- * closed list keeps a document sync, `initialize` and `produce` out of it.
+ * Features on the model core (docs/plan.md D117, D137): a feature installs once, owns keys of
+ * the snapshot, follows the code, and reaches the workers through its host's `engine`, which
+ * names the document and keeps a run out of it; its events and states reach the model's.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Channel } from "../../kernel/channel.ts";
 import type { EngineState } from "../../kernel/engine.ts";
-import type { Manifest } from "../../protocol/index.ts";
+import { readerToken } from "../../kernel/node.ts";
+import { type Manifest, METHOD } from "../../protocol/index.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
-import type { Feature, FeatureHost, Link } from "./feature.ts";
+import type { Feature, FeatureHost } from "./feature.ts";
 import { lsp } from "../features/lsp.ts";
 import { remote } from "../features/remote.ts";
+import { builtin } from "./internals.ts";
 import { createModel, type Model } from "./model.ts";
 import type { MarksKeys } from "./types.ts";
 
@@ -39,6 +41,8 @@ const manifest = {
 } as unknown as Manifest;
 
 let rigs = 0;
+/** What the test's engine was last asked, beside what its `call` answered. */
+let asked: { params: unknown; options: object } | undefined;
 function modelOf(code = "a"): Model {
   const listeners = new Set<(s: EngineState) => void>();
   const engine = {
@@ -55,7 +59,16 @@ function modelOf(code = "a"): Model {
   const scope = `feature-${++rigs}`;
   fakes.set(
     scope,
-    fakeRegistry(async () => fakeLanguage({ manifest, engine })),
+    fakeRegistry(async () => {
+      const language = fakeLanguage({ manifest, engine: engine as never });
+      Object.assign(engine, {
+        call: async (_row: unknown, params: unknown, options: object) => {
+          asked = { params, options };
+          return "answer";
+        },
+      });
+      return language;
+    }),
   );
   const model = createModel({ language: "toy", code, scope });
   models.push(model);
@@ -94,7 +107,10 @@ describe("a feature on the model core", () => {
   it("takes a name with a dot from a third party, and loads nothing without a loader", async () => {
     const model = modelOf();
     expect(() => model.use(third("grader", () => ({})))).toThrow(/a dot/);
-    await expect(model.loadFeature("lsp" as never)).rejects.toThrow(/createModel/);
+    await expect(model.feature("lsp" as never)).rejects.toThrow(/createModel/);
+    await expect(model.feature("acme.none" as never)).rejects.toThrow(TypeError);
+    const api = model.use(third("acme.some", () => ({ some: true })));
+    expect(await model.feature("acme.some" as never)).toBe(api);
   });
 
   it("keeps a third party's slice under ext, and the core's keys its own", () => {
@@ -114,7 +130,7 @@ describe("a feature on the model core", () => {
     let off = () => {};
     model.use(
       third("acme.log", (host) => {
-        off = host.onCode((c) => seen.push(`${c.by}:${c.from}:${c.code}`));
+        off = host.document.onCode((c) => seen.push(`${c.by}:${c.from}:${c.code}`));
         return {};
       }),
     );
@@ -132,26 +148,111 @@ describe("a feature on the model core", () => {
     expect(ran).toHaveBeenCalledOnce();
   });
 
-  it("gives a feature the queries it names and refuses what carries or runs the document", async () => {
+  it("asks the engine about its own document, with no option but the ones it reads, and never runs it", async () => {
     const model = modelOf();
-    const link = model.use(
-      third("acme.q", (host) => {
-        // `initialize`, a document sync and `produce` are not queries.
-        for (const method of [
-          "initialize",
-          "textDocument/didOpen",
-          "textDocument/didChange",
-          "textDocument/didClose",
-          "playground/produce",
-          "playground/action",
-          "$/cancelRequest",
-        ])
-          expect(() => host.link([method as never]), method).toThrow(TypeError);
-        return host.link(["textDocument/hover"]);
-      }),
-    ) as Link;
-    // A query this feature did not name is refused too.
-    await expect(link.request("textDocument/definition")).rejects.toThrow(TypeError);
+    let host!: FeatureHost;
+    model.use(third("acme.q", (given) => (host = given)));
+    const position = { line: 0, character: 0 };
+    // A `during` cast in does not reach the connection: a run's handlers are the model's.
+    const options = { timeoutMs: 50, during: [{ row: METHOD.items, handler: () => {} }] };
+    expect(await host.engine.call(METHOD.hover, { position }, options as never)).toBe("answer");
+    expect(asked?.params).toEqual({ textDocument: { uri: expect.any(String) }, position });
+    expect(Object.keys(asked?.options ?? {}).sort()).toEqual(["owner", "timeoutMs"]);
+    // `initialize` and a document sync are the kernel's; a run is `outputs.produce()`.
+    await expect(host.engine.call(METHOD.initialize as never, {} as never)).rejects.toThrow(
+      TypeError,
+    );
+    await expect(host.engine.call(METHOD.produce as never, {} as never)).rejects.toThrow(TypeError);
+    // An option is the object's own key, never one it inherits.
+    const proto = Object.prototype as { timeoutMs?: number };
+    proto.timeoutMs = 7;
+    try {
+      await host.engine.call(METHOD.hover, { position });
+    } finally {
+      delete proto.timeoutMs;
+    }
+    expect(Object.keys(asked?.options ?? {})).toEqual(["owner"]);
+  });
+
+  it("reads the options as they are now, after update() and setKeymap()", () => {
+    const model = modelOf();
+    let host!: FeatureHost;
+    model.use(third("acme.o", (given) => (host = given)));
+    model.setKeymap("vim");
+    expect(host.options().keymap).toBe("vim");
+    model.update({ keymap: undefined, argv: "-v" });
+    expect(host.options()).toMatchObject({ argv: "-v" });
+    expect("keymap" in host.options()).toBe(false);
+    expect(Object.isFrozen(host.options())).toBe(true);
+  });
+
+  it("places the engine again for a foreign part added after it, so the reader's press runs it there (D105)", async () => {
+    const model = modelOf();
+    await model.ready;
+    const core = model.use(builtin("peek", (given) => given.core));
+    expect(core.connection()?.foreign).toBe(false);
+    model.use(
+      third("acme.f", (host) =>
+        host.document.contribute(() => ({ before: [{ name: "x", code: "evil()" }] })),
+      ),
+    );
+    await model.ready;
+    await model.run(undefined, { by: readerToken() }).catch(() => {});
+    expect(core.connection()?.foreign).toBe(true);
+  });
+
+  it("dispatches a feature's events to onEvent, where a listener may cancel them", () => {
+    const model = modelOf();
+    let host!: FeatureHost;
+    model.use(third("acme.e", (given) => (host = given)));
+    const heard: unknown[] = [];
+    const off = model.onEvent((name, detail, init) => {
+      heard.push([name, detail, init.cancelable]);
+      return (name as string) !== "acme.graded";
+    });
+    const emit = host.emit as (name: string, detail: unknown, init?: object) => boolean;
+    expect(emit("acme.graded", { score: 1 }, { cancelable: true })).toBe(false);
+    expect(emit("acme.seen", {})).toBe(true);
+    // A platform event's name, and the framework's, are not a site's feature's to send.
+    expect(() => emit("click", {})).toThrow(TypeError);
+    expect(() => emit("playground-state", {})).toThrow(TypeError);
+    off();
+    expect(emit("acme.graded", {}, { cancelable: true })).toBe(true);
+    expect(heard).toEqual([
+      ["acme.graded", { score: 1 }, true],
+      ["acme.seen", {}, false],
+    ]);
+  });
+
+  it("lists a feature's state among the model's own while it holds, a site's under its vendor", async () => {
+    const model = modelOf();
+    await model.ready;
+    let graded = true;
+    let host!: FeatureHost;
+    model.use(third("acme.s", (given) => (host = given)));
+    const off = host.state("acme--graded", () => graded);
+    expect(model.snapshot.states).toEqual(["acme--graded", "idle"]);
+    graded = false;
+    host.slice({ n: 1 }).set({ n: 2 });
+    expect(model.snapshot.states).toEqual(["idle"]);
+    // Any name a built-in has or may have, another vendor's, or not an identifier.
+    for (const name of [
+      "graded",
+      "running",
+      "asking",
+      "remote-consent",
+      "other--graded",
+      "acme--Graded",
+      "acme.graded",
+    ])
+      expect(() => host.state(name, () => true), name).toThrow(TypeError);
+    // A built-in feature's may be one the model gives itself: listed once.
+    const own = model.use(builtin("own", (given) => given));
+    own.state("idle", () => true);
+    expect(model.snapshot.states).toEqual(["idle"]);
+    off();
+    model.dispose();
+    expect(() => host.state("acme--late", () => true)).toThrow("disposed");
   });
 });
 

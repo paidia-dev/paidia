@@ -7,17 +7,21 @@
  *
  * The model needs a DOM only to show an editor (`attach()`); `catalog` reads
  * packages without starting an engine. Engines stay in the kernel (D111): a
- * model reaches one through its connection.
+ * model reaches one through its connection, a feature through its host's
+ * `engine`, with the rows of `METHOD` (D137).
  */
 export {
+  type By,
   type Catalog,
   type CatalogEntry,
   catalog,
   configure,
   defaultBase,
   diagnoseSandbox,
+  type Handler,
   type RemoteConfig,
 } from "../kernel/index.ts";
+export type { RangeInput } from "../data/snapshot.ts";
 export type {
   EditorAdapter,
   EditorFactory,
@@ -26,7 +30,17 @@ export type {
   Keymap,
 } from "./editor.ts";
 export type { Token } from "./highlight.ts";
+export { type Deferred, METHOD } from "../protocol/index.ts";
+export type {
+  PlaygroundEventDetailListener,
+  PlaygroundEventForwarder,
+  PlaygroundEventInit,
+  PlaygroundEventListener,
+  PlaygroundEventMap,
+  PlaygroundEvents,
+} from "./model/events.ts";
 export {
+  type CodeRange,
   createPlayground,
   type Diagnostic,
   type EditorRung,
@@ -38,10 +52,10 @@ export {
   type Phase,
   PlaygroundError,
   type Playground,
-  type PlaygroundEventMap,
   type PlaygroundOptions,
   type PlaygroundSnapshot,
   type PlaygroundState,
+  type PlaygroundUpdate,
   type RemoteState,
   type Run,
   type RunOptions,
@@ -50,13 +64,22 @@ export {
 } from "./facade.ts";
 export type {
   CodeChange,
+  ComposedDocument,
+  Contribution,
   Disposer,
   DocumentContribution,
   DocumentPart,
+  EditorContext,
+  EditorPart,
+  EngineCallOptions,
   Feature,
+  FeatureApis,
   FeatureHost,
-  Link,
+  FeatureParams,
+  RunInputs,
   Slice,
+  StartQuestion,
+  Trigger,
 } from "./model/feature.ts";
 export { type CellsApi, cells as cellsFeature } from "./features/cells.ts";
 export {
@@ -80,6 +103,7 @@ export {
   httpStorage,
   noStorage,
   type Program,
+  type Provenance,
   type Storage,
   webStorage,
 } from "./storage.ts";

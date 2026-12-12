@@ -20,7 +20,7 @@ import type { Provenance } from "../storage.ts";
 /** How long after a dependency's last change an editor that shows it is updated; a run does not wait. */
 const QUIET_MS = 300;
 
-/** What `loadFeature("cells")` gives. */
+/** What `feature("cells")` gives. */
 export interface CellsApi {
   /** The cells this one builds on that exist now, in the order named. */
   uses(): readonly Use[];
@@ -53,13 +53,14 @@ export const cells = /* @__PURE__ */ builtin<CellsApi>("cells", (host) => {
     usesError: usesError(),
   }));
 
-  host.document(() => {
+  host.document.contribute(() => {
     const { cells: found, error } = chain();
-    if (error) return { before: [], error };
+    if (error) return { error };
     return {
       before: found
         .filter((c) => c !== self)
         .map((c) => ({
+          name: c.id ?? c.label ?? "cell",
           setup: c.setup,
           prelude: c.prelude,
           code: c.code,

@@ -17,7 +17,7 @@ import { PlaygroundError } from "../../protocol/index.ts";
 import { builtin, reachesRemote } from "../model/internals.ts";
 import type { RemoteState } from "../model/types.ts";
 
-/** What `loadFeature("remote")` gives, and the facade's `nameRemoteHost()` calls. */
+/** What `feature("remote")` gives, and the facade's `nameRemoteHost()` calls. */
 export interface RemoteApi {
   /**
    * Registers an element that names the remote's host: a press through it may send code to the

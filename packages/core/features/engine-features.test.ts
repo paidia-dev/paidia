@@ -258,7 +258,7 @@ describe("a language server on the site's remote, Run in the browser (D125)", ()
     const foreign: Feature = {
       name: "acme.part",
       install: (host) => {
-        host.document(() => ({ before: [{ code: 'echo "before"' }] }));
+        host.document.contribute(() => ({ before: [{ name: "before", code: 'echo "before"' }] }));
         return {};
       },
     };
@@ -338,8 +338,8 @@ describe("the composed document's parts on the model core", () => {
   const part = (provenance?: "page" | "reader" | "foreign"): Feature => ({
     name: `acme.part${provenance ?? ""}`,
     install: (host) =>
-      host.document(() => ({
-        before: [{ code: 'echo "before"', ...(provenance ? { provenance } : {}) }],
+      host.document.contribute(() => ({
+        before: [{ name: "before", code: 'echo "before"', ...(provenance ? { provenance } : {}) }],
       })),
   });
 

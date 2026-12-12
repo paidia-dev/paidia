@@ -1,12 +1,15 @@
 /**
- * What the model gives a feature (docs/plan.md D117, D137): `use()` and `loadFeature()`, the
- * `FeatureHost` of a site's feature, and what a built-in one reaches beyond it (`Internals`,
- * `./internals.ts`).
+ * What the model gives a feature (docs/plan.md D117, D137): `use()` and `feature()`, the
+ * `FeatureHost` every feature gets, the core's port for a feature of its own table
+ * (`./core-port.ts`), and what a built-in one still reaches beyond them (`Internals`,
+ * `./internals.ts`) until it is moved onto the host. Each member of the host registers on the
+ * sets and loops the model already has: a hook is an `EngineClient`, a part of the document a
+ * contribution, a code listener a listener.
  */
 
-import type { Connection } from "../../kernel/index.ts";
-import { type Deferred, METHOD, type Method, type PageRequest } from "../../protocol/index.ts";
-import { unknown } from "../../protocol/schema.ts";
+import type { By, Connection } from "../../kernel/index.ts";
+import type { Method } from "../../protocol/index.ts";
+import type { CorePort, CoreFeature } from "./core-port.ts";
 import {
   composedDocument,
   contributed,
@@ -17,9 +20,15 @@ import {
   makeWhy,
   trust,
 } from "./document.ts";
-import { editorRung } from "./editor-attach.ts";
+import { editorPartsChanged, editorRung } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
-import type { Feature, FeatureApis, FeatureHost, Link, QueryMethod } from "./feature.ts";
+import type {
+  PlaygroundEventDetailListener,
+  PlaygroundEventForwarder,
+  PlaygroundEventListener,
+  PlaygroundEvents,
+} from "./events.ts";
+import type { EditorPart, Feature, FeatureApis, FeatureHost } from "./feature.ts";
 import {
   BUILTIN,
   type BuiltinFeature,
@@ -28,7 +37,7 @@ import {
   type Internals,
 } from "./internals.ts";
 import type { FeatureLoaders } from "./model.ts";
-import { scheduleLive } from "./outputs.ts";
+import { invalidate, scheduleLive } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import {
   asksServer,
@@ -42,6 +51,7 @@ import {
   uri,
 } from "./session.ts";
 import { featureSlice, refresh, touched } from "./state.ts";
+import type { PlaygroundOptions } from "./types.ts";
 
 /** A model's features: the loaders, what is installed, what follows the engine. */
 export class HostsState {
@@ -49,15 +59,48 @@ export class HostsState {
   readonly features = new Map<string, unknown>();
   readonly loading = new Map<string, Promise<unknown>>();
   readonly disposers: (() => void)[] = [];
-  /** What follows the engine and the editor: the language server's session. */
+  /** What follows the engine and the editor: the language server's session, the features' hooks. */
   readonly clients = new Set<EngineClient>();
+  /** The features' parts of the editor (`host.editor.part`). */
+  readonly editorParts = new Set<EditorPart>();
+  /** The states the features declare (`host.state`), by name. */
+  readonly states = new Map<string, () => boolean>();
+  /** Who hears every event the model dispatches (`model.onEvent`). */
+  readonly listeners = new Set<
+    PlaygroundEventListener | PlaygroundEventDetailListener | PlaygroundEventForwarder
+  >();
+  /** The rows the features serve (`host.engine.on`): one handler per row. */
+  readonly served = new Set<Method>();
 
   constructor(loaders: FeatureLoaders | undefined) {
     this.loaders = loaders;
   }
 }
 
-export function use<Api>(me: Parts, feature: Feature<Api>): Api {
+/**
+ * A built-in state's name: a lower-case CSS identifier, words joined by single hyphens
+ * (`:state(server-ready)`). A site's state is `<vendor>--<name>`, its feature's vendor (the
+ * name before the dot) and two hyphens, which no built-in name has (`:state(acme--graded)`).
+ */
+const STATE_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/** Whether a feature may hold the state `name`: a built-in one a plain name, a site's one with its vendor. */
+function stateName(feature: string, own: boolean, name: string): boolean {
+  if (own) return STATE_NAME.test(name);
+  const vendor = feature.slice(0, feature.indexOf("."));
+  return (
+    name.startsWith(`${vendor}--`) &&
+    STATE_NAME.test(vendor) &&
+    STATE_NAME.test(name.slice(vendor.length + 2))
+  );
+}
+
+/** An event's name the model dispatches and forwards: the framework's own, or a third party's with a dot. */
+export function forwarded(name: string): boolean {
+  return name.startsWith("playground-") || name.includes(".");
+}
+
+export function use<Api>(me: Parts, feature: Feature<Api> | CoreFeature<Api>): Api {
   if (me.hosts.features.has(feature.name)) return me.hosts.features.get(feature.name) as Api;
   if (me.disposed) throw new Error(`use(${feature.name}): the playground was disposed`);
   const own = (feature as Partial<BuiltinFeature>)[BUILTIN] === true;
@@ -66,27 +109,41 @@ export function use<Api>(me: Parts, feature: Feature<Api>): Api {
       `A feature of a third party has a dot in its name, like "acme.grader": "${feature.name}"`,
     );
   for (const need of feature.needs ?? []) me.model.use(need);
-  const api = feature.install(hostFor(me, feature, own));
+  const host = hostFor(me, feature, own);
+  const api = own
+    ? (feature as CoreFeature<Api>).install(
+        { ...host, core: internals(me) } as BuiltinHost,
+        port(me),
+      )
+    : (feature as Feature<Api>).install(host);
   me.hosts.features.set(feature.name, api);
   return api;
 }
 
-export function loadFeature<N extends keyof FeatureApis>(
-  me: Parts,
-  name: N,
-): Promise<FeatureApis[N]> {
+/**
+ * The API of the feature `name`: at once if it is installed; a built-in one is loaded by its
+ * row of the core's table. A site's feature (a name with a dot) is the one `use()` installed:
+ * once what is loading is in, a name nobody installed rejects with a `TypeError`.
+ */
+export function feature<N extends keyof FeatureApis>(me: Parts, name: N): Promise<FeatureApis[N]> {
   if (me.hosts.features.has(name))
     return Promise.resolve(me.hosts.features.get(name) as FeatureApis[N]);
   let loading = me.hosts.loading.get(name);
   if (!loading) {
     const load = me.hosts.loaders?.[name];
-    if (!load)
+    if (!load) {
+      if (name.includes("."))
+        return installed(me).then(() => {
+          if (me.hosts.features.has(name)) return me.hosts.features.get(name) as FeatureApis[N];
+          throw new TypeError(`no feature "${name}" is installed: use(feature) installs it`);
+        });
       return Promise.reject(
         new TypeError(
           `no loader for the feature "${name}": a model made by createModel() takes the feature you import, use(feature)`,
         ),
       );
-    loading = load(me.model, me.options).then((feature) => me.model.use(feature));
+    }
+    loading = load(me.model, me.options).then((loaded) => me.model.use(loaded));
     me.hosts.loading.set(name, loading);
     const done = () => me.hosts.loading.delete(name);
     loading.then(done, done);
@@ -100,26 +157,233 @@ export async function installed(me: Parts): Promise<void> {
     await Promise.all([...me.hosts.loading.values()]).catch(() => undefined);
 }
 
-function hostFor(me: Parts, feature: Feature, own: boolean): FeatureHost | BuiltinHost {
+/**
+ * The playground's options as a feature reads them: a frozen copy of its own keys, made at each
+ * call, so no write (`update()`, `setKeymap()`, `openKey()`) leaves one behind.
+ */
+export function featureOptions(me: Parts): Readonly<PlaygroundOptions> {
+  return Object.freeze({ ...me.options });
+}
+
+/** The states the features hold now, by their `holds()`. */
+export function featureStates(me: Parts): string[] {
+  const held: string[] = [];
+  for (const [name, holds] of me.hosts.states) if (holds()) held.push(name);
+  return held;
+}
+
+/** Hands an event the model dispatched to `onEvent`'s listeners; false when one cancelled it. */
+export function heard(me: Parts, event: Event): boolean {
+  if (me.hosts.listeners.size === 0 || !(event instanceof CustomEvent) || !forwarded(event.type))
+    return true;
+  let kept = true;
+  const init = { cancelable: event.cancelable };
+  for (const listener of [...me.hosts.listeners]) {
+    try {
+      const given = (listener as (name: string, detail: unknown, init: object) => unknown)(
+        event.type,
+        event.detail,
+        init,
+      );
+      if (given === false) kept = false;
+    } catch (error) {
+      // As a DOM listener's: reported, and the others still hear the event.
+      globalThis.reportError?.(error);
+    }
+  }
+  return kept;
+}
+
+/** A feature's part of the document changed: what follows the document follows it. */
+function documentMoved(me: Parts): void {
+  placeEngine(me);
+  scheduleLive(me);
+  void syncHeadless(me).catch(() => {});
+  touched(me, true);
+}
+
+/** Adds an engine client for one hook; the disposer takes it out. */
+function hook(me: Parts, client: EngineClient): () => void {
+  me.hosts.clients.add(client);
+  return () => void me.hosts.clients.delete(client);
+}
+
+/** `key` of `object` if the object has it itself, never what it inherits. */
+function ownKey<T extends object, K extends keyof T>(object: T, key: K): T[K] | undefined {
+  return Object.hasOwn(object, key) ? object[key] : undefined;
+}
+
+/** A feature's parameters with the playground's own document named. */
+function named(row: Method, params: unknown, conn: Connection): unknown {
+  if (!row.document || typeof params !== "object" || params === null) return params;
+  const { textDocument } = params as { textDocument?: object };
+  return { ...params, textDocument: { ...textDocument, uri: conn.uri } };
+}
+
+function hostFor(me: Parts, feature: Feature | CoreFeature, own: boolean): FeatureHost {
   const off =
     <T>(set: Set<T>, value: T) =>
     () =>
       void set.delete(value);
-  const host: FeatureHost = {
+  return {
     model: me.model,
+    options: () => featureOptions(me),
     slice: (initial, derive) => featureSlice(me, { name: feature.name, own }, initial, derive),
-    document: (contribute) => {
-      me.document.contributions.add(contribute);
-      return off(me.document.contributions, contribute);
+    document: {
+      contribute: (get) => {
+        // A part placed after the engine may be foreign: the engine is placed again (D105).
+        me.document.contributions.add(get);
+        documentMoved(me);
+        return {
+          invalidate: () => documentMoved(me),
+          remove: () => {
+            if (me.document.contributions.delete(get)) documentMoved(me);
+          },
+        };
+      },
+      onCode: (listener) => {
+        me.document.codeListeners.add(listener);
+        return off(me.document.codeListeners, listener);
+      },
+      composed: () => composedDocument(me),
     },
-    onCode: (listener) => {
-      me.document.codeListeners.add(listener);
-      return off(me.document.codeListeners, listener);
+    run: {
+      beforeRun: (before) => hook(me, { beforeRun: (by) => before(by) }),
+      inputs: (give) =>
+        hook(me, { inputs: (output, given, trigger) => give(output, given, trigger) }),
     },
-    link: (methods) => link(me, methods),
+    outputs: {
+      produce: (id, options = {}) => {
+        const range = ownKey(options, "range");
+        void me.model.run(id, range === undefined ? {} : { range }).then(undefined, () => {});
+      },
+      invalidate: (ids) => invalidate(me, ids),
+    },
+    hold: (question) =>
+      hook(me, { held: (_conn, kind, by, check = false) => question({ kind, by, check }) }),
+    editor: {
+      part: (part) => {
+        me.hosts.editorParts.add(part);
+        editorPartsChanged(me);
+        return () => {
+          if (me.hosts.editorParts.delete(part)) editorPartsChanged(me);
+        };
+      },
+    },
+    engine: {
+      call: async (row, params, options = {}) => {
+        if ((row as Method).admits === "run")
+          throw new TypeError(
+            `${row.name} runs the document: outputs.produce() asks for an output`,
+          );
+        // Own keys by name: what else the object carries (a `why`, a `during`) or inherits is not passed on.
+        const by = ownKey(options, "by");
+        const signal = ownKey(options, "signal");
+        const timeoutMs = ownKey(options, "timeoutMs");
+        await me.session.ready;
+        const conn = await placed(me);
+        if (me.disposed || !conn) throw new Error(`${row.name}: the playground was disposed`);
+        return conn.call(row, named(row, params, conn) as never, {
+          why: makeWhy(me, by ?? "host"),
+          ...(signal === undefined ? {} : { signal }),
+          ...(timeoutMs === undefined ? {} : { timeoutMs }),
+        });
+      },
+      tell: (row, params) => {
+        const conn = me.session.conn;
+        if (conn) conn.tell(row, named(row, params, conn) as never);
+      },
+      on: (row, handler) => {
+        if (me.hosts.served.has(row))
+          throw new TypeError(`${row.name} is served already: one handler per row`);
+        me.hosts.served.add(row);
+        let stop: (() => void) | undefined;
+        const serve = (conn: Connection) => {
+          stop?.();
+          try {
+            stop = conn.on(row, handler);
+          } catch (error) {
+            // One feature's row the model serves already is that feature's fault, not the start's.
+            stop = undefined;
+            globalThis.reportError?.(error);
+          }
+        };
+        const unhook = hook(me, { bind: serve });
+        if (me.session.conn) serve(me.session.conn);
+        return () => {
+          unhook();
+          stop?.();
+          stop = undefined;
+          me.hosts.served.delete(row);
+        };
+      },
+      onReady: (ready) =>
+        hook(me, {
+          connect: async () => {
+            await ready();
+          },
+        }),
+    },
+    emit: (name, detail, init = {}) => emit(me, own, name, detail, init.cancelable === true),
+    state: (name, holds) => {
+      if (me.disposed) throw new Error(`state(${name}): the playground was disposed`);
+      if (!stateName(feature.name, own, name))
+        throw new TypeError(
+          own
+            ? `a state is a lower-case CSS identifier: "${name}"`
+            : `a site's state is its vendor, two hyphens and a lower-case name, like "acme--graded": "${name}"`,
+        );
+      if (me.hosts.states.has(name)) throw new TypeError(`the state "${name}" is held already`);
+      me.hosts.states.set(name, holds);
+      refresh(me, true);
+      return () => {
+        if (me.hosts.states.get(name) !== holds) return;
+        me.hosts.states.delete(name);
+        refresh(me, true);
+      };
+    },
+    onReset: (reset) =>
+      hook(me, {
+        reset: async () => {
+          await reset();
+        },
+      }),
     onDispose: (run) => void me.hosts.disposers.push(run),
   };
-  return own ? { ...host, core: internals(me) } : host;
+}
+
+/**
+ * Dispatches a feature's event on the model, where `onEvent`'s listeners hear it. A built-in
+ * feature's name starts with `playground-`; a third party's has a dot and does not, so it never
+ * passes for the framework's own.
+ */
+function emit<K extends keyof PlaygroundEvents>(
+  me: Parts,
+  own: boolean,
+  name: K,
+  detail: PlaygroundEvents[K],
+  cancelable: boolean,
+): boolean {
+  const framework = typeof name === "string" && name.startsWith("playground-");
+  if (typeof name !== "string" || (own ? !framework : framework || !name.includes(".")))
+    throw new TypeError(
+      own
+        ? `a built-in feature's event is named playground-…: "${String(name)}"`
+        : `a feature's event has a dot in its name, like "acme.graded": "${String(name)}"`,
+    );
+  return me.model.dispatchEvent(new CustomEvent(name, { detail, cancelable }));
+}
+
+/** The core's port (`./core-port.ts`): only a feature of the core's own table gets it. */
+function port(me: Parts): CorePort {
+  return {
+    source: (source) => {
+      me.document.sources.add(source);
+      return () => void me.document.sources.delete(source);
+    },
+    loadStored: (force) => loadStored(me, force),
+    fallback: (text) => fallbackText(me, text),
+  };
 }
 
 /** What a built-in feature reaches beyond `FeatureHost` (`internals.ts`). */
@@ -129,7 +393,7 @@ function internals(me: Parts): Internals {
     ready: me.session.ready,
     connection: () => me.session.conn,
     package: () => (me.session.conn as Connection).package,
-    why: (by) => makeWhy(me, by),
+    why: (by: By | "auto") => makeWhy(me, by),
     document: () => composedDocument(me),
     trust: () => trust(me),
     autorun: async () => {
@@ -178,36 +442,6 @@ function internals(me: Parts): Internals {
       // A feature loaded after the editor was made (`lsp` loads when the engine connects) follows it from now.
       if (me.attach.editor) client.editor?.(me.attach.editor, me.session.conn);
       return () => void me.hosts.clients.delete(client);
-    },
-  };
-}
-
-/** The rows of the language server's queries, by name: none needs an admission (D133). */
-const queries: ReadonlyMap<
-  string,
-  PageRequest<unknown, Deferred, "none">
-> = /* @__PURE__ */ new Map(
-  Object.values<Method>(METHOD)
-    .filter(({ from, role }) => from === "host" && role === "lsp")
-    .map((row) => [row.name, row as PageRequest<unknown, Deferred, "none">]),
-);
-
-/** The language server's queries from the methods a feature named, and no other method (D117). */
-function link(me: Parts, methods: readonly QueryMethod[]): Link {
-  for (const m of methods)
-    if (!queries.has(m))
-      throw new TypeError(
-        `${m} is not a query: a feature's link sends only ${[...queries.keys()].join(", ")}`,
-      );
-  const named = new Set<string>(methods);
-  return {
-    request: async <T>(method: QueryMethod, params?: unknown, options = {}) => {
-      const row = named.has(method) ? queries.get(method) : undefined;
-      if (!row) throw new TypeError(`this feature's link did not name ${method}`);
-      await me.session.ready;
-      const answer = await (await placed(me)).call(row, params, options);
-      const read = answer.validate(unknown());
-      return (read.ok ? read.value : undefined) as T;
     },
   };
 }

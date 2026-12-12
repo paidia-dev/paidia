@@ -1,23 +1,37 @@
 /**
- * Features (docs/plan.md D117): what a playground has beyond the model core (the language
+ * Features (docs/plan.md D117, D137): what a playground has beyond the model core (the language
  * server's session and queries, storage, share links, cells, marks, examples, the remote's
- * state) is a feature. A feature is page code: it does what the site's own script can do and
- * gets nothing more from the framework. It reaches the public model, a slice of the snapshot,
- * parts of the document, the changes of the code, and the language server's queries through
- * `link()`; never a port, a launcher, a setting, a document sync, `initialize`, `start`, or
- * `produce` (a link refuses them).
+ * state) is a feature. A feature is page code: it does what the site's own script can do. It
+ * reaches the model through one host, `FeatureHost`, grouped by concern, the same for the
+ * framework's own features and a site's. What the kernel reserves (a start, a document sync,
+ * `initialize`, admission, the remote's consent, `autorun()`, and the code's provenance) is not
+ * on it: a feature of the core's own table that needs one gets a second argument
+ * (`./core-port.ts`).
  *
- * `use(feature)` installs one on a model, once; `loadFeature(name)` imports a built-in one by
- * its name in `modules.ts` (the facade and the elements use it). A site that bundles `createModel`
- * names the features it wants and its bundle holds those and no other.
+ * `use(feature)` installs one on a model, once; `feature(name)` gives its API, loading a
+ * built-in one by its row of the core's table (`../features/table.ts`). A site that bundles
+ * `createModel` names the features it wants and its bundle holds those and no other.
  *
- * Unstable until 1.0.0: a hook needs two users in the framework's own features, and one with a
- * single user at the release goes.
+ * Unstable until 1.0.0: a member needs two users in the framework's own features, or a site's
+ * feature that needs it, and one with a single user at the release goes.
  */
 
-import type { METHOD, PlaygroundError } from "../../protocol/index.ts";
+import type { Extension } from "@codemirror/state";
+import type { RangeInput } from "../../data/snapshot.ts";
+import type { By, Handler } from "../../kernel/index.ts";
+import type {
+  PageNotification,
+  PageRequest,
+  PlaygroundError,
+  Trigger,
+  WorkerMethod,
+} from "../../protocol/index.ts";
+import type { EditorFeature } from "../editor.ts";
 import type { Provenance } from "../storage.ts";
+import type { CoreFeature } from "./core-port.ts";
+import type { PlaygroundEvents } from "./events.ts";
 import type { Model } from "./model.ts";
+import type { PlaygroundOptions, RunOptions } from "./types.ts";
 
 /** Undoes what a hook registered. */
 export type Disposer = () => void;
@@ -45,11 +59,13 @@ export interface CodeChange {
 }
 
 /**
- * One piece of the document before the reader's own: a cell this one builds on, later a
- * hidden suffix or a file. `provenance` says who wrote it; absent means `foreign`, so a part
- * that does not know is never taken for the site's own (D109, D115).
+ * One piece of the document before the reader's own: a cell this one builds on. `provenance`
+ * says who wrote it; absent means `foreign`, so a part that does not know is never taken for the
+ * site's own (D109, D115).
  */
 export interface DocumentPart {
+  /** What a message calls it: a cell's id or label. */
+  readonly name: string;
   readonly setup?: string | undefined;
   readonly prelude?: string | undefined;
   readonly code: string;
@@ -60,31 +76,106 @@ export interface DocumentPart {
 
 /** What a feature puts before the reader's document, or why that cannot be done. */
 export interface DocumentContribution {
-  readonly before: readonly DocumentPart[];
+  readonly before?: readonly DocumentPart[] | undefined;
   /** A run refuses with it (a cycle, a dependency in another language). */
   readonly error?: PlaygroundError | undefined;
 }
 
-/** A question to the language server about the document, by its name in LSP (docs/protocol.md §4). */
-export type QueryMethod = Extract<
-  (typeof METHOD)[keyof typeof METHOD],
-  { from: "host"; role: "lsp" }
->["name"];
-
-/** The language server's queries from a feature: the methods it named, nothing else. */
-export interface Link {
-  /** `params` fit the method and name this playground's document; aborting `signal` cancels the query. */
-  request<T = unknown>(
-    method: QueryMethod,
-    params?: unknown,
-    options?: { timeoutMs?: number; signal?: AbortSignal },
-  ): Promise<T>;
+/** A feature's contribution to the document, once given (`host.document.contribute`). */
+export interface Contribution {
+  /**
+   * What it gives changed: the document is composed again, and what follows the document (the
+   * engine's place, the live outputs, the worker's text, the snapshot) follows.
+   */
+  invalidate(): void;
+  /** Takes it out of the document. */
+  remove(): void;
 }
 
-/** What a feature may touch. */
+/**
+ * The document as the package sees it: the parts features contribute, then setup, prelude and
+ * the reader's code, in one text.
+ */
+export interface ComposedDocument {
+  readonly text: string;
+  /** The document's line (from 0) where the reader's code starts. */
+  readonly firstLine: number;
+  /** The offset where the reader's code starts. */
+  readonly codeStart: number;
+  /** The offset where the contributed parts end and the playground's own document starts (0 without any). */
+  readonly usesEnd: number;
+  /** The lines the contributed parts take. */
+  readonly usesLines: number;
+  /** `documentHash(text)`: what an output's staleness compares. */
+  readonly hash: string;
+  /** Who wrote it: its most foreign part, a part that does not say counting as `foreign` (D109, D115). */
+  readonly provenance: Provenance;
+}
+
+/** What a run gives its output up front (D84, D91): the input text, the program's arguments, the options chosen. */
+export type RunInputs = Pick<RunOptions, "stdin" | "argv" | "options">;
+
+/** What asked for an output: Run (`run`), the reader's edit (`change`), a view that shows it (`demand`). */
+export type { Trigger };
+
+/**
+ * A start about to happen, which a feature may hold back (`host.hold`): a press of the reader's
+ * (`reader`), the site's call (`host`), or an output that follows the code (`auto`). `by` is the
+ * event that caused it, after the kernel's admission judged it. `check`: the start is the
+ * language server's on a remote, not Run's (D125).
+ */
+export interface StartQuestion {
+  readonly kind: "reader" | "host" | "auto";
+  readonly by: By | "auto";
+  readonly check: boolean;
+}
+
+/** What an editor part is called with: the editor it is extended into, as it is now. */
+export interface EditorContext {
+  /** The offset in the editor's document where the reader's code starts (after the cells' text, setup and prelude). */
+  readonly codeStart: number;
+  /** The editor features the playground turned off (`disable`). */
+  readonly disabled: ReadonlySet<EditorFeature>;
+  /** The rung of the editor: a CodeMirror part exists on these two only. */
+  readonly rung: "basic" | "full";
+}
+
+/** A feature's part of the editor, per rung. The model keeps it and applies it at every mount and every change of rung. */
+export interface EditorPart {
+  /**
+   * `basic`, `full`: loaded once, then called for every editor that mounts and whenever its
+   * context changes; the result is extended into that editor. Not loaded on `none` or `plain`.
+   */
+  readonly codemirror?: { load(): Promise<(context: EditorContext) => Extension> } | undefined;
+}
+
+/**
+ * A row's parameters as a feature gives them: the host names the playground's own document
+ * (`textDocument.uri`), so a feature leaves the URI out.
+ */
+export type FeatureParams<P> = P extends { readonly textDocument: infer D }
+  ? Omit<P, "textDocument"> & { readonly textDocument?: Omit<D, "uri"> }
+  : P;
+
+/** What a feature's call says beside the parameters, read by name: nothing else reaches the connection. */
+export interface EngineCallOptions {
+  /** Who asks (D115): the event that caused it, or `"host"` (default) for the site's own call. */
+  readonly by?: By | undefined;
+  /** Aborting it cancels the request; the call rejects with an `AbortError`. */
+  readonly signal?: AbortSignal | undefined;
+  /** How long the worker may take, in ms; by default the row's own limit. */
+  readonly timeoutMs?: number | undefined;
+}
+
+/** What a feature may touch: one host, grouped by concern, the same for the framework's features and a site's. */
 export interface FeatureHost {
   /** The public model, nothing more. */
   readonly model: Model;
+  /**
+   * The playground's options as they are now: its own keys, frozen. `update()` changes some, so
+   * a feature reads them when it needs them, not once.
+   */
+  options(): Readonly<PlaygroundOptions>;
   /**
    * Snapshot keys this feature owns, with their first values. `derive` gives the part that
    * follows the model without an event: it is called once when a change moved something (the
@@ -93,19 +184,97 @@ export interface FeatureHost {
    * before what the other one `set` is in the snapshot.
    */
   slice<T extends object>(initial: T, derive?: () => Partial<T>): Slice<T>;
+  /** The document a run, the admission and the language server read. */
+  readonly document: {
+    /**
+     * Parts of the document before the reader's: each run and each admission sees the composed
+     * text, and the most foreign part decides the engine (D109, D115). `get` is asked whenever
+     * the document is composed; `invalidate()` says that what it gives changed.
+     */
+    contribute(get: () => DocumentContribution | undefined): Contribution;
+    /** Called with each change of the code. */
+    onCode(listener: (change: CodeChange) => void): Disposer;
+    /** The document as it is now. */
+    composed(): ComposedDocument;
+  };
+  /** What a run starts with. */
+  readonly run: {
+    /**
+     * Called when a run is about to start, once the engine is ready; the run waits for what it
+     * returns, and a rejection fails it. `by` is who asked, after the kernel's admission judged it.
+     */
+    beforeRun(hook: (by: By | "auto") => void | Promise<void>): Disposer;
+    /**
+     * What an output's run gets up front (D91): called with what the call of `run()` named and
+     * the hooks before this one gave; gives what the run sends. The call's own values should win.
+     */
+    inputs(hook: (output: string, given: RunInputs, trigger: Trigger) => RunInputs): Disposer;
+  };
+  /** The outputs. */
+  readonly outputs: {
+    /**
+     * Produces the output as the site's own call (`run(id)`): the model's limits, holds and the
+     * kernel's admission apply. Its result is in the snapshot.
+     */
+    produce(id: string, options?: { readonly range?: RangeInput }): void;
+    /** Makes these outputs' results stale though the document is as it was: what they came from is gone. */
+    invalidate(ids: Iterable<string>): void;
+  };
+  /** A question before a start: `true` holds it back. It can only hold a start back; admission still decides. */
+  hold(question: (start: StartQuestion) => boolean): Disposer;
+  /** The editor. */
+  readonly editor: {
+    /** Adds a part to every editor of this playground, now and after a remake or a change of rung. */
+    part(part: EditorPart): Disposer;
+  };
+  /** The package's workers, through the model's connection, under its rules. */
+  readonly engine: {
+    /**
+     * Sends a request about this playground's document and resolves with the answer. The host
+     * names the document and says why it asks (D115). A row that runs the document
+     * (`admits: "run"`) is a `TypeError`: an output is produced with `outputs.produce()`.
+     */
+    call<P, R>(
+      row: PageRequest<P, R, "none" | "check">,
+      params: FeatureParams<NoInfer<P>>,
+      options?: EngineCallOptions,
+    ): Promise<R>;
+    /** Sends a notification; nothing while no engine runs. */
+    tell<P>(row: PageNotification<P>, params: FeatureParams<NoInfer<P>>): void;
+    /**
+     * Serves a method the workers send, on the connection there is now and on each later one.
+     * Register it before the first start: a host feature is named at `initialize` only if a
+     * handler serves it then. One handler per row.
+     */
+    on<P, R>(row: WorkerMethod<P, R>, handler: NoInfer<Handler<P, R>>): Disposer;
+    /**
+     * Called each time the engine is ready, and again before a run or `activate()` uses it, so
+     * once or more per start; the run and `activate()` wait for what it returns.
+     */
+    onReady(hook: () => void | Promise<void>): Disposer;
+  };
   /**
-   * Parts of the document before the reader's: each run and each admission sees the composed
-   * text, and the most foreign part decides the engine (D109, D115).
+   * Dispatches an event on the playground, which the element forwards (`model.onEvent`). A
+   * built-in feature's names start with `playground-`; a site's have a dot and do not
+   * (`acme.graded`). Any other name, a platform event's (`click`, `input`, …) among them, is a
+   * `TypeError`. Only `cancelable` is taken from `init`. False when a listener cancelled it.
    */
-  document(contribute: () => DocumentContribution): Disposer;
-  /** Called with each change of the code (storage). */
-  onCode(listener: (change: CodeChange) => void): Disposer;
+  emit<K extends keyof PlaygroundEvents>(
+    name: K,
+    detail: PlaygroundEvents[K],
+    init?: { readonly cancelable?: boolean },
+  ): boolean;
   /**
-   * The language server's queries from `methods`. A method that carries or runs the document
-   * (`initialize`, `textDocument/didOpen`, `playground/produce`) is refused with a `TypeError`.
+   * A state the snapshot lists (`snapshot.states`) while `holds()` says so; it is asked at each
+   * change of the snapshot. A site's state is its feature's vendor (the name before the dot), two
+   * hyphens and a lower-case CSS identifier (`acme--graded`, `:state(acme--graded)`), so it never
+   * takes a built-in name; a built-in feature's is the identifier alone. Another name, one held
+   * already, or a call after `dispose()` is an error.
    */
-  link(methods: readonly QueryMethod[]): Link;
-  /** Runs once when the model is disposed. */
+  state(name: string, holds: () => boolean): Disposer;
+  /** Called when the playground is reset (`reset()`): the code is the page's again. `reset()` waits for what it returns. */
+  onReset(hook: () => void | Promise<void>): Disposer;
+  /** Runs once when the model is disposed, before its connection closes. */
   onDispose(run: () => void): void;
 }
 
@@ -113,15 +282,15 @@ export interface FeatureHost {
 export interface Feature<Api = unknown> {
   /** One per playground; built-in names have no dot, a third party's do (`acme.grader`). */
   readonly name: string;
-  /** Installed first, in order. */
-  readonly needs?: readonly Feature[];
+  /** Installed first, in order: a site's features or the core's (`cellsFeature`, …). */
+  readonly needs?: readonly (Feature | CoreFeature)[];
   install(host: FeatureHost): Api;
 }
 
 /**
- * The API of each built-in feature by its name in `modules.ts`, filled in by the feature's
- * own module (interface augmentation): a bundle type-checks `loadFeature("lsp")` only once it
- * imports the module.
+ * The API of each feature by its name, filled in by the feature's own module (interface
+ * augmentation): `feature("lsp")` type-checks only once that module is in the program. A site's
+ * feature augments it from its own module, under its name with a dot.
  */
 // biome-ignore lint/suspicious/noEmptyInterface: augmented by each feature's module
 export interface FeatureApis {}

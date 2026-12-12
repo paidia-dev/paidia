@@ -8,7 +8,7 @@ import { type LineDiff, diffText } from "../diff.ts";
 import { builtin } from "../model/internals.ts";
 import type { DiffKeys, OutputSnapshot } from "../model/types.ts";
 
-/** What `loadFeature("diff")` gives, and the facade's `diff()` and `pin()` call. */
+/** What `feature("diff")` gives, and the facade's `diff()` and `pin()` call. */
 export interface DiffApi {
   /** The lines of output `a` against `b`: an output's id, or a snapshot of one (what `pinned` holds). */
   diff(a: string | OutputSnapshot, b: string | OutputSnapshot): LineDiff;

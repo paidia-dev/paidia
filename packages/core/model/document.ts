@@ -14,9 +14,14 @@ import type { DocumentLayout } from "../code-range.ts";
 import type { Playground } from "../facade.ts";
 import type { Provenance } from "../storage.ts";
 import { needEditor, readOnly, remakeEditor } from "./editor-attach.ts";
-import type { CodeChange, DocumentContribution, DocumentPart } from "./feature.ts";
+import type { StoredSource } from "./core-port.ts";
+import type {
+  CodeChange,
+  ComposedDocument,
+  DocumentContribution,
+  DocumentPart,
+} from "./feature.ts";
 import { installed } from "./hosts.ts";
-import type { ComposedDocument, StoredSource } from "./internals.ts";
 import type { Parts } from "./parts.ts";
 import { placeEngine, syncHeadless } from "./session.ts";
 import { fire, refresh, touched } from "./state.ts";
@@ -46,7 +51,7 @@ export class DocumentState {
   loaded!: Promise<void>;
   nextBy: "host" | undefined;
   readonly codeListeners = new Set<(change: CodeChange) => void>();
-  readonly contributions = new Set<() => DocumentContribution>();
+  readonly contributions = new Set<() => DocumentContribution | undefined>();
   /** Where code may come from at the start: a share link, a store. */
   readonly sources = new Set<StoredSource>();
   edited = false;
@@ -67,9 +72,13 @@ export class DocumentState {
  * builds on count, so a page cell that builds on a link's code runs where that code does.
  */
 export function trust(me: Parts): Provenance {
+  return trustOf(me, contributed(me).before);
+}
+
+function trustOf(me: Parts, before: readonly DocumentPart[]): Provenance {
   if (me.document.provenance === "foreign") return "foreign";
   // A part that does not say who wrote it is foreign (D117).
-  for (const part of contributed(me).before)
+  for (const part of before)
     if (part.provenance === undefined || part.provenance === "foreign") return "foreign";
   return me.document.provenance;
 }
@@ -166,8 +175,8 @@ export function contributed(me: Parts): { before: DocumentPart[]; error?: Playgr
   let error: PlaygroundError | undefined;
   for (const contribute of me.document.contributions) {
     const given = contribute();
-    before.push(...given.before);
-    error ??= given.error;
+    before.push(...(given?.before ?? []));
+    error ??= given?.error;
   }
   return { before, ...(error ? { error } : {}) };
 }
@@ -175,16 +184,18 @@ export function contributed(me: Parts): { before: DocumentPart[]; error?: Playgr
 /** The parts in order, the reader's own last, as the composition reads them. */
 function composable(
   me: Parts,
+  before: readonly DocumentPart[] = contributed(me).before,
 ): { setup: string | undefined; prelude: string | undefined; code: string }[] {
   return [
-    ...contributed(me).before,
+    ...before,
     { setup: me.document.setup, prelude: me.document.prelude, code: me.document.code },
   ].map((p) => ({ setup: p.setup, prelude: p.prelude, code: p.code }));
 }
 
 export function composedDocument(me: Parts): ComposedDocument {
-  const composed = composeChain(composable(me), me.session.conn?.package.manifest);
-  return { ...composed, hash: documentHash(composed.text) };
+  const { before } = contributed(me);
+  const composed = composeChain(composable(me, before), me.session.conn?.package.manifest);
+  return { ...composed, hash: documentHash(composed.text), provenance: trustOf(me, before) };
 }
 
 /** What an editor holds before the code: the used cells' documents, the setup and the prelude (D49, D92). */

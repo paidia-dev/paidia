@@ -1,0 +1,309 @@
+/**
+ * The types a feature, a view, the element and the editor write against (docs/plan.md D137),
+ * held by the calls their users write: `tsc` checks this file (`lint`), and a function below is
+ * never run. One block per kind of user.
+ */
+import type { Extension } from "@codemirror/state";
+import { describe, expectTypeOf, it } from "vitest";
+import type { By } from "../../kernel/index.ts";
+import {
+  type Deferred,
+  type Manifest,
+  METHOD,
+  type PageRequest,
+  type WorkerMethod,
+} from "../../protocol/index.ts";
+import type { Control } from "../controls/control.ts";
+import type { EditorFeature } from "../editor.ts";
+import type { Playground } from "../facade.ts";
+import type { AnyFeatureRow, FeatureRow, FeatureWhen, Placement } from "../features/table.ts";
+import { FEATURES } from "../features/table.ts";
+import type * as core from "../index.ts";
+import type { CoreFeature, CorePort, StoredSource } from "./core-port.ts";
+import type { editorPartsChanged } from "./editor-attach.ts";
+import type { PlaygroundEventMap, PlaygroundEvents } from "./events.ts";
+import type {
+  ComposedDocument,
+  Contribution,
+  Disposer,
+  DocumentContribution,
+  DocumentPart,
+  EditorContext,
+  EditorPart,
+  EngineCallOptions,
+  Feature,
+  FeatureApis,
+  FeatureHost,
+  RunInputs,
+  StartQuestion,
+  Trigger,
+} from "./feature.ts";
+import type { HostsState } from "./hosts.ts";
+import type { Model } from "./model.ts";
+import type { Parts } from "./parts.ts";
+import type { PlaygroundOptions, PlaygroundUpdate } from "./types.ts";
+
+// A site's events and feature, declared as a site does: on the package's entry.
+declare module "paidia/core" {
+  interface PlaygroundEvents {
+    "acme.counted": { n: number };
+  }
+  interface FeatureApis {
+    "acme.count": { count(): number };
+  }
+}
+
+describe("a site's augmentation of `paidia/core`", () => {
+  it("reaches emit, onEvent, addEventListener, feature() and a map built on the entry's", () => {
+    const site = async (host: FeatureHost, pg: Playground) => {
+      expectTypeOf(host.emit("acme.counted", { n: 1 })).toBeBoolean();
+      // @ts-expect-error the detail is the declared one.
+      host.emit("acme.counted", { n: "1" });
+      expectTypeOf(await pg.feature("acme.count")).toEqualTypeOf<{ count(): number }>();
+      pg.onEvent((name, detail) => {
+        if (name === "acme.counted") expectTypeOf(detail).toEqualTypeOf<{ n: number }>();
+      });
+      pg.addEventListener("acme.counted", (event) =>
+        expectTypeOf(event.detail).toEqualTypeOf<{ n: number }>(),
+      );
+    };
+    expectTypeOf(site).toBeFunction();
+    // An element's event map made from the entry's sees it too.
+    interface ElementEvents extends core.PlaygroundEventMap {}
+    expectTypeOf<ElementEvents["acme.counted"]>().toEqualTypeOf<CustomEvent<{ n: number }>>();
+  });
+
+  it("the names a site's feature writes are the entry's", () => {
+    expectTypeOf<core.By>().toEqualTypeOf<By>();
+    expectTypeOf<core.Deferred>().toEqualTypeOf<Deferred>();
+    expectTypeOf<core.Provenance>().toEqualTypeOf<"page" | "reader" | "foreign">();
+    expectTypeOf<core.RangeInput>().not.toBeAny();
+    expectTypeOf<core.Handler<string, number>>().not.toBeAny();
+    expectTypeOf<core.CodeRange>().not.toBeAny();
+    expectTypeOf<core.PlaygroundEvents>().toEqualTypeOf<PlaygroundEvents>();
+  });
+});
+
+describe("the editor's extension point", () => {
+  it("a feature's part, per rung, and where the model keeps it", () => {
+    expectTypeOf<FeatureHost["editor"]["part"]>().toEqualTypeOf<(part: EditorPart) => Disposer>();
+    expectTypeOf<NonNullable<EditorPart["codemirror"]>["load"]>().toEqualTypeOf<
+      () => Promise<(context: EditorContext) => Extension>
+    >();
+    expectTypeOf<EditorContext>().toEqualTypeOf<{
+      readonly codeStart: number;
+      readonly disabled: ReadonlySet<EditorFeature>;
+      readonly rung: "basic" | "full";
+    }>();
+    expectTypeOf<HostsState["editorParts"]>().toEqualTypeOf<Set<EditorPart>>();
+    expectTypeOf<typeof editorPartsChanged>().toEqualTypeOf<(me: Parts) => void>();
+  });
+});
+
+describe("a control's key and command", () => {
+  it("are data on the control", () => {
+    expectTypeOf<Control["key"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<Control["command"]>().toEqualTypeOf<true | undefined>();
+  });
+});
+
+describe("what a view and the element read of a playground", () => {
+  it("a feature's API by its name, the snapshot's parts and states, every event", () => {
+    const read = async (pg: Playground, model: Model) => {
+      expectTypeOf(await pg.feature("marks")).toEqualTypeOf<FeatureApis["marks"]>();
+      expectTypeOf(await model.feature("lsp")).toEqualTypeOf<FeatureApis["lsp"]>();
+      expectTypeOf(pg.select((s) => s.states).get()).toEqualTypeOf<readonly string[]>();
+      expectTypeOf(pg.snapshot.states).toEqualTypeOf<readonly string[]>();
+      expectTypeOf(pg.subscribe).toEqualTypeOf<(listener: () => void) => () => void>();
+      // One listener, every event, the detail narrowed by a test of the name.
+      const off = model.onEvent((name, detail, init) => {
+        expectTypeOf(init).toEqualTypeOf<core.PlaygroundEventInit>();
+        if (name === "playground-items")
+          expectTypeOf(detail).toEqualTypeOf<PlaygroundEvents["playground-items"]>();
+        if (name === "playground-input") expectTypeOf(detail).toEqualTypeOf<{ output: string }>();
+        return true;
+      });
+      expectTypeOf(off).toEqualTypeOf<Disposer>();
+      // As few of the three as it needs, and a block that returns nothing.
+      pg.onEvent((name) => void name);
+      pg.onEvent((name, detail) => {
+        if (name === "playground-change") expectTypeOf(detail.code).toBeString();
+      });
+      // The element's forwarder, written for any event by its name's type.
+      const forward = (host: HTMLElement) =>
+        model.onEvent((name, detail, init) =>
+          host.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, ...init })),
+        );
+      expectTypeOf(forward).returns.toEqualTypeOf<Disposer>();
+      const log = <K extends keyof PlaygroundEvents>(name: K, detail: PlaygroundEvents[K]) =>
+        console.log(name, detail);
+      pg.onEvent(log);
+    };
+    expectTypeOf(read).toBeFunction();
+    expectTypeOf<keyof PlaygroundEvents>().toEqualTypeOf<
+      | "playground-state"
+      | "playground-change"
+      | "playground-items"
+      | "playground-diagnostics"
+      | "playground-link"
+      | "playground-input"
+      | "acme.counted"
+    >();
+    expectTypeOf<PlaygroundEventMap["playground-state"]>().toEqualTypeOf<
+      CustomEvent<PlaygroundEvents["playground-state"]>
+    >();
+  });
+});
+
+describe("what a page changes on a live playground", () => {
+  it("argv and inputs among the rest, by the options' own names", () => {
+    const change = (pg: Playground, model: Model) => {
+      pg.update({ argv: "-v", inputs: ["stdin"] });
+      model.update({ inputs: true, editor: "plain", readOnly: true });
+      // An attribute taken away: `undefined` takes the option away.
+      const attribute = null as string | null;
+      model.update({ argv: attribute ?? undefined, label: undefined });
+    };
+    expectTypeOf(change).toBeFunction();
+    expectTypeOf<PlaygroundUpdate["argv"]>().toEqualTypeOf<PlaygroundOptions["argv"] | undefined>();
+    expectTypeOf<PlaygroundUpdate["inputs"]>().toEqualTypeOf<
+      PlaygroundOptions["inputs"] | undefined
+    >();
+    expectTypeOf<Parameters<Model["update"]>[0]>().toEqualTypeOf<PlaygroundUpdate>();
+  });
+});
+
+describe("a feature's host, by concern", () => {
+  it("the document: a contribution, the code's changes, the composed text", () => {
+    const feature: Feature<Contribution> = {
+      name: "acme.prelude",
+      install: (host) => {
+        expectTypeOf(host.options()).toEqualTypeOf<Readonly<PlaygroundOptions>>();
+        host.document.onCode((change) => expectTypeOf(change.code).toBeString());
+        expectTypeOf(host.document.composed()).toEqualTypeOf<ComposedDocument>();
+        expectTypeOf(host.document.composed().provenance).toEqualTypeOf<
+          "page" | "reader" | "foreign"
+        >();
+        return host.document.contribute(() => ({
+          before: [{ name: "prelude", code: "let x = 1", provenance: "page" }],
+        }));
+      },
+    };
+    expectTypeOf(feature).toMatchTypeOf<Feature>();
+    expectTypeOf<DocumentPart["name"]>().toEqualTypeOf<string>();
+    expectTypeOf<DocumentContribution["before"]>().toEqualTypeOf<
+      readonly DocumentPart[] | undefined
+    >();
+  });
+
+  it("a run: what it waits for, what it is given, what holds it back, what it made", () => {
+    const install = (host: FeatureHost) => {
+      // A session (a later wave's): it waits before a run and adds to what a run is given.
+      host.run.beforeRun(async (by) => {
+        expectTypeOf(by).toEqualTypeOf<By | "auto">();
+      });
+      host.run.inputs((output, given, trigger) => {
+        expectTypeOf(trigger).toEqualTypeOf<Trigger>();
+        return output === "run" ? { ...given, argv: ["-v"] } : given;
+      });
+      host.hold((start) => start.kind === "auto" && !start.check);
+      host.outputs.produce("run", { range: { from: 0, to: 4 } });
+      host.outputs.invalidate(["run", "tests"]);
+      host.onReset(async () => {});
+    };
+    expectTypeOf(install).toBeFunction();
+    expectTypeOf<RunInputs>().toEqualTypeOf<{
+      stdin?: string;
+      argv?: readonly string[];
+      options?: Readonly<Record<string, string>>;
+    }>();
+    expectTypeOf<StartQuestion["kind"]>().toEqualTypeOf<"reader" | "host" | "auto">();
+  });
+
+  it("the engine: a request by its row, a notification, a method the workers send", () => {
+    const ask = async (host: FeatureHost, signal: AbortSignal, by: By) => {
+      // The host names the document: a feature leaves the URI out.
+      const answer = await host.engine.call(
+        METHOD.hover,
+        { position: { line: 0, character: 4 } },
+        { by, signal, timeoutMs: 500 },
+      );
+      expectTypeOf(answer).toEqualTypeOf<Deferred>();
+      host.engine.tell(METHOD.release, { refs: ["r1"] });
+      // @ts-expect-error a cancellation is the kernel's to send.
+      host.engine.tell(METHOD.cancelRequest, { id: 1 });
+      host.engine.on(METHOD.diagnostics, async () => undefined);
+      host.engine.onReady(async () => {});
+      // @ts-expect-error a run is the model's: `outputs.produce()`.
+      await host.engine.call(METHOD.produce, { output: "run" });
+    };
+    expectTypeOf(ask).toBeFunction();
+    expectTypeOf<Parameters<FeatureHost["engine"]["call"]>[0]>().toEqualTypeOf<
+      PageRequest<unknown, unknown, "none" | "check">
+    >();
+    expectTypeOf<Parameters<FeatureHost["engine"]["on"]>[0]>().toEqualTypeOf<
+      WorkerMethod<unknown, unknown>
+    >();
+    // Who asks is said by `by`: no `why`, no `during` reaches the connection from a feature.
+    expectTypeOf<keyof EngineCallOptions>().toEqualTypeOf<"by" | "signal" | "timeoutMs">();
+  });
+
+  it("its events and its states", () => {
+    const declare = (host: FeatureHost) => {
+      const kept: boolean = host.emit(
+        "playground-items",
+        { output: "run", items: [], final: true } as never,
+        { cancelable: true },
+      );
+      expectTypeOf(kept).toBeBoolean();
+      expectTypeOf(host.state("acme--graded", () => true)).toEqualTypeOf<Disposer>();
+      host.onDispose(() => {});
+    };
+    expectTypeOf(declare).toBeFunction();
+  });
+});
+
+describe("the core's own features", () => {
+  it("a row of the table, its condition, and the port its feature gets", () => {
+    expectTypeOf(FEATURES).toEqualTypeOf<readonly AnyFeatureRow[]>();
+    expectTypeOf<FeatureRow<"lsp">["load"]>().toEqualTypeOf<
+      () => Promise<CoreFeature<FeatureApis["lsp"]>>
+    >();
+    expectTypeOf<FeatureWhen>().toEqualTypeOf<{
+      readonly option?: (options: Readonly<PlaygroundOptions>) => boolean;
+      readonly manifest?: (manifest: Manifest, options: Readonly<PlaygroundOptions>) => boolean;
+      readonly rung?: (rung: core.EditorRung, options: Readonly<PlaygroundOptions>) => boolean;
+      readonly placement?: (placement: Placement, options: Readonly<PlaygroundOptions>) => boolean;
+    }>();
+    expectTypeOf<CoreFeature["install"]>().toEqualTypeOf<
+      (host: FeatureHost, core: CorePort) => unknown
+    >();
+    expectTypeOf<CorePort>().toEqualTypeOf<{
+      source(source: StoredSource): () => void;
+      loadStored(force: boolean): Promise<boolean>;
+      fallback(text: string): void;
+    }>();
+  });
+
+  it("use() and needs take one as they take a site's", () => {
+    const install = (model: Model, cells: CoreFeature<{ uses(): readonly string[] }>) => {
+      expectTypeOf(model.use(cells)).toEqualTypeOf<{ uses(): readonly string[] }>();
+      // A site's feature written inline still types its host.
+      model.use({
+        name: "acme.a",
+        install: (host) => expectTypeOf(host).toEqualTypeOf<FeatureHost>(),
+      });
+      const after: Feature = { name: "acme.after", needs: [cells], install: () => {} };
+      return after;
+    };
+    expectTypeOf(install).toBeFunction();
+  });
+
+  it("the port is no export of `paidia/core`; the rows are", () => {
+    // @ts-expect-error the core's port stays inside the model.
+    type Port = core.CorePort;
+    expectTypeOf<core.FeatureHost>().toEqualTypeOf<FeatureHost>();
+    expectTypeOf<(typeof core)["METHOD"]>().toEqualTypeOf<typeof METHOD>();
+    expectTypeOf<Port>().toBeAny();
+  });
+});

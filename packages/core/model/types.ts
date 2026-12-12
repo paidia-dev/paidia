@@ -224,6 +224,12 @@ export interface ModelSnapshot {
   readonly prelude: string | undefined;
   readonly tests: string | undefined;
   readonly state: PlaygroundState;
+  /**
+   * The states the playground is in, sorted, for `:state()` (D137): the model's own (`loading`,
+   * `failed`, `idle`, `activating`, `ready`, `restarting`, `running`, `stale`, `server-starting`,
+   * `server-ready`, `fallback`) and those its features declare (`host.state`).
+   */
+  readonly states: readonly string[];
   /** One entry per declared output, and per output a snapshot was given for. */
   readonly outputs: Readonly<Record<string, OutputSnapshot>>;
   /** The step a running output reports, and when it began. */
@@ -479,10 +485,25 @@ export interface PlaygroundOptions {
   load?: LoadMode;
 }
 
-export interface PlaygroundEventMap {
-  "playground-state": CustomEvent<PlaygroundState>;
-  "playground-change": CustomEvent<{ changes: TextChange[]; code: string; by: "reader" | "host" }>;
-  "playground-items": CustomEvent<ItemsDetail>;
-  "playground-diagnostics": CustomEvent<{ diagnostics: Diagnostic[] }>;
-  "playground-link": CustomEvent<{ ranges: CodeRange[] | null; origin: "hover" | "mark" }>;
-}
+export type { PlaygroundEventListener, PlaygroundEventMap, PlaygroundEvents } from "./events.ts";
+
+/** What `update()` may change on a live playground; `undefined` takes the option away. */
+export type PlaygroundUpdate = {
+  [K in
+    | "start"
+    | "label"
+    | "share"
+    | "storage"
+    | "storageKey"
+    | "runTimeout"
+    | "readOnly"
+    | "editor"
+    | "disable"
+    | "keymap"
+    | "live"
+    | "markers"
+    | "bands"
+    | "removed"
+    | "argv"
+    | "inputs"]?: PlaygroundOptions[K] | undefined;
+};

@@ -25,14 +25,9 @@ import type { DocumentLayout } from "../code-range.ts";
 import type { EditorAdapter } from "../editor.ts";
 import type { Prefix } from "../../data/prefix.ts";
 import type { Provenance } from "../storage.ts";
-import type { Feature, FeatureHost } from "./feature.ts";
-import type {
-  EditorRung,
-  PlaygroundOptions,
-  PlaygroundState,
-  RemoteState,
-  RunOptions,
-} from "./types.ts";
+import type { CoreFeature, StoredSource } from "./core-port.ts";
+import type { ComposedDocument, Feature, FeatureHost, RunInputs, Trigger } from "./feature.ts";
+import type { EditorRung, PlaygroundOptions, PlaygroundState, RemoteState } from "./types.ts";
 
 /**
  * Whether `role` needs a worker that runs on the site's remote now, or would at the next start
@@ -47,16 +42,6 @@ export function reachesRemote(
   return workersFor(manifest, [role]).some((i) =>
     remote.workers.includes((workers[i] as (typeof workers)[number]).id),
   );
-}
-
-/** The document as the package sees it: the cells it builds on, setup, prelude and code. */
-export interface ComposedDocument {
-  text: string;
-  firstLine: number;
-  codeStart: number;
-  usesEnd: number;
-  usesLines: number;
-  hash: string;
 }
 
 /** What a feature does when the engine, the editor or a run changes; every member is optional. */
@@ -119,30 +104,20 @@ export interface EngineClient {
    */
   declared?(): void;
   /**
-   * A run is about to start, after the engine is ready. Users: `cells` (a dependency's text
-   * that the editor holds is put in place first); expected second: W12's stdin and argv up front.
+   * A run is about to start, after the engine is ready; the run waits for what it returns. `by`
+   * is who asked. Users: `cells` (a dependency's text that the editor holds is put in place
+   * first); `run.beforeRun` of `FeatureHost`.
    */
-  beforeRun?(): void;
+  beforeRun?(by: By | "auto"): void | Promise<void>;
   /**
    * The run inputs of an output (D91) with what the client supplies up front under them: `given`
-   * (what the call of `run()` named) wins. Users: `input`.
+   * (what the call of `run()` named) wins. Users: `input`, `argv`; `run.inputs` of `FeatureHost`.
    */
-  inputs?(output: string, given: RunOptions): RunOptions;
+  inputs?(output: string, given: RunInputs, trigger: Trigger): RunInputs;
   /** Whether this client holds the document open at the worker. */
   open?(): boolean;
   /** `activate()` waits for it after `connect`. */
   settled?(): Promise<unknown> | undefined;
-}
-
-/** A place that has code to offer when the playground starts: a share link, a stored program (D105). */
-export interface StoredSource {
-  /** Lower ranks first: a link comes before the store. */
-  readonly rank: number;
-  /** `force`: the store alone is asked (`openKey`). */
-  lookup(
-    names: ReadonlySet<string>,
-    force: boolean,
-  ): Promise<{ text: string; provenance: Provenance; input?: unknown } | undefined>;
 }
 
 export interface Internals {
@@ -227,7 +202,7 @@ export interface BuiltinFeature<Api = unknown> extends Feature<Api> {
 export function builtin<Api>(
   name: string,
   install: (host: BuiltinHost) => Api,
-  needs?: readonly Feature[],
+  needs?: readonly (Feature | CoreFeature)[],
 ): BuiltinFeature<Api> {
   return { name, ...(needs ? { needs } : {}), install, [BUILTIN]: true };
 }

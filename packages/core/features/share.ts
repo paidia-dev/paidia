@@ -8,7 +8,7 @@
 import { builtin } from "../model/internals.ts";
 import { decodeProgram, encodeProgram, type Program } from "../storage.ts";
 
-/** What `loadFeature("share")` gives, and the facade's `shareLink()` calls. */
+/** What `feature("share")` gives, and the facade's `shareLink()` calls. */
 export interface ShareApi {
   /** The page's address with this playground's code in its fragment. */
   shareLink(): Promise<string>;

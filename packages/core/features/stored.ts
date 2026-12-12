@@ -9,12 +9,12 @@
  * ignores it: its code is always the site's text (D117).
  */
 import { builtin } from "../model/internals.ts";
-import type { PlaygroundOptions, StorageOption } from "../model/types.ts";
+import type { PlaygroundUpdate, StorageOption } from "../model/types.ts";
 import { browserStorage, type Provenance, type Storage, webStorage } from "../storage.ts";
 
 const SAVE_MS = 1000;
 
-/** What `loadFeature("storage")` gives, and the facade's storage methods call. */
+/** What `feature("storage")` gives, and the facade's storage methods call. */
 export interface StorageApi {
   /** Writes what the reader typed now, if anything is waiting. */
   flush(): Promise<void>;
@@ -23,7 +23,7 @@ export interface StorageApi {
   /** Switches to the program kept under `key`; where none is, to `fallback`, saved only once the reader edits it. */
   openKey(key: string, fallback: string): Promise<void>;
   /** The page changed `storage` or `storageKey` on a live playground. */
-  updated(changes: Partial<Pick<PlaygroundOptions, "storage" | "storageKey">>): void;
+  updated(changes: Pick<PlaygroundUpdate, "storage" | "storageKey">): void;
 }
 
 declare module "../model/feature.ts" {
@@ -123,7 +123,7 @@ export const storage = /* @__PURE__ */ builtin<StorageApi>("storage", (host) => 
   });
   // The reader typed in a field: it is kept like an edit of the code.
   model.addEventListener("playground-input", scheduleSave);
-  host.onCode((change) => {
+  host.document.onCode((change) => {
     if (change.from === "editor" && change.by !== "remote") scheduleSave();
   });
   core.engine({

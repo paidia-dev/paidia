@@ -5,7 +5,9 @@ import type { Feature } from "paidia/core";
 export const feature: Feature = {
   name: "acme.mark",
   install(host) {
-    host.document(() => ({ before: [{ code: "# acme mark", provenance: "page" }] }));
+    host.document.contribute(() => ({
+      before: [{ name: "acme mark", code: "# acme mark", provenance: "page" }],
+    }));
     return {};
   },
 };

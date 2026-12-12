@@ -12,6 +12,13 @@ import type { Use } from "./cells.ts";
 import type { TextChange } from "./changes.ts";
 import type { EditorFactory, Keymap } from "./editor.ts";
 import type { Token } from "./highlight.ts";
+import { FEATURES } from "./features/table.ts";
+import type {
+  PlaygroundEventDetailListener,
+  PlaygroundEventForwarder,
+  PlaygroundEventListener,
+} from "./model/events.ts";
+import type { Disposer, FeatureApis } from "./model/feature.ts";
 import { type FeatureLoaders, Model } from "./model/model.ts";
 import type {} from "./features/lsp.ts";
 import type {} from "./features/share.ts";
@@ -48,6 +55,7 @@ import type {
   PlaygroundOptions,
   PlaygroundSnapshot,
   PlaygroundState,
+  PlaygroundUpdate,
   Run,
   RunOptions,
   RunResult,
@@ -221,28 +229,14 @@ export interface Playground extends EventTarget {
   setKeymap(keymap: Keymap): void;
   /** Switches to the program kept under `key`; where none is, to `fallback`, which is saved only once the reader edits it. */
   openKey(key: string, fallback: string): Promise<void>;
-  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `storage`, `markers`, `bands`, `removed`. */
-  update(
-    changes: Partial<
-      Pick<
-        PlaygroundOptions,
-        | "start"
-        | "label"
-        | "share"
-        | "storage"
-        | "storageKey"
-        | "runTimeout"
-        | "readOnly"
-        | "editor"
-        | "disable"
-        | "keymap"
-        | "live"
-        | "markers"
-        | "bands"
-        | "removed"
-      >
-    >,
-  ): void;
+  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `storage`, `markers`, `bands`, `removed`, `argv`, `inputs`. */
+  update(changes: PlaygroundUpdate): void;
+  /** The API of the feature `name`, loading a built-in one first (`lsp`, `marks`, `storage`, …); a site's is the one it installed. */
+  feature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]>;
+  /** Hears every event the playground dispatches, its features' too; `false` cancels a cancelable one. */
+  onEvent(listener: PlaygroundEventListener): Disposer;
+  onEvent(listener: PlaygroundEventDetailListener): Disposer;
+  onEvent(listener: PlaygroundEventForwarder): Disposer;
   /** A view shows this output: it stays current while live (`live="shown"`). Returns the release. */
   follow(output: string): () => void;
   /**
@@ -267,24 +261,13 @@ export interface Playground extends EventTarget {
 }
 
 /**
- * The built-in features by their names in `modules.ts`, each its own chunk: a bundler sees
- * one `import()` per feature, and a reader downloads one when a method or an option needs it.
+ * The built-in features by their rows of the core's table (`./features/table.ts`), each its own
+ * chunk, and the site's features (D124) in a chunk only a page with some loads.
  */
 const LOADERS = {
   "paidia.site": (m: Model, o: PlaygroundOptions) =>
     import("./site-features.ts").then((x) => x.installSiteFeatures(m, o)),
-  lsp: () => import("./features/lsp.ts").then((m) => m.lsp),
-  storage: () => import("./features/stored.ts").then((m) => m.storage),
-  share: () => import("./features/share.ts").then((m) => m.share),
-  examples: () => import("./features/examples.ts").then((m) => m.examples),
-  marks: () => import("./features/marks.ts").then((m) => m.marks),
-  diff: () => import("./features/diff.ts").then((m) => m.diff),
-  remote: () => import("./features/remote.ts").then((m) => m.remote),
-  cells: () => import("./features/cells.ts").then((m) => m.cells),
-  autorun: () => import("./features/autorun.ts").then((m) => m.autorun),
-  degradations: () => import("./features/degradations.ts").then((m) => m.degradations),
-  input: () => import("./features/input.ts").then((m) => m.input),
-  argv: () => import("./features/argv.ts").then((m) => m.argv),
+  ...Object.fromEntries(FEATURES.map((row) => [row.name, row.load])),
 } as FeatureLoaders;
 
 /** The snapshot keys of the features, empty until one is installed. */
@@ -304,7 +287,7 @@ const EMPTY = {
 
 /**
  * The playground: the model core with every documented method. A feature's methods load the
- * feature (`loadFeature`) and call it; its snapshot keys are there from the start, empty.
+ * feature (`feature(name)`) and call it; its snapshot keys are there from the start, empty.
  */
 class PlaygroundFacade extends Model implements Playground {
   readonly #options: PlaygroundOptions;
@@ -314,23 +297,22 @@ class PlaygroundFacade extends Model implements Playground {
     super(options, { loaders: LOADERS, empty: EMPTY });
     this.#options = options;
     // The site's features (D124): checked and installed by a chunk only a page with some loads.
-    if (siteSettings.features.length > 0)
-      void this.loadFeature("paidia.site" as never).catch(() => {});
+    if (siteSettings.features.length > 0) void this.feature("paidia.site" as never).catch(() => {});
     // What the page's options declare loads with the playground, and the first run waits for it.
-    if (this.#stores()) void this.loadFeature("storage").catch(() => {});
-    if (options.share) void this.loadFeature("share").catch(() => {});
+    if (this.#stores()) void this.feature("storage").catch(() => {});
+    if (options.share) void this.feature("share").catch(() => {});
     // A cell that builds on others: its document is more than its own code (D92).
-    if ((options.dependsOn?.length ?? 0) > 0) void this.loadFeature("cells").catch(() => {});
+    if ((options.dependsOn?.length ?? 0) > 0) void this.feature("cells").catch(() => {});
     // A remote the page names: its unknown name is an error state from the start (D93).
     if (options.remote !== undefined && options.remote !== "off")
-      void this.loadFeature("remote").catch(() => {});
+      void this.feature("remote").catch(() => {});
     // Marks, bands or deleted lines the page declares are drawn from the first frame (D90).
     if (options.bands || options.removed?.length || options.markers?.length)
-      void this.loadFeature("marks").catch(() => {});
+      void this.feature("marks").catch(() => {});
     // The page marked it `autorun` (D123): the only playgrounds that load the feature.
-    if (options.autorun) void this.loadFeature("autorun").catch(() => {});
+    if (options.autorun) void this.feature("autorun").catch(() => {});
     // The page's own `argv` reaches a run; with `inputs` the `input` feature holds it (D91).
-    if (options.argv && !options.inputs) void this.loadFeature("argv").catch(() => {});
+    if (options.argv && !options.inputs) void this.feature("argv").catch(() => {});
     // After the package: a package with a worker on the site's remote loads that feature.
     this.#ready = super.ready.then(() => this.whenInstalled());
     // A rejection nobody reads is not an unhandled one: `ready` is what reports it.
@@ -348,12 +330,12 @@ class PlaygroundFacade extends Model implements Playground {
     return this.#ready;
   }
 
-  override update(changes: Parameters<Model["update"]>[0]): void {
+  override update(changes: PlaygroundUpdate): void {
     super.update(changes);
     if ("markers" in changes || "bands" in changes || "removed" in changes)
-      void this.loadFeature("marks").then((f) => f.configure());
+      void this.feature("marks").then((f) => f.configure());
     if ("storage" in changes || "storageKey" in changes)
-      void this.loadFeature("storage").then((f) => f.updated(changes));
+      void this.feature("storage").then((f) => f.updated(changes));
   }
 
   override get snapshot(): PlaygroundSnapshot {
@@ -370,20 +352,20 @@ class PlaygroundFacade extends Model implements Playground {
 
   // ---- storage and share
   async flush(): Promise<void> {
-    if (this.#stores()) await (await this.loadFeature("storage")).flush();
+    if (this.#stores()) await (await this.feature("storage")).flush();
   }
   async clearStored(): Promise<void> {
-    if (this.#stores()) await (await this.loadFeature("storage")).clearStored();
+    if (this.#stores()) await (await this.feature("storage")).clearStored();
   }
   async openKey(key: string, fallback: string): Promise<void> {
-    await (await this.loadFeature("storage")).openKey(key, fallback);
+    await (await this.feature("storage")).openKey(key, fallback);
   }
   async shareLink(): Promise<string> {
-    return (await this.loadFeature("share")).shareLink();
+    return (await this.feature("share")).shareLink();
   }
 
   async examples() {
-    return (await this.loadFeature("examples")).list();
+    return (await this.feature("examples")).list();
   }
 
   nameRemoteHost(element: Element, options?: { question?: boolean }): () => void {
@@ -393,7 +375,7 @@ class PlaygroundFacade extends Model implements Playground {
     void this.ready.then(
       async () => {
         if (gone || !this.hasFeature("remote")) return;
-        off = (await this.loadFeature("remote")).nameRemoteHost(element, options);
+        off = (await this.feature("remote")).nameRemoteHost(element, options);
       },
       () => {},
     );
@@ -412,7 +394,7 @@ class PlaygroundFacade extends Model implements Playground {
   }
   override set dependsOn(value: readonly (Playground | string)[]) {
     super.dependsOn = value;
-    if (value.length > 0) void this.loadFeature("cells").catch(() => {});
+    if (value.length > 0) void this.feature("cells").catch(() => {});
   }
 
   // ---- marks
@@ -420,7 +402,7 @@ class PlaygroundFacade extends Model implements Playground {
   // read of what is marked, linked or hovered (an item with ranges reads them). A call made
   // before it is in waits for it; after, it is as synchronous as it always was.
   #readMarks(): void {
-    if (!this.installed("marks")) void this.loadFeature("marks").catch(() => {});
+    if (!this.installed("marks")) void this.feature("marks").catch(() => {});
   }
   get marked(): readonly CodeRange[] {
     this.#readMarks();
@@ -437,20 +419,20 @@ class PlaygroundFacade extends Model implements Playground {
   mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void {
     const marks = this.installed("marks");
     if (marks) marks.mark(ranges, options);
-    else void this.loadFeature("marks").then((f) => f.mark(ranges, options));
+    else void this.feature("marks").then((f) => f.mark(ranges, options));
   }
   link(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void {
     const marks = this.installed("marks");
     if (marks) marks.link(ranges, options);
-    else void this.loadFeature("marks").then((f) => f.link(ranges, options));
+    else void this.feature("marks").then((f) => f.link(ranges, options));
   }
 
   // ---- diff
   async diff(a: string | OutputSnapshot, b: string | OutputSnapshot): Promise<LineDiff> {
-    return (await this.loadFeature("diff")).diff(a, b);
+    return (await this.feature("diff")).diff(a, b);
   }
   async pin(output: string, pinned = true): Promise<void> {
-    (await this.loadFeature("diff")).pin(output, pinned);
+    (await this.feature("diff")).pin(output, pinned);
   }
 
   // ---- lsp
@@ -461,46 +443,46 @@ class PlaygroundFacade extends Model implements Playground {
     return this.snapshot.capabilities;
   }
   async hover(at: number | Position, options?: { part?: "setup" | "prelude" }) {
-    return (await this.loadFeature("lsp")).hover(at, options);
+    return (await this.feature("lsp")).hover(at, options);
   }
   async inlayHints(range?: RangeInput) {
-    return (await this.loadFeature("lsp")).inlayHints(range);
+    return (await this.feature("lsp")).inlayHints(range);
   }
   async diagnosticsSettled() {
-    return (await this.loadFeature("lsp")).diagnosticsSettled();
+    return (await this.feature("lsp")).diagnosticsSettled();
   }
   async complete(at: number | Position) {
-    return (await this.loadFeature("lsp")).complete(at);
+    return (await this.feature("lsp")).complete(at);
   }
   async signatureHelp(at: number | Position) {
-    return (await this.loadFeature("lsp")).signatureHelp(at);
+    return (await this.feature("lsp")).signatureHelp(at);
   }
   async definition(at: number | Position) {
-    return (await this.loadFeature("lsp")).definition(at);
+    return (await this.feature("lsp")).definition(at);
   }
   async references(at: number | Position, options?: { includeDeclaration?: boolean }) {
-    return (await this.loadFeature("lsp")).references(at, options);
+    return (await this.feature("lsp")).references(at, options);
   }
   async highlights(at: number | Position) {
-    return (await this.loadFeature("lsp")).highlights(at);
+    return (await this.feature("lsp")).highlights(at);
   }
   async foldingRanges() {
-    return (await this.loadFeature("lsp")).foldingRanges();
+    return (await this.feature("lsp")).foldingRanges();
   }
   async codeActions(range: RangeInput, options?: { only?: readonly string[] }) {
-    return (await this.loadFeature("lsp")).codeActions(range, options);
+    return (await this.feature("lsp")).codeActions(range, options);
   }
   async applyCodeAction(action: CodeAction) {
-    return (await this.loadFeature("lsp")).applyCodeAction(action);
+    return (await this.feature("lsp")).applyCodeAction(action);
   }
   async format(options?: { range?: RangeInput }) {
-    return (await this.loadFeature("lsp")).format(options);
+    return (await this.feature("lsp")).format(options);
   }
   async rename(at: number | Position, newName: string) {
-    return (await this.loadFeature("lsp")).rename(at, newName);
+    return (await this.feature("lsp")).rename(at, newName);
   }
   async command(name: "rename" | "code-actions") {
-    return (await this.loadFeature("lsp")).command(name);
+    return (await this.feature("lsp")).command(name);
   }
 }
 

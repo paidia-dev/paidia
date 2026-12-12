@@ -26,6 +26,7 @@ import {
 import { codeRangeOf, resolveRange, toDocumentRange } from "../code-range.ts";
 import { composedDocument, contributed, documentLayout, makeWhy } from "./document.ts";
 import { asError } from "./errors.ts";
+import type { RunInputs, Trigger } from "./feature.ts";
 import { installed } from "./hosts.ts";
 import { reachesRemote } from "./internals.ts";
 import type { Parts } from "./parts.ts";
@@ -93,7 +94,7 @@ function errorOf(error: unknown): NonNullable<OutState["error"]> {
 /** The run inputs an output declares, from what the caller gave (D84); the rest are left out. */
 function inputsOf(
   decl: OutputDecl,
-  given: RunOptions,
+  given: RunInputs,
 ): Pick<ProduceParams, "stdin" | "argv" | "options"> {
   const options = Object.fromEntries(
     Object.entries(given.options ?? {}).filter(([id]) => decl.options?.some((o) => o.id === id)),
@@ -283,6 +284,19 @@ export function staleOuts(me: Parts): string[] {
 function outputMoved(me: Parts, id: string): void {
   me.outputs.moved.add(id);
   touched(me);
+}
+
+/** The hash an invalidated output's results hold: no document has it, so they are stale until its next run. */
+const GONE = "gone";
+
+/** Makes the outputs' results stale though the document is as it was: what they came from is gone. */
+export function invalidate(me: Parts, ids: Iterable<string>): void {
+  for (const id of ids) {
+    const out = me.outputs.outs.get(id);
+    if (!out) continue;
+    out.documentHash = GONE;
+    outputMoved(me, id);
+  }
 }
 
 /** Every output is empty again, as before its first run. */
@@ -562,9 +576,12 @@ async function produce(
       by,
     );
     if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
-    // A dependency changed a moment ago: the editor holds its text, and the server reads the
-    // document from the editor, so the editor takes the new text in place before this run starts (D92).
-    for (const client of me.hosts.clients) client.beforeRun?.();
+    // What the features do before a run, which it waits for: a dependency's text that changed a
+    // moment ago is put in the editor first, which the server reads the document from (D92).
+    for (const client of [...me.hosts.clients]) {
+      const before = client.beforeRun?.(by);
+      if (before) await before;
+    }
     await me.attach.editorMaking?.catch(() => {});
     await installed(me);
     await connect(me, conn);
@@ -616,7 +633,7 @@ async function produce(
               : {}),
             ...(options.args === undefined ? {} : { args: options.args }),
             ...(firstLine > 0 ? { firstLine } : {}),
-            ...inputsOf(decl, runInputs(me, id, options)),
+            ...inputsOf(decl, runInputs(me, id, options, kind)),
           },
           asking,
         );
@@ -639,9 +656,13 @@ async function produce(
 }
 
 /** What the run of `id` asks for up front: the call's own, over what the features supply (D91). */
-function runInputs(me: Parts, id: string, given: RunOptions): RunOptions {
-  let inputs = given;
-  for (const client of me.hosts.clients) inputs = client.inputs?.(id, inputs) ?? inputs;
+function runInputs(me: Parts, id: string, given: RunOptions, trigger: Trigger): RunInputs {
+  let inputs: RunInputs = {
+    ...(given.stdin === undefined ? {} : { stdin: given.stdin }),
+    ...(given.argv === undefined ? {} : { argv: given.argv }),
+    ...(given.options === undefined ? {} : { options: given.options }),
+  };
+  for (const client of me.hosts.clients) inputs = client.inputs?.(id, inputs, trigger) ?? inputs;
   return inputs;
 }
 

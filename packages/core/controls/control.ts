@@ -83,6 +83,17 @@ export interface Control {
   readonly messages?: readonly MessageKey[];
   /** The modules (rows of `modules.ts`) its press needs; the view loads them before it draws the control. */
   readonly needs?: readonly string[];
+  /**
+   * The key that presses it on every rung of the editor, in CodeMirror's notation (`Mod-Enter`,
+   * `Shift-Alt-f`); its button says it in `aria-keyshortcuts`. A key is a way to press it, not
+   * the reader's act: admission judges the event itself (D115).
+   */
+  readonly key?: string;
+  /**
+   * A button of the page presses it with `command="--<name>"`. Every built-in control is a
+   * command; a site's is one only if it says so, since markup a stranger wrote may name it.
+   */
+  readonly command?: true;
   /** Pure: what to show for this snapshot. */
   state(snapshot: ControlSnapshot, t: Translator): ControlState;
   /**
