@@ -1,4 +1,21 @@
 import { expect, it, vi } from "vitest";
+import {
+  ATTRIBUTES,
+  CONTROL_ATTRIBUTES,
+  ITEMS_ATTRIBUTES,
+  OUTPUT_ATTRIBUTES,
+} from "../data/attributes.ts";
+import { paidiaControl, paidiaItems, paidiaOutput, paidiaPlayground } from "./specs.ts";
+
+it("observes the attributes of its element's table, no more and no fewer (D139)", () => {
+  for (const [spec, table] of [
+    [paidiaPlayground, ATTRIBUTES],
+    [paidiaOutput, OUTPUT_ATTRIBUTES],
+    [paidiaItems, ITEMS_ATTRIBUTES],
+    [paidiaControl, CONTROL_ATTRIBUTES],
+  ] as const)
+    expect([...spec.attributes].sort(), spec.tag).toEqual(Object.keys(table).sort());
+});
 
 it("leaves a tag that another copy defined, and says so once for the page (D135)", async () => {
   const registry = new Map<string, unknown>();

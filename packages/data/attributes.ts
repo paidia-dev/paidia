@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+/**
+ * The elements' attributes as data (docs/plan.md D139): one row per attribute. Pure data: no DOM.
+ * The fences (`data/fence.ts`), `upgrade()`, the static renderer and the Astro component's props
+ * read their names from `content`; `editor`, `inputs`, `keymap`, `start` and `disable` their words
+ * from `values`. The elements' shells do not read the table yet: `element/specs.ts` lists the same
+ * names (a test holds them equal), and `element/playground.ts` reads each attribute itself.
+ *
+ * A row says how the attribute is read (`type`, `values`), what a change of it is to do
+ * (`live`), the property and the option it is (`property`, `option`), and which notation of page
+ * content may set it (`content`). A row with no `content` is the site's alone.
+ */
+
+/**
+ * Which notation of page content may set an attribute, one fact each. Absent: that notation
+ * never sets it. Each notation keeps its own checks of the value (`data/fence.ts`,
+ * `element/upgrade.ts`): a row gives the name and the type, a check may be narrower.
+ */
+export interface ContentNotations {
+  /**
+   * A Markdown fence, and a block's `data-pg-*` that the rehype plugin reads: `default` always,
+   * `allow` only where the site's build names it in the Markdown plugins' `allow`.
+   */
+  readonly fence?: "default" | "allow";
+  /** `upgrade()`'s `data-pg-*` of a `<pre>` or its `<code>`. */
+  readonly upgrade?: true;
+  /** The static renderer's `input` (`paidia/static`), and so the Astro component's props. */
+  readonly static?: true;
+}
+
+export interface AttributeRow {
+  /** How the value is read: `parseAttribute`. `words` are separated by white space. */
+  readonly type: "string" | "boolean" | "number" | "words" | "duration-ms";
+  /**
+   * What a change is to do once the element runs: `update` changes the model in place
+   * (`update()`), `view` changes what the element draws and keeps the model, `remake` makes a
+   * new model with the code as it is. Not yet true of every row: the shell does not read this
+   * column, and a change of `argv`, `inputs`, `autorun`, `attach`, `precompute`, `name` or `load`
+   * after the element has started does nothing today.
+   */
+  readonly live: "update" | "view" | "remake";
+  /** The element's property; default: the name in camel case. */
+  readonly property?: string;
+  /** The model's or the view's option; default: the property. */
+  readonly option?: string;
+  /** The words it takes; any other is the default, or dropped. */
+  readonly values?: readonly string[];
+  /** Which notation of page content may set it; absent: none, only the site. */
+  readonly content?: ContentNotations;
+}
+
+/** Every notation of content: what a fence, a block's `data-pg-*` or the static renderer gives. */
+const EVERYWHERE = { fence: "default", upgrade: true, static: true } as const;
+/** A flag of a fence and of the static renderer, never of an upgraded `<pre>`. */
+const FENCE_FLAG = { fence: "default", static: true } as const;
+/** What a fence may set only where the site's build allows it. */
+const ALLOW = { fence: "allow" } as const;
+
+const EDITOR_FEATURES = [
+  "semantic-tokens",
+  "signature-help",
+  "inlay-hints",
+  "completion",
+  "hover",
+] as const;
+const LOAD = ["visible", "idle", "click", "eager"] as const;
+const CHROME = ["full", "none"] as const;
+
+/**
+ * `<paidia-playground>`'s attributes. In order: what content may set (the order the static view
+ * writes them in), what a site's build may let a fence set, then the site's own.
+ */
+export const ATTRIBUTES = {
+  "depends-on": { type: "words", live: "update", content: EVERYWHERE },
+  argv: { type: "string", live: "remake", content: EVERYWHERE },
+  label: { type: "string", live: "update", content: EVERYWHERE },
+  tabs: { type: "words", live: "view", content: EVERYWHERE },
+  editor: {
+    type: "string",
+    live: "update",
+    values: ["none", "plain", "basic", "full"],
+    content: EVERYWHERE,
+  },
+  inputs: {
+    type: "words",
+    live: "remake",
+    values: ["stdin", "argv", "options"],
+    content: EVERYWHERE,
+  },
+  readonly: { type: "boolean", live: "update", property: "readOnly", content: EVERYWHERE },
+  autorun: { type: "boolean", live: "remake", content: EVERYWHERE },
+  diff: { type: "boolean", live: "remake", content: FENCE_FLAG },
+  bands: { type: "boolean", live: "update", content: FENCE_FLAG },
+  precompute: { type: "boolean", live: "view", content: FENCE_FLAG },
+  markers: { type: "string", live: "update", content: EVERYWHERE },
+  toolbar: { type: "words", live: "view", content: ALLOW },
+  keymap: { type: "string", live: "update", values: ["default", "vim"], content: ALLOW },
+  live: { type: "words", live: "update", content: ALLOW },
+  start: { type: "string", live: "update", values: ["run", "edit", "focus"], content: ALLOW },
+  disable: { type: "words", live: "update", values: EDITOR_FEATURES, content: ALLOW },
+  name: { type: "string", live: "view" },
+  language: { type: "string", live: "remake" },
+  base: { type: "string", live: "remake" },
+  scope: { type: "string", live: "remake" },
+  remote: { type: "string", live: "remake" },
+  chrome: { type: "string", live: "view", values: CHROME },
+  share: { type: "string", live: "update" },
+  storage: {
+    type: "string",
+    live: "update",
+    values: ["none", "local", "session", "indexeddb"],
+  },
+  "storage-key": { type: "string", live: "update" },
+  "run-timeout": { type: "duration-ms", live: "update" },
+  attach: { type: "boolean", live: "remake" },
+  unstyled: { type: "boolean", live: "view" },
+  load: { type: "string", live: "view", values: LOAD },
+} as const satisfies Readonly<Record<string, AttributeRow>>;
+
+/**
+ * HTML's own attributes that content may also set on `<paidia-playground>`: not observed (a
+ * change of `id` or `title` is read where it is used), so not rows; written first.
+ */
+export const GLOBAL_CONTENT = {
+  id: EVERYWHERE,
+  title: EVERYWHERE,
+} as const satisfies Readonly<Record<string, ContentNotations>>;
+
+const FOR = { type: "string", live: "view", property: "htmlFor" } as const;
+
+/** `<paidia-output>`'s attributes. */
+export const OUTPUT_ATTRIBUTES = {
+  for: FOR,
+  output: { type: "string", live: "view" },
+  compare: { type: "string", live: "view" },
+  layout: { type: "string", live: "view", values: ["unified", "split"] },
+  controls: { type: "boolean", live: "view" },
+  chrome: { type: "string", live: "view", values: CHROME },
+  unstyled: { type: "boolean", live: "view" },
+  load: { type: "string", live: "view", values: LOAD },
+} as const satisfies Readonly<Record<string, AttributeRow>>;
+
+/** `<paidia-items>`'s attributes. */
+export const ITEMS_ATTRIBUTES = {
+  for: FOR,
+  output: { type: "string", live: "view" },
+  chrome: { type: "string", live: "view", values: CHROME },
+  readonly: { type: "boolean", live: "view", property: "readOnly" },
+  language: { type: "string", live: "view" },
+  base: { type: "string", live: "view" },
+  unstyled: { type: "boolean", live: "view" },
+  load: { type: "string", live: "view", values: LOAD },
+} as const satisfies Readonly<Record<string, AttributeRow>>;
+
+/** `<paidia-control>`'s attributes. */
+export const CONTROL_ATTRIBUTES = {
+  for: FOR,
+  name: { type: "string", live: "view" },
+  output: { type: "string", live: "view" },
+  unstyled: { type: "boolean", live: "view" },
+  load: { type: "string", live: "view", values: LOAD },
+} as const satisfies Readonly<Record<string, AttributeRow>>;
+
+/** An element's table: its attributes by name. */
+export type AttributeTable = Readonly<Record<string, AttributeRow>>;
+
+export type PlaygroundAttribute = keyof typeof ATTRIBUTES;
+
+/** `storage-key` as `storageKey`. */
+export type CamelCase<S extends string> = S extends `${infer A}-${infer B}`
+  ? `${A}${Capitalize<CamelCase<B>>}`
+  : S;
+
+/** A row's property: its `property`, else its name in camel case. */
+export type PropertyOf<T extends AttributeTable, K extends keyof T & string> = T[K] extends {
+  readonly property: infer P extends string;
+}
+  ? P
+  : CamelCase<K>;
+
+/** A row's option: its `option`, else its property. */
+export type OptionOf<T extends AttributeTable, K extends keyof T & string> = T[K] extends {
+  readonly option: infer O extends string;
+}
+  ? O
+  : PropertyOf<T, K>;
+
+/** The property an attribute is: its `property`, else its name in camel case. */
+export function propertyOf(name: string, row: AttributeRow): string {
+  return row.property ?? name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+}
+
+/** The option an attribute gives: its `option`, else its property. */
+export function optionOf(name: string, row: AttributeRow): string {
+  return row.option ?? propertyOf(name, row);
+}
+
+/** An attribute's value read by its type: absent is `undefined`, but a boolean is `false`. */
+export type AttributeValue<T extends AttributeRow["type"]> = T extends "boolean"
+  ? boolean
+  : T extends "words"
+    ? readonly string[] | undefined
+    : T extends "number" | "duration-ms"
+      ? number | undefined
+      : string | undefined;
+
+/**
+ * An attribute's value by its type: a boolean is whether it is there; `words` are split at white
+ * space; a `number` is finite, a `duration-ms` also above zero, else `undefined`.
+ */
+export function parseAttribute<T extends AttributeRow["type"]>(
+  type: T,
+  raw: string | null,
+): AttributeValue<T> {
+  return read(type, raw) as AttributeValue<T>;
+}
+
+function read(type: AttributeRow["type"], raw: string | null): AttributeValue<typeof type> {
+  if (type === "boolean") return raw !== null;
+  if (raw === null) return undefined;
+  if (type === "words") return raw.split(/\s+/).filter(Boolean);
+  if (type === "string") return raw;
+  const n = Number(raw);
+  return Number.isFinite(n) && (type === "number" || n > 0) ? n : undefined;
+}
+
+/**
+ * The names content may set where `holds` says of a row's `content`, in the order they are
+ * written: HTML's own (`id`, `title`) first, then `<paidia-playground>`'s rows in table order.
+ */
+export function contentNames(holds: (content: ContentNotations) => boolean): string[] {
+  const rows: [string, ContentNotations | undefined][] = [
+    ...Object.entries(GLOBAL_CONTENT),
+    ...Object.entries(ATTRIBUTES as AttributeTable).map(
+      ([name, row]): [string, ContentNotations | undefined] => [name, row.content],
+    ),
+  ];
+  return rows.flatMap(([name, content]) => (content && holds(content) ? [name] : []));
+}

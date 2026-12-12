@@ -15,8 +15,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import {
+  ATTRIBUTES,
+  CONTROL_ATTRIBUTES,
+  GLOBAL_CONTENT,
+  ITEMS_ATTRIBUTES,
+  OUTPUT_ATTRIBUTES,
+} from "../data/attributes.ts";
 import { ALLOWABLE_FENCE_ATTRIBUTES } from "../data/fence.ts";
-import { paidiaControl, paidiaItems, paidiaOutput, paidiaPlayground } from "../element/specs.ts";
 import { allowedAttributes } from "../element/upgrade.ts";
 import { Fences } from "../markdown/fences.ts";
 import { rehypePlaygrounds } from "../markdown/rehype.ts";
@@ -25,10 +31,19 @@ import { renderStatic } from "./index.ts";
 const root = join(import.meta.dirname, "..", "..");
 const goldens = join(root, "tests", "golden", "content-sets");
 
-/** Every name an element observes, HTML's own that matter, and names a page might try. */
+/**
+ * Every row of the four elements' tables and of `GLOBAL_CONTENT` (a row added is a name probed),
+ * HTML's own that matter, and names a page might try.
+ */
 const NAMES = [
   ...new Set([
-    ...[paidiaPlayground, paidiaOutput, paidiaItems, paidiaControl].flatMap((s) => s.attributes),
+    ...[
+      ATTRIBUTES,
+      OUTPUT_ATTRIBUTES,
+      ITEMS_ATTRIBUTES,
+      CONTROL_ATTRIBUTES,
+      GLOBAL_CONTENT,
+    ].flatMap((table) => Object.keys(table)),
     ...["id", "title", "class", "style", "slot", "part", "lang", "dir", "hidden", "is"],
     ...["src", "integrity", "sandbox", "srcdoc", "onclick", "href", "data-x"],
     ...["session", "notes", "follow-delay", "sources", "frames", "remotes", "consent"],
