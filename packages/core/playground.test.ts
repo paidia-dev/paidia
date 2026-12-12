@@ -9,6 +9,7 @@ import { createPlayground, type Playground, type PlaygroundOptions } from "./fac
 import { configure } from "../kernel/config.ts";
 import { Timeout } from "../kernel/rpc.ts";
 import type { Program, Storage } from "./storage.ts";
+import type { EditorAdapter, EditorOptions } from "./editor.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 
 /** Stands for the reader's press under Node (D115). */
@@ -808,6 +809,65 @@ describe("the model: storage", () => {
     await pg.clearStored();
     expect(map.has("k")).toBe(false);
   });
+
+  /** An editor the reader types into: `type()` tells the model, `hold()` keeps it in the editor. */
+  async function typist(pg: Playground) {
+    let text = "";
+    let told: EditorOptions | undefined;
+    const editor: Partial<EditorAdapter> = {
+      text: () => text,
+      selection: () => ({ from: text.length, to: text.length }),
+      onDiagnostics: () => () => {},
+      setServer: () => {},
+      applyRemote: (changes) => {
+        for (const c of [...changes].reverse())
+          text = text.slice(0, c.from) + c.insert + text.slice(c.to);
+      },
+      destroy: () => {
+        text = "";
+      },
+    };
+    await pg.attach({} as HTMLElement, {
+      editor: (given) => {
+        told = given;
+        text = given.doc;
+        return editor as EditorAdapter;
+      },
+    });
+    return {
+      type(insert: string) {
+        const at = text.length;
+        text += insert;
+        told?.onLocalChange?.([{ from: at, to: at, insert }], text, true);
+        told?.onChange?.(text, false);
+      },
+      hold(insert: string) {
+        text += insert;
+      },
+    };
+  }
+
+  it("writes what the reader typed when the playground goes, the editor's last text included", async () => {
+    const { storage, map } = memory();
+    const { pg } = rig({ storage, storageKey: "k", code: "a" });
+    await pg.ready;
+    const reader = await typist(pg);
+    reader.type("b");
+    reader.hold("c");
+    pg.dispose();
+    await vi.waitFor(() => expect(map.get("k")?.files[0]?.text).toBe("abc"));
+  });
+
+  it("writes the reader's edits under the old key when the page gives a new one, then reads the new one", async () => {
+    const { storage, map } = memory({ next: "kept" });
+    const { pg } = rig({ storage, storageKey: "k", code: "a" });
+    await pg.ready;
+    await settle();
+    (await typist(pg)).type("b");
+    pg.update({ storageKey: "next" });
+    await vi.waitFor(() => expect(pg.code).toBe("kept"));
+    expect(map.get("k")?.files[0]?.text).toBe("ab");
+  });
 });
 
 describe("the model: provenance and the site's run() of foreign code (D105)", () => {
@@ -983,6 +1043,12 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     expect(a.pg.code).toBe("mine");
     expect(a.pg.provenance).toBe("foreign");
     await expect(a.pg.run()).rejects.toEqual(refused);
+    // Also when `update()` gives the adapter in place of one of the framework's backends.
+    const b = rig({ storage: "local", storageKey: "x" });
+    await b.pg.ready;
+    b.pg.update({ storage: mine.storage, storageKey: "k" });
+    await vi.waitFor(() => expect(b.pg.code).toBe("mine"));
+    expect(b.pg.provenance).toBe("foreign");
   });
 
   it("does not count a link the site's code wrote over", async () => {

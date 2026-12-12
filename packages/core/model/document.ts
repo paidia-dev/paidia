@@ -327,6 +327,8 @@ export async function loadStored(me: Parts, force = false): Promise<boolean> {
   if (!force && (me.document.hostOwned || me.document.edited)) return true;
   provenanceIs(me, found.provenance);
   me.session.conn?.admission.dropCarry();
+  // What the sources gave is the code now: the reader has not edited it yet.
+  me.document.edited = false;
   me.document.code = found.text;
   if (me.attach.editor) me.attach.editor.applyRemote(diffText(me.attach.editor.text(), found.text));
   // The reader's input that came with it (D91).
@@ -346,6 +348,7 @@ export function fallbackText(me: Parts, text: string): void {
     return;
   }
   provenanceIs(me, "page");
+  me.document.edited = false;
   if (me.attach.editor) me.attach.editor.applyRemote(diffText(me.attach.editor.text(), text));
   else me.document.code = text;
   touched(me);

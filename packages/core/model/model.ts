@@ -565,7 +565,11 @@ export class Model extends EventTarget {
     this.cancel();
     this.#m.attach.stopWaiting?.call(this);
     this.#m.session.offEngine?.call(this);
-    if (this.#m.attach.editor) editorIs(this.#m, undefined);
+    // The code stays what the reader typed: `onDispose` hooks read it after the editor is gone.
+    if (this.#m.attach.editor) {
+      this.#m.document.code = this.#m.attach.editor.text();
+      editorIs(this.#m, undefined);
+    }
     this.#m.attach.editor?.destroy();
     this.#m.attach.editor = undefined;
     for (const run of this.#m.hosts.disposers.splice(0).reverse()) run();
