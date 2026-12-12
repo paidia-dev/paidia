@@ -81,6 +81,7 @@ import type { RemovedLine } from "../data/diff-fence.ts";
 import type { Marker } from "../data/fence.ts";
 import type { Diagnostic, Position, Range } from "../protocol/index.ts";
 import { checkChanges, diffText, type TextChange } from "./changes.ts";
+import { type ExtensionSlot, extender } from "./editor/extend.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { ROLES } from "./highlight.ts";
 import { adoptStyles, sheetOf } from "./styles.ts";
@@ -655,6 +656,12 @@ const reported = StateField.define<readonly ShownDiagnostic[]>({
  */
 export interface EditorAdapter {
   /**
+   * Adds CodeMirror configuration after the editor's own, in a slot of its own that `set()`
+   * replaces and `remove()` empties in place (D138). An editor that is not CodeMirror leaves
+   * this out (`plain`).
+   */
+  extend?(extension: Extension): ExtensionSlot;
+  /**
    * Makes the editor a client of a language server (the `full` rung, `editor-lsp.ts`, D85):
    * the extensions that link it to the model's session, or `null` to disconnect it. The
    * session owns the document on the server; the editor tells it the text and draws what it
@@ -720,6 +727,7 @@ export type EditorFactory = (options: EditorOptions) => EditorAdapter;
 /** The built-in editor: CodeMirror, whose view a host may use. */
 export interface Editor extends EditorAdapter {
   readonly view: EditorView;
+  extend(extension: Extension): ExtensionSlot;
 }
 
 /** What a screen reader hears about the editor's keys: Tab indents, and does not trap (D61). */
@@ -1021,6 +1029,7 @@ export function createEditor(options: EditorOptions): Editor {
 
   return {
     view,
+    extend: extender((spec) => view.dispatch(spec)),
     setServer: (next) => {
       server = next ?? undefined;
       view.dispatch({

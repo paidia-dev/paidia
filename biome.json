@@ -71,6 +71,10 @@
       "includes": ["packages/**", "!packages/protocol/freeze.ts", "!**/*.test.ts"]
     },
     {
+      "path": "./biome-plugins/no-full-reconfigure.grit",
+      "includes": ["packages/**"]
+    },
+    {
       "path": "./biome-plugins/no-html-sink.grit",
       "includes": [
         "**",

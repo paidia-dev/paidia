@@ -69,6 +69,20 @@ const rules: Record<string, Rule> = {
     passes: ['import "../core/x.ts";'],
     refused: ['import "../core/../core/x.ts";'],
   },
+  "no-full-reconfigure": {
+    message: "A full reconfigure drops what extend() added",
+    file: "packages/core/full-reconfigure.ts",
+    passes: [
+      "view.dispatch({ effects: slot.reconfigure(next) });",
+      "view.dispatch({ effects: StateEffect.appendConfig.of(slot.of(first)) });",
+      "view.dispatch({ changes: { from: 0, insert: text } });",
+    ],
+    refused: [
+      "view.dispatch({ effects: StateEffect.reconfigure.of(all) });",
+      "const full = StateEffect.reconfigure;",
+      "view.setState(EditorState.create({ doc }));",
+    ],
+  },
   "no-html-sink": {
     message: "An HTML sink",
     file: "packages/view/html-sink.ts",
