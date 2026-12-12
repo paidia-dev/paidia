@@ -282,6 +282,7 @@ describe("the core's own features", () => {
       source(source: StoredSource): () => void;
       loadStored(force: boolean): Promise<boolean>;
       fallback(text: string): void;
+      package(): Promise<{ readonly manifest: Manifest; readonly base: URL }>;
     }>();
   });
 

@@ -9,7 +9,7 @@
 
 import type { By, Connection } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
-import type { Method } from "../../protocol/index.ts";
+import { type Method, PlaygroundError } from "../../protocol/index.ts";
 import { type CoreFeature, type CorePort, isCoreFeature } from "./core-port.ts";
 import {
   composedDocument,
@@ -418,6 +418,12 @@ function port(me: Parts): CorePort {
     },
     loadStored: (force) => loadStored(me, force),
     fallback: (text) => fallbackText(me, text),
+    package: async () => {
+      await me.session.ready;
+      const conn = me.session.conn;
+      if (!conn) throw new PlaygroundError("cancelled", "the playground was disposed");
+      return Object.freeze({ manifest: conn.package.manifest, base: new URL(conn.package.base) });
+    },
   };
 }
 

@@ -12,6 +12,7 @@ import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import type { Feature, FeatureHost } from "./feature.ts";
 import { lsp } from "../features/lsp.ts";
 import { remote } from "../features/remote.ts";
+import { type CorePort, coreFeature } from "./core-port.ts";
 import { builtin } from "./internals.ts";
 import { createModel, type Model } from "./model.ts";
 import type { MarksKeys } from "./types.ts";
@@ -102,6 +103,20 @@ describe("a feature on the model core", () => {
     expect(order).toEqual(["base", "top"]);
     expect(model.hasFeature("acme.top")).toBe(true);
     expect(model.hasFeature("acme.other")).toBe(false);
+  });
+
+  it("gives a feature of the core's own the package's manifest and a copy of its directory, once loaded (D137)", async () => {
+    const model = modelOf();
+    const port = model.use(
+      coreFeature({ name: "probe", install: (_host: FeatureHost, core: CorePort) => core }),
+    );
+    const facts = await port.package();
+    expect(facts.manifest.id).toBe("toy");
+    expect(facts.base.href).toBe("https://example.test/pg/toy/");
+    expect(Object.isFrozen(facts)).toBe(true);
+    // A copy: what the feature does to it is not the package's.
+    facts.base.pathname = "/elsewhere/";
+    expect((await port.package()).base.href).toBe("https://example.test/pg/toy/");
   });
 
   it("takes a name with a dot from a third party, and loads nothing without a loader", async () => {
