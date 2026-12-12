@@ -5,6 +5,7 @@
 | Before | Now | `sed` |
 |---|---|---|
 | a control's `press(pg, event, snapshot)` got a `Playground` | it gets a `PlaygroundCore` (`paidia/core`): the core's members and `feature()`, which a model from `createModel()` is too. A feature's method is reached through `feature()`; a feature's snapshot key may be missing, and a control's `snapshot.capabilities` is missing on a model without `lsp` | `pg.format()` to `(await pg.feature("lsp")).format()`, `pg.pin(…)` to `(await pg.feature("diff")).pin(…)` |
+| `EditorOptions.extensions`, the site's CodeMirror extensions given to `createEditor` | gone: the model extends `editorExtensions` into the editor through `extend()` | none: call `editor.extend(extensions)` after `createEditor` |
 
 ## One host for every feature (D137)
 
