@@ -12,6 +12,7 @@ import { siteSettings } from "../../kernel/index.ts";
 import type { Item, Schema } from "../../protocol/index.ts";
 import { h } from "../dom.ts";
 import type { ItemEnv } from "../item.ts";
+import { FRAME_VIEW } from "./table.ts";
 import type { ItemCtx, ItemView, SiteItemCtx } from "./types.ts";
 
 let counter = 0;
@@ -135,7 +136,7 @@ export async function mountSiteView(
     console.error(`the item view of ${item.kind} threw while it was made:`, error);
     light.remove();
     body.replaceChildren();
-    return (await import("./view-frame.ts")).default(body, item, ctx);
+    return (await FRAME_VIEW.load())(body, item, ctx);
   }
   let gone = false;
   return {

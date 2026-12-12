@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * Hosts an item view (docs/plan.md D108, D126): gives it its context and loads its chunk, with
- * the first item of its kind, through the loader's hash guard. Text and ANSI are the base's
- * (`../item.ts`). A kind with no view of its own is drawn by its renderer in a frame.
+ * Hosts an item view (docs/plan.md D108, D126, D140): gives it its context and loads its chunk,
+ * with the first item of its kind, through the loader's hash guard. Which view draws a kind is the
+ * table's (`table.ts`): the framework's row, else the site's view through its gate, else the
+ * renderer in a frame. Text and ANSI are the base's (`../item.ts`).
  *
  * A part of the item that links to the document (a tree node, a diagnostic) speaks to the item's
  * linker, which tells the editor the part's ranges while one is hovered or focused, else the
@@ -11,7 +12,8 @@
 import type { Item, Range } from "../../protocol/index.ts";
 import type { ItemEnv } from "../item.ts";
 import type { Linker } from "../linker.ts";
-import type { ItemCtx, ItemView, ItemViewFactory } from "./types.ts";
+import { builtInView, FRAME_VIEW } from "./table.ts";
+import type { ItemCtx, ItemView } from "./types.ts";
 
 /** What the frame lends a view. */
 export interface Frame {
@@ -23,32 +25,14 @@ export interface Frame {
   setPart(ranges: readonly Range[], scroll?: boolean): void;
 }
 
-function load(kind: string): Promise<{ default: ItemViewFactory }> {
-  switch (kind) {
-    case "application/vnd.playground.code+json":
-      return import("./view-code.ts");
-    case "application/vnd.playground.tree+json":
-      return import("./view-tree.ts");
-    case "application/vnd.playground.table+json":
-      return import("./view-table.ts");
-    case "application/vnd.playground.diagnostics+json":
-      return import("./view-diagnostics.ts");
-    case "application/vnd.playground.verdicts+json":
-      return import("./view-verdicts.ts");
-    case "application/vnd.playground.graph+json":
-      return import("./view-graph.ts");
-    case "image/svg+xml":
-      return import("./view-svg.ts");
-    default:
-      return import("./view-frame.ts");
-  }
-}
+/** The site's views (D124): a chunk of their own, loaded only on a page that registered one. */
+const SITE = { load: () => import("./site.ts").then((m) => m.mountSiteView) };
 
 export async function mountItemView(
   host: HTMLElement,
   item: Item,
   frame: Frame,
-  /** The site registered views: ask them first (D124). */
+  /** The site registered views: ask them for a kind the framework does not draw (D124). */
   site?: boolean,
 ): Promise<ItemView> {
   const { env, outer } = frame;
@@ -80,10 +64,12 @@ export async function mountItemView(
         : undefined;
     },
   };
+  // The framework's views, then the site's (through its gate), then the renderer in a frame.
+  const row = builtInView(item);
+  if (row) return (await row.load())(host, item, ctx);
   if (site) {
-    const mounted = await (await import("./site.ts")).mountSiteView(env, host, item, ctx);
+    const mounted = await (await SITE.load())(env, host, item, ctx);
     if (mounted) return mounted;
   }
-  const view = (await load(item.kind)).default;
-  return view(host, item, ctx);
+  return (await FRAME_VIEW.load())(host, item, ctx);
 }

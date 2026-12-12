@@ -37,6 +37,9 @@ export interface ItemEnv {
 
 const PLAIN = new Set(["text/plain", "text/x-ansi"]);
 
+/** The host of every other kind's view, with the table that picks it: one chunk (D126, D140). */
+const HOST = { load: () => import("./items/host.ts").then((m) => m.mountItemView) };
+
 /** Whether every item is of a kind the base draws. */
 export const plain = (items: readonly Item[]): boolean => items.every((i) => PLAIN.has(i.kind));
 
@@ -132,9 +135,9 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
     const wanted = item.kind;
     loading = wanted;
     // The view's chunk, with the host that gives it its context, loads with the first item of its kind.
-    void import("./items/host.ts")
-      .then((m) =>
-        m.mountItemView(
+    void HOST.load()
+      .then((mountItemView) =>
+        mountItemView(
           body,
           current,
           { env, current: () => current, outer, setPart },

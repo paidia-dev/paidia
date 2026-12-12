@@ -170,7 +170,7 @@ export const MODULES = {
   },
   "item-host": {
     holds:
-      "what an item view is given (its catalogue, language, translator, linker, actions) and the loader of its chunk",
+      "what an item view is given (its catalogue, language, translator, linker, actions) and the table of item views: a row per kind the framework draws, with the loader of its chunk (D140)",
     by: ["an item of a kind the base pane does not draw"],
     loads: "item",
     needs: ["playground"],
@@ -245,9 +245,9 @@ export const MODULES = {
   "site-view": {
     holds:
       "the views the site wrote (D124): the registry and its checks, the gate (schema, frozen copy, foreign items refused), the host in the element's light DOM, the narrow context, the guard around the view's calls",
-    by: ["an item drawn on a page that called `defineItemView`"],
+    by: ["an item of a kind the framework does not draw, on a page that called `defineItemView`"],
     loads: "item",
-    needs: ["playground"],
+    needs: ["item-host"],
     entry: "view/items/site.ts",
     reach: "page",
   },

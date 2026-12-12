@@ -11,6 +11,11 @@ import { h } from "../dom.ts";
 import { linkState, paintBand } from "../linker.ts";
 import type { ItemViewFactory } from "./types.ts";
 
+/** The highlighter, a chunk of its own, fetched with the first code item (D112). */
+const HIGHLIGHT = {
+  load: () => import("../../core/highlight.ts").then((m) => m.highlighterOf),
+};
+
 type Code = KindData<"application/vnd.playground.code+json">;
 
 /**
@@ -101,8 +106,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   async function highlight(now: Code): Promise<void> {
     const entry = await ctx.catalog.language(now.language).catch(() => undefined);
     if (!entry) return;
-    // The highlighter is a chunk of its own, fetched with the first code item (D112).
-    const { highlighterOf } = await import("../../core/highlight.ts");
+    const highlighterOf = await HIGHLIGHT.load();
     const highlighter = await highlighterOf(entry);
     if (data === now) put(highlighter.spans(entry.grammar, now.text));
   }

@@ -32,8 +32,7 @@
         "!packages/kernel/registry.ts",
         "!packages/core/graph.ts",
         "!packages/core/features/lsp.ts",
-        "!packages/view/{item,linker}.ts",
-        "!packages/view/items/{host,site,view-code}.ts",
+        "!packages/view/linker.ts",
         "!packages/element/{define,index,output,playground}.ts"
       ]
     },

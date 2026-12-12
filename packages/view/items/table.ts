@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+/**
+ * The framework's item views as a table (docs/plan.md D126, D140): a row for each kind it draws
+ * with a view of its own, and the chunk that holds the view. Text and ANSI are the base's
+ * (`../item.ts`). The table holds kinds and loads only, no view code.
+ *
+ * The site's views (`defineItemView`, D124) are a list of their own, behind `gate()` in
+ * `site.ts`. `host.ts` tries these rows first, then the site's view, then `FRAME_VIEW`: a kind
+ * the framework draws is never the site's, and nothing reaches the site's view that `gate()`
+ * refuses.
+ */
+import type { Item } from "../../protocol/index.ts";
+import type { ItemViewFactory } from "./types.ts";
+
+export interface ItemViewRow {
+  readonly kind: string;
+  /** Whether the row draws this item; without it, every item of the kind. */
+  readonly when?: (item: Item) => boolean;
+  readonly load: () => Promise<ItemViewFactory>;
+}
+
+export const ITEM_VIEWS: readonly ItemViewRow[] = [
+  {
+    kind: "application/vnd.playground.code+json",
+    load: () => import("./view-code.ts").then((m) => m.default),
+  },
+  {
+    kind: "application/vnd.playground.tree+json",
+    load: () => import("./view-tree.ts").then((m) => m.default),
+  },
+  {
+    kind: "application/vnd.playground.table+json",
+    load: () => import("./view-table.ts").then((m) => m.default),
+  },
+  {
+    kind: "application/vnd.playground.diagnostics+json",
+    load: () => import("./view-diagnostics.ts").then((m) => m.default),
+  },
+  {
+    kind: "application/vnd.playground.verdicts+json",
+    load: () => import("./view-verdicts.ts").then((m) => m.default),
+  },
+  {
+    kind: "application/vnd.playground.graph+json",
+    load: () => import("./view-graph.ts").then((m) => m.default),
+  },
+  { kind: "image/svg+xml", load: () => import("./view-svg.ts").then((m) => m.default) },
+];
+
+/** A kind with no view of its own (`text/html`, a package's own): its renderer, in a frame. */
+export const FRAME_VIEW = { load: () => import("./view-frame.ts").then((m) => m.default) };
+
+/** The framework's row for `item` (among `rows`), if it draws it with a view of its own. */
+export const builtInView = (
+  item: Item,
+  rows: readonly ItemViewRow[] = ITEM_VIEWS,
+): ItemViewRow | undefined =>
+  rows.find((row) => row.kind === item.kind && (row.when?.(item) ?? true));
