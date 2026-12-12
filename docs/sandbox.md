@@ -371,6 +371,14 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
 
 ## Residual risks
 
+- **An editor extension is the page.** A CodeMirror extension from `configure({ editorExtensions })`
+  runs as the page's script and can mark its own edit as the reader's typing (CodeMirror's
+  `userEvent`), so after the reader's first press on a foreign document it can carry the
+  admission to text it wrote.
+- **A feature of the core's own is known by identity, in the page's realm.** Only the features the
+  core made get the core's port; any script of the page can import the module that makes one by
+  its file's URL. The identity is a wall of the API, not of the realm: a script that runs on the
+  page is the page.
 - **A CDN that answers a script otherwise than a fetch.** The loader fetches each module with its
   `integrity` and refuses one that was redirected, then loads it as a checked script. A CDN that
   redirects only the script's request (it can tell the two apart) to a copy of the same bytes

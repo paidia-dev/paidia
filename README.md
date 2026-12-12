@@ -229,7 +229,8 @@ defineItemView({
 
 The framework checks each item with the `schema` and freezes it before the view sees it; an item
 from foreign code is never given to one. `configure({ features, editorExtensions })` adds a
-feature or CodeMirror extensions, and the Markdown plugins' `allow` and `defaults` say which
+feature or CodeMirror extensions; a feature's `load()` is the site's own import, and its integrity
+is the site's, as for any script of the page. The Markdown plugins' `allow` and `defaults` say which
 fence options content may use (docs/fences.md). `paidia site --modules` and `paidia check --modules`
 print the modules a playground loads and their sizes.
 
