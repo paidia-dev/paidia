@@ -18,6 +18,8 @@ import type { FrameKind } from "../../packages/sandbox/frame/policy.ts";
 import { connectSrc } from "../../packages/sandbox/network/policy.ts";
 import { browserStorage } from "../../packages/core/storage.ts";
 import { createPlayground } from "../../packages/core/facade.ts";
+import { FEATURES } from "../../packages/core/features/table.ts";
+import type { Model } from "../../packages/core/model/model.ts";
 import {
   type CallOptions,
   type Calls,
@@ -305,8 +307,9 @@ const harness = {
     return { html, stable: first.isEqualNode(again), outside };
   },
   /**
-   * The kernel's wall (D111): a connection and a model, after a run in a real frame, walked
-   * through every property and getter. Gives each port, frame or window reachable, by path.
+   * The kernel's wall (D111, D137): what a page reaches, after a run in a real frame: a
+   * connection, a model, the host a site's feature gets, and the API of each feature of the core's
+   * table. `tests/wall.spec.ts` walks them through every property and getter; `close()` ends them.
    */
   async wall(id: string, code: string) {
     configure({ base: "/" });
@@ -329,11 +332,20 @@ const harness = {
       { why },
     );
     const pg = createPlayground({ language: id, code });
+    let host: unknown;
+    (pg as unknown as Model).use({ name: "acme.wall", install: (given) => (host = given) });
     const ran = await pg.run("run");
-    const found = [...reachable(conn, "connection"), ...reachable(pg, "model")];
-    conn.close();
-    pg.dispose();
-    return { found, produced: produced.status, ran: ran.outputs["run"]?.status };
+    const roots: Record<string, unknown> = { connection: conn, model: pg, host };
+    for (const row of FEATURES) roots[`feature(${row.name})`] = await pg.feature(row.name);
+    return {
+      roots,
+      produced: produced.status,
+      ran: ran.outputs["run"]?.status,
+      close() {
+        conn.close();
+        pg.dispose();
+      },
+    };
   },
   browserStorage,
   text: (id: string) => editors.get(id)?.text(),
@@ -358,59 +370,6 @@ const harness = {
     return { outcome, ms: Math.round(performance.now() - start) };
   },
 };
-
-/**
- * Every `MessagePort`, `HTMLIFrameElement` or window reachable from `root` through properties
- * and getters (closures are out of reach, as for any script). The page's own DOM nodes are
- * checked, not entered: an editor's host leads to the page's window by design.
- */
-function reachable(root: unknown, name: string): string[] {
-  const found: string[] = [];
-  const seen = new WeakSet<object>();
-  const visit = (value: unknown, path: string, depth: number): void => {
-    if (value === null || (typeof value !== "object" && typeof value !== "function")) return;
-    if (seen.has(value)) return;
-    seen.add(value);
-    let tag: string;
-    try {
-      tag = Object.prototype.toString.call(value);
-    } catch {
-      found.push(`${path}: a cross-origin object`);
-      return;
-    }
-    if (value instanceof MessagePort || tag === "[object MessagePort]")
-      return void found.push(`${path}: MessagePort`);
-    if (value instanceof HTMLIFrameElement || tag === "[object HTMLIFrameElement]")
-      return void found.push(`${path}: HTMLIFrameElement`);
-    if (value === window || tag === "[object Window]") return void found.push(`${path}: Window`);
-    if (value instanceof Node || depth > 12) return;
-    if (value instanceof Map)
-      for (const [k, v] of value) {
-        visit(k, `${path}.key`, depth + 1);
-        visit(v, `${path}[${String(k)}]`, depth + 1);
-      }
-    if (value instanceof Set) for (const v of value) visit(v, `${path}.item`, depth + 1);
-    const keys = new Set<string | symbol>();
-    for (
-      let o: object | null = value;
-      o && o !== Object.prototype && o !== Function.prototype && o !== EventTarget.prototype;
-      o = Object.getPrototypeOf(o) as object | null
-    )
-      for (const key of Reflect.ownKeys(o)) keys.add(key);
-    for (const key of keys) {
-      if (key === "constructor" || key === "caller" || key === "arguments") continue;
-      let next: unknown;
-      try {
-        next = (value as Record<string | symbol, unknown>)[key];
-      } catch {
-        continue;
-      }
-      visit(next, `${path}.${String(key)}`, depth + 1);
-    }
-  };
-  visit(root, name, 0);
-  return found;
-}
 
 declare global {
   interface Window {
