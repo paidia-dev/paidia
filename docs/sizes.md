@@ -15,16 +15,16 @@ with the elements inside; the `configurations` test prints its bytes.
 | Configuration | parse | near | active | edit | total |
 |---|---:|---:|---:|---:|---:|
 | `static` | 0 | – | – | – | 0 |
-| `below-fold` | 11781 | 183971 | 15463 | – | 211215 |
-| `upgrade` | 20563 | 176825 | 15463 | – | 212851 |
-| `run` | 75908 | – | 0 | – | 75908 |
-| `parts` | 77681 | – | 0 | – | 77681 |
-| `readonly-none` | 77681 | – | 0 | 135307 | 212988 |
-| `plain` | 78065 | – | 0 | – | 78065 |
-| `basic` | 195752 | – | 0 | – | 195752 |
-| `full` | 195752 | – | 15463 | – | 211215 |
+| `below-fold` | 11780 | 184713 | 15459 | – | 211952 |
+| `upgrade` | 20562 | 177567 | 15459 | – | 213588 |
+| `run` | 76758 | – | 0 | – | 76758 |
+| `parts` | 78536 | – | 0 | – | 78536 |
+| `readonly-none` | 78536 | – | 0 | 135194 | 213730 |
+| `plain` | 78913 | – | 0 | – | 78913 |
+| `basic` | 196493 | – | 0 | – | 196493 |
+| `full` | 196493 | – | 15459 | – | 211952 |
 | `headless` | – | – | – | – | – |
-| `embed` | 205094 | – | 1787 | – | 206881 |
+| `embed` | 205859 | – | 1787 | – | 207646 |
 | `wrappers` | – | – | – | – | – |
 
 ## Modules
@@ -33,75 +33,75 @@ What each module of [`modules.md`](modules.md#every-module) adds to the modules 
 
 | Module | bytes |
 |---|---:|
-| `define` | 11781 |
+| `define` | 11780 |
 | `static-sheet` | 1169 |
 | `upgrade` | 8782 |
-| `controls` | 13277 |
+| `controls` | 14103 |
 | `snapshot` | 3828 |
-| `pane` | 8132 |
-| `playground` | 46569 |
+| `pane` | 8141 |
+| `playground` | 46575 |
 | `html` | 1787 |
 | `diagnose` | 551 |
-| `control` | 8315 |
-| `output` | 1358 |
-| `item-host` | 597 |
+| `control` | 8320 |
+| `output` | 1354 |
+| `item-host` | 587 |
 | `view-code` | 1336 |
-| `view-table` | 236 |
-| `view-tree` | 706 |
-| `view-diagnostics` | 773 |
-| `view-verdicts` | 335 |
-| `view-graph` | 2827 |
+| `view-table` | 239 |
+| `view-tree` | 720 |
+| `view-diagnostics` | 782 |
+| `view-verdicts` | 341 |
+| `view-graph` | 2829 |
 | `view-svg` | 886 |
-| `view-frame` | 2279 |
-| `site-view` | 1091 |
-| `remote-notice` | 460 |
-| `pane-toolbar` | 2004 |
-| `items` | 6655 |
+| `view-frame` | 2284 |
+| `site-view` | 1097 |
+| `remote-notice` | 466 |
+| `pane-toolbar` | 2008 |
+| `items` | 6654 |
 | `highlighter` | 17463 |
-| `catalogue-check` | 862 |
+| `catalogue-check` | 860 |
 | `highlight-translate` | 17872 |
-| `editor-plain` | 2157 |
-| `editor-basic` | 102497 |
-| `editor-lsp` | 7836 |
+| `editor-plain` | 2155 |
+| `editor-basic` | 102388 |
+| `editor-lsp` | 7833 |
 | `editor-capable` | 1007 |
-| `editor-refactor` | 1427 |
+| `editor-refactor` | 1429 |
 | `degradations` | 318 |
-| `lsp` | 7627 |
+| `lsp` | 7626 |
 | `site-features` | 376 |
 | `editor-extensions` | 277 |
-| `marks` | 2596 |
-| `bands` | 1148 |
+| `marks` | 2595 |
+| `bands` | 1146 |
 | `marks-sheet` | 860 |
 | `diff-host` | 334 |
-| `editor-markers` | 4374 |
-| `diff` | 956 |
-| `compare` | 1816 |
-| `cells` | 717 |
-| `remote` | 946 |
-| `autorun` | 337 |
-| `input` | 1147 |
-| `argv` | 383 |
-| `input-fields` | 1069 |
-| `control-copy` | 295 |
-| `control-download` | 1519 |
-| `control-pin` | 195 |
-| `control-server` | 247 |
-| `examples` | 295 |
+| `editor-markers` | 4378 |
+| `diff` | 953 |
+| `compare` | 1823 |
+| `cells` | 719 |
+| `remote` | 948 |
+| `autorun` | 338 |
+| `input` | 1149 |
+| `argv` | 382 |
+| `input-fields` | 1078 |
+| `control-copy` | 282 |
+| `control-download` | 1501 |
+| `control-pin` | 177 |
+| `control-server` | 226 |
+| `examples` | 299 |
 | `storage-codec` | 1529 |
-| `stored` | 872 |
-| `share` | 492 |
+| `stored` | 871 |
+| `share` | 495 |
 | `markdown` | 10556 |
-| `editor-vim` | 35977 |
-| `launch-remote` | 2306 |
+| `editor-vim` | 35987 |
+| `launch-remote` | 2307 |
 | `sandbox-network` | 493 |
 | `sandbox-renderers` | 97 |
 | `sandbox-markup` | 273 |
 | `sandbox-autorun` | 484 |
 | `dagre` | 14217 |
-| `index` | 11976 |
+| `index` | 11989 |
 | `highlight` | 32298 |
-| `highlight-build` | 50378 |
+| `highlight-build` | 50379 |
 | `items-api` | 6389 |
 | `highlight-sheet` | 3681 |
 | `loader` | 1636 |
-| `embed` | 9342 |
+| `embed` | 9366 |
