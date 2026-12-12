@@ -21,7 +21,11 @@ export {
   controlSnapshot,
   defineControl,
   isBuiltIn,
+  type KeyedControl,
+  keyed,
+  keyOf,
   loadControl,
+  onKeyed,
   pressControl,
   type ViewFacts,
 } from "./control.ts";

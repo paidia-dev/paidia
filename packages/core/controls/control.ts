@@ -177,9 +177,49 @@ export async function loadControl(name: string): Promise<Control | undefined> {
   const known = registry.get(name);
   const row = rows.get(name);
   if (known || !row || !isLazy(row)) return known;
-  const definition = freeze(await row.load());
+  const loaded = await row.load();
+  const definition = freeze(row.key === undefined ? loaded : { ...loaded, key: row.key });
   registry.set(name, definition);
   return definition;
+}
+
+/** A control that has a key, as `keyed()` lists it. */
+export interface KeyedControl {
+  readonly name: string;
+  /** In CodeMirror's notation: `Mod-Enter`. */
+  readonly key: string;
+}
+
+/** Every control with a key: the table's rows, then the site's in the order they were defined. */
+let keys: readonly KeyedControl[] = freeze(
+  CONTROLS.flatMap((row) => (row.key === undefined ? [] : [{ name: row.name, key: row.key }])),
+);
+const keyListeners = new Set<() => void>();
+
+/**
+ * The key that presses the control `name`, in CodeMirror's notation (`Control.key`); undefined
+ * if it has none, or no control has the name. A lazy built-in control's is its row's, known
+ * before its chunk is.
+ */
+export function keyOf(name: string): string | undefined {
+  return (rows.get(name) ?? registry.get(name))?.key;
+}
+
+/**
+ * Every control that has a key: the built-in ones, loaded or not, and the site's defined so far.
+ * The same frozen list until a control with a key is defined; `onKeyed` tells when.
+ */
+export function keyed(): readonly KeyedControl[] {
+  return keys;
+}
+
+/**
+ * Calls `listener` after each control with a key is defined; returns the way to stop. A listener
+ * that throws is reported, and the others still hear.
+ */
+export function onKeyed(listener: () => void): () => void {
+  keyListeners.add(listener);
+  return () => keyListeners.delete(listener);
 }
 
 /**
@@ -193,6 +233,16 @@ export function defineControl(control: Control): void {
   if (isBuiltIn(name) || registry.has(name))
     throw new TypeError(`A control named "${name}" exists`);
   registry.set(name, control);
+  if (control.key === undefined) return;
+  keys = freeze([...keys, { name, key: control.key }]);
+  for (const listener of [...keyListeners]) {
+    try {
+      listener();
+    } catch (error) {
+      // As a DOM listener's: reported, and the control stays defined.
+      globalThis.reportError?.(error);
+    }
+  }
 }
 
 /** The definition by name, or undefined. */

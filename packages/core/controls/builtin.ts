@@ -53,6 +53,7 @@ const hiddenState: ControlState = { label: "", hidden: true };
 
 export const run: Control = {
   name: "run",
+  key: "Mod-Enter",
   messages: ["run", "activate", "runOn", "downloadSize", "downloadWords"],
   state(s, t) {
     const own = s.output !== undefined;
@@ -173,11 +174,14 @@ export const edit: Control = {
 };
 
 /**
- * A built-in control that loads when first needed (D91, D130): its name and its chunk. A page
- * that draws none pays for the row only; the definition is the chunk's.
+ * A built-in control that loads when first needed (D91, D130): its name, its key if it has one,
+ * and its chunk. A page that draws none pays for the row only; the definition is the chunk's,
+ * and takes the row's key when it loads.
  */
 export interface LazyControl {
   readonly name: string;
+  /** The key that presses it (`Control.key`): known before its chunk is, so a keymap loads none. */
+  readonly key?: string;
   readonly load: () => Promise<Control>;
 }
 

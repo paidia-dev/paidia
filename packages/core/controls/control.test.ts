@@ -12,7 +12,10 @@ import {
   controlSnapshot,
   defineControl,
   isBuiltIn,
+  keyed,
+  keyOf,
   loadControl,
+  onKeyed,
 } from "./index.ts";
 
 const t = createTranslator("en");
@@ -387,6 +390,64 @@ describe("defineControl", () => {
     expect(() => defineControl({ name: "acme.run.", state })).toThrow(/dot/);
     defineControl({ name: "acme.once", state });
     expect(() => defineControl({ name: "acme.once", state })).toThrow(/exists/);
+  });
+});
+
+describe("keys", () => {
+  const state = () => ({ label: "x" });
+
+  test("each row's key is in keyed(), Run's is Mod-Enter, and a site's control with a key joins them", () => {
+    expect(keyOf("run")).toBe("Mod-Enter");
+    expect(keyOf("stop")).toBeUndefined();
+    expect(keyOf("nothing")).toBeUndefined();
+    const before = keyed();
+    for (const row of CONTROLS)
+      if (row.key !== undefined) expect(before).toContainEqual({ name: row.name, key: row.key });
+    const heard = vi.fn();
+    const off = onKeyed(heard);
+    defineControl({ name: "acme.keyless", state });
+    expect(keyed()).toBe(before);
+    defineControl({ name: "acme.keyed", key: "Mod-Shift-k", state });
+    expect(heard).toHaveBeenCalledOnce();
+    expect(keyed()).toEqual([...before, { name: "acme.keyed", key: "Mod-Shift-k" }]);
+    expect(keyOf("acme.keyed")).toBe("Mod-Shift-k");
+    off();
+    defineControl({ name: "acme.unheard", key: "Mod-Shift-j", state });
+    expect(heard).toHaveBeenCalledOnce();
+  });
+
+  test("a listener that throws is reported, and the others still hear", () => {
+    const error = new Error("listener");
+    const reported = vi.fn();
+    vi.stubGlobal("reportError", reported);
+    const heard = vi.fn();
+    const offLoud = onKeyed(() => {
+      throw error;
+    });
+    const off = onKeyed(heard);
+    try {
+      defineControl({ name: "acme.loud", key: "Mod-Shift-l", state });
+      expect(keyOf("acme.loud")).toBe("Mod-Shift-l");
+      expect(reported).toHaveBeenCalledWith(error);
+      expect(heard).toHaveBeenCalledOnce();
+    } finally {
+      offLoud();
+      off();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test("a lazy row's key is known before its chunk loads, and its definition takes it", async () => {
+    vi.resetModules();
+    vi.doMock("./builtin.ts", () => ({
+      CONTROLS: [{ name: "later", key: "F9", load: async () => ({ name: "later", state }) }],
+    }));
+    const fresh = await import("./control.ts");
+    expect(fresh.keyOf("later")).toBe("F9");
+    expect(fresh.keyed()).toEqual([{ name: "later", key: "F9" }]);
+    expect(fresh.controlNamed("later")).toBeUndefined();
+    expect((await fresh.loadControl("later"))?.key).toBe("F9");
+    vi.doUnmock("./builtin.ts");
   });
 });
 
