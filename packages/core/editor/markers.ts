@@ -17,17 +17,17 @@
  * - **Deleted lines** are block widgets above the line they stood before, struck through and not
  *   in the document.
  */
-import type {
-  Compartment,
-  Extension,
-  Range,
+import {
+  type Compartment,
+  type Extension,
+  type Range,
   StateEffect,
   StateField,
-  Text,
+  type Text,
 } from "@codemirror/state";
-import type {
-  Decoration as Deco,
-  DecorationSet,
+import {
+  Decoration,
+  type DecorationSet,
   EditorView,
   GutterMarker,
   gutter,
@@ -38,21 +38,6 @@ import { addDefaultSheet } from "../styles.ts";
 import { plainOf } from "../tokens.ts";
 import { MARK_TOKENS } from "../tokens-marks.ts";
 import type { EditorDecorations } from "../editor.ts";
-
-/**
- * CodeMirror's own classes and functions, handed in by the editor: this chunk imports none of
- * them, so the build keeps CodeMirror in the editor's chunk and does not split a shared one off
- * (a page that never marks fetches the same files as before).
- */
-export interface Cm {
-  StateEffect: typeof StateEffect;
-  StateField: typeof StateField;
-  Decoration: typeof Deco;
-  EditorView: typeof EditorView;
-  GutterMarker: typeof GutterMarker;
-  gutter: typeof gutter;
-  WidgetType: typeof WidgetType;
-}
 
 /** What the extension needs of its editor. */
 export interface MarksSetup {
@@ -148,8 +133,7 @@ ${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `.cm-editor .pg-band-${n} { background: ${
 };
 
 /** The marks extension over the editor's CodeMirror. */
-export function createMarks(cm: Cm, host: MarksHost) {
-  const { StateEffect, StateField, Decoration, EditorView, GutterMarker, gutter, WidgetType } = cm;
+export function createMarks(host: MarksHost) {
   /** Replaces what is drawn; `null` takes it all away. */
   const setMarks = StateEffect.define<EditorDecorations | null>();
 
@@ -281,7 +265,7 @@ export function createMarks(cm: Cm, host: MarksHost) {
 
     const decorations = (doc: Text, parts: Parts): DecorationSet => {
       const spoken = setup.words();
-      const ranges: Range<Deco>[] = [];
+      const ranges: Range<Decoration>[] = [];
       for (const span of parts.lines) {
         const first = doc.lineAt(span.from).number;
         const last = doc.lineAt(span.to).number;

@@ -68,8 +68,6 @@ import {
   drawSelection,
   EditorView,
   highlightActiveLine,
-  GutterMarker,
-  gutter,
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
@@ -994,10 +992,7 @@ export function createEditor(options: EditorOptions): Editor {
     drawn = decorations;
     void import("./editor/markers.ts").then((m) => {
       if (gone) return;
-      marks ??= m.createMarks(
-        { StateEffect, StateField, Decoration, EditorView, GutterMarker, gutter, WidgetType },
-        { view, slot: marking, start: () => start, t, v },
-      );
+      marks ??= m.createMarks({ view, slot: marking, start: () => start, t, v });
       marks.draw(drawn);
     });
   };

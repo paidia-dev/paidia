@@ -1,28 +1,15 @@
 import { EditorState } from "@codemirror/state";
 import { type DecorationSet, EditorView } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
-import { StateEffect, StateField } from "@codemirror/state";
-import { Decoration, GutterMarker, gutter, WidgetType } from "@codemirror/view";
 import { createMarks } from "./markers.ts";
 
-const { marksExtension, setMarks } = createMarks(
-  {
-    StateEffect,
-    StateField,
-    Decoration,
-    EditorView,
-    GutterMarker,
-    gutter,
-    WidgetType,
-  },
-  {
-    view: undefined as never,
-    slot: undefined as never,
-    start: () => 0,
-    t: (key) => key,
-    v: (token) => token,
-  },
-);
+const { marksExtension, setMarks } = createMarks({
+  view: undefined as never,
+  slot: undefined as never,
+  start: () => 0,
+  t: (key) => key,
+  v: (token) => token,
+});
 
 const words = { inserted: "inserted", deleted: "deleted", marked: "marked" };
 
