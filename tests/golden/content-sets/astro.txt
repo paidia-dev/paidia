@@ -1,0 +1,17 @@
+# the Astro component's props (each but language, code, markers and outputs goes to renderStatic's input.attributes)
+argv?: string
+autorun?: boolean
+bands?: boolean
+code: string
+depends-on?: string
+diff?: boolean
+id?: string
+inputs?: string
+label?: string
+language: string
+markers?: string
+outputs?: unknown[]
+precompute?: boolean
+readonly?: boolean
+tabs?: string
+title?: string
