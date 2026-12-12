@@ -49,6 +49,27 @@ test("highlights, shows the server's diagnostics, runs on Mod+Enter, and breaks 
   expect(violations, violations.join("\n")).toEqual([]);
 });
 
+test("a feature's editor part is in every editor the playground makes, once", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.goto(`${SITE}/`);
+  await expect(page.locator("html[data-ready=true]")).toBeAttached();
+  await page.evaluate(() => window.harness.editorPart("echo", "parted", { editor: "basic" }));
+  const mark = page.locator("#parted .test-part");
+  // One mark, of the rung it was made for (`toHaveText` with a string holds one element only).
+  await expect(mark).toHaveText("basic");
+  // A new label makes the editor again: the part is extended into the new one.
+  await page.evaluate(() => window.harness.update("parted", { label: "Code with a part" }));
+  await expect(page.locator("#parted .cm-content")).toHaveAttribute(
+    "aria-label",
+    "Code with a part",
+  );
+  await expect(mark).toHaveText("basic");
+  // A higher rung keeps the editor: the part is made again for it.
+  await page.evaluate(() => window.harness.update("parted", { editor: "full" }));
+  await expect(mark).toHaveText("full");
+});
+
 test("a server's Markdown is reduced to formatting and safe links", async ({ page }) => {
   await page.goto(`${SITE}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();

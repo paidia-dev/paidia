@@ -1,14 +1,19 @@
 /**
- * The model's editor (docs/plan.md D114, D120, D137): `attach()` and `detach()`, the rung the
- * options ask for, the adapter made for it (each a dynamic import), read-only and `edit()`.
+ * The model's editor (docs/plan.md D114, D120, D137, D138): `attach()` and `detach()`, the rung
+ * the options ask for, the adapter made for it (each a dynamic import), read-only and `edit()`,
+ * and the features' editor parts, extended into every editor that is mounted.
  */
 
+import type { Extension } from "@codemirror/state";
 import { type Connection, settings, siteSettings } from "../../kernel/index.ts";
+import { prefixLayout } from "../../data/prefix.ts";
 import { PlaygroundError } from "../../protocol/index.ts";
 import type { EditorAdapter, EditorFactory } from "../editor.ts";
+import type { ExtensionSlot } from "../editor/extend.ts";
 import type { MessageKey } from "../i18n.ts";
 import { codeChanged, editorPrefix, localChange } from "./document.ts";
 import { asError } from "./errors.ts";
+import type { EditorContext, EditorPart } from "./feature.ts";
 import { installed } from "./hosts.ts";
 import { followEdit } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
@@ -23,10 +28,25 @@ const UNAVAILABLE: { readonly [S in PlaygroundState["server"]]?: MessageKey } = 
   starting: "hoverServerStarting",
 };
 
+/** What an editor part's CodeMirror module gives: its extension for an editor as it is. */
+type PartExtension = (context: EditorContext) => Extension;
+
+/** What the editor mounted now holds of one part: its slot, and the context it was made for. */
+interface Held {
+  readonly slot: ExtensionSlot;
+  context: EditorContext | undefined;
+}
+
 /** A model's editor: the host element and the adapter. */
 export class AttachState {
   host: HTMLElement | undefined;
   editor: EditorAdapter | undefined;
+  /** Where the reader's code starts in the editor's document: after the cells' text, setup and prelude. */
+  codeStart = 0;
+  /** Each part's CodeMirror module, loaded once for the playground's life. */
+  readonly loaded = new WeakMap<EditorPart, Promise<PartExtension | undefined>>();
+  /** What the editor mounted now holds of each part; emptied when that editor goes. */
+  readonly held = new Map<EditorPart, Held>();
   /** The site's own editor (`attach(host, { editor })`), else the built-in CodeMirror one. */
   adapter: EditorFactory | undefined;
   /** The editor made is the `plain` rung's field (D120), not CodeMirror: a change of rung between them makes it again. */
@@ -135,17 +155,84 @@ export function rungChanged(me: Parts): void {
     if (me.attach.host) void needEditor(me).catch(() => {});
   } else if (!me.attach.editor && me.attach.host) void needEditor(me).catch(() => {});
   for (const client of me.hosts.clients) client.rung?.(rung, me.session.conn);
+  // Between `basic` and `full` the editor stays: its parts are made again for the rung.
+  editorPartsChanged(me);
   const conn = me.session.conn;
   if (rung === "full" && conn?.state.kind === "ready") void connect(me, conn).catch(() => {});
   refresh(me);
 }
 
+/** What a part is called with for the editor mounted now; none below `basic` or without `extend()`. */
+function partContext(me: Parts): EditorContext | undefined {
+  const rung = editorRung(me);
+  if (!me.attach.editor?.extend || (rung !== "basic" && rung !== "full")) return undefined;
+  return { codeStart: me.attach.codeStart, disabled: new Set(me.options.disable ?? []), rung };
+}
+
+const sameContext = (a: EditorContext, b: EditorContext): boolean =>
+  a.codeStart === b.codeStart &&
+  a.rung === b.rung &&
+  a.disabled.size === b.disabled.size &&
+  [...a.disabled].every((f) => b.disabled.has(f));
+
+/** What the console says of a part that did not load, or failed to make its extension. */
+const PART_FAILED = "An editor part failed; the editor goes on without it:";
+
+/** A part's CodeMirror module, loaded once; one that fails to load is said once and left out. */
+function loadPart(me: Parts, part: EditorPart): Promise<PartExtension | undefined> {
+  let loading = me.attach.loaded.get(part);
+  if (!loading) {
+    loading = Promise.resolve()
+      .then(() => part.codemirror?.load())
+      .catch((error: unknown) => {
+        console.error(PART_FAILED, error);
+        return undefined;
+      });
+    me.attach.loaded.set(part, loading);
+  }
+  return loading;
+}
+
 /**
- * The features' editor parts changed (`host.editor.part()`, `me.hosts.editorParts`): the editor
- * mounted now takes them. Not applied yet: until the editor's extension point is built, a part
- * reaches no editor.
+ * Brings the editor mounted now in line with the features' parts (`host.editor.part()`,
+ * `me.hosts.editorParts`), at each mount, change of rung, move of the code's start and change of
+ * the parts (D138). A new part gets a slot at once, after the slots there are, so the parts keep
+ * the order they were added in whatever loads first; once its module is loaded it is called with
+ * the editor's context and its extension fills the slot. When the context changes it is called
+ * again and the slot replaced; a part taken away empties its slot. On `plain` and `none`, and in
+ * an editor without `extend()`, no part is loaded.
  */
-export function editorPartsChanged(_me: Parts): void {}
+export function editorPartsChanged(me: Parts): void {
+  const editor = me.attach.editor;
+  const context = partContext(me);
+  for (const [part, held] of me.attach.held)
+    if (!context || !me.hosts.editorParts.has(part)) {
+      held.slot.remove();
+      me.attach.held.delete(part);
+    }
+  if (!editor?.extend || !context) return;
+  for (const part of me.hosts.editorParts) {
+    if (!part.codemirror) continue;
+    let held = me.attach.held.get(part);
+    if (!held) {
+      held = { slot: editor.extend([]), context: undefined };
+      me.attach.held.set(part, held);
+    }
+    const mine = held;
+    void loadPart(me, part).then((make) => {
+      // The editor was made again, or the part taken away, while the module loaded.
+      const now = partContext(me);
+      if (!make || !now || me.attach.held.get(part) !== mine) return;
+      if (mine.context && sameContext(mine.context, now)) return;
+      mine.context = now;
+      try {
+        mine.slot.set(make(now));
+      } catch (error) {
+        console.error(PART_FAILED, error);
+      }
+    });
+  }
+}
 
 /** The editor goes, its text stays: the page's own code shows again (`editor="none"`). */
 function dropEditor(me: Parts): void {
@@ -233,6 +320,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   const options = me.options;
   const code = me.document.code;
   const prefix = editorPrefix(me);
+  const codeStart = prefixLayout(prefix).end;
   const editor = createEditor({
     host,
     doc: code,
@@ -261,6 +349,11 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
           },
         }
       : {}),
+    onPrefix: (start) => {
+      if (me.attach.editor !== editor || start === me.attach.codeStart) return;
+      me.attach.codeStart = start;
+      editorPartsChanged(me);
+    },
     onLocalChange: (changes, text, typed) => {
       me.document.lastTyped = typed;
       localChange(me, changes, text, me.document.nextBy ?? "reader");
@@ -277,6 +370,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   }
   me.attach.editor = editor;
   me.attach.editorPlain = plain;
+  me.attach.codeStart = codeStart;
   if (options.keymap) void editor.setKeymap(options.keymap);
   if (me.attach.focusQueued) {
     editor.focus(me.attach.focusQueued.at);
@@ -287,8 +381,14 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   refresh(me);
 }
 
-/** The features that follow the editor hear that one was made, or that there is none. */
+/**
+ * The features that follow the editor hear that one was made, or that there is none; a new one
+ * takes the features' parts.
+ */
 export function editorIs(me: Parts, editor: EditorAdapter | undefined): void {
+  // What was held was the slots of an editor that is gone.
+  me.attach.held.clear();
+  if (editor) editorPartsChanged(me);
   for (const client of me.hosts.clients) client.editor?.(editor, me.session.conn);
 }
 

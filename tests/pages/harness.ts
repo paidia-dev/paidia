@@ -4,6 +4,7 @@
  * Playwright to drive. It is the page's only script, served as a file, so
  * the page's strict CSP holds.
  */
+import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 import { createEditor, type Editor } from "../../packages/core/editor.ts";
 import { Engine } from "../../packages/kernel/engine.ts";
 import { translate } from "../../packages/core/highlight-translate.ts";
@@ -19,7 +20,8 @@ import { connectSrc } from "../../packages/sandbox/network/policy.ts";
 import { browserStorage } from "../../packages/core/storage.ts";
 import { createPlayground } from "../../packages/core/facade.ts";
 import { FEATURES } from "../../packages/core/features/table.ts";
-import type { Model } from "../../packages/core/model/model.ts";
+import { createModel, type Model } from "../../packages/core/model/model.ts";
+import type { PlaygroundUpdate } from "../../packages/core/model/types.ts";
 import {
   type CallOptions,
   type Calls,
@@ -47,6 +49,8 @@ interface Index {
 }
 
 const engines = new Map<string, { engine: Engine; client: Client }>();
+/** The playgrounds `editorPart` made, by the id of their editor's host. */
+const playgrounds = new Map<string, Model>();
 const editors = new Map<string, Editor>();
 const sessions = new Map<string, LspSession>();
 /** What the page sent each engine, by method: for tests. */
@@ -122,6 +126,21 @@ function get(id: string) {
   const found = engines.get(id);
   if (!found) throw new Error(`${id} is not loaded`);
   return found;
+}
+
+/** What `editorPart`'s feature draws at the start of the code: the rung it was made for. */
+class RungMark extends WidgetType {
+  readonly rung: string;
+  constructor(rung: string) {
+    super();
+    this.rung = rung;
+  }
+  toDOM(): HTMLElement {
+    const mark = document.createElement("span");
+    mark.className = "test-part";
+    mark.textContent = this.rung;
+    return mark;
+  }
 }
 
 /** `addStyleSheet` and `setDefaultStyles` are a second copy of the style registry (docs/styling.md). */
@@ -267,6 +286,40 @@ const harness = {
     sessions.set(id, opened);
     editor.setServer((start, disable) => sessionExtensions(opened, start, disable));
     return true;
+  },
+  /**
+   * A playground of the package with a site's feature that adds an editor part (D138): a mark at
+   * the start of the code that says the rung it was made for. Its editor goes into a new
+   * element `#<host>`; `update` changes it.
+   */
+  async editorPart(id: string, host: string, options: { editor?: "basic" | "full" } = {}) {
+    configure({ base: "/" });
+    const pg = createModel({ language: id, code: 'echo "part"', ...options });
+    pg.use({
+      name: "test.part",
+      install(feature) {
+        feature.editor.part({
+          codemirror: {
+            load: async () => (context) =>
+              EditorView.decorations.of(
+                Decoration.set(
+                  Decoration.widget({ widget: new RungMark(context.rung), side: -1 }).range(
+                    context.codeStart,
+                  ),
+                ),
+              ),
+          },
+        });
+      },
+    });
+    const element = document.createElement("div");
+    element.id = host;
+    document.body.append(element);
+    playgrounds.set(host, pg);
+    await pg.attach(element);
+  },
+  update(host: string, changes: PlaygroundUpdate) {
+    playgrounds.get(host)?.update(changes);
   },
   /** The server's hover for a position of an open document, as the editor asks. */
   async hover(id: string, _uri: string, line: number, character: number) {

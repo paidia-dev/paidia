@@ -539,6 +539,8 @@ export interface EditorOptions {
   onRun?: (event: KeyboardEvent | undefined) => void;
   /** After each update that changed the code; `remote` when only remote changes did. */
   onChange?: (text: string, remote: boolean) => void;
+  /** The prefix changed in place (`setPrefix`): the offset in the document where the code starts now. */
+  onPrefix?: (codeStart: number) => void;
   /**
    * Each local transaction that changed the code: its changes, against the
    * code before it (offsets in the code, not the document), and the code after it. `typed`: the
@@ -657,8 +659,8 @@ const reported = StateField.define<readonly ShownDiagnostic[]>({
 export interface EditorAdapter {
   /**
    * Adds CodeMirror configuration after the editor's own, in a slot of its own that `set()`
-   * replaces and `remove()` empties in place (D138). An editor that is not CodeMirror leaves
-   * this out (`plain`).
+   * replaces and `remove()` empties in place (D138). The model extends each feature's editor
+   * part into it, at every mount. An editor that is not CodeMirror leaves this out (`plain`).
    */
   extend?(extension: Extension): ExtensionSlot;
   /**
@@ -1067,6 +1069,7 @@ export function createEditor(options: EditorOptions): Editor {
           Transaction.addToHistory.of(false),
         ],
       });
+      options.onPrefix?.(start);
     },
     setKeymap,
     applyRemote: (changes) => {
