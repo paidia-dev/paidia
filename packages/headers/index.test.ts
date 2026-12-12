@@ -1,12 +1,16 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { HOST_READING } from "../build/fixtures.ts";
 import {
   DENY_ALL_FEATURES,
+  headersAt,
   headersData,
   mergeCsp,
   pageAdditions,
+  patternMatches,
   renderFor,
+  type Rule,
   rulesFor,
   toCaddy,
   toHeadersFile,
@@ -171,6 +175,91 @@ describe("headers", () => {
     expect(() =>
       toHeadersFile([{ pattern: "/x", detach: [], set: { "X-Long": "a".repeat(2000) } }]),
     ).toThrow(/2,000/);
+  });
+});
+
+describe("a host's reading of a rule", () => {
+  it("matches a splat anywhere and a placeholder for one segment; the rest is itself", () => {
+    expect(patternMatches("*", "")).toBe(true);
+    expect(patternMatches("/a/*", "/a/b/c")).toBe(true);
+    expect(patternMatches("/a/:x/c", "/a/b/c")).toBe(true);
+    expect(patternMatches("/a/:x/c", "/a/b/d/c")).toBe(false);
+    expect(patternMatches("/a.b", "/axb")).toBe(false);
+  });
+
+  it.each(HOST_READING.rows)("sends at $path what a host sends", ({ path, headers }) => {
+    const rules = rulesFor({ headers: 1, rules: HOST_READING.rules, page: {} }, { base: "/" });
+    expect(headersAt(path, rules)).toEqual(headers);
+  });
+
+  it("decides twenty splats on a long path at once", () => {
+    // A matcher that backtracks takes seconds on 34 characters, and years on 64.
+    const pattern = `/${"*a".repeat(20)}*b`;
+    for (const length of [34, 10_000]) {
+      const started = performance.now();
+      expect(patternMatches(pattern, `/${"a".repeat(length)}`)).toBe(false);
+      expect(performance.now() - started).toBeLessThan(1000);
+    }
+    expect(patternMatches(pattern, `/${"a".repeat(20)}b`)).toBe(true);
+  });
+
+  it("stops reading a long path where no rule can match it", () => {
+    // A request's path is the client's: 50 of 15,000 slashes each must cost next to nothing.
+    const path = `/paidia/${"/".repeat(15_000)}index.json`;
+    const started = performance.now();
+    for (let i = 0; i < 50; i++) headersAt(path, fixture);
+    expect(performance.now() - started).toBeLessThan(25);
+  });
+
+  it("sends what the server sent before, for every rule rulesFor writes", () => {
+    // The server's matcher before the host's reading: exact, or a prefix before a final `*`.
+    const before = (path: string, rules: readonly Rule[], site: Record<string, string>) => {
+      const result = new Map<string, { name: string; value: string }>();
+      for (const [name, value] of Object.entries(site))
+        result.set(name.toLowerCase(), { name, value });
+      for (const rule of rules) {
+        const matches = rule.pattern.endsWith("*")
+          ? path.startsWith(rule.pattern.slice(0, -1))
+          : rule.pattern === path;
+        if (!matches) continue;
+        for (const name of rule.detach) result.delete(name.toLowerCase());
+        for (const [name, value] of Object.entries(rule.set)) {
+          const known = result.get(name.toLowerCase());
+          result.set(name.toLowerCase(), {
+            name,
+            value: known ? `${known.value}, ${value}` : value,
+          });
+        }
+      }
+      return Object.fromEntries([...result.values()].map((h) => [h.name, h.value]));
+    };
+    const site = {
+      "Content-Security-Policy": "default-src 'self'",
+      "X-Frame-Options": "DENY",
+      "cross-origin-resource-policy": "cross-origin",
+    };
+    for (const rules of [
+      fixture,
+      rulesFor(data, { base: "/", xFrameOptions: "detach" }),
+      rulesFor(headersData({ frames, precompressed: true }), { base: "/chat/paidia/" }),
+    ]) {
+      const paths = [
+        "/",
+        "/other",
+        "/paidia",
+        "/paidia/",
+        "/paidia/frame/wasm",
+        "/paidia/frame/wasmx/a.html",
+        "/paidia/frame/wasm/a\nb.html",
+        ...rules.flatMap(({ pattern }) => {
+          const stem = pattern.replace(/\*$/, "");
+          return [stem, `${stem}x`, `${stem}x/y.html`, stem.slice(0, -1), `${stem}/`];
+        }),
+      ];
+      for (const path of paths)
+        for (const sent of [{}, site])
+          expect(headersAt(path, rules, sent), path).toEqual(before(path, rules, sent));
+    }
   });
 });
 

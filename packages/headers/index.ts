@@ -7,6 +7,8 @@
  *   headersData(options)     the rules, relative to the directory (`headers.json`)
  *   validateHeadersData(v)   a `headers.json`, checked
  *   rulesFor(data, options)  the rules under a base, with the frames' `frame-ancestors`
+ *   patternMatches(p, path)  whether a rule's pattern matches a path, as a host reads it
+ *   headersAt(path, rules)   the headers a host sends at a path (`paidia serve`, `paidia verify`)
  *   pageAdditions(options)   what a page with playgrounds adds to its own CSP
  *   cdnAdditions(options)    the same for a page that loads the files from a CDN (D88)
  *   toHeadersFile(rules)     Cloudflare (Pages and Workers static assets) and Netlify `_headers`
@@ -49,7 +51,10 @@ import {
 import { withPageConnect } from "../sandbox/network/policy.ts";
 
 export interface Rule {
-  /** A path pattern: exact, or ending in `*`. In `headers.json` relative to the directory. */
+  /**
+   * A path pattern, as a host reads it (`patternMatches`). The rules `headersData` writes are
+   * exact or end in `*`. In `headers.json` relative to the directory.
+   */
   pattern: string;
   /** Headers to detach (`_headers`' `!`) before setting. */
   detach: string[];
@@ -223,6 +228,83 @@ export function rulesFor(data: HeadersData, options: RenderOptions): Rule[] {
         }
       : {}),
   }));
+}
+
+/** One step of a pattern: the characters it takes, and whether it takes any number of them, none too. */
+interface Step {
+  takes(char: string): boolean;
+  repeats: boolean;
+}
+
+const ANY: Step = { takes: () => true, repeats: true };
+const SEGMENT: Step = { takes: (char) => char !== "/", repeats: false };
+const SEGMENT_REST: Step = { ...SEGMENT, repeats: true };
+
+/** A pattern's steps: literal text alternates with its wildcards in the split. */
+function stepsOf(pattern: string): Step[] {
+  return pattern.split(/(\*|:[A-Za-z]\w*)/).flatMap((part, i): Step[] => {
+    if (i % 2 === 0) return [...part].map((c) => ({ takes: (char) => char === c, repeats: false }));
+    return part === "*" ? [ANY] : [SEGMENT, SEGMENT_REST];
+  });
+}
+
+/**
+ * Whether `pattern` matches `path` as Cloudflare and Netlify read `_headers`: `*` is a splat
+ * (any characters, `/` too, or none), `:name` a placeholder (one or more characters of one
+ * segment), and every other character is itself. Every host, nginx and Caddy too, reads an
+ * exact pattern or one ending in `*` alike: those are the ones `headersData` writes.
+ *
+ * The pattern is followed in all its places at once, never by backtracking, so the cost is the
+ * path's length times the pattern's, whatever the pattern holds; it stops where no place is
+ * left, so a long path costs a rule that does not match it the first characters only.
+ */
+export function patternMatches(pattern: string, path: string): boolean {
+  const steps = stepsOf(pattern);
+  /** Marks each place that a repeating step reaches from a marked one by taking nothing. */
+  const skip = (places: Uint8Array) => {
+    steps.forEach((step, i) => {
+      if (places[i] && step.repeats) places[i + 1] = 1;
+    });
+  };
+  // `places[i]`: the path read so far can be the first `i` steps' text.
+  let places = new Uint8Array(steps.length + 1);
+  places[0] = 1;
+  skip(places);
+  for (const char of path) {
+    const next = new Uint8Array(steps.length + 1);
+    steps.forEach((step, i) => {
+      if (places[i] && step.takes(char)) next[step.repeats ? i : i + 1] = 1;
+    });
+    // No place left: the rest of the path cannot match, and is not read.
+    if (!next.includes(1)) return false;
+    places = next;
+    skip(places);
+  }
+  return places[steps.length] === 1;
+}
+
+/**
+ * The headers a host sends at `path`: the site's own first (`site`), then each rule that
+ * matches, in order, detaching and then setting. A name set twice has its values joined by a
+ * comma, as Cloudflare does; names are compared without case. `paidia serve` sends these, and
+ * `paidia verify` reads a `_headers` file by them.
+ */
+export function headersAt(
+  path: string,
+  rules: readonly Rule[],
+  site: Record<string, string> = {},
+): Record<string, string> {
+  const result = new Map<string, { name: string; value: string }>();
+  for (const [name, value] of Object.entries(site)) result.set(name.toLowerCase(), { name, value });
+  for (const rule of rules) {
+    if (!patternMatches(rule.pattern, path)) continue;
+    for (const name of rule.detach) result.delete(name.toLowerCase());
+    for (const [name, value] of Object.entries(rule.set)) {
+      const known = result.get(name.toLowerCase());
+      result.set(name.toLowerCase(), { name, value: known ? `${known.value}, ${value}` : value });
+    }
+  }
+  return Object.fromEntries([...result.values()].map((h) => [h.name, h.value]));
 }
 
 export interface PageOptions {

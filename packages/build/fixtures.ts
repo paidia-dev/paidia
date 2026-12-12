@@ -1,13 +1,15 @@
 /**
  * Built directories for the tests of this directory and of the serving and
  * verifying code beside it: the conformance kit's echo package, assembled,
- * and frame documents that are only text.
+ * and frame documents that are only text; and header rules with the headers a
+ * host sends for them.
  */
 import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { documentFor, policies, renderPolicy } from "../frame/build.ts";
+import type { Rule } from "../headers/index.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { assembleSite, type SiteOptions } from "./site.ts";
 
@@ -63,3 +65,41 @@ export async function echoDirectory(options: Partial<SiteOptions> = {}): Promise
   });
   return out;
 }
+
+/**
+ * Header rules as a host reads them, and the headers it sends at some paths under the base `/`
+ * with no header of the site's own: a placeholder, a splat in the middle, and a colon before a
+ * digit, which is itself; each rule has one splat at most, as Cloudflare requires. The rules
+ * are relative to the directory, as in `headers.json`. The
+ * matcher's test holds every row; the server's and the verifier's tests each hold rows through
+ * their own code, so a second matcher cannot come back unseen.
+ */
+export const HOST_READING: {
+  rules: Rule[];
+  rows: { path: string; headers: Record<string, string> }[];
+} = {
+  rules: [
+    {
+      pattern: "docs/:lang/*",
+      detach: ["Content-Security-Policy"],
+      set: { "Content-Security-Policy": "default-src 'none'" },
+    },
+    { pattern: "docs/*/print", detach: [], set: { "X-Robots-Tag": "noindex" } },
+    {
+      pattern: "times/*:00",
+      detach: ["Content-Security-Policy"],
+      set: { "Content-Security-Policy": "default-src 'none'" },
+    },
+  ],
+  rows: [
+    { path: "/docs/en/guide", headers: { "Content-Security-Policy": "default-src 'none'" } },
+    {
+      path: "/docs/en/v2/print",
+      headers: { "Content-Security-Policy": "default-src 'none'", "X-Robots-Tag": "noindex" },
+    },
+    { path: "/docs/guide", headers: {} },
+    { path: "/docs/print", headers: {} },
+    { path: "/times/12:00", headers: { "Content-Security-Policy": "default-src 'none'" } },
+    { path: "/times/noon", headers: {} },
+  ],
+};
