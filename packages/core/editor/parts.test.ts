@@ -1,8 +1,8 @@
 /**
  * The features' editor parts (docs/plan.md D138), as a site's feature adds them: the model
- * extends each into every editor it mounts, in the order they were added, and makes each again
- * when the editor's context changes. On an editor of the site's own that offers `extend()`, over
- * a state of `@codemirror/state` with no view.
+ * extends each into every editor it mounts, after the site's `editorExtensions` and in the order
+ * they were added, and makes each again when the editor's context changes. On an editor of the
+ * site's own that offers `extend()`, over a state of `@codemirror/state` with no view.
  */
 import { EditorState, type Extension, Facet, type TransactionSpec } from "@codemirror/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +13,7 @@ import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import type { EditorContext, EditorPart, FeatureHost } from "../model/feature.ts";
 import { createModel, type Model } from "../model/model.ts";
+import type { PlaygroundOptions } from "../model/types.ts";
 import { extender } from "./extend.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -40,7 +41,7 @@ afterEach(() => {
 });
 
 let rigs = 0;
-function modelOf(): Model {
+function modelOf(options: Partial<PlaygroundOptions> = {}): Model {
   const engine = {
     state: { kind: "idle" } as EngineState,
     onState: () => () => {},
@@ -54,7 +55,7 @@ function modelOf(): Model {
     scope,
     fakeRegistry(async () => fakeLanguage({ manifest, engine: engine as never })),
   );
-  const model = createModel({ language: "toy", code: "a", scope, editor: "basic" });
+  const model = createModel({ language: "toy", code: "a", scope, editor: "basic", ...options });
   models.push(model);
   return model;
 }
@@ -105,8 +106,8 @@ const named =
     seen.of(`${name} ${rung} ${codeStart}`);
 
 describe("a feature's editor part (D138)", () => {
-  it("is extended into every editor in the order the parts were added, and follows its context", async () => {
-    const model = modelOf();
+  it("is extended into every editor in the order the parts were added, after the site's extensions, and follows its context", async () => {
+    const model = modelOf({ editorExtensions: [seen.of("site")] });
     let loadFirst = () => {};
     // The first part's module loads last: it keeps its place before the second.
     addPart(model, "acme.first", {
@@ -123,16 +124,16 @@ describe("a feature's editor part (D138)", () => {
     });
     const editors = siteEditors();
     await model.attach({} as HTMLElement, { editor: editors.make });
-    await vi.waitFor(() => expect(editors.values()).toEqual(["own", "second basic 0"]));
+    await vi.waitFor(() => expect(editors.values()).toEqual(["own", "site", "second basic 0"]));
     loadFirst();
     await vi.waitFor(() =>
-      expect(editors.values()).toEqual(["own", "first basic 0", "second basic 0"]),
+      expect(editors.values()).toEqual(["own", "site", "first basic 0", "second basic 0"]),
     );
 
     // The code's start moved: each part is made again for it; nothing else called it again.
     editors.options()?.onPrefix?.(12);
     await vi.waitFor(() =>
-      expect(editors.values()).toEqual(["own", "first basic 12", "second basic 12"]),
+      expect(editors.values()).toEqual(["own", "site", "first basic 12", "second basic 12"]),
     );
     expect(second).toHaveBeenCalledTimes(2);
 
@@ -140,18 +141,32 @@ describe("a feature's editor part (D138)", () => {
     model.update({ editor: "full" });
     addPart(model, "acme.third", { codemirror: { load: async () => named("third") } });
     await vi.waitFor(() =>
-      expect(editors.values()).toEqual(["own", "first full 12", "second full 12", "third full 12"]),
+      expect(editors.values()).toEqual([
+        "own",
+        "site",
+        "first full 12",
+        "second full 12",
+        "third full 12",
+      ]),
     );
 
     // A part taken away leaves the editor; a remade editor takes the others, its module not loaded again.
     removeSecond();
-    expect(editors.values()).toEqual(["own", "first full 12", "third full 12"]);
+    expect(editors.values()).toEqual(["own", "site", "first full 12", "third full 12"]);
     model.update({ label: "Again" });
     await vi.waitFor(() => expect(editors.made).toHaveLength(2));
     await vi.waitFor(() =>
-      expect(editors.values()).toEqual(["own", "first full 0", "third full 0"]),
+      expect(editors.values()).toEqual(["own", "site", "first full 0", "third full 0"]),
     );
     expect(second).toHaveBeenCalledTimes(3);
+
+    // The site's extensions follow the rung as the parts do: none on `plain`, back on `basic`.
+    model.update({ editor: "plain" });
+    expect(editors.values()).toEqual(["own"]);
+    model.update({ editor: "basic" });
+    await vi.waitFor(() =>
+      expect(editors.values()).toEqual(["own", "site", "first basic 0", "third basic 0"]),
+    );
   });
 
   it("that fails to load is said once, and the editor goes on with the others", async () => {
@@ -168,5 +183,22 @@ describe("a feature's editor part (D138)", () => {
     await vi.waitFor(() => expect(editors.values()).toEqual(["own", "fine full 0"]));
     expect(errors).toHaveBeenCalledTimes(1);
     errors.mockRestore();
+  });
+
+  it("comes after the site's extensions; extensions CodeMirror refuses are said, and the editor starts", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    // What a second copy of `@codemirror/state` gives: a value this copy does not know.
+    const model = modelOf({ editorExtensions: [seen.of("site"), {}] });
+    addPart(model, "acme.part", { codemirror: { load: async () => named("part") } });
+    const editors = siteEditors();
+    await model.attach({} as HTMLElement, { editor: editors.make });
+    await vi.waitFor(() => expect(editors.values()).toEqual(["own", "part basic 0"]));
+    expect(String(errors.mock.calls[0]?.[1])).toMatch(/Unrecognized extension value/);
+    errors.mockRestore();
+    const fine = modelOf({ editorExtensions: [seen.of("site")] });
+    addPart(fine, "acme.part", { codemirror: { load: async () => named("part") } });
+    const more = siteEditors();
+    await fine.attach({} as HTMLElement, { editor: more.make });
+    await vi.waitFor(() => expect(more.values()).toEqual(["own", "site", "part basic 0"]));
   });
 });

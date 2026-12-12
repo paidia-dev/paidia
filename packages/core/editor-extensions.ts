@@ -1,8 +1,9 @@
 /**
- * The site's CodeMirror extensions (docs/plan.md D124): `configure({ editorExtensions })` and a
- * playground's own, given as arrays or as a lazy import. They are opaque here: the editor adds
- * them after its own, so its keys and marks keep their precedence, and CodeMirror itself says
- * when a value is not an extension (a second copy of its packages is the usual cause).
+ * The site's CodeMirror extensions (docs/plan.md D124, D138): `configure({ editorExtensions })`
+ * and a playground's own, given as arrays or as a lazy import. They are opaque here: the model
+ * extends them into each editor after its own configuration (`extend()`), so the editor's keys
+ * and marks keep their precedence, and CodeMirror itself says when a value is not an extension
+ * (a second copy of its packages is the usual cause).
  */
 import type { EditorExtensionsSource } from "../kernel/index.ts";
 

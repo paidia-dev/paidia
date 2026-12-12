@@ -19,7 +19,6 @@
  *   `Transaction.remote`, outside the undo history; the selection maps
  *   through them. `onLocalChange` reports every other change.
  */
-import type { EditorExtensionsSource } from "../kernel/index.ts";
 import {
   createTranslator,
   type MessageKey,
@@ -564,11 +563,6 @@ export interface EditorOptions {
   wordChars?: string;
   /** Editor features to leave out (`disable`): the server's ones, and the editor's own marks of them. */
   disable?: readonly EditorFeature[];
-  /**
-   * CodeMirror extensions of the site (D124), added after the editor's own so that its keys and
-   * marks keep their precedence.
-   */
-  extensions?: readonly unknown[];
   /** Why no language server answers now, for Ctrl/Cmd+I to say (default: `nothingYet`). */
   unavailable?: () => MessageKey;
   /**
@@ -765,17 +759,8 @@ const accessExtension = (readOnly: boolean): Extension =>
     ? [EditorState.readOnly.of(true), EditorView.contentAttributes.of({ "aria-readonly": "true" })]
     : [];
 
-/**
- * The site's CodeMirror extensions, then the playground's own (D124): nothing, and no more code,
- * unless one is given.
- */
-export const siteExtensions = (
-  own: EditorExtensionsSource | undefined,
-  site: readonly unknown[],
-) =>
-  own === undefined && site.length === 0
-    ? []
-    : import("./editor-extensions.ts").then((m) => m.resolveEditorExtensions(own, site));
+/** Vim's key bindings (`keymap="vim"`): their chunk loads on first use. */
+const VIM = { load: () => import("@replit/codemirror-vim").then((m) => m.vim) };
 
 export function createEditor(options: EditorOptions): Editor {
   const root = options.host.shadowRoot ?? options.host.attachShadow({ mode: "open" });
@@ -816,7 +801,6 @@ export function createEditor(options: EditorOptions): Editor {
       "aria-describedby": described,
     });
   const disabled = new Set<EditorFeature>(options.disable ?? []);
-  const keys = new Compartment();
   const diagnosticListeners = new Set<(diagnostics: Diagnostic[]) => void>();
   let layout = prefixLayout(options.prefix);
   let start = layout.end;
@@ -929,7 +913,6 @@ export function createEditor(options: EditorOptions): Editor {
         }),
         lsp.of([]),
         marking.of([]),
-        keys.of([]),
         linked.field,
         marked.field,
         options.onHover
@@ -959,10 +942,10 @@ export function createEditor(options: EditorOptions): Editor {
               },
             })
           : [],
-        (options.extensions ?? []) as Extension[],
       ],
     }),
   });
+  const extend = extender((spec) => view.dispatch(spec));
   const stopParts = exposeParts(view);
 
   const setTranslator = (next: Translator): void => {
@@ -1020,18 +1003,21 @@ export function createEditor(options: EditorOptions): Editor {
   };
 
   let wanted: Keymap = "default";
+  /** Where Vim's bindings are, once a keymap other than the default was asked for. */
+  let keys: ReturnType<typeof extend> | undefined;
   const setKeymap = async (keymap: Keymap) => {
     wanted = keymap;
     // Vim's bindings come first: they take keys in normal mode before the others.
-    const extension =
-      keymap === "vim" ? Prec.highest((await import("@replit/codemirror-vim")).vim()) : [];
-    if (wanted === keymap) view.dispatch({ effects: keys.reconfigure(extension) });
+    const extension = keymap === "vim" ? Prec.highest((await VIM.load())()) : [];
+    if (wanted !== keymap) return;
+    if (keys) keys.set(extension);
+    else if (keymap !== "default") keys = extend(extension);
   };
   if (options.keymap === "vim") void setKeymap("vim");
 
   return {
     view,
-    extend: extender((spec) => view.dispatch(spec)),
+    extend,
     setServer: (next) => {
       server = next ?? undefined;
       view.dispatch({

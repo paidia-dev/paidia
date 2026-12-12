@@ -22,6 +22,14 @@ import { refresh, touched } from "./state.ts";
 import { loadHighlight } from "./tokens.ts";
 import type { EditorRung, LoadMode, PlaygroundState } from "./types.ts";
 
+/**
+ * The site's CodeMirror extensions (D124): `configure({ editorExtensions })` and the playground's
+ * own. Their module loads only when some are given.
+ */
+const SITE_EXTENSIONS = {
+  load: () => import("../editor-extensions.ts").then((m) => m.resolveEditorExtensions),
+};
+
 /** Why no language server answers, for a reader who asks for the type at the cursor. */
 const UNAVAILABLE: { readonly [S in PlaygroundState["server"]]?: MessageKey } = {
   none: "hoverNoServer",
@@ -47,6 +55,8 @@ export class AttachState {
   readonly loaded = new WeakMap<EditorPart, Promise<PartExtension | undefined>>();
   /** What the editor mounted now holds of each part; emptied when that editor goes. */
   readonly held = new Map<EditorPart, Held>();
+  /** The site's `editorExtensions` as a part, made at the first mount that has some (`sitePart`). */
+  sitePart: EditorPart | undefined;
   /** The site's own editor (`attach(host, { editor })`), else the built-in CodeMirror one. */
   adapter: EditorFactory | undefined;
   /** The editor made is the `plain` rung's field (D120), not CodeMirror: a change of rung between them makes it again. */
@@ -194,24 +204,50 @@ function loadPart(me: Parts, part: EditorPart): Promise<PartExtension | undefine
 }
 
 /**
+ * The site's CodeMirror extensions as an editor part (D124, D138), the first of the parts: right
+ * after the editor's own configuration, so the editor's keys and marks keep their precedence, and
+ * before every feature's part. None when the site and the playground give none. CodeMirror checks
+ * each value when the slot takes it; a value it refuses (most often one made with a second copy of
+ * `@codemirror/state`) is a part that failed.
+ */
+function sitePart(me: Parts): EditorPart | undefined {
+  if (me.attach.sitePart) return me.attach.sitePart;
+  const own = me.options.editorExtensions;
+  const site = siteSettings.editorExtensions;
+  if (own === undefined && site.length === 0) return undefined;
+  me.attach.sitePart = {
+    codemirror: {
+      load: () =>
+        SITE_EXTENSIONS.load()
+          .then((resolve) => resolve(own, site))
+          .then((found) => () => found as Extension),
+    },
+  };
+  return me.attach.sitePart;
+}
+
+/**
  * Brings the editor mounted now in line with the features' parts (`host.editor.part()`,
  * `me.hosts.editorParts`), at each mount, change of rung, move of the code's start and change of
  * the parts (D138). A new part gets a slot at once, after the slots there are, so the parts keep
  * the order they were added in whatever loads first; once its module is loaded it is called with
  * the editor's context and its extension fills the slot. When the context changes it is called
- * again and the slot replaced; a part taken away empties its slot. On `plain` and `none`, and in
- * an editor without `extend()`, no part is loaded.
+ * again and the slot replaced; a part taken away empties its slot. The site's extensions are the
+ * first part (`sitePart`). On `plain` and `none`, and in an editor without `extend()`, no part is
+ * loaded.
  */
 export function editorPartsChanged(me: Parts): void {
   const editor = me.attach.editor;
   const context = partContext(me);
+  const site = context ? sitePart(me) : undefined;
+  const parts = site ? [site, ...me.hosts.editorParts] : [...me.hosts.editorParts];
   for (const [part, held] of me.attach.held)
-    if (!context || !me.hosts.editorParts.has(part)) {
+    if (!context || !parts.includes(part)) {
       held.slot.remove();
       me.attach.held.delete(part);
     }
   if (!editor?.extend || !context) return;
-  for (const part of me.hosts.editorParts) {
+  for (const part of parts) {
     if (!part.codemirror) continue;
     let held = me.attach.held.get(part);
     if (!held) {
@@ -298,13 +334,11 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     me.attach.editorMaking = undefined;
     return;
   }
-  // The site's CodeMirror extensions, for the editor that is CodeMirror (D124).
-  const extensions =
-    plain || me.attach.adapter
-      ? []
-      : await import("../editor.ts").then((m) =>
-          m.siteExtensions(me.options.editorExtensions, siteSettings.editorExtensions),
-        );
+  // The site's CodeMirror extensions load before the editor is made, on the rungs that are
+  // CodeMirror: the editor takes them as it is mounted (D124).
+  const rung = editorRung(me);
+  const site = rung === "basic" || rung === "full" ? sitePart(me) : undefined;
+  if (site) await loadPart(me, site);
   const highlighter = plain
     ? (undefined as never)
     : await loadHighlight(me, (me.session.conn as Connection).package).catch((e) => {
@@ -336,7 +370,6 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     ...(l.manifest.editor?.indentUnit ? { indent: l.manifest.editor.indentUnit } : {}),
     ...(l.manifest.editor?.wordChars ? { wordChars: l.manifest.editor.wordChars } : {}),
     ...(options.disable ? { disable: options.disable } : {}),
-    ...(extensions.length > 0 ? { extensions } : {}),
     unavailable: () => UNAVAILABLE[me.state.current.server] ?? "nothingYet",
     onRun: (event) => void me.model.run(undefined, { by: event ?? "host" }).catch(() => {}),
     onHover: (position) => {
