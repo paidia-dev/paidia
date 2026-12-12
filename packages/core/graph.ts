@@ -47,8 +47,11 @@ const PAD = 12;
 const HEIGHT = 28;
 const MARGIN = 8;
 
+/** dagre, a chunk of its own, fetched with the first graph. */
+const DAGRE = { load: () => import("@dagrejs/dagre").then((m) => m.default) };
+
 export async function layoutGraph(data: GraphData): Promise<Layout> {
-  const dagre = await import("@dagrejs/dagre");
+  const dagre = await DAGRE.load();
   const g = new dagre.graphlib.Graph({ multigraph: true });
   g.setGraph({
     rankdir: "TB",
