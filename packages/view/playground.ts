@@ -5,8 +5,10 @@
  * screen reader what happens, a face of the `Playground` model. No framework: `createElement`,
  * `setAttribute` and `textContent` (`dom.ts`), and the one HTML sink stays the kernel's.
  *
- * The view subscribes to the model once and, at each change, reads the parts it draws and sets
- * only what differs from what is there; lists keep their nodes. Before the editor is there the
+ * The view is parts (D140): the toolbar, the code, the tabs, the selected output's pane and the
+ * status (the live region, the indicator, the lines below the code). Each watches its own slice
+ * of the model (`slices.ts`, `watch.ts`) and draws only when that slice changed, setting only what
+ * differs from what is there; lists keep their nodes. Before the editor is there the
  * code shows highlighted at once, and the editor replaces it when the playground is first
  * visible, focused or typed into (or when the model needs it: `activate()`); nothing large
  * downloads until the reader presses Run, whose label says how much (D12). Classes are `pg-*`,
@@ -24,13 +26,23 @@ import {
 import type { Token } from "../core/highlight.ts";
 import type { Keymap } from "../core/editor.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
-import type { Playground } from "../core/facade.ts";
+import type { Playground, PlaygroundSnapshot } from "../core/facade.ts";
 import { settings } from "../kernel/index.ts";
 import { type DrawnControl, drawControl, type ExampleEntry } from "./controls.ts";
 import { type Entry, h, keyedList, set, setText } from "./dom.ts";
 import { createIndicator } from "./indicator.ts";
 import { createViewMessages } from "./messages.ts";
 import { createPane, type Pane } from "./pane.ts";
+import {
+  type CodeSlice,
+  codeSlice,
+  inputSlice,
+  paneSlice,
+  statusSlice,
+  tabsSlice,
+  toolbarSlice,
+} from "./slices.ts";
+import { type Disposer, watch } from "./watch.ts";
 
 export type { ExampleEntry };
 
@@ -92,8 +104,9 @@ export function mountPlayground(
   let destroyed = false;
 
   const t = () => messages.translator();
+  const bare = () => options.chrome === "none";
 
-  // ---- the parts
+  // ---- the nodes
 
   const sr = h("span", { class: "pg-sr", role: "status" });
   const root = h("div", { class: "pg", part: "root" }, sr);
@@ -119,19 +132,20 @@ export function mountPlayground(
     (name) => name,
     (name): Entry<string> => ({ node: (drawn.get(name) as DrawnControl).node, update() {} }),
   );
+  const facts = () => ({
+    keymap: options.keymap,
+    examples: examples().length,
+    readOnly: pg.readOnly,
+    title: options.title,
+    notice: settings().sandbox.consent === "notice",
+  });
   function control(name: string): DrawnControl {
     let found = drawn.get(name);
     if (!found) {
       found = drawControl(name, {
         pg,
         translator: t,
-        facts: () => ({
-          keymap: options.keymap,
-          examples: examples().length,
-          readOnly: pg.readOnly,
-          title: options.title,
-          notice: settings().sandbox.consent === "notice",
-        }),
+        facts,
         before: (which) => {
           if (which === "run") showRunTab();
         },
@@ -149,14 +163,16 @@ export function mountPlayground(
   /** A control that loads on demand is drawn once its chunk is in (D91). */
   function ready(name: string): boolean {
     if (controlNamed(name)) return true;
-    void loadControl(name).then(update, () => {});
+    void loadControl(name).then(
+      () => destroyed || parts.toolbar.draw(),
+      () => {},
+    );
     return false;
   }
 
   // The code.
   const editor = h("div", { class: "pg-editor", part: "editor" });
   const staticCode = h("pre", { class: "pg-static" });
-  let staticKey = "";
 
   // The lines below the code.
   const usesError = h("p", { class: "pg-status pg-status-failed", part: "status", role: "alert" });
@@ -164,7 +180,7 @@ export function mountPlayground(
   const copyTabs = h(
     "div",
     { class: "pg-tabs", "aria-hidden": "true" },
-    h("button", { type: "button", class: "pg-tab", tabindex: -1, disabled: true }, " "),
+    h("button", { type: "button", class: "pg-tab", tabindex: -1, disabled: true }, " "),
   );
   const copySlot = h("slot");
   const copyPane = h("div", { class: "pg-output" }, copySlot);
@@ -204,21 +220,32 @@ export function mountPlayground(
   // The fields of the selected output, when it asks the reader for input (D91): a lazy chunk,
   // fetched once an output asks.
   let fields: ReturnType<typeof import("./input-fields.ts").mount> | undefined;
+  let fieldsNode: HTMLElement | undefined;
 
-  // The selected output's pane.
-  let pane: { id: string; view: Pane } | undefined;
+  // The selected output's pane, and what it watches.
+  let pane: { id: string; view: Pane; off: Disposer } | undefined;
 
-  // ---- reading the model
+  /** What the parts decided is shown below the code, for `layout()`. */
+  const shown = {
+    chain: false,
+    failure: false,
+    tabs: [] as readonly Tab[],
+    copy: undefined as string | undefined,
+  };
+
+  // ---- the view's own state
 
   function tabList(): Tab[] {
-    const all = pg.outputs;
-    const wanted = options.chrome === "none" ? "none" : (options.tabs ?? "all");
-    const list =
-      wanted === "all" ? all : wanted === "none" ? [] : all.filter((o) => wanted.includes(o.id));
-    return list.map((o) => ({ id: o.id, title: o.title }));
+    const wanted = bare() ? "none" : (options.tabs ?? "all");
+    const all = tabsSlice(pg.snapshot);
+    return wanted === "all"
+      ? [...all]
+      : wanted === "none"
+        ? []
+        : all.filter((o) => wanted.includes(o.id));
   }
   function current(): string | undefined {
-    const list = tabList();
+    const list = shown.tabs;
     return selected !== undefined && list.some((o) => o.id === selected) ? selected : list[0]?.id;
   }
   const runOutputs = () => pg.outputs.filter((o) => o.triggers.includes("run"));
@@ -231,7 +258,7 @@ export function mountPlayground(
     tabindex: "-1",
     "aria-hidden": "true",
   });
-  hold.textContent = "\u00a0";
+  hold.textContent = " ";
   const toolbarItems = (): readonly string[] => options.toolbar ?? DEFAULT_TOOLBAR;
   function examples(): readonly ExampleEntry[] {
     return options.examples ?? packageExamples;
@@ -246,7 +273,8 @@ export function mountPlayground(
   }
   function select(id: string): void {
     selected = id;
-    update();
+    parts.tabs.draw();
+    parts.status.draw();
   }
 
   /** What a screen reader hears of the playground's state: loading, running, how a run ended (D61). */
@@ -269,7 +297,7 @@ export function mountPlayground(
 
   /** Arrow keys, Home and End move between the tabs, as the tabs pattern asks. */
   function moveTab(event: KeyboardEvent, from: string): void {
-    const ids = tabList().map((o) => o.id);
+    const ids = shown.tabs.map((o) => o.id);
     const at = ids.indexOf(from);
     const to = {
       ArrowRight: ids[(at + 1) % ids.length],
@@ -283,24 +311,80 @@ export function mountPlayground(
     tablist.querySelector<HTMLElement>(`[id="${tabId(to)}"]`)?.focus();
   }
 
-  // ---- drawing
+  // ---- the parts: each draws its slice
 
-  function drawStatic(): void {
-    if (pg.state.editor !== "none") {
+  /** The toolbar: the package's name, the cells it uses, the controls, the fallback note. */
+  function drawToolbar(): void {
+    if (bare()) return;
+    const tr = t();
+    setText(language, pg.language?.name ?? "");
+    const used = pg.snapshot.uses;
+    if (used.length === 0) uses.remove();
+    else {
+      if (!uses.parentNode) toolbar.insertBefore(uses, language.nextSibling);
+      drawUses(used);
+    }
+    if (toolbarItems().includes("examples") && options.examples === undefined && !askedExamples) {
+      askedExamples = true;
+      void pg.examples().then(
+        (list) => {
+          packageExamples = list.map((e, i) => ({ id: `${i}`, label: e.name, code: e.code }));
+          if (!destroyed) parts.toolbar.draw();
+        },
+        () => {},
+      );
+    }
+    // A control that does not apply now is not in the DOM.
+    let pending = false;
+    const names = toolbarItems().filter((name) => {
+      if (!isBuiltIn(name)) return false;
+      const here = ready(name);
+      pending ||= !here;
+      return here;
+    });
+    for (const [name, drawnControl] of drawn)
+      if (!names.includes(name)) {
+        drawnControl.destroy();
+        drawnControl.node.remove();
+        drawn.delete(name);
+      }
+    for (const name of names) control(name).update();
+    if (pending && names.every((name) => control(name).hidden))
+      toolbar.insertBefore(hold, toolbarSlot);
+    else hold.remove();
+    for (const name of names) {
+      const node = control(name).node;
+      const inputs = [node, ...node.querySelectorAll("button, select, input")].filter((el) =>
+        el.matches("button, select, input"),
+      );
+      for (const el of inputs)
+        if (options.disabled) el.setAttribute("disabled", "");
+        else if (el.localName !== "button") el.removeAttribute("disabled");
+    }
+    controls.set(names.filter((name) => !control(name).hidden));
+    const f = pg.state.variant?.fallback;
+    const fallback =
+      f?.kind === "missing"
+        ? tr("missingFeatures", { features: tr.list(f.probes) })
+        : f?.kind === "refused"
+          ? f.error.message
+          : undefined;
+    if (fallback) {
+      setText(note, tr("jsFallback"));
+      set(note, "title", fallback);
+      if (!note.parentNode) toolbar.append(note);
+    } else note.remove();
+  }
+
+  /** The code before the editor is there, highlighted; nothing once the editor is (D112). */
+  function drawCode(slice: CodeSlice | undefined): void {
+    if (!slice) {
       staticCode.remove();
-      staticKey = "";
       return;
     }
     if (!staticCode.parentNode) editor.append(staticCode);
-    set(staticCode, "class", pg.dependsOn.length > 0 ? "pg-static pg-reserve" : "pg-static");
-    const code = pg.code;
-    const kept = options.coloured;
-    // The page's own colouring while it holds; else the highlighter's, which loads then (D112).
-    const tokens: readonly Token[] =
-      kept !== undefined && kept.code === code ? kept.tokens : pg.tokens();
-    const key = `${code}\0${tokens.length}`;
-    if (key === staticKey) return;
-    staticKey = key;
+    set(staticCode, "class", slice.reserve ? "pg-static pg-reserve" : "pg-static");
+    const { code, tokens } = slice;
     const nodes: Node[] = [];
     let at = 0;
     for (const token of tokens) {
@@ -315,106 +399,11 @@ export function mountPlayground(
     staticCode.replaceChildren(...nodes);
   }
 
-  /** The selected output's pane, made when its tab changes. */
-  function panel(list: readonly Tab[]): readonly Node[] {
-    const id = current();
-    if (list.length === 0 || id === undefined) {
-      pane?.view.destroy();
-      pane = undefined;
-      return [];
-    }
-    if (pane?.id !== id) {
-      pane?.view.destroy();
-      pane = {
-        id,
-        view: createPane({
-          pg,
-          output: id,
-          translator: t,
-          role: "tabpanel",
-          id: panelId,
-          labelledBy: tabId(id),
-          notice: true,
-          chrome: options.chrome ?? "full",
-          ...(options.host instanceof HTMLElement ? { owner: options.host } : {}),
-        }),
-      };
-    } else pane.view.update();
-    return pane.view.nodes;
-  }
-
-  function update(): void {
-    if (destroyed) return;
-    messages.configure({ overrides: options.messages, source: pg.catalog });
+  /** The live region, the indicator and the lines below the code. */
+  function drawStatus(): void {
     const tr = t();
-    const bare = options.chrome === "none";
-    set(root, "class", bare ? "pg pg-bare" : "pg");
     set(root, "data-language", pg.language?.id);
-    const spoken = messages.attrs();
-    set(root, "lang", spoken.lang);
-    set(root, "dir", spoken.dir);
     setText(sr, said());
-
-    // The toolbar.
-    if (!bare) {
-      setText(language, pg.language?.name ?? "");
-      const used = pg.snapshot.uses;
-      if (used.length === 0) uses.remove();
-      else {
-        if (!uses.parentNode) toolbar.insertBefore(uses, language.nextSibling);
-        drawUses(used);
-      }
-      if (toolbarItems().includes("examples") && options.examples === undefined && !askedExamples) {
-        askedExamples = true;
-        void pg.examples().then(
-          (list) => {
-            packageExamples = list.map((e, i) => ({ id: `${i}`, label: e.name, code: e.code }));
-            update();
-          },
-          () => {},
-        );
-      }
-      // A control that does not apply now is not in the DOM.
-      let pending = false;
-      const names = toolbarItems().filter((name) => {
-        if (!isBuiltIn(name)) return false;
-        const here = ready(name);
-        pending ||= !here;
-        return here;
-      });
-      for (const [name, drawnControl] of drawn)
-        if (!names.includes(name)) {
-          drawnControl.destroy();
-          drawnControl.node.remove();
-          drawn.delete(name);
-        }
-      for (const name of names) control(name).update();
-      if (pending && names.every((name) => control(name).hidden))
-        toolbar.insertBefore(hold, toolbarSlot);
-      else hold.remove();
-      for (const name of names) {
-        const node = control(name).node;
-        const inputs = [node, ...node.querySelectorAll("button, select, input")].filter((el) =>
-          el.matches("button, select, input"),
-        );
-        for (const el of inputs)
-          if (options.disabled) el.setAttribute("disabled", "");
-          else if (el.localName !== "button") el.removeAttribute("disabled");
-      }
-      controls.set(names.filter((name) => !control(name).hidden));
-      const f = pg.state.variant?.fallback;
-      const fallback =
-        f?.kind === "missing"
-          ? tr("missingFeatures", { features: tr.list(f.probes) })
-          : f?.kind === "refused"
-            ? f.error.message
-            : undefined;
-      if (fallback) {
-        setText(note, tr("jsFallback"));
-        set(note, "title", fallback);
-        if (!note.parentNode) toolbar.append(note);
-      } else note.remove();
-    }
     indicator.set(playgroundActivity(pg, now, tr));
     const running = pg.state.running.length > 0;
     if (running && !clock) {
@@ -427,49 +416,102 @@ export function mountPlayground(
       clearInterval(clock);
       clock = undefined;
     }
-
-    drawStatic();
-
-    // The lines below the code.
     const chain = pg.snapshot.usesError;
+    shown.chain = chain !== undefined;
     if (chain) setText(usesError, chain.message);
     const id = current();
-    const asks = !bare && id !== undefined && pg.snapshot.input[id] !== undefined;
-    if (asks && !fields)
-      void import("./input-fields.ts").then((m) => {
-        fields = m.mount(pg, t, root);
-        update();
-      });
     const status = id === undefined ? undefined : pg.output(id).status;
     const says = status === "failed" || status === "timeout";
-    const words = !bare && !says ? playgroundFailure(pg, tr) : undefined;
+    const words = !bare() && !says ? playgroundFailure(pg, tr) : undefined;
+    shown.failure = words !== undefined;
     if (words) setText(failure, words);
+    layout();
+  }
 
+  /** The tabs, the page's copy of an output while there are none, and the selected output's pane. */
+  function drawTabs(): void {
     const list = tabList();
+    shown.tabs = list;
     tabs.set(list);
-    set(tablist, "aria-label", tr("outputsLabel"));
+    set(tablist, "aria-label", t()("outputsLabel"));
     // The page's copy of an output keeps its place while the package that declares them loads.
-    const copyName =
+    shown.copy =
       list.length === 0
         ? (options.host?.querySelector(':scope > [slot^="output-"]')?.getAttribute("slot") ??
           undefined)
         : undefined;
-    if (copyName) set(copySlot, "name", copyName);
-    const shown = panel(list);
-    arrange([
-      sr,
-      bare ? undefined : toolbar,
-      editor,
-      chain ? usesError : undefined,
-      words ? failure : undefined,
-      fields?.(asks ? id : undefined),
-      ...(copyName ? [copyTabs, copyPane] : list.length > 0 ? [tablist, ...shown] : []),
-    ]);
+    if (shown.copy) set(copySlot, "name", shown.copy);
+    drawPane();
+    drawFields();
   }
 
-  /** Puts the nodes of `wanted` under the root in order, moving only those out of place. */
-  function arrange(wanted: readonly (Node | undefined)[]): void {
-    const nodes = wanted.filter((n): n is Node => n !== undefined);
+  /** The selected output's pane, made when its tab changes; it watches its own slice. */
+  function drawPane(): void {
+    const id = current();
+    if (shown.tabs.length === 0 || id === undefined) {
+      dropPane();
+      layout();
+      return;
+    }
+    if (pane?.id !== id) {
+      dropPane();
+      const view = createPane({
+        pg,
+        output: id,
+        translator: t,
+        role: "tabpanel",
+        id: panelId,
+        labelledBy: tabId(id),
+        notice: true,
+        chrome: options.chrome ?? "full",
+        ...(options.host instanceof HTMLElement ? { owner: options.host } : {}),
+      });
+      // The pane drew itself when made: the watch draws it again at each change of its slice.
+      let made = false;
+      const off = watch(pg, paneSlice(id), () => {
+        if (made) view.update();
+        made = true;
+      });
+      pane = { id, view, off };
+    } else pane.view.update();
+    layout();
+  }
+  function dropPane(): void {
+    pane?.off();
+    pane?.view.destroy();
+    pane = undefined;
+  }
+
+  /** The selected output's input fields, below the code (D91). */
+  function drawFields(): void {
+    const id = current();
+    const asks = !bare() && id !== undefined && pg.snapshot.input[id] !== undefined;
+    if (asks && !fields)
+      void import("./input-fields.ts").then((m) => {
+        if (destroyed) return;
+        fields = m.mount(pg, t, root);
+        drawFields();
+      });
+    fieldsNode = fields?.(asks ? id : undefined);
+    layout();
+  }
+
+  /** Puts the parts' nodes under the root in order, moving only those out of place. */
+  function layout(): void {
+    const below: (Node | undefined)[] = shown.copy
+      ? [copyTabs, copyPane]
+      : shown.tabs.length > 0
+        ? [tablist, ...(pane?.view.nodes ?? [])]
+        : [];
+    const nodes = [
+      sr,
+      bare() ? undefined : toolbar,
+      editor,
+      shown.chain ? usesError : undefined,
+      shown.failure ? failure : undefined,
+      fieldsNode,
+      ...below,
+    ].filter((n): n is Node => n !== undefined);
     nodes.forEach((node, index) => {
       const at = root.childNodes[index];
       if (at !== node) root.insertBefore(node, at ?? null);
@@ -506,6 +548,15 @@ export function mountPlayground(
     uses.replaceChildren(...nodes);
   }
 
+  /** What the view's root says of itself: bare or not, and the language of its words. */
+  function drawRoot(): void {
+    messages.configure({ overrides: options.messages, source: pg.catalog });
+    set(root, "class", bare() ? "pg pg-bare" : "pg");
+    const spoken = messages.attrs();
+    set(root, "lang", spoken.lang);
+    set(root, "dir", spoken.dir);
+  }
+
   // ---- the editor's host, and what wakes it
 
   void pg.attach(editor, { defer: true });
@@ -526,26 +577,50 @@ export function mountPlayground(
 
   container.replaceChildren(root);
   messages.watch(root);
-  const off = pg.subscribe(update);
-  const offMessages = messages.subscribe(update);
-  update();
+  drawRoot();
+
+  /**
+   * A part: drawn now and at each change of its slice (`watch`), and again when what the view
+   * itself holds changes (its options, its words, the selected tab).
+   */
+  const part = <T>(pick: (s: PlaygroundSnapshot) => T, apply: (value: T) => void) => ({
+    off: watch(pg, pick, apply),
+    draw: () => apply(pick(pg.snapshot)),
+  });
+  // In the order of the page: the tabs decide which output the status speaks of.
+  const parts = {
+    toolbar: part(toolbarSlice(pg, facts), drawToolbar),
+    code: part(
+      codeSlice(pg, () => options.coloured),
+      drawCode,
+    ),
+    tabs: part(tabsSlice, drawTabs),
+    fields: part(inputSlice, drawFields),
+    status: part(statusSlice, drawStatus),
+  };
+  /** Every part again: the options or the words changed. */
+  const drawAll = () => {
+    if (destroyed) return;
+    drawRoot();
+    for (const p of Object.values(parts)) p.draw();
+  };
+  const offMessages = messages.subscribe(drawAll);
 
   return {
     update(next) {
       options = next;
-      update();
+      drawAll();
     },
     destroy() {
       destroyed = true;
-      off();
+      for (const p of Object.values(parts)) p.off();
       offMessages();
       seen?.disconnect();
       if (clock) clearInterval(clock);
       indicator.destroy();
       controls.destroy();
       tabs.destroy();
-      pane?.view.destroy();
-      pane = undefined;
+      dropPane();
       messages.destroy();
       container.replaceChildren();
     },
