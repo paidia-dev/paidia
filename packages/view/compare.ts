@@ -134,12 +134,15 @@ export function createCompare(options: CompareOptions): Pane {
       return;
     drawnFor = [now, base, options.layout];
     const mine = ++asked;
-    void pg.diff(base, now).then(
-      (diff) => {
-        if (!destroyed && mine === asked) draw(diff);
-      },
-      () => {},
-    );
+    void pg
+      .feature("diff")
+      .then((api) => api.diff(base, now))
+      .then(
+        (diff) => {
+          if (!destroyed && mine === asked) draw(diff);
+        },
+        () => {},
+      );
   }
 
   root.append(status, body);

@@ -15,6 +15,28 @@ import type { Playground } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
 import { h, set, setText } from "./dom.ts";
 
+/**
+ * Registers `element` with the `remote` feature as one that names the site's remote, once the
+ * package is in and only if it has one (the snapshot's `state.remote`). The returned function
+ * unregisters it.
+ */
+function nameRemoteHost(pg: Playground, element: Element): () => void {
+  let off: (() => void) | undefined;
+  let gone = false;
+  void pg.ready.then(
+    async () => {
+      if (gone || pg.snapshot.state.remote === undefined) return;
+      off = (await pg.feature("remote")).nameRemoteHost(element);
+      if (gone) off();
+    },
+    () => {},
+  );
+  return () => {
+    gone = true;
+    off?.();
+  };
+}
+
 /** An example the page offers in the examples menu. */
 export interface ExampleEntry {
   id: string;
@@ -98,7 +120,7 @@ function drawButton(
   );
   // The framework-drawn Run names the site's remote while the reader has not agreed: a press of
   // it is that agreement (D115, D118). The kernel registers nothing without a remote.
-  const named = name === "run" ? env.pg.nameRemoteHost(button) : undefined;
+  const named = name === "run" ? nameRemoteHost(env.pg, button) : undefined;
   let hidden = true;
   const state = {
     update() {

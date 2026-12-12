@@ -6,6 +6,7 @@
  * document the items came from.
  */
 import type { Playground } from "../core/facade.ts";
+import type { MarksApi } from "../core/features/marks.ts";
 import { rangeHas, rangesOverlap } from "../core/ranges.ts";
 import type { CodeRange } from "../data/snapshot.ts";
 import type { Range } from "../protocol/index.ts";
@@ -26,29 +27,61 @@ export interface Linker {
   bands?(): readonly { n: number; range: Range }[];
 }
 
-/** A `Linker` for items of `pg`, drawn from a snapshot whose code started at `firstLine()` of the document. */
+/**
+ * A `Linker` for items of `pg`, drawn from a snapshot whose code started at `firstLine()` of the
+ * document. What is linked, marked and hovered is the `marks` feature's (D90): the first item that
+ * reads or links ranges asks for it, so a page whose items have none never loads it.
+ */
 export function linkerFor(pg: Playground, firstLine: () => number | undefined): Linker {
   const base = (): number => firstLine() ?? pg.firstLine;
   const toDoc = (r: CodeRange): Range => ({
     start: { line: r.start.line + base(), character: r.start.character },
     end: { line: r.end.line + base(), character: r.end.character },
   });
+  let marks: Promise<MarksApi> | undefined;
+  let api: MarksApi | undefined;
+  const feature = (): Promise<MarksApi> => {
+    marks ??= pg.feature("marks").then((found) => {
+      api = found;
+      return found;
+    });
+    return marks;
+  };
+  /** The snapshot's ranges, once the feature is asked for. */
+  const read = () => {
+    if (!marks) void feature().catch(() => {});
+    return pg.snapshot;
+  };
   return {
-    show: (ranges, scroll) =>
-      pg.link(
-        ranges.map((r) => pg.toCodeRange(r, { firstLine: base() })),
-        { scroll: scroll ?? false },
-      ),
+    show: (ranges, scroll) => {
+      const code = ranges.map((r) => pg.toCodeRange(r, { firstLine: base() }));
+      const options = { scroll: scroll ?? false };
+      if (api) api.link(code, options);
+      else
+        void feature().then(
+          (found) => found.link(code, options),
+          () => {},
+        );
+    },
     hovered: () => {
-      const h = pg.hovered;
+      const h = read().hovered;
       return h && h.part === undefined ? toDoc(h).start : undefined;
     },
     lineOffset: base,
-    linked: () => pg.linked.filter((r) => r.part === undefined).map(toDoc),
-    marked: () => pg.marked.filter((r) => r.part === undefined).map(toDoc),
+    linked: () =>
+      read()
+        .linked.filter((r) => r.part === undefined)
+        .map(toDoc),
+    marked: () =>
+      read()
+        .marked.filter((r) => r.part === undefined)
+        .map(toDoc),
     bands: () => pg.snapshot.bands,
   };
 }
+
+/** Paints bands: a module of its own, loaded only on a page with bands. */
+const BANDS = { load: () => import("./bands.ts").then((m) => m.paint) };
 
 /**
  * Gives a part of an output the colour and number of its band, or takes them off (D90). The
@@ -60,7 +93,7 @@ export function paintBand(
   ranges: readonly Range[],
 ): void {
   if (linker?.bands?.().length || element.hasAttribute("data-pg-band"))
-    void import("./bands.ts").then((m) => m.paint(element, linker, ranges));
+    void BANDS.load().then((paint) => paint(element, linker, ranges));
 }
 
 /** Whether a part with `range` is linked now (hover, here or in another output) or marked by the page. */

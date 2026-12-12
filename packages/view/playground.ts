@@ -320,13 +320,16 @@ export function mountPlayground(
     }
     if (toolbarItems().includes("examples") && options.examples === undefined && !askedExamples) {
       askedExamples = true;
-      void pg.examples().then(
-        (list) => {
-          packageExamples = list.map((e, i) => ({ id: `${i}`, label: e.name, code: e.code }));
-          if (!destroyed) parts.toolbar.draw();
-        },
-        () => {},
-      );
+      void pg
+        .feature("examples")
+        .then((examples) => examples.list())
+        .then(
+          (list) => {
+            packageExamples = list.map((e, i) => ({ id: `${i}`, label: e.name, code: e.code }));
+            if (!destroyed) parts.toolbar.draw();
+          },
+          () => {},
+        );
     }
     // A control that does not apply now is not in the DOM. The toolbar's line is kept while one
     // loads (the base sheet), so the code does not move when it comes.
