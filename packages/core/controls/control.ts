@@ -8,7 +8,18 @@
  * reader's: a control passes the event on to the model (`run()` takes the reader's press as
  * its `by`, D115), never one it made up.
  */
-import { freeze } from "../../protocol/freeze.ts";
+import { freeze, own } from "../../protocol/freeze.ts";
+import {
+  array,
+  formatIssues,
+  type Issue,
+  literal,
+  object,
+  optional,
+  refine,
+  string,
+  unknown,
+} from "../../protocol/schema.ts";
 import type { Keymap } from "../editor.ts";
 import type { MessageKey, Translator } from "../i18n.ts";
 import type { Playground, PlaygroundSnapshot } from "../facade.ts";
@@ -85,9 +96,11 @@ export interface Control {
   /** The modules (rows of `modules.ts`) its press needs; the view loads them before it draws the control. */
   readonly needs?: readonly string[];
   /**
-   * The key that presses it on every rung of the editor, in CodeMirror's notation (`Mod-Enter`,
-   * `Shift-Alt-f`); its button says it in `aria-keyshortcuts`. A key is a way to press it, not
-   * the reader's act: admission judges the event itself (D115).
+   * The key that presses it on every rung of the editor: one stroke in CodeMirror's notation
+   * (`Mod-Enter`, `Shift-Alt-f`; `strokeOf`) that no other control has. Its button says it in
+   * `aria-keyshortcuts`. A key is a way to press it, not the reader's act: admission judges the
+   * event itself (D115). A site's control's key is no Enter with Ctrl or Meta: the kernel reads
+   * that as the reader's chord to run.
    */
   readonly key?: string;
   /**
@@ -222,19 +235,125 @@ export function onKeyed(listener: () => void): () => void {
   return () => keyListeners.delete(listener);
 }
 
+/** A site's control's name: lower-case words, a dot between two (`acme.submit`); no built-in name has a dot. */
+const NAME = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/;
+
+/** CodeMirror's modifiers, by the words it reads in any case; `mod` is the platform's. */
+const MODIFIERS = new Map([
+  ["shift", "Shift"],
+  ["s", "Shift"],
+  ["alt", "Alt"],
+  ["a", "Alt"],
+  ["ctrl", "Ctrl"],
+  ["control", "Ctrl"],
+  ["c", "Ctrl"],
+  ["meta", "Meta"],
+  ["cmd", "Meta"],
+  ["m", "Meta"],
+]);
+
 /**
- * Registers a control by its name, for the toolbar, `<paidia-control>` and `control()`.
- * A built-in name is taken; a third party's name has a dot (`acme.submit`) and is defined once.
+ * A key in CodeMirror's notation as one platform reads it, as CodeMirror does (`Mod` is `Meta` on
+ * a Mac, `Ctrl` elsewhere): the modifiers held, in the order `Alt`, `Ctrl`, `Meta`, `Shift`, then
+ * the key's name, `Space` as `" "` (`Shift-Mod-k` is `Ctrl-Shift-k` off a Mac). Undefined unless it
+ * is one stroke: modifiers, each followed by a hyphen, then a key's name, one character or a word
+ * such as `Enter` or `F9` (`Mod-Enter`, `Shift-Alt-f`, `Mod--`). A sequence of strokes is no
+ * control's key: the `plain` editor and `aria-keyshortcuts` know one. Two keys press the same
+ * control where this gives the same text.
+ *
+ * A matcher of keyboard events builds an event's text in this form and tries what CodeMirror
+ * tries, in its order: `event.key` with the modifiers held, `Shift` left out for a key of one
+ * character (a shifted letter arrives as `K`); for one character with `Alt`, `Ctrl` or `Meta`, the
+ * unshifted key of its `keyCode` (`w3c-keyname`'s `base`) with every modifier, `Shift` too (so
+ * `Shift-Mod-k` matches `K` with Ctrl and Shift); for one character with `Shift`, `event.key`
+ * with `Shift`. CodeMirror skips the second try for Ctrl with Alt on Windows (AltGr) and for Alt
+ * alone on a Mac.
+ */
+export function strokeOf(key: string, mac: boolean): string | undefined {
+  const parts = key.split(/-(?!$)/);
+  const name = parts.pop() ?? "";
+  if (!/^(?:\S|[A-Z][A-Za-z0-9]+)$/u.test(name)) return undefined;
+  const held = new Set<string | undefined>(
+    parts.map((part) =>
+      part.toLowerCase() === "mod" ? (mac ? "Meta" : "Ctrl") : MODIFIERS.get(part.toLowerCase()),
+    ),
+  );
+  if (held.has(undefined)) return undefined;
+  const order = ["Alt", "Ctrl", "Meta", "Shift"].filter((m) => held.has(m));
+  return [...order, name === "Space" ? " " : name].join("-");
+}
+
+/**
+ * What is wrong with a site's control's key: not one stroke, a key a control has on either
+ * platform, or the reader's chord.
+ */
+function keyProblem(key: string): string | undefined {
+  const stroke = strokeOf(key, false);
+  if (stroke === undefined)
+    return `${JSON.stringify(key)} is no key in CodeMirror's notation, like "Mod-Shift-k"`;
+  const taken = keys.find((other) =>
+    [true, false].some((mac) => strokeOf(other.key, mac) === strokeOf(key, mac)),
+  );
+  if (taken) return `${JSON.stringify(key)} presses the control "${taken.name}"`;
+  // The kernel reads any Enter with Ctrl or Meta, whatever else is held, as the reader's chord
+  // to run (D115); `Mod` is one of the two on either platform.
+  const held = stroke.split("-");
+  return held.at(-1) === "Enter" && (held.includes("Ctrl") || held.includes("Meta"))
+    ? `${JSON.stringify(key)} is the reader's chord to run, Enter with Ctrl or Meta`
+    : undefined;
+}
+
+/** A function, under any member. */
+const func = refine(unknown(), (value) =>
+  typeof value === "function" ? undefined : "expected a function",
+);
+
+/** A site's definition: the members of `Control`, no other. */
+const definitionSchema = object(
+  {
+    name: refine(string(), (name) =>
+      !NAME.test(name)
+        ? `${JSON.stringify(name)} is no name of a site's control: lower-case words with a dot between, like "acme.submit"`
+        : registry.has(name)
+          ? `a control named ${JSON.stringify(name)} exists`
+          : undefined,
+    ),
+    key: optional(refine(string(), keyProblem)),
+    command: optional(literal(true)),
+    messages: optional(array(string())),
+    needs: optional(array(string())),
+    state: func,
+    press: optional(func),
+    view: optional(func),
+  },
+  { strict: true },
+);
+
+/**
+ * Registers a site's control by its name, for the toolbar, `<paidia-control>` and `control()`.
+ * The definition is a plain object; its own members and its lists are read once, checked and
+ * kept in a frozen copy. A wrong member throws a `TypeError` that names it. A name has a dot
+ * (`acme.submit`) and is defined once; a key is one stroke that no other control has, and no
+ * Enter with Ctrl or Meta.
  */
 export function defineControl(control: Control): void {
-  const { name } = control;
-  if (!/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/.test(name))
-    throw new TypeError(`A control's name has a dot, like "acme.submit": "${name}"`);
-  if (isBuiltIn(name) || registry.has(name))
-    throw new TypeError(`A control named "${name}" exists`);
-  registry.set(name, control);
-  if (control.key === undefined) return;
-  keys = freeze([...keys, { name, key: control.key }]);
+  const prototype: unknown =
+    typeof control === "object" && control !== null ? Object.getPrototypeOf(control) : undefined;
+  if (prototype !== Object.prototype && prototype !== null)
+    throw new TypeError("defineControl(): expected a plain object, { name, state, … }");
+  const definition = own(control);
+  // The lists too are copied before the check: what is checked is what is kept, and no code of
+  // the site runs between the check and the registry.
+  const lists = definition as { messages?: unknown; needs?: unknown };
+  if (Array.isArray(lists.messages)) lists.messages = Array.from(lists.messages);
+  if (Array.isArray(lists.needs)) lists.needs = Array.from(lists.needs);
+  const issues: Issue[] = [];
+  if (!definitionSchema.check(definition, "", issues))
+    throw new TypeError(`defineControl(): ${formatIssues(issues)}`);
+  const { name, key } = definition;
+  registry.set(name, freeze(definition));
+  if (key === undefined) return;
+  keys = freeze([...keys, { name, key }]);
   for (const listener of [...keyListeners]) {
     try {
       listener();
@@ -306,9 +425,17 @@ export function control(
 ): BoundControl {
   const definition = registry.get(name);
   if (!definition) throw new RangeError(`No control is named "${name}"`);
+  const builtIn = isBuiltIn(name);
   return {
     name,
-    state: (t) => definition.state(controlSnapshot(pg, view()), t),
+    state(t) {
+      // Its own members, each read once, inheriting nothing: what a view reads is what this
+      // gave, whatever a getter, a proxy or `Object.prototype` says.
+      const state = own(definition.state(controlSnapshot(pg, view()), t));
+      // A site's control is never the reader's act (D115): only a built-in one names it.
+      if (!builtIn) delete (state as { act?: unknown }).act;
+      return state;
+    },
     async press(event) {
       try {
         await definition.press?.(pg, event, controlSnapshot(pg, view()));

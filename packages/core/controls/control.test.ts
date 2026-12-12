@@ -4,6 +4,7 @@ import type { Playground } from "../facade.ts";
 import { english } from "../../data/messages.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
 import { CONTROLS } from "./builtin.ts";
+import { strokeOf } from "./control.ts";
 import {
   type ControlSnapshot,
   control,
@@ -383,13 +384,108 @@ describe("defineControl", () => {
     );
   });
 
-  test("a name without a dot, a built-in's and a second definition are refused", () => {
-    const state = () => ({ label: "x" });
-    expect(() => defineControl({ name: "submit", state })).toThrow(/dot/);
-    expect(() => defineControl({ name: "run", state })).toThrow(/dot|exists/);
-    expect(() => defineControl({ name: "acme.run.", state })).toThrow(/dot/);
-    defineControl({ name: "acme.once", state });
-    expect(() => defineControl({ name: "acme.once", state })).toThrow(/exists/);
+  const state = () => ({ label: "x" });
+  const wrong = (over: Record<string, unknown>) => ({ name: "acme.wrong", state, ...over });
+  test.each([
+    ["no object", null, /plain object/],
+    ["an instance of a class", new (class {})(), /plain object/],
+    ["a name without a dot", wrong({ name: "submit" }), /^defineControl\(\): name: .*dot/],
+    ["a built-in name", wrong({ name: "run" }), /name: /],
+    ["a name that ends in a dot", wrong({ name: "acme.run." }), /name: /],
+    ["no state", wrong({ state: undefined }), /state: missing/],
+    ["a state that is no function", wrong({ state: { label: "x" } }), /state: expected a function/],
+    ["a press that is no function", wrong({ press: "run" }), /press: expected a function/],
+    ["a view that is no function", wrong({ view: {} }), /view: expected a function/],
+    ["a key in another notation", wrong({ key: "Ctrl+Enter" }), /key: .*notation/],
+    ["two strokes", wrong({ key: "Ctrl-x Ctrl-s" }), /key: .*notation/],
+    ["an unknown modifier", wrong({ key: "Hyper-k" }), /key: .*notation/],
+    ["Run's key", wrong({ key: "Mod-Enter" }), /key: .*"run"/],
+    ["Run's key on one platform", wrong({ key: "Ctrl-Enter" }), /key: .*"run"/],
+    ["Run's key spelled otherwise", wrong({ key: "cmd-Enter" }), /key: .*"run"/],
+    ["the reader's chord with Shift", wrong({ key: "Shift-Mod-Enter" }), /key: .*chord/],
+    ["the reader's chord with Alt", wrong({ key: "Alt-Mod-Enter" }), /key: .*chord/],
+    ["the reader's chord with Ctrl and Meta", wrong({ key: "Ctrl-Meta-Enter" }), /key: .*chord/],
+    ["a command that is not true", wrong({ command: "yes" }), /command: expected true/],
+    ["messages that are no strings", wrong({ messages: [1] }), /messages\[0\]: /],
+    ["needs that are no list", wrong({ needs: "editor" }), /needs: expected an array/],
+    ["a member Control does not have", wrong({ label: "Go" }), /label: unexpected key/],
+  ])("refuses %s with a TypeError that names it", (_, given, message) => {
+    expect(() => defineControl(given as never)).toThrow(TypeError);
+    expect(() => defineControl(given as never)).toThrow(message);
+    expect(controlNamed("acme.wrong")).toBeUndefined();
+  });
+
+  test("keeps a frozen copy of a definition that fits, once", () => {
+    const given = {
+      name: "acme.full",
+      key: "Shift-Alt-F9",
+      command: true as const,
+      messages: [],
+      needs: [],
+      state,
+      press: () => {},
+      view: () => ({ update() {}, destroy() {} }),
+    };
+    defineControl(given);
+    expect(controlNamed("acme.full")).toEqual(given);
+    expect(controlNamed("acme.full")).not.toBe(given);
+    expect(Object.isFrozen(controlNamed("acme.full"))).toBe(true);
+    expect(() => defineControl({ name: "acme.full", state })).toThrow(/name: .*exists/);
+  });
+
+  test("keeps its own lists, and a name defined while they are read is taken", () => {
+    const messages = ["run"];
+    defineControl({ name: "acme.lists", state, messages: messages as never });
+    messages.push("stop");
+    expect(controlNamed("acme.lists")?.messages).toEqual(["run"]);
+    expect(Object.isFrozen(controlNamed("acme.lists")?.messages)).toBe(true);
+    // Reading the list defines the same name first: the check after it finds the name taken.
+    let inner = false;
+    const needs = new Proxy(["editor"], {
+      get(target, key, receiver) {
+        if (!inner && key === "0") {
+          inner = true;
+          defineControl({ name: "acme.twice", key: "Mod-Shift-9", state });
+        }
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    expect(() => defineControl({ name: "acme.twice", key: "Mod-Shift-9", state, needs })).toThrow(
+      /name: .*exists/,
+    );
+    expect(keyed().filter((row) => row.name === "acme.twice")).toHaveLength(1);
+  });
+
+  test("a site's control never names the reader's act, whatever its state says; a built-in does", () => {
+    defineControl({ name: "acme.go", state: () => ({ label: "Go", act: "run" }) });
+    let reads = 0;
+    defineControl({
+      name: "acme.getter",
+      // No act at the first read (which the type does not allow), Run's at the next.
+      state: () => ({
+        label: "Go",
+        get act() {
+          reads += 1;
+          return (reads === 1 ? undefined : "run") as "run";
+        },
+      }),
+    });
+    defineControl({ name: "acme.plain", state: () => ({ label: "Go" }) });
+    const { pg } = fakePlayground();
+    expect(control(pg, "acme.go").state(t)).toEqual({ label: "Go" });
+    expect(control(pg, "acme.getter").state(t).act).toBeUndefined();
+    const run = control(pg, "run").state(t);
+    expect(run.act).toBe("run");
+    expect(Object.hasOwn(run, "act")).toBe(true);
+    // Another script of the page put an act on every object.
+    const polluted = Object.prototype as { act?: string };
+    polluted.act = "run";
+    try {
+      expect(control(pg, "acme.plain").state(t).act).toBeUndefined();
+      expect(control(pg, "stop").state(t).act).toBeUndefined();
+    } finally {
+      delete polluted.act;
+    }
   });
 });
 
@@ -411,6 +507,10 @@ describe("keys", () => {
     expect(heard).toHaveBeenCalledOnce();
     expect(keyed()).toEqual([...before, { name: "acme.keyed", key: "Mod-Shift-k" }]);
     expect(keyOf("acme.keyed")).toBe("Mod-Shift-k");
+    // The same key in other words is taken too.
+    expect(() => defineControl({ name: "acme.again", key: "shift-mod-k", state })).toThrow(
+      /"acme.keyed"/,
+    );
     off();
     defineControl({ name: "acme.unheard", key: "Mod-Shift-j", state });
     expect(heard).toHaveBeenCalledOnce();
@@ -435,6 +535,14 @@ describe("keys", () => {
       off();
       vi.unstubAllGlobals();
     }
+  });
+
+  test("a key reads as one platform reads it, for a matcher of keyboard events", () => {
+    expect(strokeOf("Shift-Mod-k", false)).toBe("Ctrl-Shift-k");
+    expect(strokeOf("shift-mod-k", true)).toBe("Meta-Shift-k");
+    expect(strokeOf("a-Space", false)).toBe("Alt- ");
+    expect(strokeOf("Mod--", false)).toBe("Ctrl--");
+    expect(strokeOf("Ctrl-x Ctrl-s", false)).toBeUndefined();
   });
 
   test("a lazy row's key is known before its chunk loads, and its definition takes it", async () => {
