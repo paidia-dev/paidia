@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 /**
  * The page's marks in the editor (docs/plan.md D90): the lines and words `markers` names, the
  * bands that parts of an output map to, and the deleted lines of a `diff` fence. A chunk of its
@@ -34,9 +35,8 @@ import {
   WidgetType,
 } from "@codemirror/view";
 import { type Marker, type MarkType, resolveMarkers } from "../../data/fence.ts";
-import { addDefaultSheet } from "../styles.ts";
-import { plainOf } from "../tokens.ts";
-import { MARK_TOKENS } from "../tokens-marks.ts";
+import { addDefaultSheet, sheetOf } from "../styles.ts";
+import css from "./markers.css?raw";
 import type { EditorDecorations } from "../editor.ts";
 
 /** What the extension needs of its editor. */
@@ -53,8 +53,6 @@ export interface MarksHost {
   slot: Compartment;
   start(): number;
   t(key: "markInserted" | "markDeleted" | "markMarked"): string;
-  /** A design token as a CSS value. */
-  v(token: string): string;
 }
 
 interface Span {
@@ -87,50 +85,8 @@ interface Marks extends Parts {
 
 const SIGN = { mark: "", ins: "+", del: "-" } as const;
 
-/**
- * The marks' look in the editor (D90), on the page's tokens: a sheet the editor adds to every
- * root the first time it draws a mark, in the default look's cascade layer.
- */
-export const marksCss = (base: (token: string) => string): string => {
-  const v = (token: string): string => {
-    const own = MARK_TOKENS.find((t) => t.name === token);
-    return own
-      ? `var(--pg-${token}, var(--pgd-${token}, var(--pgt-${token}, ${plainOf(own)})))`
-      : base(token);
-  };
-  return `
-@layer paidia {
-/* The page's marks, bands and deleted lines (D90): the static view's classes, on the same tokens. */
-.cm-editor .pg-line-mark { background: ${v("mark")}; }
-.cm-editor .pg-line-ins { background: ${v("ins")}; }
-.cm-editor .pg-line-del { background: ${v("del")}; }
-.cm-editor .pg-word-mark { background: ${v("mark")}; border-radius: ${v("radius-small")}; }
-.cm-editor .pg-word-ins { background: ${v("ins")}; border-radius: ${v("radius-small")}; }
-.cm-editor .pg-word-del { background: ${v("del")}; border-radius: ${v("radius-small")}; }
-${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `.cm-editor .pg-band-${n} { background: ${v(`band-${n}`)}; }`).join("\n")}
-.cm-editor .pg-band { border-radius: ${v("radius-small")}; }
-.cm-editor .pg-marks-gutter { color: ${v("gutter")}; width: 0; min-width: 0; overflow: visible; }
-.cm-editor .pg-marks-gutter .cm-gutterElement { position: relative; padding: 0; }
-.cm-editor .pg-marks-cell { position: absolute; inset-inline-start: 0; display: inline-flex;
-  pointer-events: none; font-size: 0.7em; line-height: inherit; }
-.cm-editor .pg-marks-label { opacity: 0.7; font-size: 0.85em; user-select: none; }
-.cm-editor .pg-marks-band { min-width: 1.2em; text-align: center; border-radius: ${v("radius-small")};
-  color: ${v("fg")}; }
-.cm-editor .pg-removed { cursor: default; }
-.cm-editor .pg-removed-line { padding-inline: ${v("editor-padding-inline")}; }
-.cm-editor .pg-removed del { text-decoration: line-through; }
-.cm-editor .pg-removed .pg-sign { user-select: none; padding-inline-end: 1ch; }
-@media (forced-colors: active) {
-  .cm-editor :is(.pg-line-mark, .pg-word-mark, .pg-band) { background: transparent;
-    outline: 1px solid Highlight; outline-offset: -1px; }
-  .cm-editor :is(.pg-line-ins, .pg-word-ins) { background: transparent;
-    outline: 1px solid LinkText; outline-offset: -1px; }
-  .cm-editor :is(.pg-line-del, .pg-word-del) { background: transparent;
-    outline: 1px dashed ActiveText; outline-offset: -1px; }
-  .cm-editor .pg-marks-band { outline: 1px solid CanvasText; background: transparent; } }
-}
-`;
-};
+/** The marks' look in the editor (D90), made a sheet the first time a mark is drawn. */
+let marksSheet: CSSStyleSheet | undefined;
 
 /** The marks extension over the editor's CodeMirror. */
 export function createMarks(host: MarksHost) {
@@ -426,7 +382,8 @@ export function createMarks(host: MarksHost) {
     draw(drawn: EditorDecorations | null): void {
       if (!ready) {
         ready = true;
-        addDefaultSheet(marksCss(host.v));
+        marksSheet ??= sheetOf(css);
+        addDefaultSheet(marksSheet);
         host.view.dispatch({
           effects: host.slot.reconfigure(
             marksExtension({

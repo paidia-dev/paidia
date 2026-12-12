@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 /**
  * The `plain` rung of the editor ladder (docs/plan.md D120): a labelled `<textarea>` in the
  * code's box, behind the same `EditorAdapter` as CodeMirror (D114). A chunk of its own: no
@@ -27,6 +28,7 @@ import {
   watchLanguage,
 } from "../i18n.ts";
 import { adoptStyles, sheetOf } from "../styles.ts";
+import CSS from "./plain.css?raw";
 
 /** What the plain field needs of the options: CodeMirror's `highlighter` and `language` it does not. */
 export type PlainOptions = Omit<EditorOptions, "highlighter" | "language">;
@@ -35,33 +37,9 @@ export interface PlainEditor extends EditorAdapter {
   readonly field: HTMLTextAreaElement;
 }
 
-/**
- * A design token: the page's, the default's (set on `.pg`), a theme's, then a plain value for a
- * field attached outside any `.pg`. (`tokens.ts` has the full table; it would make a chunk of
- * its own here, so the few this field reads carry their plain values.)
- */
-const v = (name: string, plain: string) =>
-  `var(--pg-${name}, var(--pgd-${name}, var(--pgt-${name}, ${plain})))`;
-
 const REQUIRED_CSS = `
 :host { display: block; }
 :host([hidden]) { display: none; }
-`;
-
-/** The same geometry as `.pg-static` (playground.css), so that the box keeps its size on the swap. */
-const CSS = `
-textarea { display: block; box-sizing: border-box; inline-size: 100%; min-inline-size: 0; margin: 0;
-  resize: none; overflow-x: auto; overflow-y: hidden; direction: ltr; unicode-bidi: isolate;
-  white-space: pre-wrap; overflow-wrap: normal; tab-size: 8;
-  color: ${v("fg", "inherit")}; background: ${v("editor-bg", "transparent")}; border: ${v("editor-border", "none")};
-  border-radius: ${v("editor-radius", "0")}; padding: ${v("editor-padding-block", "12px")} ${v("pad", "16px")};
-  font: inherit; font-family: ${v("font-mono", "ui-monospace, monospace")}; font-size: ${v("font-size-code", "0.9em")};
-  line-height: ${v("line-height", "1.5")}; caret-color: currentColor; }
-textarea:focus-visible { outline: 2px solid ${v("focus", "Highlight")}; outline-offset: -2px; }
-textarea::selection { background: ${v("selection", "Highlight")}; }
-@media (pointer: coarse) {
-  /* iOS zooms in on focus into text under 16 px. */
-  textarea { font-size: max(16px, ${v("font-size-code", "0.9em")}); } }
 `;
 
 const PARTS = "editor-view editor-scroller editor-content";

@@ -1,0 +1,18 @@
+/*
+ * What the editor needs whatever the page styles (docs/plan.md D76): it is a block, and its
+ * screen-reader text is hidden. It stays when a page drops the default look (`unstyled`).
+ */
+:host {
+  display: block;
+}
+:host([hidden]) {
+  display: none;
+}
+.pg-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

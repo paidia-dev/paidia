@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 /**
  * The editor: CodeMirror 6 in a shadow root (docs/plan.md D9–D11).
  *
@@ -83,7 +84,9 @@ import type { createMarks } from "./editor/markers.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { ROLES } from "./highlight.ts";
 import { adoptStyles, sheetOf } from "./styles.ts";
-import { fallback } from "./tokens.ts";
+// The default look and what the editor needs whatever the page styles (D76).
+import CSS from "./editor.css?raw";
+import REQUIRED_CSS from "./editor-required.css?raw";
 import { type Prefix, type PrefixLayout, prefixLayout } from "../data/prefix.ts";
 
 export type { Diagnostic, Position, Range };
@@ -374,104 +377,6 @@ export function textmate(highlighter: Highlighter, language: string): Extension 
   ];
 }
 
-/** A token: the site's `--pg-*`, else playground.css's default, else the plain one (tokens.ts). */
-const v = fallback;
-
-/**
- * What the editor needs whatever the page styles (docs/plan.md D76): it is a
- * block, and its screen-reader text is hidden.
- */
-export const EDITOR_REQUIRED_CSS = `
-:host { display: block; }
-:host([hidden]) { display: none; }
-.pg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
-  white-space: nowrap; }
-`;
-
-/**
- * The editor's default look, in the shadow root, on the page's design tokens.
- * Its own classes sit in the cascade layer `paidia`, like the rest of
- * the default look. CodeMirror's base theme is not in a layer, so the rules
- * that must outrank it are not either: they are `.cm-editor .cm-x`, the
- * specificity of its own, and a sheet a page adds comes later and wins ties.
- *
- * The geometry is tokens, so that a page can match a static code block line for line (D65). The
- * current line's number is in full colour: a tint mixed from a faded colour would fade with it.
- * A coarse pointer gets 16 px at least: iOS zooms in on focus into text under that. Tooltips
- * (hover, diagnostics, completion) are on the page's tokens, so that a host can match its own
- * (D66). The sheet holds no comments: it is shipped as it is written.
- */
-export const EDITOR_CSS = `
-@layer paidia {
-.pg-inlay-hint { color: ${v("muted")}; font-style: italic; }
-${ROLES.map((r) => `.pg-t-${r} { color: ${v(`token-${r}`)}; }`).join("\n")}
-.pg-t-italic { font-style: italic; }
-.pg-t-bold { font-weight: 700; }
-.pg-t-underline { text-decoration: underline; }
-.pg-t-type { color: ${v("token-type")}; }
-.pg-t-variable { color: ${v("token-variable")}; }
-}
-.cm-editor { color: ${v("fg")}; background: ${v("editor-bg")};
-  border: ${v("editor-border")}; border-radius: ${v("editor-radius")}; }
-.cm-editor .cm-scroller { font-family: ${v("font-mono")}; font-size: ${v("font-size-code")};
-  line-height: ${v("line-height")}; }
-.cm-editor .cm-content { padding-block: ${v("editor-padding-block")}; caret-color: currentColor; }
-.cm-editor .cm-line { padding-inline: ${v("editor-padding-inline")}; }
-.cm-editor .cm-gutters { display: ${v("editor-gutters")}; background: transparent; border: none;
-  color: inherit; }
-.cm-editor .cm-gutter .cm-gutterElement { padding: 0 0 0 ${v("pad")}; min-width: 0; }
-.cm-editor .cm-gutter .cm-gutterElement:not(.cm-activeLineGutter) { color: ${v("gutter")}; }
-@media (pointer: coarse) {
-  .cm-editor .cm-scroller { font-size: max(16px, ${v("font-size-code")}); } }
-.cm-editor.cm-focused { outline: 2px solid ${v("focus")}; outline-offset: -2px; }
-.cm-editor .cm-activeLine, .cm-editor .cm-activeLineGutter { background: ${v("active-line")}; }
-.cm-editor .cm-cursor { border-left-color: currentColor; }
-.cm-editor .cm-selectionBackground,
-.cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
-  background: ${v("selection")}; }
-.cm-editor .pg-prelude-toggle, .cm-editor .pg-prelude-reserve { font: inherit; font-size: ${v("font-size-ui")}; color: ${v("muted")};
-  background: none; border: none; padding: 0; cursor: pointer; }
-.cm-editor .pg-prelude-reserve { visibility: hidden; }
-.cm-editor .pg-prelude-toggle:hover { color: ${v("fg")}; }
-.cm-editor .pg-prelude-toggle:focus-visible { outline: 2px solid ${v("focus")}; outline-offset: 2px; }
-.cm-editor .pg-prelude-line { opacity: 0.7; }
-.cm-editor .pg-marked { background: ${v("marked")}; border-radius: ${v("radius-small")}; }
-.cm-editor .pg-linked { background: ${v("linked")}; border-radius: ${v("radius-small")}; }
-.cm-editor .pg-highlight-read { background: ${v("highlight-read")}; border-radius: ${v("radius-small")}; }
-.cm-editor .pg-highlight-write { background: ${v("highlight-write")}; border-radius: ${v("radius-small")}; }
-.cm-editor .cm-foldPlaceholder { color: ${v("muted")}; background: ${v("hover")}; border: none;
-  border-radius: ${v("radius-small")}; padding: 0 4px; }
-.cm-editor .pg-rename-input { font: inherit; color: inherit; background: transparent; margin: 2px;
-  border: 1px solid ${v("border")}; border-radius: ${v("radius-small")}; padding: 2px 6px; }
-.cm-editor .pg-list { list-style: none; margin: 0; padding: 2px; max-height: 12em; overflow: auto;
-  font-family: ${v("tooltip-font")}; outline: none; }
-.cm-editor .pg-list:focus-visible { outline: 2px solid ${v("focus")}; outline-offset: -2px; }
-.cm-editor .pg-list li { padding: 2px 8px; cursor: pointer; white-space: pre; }
-.cm-editor .pg-list li[aria-selected="true"] { background: ${v("selection")}; }
-.cm-editor .cm-lintRange-error, .cm-editor .cm-lintRange-warning,
-.cm-editor .cm-lintRange-info, .cm-editor .cm-lintRange-hint {
-  background-image: none !important; text-decoration: underline wavy; text-underline-offset: 3px; }
-.cm-editor .cm-lintRange-error { text-decoration-color: ${v("error")}; }
-.cm-editor .cm-lintRange-warning { text-decoration-color: ${v("warning")}; }
-.cm-editor .cm-lintRange-info, .cm-editor .cm-lintRange-hint {
-  text-decoration-color: ${v("info")}; }
-.cm-editor .cm-tooltip { color: ${v("tooltip-fg")}; background: ${v("tooltip-bg")};
-  border: ${v("tooltip-border")}; border-radius: ${v("tooltip-radius")};
-  font-size: ${v("font-size-ui")}; overflow: hidden; }
-.cm-editor .cm-tooltip-section:not(:first-child) { border-top: 1px solid ${v("border")}; }
-.cm-editor .cm-tooltip-hover, .cm-editor .cm-tooltip-lint,
-.cm-editor .cm-completionInfo, .cm-editor .cm-lsp-signature-tooltip {
-  font-family: ${v("tooltip-font")}; }
-.cm-editor .cm-tooltip :is(code, pre), .cm-editor .cm-tooltip-autocomplete > ul {
-  font-family: ${v("font-mono")}; }
-.cm-editor .cm-tooltip-autocomplete ul li[aria-selected] { background: ${v("selection")};
-  color: ${v("tooltip-fg")}; }
-.cm-editor .cm-diagnostic-error { border-left-color: ${v("error")}; }
-.cm-editor .cm-diagnostic-warning { border-left-color: ${v("warning")}; }
-.cm-editor .cm-diagnostic-info, .cm-editor .cm-diagnostic-hint {
-  border-left-color: ${v("info")}; }
-`;
-
 /**
  * The parts a page can style from outside (docs/plan.md D76): CodeMirror's
  * elements that its attribute facets do not reach get a `part` when they
@@ -512,7 +417,7 @@ function exposeParts(view: EditorView): () => void {
 
 let sheets: { required: CSSStyleSheet; defaults: CSSStyleSheet } | undefined;
 function editorSheets() {
-  sheets ??= { required: sheetOf(EDITOR_REQUIRED_CSS), defaults: sheetOf(EDITOR_CSS) };
+  sheets ??= { required: sheetOf(REQUIRED_CSS), defaults: sheetOf(CSS) };
   return sheets;
 }
 
@@ -995,7 +900,7 @@ export function createEditor(options: EditorOptions): Editor {
     drawn = decorations;
     void MARKERS.load().then((create) => {
       if (gone) return;
-      marks ??= create({ view, slot: marking, start: () => start, t, v });
+      marks ??= create({ view, slot: marking, start: () => start, t });
       marks.draw(drawn);
     });
   };

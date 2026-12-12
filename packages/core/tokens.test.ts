@@ -2,9 +2,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { colour, hex, over, ratio } from "./contrast.ts";
-import { fallback } from "./tokens.ts";
 import { ALL } from "./tokens-all.ts";
-import { sameCss, withDefaults, withReference } from "./tokens-gen.ts";
+import {
+  readBy,
+  sameCss,
+  withDefaults,
+  withHostDefaults,
+  withReference,
+  withRoles,
+} from "./tokens-gen.ts";
 
 const root = join(import.meta.dirname, "..", "..");
 const read = (file: string) => readFileSync(join(root, file), "utf8");
@@ -33,13 +39,22 @@ describe("tokens", () => {
         expect(known.has(name as string), name).toBe(true);
   });
 
-  test("a fallback chain ends in the plain value", () => {
-    expect(fallback("surface")).toBe(
-      "var(--pg-surface, var(--pgd-surface, var(--pgt-surface, light-dark(#ffffff, #1e2127))))",
-    );
-    expect(fallback("unknown")).toBe(
-      "var(--pg-unknown, var(--pgd-unknown, var(--pgt-unknown, inherit)))",
-    );
+  test("the editor's sheets hold the defaults of what they read, and the roles' colours", () => {
+    const editor = read("packages/core/editor.css");
+    expect(sameCss(withHostDefaults(withRoles(editor)), editor)).toBe(true);
+    for (const file of ["packages/core/editor/plain.css", "packages/core/editor/markers.css"]) {
+      const css = read(file);
+      expect(sameCss(withHostDefaults(css), css), file).toBe(true);
+    }
+  });
+
+  test("a sheet's defaults are the tokens its rules read and what their defaults read", () => {
+    const names = (css: string) => readBy(css).map((t) => t.name);
+    // `focus` mixes the accent, which is blue by default; a comment reads nothing.
+    expect(
+      names("/* var(--pg-x) */ a { outline-color: var(--pg-focus, var(--pgd-focus)); }"),
+    ).toEqual(["blue", "accent", "focus"]);
+    expect(() => readBy("a { color: var(--pg-colour); }")).toThrow(/--pg-colour is no token/);
   });
 });
 

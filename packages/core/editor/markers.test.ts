@@ -8,7 +8,6 @@ const { marksExtension, setMarks } = createMarks({
   slot: undefined as never,
   start: () => 0,
   t: (key) => key,
-  v: (token) => token,
 });
 
 const words = { inserted: "inserted", deleted: "deleted", marked: "marked" };
