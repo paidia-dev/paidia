@@ -4,7 +4,7 @@
  * reach nothing. Its `var(--pg-…)` and `currentColor` take the page's values where it is
  * shown (`data/svg.ts`), again when the colour scheme or a theme attribute changes.
  */
-import { themeSvgFor } from "../../data/svg.ts";
+import { themeSvgFor } from "../tokens.ts";
 import { h } from "../dom.ts";
 import type { ItemViewFactory } from "./types.ts";
 

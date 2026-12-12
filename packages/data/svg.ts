@@ -5,7 +5,8 @@
  * replaces each `var(--pg-<name>)` (with or without a fallback) by the
  * value that token has where the item is shown, and `currentColor` by the
  * text colour there. A package writes `fill="var(--pg-fg)"` or
- * `stroke="currentColor"`, and its SVG follows the site's theme.
+ * `stroke="currentColor"`, and its SVG follows the site's theme. The values
+ * are the view's to read (`view/tokens.ts`): this module takes no DOM node.
  */
 
 const TOKEN = /var\(\s*--pg-([a-z0-9-]+)\s*(?:,\s*([^()]*(?:\([^()]*\)[^()]*)*))?\)/gi;
@@ -35,30 +36,4 @@ export function themeSvg(
     return fallback === undefined ? whole : fallback.trim();
   });
   return color ? themed.replace(/\bcurrentColor\b/gi, escapeValue(color)) : themed;
-}
-
-/**
- * The value of design token `name` (without `--pg-`) at `element`: the page's
- * `--pg-<name>`, else the default `--pgd-<name>`. A `light-dark()` or
- * `color-mix()` default, or `currentColor`, stays unresolved in a custom
- * property, so a colour is read back through a probe's computed `color`.
- */
-export function tokenAt(element: Element, name: string): string {
-  const style = getComputedStyle(element);
-  const raw =
-    style.getPropertyValue(`--pg-${name}`).trim() || style.getPropertyValue(`--pgd-${name}`).trim();
-  if (!/light-dark\(|color-mix\(|currentcolor/i.test(raw)) return raw;
-  const probe = element.ownerDocument.createElement("span");
-  probe.style.color = `var(--pg-${name}, var(--pgd-${name}))`;
-  // Beside the element, not in it: an `<img>` renders no children, so a probe in one has no style.
-  const parent: ParentNode = element.parentNode ?? element;
-  parent.append(probe);
-  const color = getComputedStyle(probe).color;
-  probe.remove();
-  return color || raw;
-}
-
-/** `themeSvg` with the values computed for `element`. */
-export function themeSvgFor(svg: string, element: Element): string {
-  return themeSvg(svg, (name) => tokenAt(element, name), getComputedStyle(element).color);
 }
