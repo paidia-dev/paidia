@@ -2,9 +2,11 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { type LimitSettings, readSettings } from "./limits.ts";
+import type { JailLimits } from "./sandbox.ts";
 import { readLimits } from "./sandboxes.ts";
-import { defaultLimits } from "./server.ts";
+import { defaultLimits, type RemoteLimits } from "./server.ts";
 
 /** A limits file holding `value`, as `--limits-file` names it. */
 async function limitsFile(value: unknown, text = JSON.stringify(value)): Promise<string> {
@@ -57,5 +59,30 @@ describe("the limits file", () => {
     };
     for (const value of [defaults, example, {}])
       expect(await readLimits(await limitsFile(value))).toEqual(value);
+  });
+});
+
+describe("settings from code", () => {
+  it("are a copy, each getter read once: what was checked is what applies", () => {
+    let reads = 0;
+    const settings = readSettings(
+      {
+        get up() {
+          return reads++ === 0 ? 5 : -7;
+        },
+      },
+      "limits",
+    );
+    expect([settings.up, settings.up, reads]).toEqual([5, 5, 1]);
+  });
+});
+
+describe("the settings' type", () => {
+  it("is RemoteLimits' fields, the jail's as partial objects, and nothing else", () => {
+    // A field added to RemoteLimits, AdmissionLimits or JailLimits without the schema's row fails here.
+    type Jails = "caps" | "defaults" | "floors";
+    expectTypeOf<LimitSettings>().toEqualTypeOf<
+      Partial<Omit<RemoteLimits, Jails> & Record<Jails, Partial<JailLimits>>>
+    >();
   });
 });
