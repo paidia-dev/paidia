@@ -16,6 +16,8 @@ it and fails on a frame with no policy or two, a frame document that is not the 
 named by its content, another script or element, another kind's policy), a page policy that lacks
 `frame-src 'self'` or `connect-src 'self'`, a missing blob, an `index.json` path that leaves its
 directory, and a rule the host would refuse (too many, too long, or the reserved header name). The Astro integration and `checks.playgrounds-site` run it for you.
+`verify` and `paidia serve` read a rule's path pattern with one matcher, as Cloudflare and
+Netlify do: `*` stands for any characters, `/` too, and `:name` for one path segment.
 
 Two options change what the frames' headers say:
 

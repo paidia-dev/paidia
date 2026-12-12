@@ -187,6 +187,21 @@ describe("a host's reading of a rule", () => {
     expect(patternMatches("/a.b", "/axb")).toBe(false);
   });
 
+  it("applies rules in order, detaching before setting, and joins repeated values", () => {
+    const rules = [
+      { pattern: "/a/*", detach: ["X"], set: { Y: "1", Z: "a" } },
+      { pattern: "/a/b", detach: [], set: { z: "b" } },
+      { pattern: "/c", detach: [], set: { Y: "no" } },
+    ];
+    expect(headersAt("/a/b", rules, { x: "site", Z: "site" })).toEqual({
+      Y: "1",
+      z: "site, a, b",
+    });
+    expect(headersAt("/a/b", rules, { x: "site" })).not.toHaveProperty("x");
+    expect(headersAt("/a/b", rules, {})["Y"]).toBe("1");
+    expect(headersAt("/d", rules, { k: "v" })).toEqual({ k: "v" });
+  });
+
   it.each(HOST_READING.rows)("sends at $path what a host sends", ({ path, headers }) => {
     const rules = rulesFor({ headers: 1, rules: HOST_READING.rules, page: {} }, { base: "/" });
     expect(headersAt(path, rules)).toEqual(headers);

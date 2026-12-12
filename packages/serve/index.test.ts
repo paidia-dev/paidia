@@ -1,11 +1,11 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { echoDirectory } from "../build/fixtures.ts";
-import { headersAt, serveDirectory, toNodeHandler } from "./index.ts";
+import { echoDirectory, HOST_READING } from "../build/fixtures.ts";
+import { serveDirectory, toNodeHandler } from "./index.ts";
 
 const get = (path: string, headers: Record<string, string> = {}, method = "GET") =>
   new Request(`http://localhost${path}`, { headers, method });
@@ -32,6 +32,13 @@ describe("serveDirectory", () => {
     expect(frame?.headers.get("Content-Type")).toContain("text/html");
     // Kept by default (D18); the site's own value stays.
     expect(frame?.headers.get("X-Frame-Options")).toBe("DENY");
+    // Another spelling of the frame's path, which its rule would not match, is not answered.
+    for (const alias of [
+      `/paidia//${index.frames.eval}`,
+      `/paidia/${index.frames.eval.replace("/", "//")}`,
+      `/paidia/blobs%2f..%2f${index.frames.eval}`,
+    ])
+      expect(await handle(get(alias)), alias).toBeUndefined();
   });
 
   it("detaches X-Frame-Options from the frames when asked", async () => {
@@ -111,27 +118,27 @@ describe("serveDirectory", () => {
   });
 });
 
-describe("headersAt", () => {
-  it("applies rules in order, detaching before setting, and joins repeated values", () => {
-    const rules = [
-      { pattern: "/a/*", detach: ["X"], set: { Y: "1", Z: "a" } },
-      { pattern: "/a/b", detach: [], set: { z: "b" } },
-      { pattern: "/c", detach: [], set: { Y: "no" } },
-    ];
-    expect(headersAt("/a/b", rules, { x: "site", Z: "site" })).toEqual({
-      Y: "1",
-      z: "site, a, b",
-    });
-    expect(headersAt("/a/b", rules, { x: "site" })).not.toHaveProperty("x");
-    expect(headersAt("/a/b", rules, {})["Y"]).toBe("1");
-    expect(headersAt("/d", rules, { k: "v" })).toEqual({ k: "v" });
-  });
-
+describe("a directory's header rules", () => {
   it("sends only the file's type from a directory without headers.json", async () => {
     const dir = await mkdtemp(join(tmpdir(), "bare-"));
     await writeFile(join(dir, "a.txt"), "a");
     const answer = await serveDirectory(dir)(get("/a.txt"));
     expect(answer?.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
     expect(answer?.headers.has("Cache-Control")).toBe(false);
+  });
+
+  it("reads a rule's pattern as a host does: a placeholder, a splat in the middle", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "rules-"));
+    await writeFile(
+      join(dir, "headers.json"),
+      JSON.stringify({ headers: 1, rules: HOST_READING.rules, page: {} }),
+    );
+    const names = HOST_READING.rules.flatMap((rule) => Object.keys(rule.set));
+    for (const { path, headers } of HOST_READING.rows) {
+      await mkdir(join(dir, dirname(path)), { recursive: true });
+      await writeFile(join(dir, path), "x");
+      const answer = await serveDirectory(dir)(get(encodeURI(path)));
+      for (const name of names) expect(answer?.headers.get(name), path).toBe(headers[name] ?? null);
+    }
   });
 });

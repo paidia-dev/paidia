@@ -10,7 +10,9 @@
  * Each response carries what `headers.json` says for its path (rendered for
  * `base`, as `paidia headers` does), after `siteHeaders`: the headers a
  * site sends everywhere, which a rule may detach, as on a host. So a frame
- * document gets its own policy here too.
+ * document gets its own policy here too. A rule's pattern is read as a host
+ * reads it, by the matcher `paidia verify` uses (`headersAt` of
+ * `packages/headers`).
  *
  * `htmlHandling: "cloudflare"` serves `x.html` at `x` and redirects the
  * `.html` request there, as Cloudflare and Netlify do, and matches headers
@@ -18,17 +20,20 @@
  * gets `<file>.br` where it exists.
  *
  * The directory is read as a static tree: what is outside `base`, or not a
- * file under the directory, is not answered. `paidia serve` is the
+ * file under the directory, is not answered; nor is a path that normalising
+ * changes (`//`, `/./`, a `%2f..%2f`), so a file is only sent at the path
+ * its rules name, with their headers. `paidia serve` is the
  * command for it; an `--engines <dir>` option may later add engines that run
  * on this server (D71).
  */
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { extname, join, normalize, resolve, sep } from "node:path";
+import { extname, join, normalize, posix, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import {
   type HeadersData,
+  headersAt,
   normaliseBase,
   type Rule,
   rulesFor,
@@ -72,37 +77,6 @@ export function contentType(file: string): string {
   return TYPES[extname(name).toLowerCase()] ?? "application/octet-stream";
 }
 
-/** Whether `pattern` (exact, or ending in `*`) matches `pathname`. */
-export function matches(pattern: string, pathname: string): boolean {
-  return pattern.endsWith("*") ? pathname.startsWith(pattern.slice(0, -1)) : pattern === pathname;
-}
-
-/**
- * The headers a host sends for `pathname`: the site's, then each matching
- * rule in order detaching and setting, values joined by a comma as
- * Cloudflare does. Names are compared without case.
- */
-export function headersAt(
-  pathname: string,
-  rules: readonly Rule[],
-  site: Record<string, string> = {},
-): Record<string, string> {
-  const result = new Map<string, { name: string; value: string }>();
-  for (const [name, value] of Object.entries(site)) result.set(name.toLowerCase(), { name, value });
-  for (const rule of rules) {
-    if (!matches(rule.pattern, pathname)) continue;
-    for (const name of rule.detach) result.delete(name.toLowerCase());
-    for (const [name, value] of Object.entries(rule.set)) {
-      const known = result.get(name.toLowerCase());
-      result.set(name.toLowerCase(), {
-        name,
-        value: known ? `${known.value}, ${value}` : value,
-      });
-    }
-  }
-  return Object.fromEntries([...result.values()].map((h) => [h.name, h.value]));
-}
-
 const exists = async (file: string) => (await stat(file).catch(() => undefined))?.isFile() ?? false;
 
 export function serveDirectory(directory: string, options: ServeOptions = {}): Handler {
@@ -137,7 +111,8 @@ export function serveDirectory(directory: string, options: ServeOptions = {}): H
     } catch {
       return undefined;
     }
-    if (!pathname.startsWith(base)) return undefined;
+    // One path per file: another spelling of it would be sent without the rules of its path.
+    if (!pathname.startsWith(base) || posix.normalize(pathname) !== pathname) return undefined;
     const relative = normalize(pathname.slice(base.length));
     if (relative.startsWith("..") || relative.includes("\0")) return undefined;
     const root = join(dir, relative);
