@@ -44,7 +44,7 @@ const manifest = {
 let rigs = 0;
 /** What the test's engine was last asked, beside what its `call` answered. */
 let asked: { params: unknown; options: object } | undefined;
-function modelOf(code = "a"): Model {
+function modelOf(code = "a", away: { remote?: boolean } = {}): Model {
   const listeners = new Set<(s: EngineState) => void>();
   const engine = {
     state: { kind: "idle" } as EngineState,
@@ -53,15 +53,21 @@ function modelOf(code = "a"): Model {
       return () => listeners.delete(h);
     },
     downloadOf: () => ({ variant: 0, runtime: "wasm", bytes: 1 }),
-    remoteWorkers: [],
-    remote: undefined,
+    // The language server's worker on the site's remote, which no foreign text was allowed on.
+    remoteWorkers: away.remote ? ["s"] : [],
+    remote: away.remote ? { name: "r", host: "remote.test" } : undefined,
     channel: {} as Channel,
   };
   const scope = `feature-${++rigs}`;
   fakes.set(
     scope,
     fakeRegistry(async () => {
-      const language = fakeLanguage({ manifest, engine: engine as never });
+      const workers = [...manifest.workers, { id: "s", serves: ["lsp"], variants: [] }];
+      const language = fakeLanguage({
+        manifest: away.remote ? ({ ...manifest, workers } as Manifest) : manifest,
+        engine: engine as never,
+        remoteAllowed: () => false,
+      });
       Object.assign(engine, {
         call: async (_row: unknown, params: unknown, options: object) => {
           asked = { params, options };
@@ -223,6 +229,20 @@ describe("a feature on the model core", () => {
       delete proto.timeoutMs;
     }
     expect(Object.keys(asked?.options ?? {})).toEqual(["owner"]);
+  });
+
+  it("takes no why from the caller: a query of a foreign document goes to the remote only with the reader's yes", async () => {
+    const model = modelOf("a", { remote: true });
+    let host!: FeatureHost;
+    model.use(third("acme.w", (given) => (host = given)));
+    model.loadText("theirs", { provenance: "foreign" });
+    await model.ready;
+    const position = { line: 0, character: 0 };
+    // A `why` cast in, saying the document is the page's, is not what the kernel judges.
+    const why = { by: "host", document: { provenance: "page", since: 0, text: "theirs" } };
+    await expect(
+      host.engine.call(METHOD.hover, { position }, { why } as never),
+    ).rejects.toMatchObject({ code: "remote-consent" });
   });
 
   it("reads the options as they are now, after update() and setKeymap()", () => {
