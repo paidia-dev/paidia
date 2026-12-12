@@ -9,12 +9,13 @@ import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "../model/model.ts";
 import type { CellsKeys, LspKeys, PlaygroundOptions } from "../model/types.ts";
-import type { Feature } from "../model/feature.ts";
+import type { Feature, FeatureHost, StartQuestion } from "../model/feature.ts";
 import { cells } from "./cells.ts";
 import { lsp } from "./lsp.ts";
 import { echoLanguage, type TestEngine, type TestRemote } from "./node-rig.ts";
 import { remote } from "./remote.ts";
-import { PlaygroundError } from "../../protocol/index.ts";
+import { METHOD, PlaygroundError } from "../../protocol/index.ts";
+import { unknown } from "../../protocol/schema.ts";
 import { readerToken } from "../../kernel/node.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -355,5 +356,79 @@ describe("the composed document's parts on the model core", () => {
     const done = await model.run("run");
     const text = JSON.stringify(done.outputs["run"]?.items);
     expect(text.indexOf("before")).toBeLessThan(text.indexOf("own"));
+  }, 30000);
+});
+
+describe("the hosts, as a site's feature uses them, over a real worker (D137)", () => {
+  /** What the run output shows: the document the worker holds, then stdin and argv. */
+  const shown = (snapshot: { items?: readonly unknown[] } | undefined) =>
+    JSON.stringify(snapshot?.items ?? []);
+
+  it("a run waits for beforeRun, told who asked, and takes what inputs adds", async () => {
+    const model = echoModel({ code: 'echo "own"' });
+    const asked: unknown[] = [];
+    model.use({
+      name: "acme.run",
+      install(host) {
+        host.run.beforeRun(async (by) => {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          asked.push(by);
+        });
+        host.run.inputs((output, given, trigger) => ({ ...given, argv: [output, trigger] }));
+      },
+    });
+    const done = await model.run("run");
+    expect(asked).toEqual(["host"]);
+    expect(shown(done.outputs["run"])).toContain("run run");
+  }, 30000);
+
+  it("an output is produced as the site's own call, and made stale", async () => {
+    const model = echoModel({ code: 'echo "own"' });
+    let host!: FeatureHost;
+    model.use({ name: "acme.out", install: (given) => (host = given) });
+    host.outputs.produce("run");
+    await vi.waitFor(() => expect(model.output("run").status).toBe("ok"), { timeout: 10000 });
+    expect(model.snapshot.state.stale).toEqual([]);
+    host.outputs.invalidate(["run"]);
+    expect(model.snapshot.state.stale).toEqual(["run"]);
+  }, 30000);
+
+  it("a hold holds a start back, told what kind of start, until it lets go", async () => {
+    const model = echoModel({ code: 'echo "own"' });
+    const asked: StartQuestion[] = [];
+    let release!: () => void;
+    model.use({
+      name: "acme.hold",
+      install(host) {
+        release = host.hold((question) => {
+          asked.push(question);
+          return true;
+        });
+      },
+    });
+    expect((await model.run("run")).outputs).toEqual({});
+    expect(asked).toEqual([{ kind: "host", by: "host", check: false }]);
+    release();
+    expect((await model.run("run")).outputs["run"]).toMatchObject({ status: "ok" });
+  }, 30000);
+
+  it("a query of the site's own on a foreign document is about the text the reader admitted, not a later one", async () => {
+    const model = echoModel({ code: 'echo "own"' });
+    let host!: FeatureHost;
+    model.use({ name: "acme.ask", install: (given) => (host = given) });
+    model.use(lsp);
+    const held = async () => {
+      const answer = await host.engine.call(METHOD.hover, { position: { line: 0, character: 1 } });
+      const read = answer.validate(unknown());
+      return read.ok ? JSON.stringify(read.value) : read;
+    };
+    model.loadText('echo "theirs"', { provenance: "foreign" });
+    await model.activate({ by: readerToken() });
+    await vi.waitFor(() => expect(model.snapshot.state.server).toBe("ready"), { timeout: 10000 });
+    expect(await held()).toContain("13 characters");
+    // Not the reader's: the worker never gets this text, and the site's run of it is refused.
+    model.loadText('echo "other"', { provenance: "foreign" });
+    expect(await held()).toContain("13 characters");
+    await expect(model.run("run")).rejects.toMatchObject({ code: "foreign-code" });
   }, 30000);
 });
