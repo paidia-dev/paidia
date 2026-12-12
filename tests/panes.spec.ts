@@ -1,7 +1,8 @@
 /**
  * Outputs as panes of their own (docs/plan.md D40): `<paidia-output>`
  * before and after its playground, with and without controls, styled on its
- * own; `tabs="none"` and a list of outputs on `<paidia-playground>`.
+ * own; `tabs="none"` and a list of outputs on `<paidia-playground>`. An item in
+ * a renderer frame gets the page's tokens where it is shown (D13, D140).
  */
 import { expect, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
@@ -111,4 +112,57 @@ test("tabs follow the tabs pattern: one tab stop, arrow keys, panel named by its
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(tabs.nth(3)).toBeFocused();
+});
+
+test("a renderer frame gets the page's tokens where its item is shown, each at most 200 characters", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const long = "a".repeat(250);
+  await page.route(`${FULL}/tokens-test.html`, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: [
+        "<!doctype html>",
+        '<html lang="en"><head><meta charset="utf-8"><title>tokens</title>',
+        `<style>#p { --pg-accent: rgb(1, 2, 3); --pg-font: ${long}; }</style>`,
+        '<script type="module" src="/element/define.js"></script></head>',
+        '<body><main><paidia-playground id="p" language="echo" base="/"><pre><code>echo "t"</code></pre></paidia-playground></main></body></html>',
+      ].join("\n"),
+    }),
+  );
+  await page.goto(`${FULL}/tokens-test.html`);
+  const p = page.locator("#p");
+  await p.locator(".pg-run").click();
+  await expect(p.locator(".pg-output")).toContainText("echo");
+  await p.locator(".pg-tab", { hasText: "Rich" }).click();
+  await expect(p.locator("iframe.pg-render-frame")).toHaveCount(1);
+  const root = page.frameLocator("#p iframe.pg-render-frame").locator("html");
+  await expect(root.locator("b")).toHaveText("bold");
+  const tokens = await root.evaluate((el) => ({
+    accent: el.style.getPropertyValue("--pg-accent").trim(),
+    font: el.style.getPropertyValue("--pg-font").trim(),
+  }));
+  expect(tokens).toEqual({ accent: "rgb(1, 2, 3)", font: "a".repeat(200) });
+});
+
+test("a renderer frame gets only the reader's own text values, and none if the reader throws", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.goto(`${FULL}/`);
+  await expect(page.locator("html[data-ready=true]")).toBeAttached();
+  const seen = await page.evaluate(() => window.harness.tokenFrames());
+  // The list of names is the kernel's: a reader that pushes to it throws, and changes nothing.
+  expect(seen).toEqual({ pushes: 12, own: 12 });
+  const tokens = async (reader: string) => {
+    const root = page.frameLocator(`#tok-${reader} iframe`).locator("html");
+    await expect(root.locator("b")).toHaveText("bold");
+    return root.evaluate((el) => ({
+      accent: el.style.getPropertyValue("--pg-accent").trim(),
+      fg: el.style.getPropertyValue("--pg-fg").trim(),
+    }));
+  };
+  expect(await tokens("own")).toEqual({ accent: "rgb(1, 2, 3)", fg: "" });
+  expect(await tokens("number")).toEqual({ accent: "", fg: "rgb(1, 1, 1)" });
+  for (const reader of ["pushes", "inherited", "throws"])
+    expect(await tokens(reader), reader).toEqual({ accent: "", fg: "" });
 });

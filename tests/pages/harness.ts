@@ -28,7 +28,9 @@ import { regionContext } from "../../packages/view/regions.ts";
 import {
   type CallOptions,
   type Calls,
+  catalog,
   configure,
+  drawInFrame,
   open,
   type Why,
 } from "../../packages/kernel/index.ts";
@@ -407,6 +409,53 @@ const harness = {
         pg.dispose();
       },
     };
+  },
+  /**
+   * Renderer frames whose tokens come from readers that misbehave (D140), one each in a
+   * `<div id="tok-<reader>">`, drawn one after the other. Gives the length of the list of names
+   * each reader that counts was given.
+   */
+  async tokenFrames() {
+    configure({ base: "/" });
+    const seen: Record<string, number> = {};
+    const readers: Record<string, (names: readonly string[]) => Readonly<Record<string, string>>> =
+      {
+        pushes: (names) => {
+          seen["pushes"] = names.length;
+          (names as string[]).push("--pg-evil");
+          return { "--pg-accent": "rgb(9, 9, 9)" };
+        },
+        inherited: () => Object.create({ "--pg-accent": "rgb(9, 9, 9)" }),
+        number: () => ({ "--pg-accent": 7, "--pg-fg": "rgb(1, 1, 1)" }) as never,
+        throws: () => {
+          throw new Error("no tokens");
+        },
+        own: (names) => {
+          seen["own"] = names.length;
+          return { "--pg-accent": "rgb(1, 2, 3)" };
+        },
+      };
+    for (const [name, read] of Object.entries(readers)) {
+      const container = document.createElement("div");
+      container.id = `tok-${name}`;
+      document.body.append(container);
+      await new Promise<void>((asked) => {
+        drawInFrame({
+          container,
+          catalog: catalog("/"),
+          module: "built-in",
+          data: "<b>bold</b>",
+          tokens: (names) => {
+            try {
+              return read(names);
+            } finally {
+              asked();
+            }
+          },
+        });
+      });
+    }
+    return seen;
   },
   browserStorage,
   text: (id: string) => editors.get(id)?.text(),

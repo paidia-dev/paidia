@@ -10,6 +10,7 @@
 import { type FrameTexts, listening } from "../frame/messages.ts";
 import { expectedPolicy, policyMatches } from "../sandbox/frame/policy.ts";
 import { HTML_RENDERER, type Links } from "../frame/render.ts";
+import { member } from "../protocol/freeze.ts";
 import { range, type Range } from "../protocol/outputs.ts";
 import {
   array,
@@ -23,7 +24,6 @@ import {
   union,
   unknown,
 } from "../protocol/schema.ts";
-import { tokenAt } from "../data/svg.ts";
 import type { CatalogView } from "./catalog.ts";
 import { sink } from "./sink.ts";
 
@@ -47,8 +47,13 @@ const link = object(
 /** The most `link` messages a frame may send in a second; more are dropped. */
 const LINKS_PER_SECOND = 30;
 
-/** The design tokens a renderer gets: the page's `--pg-*` custom properties, resolved. */
-const TOKENS = [
+/**
+ * The design tokens a renderer gets: the page's `--pg-*` custom properties, resolved by the view
+ * that draws the item (it is in the page; the kernel reads no style). Other names, values that
+ * are not the reader's own text and what passes 200 characters are not handed on. Frozen: the
+ * reader is given the list itself.
+ */
+const TOKENS: readonly string[] = Object.freeze([
   "--pg-bg",
   "--pg-fg",
   "--pg-muted",
@@ -61,16 +66,28 @@ const TOKENS = [
   "--pg-font",
   "--pg-font-mono",
   "--pg-radius",
-] as const;
+]);
 
-function tokensOf(element: Element): Record<string, string> {
+function tokensOf(read: Tokens | undefined): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const name of TOKENS) {
-    const value = tokenAt(element, name.replace("--pg-", ""));
-    if (value) out[name] = value.slice(0, 200);
+  try {
+    const given: unknown = read?.(TOKENS);
+    for (const name of TOKENS) {
+      const value = member(given, name);
+      if (typeof value === "string" && value !== "") out[name] = value.slice(0, 200);
+    }
+  } catch {
+    // A reader that throws, or a value whose getter does: the renderer gets no tokens.
+    return {};
   }
   return out;
 }
+
+/**
+ * The page's values of the design tokens `names` (`--pg-…`), where the item is shown: asked for
+ * when the frame connects, so they are the page's as the renderer draws.
+ */
+type Tokens = (names: readonly string[]) => Readonly<Record<string, string>>;
 
 /** The built-in renderer of `text/html`, as a module. */
 const htmlRenderer = (): Blob => new Blob([HTML_RENDERER], { type: "text/javascript" });
@@ -97,6 +114,8 @@ export function drawInFrame(options: {
   title?: string;
   /** What the frame says itself (D103), in the language of the view that shows it. */
   texts?: FrameTexts;
+  /** The page's design tokens for the renderer, from the view that draws the item. */
+  tokens?: Tokens;
 }): Drawing {
   const { catalog, module, ...rest } = options;
   let drawn: Drawing | undefined;
@@ -156,6 +175,7 @@ function renderInFrame(options: {
   title?: string;
   /** What the frame says itself (D103), in the language of the view that shows it. */
   texts?: FrameTexts;
+  tokens?: Tokens;
 }): Drawing {
   const iframe = document.createElement("iframe");
   iframe.setAttribute("sandbox", "allow-scripts");
@@ -196,7 +216,7 @@ function renderInFrame(options: {
       type: "render",
       module: options.module,
       data: options.data,
-      tokens: tokensOf(options.container),
+      tokens: tokensOf(options.tokens),
       ...(options.texts ? { texts: options.texts } : {}),
     });
     port.postMessage({ type: "links", ...latest });

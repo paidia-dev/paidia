@@ -9,6 +9,7 @@
 import { type Drawing, drawInFrame } from "../../kernel/index.ts";
 import type { Range } from "../../protocol/index.ts";
 import { h, setText } from "../dom.ts";
+import { tokensAt } from "../tokens.ts";
 import type { ItemCtx, ItemView, ItemViewFactory } from "./types.ts";
 
 /** What is linked and marked now, for the renderer (D53). */
@@ -61,6 +62,8 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
       texts: { couldNotDraw: t("couldNotDraw"), lang: t.lang, dir: t.dir },
       onAction: (id, args) => ctx.act?.(id, args),
       onLink: (ranges, scroll) => ctx.linker?.show(ranges ?? [], scroll),
+      // The page's tokens where the item is shown, read as the frame connects.
+      tokens: (names) => tokensAt(box, names),
     });
     drawing.links(links);
   }
