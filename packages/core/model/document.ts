@@ -230,9 +230,14 @@ export function applyChanges(
     me.document.nextBy = "host";
     if (me.attach.editor) me.attach.editor.applyLocal(changes);
     else {
-      const before = me.document.code;
-      me.document.code = applyTextChanges(before, changes);
-      localChange(me, [...changes], me.document.code, "host");
+      // What the editor's change would do, but the live outputs, which follow the editor alone:
+      // the event, the document and its time, the code's listeners, the snapshot, and the
+      // language server, which the editor's session would tell.
+      const code = applyTextChanges(me.document.code, changes);
+      localChange(me, [...changes], code, "host");
+      codeChanged(me, code, false);
+      touched(me);
+      void syncHeadless(me).catch(() => {});
     }
     me.document.nextBy = undefined;
     return;

@@ -13,6 +13,7 @@ import { Highlighter } from "../highlight.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "./model.ts";
 import { snapshotOf } from "./outputs.ts";
+import { textSince } from "./since.ts";
 import type { LspKeys, PlaygroundOptions } from "./types.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -346,6 +347,39 @@ describe("the snapshot's slices", () => {
     expect(picked.get().outputs).toBe(model.snapshot.outputs);
     expect(picked.get()).not.toBe(before);
     expect(model.select((s) => s).get()).toBe(model.snapshot);
+  });
+});
+
+describe("a change applied for the reader with no editor", () => {
+  it("is what the editor's would be: the snapshot, the code's listeners, the text's time and the language server follow it", async () => {
+    const { model, engine } = rig({ code: "a" });
+    const sent: string[] = [];
+    const send = engine.channel.send;
+    engine.channel.send = (text) => {
+      sent.push(text);
+      send(text);
+    };
+    model.use(lsp);
+    await model.activate();
+    await model.run("run");
+    await vi.waitFor(() => expect(model.snapshot.state.server).toBe("ready"));
+    const heard: unknown[] = [];
+    model.use({
+      name: "acme.listen",
+      install: (host) => host.document.onCode((change) => heard.push(change)),
+    });
+    const before = model.snapshot;
+    const since = textSince(model);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    model.applyChanges([{ from: 1, to: 1, insert: "b" }], { as: "reader" });
+    expect(model.snapshot).not.toBe(before);
+    expect(model.snapshot.code).toBe("ab");
+    expect(model.snapshot.state.stale).toContain("run");
+    expect(heard).toEqual([expect.objectContaining({ code: "ab", from: "editor" })]);
+    expect(textSince(model)).toBeGreaterThan(since);
+    await vi.waitFor(() =>
+      expect(sent.filter((m) => m.includes("textDocument/didChange")).join()).toContain('"ab"'),
+    );
   });
 });
 
