@@ -147,7 +147,7 @@ no other.
 | `docs/decisions/` | a file per decision, and `background.md`, the first plan's other parts (D144) |
 | `changes/` | a fragment per visible change, for the release notes (D82) |
 | `.github/workflows/` | the release workflow, never run (D82) |
-| `biome-plugins/` | the repository's own lint rules, in GritQL, a test of every rule (`plugins.test.ts`) and the test of what a package may import (D111, D132, D133, D135, D136) |
+| `biome-plugins/` | the repository's own lint rules, in GritQL, a test of every rule (`plugins.test.ts`) and the test of what a package may import (D111, D132, D133, D134, D135, D136) |
 | `LICENSES/`, `REUSE.toml`, `CONTRIBUTING.md` | the licence texts, the licence of each path, how to contribute (D73) |
 
 ## Commands
