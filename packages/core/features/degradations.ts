@@ -37,7 +37,7 @@ declare module "../model/feature.ts" {
   }
 }
 
-export const degradations = /* @__PURE__ */ builtin<DegradationsApi>("degradations", (host) => {
+export const degradations = builtin<DegradationsApi>("degradations", (host) => {
   const core = host.core;
   const slice = host.slice<DegradationsKeys>({ degraded: [] });
   const read = (): void => {

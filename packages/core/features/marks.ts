@@ -89,7 +89,7 @@ export function bandsOf(
   return [...seen.values()].sort(before).map((range, i) => ({ n: (i % BAND_COLOURS) + 1, range }));
 }
 
-export const marks = /* @__PURE__ */ builtin<MarksApi>("marks", (host) => {
+export const marks = builtin<MarksApi>("marks", (host) => {
   const core = host.core;
   const model = host.model;
   const options = core.options;

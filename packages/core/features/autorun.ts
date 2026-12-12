@@ -23,7 +23,7 @@ declare module "../model/feature.ts" {
   }
 }
 
-export const autorun = /* @__PURE__ */ builtin<AutorunApi>("autorun", (host) => {
+export const autorun = builtin<AutorunApi>("autorun", (host) => {
   const core = host.core;
   const mark = core.options.autorun;
   if (!mark) return {};

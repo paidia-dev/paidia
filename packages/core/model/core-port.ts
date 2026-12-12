@@ -53,3 +53,20 @@ export interface CoreFeature<Api = unknown> {
   readonly needs?: readonly (Feature | CoreFeature)[];
   install(host: FeatureHost, core: CorePort): Api;
 }
+
+/**
+ * The features the core made, by identity. Nothing a page can reach adds to it: no property or
+ * symbol of a feature makes it the core's, and a copy of one is not one.
+ */
+const CORE = new WeakSet<object>();
+
+/** Declares a feature of the core's own: frozen, and known to `use()`, which hands it the port. */
+export function coreFeature<F extends CoreFeature | Feature>(feature: F): F {
+  CORE.add(Object.freeze(feature));
+  return feature;
+}
+
+/** Whether `feature` is one the core made with `coreFeature()`. */
+export function isCoreFeature(feature: object): boolean {
+  return CORE.has(feature);
+}

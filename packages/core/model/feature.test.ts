@@ -113,6 +113,42 @@ describe("a feature on the model core", () => {
     expect(await model.feature("acme.some" as never)).toBe(api);
   });
 
+  it("gives a site's feature the host alone, however it copies a built-in one (D137)", () => {
+    const model = modelOf();
+    const given: unknown[][] = [];
+    const install = (...args: unknown[]) => void given.push(args);
+    // Every key and symbol of a built-in feature, its prototype, and the built-in under a new name.
+    const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(remote));
+    model.use({ ...copy, name: "acme.copy", install } as never);
+    model.use(
+      Object.create(remote, {
+        name: { value: "acme.child" },
+        install: { value: install },
+      }) as never,
+    );
+    model.use(third("acme.plain", install));
+    expect(() => model.use({ ...copy, install } as never)).toThrow(/a dot/);
+    expect(given.map((args) => args.length)).toEqual([1, 1, 1]);
+    for (const [host] of given)
+      expect(Object.keys(host as object).sort()).toEqual([
+        "document",
+        "editor",
+        "emit",
+        "engine",
+        "hold",
+        "model",
+        "onDispose",
+        "onReset",
+        "options",
+        "outputs",
+        "run",
+        "slice",
+        "state",
+      ]);
+    // A built-in one is frozen: nothing of it can be swapped.
+    expect(Object.isFrozen(remote)).toBe(true);
+  });
+
   it("keeps a third party's slice under ext, and the core's keys its own", () => {
     const model = modelOf();
     expect(model.snapshot.ext).toBeUndefined();

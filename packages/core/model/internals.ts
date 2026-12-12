@@ -25,7 +25,7 @@ import type { DocumentLayout } from "../code-range.ts";
 import type { EditorAdapter } from "../editor.ts";
 import type { Prefix } from "../../data/prefix.ts";
 import type { Provenance } from "../storage.ts";
-import type { CoreFeature, StoredSource } from "./core-port.ts";
+import { type CoreFeature, coreFeature, type StoredSource } from "./core-port.ts";
 import type { ComposedDocument, Feature, FeatureHost, RunInputs, Trigger } from "./feature.ts";
 import type { EditorRung, PlaygroundOptions, PlaygroundState, RemoteState } from "./types.ts";
 
@@ -190,11 +190,8 @@ export interface BuiltinHost extends FeatureHost {
   readonly core: Internals;
 }
 
-export const BUILTIN: unique symbol = Symbol("paidia.builtin");
-
-/** A feature of the framework's own. */
+/** A feature of the framework's own that still reaches the model's internals. */
 export interface BuiltinFeature<Api = unknown> extends Feature<Api> {
-  readonly [BUILTIN]: true;
   install(host: BuiltinHost): Api;
 }
 
@@ -204,5 +201,5 @@ export function builtin<Api>(
   install: (host: BuiltinHost) => Api,
   needs?: readonly (Feature | CoreFeature)[],
 ): BuiltinFeature<Api> {
-  return { name, ...(needs ? { needs } : {}), install, [BUILTIN]: true };
+  return coreFeature({ name, ...(needs ? { needs } : {}), install });
 }

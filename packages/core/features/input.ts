@@ -71,7 +71,7 @@ export function cleanInput(raw: unknown): ProgramInput | undefined {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-export const input = /* @__PURE__ */ builtin<InputApi>("input", (host) => {
+export const input = builtin<InputApi>("input", (host) => {
   const core = host.core;
   const model = host.model;
   const outputs = (): readonly OutputDecl[] => model.outputs.filter(asksInput);

@@ -9,7 +9,7 @@
 
 import type { By, Connection } from "../../kernel/index.ts";
 import type { Method } from "../../protocol/index.ts";
-import type { CorePort, CoreFeature } from "./core-port.ts";
+import { type CoreFeature, type CorePort, isCoreFeature } from "./core-port.ts";
 import {
   composedDocument,
   contributed,
@@ -29,13 +29,7 @@ import type {
   PlaygroundEvents,
 } from "./events.ts";
 import type { EditorPart, Feature, FeatureApis, FeatureHost } from "./feature.ts";
-import {
-  BUILTIN,
-  type BuiltinFeature,
-  type BuiltinHost,
-  type EngineClient,
-  type Internals,
-} from "./internals.ts";
+import type { BuiltinHost, EngineClient, Internals } from "./internals.ts";
 import type { FeatureLoaders } from "./model.ts";
 import { invalidate, scheduleLive } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
@@ -103,7 +97,7 @@ export function forwarded(name: string): boolean {
 export function use<Api>(me: Parts, feature: Feature<Api> | CoreFeature<Api>): Api {
   if (me.hosts.features.has(feature.name)) return me.hosts.features.get(feature.name) as Api;
   if (me.disposed) throw new Error(`use(${feature.name}): the playground was disposed`);
-  const own = (feature as Partial<BuiltinFeature>)[BUILTIN] === true;
+  const own = isCoreFeature(feature);
   if (!own && !feature.name.includes("."))
     throw new TypeError(
       `A feature of a third party has a dot in its name, like "acme.grader": "${feature.name}"`,

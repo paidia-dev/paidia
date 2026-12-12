@@ -32,7 +32,7 @@ declare module "../model/feature.ts" {
   }
 }
 
-export const cells = /* @__PURE__ */ builtin<CellsApi>("cells", (host) => {
+export const cells = builtin<CellsApi>("cells", (host) => {
   const core = host.core;
   const registry = core.options.cells ?? cellsOf();
   /** This model as the other cells read it. */

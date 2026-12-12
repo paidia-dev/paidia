@@ -22,7 +22,7 @@ declare module "../model/feature.ts" {
   }
 }
 
-export const diff = /* @__PURE__ */ builtin<DiffApi>("diff", (host) => {
+export const diff = builtin<DiffApi>("diff", (host) => {
   const model = host.model;
   const slice = host.slice<DiffKeys>({ pinned: {} });
   const textOf = (output: string | OutputSnapshot): string =>

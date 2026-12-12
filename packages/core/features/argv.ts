@@ -16,7 +16,7 @@ declare module "../model/feature.ts" {
   }
 }
 
-export const argv = /* @__PURE__ */ builtin<ArgvApi>("argv", (host) => {
+export const argv = builtin<ArgvApi>("argv", (host) => {
   const words = splitArgv(host.core.options.argv ?? "");
   host.core.engine({
     inputs: (_output, given) => (given.argv === undefined ? { ...given, argv: words } : given),
