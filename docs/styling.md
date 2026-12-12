@@ -437,7 +437,9 @@ comes after `playground.css`. Everything else about the code, its wrapping inclu
 and yours to change.
 
 The classes in the sheets are the `.pg-*` names the markup carries (`.pg`, `.pg-toolbar`,
-`.pg-run`, `.pg-tab`, `.pg-output`, `.pg-item-table`, …; `playground.css` lists them).
+`.pg-run`, `.pg-tab`, `.pg-output`, `.pg-item-table`, …; `playground.css` lists them, and a part
+that loads later brings its rules in a sheet of its own, in the same layer: the remote's question,
+the input fields, the tree, verdicts and graph items, marks and compare).
 
 ### Starting from nothing
 
