@@ -5,7 +5,8 @@
  */
 import { itemsToText } from "../../protocol/items.ts";
 import { type LineDiff, diffText } from "../diff.ts";
-import { builtin } from "../model/internals.ts";
+import { coreFeature } from "../model/core-port.ts";
+import type { FeatureHost } from "../model/feature.ts";
 import type { DiffKeys, OutputSnapshot } from "../model/types.ts";
 
 /** What `feature("diff")` gives, and the facade's `diff()` and `pin()` call. */
@@ -22,18 +23,21 @@ declare module "../model/feature.ts" {
   }
 }
 
-export const diff = builtin<DiffApi>("diff", (host) => {
-  const model = host.model;
-  const slice = host.slice<DiffKeys>({ pinned: {} });
-  const textOf = (output: string | OutputSnapshot): string =>
-    itemsToText((typeof output === "string" ? model.output(output) : output).items);
-  return {
-    diff: (a, b) => diffText(textOf(a), textOf(b)),
-    pin(output, pinned = true) {
-      const rest = Object.entries(slice.get().pinned).filter(([id]) => id !== output);
-      slice.set({
-        pinned: Object.fromEntries(pinned ? [...rest, [output, model.output(output)]] : rest),
-      });
-    },
-  };
+export const diff = coreFeature({
+  name: "diff",
+  install: (host: FeatureHost): DiffApi => {
+    const model = host.model;
+    const slice = host.slice<DiffKeys>({ pinned: {} });
+    const textOf = (output: string | OutputSnapshot): string =>
+      itemsToText((typeof output === "string" ? model.output(output) : output).items);
+    return {
+      diff: (a, b) => diffText(textOf(a), textOf(b)),
+      pin(output, pinned = true) {
+        const rest = Object.entries(slice.get().pinned).filter(([id]) => id !== output);
+        slice.set({
+          pinned: Object.fromEntries(pinned ? [...rest, [output, model.output(output)]] : rest),
+        });
+      },
+    };
+  },
 });
