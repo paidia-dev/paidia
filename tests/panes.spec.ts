@@ -15,8 +15,9 @@ test("panes show a playground's outputs wherever they are, and run from their ow
   const out = page.locator("#out");
   const lines = page.locator("#lines");
 
-  // The playground shows no outputs itself; its toolbar and editor stay.
+  // The playground shows no outputs itself; its toolbar and editor stay. Run says its key.
   await expect(p.locator(".cm-content")).toContainText('echo "pane"');
+  await expect(p.locator(".pg-run")).toHaveAttribute("aria-keyshortcuts", "Control+Enter");
   await expect(p.locator(".pg-tabs")).toHaveCount(0);
   await expect(p.locator(".pg-output")).toHaveCount(0);
 

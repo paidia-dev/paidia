@@ -8,12 +8,14 @@
  * each piece with `::part(<part>-label)`, hides it, or fills it from the element's light DOM
  * (`<svg slot="run-icon">`, `<span slot="run-label">`); the button's name and tooltip stay the
  * words, so an icon-only button is still named. Every drawn control passes the reader's event
- * to the model and names its act (`data-pg-act`, D115).
+ * to the model and names its act (`data-pg-act`, D115); a control with a key says it
+ * (`aria-keyshortcuts`, `keys.ts`).
  */
 import { type BoundControl, control, type ViewFacts } from "../core/controls/index.ts";
 import type { Playground } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
 import { h, set, setText } from "./dom.ts";
+import { shortcutOf } from "./keys.ts";
 
 /**
  * Registers `element` with the `remote` feature as one that names the site's remote, once the
@@ -110,6 +112,7 @@ function drawButton(
       type: "button",
       class: CLASS[name] ?? "pg-reset",
       part,
+      "aria-keyshortcuts": shortcutOf(name),
       onclick: (event: MouseEvent) => {
         env.before?.(name, event);
         void bound.press(event);
