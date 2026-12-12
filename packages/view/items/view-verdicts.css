@@ -1,0 +1,24 @@
+/*
+ * A verdicts item (docs/plan.md D39, D140): adopted with its view's chunk, after `playground.css`
+ * and in its cascade layer.
+ */
+@layer paidia {
+  .pg-item-verdicts {
+    list-style: none;
+    padding: 0;
+  }
+  .pg-item-verdicts li {
+    padding-block: var(--pg-space-1, var(--pgd-space-1));
+  }
+  .pg-verdict {
+    display: inline-block;
+    min-width: 1.5em;
+  }
+  .pg-verdict-message {
+    margin: var(--pg-space-1, var(--pgd-space-1)) 0 0;
+    padding-inline-start: 1.5em;
+    color: var(--pg-muted, var(--pgd-muted));
+    font: inherit;
+    white-space: pre-wrap;
+  }
+}

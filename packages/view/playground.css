@@ -474,22 +474,6 @@
     padding: 0;
     margin-bottom: var(--pg-space-2, var(--pgd-space-2));
   }
-  /* The consent notice for a remote (D93). */
-  .pg-remote {
-    border: 0;
-    margin: 0;
-    min-width: 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--pg-space-2, var(--pgd-space-2));
-    padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad));
-    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
-  }
-  .pg-remote-text {
-    margin: 0;
-    flex: 1 1 16em;
-  }
   .pg-placeholder,
   .pg-note-line {
     margin: 0;
@@ -627,36 +611,12 @@
     color: var(--pg-muted, var(--pgd-muted));
     font-weight: 500;
   }
-  .pg-item-tree,
-  .pg-item-diagnostics,
-  .pg-item-verdicts {
+  .pg-item-diagnostics {
     list-style: none;
     padding: 0;
   }
-  .pg-item-tree ul {
-    list-style: none;
-    margin-inline-start: var(--pg-space-1, var(--pgd-space-1));
-    padding-inline-start: var(--pg-space-3, var(--pgd-space-3));
-    border-inline-start: var(--pg-border-width, var(--pgd-border-width)) solid
-      var(--pg-border, var(--pgd-border));
-  }
-  .pg-item-tree summary {
-    cursor: pointer;
-  }
-  .pg-item-diagnostics li,
-  .pg-item-verdicts li {
+  .pg-item-diagnostics li {
     padding-block: var(--pg-space-1, var(--pgd-space-1));
-  }
-  .pg-verdict {
-    display: inline-block;
-    min-width: 1.5em;
-  }
-  .pg-verdict-message {
-    margin: var(--pg-space-1, var(--pgd-space-1)) 0 0;
-    padding-inline-start: 1.5em;
-    color: var(--pg-muted, var(--pgd-muted));
-    font: inherit;
-    white-space: pre-wrap;
   }
   .pg-place {
     color: var(--pg-muted, var(--pgd-muted));
@@ -664,35 +624,6 @@
   /* A place in a row that has its severity's colour keeps it: a muted tint of it is too faint. */
   .pg-item-diagnostics .pg-place {
     color: inherit;
-  }
-  .pg-graph {
-    white-space: normal;
-  }
-  .pg-item-graph {
-    display: block;
-    max-width: 100%;
-    height: auto;
-    font-family: var(--pg-font-mono, var(--pgd-font-mono));
-    font-size: 13px;
-  }
-  .pg-graph-wide .pg-item-graph {
-    max-width: none;
-  }
-  .pg-graph-node rect {
-    fill: var(--pg-code-bg, var(--pgd-code-bg));
-    stroke: var(--pg-border, var(--pgd-border));
-    rx: var(--pg-radius-control, var(--pgd-radius-control));
-  }
-  .pg-graph-node text,
-  .pg-graph-edge text {
-    fill: var(--pg-fg, var(--pgd-fg));
-  }
-  .pg-graph-edge path {
-    fill: none;
-    stroke: var(--pg-muted, var(--pgd-muted));
-  }
-  .pg-graph-arrow {
-    fill: var(--pg-muted, var(--pgd-muted));
   }
   .pg-render-frame {
     display: block;
@@ -716,17 +647,6 @@
   .pg-action:disabled {
     color: var(--pg-muted, var(--pgd-muted));
     cursor: default;
-  }
-  /* A graph's download button (D41); `::part(graph-save)` restyles or hides it. */
-  .pg-graph-save {
-    display: block;
-    margin-inline-start: auto;
-    margin-bottom: var(--pg-space-2, var(--pgd-space-2));
-    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
-    border: var(--pg-border-width, var(--pgd-border-width)) solid
-      var(--pg-border, var(--pgd-border));
-    min-height: var(--pg-space-5, var(--pgd-space-5));
-    padding-inline: var(--pg-space-2, var(--pgd-space-2));
   }
 
   /* ANSI colours (protocol/ansi.ts): the 16 terminal colours, as tokens. */
@@ -860,15 +780,6 @@
   .pg-linkable {
     cursor: pointer;
   }
-  .pg-graph-node.pg-linked rect,
-  .pg-graph-node.pg-linkable:hover rect,
-  .pg-graph-node.pg-linkable:focus-visible rect {
-    stroke: var(--pg-accent, var(--pgd-accent));
-    stroke-width: 2;
-  }
-  .pg-graph-node.pg-linkable:focus {
-    outline: none;
-  }
   /* Marks the page keeps (`el.mark`, D52), and items linked through their source. */
   .pg-map.pg-marked,
   .pg-tree-leaf.pg-marked,
@@ -876,11 +787,6 @@
   .pg-item-diagnostics li.pg-marked {
     background: var(--pg-marked, var(--pgd-marked));
     border-radius: var(--pg-radius-small, var(--pgd-radius-small));
-  }
-  .pg-graph-node.pg-linkable.pg-marked rect {
-    stroke: var(--pg-accent, var(--pgd-accent));
-    stroke-dasharray: 4 2;
-    stroke-width: 2;
   }
   .pg-item-frame.pg-linked {
     outline: 2px solid var(--pg-linked, var(--pgd-linked));

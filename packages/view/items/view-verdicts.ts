@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+/// <reference types="vite/client" />
 /** Test verdicts (docs/protocol.md §5.3, docs/plan.md D126): a mark, the name, the message. */
+import { addDefaultSheet } from "../../core/styles.ts";
 import type { KindData } from "../../protocol/index.ts";
 import { h } from "../dom.ts";
 import type { ItemViewFactory } from "./types.ts";
+import css from "./view-verdicts.css?raw";
 
 const view: ItemViewFactory = (host, _first, ctx) => {
+  addDefaultSheet(css);
   let shown: unknown;
   let words = "";
   const list = h("ul", { class: "pg-item pg-item-verdicts", part: "item-verdicts" });

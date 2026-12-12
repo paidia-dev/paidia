@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+/// <reference types="vite/client" />
 /**
  * The consent notice for a remote (docs/plan.md D93, D126), at the start of an output's pane and
  * never above the code (D106). Shown when a press of Run was held back because the code would go
@@ -13,8 +14,10 @@
  * next press asks again. A region (D140, `regions.ts`): a page with no remote never loads it.
  */
 import type { RemoteApi } from "../core/features/remote.ts";
+import { addDefaultSheet } from "../core/styles.ts";
 import { h, setText } from "./dom.ts";
 import type { RegionView, RemoteQuestion, ViewContext } from "./regions.ts";
+import css from "./remote-notice.css?raw";
 
 /** The words of the question before a run, and of the one before checking alone (D125). */
 const RUN = {
@@ -94,6 +97,7 @@ function draw(ctx: ViewContext, cancel: () => void, named: Promise<RemoteApi>) {
 }
 
 export const view: RegionView<RemoteQuestion> = (host, ctx) => {
+  addDefaultSheet(css);
   const named = ctx.feature("remote");
   /** How many held-back presses the reader has answered with Cancel. */
   let dismissed = 0;

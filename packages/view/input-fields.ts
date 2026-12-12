@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+/// <reference types="vite/client" />
 /**
  * The fields an output asks the reader for up front (docs/plan.md D91): a text area for its
  * standard input, a line for its command-line arguments and a radio group for each option,
@@ -13,6 +14,7 @@ import type { InputApi } from "../core/features/input.ts";
 import type { InputValues } from "../core/model/types.ts";
 import { addDefaultSheet } from "../core/styles.ts";
 import { h, set, setText } from "./dom.ts";
+import css from "./input-fields.css?raw";
 import type { InputFields, RegionView } from "./regions.ts";
 
 let nextId = 0;
@@ -101,11 +103,6 @@ function build(
 }
 
 /** The fields' layout; the rest of the look is the page's. */
-const LAYOUT = `.pg-input { display: flex; flex-wrap: wrap; gap: var(--pg-space-2, var(--pgd-space-2));
-  padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad)); }
-.pg-field { flex: 1 1 14em; margin: 0; padding: 0; border: 0; }
-.pg-field-text { box-sizing: border-box; width: 100%; font: inherit; }`;
-let laid = false;
 
 /**
  * The selected output's fields: the group (`.pg-input`, part `input`) holds the fields the page
@@ -113,6 +110,7 @@ let laid = false;
  * model's values otherwise.
  */
 export const view: RegionView<InputFields> = (host, ctx) => {
+  addDefaultSheet(css);
   const container = h("div", { class: "pg-input", part: "input", role: "group" });
   // The region shows only once the feature holds values: its API is there before any typing.
   let input: InputApi | undefined;
@@ -134,8 +132,6 @@ export const view: RegionView<InputFields> = (host, ctx) => {
         was = { id: decl.id, update: made.update };
         if (made.nodes.length > 0) {
           if (!container.parentNode) host.append(container);
-          if (!laid) addDefaultSheet(LAYOUT);
-          laid = true;
         } else container.remove();
       }
       was.update(values, ctx.translator);

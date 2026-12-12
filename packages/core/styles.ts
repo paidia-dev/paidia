@@ -24,8 +24,10 @@ export interface RootSheets {
 
 interface State {
   added: CSSStyleSheet[];
-  /** Parts of the default look that load when first used (marks, bands, compare; D90). */
+  /** Parts of the default look that load when first used (marks, bands, compare; D90, D140). */
   lazy: CSSStyleSheet[];
+  /** The sheet made for each text given to `addDefaultSheet`: a text given twice is one sheet. */
+  texts?: Map<string, CSSStyleSheet>;
   defaults: boolean;
   roots: Set<WeakRef<ShadowRoot>>;
   plans: WeakMap<ShadowRoot, RootSheets>;
@@ -111,11 +113,17 @@ export function addStyleSheet(sheet: CSSStyleSheet | string): () => void {
 /**
  * Adds a part of the default look that a page downloads only when it first needs it: it goes
  * to every root with the default look, right after it, and goes with it when a page drops the
- * look (`unstyled`). A sheet given twice is added once.
+ * look (`unstyled`). A sheet given twice, or the same text twice, is added once.
  */
 export function addDefaultSheet(sheet: CSSStyleSheet | string): void {
   const s = state();
-  const added = typeof sheet === "string" ? sheetOf(sheet) : sheet;
+  let added: CSSStyleSheet;
+  if (typeof sheet === "string") {
+    // A state an older copy of this module made has no `texts` yet.
+    s.texts ??= new Map();
+    added = s.texts.get(sheet) ?? sheetOf(sheet);
+    s.texts.set(sheet, added);
+  } else added = sheet;
   if (s.lazy.includes(added)) return;
   s.lazy.push(added);
   refreshStyles();

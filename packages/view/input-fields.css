@@ -1,0 +1,23 @@
+/*
+ * An output's input fields (docs/plan.md D91, D140): adopted with their chunk, after
+ * `playground.css` and in its cascade layer. They read the tokens `playground.css` sets.
+ */
+@layer paidia {
+  .pg-input {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+    padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad));
+  }
+  .pg-field {
+    flex: 1 1 14em;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .pg-field-text {
+    box-sizing: border-box;
+    width: 100%;
+    font: inherit;
+  }
+}

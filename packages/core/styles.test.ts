@@ -1,5 +1,11 @@
 import { afterEach, beforeAll, describe, expect, test } from "vitest";
-import { addStyleSheet, adoptStyles, setDefaultStyles, sheetOf } from "./styles.ts";
+import {
+  addDefaultSheet,
+  addStyleSheet,
+  adoptStyles,
+  setDefaultStyles,
+  sheetOf,
+} from "./styles.ts";
 
 class FakeSheet {
   css = "";
@@ -70,5 +76,20 @@ describe("added stylesheets", () => {
     unstyled = false;
     setDefaultStyles(true);
     expect(css(a)).toEqual(["required", "defaults"]);
+  });
+
+  test("a part of the default look comes after it, once for each sheet or text, and goes with it", () => {
+    const r = root();
+    adoptStyles(r, plan());
+    const part = sheetOf("part");
+    addDefaultSheet(part);
+    addDefaultSheet(part);
+    addDefaultSheet("lazy part");
+    addDefaultSheet("lazy part");
+    const remove = addStyleSheet("page");
+    expect(css(r)).toEqual(["required", "defaults", "part", "lazy part", "page"]);
+    setDefaultStyles(false);
+    expect(css(r)).toEqual(["required", "page"]);
+    remove();
   });
 });

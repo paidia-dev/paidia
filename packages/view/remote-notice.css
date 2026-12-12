@@ -1,0 +1,21 @@
+/*
+ * The consent question for the site's remote (docs/plan.md D93, D140): adopted with its chunk,
+ * after `playground.css` and in its cascade layer. It reads the tokens `playground.css` sets.
+ */
+@layer paidia {
+  .pg-remote {
+    border: 0;
+    margin: 0;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+    padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+  }
+  .pg-remote-text {
+    margin: 0;
+    flex: 1 1 16em;
+  }
+}

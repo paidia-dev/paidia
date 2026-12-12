@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+/// <reference types="vite/client" />
 /** A tree; a node with a `range` links to that part of the document (docs/plan.md D39, D126). */
+import { addDefaultSheet } from "../../core/styles.ts";
 import type { Tree } from "../../protocol/index.ts";
 import { h } from "../dom.ts";
 import { createLinks, type Links } from "./links.ts";
 import type { ItemViewFactory } from "./types.ts";
+import css from "./view-tree.css?raw";
 
 function node(tree: Tree, links: Links): HTMLElement {
   const li = h("li", { class: tree.kind ? `pg-kind-${tree.kind}` : undefined });
@@ -27,6 +30,7 @@ function node(tree: Tree, links: Links): HTMLElement {
 }
 
 const view: ItemViewFactory = (host, _first, ctx) => {
+  addDefaultSheet(css);
   const links = createLinks(ctx);
   let shown: unknown;
   let linked = false;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+/// <reference types="vite/client" />
 /**
  * A graph (docs/plan.md D14, D126), laid out by the host (`core/graph.ts`, which loads dagre
  * on the first graph) and drawn as SVG with classes. It shrinks to fit down to three quarters
@@ -7,13 +8,16 @@
  */
 import { edgePath, graphSvg, labelPoint, type Layout, layoutGraph } from "../../core/graph.ts";
 import type { KindData } from "../../protocol/index.ts";
+import { addDefaultSheet } from "../../core/styles.ts";
 import { h, s, set, setText } from "../dom.ts";
 import { createLinks } from "./links.ts";
 import type { ItemViewFactory } from "./types.ts";
+import css from "./view-graph.css?raw";
 
 let nextArrow = 0;
 
 const view: ItemViewFactory = (host, _first, ctx) => {
+  addDefaultSheet(css);
   const links = createLinks(ctx);
   /** Each graph has its own arrowhead: one id per page would end with the first graph shown. */
   const arrow = `pg-arrow-${++nextArrow}`;

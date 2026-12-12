@@ -1,0 +1,20 @@
+/*
+ * A tree item (docs/plan.md D39, D140): adopted with its view's chunk, after `playground.css` and
+ * in its cascade layer. A part linked or marked is `playground.css`'s, as every item's is.
+ */
+@layer paidia {
+  .pg-item-tree {
+    list-style: none;
+    padding: 0;
+  }
+  .pg-item-tree ul {
+    list-style: none;
+    margin-inline-start: var(--pg-space-1, var(--pgd-space-1));
+    padding-inline-start: var(--pg-space-3, var(--pgd-space-3));
+    border-inline-start: var(--pg-border-width, var(--pgd-border-width)) solid
+      var(--pg-border, var(--pgd-border));
+  }
+  .pg-item-tree summary {
+    cursor: pointer;
+  }
+}
