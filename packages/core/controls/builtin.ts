@@ -1,10 +1,12 @@
 /**
  * The built-in controls as data (docs/plan.md D116): the logic of the toolbar's buttons, one
- * definition each. Their names never contain a dot. `run` is the toolbar's Run, which a package
- * with nothing to run turns into Activate until its server runs; `activate` is that button on
- * its own, for a site that wants it apart. `edit` is opt-in: no stock toolbar has it; a site
- * adds it by name, and it is hidden while the code is editable.
+ * definition each, and `CONTROLS`, the one table of them. Their names never contain a dot.
+ * `run` is the toolbar's Run, which a package with nothing to run turns into Activate until its
+ * server runs; `activate` is that button on its own, for a site that wants it apart. `edit` is
+ * opt-in: no stock toolbar has it; a site adds it by name, and it is hidden while the code is
+ * editable.
  */
+import { freeze } from "../../protocol/freeze.ts";
 import type { Playground } from "../facade.ts";
 import type { Control, ControlSnapshot, ControlState } from "./control.ts";
 
@@ -170,14 +172,32 @@ export const edit: Control = {
   },
 };
 
-/** Every built-in definition. */
-export const BUILT_IN: readonly Control[] = [
+/**
+ * A built-in control that loads when first needed (D91, D130): its name and its chunk. A page
+ * that draws none pays for the row only; the definition is the chunk's.
+ */
+export interface LazyControl {
+  readonly name: string;
+  readonly load: () => Promise<Control>;
+}
+
+/** A row of the table: the definition itself, or a lazy control's row. */
+export type ControlRow = Control | LazyControl;
+
+/** Every built-in control, one row each, in the order of their names; frozen. */
+export const CONTROLS: readonly ControlRow[] = freeze([
+  activate,
+  { name: "code-actions", load: () => import("./server.ts").then((m) => m.codeActions) },
+  { name: "copy", load: () => import("./copy.ts").then((m) => m.copy) },
+  { name: "diff", load: () => import("./pin.ts").then((m) => m.pin) },
+  { name: "download", load: () => import("./download.ts").then((m) => m.download) },
+  edit,
+  examples,
+  { name: "format", load: () => import("./server.ts").then((m) => m.format) },
+  keymap,
+  refresh,
+  { name: "rename", load: () => import("./server.ts").then((m) => m.rename) },
+  reset,
   run,
   stop,
-  reset,
-  activate,
-  refresh,
-  keymap,
-  examples,
-  edit,
-];
+]);

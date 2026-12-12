@@ -8,10 +8,11 @@
  * reader's: a control passes the event on to the model (`run()` takes the reader's press as
  * its `by`, D115), never one it made up.
  */
+import { freeze } from "../../protocol/freeze.ts";
 import type { Keymap } from "../editor.ts";
 import type { MessageKey, Translator } from "../i18n.ts";
 import type { Playground, PlaygroundSnapshot } from "../facade.ts";
-import { BUILT_IN } from "./builtin.ts";
+import { CONTROLS, type ControlRow, type LazyControl } from "./builtin.ts";
 
 /** What a control shows now. Every field but `label` may be left out. */
 export interface ControlState {
@@ -154,36 +155,31 @@ export interface ViewFacts {
   readonly notice?: boolean | undefined;
 }
 
-/** The built-in definitions are data (`builtin.ts`). */
-const registry = new Map<string, Control>(BUILT_IN.map((c) => [c.name, c]));
+/** The rows of the built-in controls by name (`builtin.ts`). */
+const rows = new Map<string, ControlRow>(CONTROLS.map((row) => [row.name, row]));
+
+/** Whether a row loads its control: its own `load`, never one it inherits. */
+const isLazy = (row: ControlRow): row is LazyControl => Object.hasOwn(row, "load");
 
 /**
- * Built-in controls that load when first needed (D91): a page that draws none pays for their
- * names. `loadControl` fetches one, and the registry has it from then on.
+ * Every definition there is now: the built-in ones that are not lazy, a lazy one once
+ * `loadControl` has fetched it (D91), and the site's.
  */
-const server = () => import("./server.ts");
-const LAZY: Readonly<Record<string, () => Promise<{ controls: Record<string, Control> }>>> = {
-  copy: () => import("./copy.ts"),
-  download: () => import("./download.ts"),
-  diff: () => import("./pin.ts"),
-  format: server,
-  rename: server,
-  "code-actions": server,
-};
+const registry = new Map<string, Control>(
+  CONTROLS.flatMap((row) => (isLazy(row) ? [] : [[row.name, row] as const])),
+);
 
 /** Whether a built-in control has the name, loaded or not: the names a view draws itself, and the names a site cannot take. */
-export const isBuiltIn = (name: string): boolean =>
-  Object.hasOwn(LAZY, name) || BUILT_IN.some((c) => c.name === name);
+export const isBuiltIn = (name: string): boolean => rows.has(name);
 
 /** The definition by name, loading a lazy built-in one first; undefined for a name nothing defines. */
 export async function loadControl(name: string): Promise<Control | undefined> {
   const known = registry.get(name);
-  if (known || !Object.hasOwn(LAZY, name)) return known;
-  registry.set(
-    name,
-    (await (LAZY[name] as () => ReturnType<(typeof LAZY)[string]>)()).controls[name] as Control,
-  );
-  return registry.get(name);
+  const row = rows.get(name);
+  if (known || !row || !isLazy(row)) return known;
+  const definition = freeze(await row.load());
+  registry.set(name, definition);
+  return definition;
 }
 
 /**
@@ -206,7 +202,8 @@ export function controlNamed(name: string): Control | undefined {
 
 /** The names of every control defined now, built-in ones first. */
 export function controlNames(): string[] {
-  return [...registry.keys()];
+  const names = [...registry.keys()];
+  return [...names.filter(isBuiltIn), ...names.filter((name) => !isBuiltIn(name))];
 }
 
 /** The snapshot a control reads: the model's, with what the view adds. */

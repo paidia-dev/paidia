@@ -18,5 +18,3 @@ export const pin: Control = {
     if (output !== undefined) await pg.pin(output, s.pinned?.includes(output) !== true);
   },
 };
-
-export const controls = { diff: pin };

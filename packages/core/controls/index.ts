@@ -7,7 +7,6 @@
  *   button.onclick = (event) => run.press(event);
  *   run.subscribe(() => redraw());
  */
-export { BUILT_IN } from "./builtin.ts";
 export {
   type BoundControl,
   type Control,

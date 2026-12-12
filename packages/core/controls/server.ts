@@ -46,5 +46,3 @@ export const codeActions = serverControl(
     await pg.command("code-actions");
   },
 );
-
-export const controls = { format, rename, "code-actions": codeActions };

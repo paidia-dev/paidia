@@ -19,7 +19,7 @@ A change adds no new case.
   uses it: the types, a type-level test (`expectTypeOf`), and only the implementation the types
   need.
 - **A shared table takes rows.** Add a row to the list the code loops over, never a branch to the
-  code that reads it: `METHOD` (`protocol/methods.ts`), `KINDS` (`protocol/outputs.ts`), `BUILT_IN` (`core/controls/builtin.ts`),
+  code that reads it: `METHOD` (`protocol/methods.ts`), `KINDS` (`protocol/outputs.ts`), `CONTROLS` (`core/controls/builtin.ts`),
   `RULES`, `SWITCHES` and `TOOLS` (`sandbox/{rules,index,node}.ts`), `MODULES` and `CONFIGURATIONS` (`element/modules.ts`),
   `generatedFiles()` (`adapters/gen/index.ts`).
 - **A rule becomes a check that fails**, in the series that builds its seam. In order of

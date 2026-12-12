@@ -3,20 +3,25 @@ import { createTranslator, type MessageKey } from "../i18n.ts";
 import type { Playground } from "../facade.ts";
 import { english } from "../../data/messages.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
+import { CONTROLS } from "./builtin.ts";
 import {
-  BUILT_IN,
   type ControlSnapshot,
   control,
   controlNamed,
   controlNames,
   controlSnapshot,
   defineControl,
+  isBuiltIn,
   loadControl,
 } from "./index.ts";
 
 const t = createTranslator("en");
-/** The built-in controls that load on demand, the ones Copy and Download are with (D91, D94, D130). */
+/** The built-in controls that load on demand, but Copy and Download, whose own tests load them (D91, D94, D130). */
 const LAZY = ["diff", "format", "rename", "code-actions"];
+/** The built-in controls these tests read at once: every one but Copy and Download. */
+const LOADED = CONTROLS.map((row) => row.name).filter(
+  (name) => !["copy", "download"].includes(name),
+);
 beforeAll(async () => {
   for (const name of LAZY) await loadControl(name);
 });
@@ -60,30 +65,31 @@ const stateOf = (name: string, s: ControlSnapshot) => {
 };
 
 describe("the built-in definitions", () => {
-  test("names never contain a dot and every message key exists", () => {
-    expect(BUILT_IN.map((c) => c.name)).toEqual([
+  test("one table names every built-in control, none with a dot, and each message key exists", () => {
+    expect(CONTROLS.map((row) => row.name)).toEqual([
+      "activate",
+      "code-actions",
+      "copy",
+      "diff",
+      "download",
+      "edit",
+      "examples",
+      "format",
+      "keymap",
+      "refresh",
+      "rename",
+      "reset",
       "run",
       "stop",
-      "reset",
-      "activate",
-      "refresh",
-      "keymap",
-      "examples",
-      "edit",
     ]);
-    for (const c of [
-      ...BUILT_IN,
-      ...LAZY.map((n) => controlNamed(n) as NonNullable<ReturnType<typeof controlNamed>>),
-    ]) {
-      expect(c.name).not.toContain(".");
-      for (const key of c.messages ?? []) expect(english).toHaveProperty(key as MessageKey);
-    }
+    for (const name of LOADED)
+      for (const key of controlNamed(name)?.messages ?? [])
+        expect(english).toHaveProperty(key as MessageKey);
   });
 
   test("state is pure: the same input, the same answer", () => {
     const s = snap();
-    for (const c of BUILT_IN) expect(c.state(s, t)).toEqual(c.state(s, t));
-    for (const name of LAZY) expect(stateOf(name, s)).toEqual(stateOf(name, s));
+    for (const name of LOADED) expect(stateOf(name, s)).toEqual(stateOf(name, s));
   });
 
   test("Run shows its label and the download until the engine has loaded", () => {
@@ -387,9 +393,15 @@ describe("defineControl", () => {
 describe("Copy and Download, which load on demand", () => {
   test("a page that never loads them has their names only; loading registers them", async () => {
     expect(controlNamed("copy")).toBeUndefined();
+    expect(isBuiltIn("copy")).toBe(true);
+    defineControl({ name: "acme.first", state: () => ({ label: "First" }) });
     const copy = await loadControl("copy");
     const download = await loadControl("download");
     expect(controlNamed("copy")).toBe(copy);
+    expect(Object.isFrozen(copy)).toBe(true);
+    // Built-in names come first, also one loaded after a site's control was defined.
+    const names = controlNames();
+    expect(names.indexOf("copy")).toBeLessThan(names.indexOf("acme.first"));
     expect(await loadControl("nothing")).toBeUndefined();
     for (const c of [copy, download])
       for (const key of c?.messages ?? []) expect(english).toHaveProperty(key as MessageKey);
