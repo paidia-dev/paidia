@@ -58,6 +58,17 @@ test("a third party's control, feature, item view and words work on a strict pag
     ).toBe("paidia-output");
   });
 
+  await test.step("the feature asks the language server a query through its host, by a row of METHOD", async () => {
+    type Model = { feature(name: string): Promise<{ count(): Promise<string> }> };
+    const count = () =>
+      marked.evaluate(async (el) => {
+        const api = await (el as unknown as { playground: Model }).playground.feature("acme.mark");
+        return api.count().catch((error: unknown) => String(error));
+      });
+    // Once the server is ready: the composed document, the feature's line and the code.
+    await expect.poll(count).toBe(`echo: ${'# acme mark\necho "marked"'.length} characters`);
+  });
+
   await test.step("a playground that did not ask for the feature does not get it", async () => {
     await page.locator("paidia-control[for=plain] button").click();
     await expect(page.locator("paidia-output[for=plain] .acme-item")).toHaveText(

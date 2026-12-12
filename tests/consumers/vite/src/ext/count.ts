@@ -1,13 +1,31 @@
-// A third party's feature: it adds a line to the document of the playgrounds that ask for it. It
-// is loaded by `configure({ features })` in `client.ts`, only for a playground whose `when` says yes.
-import type { Feature } from "paidia/core";
+// A third party's feature: it adds a line to the document of the playgrounds that ask for it, and
+// asks the language server how long that document is, with a row of `METHOD` (docs/plan.md D137).
+// It is loaded by `configure({ features })` in `client.ts`, only for a playground whose `when`
+// says yes.
+import { type Feature, METHOD } from "paidia/core";
+import { schema } from "paidia/items";
 
-export const feature: Feature = {
+/** What `feature("acme.mark")` gives. */
+export interface MarkApi {
+  /** The language server's hover at the start of the document: echo says its length. */
+  count(): Promise<string>;
+}
+
+export const feature: Feature<MarkApi> = {
   name: "acme.mark",
   install(host) {
     host.document.contribute(() => ({
       before: [{ name: "acme mark", code: "# acme mark", provenance: "page" }],
     }));
-    return {};
+    return {
+      async count() {
+        const answer = await host.engine.call(METHOD.hover, {
+          position: { line: 0, character: 0 },
+        });
+        const read = answer.validate(schema.object({ contents: schema.string() }));
+        if (!read.ok) throw new TypeError("echo's hover has no contents");
+        return read.value.contents;
+      },
+    };
   },
 };
