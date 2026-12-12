@@ -62,8 +62,9 @@ younger than 5 s, and no other playground used it. `click()`, `dispatchEvent`, a
 looks like an event, a `Proxy` of one and an event from another frame's realm do not count.
 Only a press on a control that names the act admits a foreign document: the toolbar's Run and
 Activate, the notice's buttons, a site's button with `command="--run"` or `--activate` (or
-`data-pg-act`), and the chord Mod+Enter in the editor. A click in the editor admits nothing. A
-site's own Run button passes its handler's event:
+`data-pg-act`), and the chord Mod+Enter in the editor. A control the site defined
+(`defineControl`) names no act: `control()` drops `act` from its state. A click in the editor
+admits nothing. A site's own Run button passes its handler's event:
 
 ```ts
 button.addEventListener("click", (event) => pg.run(undefined, { by: event }));
@@ -385,3 +386,9 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
 - **The default closes it** (`sandbox.renderers: "built-in"`): package renderers show their text
   alternative instead (see "Renderers"). A page that lets packages' renderers draw and cannot
   accept the leak uses no third-party language package, or pins the ones it uses (`integrity`).
+- **A site's control that markup may press.** A control defined with `command: true` is pressed
+  by any button of the page with `command="--<name>"`, and the press is the reader's act when an
+  element on the click's path carries `data-pg-act` (the kernel reads the path). A site that puts
+  markup from strangers on its pages (comments, a wiki) lets their buttons press it, and lets them
+  name the act. Such a site strips `data-pg-act`, `command` and `commandfor` from that markup, and
+  gives `command: true` only to a control whose press may come from anyone.
