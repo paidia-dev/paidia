@@ -308,6 +308,19 @@ describe("the snapshot's slices", () => {
     await vi.waitFor(() => expect(derive).toHaveBeenCalledTimes(3));
   });
 
+  it("say the engine and the language server are off once the model is disposed, also in a restart", async () => {
+    const { model, engine } = rig();
+    model.use(lsp);
+    await model.activate();
+    await vi.waitFor(() => expect(model.snapshot.state.server).toBe("ready"));
+    // The engine is shared: another playground's restart goes on after this one is gone.
+    engine.set({ kind: "restarting", reason: "a worker stopped" });
+    expect(model.snapshot.state.engine).toBe("restarting");
+    model.dispose();
+    expect(model.snapshot.state).toMatchObject({ engine: "idle", server: "off" });
+    expect(model.snapshot.states).not.toContain("restarting");
+  });
+
   it("have, after the model is disposed, what the features derive without it", async () => {
     // The cell's own disposal changes what it builds on: a cycle becomes a missing cell.
     const { model } = rig({ id: "a", cells: new Cells(), dependsOn: ["a"] });

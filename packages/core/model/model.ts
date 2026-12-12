@@ -575,7 +575,7 @@ export class Model extends EventTarget {
     for (const run of this.#m.hosts.disposers.splice(0).reverse()) run();
     // After the editor and the session closed their document through it.
     this.#m.session.conn?.close();
-    publish(this.#m, true);
+    refresh(this.#m, true);
     this.#m.state.store.dispose();
   }
 }

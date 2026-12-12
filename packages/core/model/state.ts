@@ -71,7 +71,7 @@ type CoreSlices = Readonly<Record<"document" | "state" | "outputs" | "editor", S
  */
 function serverNow(me: Parts): PlaygroundState["server"] {
   const l = me.session.conn;
-  if (!l) return "off";
+  if (!l || me.disposed) return "off";
   if (!hasLanguageServer(me, l)) return "none";
   if (l.state.kind === "failed") return "failed";
   if (l.state.kind === "ready" || me.session.serverState === "off") return me.session.serverState;
@@ -80,7 +80,8 @@ function serverNow(me: Parts): PlaygroundState["server"] {
 
 function computeState(me: Parts): PlaygroundState {
   const l = me.session.conn;
-  const engine = l?.state;
+  // A disposed model has no engine, whatever the shared one does for other playgrounds.
+  const engine = me.disposed ? undefined : l?.state;
   const kind = engine?.kind ?? "idle";
   const owned = [...me.hosts.clients].map((c) => c.state?.(l));
   const error = sameError(
