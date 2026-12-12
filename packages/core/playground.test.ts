@@ -11,6 +11,7 @@ import { Timeout } from "../kernel/rpc.ts";
 import type { Program, Storage } from "./storage.ts";
 import type { EditorAdapter, EditorOptions } from "./editor.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
+import { FEATURES } from "./features/table.ts";
 
 /** Stands for the reader's press under Node (D115). */
 const reader = readerToken();
@@ -1074,6 +1075,15 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     await pg.activate({ by: reader });
     expect(engine.activations).toHaveLength(1);
     await expect(pg.run()).rejects.toEqual(refused);
+  });
+});
+
+describe("the model: the built-in features", () => {
+  it("each gives its API frozen (D137)", async () => {
+    const { pg } = rig();
+    await pg.ready;
+    for (const row of FEATURES)
+      expect(Object.isFrozen(await pg.feature(row.name)), row.name).toBe(true);
   });
 });
 

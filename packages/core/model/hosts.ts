@@ -108,10 +108,13 @@ export function use<Api>(me: Parts, feature: Feature<Api> | CoreFeature<Api>): A
     );
   for (const need of feature.needs ?? []) me.model.use(need);
   const host = hostFor(me, feature, own);
+  // A built-in feature's API is frozen: no script of the page patches what another reads (D137).
   const api = own
-    ? (feature as CoreFeature<Api>).install(
-        { ...host, core: internals(me) } as BuiltinHost,
-        port(me),
+    ? Object.freeze(
+        (feature as CoreFeature<Api>).install(
+          { ...host, core: internals(me) } as BuiltinHost,
+          port(me),
+        ),
       )
     : (feature as Feature<Api>).install(host);
   me.hosts.features.set(feature.name, api);
