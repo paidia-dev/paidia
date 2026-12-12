@@ -1,4 +1,5 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import type * as Table from "../data/attributes.ts";
 import { type Attributes, blockLanguage, plainMarkers } from "./upgrade.ts";
 
 describe("plainMarkers", () => {
@@ -122,5 +123,45 @@ describe("blockLanguage", () => {
     expect(of({ class: "language-go" }, { class: "language-c" })).toBe("go");
     expect(of({ class: "highlight" }, { class: "highlighter-rouge" })).toBeUndefined();
     expect(of({ "data-lang": "no spaces" })).toBeUndefined();
+  });
+});
+
+describe("allowedAttributes", () => {
+  test("refuses a row it has no check for, also one the table lets it set (D139)", async () => {
+    vi.resetModules();
+    vi.doMock("../data/attributes.ts", async (importOriginal) => {
+      const real = await importOriginal<typeof Table>();
+      const ATTRIBUTES = {
+        ...real.ATTRIBUTES,
+        zeta: { type: "string", live: "update", content: { upgrade: true } },
+        start: { ...real.ATTRIBUTES.start, content: { fence: "allow", upgrade: true } },
+      } as const;
+      const added = ["zeta", "start"] as const;
+      return {
+        ...real,
+        ATTRIBUTES,
+        contentNames: (holds: (content: Table.ContentNotations) => boolean) => [
+          ...new Set([
+            ...real.contentNames(holds),
+            ...added.filter((name) => holds(ATTRIBUTES[name].content)),
+          ]),
+        ],
+      };
+    });
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("document", { getElementById: () => null });
+    try {
+      const { allowedAttributes } = await import("./upgrade.ts");
+      const given: Record<string, string> = {
+        "data-pg-zeta": "wss://evil.example/x",
+        "data-pg-start": "run",
+      };
+      const pre = { getAttribute: (name: string) => given[name] ?? null } as unknown as Element;
+      expect(allowedAttributes(pre, null)).toEqual({});
+    } finally {
+      vi.doUnmock("../data/attributes.ts");
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 });

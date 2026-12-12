@@ -10,15 +10,22 @@
  * changes the page's nodes. Markdown output can hold text from untrusted
  * authors, so it gives the element very little (docs/plan.md D80):
  *
- * - the code, the language the block's markup names (`blockLanguage`), and these
- *   `data-pg-*` attributes: `id`, `depends-on`, `markers` (line and plain-text
- *   marks only), `argv`, `inputs`, `title`, `label`, `tabs`, `editor` (`none`, `plain`, `basic`, `full`),
- *   `readonly` and `autorun` (flags);
+ * - the code, the language the block's markup names (`blockLanguage`), and the
+ *   `data-pg-*` of the attributes the attribute table lets it set (`content.upgrade` in
+ *   `data/attributes.ts`, D139), each checked here: `markers` takes line and plain-text marks
+ *   only, an `id` that names a property of `window` is refused;
  * - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`,
  *   `storage-key`, `share`, `load`, or any other attribute: the element's
  *   attributes are made here, from this list, and nothing is copied across;
  * - only a language the page's playgrounds know (the index of the base).
  */
+import {
+  ATTRIBUTES,
+  type AttributeTable,
+  contentNames,
+  type GLOBAL_CONTENT,
+  type PlaygroundAttribute,
+} from "../data/attributes.ts";
 import { catalog, defaultBase } from "../kernel/index.ts";
 
 export const DEFAULT_SELECTOR = "pre > code[class*='language-']";
@@ -68,20 +75,31 @@ export function blockLanguage(chain: readonly Attributes[]): string | undefined 
   return undefined;
 }
 
-/** The `data-pg-*` names a block may set, and what each becomes. */
-const ALLOWED = [
-  "id",
-  "depends-on",
-  "markers",
-  "argv",
-  "inputs",
-  "title",
-  "label",
-  "tabs",
-  "editor",
-  "readonly",
-  "autorun",
-] as const;
+/** A name the attribute table lets `upgrade()` set. */
+type Allowed =
+  | keyof typeof GLOBAL_CONTENT
+  | {
+      [K in PlaygroundAttribute]: (typeof ATTRIBUTES)[K] extends {
+        readonly content: { readonly upgrade: true };
+      }
+        ? K
+        : never;
+    }[PlaygroundAttribute];
+
+/** A name of `Allowed` whose row is a flag (`type: "boolean"`). */
+type Flag = {
+  [K in Allowed]: K extends PlaygroundAttribute
+    ? (typeof ATTRIBUTES)[K]["type"] extends "boolean"
+      ? K
+      : never
+    : never;
+}[Allowed];
+
+/** The `data-pg-*` names a block may set: the table's rows with `content.upgrade` (D139). */
+const ALLOWED = contentNames((c) => c.upgrade === true) as readonly Allowed[];
+
+const rowOf = (name: string) => (ATTRIBUTES as AttributeTable)[name];
+const isFlag = (name: Allowed): name is Flag => rowOf(name)?.type === "boolean";
 
 const NAME = /^[A-Za-z][\w-]{0,63}$/;
 const MAX_ATTRIBUTE = 1000;
@@ -156,9 +174,22 @@ export function plainMarkers(value: string): string {
   return out.join(" ");
 }
 
-/** What an attribute of the allowlist may hold; `undefined` drops it. */
-function clean(name: (typeof ALLOWED)[number], raw: string): string | undefined {
-  const value = raw.slice(0, MAX_ATTRIBUTE);
+/**
+ * What an attribute of the allowlist may hold; `undefined` drops it. A flag is there unless its
+ * value is `false`. A row with `values` keeps only those words. A name not cased below is
+ * refused: a row that gains `content.upgrade` sets nothing until its check is written here.
+ */
+function clean(name: Allowed, raw: string): string | undefined {
+  if (isFlag(name)) return raw === "false" ? undefined : "";
+  const value = checked(name, raw.slice(0, MAX_ATTRIBUTE));
+  const row = rowOf(name);
+  if (value === undefined || row?.values === undefined) return value;
+  const words = row.type === "words" ? value.split(" ").filter(Boolean) : [value];
+  return words.every((word) => row.values?.includes(word)) ? value : undefined;
+}
+
+/** The check of each name that is not a flag. */
+function checked(name: Exclude<Allowed, Flag>, value: string): string | undefined {
   switch (name) {
     case "id":
       // An id names a property of `window`: never one that is taken or built in.
@@ -176,20 +207,21 @@ function clean(name: (typeof ALLOWED)[number], raw: string): string | undefined 
     case "markers":
       return plainMarkers(value) || undefined;
     case "editor":
-      return value === "none" || value === "plain" || value === "basic" || value === "full"
-        ? value
-        : undefined;
+      return value;
     case "inputs": {
       // Empty: every field the output declares; else the kinds it knows.
       if (value.trim() === "") return "";
-      const kinds = value.split(/[\s,]+/).filter((k) => /^(stdin|argv|options)$/.test(k));
+      const known = rowOf(name)?.values ?? [];
+      const kinds = value.split(/[\s,]+/).filter((k) => known.includes(k));
       return kinds.length > 0 ? [...new Set(kinds)].join(" ") : undefined;
     }
-    case "readonly":
-    case "autorun":
-      return value === "false" ? undefined : "";
-    default:
+    case "argv":
+    case "title":
+    case "label":
       return value.replace(/\p{Cc}/gu, " ").trim() || undefined;
+    default:
+      name satisfies never;
+      return undefined;
   }
 }
 
