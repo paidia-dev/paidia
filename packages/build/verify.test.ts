@@ -1,18 +1,19 @@
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type HeadersData, rulesFor, toCaddy, toHeadersFile, toNginx } from "../headers/index.ts";
-import { echoPackage, fakeFrames } from "./fixtures.ts";
-import { assembleSite } from "./site.ts";
 import {
-  allows,
-  effectiveHeaders,
-  parseHeadersFile,
-  patternMatches,
-  verifySite,
-} from "./verify.ts";
+  type HeadersData,
+  headersAt,
+  rulesFor,
+  toCaddy,
+  toHeadersFile,
+  toNginx,
+} from "../headers/index.ts";
+import { echoPackage, fakeFrames, HOST_READING } from "./fixtures.ts";
+import { assembleSite } from "./site.ts";
+import { allows, parseHeadersFile, verifySite } from "./verify.ts";
 
 const PAGE_POLICY =
   "default-src 'none'; script-src 'self'; connect-src 'self'; frame-src 'self'; img-src 'self' blob:";
@@ -274,17 +275,28 @@ describe("the frame documents an index names (D68)", () => {
 });
 
 describe("a host's reading of _headers", () => {
-  it("matches splats and placeholders, and applies blocks in file order", () => {
-    expect(patternMatches("/a/*", "/a/b/c")).toBe(true);
-    expect(patternMatches("/a/:x/c", "/a/b/c")).toBe(true);
-    expect(patternMatches("/a/:x/c", "/a/b/d/c")).toBe(false);
-    expect(patternMatches("/a.b", "/axb")).toBe(false);
+  it("applies blocks in file order, and leaves out another host's", () => {
     const { blocks } = parseHeadersFile(
       "# a comment\n/*\n  A: 1\n  ! B\n/a/*\n  ! A\n  A: 2\nhttps://x.example/*\n  C: 3\n",
     );
     expect(blocks).toHaveLength(2);
-    expect(effectiveHeaders("/a/b", blocks)).toEqual({ A: "2" });
-    expect(effectiveHeaders("/z", blocks)).toEqual({ A: "1" });
+    expect(headersAt("/a/b", blocks)).toEqual({ A: "2" });
+    expect(headersAt("/z", blocks)).toEqual({ A: "1" });
+  });
+
+  it("reads each page's policy as the host sends it: a placeholder, a splat in the middle", async () => {
+    const root = await site(async (parts) => {
+      const rules = rulesFor({ headers: 1, rules: HOST_READING.rules, page: {} }, { base: "/" });
+      parts.headers += toHeadersFile(rules);
+      for (const { path } of HOST_READING.rows) {
+        await mkdir(join(parts.root, dirname(path)), { recursive: true });
+        await writeFile(join(parts.root, `${path}.html`), parts.page);
+      }
+    });
+    const narrowed = HOST_READING.rows.filter((row) => row.headers["Content-Security-Policy"]);
+    expect(new Set((await failures(root)).map((f) => f.check))).toEqual(
+      new Set(narrowed.map((row) => `page ${row.path}`)),
+    );
   });
 });
 

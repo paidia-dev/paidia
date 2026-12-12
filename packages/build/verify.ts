@@ -2,7 +2,8 @@
  * Checks a site that holds a playgrounds directory, as its host will serve
  * it (docs/plan.md D68): `verifySite(siteDir, { base, host })`, `paidia
  * verify`, `lib.checkSite`. It reads the site's final header file and applies
- * it as the host does, with no server:
+ * it as the host does, with no server, by the matcher `paidia serve` uses
+ * (`headersAt` of packages/headers):
  *
  *   - `index.json`, `headers.json` and every manifest are valid; ids and
  *     aliases are unique;
@@ -54,6 +55,7 @@ import {
   type HeadersData,
   type Host,
   HOSTS,
+  headersAt,
   normaliseBase,
   type RenderOptions,
   type Rule,
@@ -161,35 +163,6 @@ export function parseHeadersFile(text: string): { blocks: HeaderBlock[]; longest
     }
   }
   return { blocks, longest };
-}
-
-/** A pattern as a host reads it: `*` is a splat, `:name` a placeholder for one segment. */
-export function patternMatches(pattern: string, path: string): boolean {
-  const source = pattern
-    .split(/(\*|:[A-Za-z]\w*)/)
-    .map((part) =>
-      part === "*"
-        ? ".*"
-        : part.startsWith(":")
-          ? "[^/]+"
-          : part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"),
-    )
-    .join("");
-  return new RegExp(`^${source}$`).test(path);
-}
-
-/** The headers a host sends for `path`: every matching block in file order, detaching, then setting. */
-export function effectiveHeaders(path: string, blocks: readonly Rule[]): Record<string, string> {
-  const result = new Map<string, { name: string; value: string }>();
-  for (const block of blocks) {
-    if (!patternMatches(block.pattern, path)) continue;
-    for (const name of block.detach) result.delete(name.toLowerCase());
-    for (const [name, value] of Object.entries(block.set)) {
-      const known = result.get(name.toLowerCase());
-      result.set(name.toLowerCase(), { name, value: known ? `${known.value}, ${value}` : value });
-    }
-  }
-  return Object.fromEntries([...result.values()].map((h) => [h.name, h.value]));
 }
 
 // ---- policies ---------------------------------------------------------------
@@ -551,7 +524,7 @@ const headersFileCheck: Check = async ({ site, base, host, index, data, options 
     const own = rule?.set["Content-Security-Policy"];
     // The path a host serves for the document, and the one asked for.
     for (const at of [served, served.replace(/\.html$/, "")]) {
-      const headers = effectiveHeaders(at, blocks);
+      const headers = headersAt(at, blocks);
       const csp = headers["Content-Security-Policy"];
       const name = `frame ${policy} at ${at}`;
       if (csp === undefined) findings.push(fail(name, "is served with no Content-Security-Policy"));
@@ -628,7 +601,7 @@ const pagesCheck: Check = async ({ site, base, prefix, dir, host, data }) => {
     pages++;
     const path = `${prefix}${file}`.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
     const policies = [
-      ...(headerFile ? [effectiveHeaders(path, headerFile.blocks)["Content-Security-Policy"]] : []),
+      ...(headerFile ? [headersAt(path, headerFile.blocks)["Content-Security-Policy"]] : []),
       ...metaPolicies(html),
     ].filter((p): p is string => p !== undefined);
     for (const policy of policies)

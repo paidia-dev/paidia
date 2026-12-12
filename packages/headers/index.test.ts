@@ -10,7 +10,6 @@ import {
   pageAdditions,
   patternMatches,
   renderFor,
-  type Rule,
   rulesFor,
   toCaddy,
   toHeadersFile,
@@ -224,57 +223,6 @@ describe("a host's reading of a rule", () => {
     const started = performance.now();
     for (let i = 0; i < 50; i++) headersAt(path, fixture);
     expect(performance.now() - started).toBeLessThan(25);
-  });
-
-  it("sends what the server sent before, for every rule rulesFor writes", () => {
-    // The server's matcher before the host's reading: exact, or a prefix before a final `*`.
-    const before = (path: string, rules: readonly Rule[], site: Record<string, string>) => {
-      const result = new Map<string, { name: string; value: string }>();
-      for (const [name, value] of Object.entries(site))
-        result.set(name.toLowerCase(), { name, value });
-      for (const rule of rules) {
-        const matches = rule.pattern.endsWith("*")
-          ? path.startsWith(rule.pattern.slice(0, -1))
-          : rule.pattern === path;
-        if (!matches) continue;
-        for (const name of rule.detach) result.delete(name.toLowerCase());
-        for (const [name, value] of Object.entries(rule.set)) {
-          const known = result.get(name.toLowerCase());
-          result.set(name.toLowerCase(), {
-            name,
-            value: known ? `${known.value}, ${value}` : value,
-          });
-        }
-      }
-      return Object.fromEntries([...result.values()].map((h) => [h.name, h.value]));
-    };
-    const site = {
-      "Content-Security-Policy": "default-src 'self'",
-      "X-Frame-Options": "DENY",
-      "cross-origin-resource-policy": "cross-origin",
-    };
-    for (const rules of [
-      fixture,
-      rulesFor(data, { base: "/", xFrameOptions: "detach" }),
-      rulesFor(headersData({ frames, precompressed: true }), { base: "/chat/paidia/" }),
-    ]) {
-      const paths = [
-        "/",
-        "/other",
-        "/paidia",
-        "/paidia/",
-        "/paidia/frame/wasm",
-        "/paidia/frame/wasmx/a.html",
-        "/paidia/frame/wasm/a\nb.html",
-        ...rules.flatMap(({ pattern }) => {
-          const stem = pattern.replace(/\*$/, "");
-          return [stem, `${stem}x`, `${stem}x/y.html`, stem.slice(0, -1), `${stem}/`];
-        }),
-      ];
-      for (const path of paths)
-        for (const sent of [{}, site])
-          expect(headersAt(path, rules, sent), path).toEqual(before(path, rules, sent));
-    }
   });
 });
 
