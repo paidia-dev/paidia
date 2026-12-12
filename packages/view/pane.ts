@@ -57,6 +57,10 @@ export function createPane(options: PaneOptions): Pane {
   let notNow = false;
   let notice: RemoteNotice | undefined;
   let askedNotice = false;
+  /** The held-back presses this pane has seen (`remote.asks`): one more is a press of the reader's. */
+  let seen = 0;
+  /** A press raised the question before its chunk came: it takes focus when drawn. */
+  let pressed = false;
 
   const srRunning = h("span", { class: "pg-sr" });
   const status = h("p", { part: "status" });
@@ -97,19 +101,28 @@ export function createPane(options: PaneOptions): Pane {
   );
   root.append(slot, itemsStart);
 
-  /** The consent question: loaded when a held-back press asks, gone when answered. */
-  function question(asking: boolean): void {
+  /**
+   * The consent question: loaded when a held-back press asks, gone when answered. It takes focus
+   * only when the reader's own press raised it (`press`), so that a keyboard reader answers it at
+   * once. Raised otherwise (a foreign text the reader agreed to send, then typed in, needs a new
+   * yes) it takes none: the pane's live region announces it, and every key the reader types goes
+   * on to the editor, never to its button.
+   */
+  function question(asking: boolean, press = false): void {
     if (!asking) {
       notice?.destroy();
       notice?.node.remove();
       notice = undefined;
       askedNotice = false;
+      pressed = false;
       return;
     }
     if (notice) {
       notice.update();
+      if (press && !pg.state.remote?.check) notice.focus();
       return;
     }
+    pressed ||= press;
     if (askedNotice) return;
     askedNotice = true;
     void import("./remote-notice.ts").then(
@@ -122,7 +135,8 @@ export function createPane(options: PaneOptions): Pane {
         });
         root.prepend(notice.node);
         // The question of a press takes focus; the one that only offers to check the code does not.
-        if (!pg.state.remote?.check) notice.focus();
+        if (pressed && !pg.state.remote?.check) notice.focus();
+        pressed = false;
       },
       () => {
         askedNotice = false;
@@ -140,10 +154,14 @@ export function createPane(options: PaneOptions): Pane {
     const empty = snapshot.items.length === 0 && !running;
     const triggers = decl?.triggers ?? [];
     const remote = pg.state.remote;
+    const asks = remote?.asks ?? 0;
+    const press = asks > seen;
+    seen = Math.max(seen, asks);
     question(
       options.notice === true &&
         remote?.status === "consent" &&
-        (remote.check ? !notNow : (remote.asks ?? 0) > dismissed),
+        (remote.check ? !notNow : asks > dismissed),
+      press,
     );
     set(
       root,

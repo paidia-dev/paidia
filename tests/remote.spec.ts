@@ -155,6 +155,58 @@ test("a foreign text runs as the editor holds it: held back until agreed, then s
   await expect(c.locator(".pg-output")).toContainText('echo "G"');
 });
 
+test("typing in a foreign text the reader agreed to send asks again, and takes no focus from the editor", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await open(page);
+  type El = HTMLElement & {
+    applyChanges(changes: unknown[]): void;
+    value: string;
+    state: { remote?: { status: string } };
+  };
+  const a = page.locator("#a");
+  await expect(a.locator(".pg-run")).toBeVisible();
+  await page.evaluate(() => {
+    const el = document.getElementById("a") as El;
+    const runs: string[] = [];
+    Object.assign(window, { runs });
+    el.addEventListener("playground-items", (event) => {
+      const detail = (event as CustomEvent<{ final?: boolean; run?: { id: string } }>).detail;
+      if (detail.final) runs.push(detail.run?.id ?? "");
+    });
+    el.applyChanges([{ from: 0, to: 0, insert: 'echo "F"\n' }]);
+  });
+  await a.locator(".pg-run").click();
+  await a.locator(".pg-remote-send").click();
+  await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+  const ran = await page.evaluate(() => (window as unknown as { runs: string[] }).runs.length);
+  // The reader types slowly: the question comes back while they type, and a space or Enter must
+  // not answer it.
+  await a.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" one two three", { delay: 250 });
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("four five", { delay: 250 });
+  await expect(a.locator(".pg-remote")).toBeVisible();
+  const facts = await page.evaluate(() => {
+    const el = document.getElementById("a") as El;
+    let active = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    return {
+      value: el.value,
+      remote: el.state.remote?.status,
+      inEditor: Boolean(active?.closest(".cm-content")),
+      runs: (window as unknown as { runs: string[] }).runs.length,
+    };
+  });
+  expect(facts).toEqual({
+    value: expect.stringMatching(/ one two three\nfour five$/),
+    remote: "consent",
+    inEditor: true,
+    runs: ran,
+  });
+});
+
 test("notice: the drawn Run names the host and its press sends; a site's button asks", {
   tag: "@cross-browser",
 }, async ({ page }) => {

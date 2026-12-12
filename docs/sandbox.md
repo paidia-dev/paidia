@@ -314,7 +314,9 @@ unloads. Your own `run()` never agrees for the reader (`remote-consent`), and an
 follows the code never starts the remote. Agreement is a press, through a control that is
 connected, visible and has the host in its text, as the reader saw it when pressing. For a
 foreign document the question is the playground's own, agrees for that text alone (no other
-foreign text on the same engine goes to the remote by it), and no other control agrees; a foreign package never runs on a remote. If the remote is full, down for maintenance or does not
+foreign text on the same engine goes to the remote by it), and no other control agrees; typing
+in it asks again for the new text, without taking focus from the editor (only a press moves focus
+to the question); a foreign package never runs on a remote. If the remote is full, down for maintenance or does not
 have the package, a playground whose workers all have a browser variant runs there and says why;
 one that does not shows the remote's reason. While the remote connects or has no room, the
 toolbar's indicator says so ("Waiting for room on *host*: place 2…"); a refusal, maintenance

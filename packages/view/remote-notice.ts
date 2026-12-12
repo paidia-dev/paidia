@@ -5,7 +5,8 @@
  * code would go to the site's remote and the reader has not agreed; or, with only the language
  * server on the remote, to ask whether it may check the code (D125). It names the host, and the
  * press of its button is the only one that agrees (`pg.nameRemoteHost`, D115). Focus moves to
- * the question a press of Run raised; Escape or Cancel closes either (nothing is sent). A chunk
+ * the question only when a press of Run raised it, never while the reader types (`pane.ts`);
+ * Escape or Cancel closes either (nothing is sent). A chunk
  * of its own: a page with no remote never loads it.
  */
 import type { Translator } from "../core/i18n.ts";
