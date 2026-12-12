@@ -6,8 +6,9 @@
  * `code` element's `data.meta`. HTML with no meta can say it in
  * `data-meta="playground id=area"`, and give the allowlisted attributes and
  * markers as `data-pg-id`, `data-pg-depends-on`, `data-pg-argv`,
- * `data-pg-inputs`, `data-pg-title`, `data-pg-label`, `data-pg-tabs`, `data-pg-markers`
- * (docs/fences.md); nothing else of the block reaches the element.
+ * `data-pg-inputs`, `data-pg-title`, `data-pg-label`, `data-pg-tabs`, `data-pg-editor`,
+ * `data-pg-markers`, and the names of `allow` where the site's build gives it (docs/fences.md);
+ * nothing else of the block reaches the element.
  *
  *   unified().use(remarkParse).use(remarkRehype, { allowDangerousHtml: true })
  *     .use(rehypePlaygrounds, { dir, base: "/paidia/" })

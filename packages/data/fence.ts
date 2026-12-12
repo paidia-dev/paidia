@@ -14,7 +14,17 @@
  * A `/regex/` marker is the page author's own: `parseFence` drops it unless
  * it is told `regex: true`, which no Markdown pipeline does (the fence's
  * author may be a stranger; a regular expression cannot be time-limited).
+ *
+ * Which attributes a fence may set at all is the attribute table's `content` column
+ * (`data/attributes.ts`, D139); the checks of their values are here.
  */
+import {
+  ATTRIBUTES,
+  type AttributeTable,
+  contentNames,
+  type GLOBAL_CONTENT,
+  type PlaygroundAttribute,
+} from "./attributes.ts";
 
 /** What a marker looks like: `mark` is the default. */
 export const MARK_TYPES = ["mark", "ins", "del"] as const;
@@ -403,49 +413,60 @@ export function resolveMarkers(text: string, markers: readonly Marker[]): Resolv
   return out;
 }
 
-/** What a fence may give the element as an attribute, from Markdown or from a page: name → check. */
-export const FENCE_ATTRIBUTES = [
-  "id",
-  "depends-on",
-  "argv",
-  "title",
-  "label",
-  "tabs",
-  "editor",
-  "inputs",
-] as const;
-export type FenceAttribute = (typeof FENCE_ATTRIBUTES)[number];
+/** Rows of the attribute table whose `content.fence` is `level`, written `name=value`. */
+type FenceRows<Level> = {
+  [K in PlaygroundAttribute]: (typeof ATTRIBUTES)[K] extends {
+    readonly type: "string" | "words" | "number" | "duration-ms";
+    readonly content: { readonly fence: Level };
+  }
+    ? K
+    : never;
+}[PlaygroundAttribute];
+
+/**
+ * What a fence may give the element as `name=value`, from Markdown or a block's `data-pg-*`: the
+ * attribute table's rows a fence sets by default (D139), but the flags (bare words) and `markers`
+ * (a notation of its own).
+ */
+export type FenceAttribute = keyof typeof GLOBAL_CONTENT | Exclude<FenceRows<"default">, "markers">;
 
 /**
  * Options a fence may give only where the site's build names them (`allow` of the Markdown
- * plugins, docs/fences.md): each is a closed vocabulary, none a setting, a `base`, a `remote`,
- * a `scope` or a place to keep or send code. `start` and `live` change when the reader's browser
- * downloads an engine and runs the code, so they stay out unless named.
+ * plugins, docs/fences.md): the rows whose `content.fence` is `allow`. Each is a closed vocabulary,
+ * none a setting, a `base`, a `remote`, a `scope` or a place to keep or send code. `start` and
+ * `live` change when the reader's browser downloads an engine and runs the code, so they stay out
+ * unless named.
  */
-export const ALLOWABLE_FENCE_ATTRIBUTES = [
-  "toolbar",
-  "keymap",
-  "live",
-  "start",
-  "disable",
-] as const;
-export type AllowableFenceAttribute = (typeof ALLOWABLE_FENCE_ATTRIBUTES)[number];
+export type AllowableFenceAttribute = FenceRows<"allow">;
 
-const EDITOR_FEATURE_NAMES = [
-  "semantic-tokens",
-  "signature-help",
-  "inlay-hints",
-  "completion",
-  "hover",
-];
+/** The rows a fence sets at `level`, written `name=value`: not a flag, not `markers`. */
+const fenceNames = (level: "default" | "allow"): readonly string[] =>
+  contentNames((c) => c.fence === level).filter(
+    (name) => name !== "markers" && (ATTRIBUTES as AttributeTable)[name]?.type !== "boolean",
+  );
+
+/**
+ * The names of `FenceAttribute`, in the order the static view writes them. Marked pure, as is the
+ * next list: a page that only reads marks loads no attribute table.
+ */
+export const FENCE_ATTRIBUTES = /* @__PURE__ */ fenceNames("default") as readonly FenceAttribute[];
+
+/** The names of `AllowableFenceAttribute`, in table order. */
+export const ALLOWABLE_FENCE_ATTRIBUTES = /* @__PURE__ */ fenceNames(
+  "allow",
+) as readonly AllowableFenceAttribute[];
+
+/** The words a row of the table takes (`values`). */
+const valuesOf = (name: string): readonly string[] =>
+  (ATTRIBUTES as AttributeTable)[name]?.values ?? [];
 
 const NAME = /^[A-Za-z][\w-]{0,63}$/;
 
 /**
  * The value an allowlisted attribute may take from Markdown, or undefined
  * when it is refused: `id` and `depends-on` are names (`depends-on` a list
- * of them), `tabs` a list of names, `editor` one of `none`, `plain`, `basic` and `full`,
- * `inputs` empty or a list of `stdin`, `argv` and `options`,
+ * of them), `tabs` a list of names, `editor`, `keymap` and `start` one of their row's `values`,
+ * `inputs` empty or a list of its row's `values`, `disable` a list of its row's `values`,
  * the rest text without control characters. Never `src`, `integrity`, `remote`, `base`, `scope`,
  * `storage`, `storage-key`, `share`, `load`, or anything not in the list.
  */
@@ -463,13 +484,13 @@ export function cleanFenceAttribute(name: string, raw: string): string | undefin
       return ids.every((id) => /^[\w-]{1,64}$/.test(id)) ? ids.join(" ") : undefined;
     }
     case "editor":
-      return value === "none" || value === "plain" || value === "basic" || value === "full"
-        ? value
-        : undefined;
+    case "keymap":
+    case "start":
+      return valuesOf(name).includes(value) ? value : undefined;
     case "inputs": {
       // Empty: every field the output declares; else a list of the kinds, those it knows.
       if (value.trim() === "") return "";
-      const kinds = value.split(/[\s,]+/).filter((k) => /^(stdin|argv|options)$/.test(k));
+      const kinds = value.split(/[\s,]+/).filter((k) => valuesOf(name).includes(k));
       return kinds.length > 0 ? [...new Set(kinds)].join(" ") : undefined;
     }
     case "toolbar": {
@@ -481,10 +502,6 @@ export function cleanFenceAttribute(name: string, raw: string): string | undefin
         ? names.join(" ")
         : undefined;
     }
-    case "keymap":
-      return value === "default" || value === "vim" ? value : undefined;
-    case "start":
-      return value === "run" || value === "edit" || value === "focus" ? value : undefined;
     case "live": {
       const ids = value.trim().split(/\s+/);
       return value.trim() !== "" &&
@@ -495,7 +512,7 @@ export function cleanFenceAttribute(name: string, raw: string): string | undefin
     }
     case "disable": {
       const names = value.trim().split(/\s+/);
-      return value.trim() !== "" && names.every((n) => EDITOR_FEATURE_NAMES.includes(n))
+      return value.trim() !== "" && names.every((n) => valuesOf(name).includes(n))
         ? names.join(" ")
         : undefined;
     }

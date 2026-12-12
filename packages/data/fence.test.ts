@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
+import { ATTRIBUTES, type AttributeTable, contentNames } from "./attributes.ts";
 import {
+  FENCE_ATTRIBUTES,
   FENCE_LIMITS,
   type Fence,
   fenceAttributes,
@@ -115,6 +117,26 @@ describe("parseFence", () => {
     expect(Object.keys(parseFence(many).attributes).length).toBeLessThanOrEqual(
       FENCE_LIMITS.attributes,
     );
+  });
+});
+
+describe("the fence's words and the attribute table (D139)", () => {
+  const table = ATTRIBUTES as AttributeTable;
+  const flags = contentNames((c) => c.fence === "default").filter(
+    (name) => table[name]?.type === "boolean",
+  );
+
+  test("the bare words a fence takes are the table's flags a fence sets, and `inputs`", () => {
+    // `parseFence` and the Markdown plugins name the flags; a row that gains or loses `fence` fails here.
+    const taken = Object.keys(table).filter((name) => !parseFence(name).flags.includes(name));
+    expect(taken.sort()).toEqual([...flags, "inputs"].sort());
+  });
+
+  test("`name=value` is every other row a fence sets by default, but `markers`", () => {
+    const valued = contentNames((c) => c.fence === "default").filter((n) => !flags.includes(n));
+    expect(valued.filter((n) => !(FENCE_ATTRIBUTES as readonly string[]).includes(n))).toEqual([
+      "markers",
+    ]);
   });
 });
 
