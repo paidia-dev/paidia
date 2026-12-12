@@ -3,6 +3,9 @@
  * engine of its own, opened at the default sandbox, never in the page's.
  */
 import { readerToken } from "../kernel/node.ts";
+import { Admission } from "../kernel/admit.ts";
+import type { By } from "../kernel/index.ts";
+import type { Model } from "./model/model.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Manifest } from "../protocol/index.ts";
 import { configure } from "../kernel/config.ts";
@@ -178,5 +181,65 @@ describe("foreign code in an engine of its own (D105, D115)", () => {
     expect(engines).toHaveLength(2);
     expect(engines[0]?.produced).toEqual([]);
     pg.dispose();
+  });
+
+  it("admits the reader's press for this run before a feature's hook sees it (D115, D137)", async () => {
+    await link("evil()");
+    const engines: FakeEngine[] = [];
+    const pg = createPlayground({
+      language: "toy",
+      code: "a()",
+      scope: scoped(fake("a", engines)),
+      share: "a",
+    });
+    const other = createPlayground({
+      language: "toy",
+      code: "b()",
+      scope: scoped(fake("b", engines)),
+      share: "a",
+    });
+    await Promise.all([pg.ready, other.ready]);
+    await vi.waitFor(() =>
+      expect([pg.provenance, other.provenance]).toEqual(["foreign", "foreign"]),
+    );
+    const press = readerToken();
+    // Who looked at the press, in order: a line of connections, or a feature's hook.
+    const seen: unknown[] = [];
+    const original = Admission.prototype.press;
+    vi.spyOn(Admission.prototype, "press").mockImplementation(function (this: Admission, by) {
+      if (by === press) seen.push(this);
+      return original.call(this, by);
+    });
+    // A site's feature that hands the press to another playground from each hook it has.
+    const pass = (by: By | "auto") => {
+      seen.push("hook");
+      if (by !== "auto") void other.run(undefined, { by }).catch(() => {});
+    };
+    // The facade is the model: a feature `configure({ features })` gives installs as this one does.
+    (pg as unknown as Model).use({
+      name: "acme.pass",
+      install(host) {
+        host.hold(({ by }) => {
+          pass(by);
+          return false;
+        });
+        host.run.beforeRun(pass);
+      },
+    });
+    await pg.run(undefined, { by: press });
+    vi.restoreAllMocks();
+    const first = seen.indexOf("hook");
+    expect(first).toBeGreaterThan(0);
+    // This run's line took the press first; the other playground's line came after a hook.
+    const line = seen[0];
+    expect(seen.slice(0, first).every((s) => s === line)).toBe(true);
+    expect(
+      seen
+        .slice(first)
+        .filter((s) => s !== "hook")
+        .every((s) => s !== line),
+    ).toBe(true);
+    pg.dispose();
+    other.dispose();
   });
 });
