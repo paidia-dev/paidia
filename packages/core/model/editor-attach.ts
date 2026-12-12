@@ -19,8 +19,14 @@ import { followEdit } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { connect, syncHeadless } from "./session.ts";
 import { refresh, touched } from "./state.ts";
-import { loadHighlight } from "./tokens.ts";
+import { HIGHLIGHTER, loadHighlight } from "./tokens.ts";
 import type { EditorRung, LoadMode, PlaygroundState } from "./types.ts";
+
+/** The editor's rungs (D114, D120): the browser's own field, or CodeMirror; a chunk each. */
+const EDITORS = {
+  plain: { load: () => import("../editor/plain.ts").then((m) => m.createPlainEditor) },
+  codemirror: { load: () => import("../editor.ts").then((m) => m.createEditor) },
+};
 
 /**
  * The site's CodeMirror extensions (D124): `configure({ editorExtensions })` and the playground's
@@ -320,9 +326,9 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   const [createEditor] = await Promise.all([
     me.attach.adapter ??
       (plain
-        ? import("../editor/plain.ts").then((m) => m.createPlainEditor as unknown as EditorFactory)
-        : import("../editor.ts").then((m) => m.createEditor)),
-    plain ? undefined : import("../highlight.ts"),
+        ? (EDITORS.plain.load() as Promise<unknown> as Promise<EditorFactory>)
+        : EDITORS.codemirror.load()),
+    plain ? undefined : HIGHLIGHTER.load(),
     me.session.ready,
     me.document.loaded,
     installed(me),

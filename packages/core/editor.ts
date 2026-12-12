@@ -79,6 +79,7 @@ import type { Marker } from "../data/fence.ts";
 import type { Diagnostic, Position, Range } from "../protocol/index.ts";
 import { checkChanges, diffText, type TextChange } from "./changes.ts";
 import { type ExtensionSlot, extender } from "./editor/extend.ts";
+import type { createMarks } from "./editor/markers.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { ROLES } from "./highlight.ts";
 import { adoptStyles, sheetOf } from "./styles.ts";
@@ -760,6 +761,9 @@ const accessExtension = (readOnly: boolean): Extension =>
 /** Vim's key bindings (`keymap="vim"`): their chunk loads on first use. */
 const VIM = { load: () => import("@replit/codemirror-vim").then((m) => m.vim) };
 
+/** The page's marks (D90): their chunk loads when something is to be drawn. */
+const MARKERS = { load: () => import("./editor/markers.ts").then((m) => m.createMarks) };
+
 export function createEditor(options: EditorOptions): Editor {
   const root = options.host.shadowRoot ?? options.host.attachShadow({ mode: "open" });
   // The element that holds this editor is the one whose `unstyled` attribute drops the default look.
@@ -984,15 +988,14 @@ export function createEditor(options: EditorOptions): Editor {
     });
   };
 
-  // The marks' module is a chunk of its own, fetched when something is to be drawn (D90).
   let drawn: EditorDecorations | null = null;
-  let marks: ReturnType<typeof import("./editor/markers.ts").createMarks> | undefined;
+  let marks: ReturnType<typeof createMarks> | undefined;
   let gone = false;
   const decorate = (decorations: EditorDecorations | null): void => {
     drawn = decorations;
-    void import("./editor/markers.ts").then((m) => {
+    void MARKERS.load().then((create) => {
       if (gone) return;
-      marks ??= m.createMarks({ view, slot: marking, start: () => start, t, v });
+      marks ??= create({ view, slot: marking, start: () => start, t, v });
       marks.draw(drawn);
     });
   };

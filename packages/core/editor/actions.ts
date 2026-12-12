@@ -66,10 +66,12 @@ async function format(view: EditorView): Promise<void> {
   applyEdits(view, answer.edits);
 }
 
+/** The panels that ask the reader before a request (D94): their chunk loads on first use. */
+const REFACTOR = { load: () => import("./refactor.ts").then((m) => m.run) };
+
 /** Opens a panel of the lazy `refactor.ts`. */
 async function ask(view: EditorView, command: Command): Promise<boolean> {
-  const { run } = await import("./refactor.ts");
-  return run(view, command);
+  return (await REFACTOR.load())(view, command);
 }
 
 export { ask as runCommand };

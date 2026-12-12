@@ -52,13 +52,16 @@ export function tokens(me: Parts): readonly Token[] {
   return own.list;
 }
 
+/** The highlighter's chunk (`highlighter`): loaded with an editor above `plain`, or for tokens. */
+export const HIGHLIGHTER = { load: () => import("../highlight.ts").then((m) => m.highlighterOf) };
+
 /** The package's highlighter: the chunk, then the grammar, which nothing fetched before this. */
 export function loadHighlight(me: Parts, l: Connection["package"]): Promise<Highlighter> {
   if (!me.tokens.highlighting || me.tokens.highlightingFor !== l.grammarSource) {
     me.tokens.highlightingFor = l.grammarSource;
     me.tokens.highlighter = undefined;
-    const making = import("../highlight.ts")
-      .then((m) => m.highlighterOf(l))
+    const making = HIGHLIGHTER.load()
+      .then((of) => of(l))
       .then((highlighter) => {
         if (me.tokens.highlightingFor === l.grammarSource) me.tokens.highlighter = highlighter;
         return highlighter;
