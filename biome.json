@@ -40,6 +40,10 @@
       ]
     },
     {
+      "path": "./biome-plugins/no-why.grit",
+      "includes": ["packages/**", "!packages/**/*.test.ts"]
+    },
+    {
       "path": "./biome-plugins/no-test-import.grit",
       "includes": [
         "packages/**",

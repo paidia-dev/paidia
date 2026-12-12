@@ -1,0 +1,30 @@
+language js
+
+// A `Why` tells the kernel who asks and about which document, and the kernel's admission judges
+// it (docs/plan.md D105, D115, D137). The model makes each one in one place, `makeWhy` of
+// packages/core/model/document.ts: a feature, a view or an element says `by` alone, and nothing
+// else writes a document with its provenance, which would be a reason the kernel takes as given.
+or {
+  JsPropertyObjectMember(name = JsLiteralMemberName() as $name) as $made where {
+    $name <: `why`,
+    $filename <: r".*packages/(?:core/features|view|element)/.*"
+  },
+  JsPropertyObjectMember(name = JsComputedMemberName(expression = JsStringLiteralExpression() as $name)) as $made where {
+    $name <: r"^[\"']why[\"']$",
+    $filename <: r".*packages/(?:core/features|view|element)/.*"
+  },
+  JsShorthandPropertyObjectMember(name = $name) as $made where {
+    $name <: `why`,
+    $filename <: r".*packages/(?:core/features|view|element)/.*"
+  },
+  JsPropertyObjectMember(name = JsLiteralMemberName() as $name, value = JsObjectExpression() as $document) as $made where {
+    $name <: `document`,
+    $document <: contains or {
+      JsPropertyObjectMember(name = JsLiteralMemberName() as $inner) where { $inner <: `provenance` },
+      JsShorthandPropertyObjectMember(name = $inner) where { $inner <: `provenance` }
+    },
+    ! $filename <: r".*packages/core/model/document\.ts"
+  }
+} where {
+  register_diagnostic(span = $made, message = "A why is made only by makeWhy of packages/core/model/document.ts: say `by` alone (docs/plan.md D137).", severity = "error")
+}

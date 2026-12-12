@@ -173,6 +173,24 @@ const rules: Record<string, Rule> = {
     passes: ['import "./y.ts";'],
     refused: ['import "./y.test.ts";'],
   },
+  "no-why": {
+    message: "A why is made only by makeWhy",
+    file: "packages/view/why.ts",
+    passes: [
+      "await host.engine.call(METHOD.hover, params, { by: event });",
+      "const a = { document: { text: code } };",
+      "type W = { why: Why; document: { provenance: Provenance } };",
+      "const b = { by, why() {} };",
+    ],
+    refused: [
+      "const c = { why: makeWhy(me, by) };",
+      "const d = { why };",
+      'const e = { by: "host", document: { provenance: "page", since: 0, text } };',
+      'call(row, params, { why: { by: "host" } } as never);',
+      "const f = { by, document: { provenance, since, text } };",
+      'const g = { ["why"]: made };',
+    ],
+  },
 };
 
 let findings: Finding[];
