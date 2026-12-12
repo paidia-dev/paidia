@@ -36,6 +36,7 @@
 
 import type { CodeRange, ItemsDetail, OutputSnapshot, RunResult } from "../../data/snapshot.ts";
 import { type By, type CatalogView, catalog } from "../../kernel/index.ts";
+import { own } from "../../protocol/freeze.ts";
 import { METHOD, type OutputDecl, type Range } from "../../protocol/index.ts";
 import { CELL, type Cell, cellsOf } from "../cells.ts";
 import type { TextChange } from "../changes.ts";
@@ -75,8 +76,9 @@ import type {
   PlaygroundEventForwarder,
   PlaygroundEventListener,
 } from "./events.ts";
+import type { Row } from "../features/table.ts";
 import type { Disposer, Feature, FeatureApis } from "./feature.ts";
-import { feature, HostsState, heard, installed, use } from "./hosts.ts";
+import { feature, featureOptions, HostsState, heard, installed, loadWanted, use } from "./hosts.ts";
 import {
   act,
   clearOutputs,
@@ -114,21 +116,21 @@ import type {
   RunOptions,
 } from "./types.ts";
 
-/** The built-in features a model may load by name: the facade passes them, `createModel()` has none (D117). */
-export type FeatureLoaders = {
-  [N in keyof FeatureApis]?: (
-    model: Model,
-    options: PlaygroundOptions,
-  ) => Promise<CoreFeature<FeatureApis[N]> | Feature<FeatureApis[N]>>;
-};
-
 let nextId = 0;
+
+/**
+ * The playground's options as they are now (`FeatureHost.options()`), for the facade: a function,
+ * not a member, so no script of the page reads them from the model.
+ */
+export let optionsOf: (model: Model) => Readonly<PlaygroundOptions>;
 
 export class Model extends EventTarget {
   readonly #m: Parts;
 
-  constructor(options: PlaygroundOptions, facade?: { loaders: FeatureLoaders; empty: object }) {
+  constructor(given: PlaygroundOptions, facade?: { rows: readonly Row[]; empty: object }) {
     super();
+    // Its own keys, read once, as they come in: nothing on `Object.prototype` is an option.
+    const options = own(given);
     const me: Parts = {
       model: this,
       options,
@@ -141,7 +143,7 @@ export class Model extends EventTarget {
       attach: new AttachState(),
       tokens: new TokensState(),
       state: new SnapshotState(),
-      hosts: new HostsState(facade?.loaders),
+      hosts: new HostsState(facade?.rows),
     };
     this.#m = me;
     startSnapshot(me, facade?.empty);
@@ -160,6 +162,12 @@ export class Model extends EventTarget {
     me.document.loaded = loadStored(me).then(() => {});
     if (options.id)
       me.document.offCell = (options.cells ?? cellsOf()).register(options.id, this[CELL]);
+    // What the options declare loads with the playground; the first run waits for it.
+    void loadWanted(me);
+  }
+
+  static {
+    optionsOf = (model) => featureOptions(model.#m);
   }
 
   /**
@@ -170,7 +178,9 @@ export class Model extends EventTarget {
    * stay; a higher rung loads its chunk now, a lower one keeps the text); the editor is made
    * again for `label` and `disable`.
    */
-  update(changes: PlaygroundUpdate): void {
+  update(given: PlaygroundUpdate): void {
+    // Its own keys, read once: nothing on `Object.prototype` is a change.
+    const changes = own(given);
     const options = this.#m.options as unknown as Record<string, unknown>;
     const editorOnes = ["label", "disable"];
     let rebuild = false;
@@ -184,6 +194,7 @@ export class Model extends EventTarget {
     if ("readOnly" in changes || "editor" in changes)
       this.#m.attach.editor?.setReadOnly(readOnly(this.#m));
     if ("editor" in changes) rungChanged(this.#m);
+    void loadWanted(this.#m);
     const host = this.#m.attach.host;
     if (rebuild && this.#m.attach.editor && host) {
       this.#m.document.code = this.#m.attach.editor.text();
@@ -441,6 +452,7 @@ export class Model extends EventTarget {
    */
   edit(options: { editor?: EditorRung } = {}): void {
     edit(this.#m, options);
+    void loadWanted(this.#m);
   }
 
   /**

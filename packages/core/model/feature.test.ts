@@ -220,6 +220,16 @@ describe("a feature on the model core", () => {
     expect(host.options()).toMatchObject({ argv: "-v" });
     expect("keymap" in host.options()).toBe(false);
     expect(Object.isFrozen(host.options())).toBe(true);
+    // A change is the object's own key, never one it inherits.
+    const proto = Object.prototype as { live?: string };
+    const live = model.live;
+    proto.live = "all";
+    try {
+      model.update({ argv: "-w" });
+    } finally {
+      delete proto.live;
+    }
+    expect(model.live).toBe(live);
   });
 
   it("places the engine again for a foreign part added after it, so the reader's press runs it there (D105)", async () => {

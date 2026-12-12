@@ -377,8 +377,8 @@ export const MODULES = {
     reach: "page",
   },
   "site-features": {
-    holds: "the site's own features (D124): `when()` for each, and the install",
-    by: ["`configure({ features })`, on each playground"],
+    holds: "the site's own features (D124): what each one's `load()` gives, checked",
+    by: ["`configure({ features })`, on a playground whose `when()` says yes"],
     loads: "active",
     needs: ["playground"],
     entry: "core/site-features.ts",

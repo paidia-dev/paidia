@@ -49,11 +49,13 @@ export const degradations = builtin<DegradationsApi>("degradations", (host) => {
       core.touched();
     }
   };
+  // Said once the engine is ready, not when the connection is made: the table loads the feature
+  // as soon as the placement is known, and the reader hears of it when the code runs.
   core.engine({
     connect: async () => {
       read();
     },
   });
-  read();
+  if (core.connection()?.state.kind === "ready") read();
   return {};
 });

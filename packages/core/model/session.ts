@@ -23,7 +23,7 @@ import {
 import { composedDocument, makeWhy, trust } from "./document.ts";
 import { editorRung, needEditor } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
-import { installed } from "./hosts.ts";
+import { installed, loadWanted } from "./hosts.ts";
 import { reachesRemote } from "./internals.ts";
 import { holds, produceDue } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
@@ -110,17 +110,8 @@ function connectionOptions(me: Parts): { remote?: string } | undefined {
 
 function bind(me: Parts, conn: Connection): void {
   me.session.conn = conn;
-  // A package with a worker on the site's remote needs the feature that asks the reader first.
-  if (conn.remote.facts !== undefined && me.hosts.loaders && !me.hosts.features.has("remote"))
-    void me.model.feature("remote").catch(() => undefined);
-  // An output that asks the reader for input up front gets its fields' feature (D91).
-  if (
-    me.options.inputs &&
-    me.hosts.loaders &&
-    !me.hosts.features.has("input") &&
-    conn.package.manifest.outputs.some((o) => o.takes?.length || o.options?.length)
-  )
-    void me.model.feature("input").catch(() => undefined);
+  // The rows that ask for the package or the engine's placement (a remote, input fields).
+  void loadWanted(me);
   for (const client of me.hosts.clients) client.bind?.(conn);
   me.session.offEngine = conn.onState((s) => engineChanged(me, conn, s));
   engineChanged(me, conn, conn.state);
@@ -343,20 +334,19 @@ export function hasLanguageServer(me: Parts, l: Connection): boolean {
 }
 
 /**
- * The engine is ready and the language server wanted: loads the `lsp` feature if the model
- * has a loader for it, then the features that follow the engine connect (the session, D113).
+ * The engine is ready: loads the `lsp` feature if the language server is wanted and the model
+ * has its row, and the rows that ask for the placement, then the features that follow the
+ * engine connect (the session, D113).
  */
 export async function connect(me: Parts, l: Connection): Promise<void> {
   if (
     hasLanguageServer(me, l) &&
     wantsServer(me) &&
     !me.hosts.features.has("lsp") &&
-    me.hosts.loaders?.lsp
+    me.hosts.rows.has("lsp")
   )
     await me.model.feature("lsp").catch(() => undefined);
-  // This browser runs a fallback variant: the feature says what it lacks of the first's (D94, D130).
-  if (l.package.download.variant > 0 && me.hosts.loaders?.degradations)
-    await me.model.feature("degradations").catch(() => undefined);
+  await loadWanted(me);
   await Promise.all([...me.hosts.clients].map((client) => client.connect?.(l)));
 }
 

@@ -1,15 +1,16 @@
 /**
  * The core's features, one row each (docs/plan.md D137): its name, when the model loads it, and
  * the import of its chunk. A bundler sees one `import()` per feature, and a reader downloads one
- * when the playground needs it. Only a feature loaded from this table is the core's own: its
- * `install` also gets the core's port (`../model/core-port.ts`).
+ * when the playground needs it. The facade hands the model these rows and one per site feature
+ * (D124); only a feature the core made gets the core's port (`../model/core-port.ts`).
  *
  * The rows are in the order of their names. A feature that loads on a declared condition says it
  * in `when`; one loaded only when something asks for its API (`feature(name)`) says nothing.
  */
+import { siteSettings } from "../../kernel/index.ts";
 import type { Manifest } from "../../protocol/index.ts";
 import type { CoreFeature } from "../model/core-port.ts";
-import type { FeatureApis } from "../model/feature.ts";
+import type { Feature, FeatureApis } from "../model/feature.ts";
 import type { EditorRung, PlaygroundOptions } from "../model/types.ts";
 
 /** Where the engine runs, once its connection is made. */
@@ -21,17 +22,19 @@ export interface Placement {
 }
 
 /**
- * When the model loads a feature by itself. Each condition is asked at its own moment, and the
- * first that holds loads it; the options are the playground's own keys, frozen.
+ * When the model loads a feature by itself: the first condition that holds loads it. The model
+ * asks them when the playground is made, after each `update()` and `edit()`, when the engine's
+ * connection is made and when the engine is ready; a condition on something not there yet is
+ * not asked. The options are the playground's own keys, frozen.
  */
 export interface FeatureWhen {
-  /** Asked when the playground is made and after each `update()`. */
+  /** On the options alone. */
   readonly option?: (options: Readonly<PlaygroundOptions>) => boolean;
-  /** Asked once the package is in. */
+  /** On the package's manifest, once the connection is made. */
   readonly manifest?: (manifest: Manifest, options: Readonly<PlaygroundOptions>) => boolean;
-  /** Asked when the editor's rung is set or changes (D114). */
+  /** On the editor's rung (D114). */
   readonly rung?: (rung: EditorRung, options: Readonly<PlaygroundOptions>) => boolean;
-  /** Asked when the engine's connection is made, and each time the engine is ready. */
+  /** On where the engine runs, once the connection is made. */
   readonly placement?: (placement: Placement, options: Readonly<PlaygroundOptions>) => boolean;
 }
 
@@ -45,21 +48,106 @@ export interface FeatureRow<N extends keyof FeatureApis = keyof FeatureApis> {
 /** Any row, each with its own name's API. */
 export type AnyFeatureRow = { [N in keyof FeatureApis]: FeatureRow<N> }[keyof FeatureApis];
 
+/** A row the model loads from: one of the core's, or one of a site's features (D124). */
+export interface Row {
+  readonly name: string;
+  readonly when: FeatureWhen;
+  readonly load: () => Promise<CoreFeature | Feature>;
+}
+
+/** Whether an output of the package takes input up front: stdin, argv or options (D91). */
+const asksInput = (manifest: Manifest) =>
+  manifest.outputs.some((o) => o.takes?.length || o.options?.length);
+
 export const FEATURES: readonly AnyFeatureRow[] = [
-  { name: "argv", when: {}, load: () => import("./argv.ts").then((m) => m.argv) },
-  { name: "autorun", when: {}, load: () => import("./autorun.ts").then((m) => m.autorun) },
-  { name: "cells", when: {}, load: () => import("./cells.ts").then((m) => m.cells) },
+  {
+    name: "argv",
+    // The page's own `argv` reaches a run; with `inputs` the `input` feature holds it (D91).
+    when: { option: (o) => Boolean(o.argv) && !o.inputs },
+    load: () => import("./argv.ts").then((m) => m.argv),
+  },
+  {
+    name: "autorun",
+    // The page marked it `autorun` (D123): the only playgrounds that load it.
+    when: { option: (o) => o.autorun !== undefined },
+    load: () => import("./autorun.ts").then((m) => m.autorun),
+  },
+  {
+    name: "cells",
+    // A cell that builds on others: its document is more than its own code (D92).
+    when: { option: (o) => (o.dependsOn?.length ?? 0) > 0 },
+    load: () => import("./cells.ts").then((m) => m.cells),
+  },
   {
     name: "degradations",
-    when: {},
+    // This browser runs a fallback variant: the feature says what it lacks of the first's (D94).
+    when: { placement: (p) => p.variant > 0 },
     load: () => import("./degradations.ts").then((m) => m.degradations),
   },
   { name: "diff", when: {}, load: () => import("./diff.ts").then((m) => m.diff) },
   { name: "examples", when: {}, load: () => import("./examples.ts").then((m) => m.examples) },
-  { name: "input", when: {}, load: () => import("./input.ts").then((m) => m.input) },
+  {
+    name: "input",
+    // An output that asks the reader for input up front gets its fields (D91).
+    when: { manifest: (m, o) => Boolean(o.inputs) && asksInput(m) },
+    load: () => import("./input.ts").then((m) => m.input),
+  },
+  // Loaded by the session when the engine is ready and a server is wanted (D113).
   { name: "lsp", when: {}, load: () => import("./lsp.ts").then((m) => m.lsp) },
-  { name: "marks", when: {}, load: () => import("./marks.ts").then((m) => m.marks) },
-  { name: "remote", when: {}, load: () => import("./remote.ts").then((m) => m.remote) },
-  { name: "share", when: {}, load: () => import("./share.ts").then((m) => m.share) },
-  { name: "storage", when: {}, load: () => import("./stored.ts").then((m) => m.storage) },
+  {
+    name: "marks",
+    // Marks, bands or deleted lines the page declares are drawn from the first frame (D90).
+    when: { option: (o) => Boolean(o.bands || o.removed?.length || o.markers?.length) },
+    load: () => import("./marks.ts").then((m) => m.marks),
+  },
+  {
+    name: "remote",
+    // A remote the page names, or a worker on the site's remote: asked for the reader first (D93).
+    when: {
+      option: (o) => o.remote !== undefined && o.remote !== "off",
+      placement: (p) => p.remote,
+    },
+    load: () => import("./remote.ts").then((m) => m.remote),
+  },
+  {
+    name: "share",
+    when: { option: (o) => Boolean(o.share) },
+    load: () => import("./share.ts").then((m) => m.share),
+  },
+  {
+    name: "storage",
+    when: { option: (o) => o.storage !== undefined && o.storage !== "none" },
+    load: () => import("./stored.ts").then((m) => m.storage),
+  },
 ];
+
+/**
+ * A row for each of the site's features (D124): its `when(declarations)` says whether a
+ * playground uses it, asked when the playground is made and after each `update()` (one that
+ * throws is said in the console and not asked again); its `load()` is the site's own import,
+ * checked by a chunk only a page with some loads.
+ */
+export function siteRows(): Row[] {
+  return siteSettings.features.map((site) => ({
+    name: site.id,
+    when: { option: (options) => uses(site, options) },
+    load: () => SITE.load().then((load) => load(site)),
+  }));
+}
+
+/** The chunk that loads a site's feature and checks what it gave. */
+const SITE = { load: () => import("../site-features.ts").then((m) => m.loadSiteFeature) };
+
+type SiteFeature = (typeof siteSettings.features)[number];
+
+/** Whether a playground uses a site's feature: its `when` asked with what the playground declares, plain data. */
+function uses(site: SiteFeature, options: Readonly<PlaygroundOptions>): boolean {
+  const element = options.element;
+  const declarations = Object.freeze({
+    language: options.language,
+    attributes: new Map<string, string>(
+      (element?.getAttributeNames() ?? []).map((n) => [n, element?.getAttribute(n) ?? ""]),
+    ),
+  });
+  return site.when(declarations) === true;
+}

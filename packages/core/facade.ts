@@ -5,21 +5,22 @@
  * and the features it names. The core's own members come from `Model`.
  */
 
-import { type By, type CatalogView, siteSettings } from "../kernel/index.ts";
+import type { By, CatalogView } from "../kernel/index.ts";
+import { own } from "../protocol/freeze.ts";
 import type { RangeInput } from "../data/snapshot.ts";
 import type { OutputDecl, Position, Range } from "../protocol/index.ts";
 import type { Use } from "./cells.ts";
 import type { TextChange } from "./changes.ts";
 import type { EditorFactory, Keymap } from "./editor.ts";
 import type { Token } from "./highlight.ts";
-import { FEATURES } from "./features/table.ts";
+import { FEATURES, siteRows } from "./features/table.ts";
 import type {
   PlaygroundEventDetailListener,
   PlaygroundEventForwarder,
   PlaygroundEventListener,
 } from "./model/events.ts";
 import type { Disposer, FeatureApis } from "./model/feature.ts";
-import { type FeatureLoaders, Model } from "./model/model.ts";
+import { Model, optionsOf } from "./model/model.ts";
 import type {} from "./features/lsp.ts";
 import type {} from "./features/share.ts";
 import type {} from "./features/examples.ts";
@@ -260,16 +261,6 @@ export interface Playground extends EventTarget {
   ): void;
 }
 
-/**
- * The built-in features by their rows of the core's table (`./features/table.ts`), each its own
- * chunk, and the site's features (D124) in a chunk only a page with some loads.
- */
-const LOADERS = {
-  "paidia.site": (m: Model, o: PlaygroundOptions) =>
-    import("./site-features.ts").then((x) => x.installSiteFeatures(m, o)),
-  ...Object.fromEntries(FEATURES.map((row) => [row.name, row.load])),
-} as FeatureLoaders;
-
 /** The snapshot keys of the features, empty until one is installed. */
 const EMPTY = {
   marked: [],
@@ -290,29 +281,12 @@ const EMPTY = {
  * feature (`feature(name)`) and call it; its snapshot keys are there from the start, empty.
  */
 class PlaygroundFacade extends Model implements Playground {
-  readonly #options: PlaygroundOptions;
   readonly #ready: Promise<void>;
 
   constructor(options: PlaygroundOptions) {
-    super(options, { loaders: LOADERS, empty: EMPTY });
-    this.#options = options;
-    // The site's features (D124): checked and installed by a chunk only a page with some loads.
-    if (siteSettings.features.length > 0) void this.feature("paidia.site" as never).catch(() => {});
-    // What the page's options declare loads with the playground, and the first run waits for it.
-    if (this.#stores()) void this.feature("storage").catch(() => {});
-    if (options.share) void this.feature("share").catch(() => {});
-    // A cell that builds on others: its document is more than its own code (D92).
-    if ((options.dependsOn?.length ?? 0) > 0) void this.feature("cells").catch(() => {});
-    // A remote the page names: its unknown name is an error state from the start (D93).
-    if (options.remote !== undefined && options.remote !== "off")
-      void this.feature("remote").catch(() => {});
-    // Marks, bands or deleted lines the page declares are drawn from the first frame (D90).
-    if (options.bands || options.removed?.length || options.markers?.length)
-      void this.feature("marks").catch(() => {});
-    // The page marked it `autorun` (D123): the only playgrounds that load the feature.
-    if (options.autorun) void this.feature("autorun").catch(() => {});
-    // The page's own `argv` reaches a run; with `inputs` the `input` feature holds it (D91).
-    if (options.argv && !options.inputs) void this.feature("argv").catch(() => {});
+    // The core's table and the site's features (D124): what the options declare loads with the
+    // playground, and the first run waits for it.
+    super(options, { rows: [...FEATURES, ...siteRows()], empty: EMPTY });
     // After the package: a package with a worker on the site's remote loads that feature.
     this.#ready = super.ready.then(() => this.whenInstalled());
     // A rejection nobody reads is not an unhandled one: `ready` is what reports it.
@@ -321,7 +295,7 @@ class PlaygroundFacade extends Model implements Playground {
 
   /** The page asked for the reader's edits to be kept. */
   #stores(): boolean {
-    const storage = this.#options.storage;
+    const storage = optionsOf(this).storage;
     return storage !== undefined && storage !== "none";
   }
 
@@ -330,7 +304,9 @@ class PlaygroundFacade extends Model implements Playground {
     return this.#ready;
   }
 
-  override update(changes: PlaygroundUpdate): void {
+  override update(given: PlaygroundUpdate): void {
+    // Its own keys, read once, as the model reads them: nothing on `Object.prototype` is a change.
+    const changes = own(given);
     super.update(changes);
     if ("markers" in changes || "bands" in changes || "removed" in changes)
       void this.feature("marks").then((f) => f.configure());

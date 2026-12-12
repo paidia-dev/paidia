@@ -8,6 +8,7 @@
  */
 
 import type { By, Connection } from "../../kernel/index.ts";
+import { own } from "../../protocol/freeze.ts";
 import type { Method } from "../../protocol/index.ts";
 import { type CoreFeature, type CorePort, isCoreFeature } from "./core-port.ts";
 import {
@@ -30,7 +31,7 @@ import type {
 } from "./events.ts";
 import type { EditorPart, Feature, FeatureApis, FeatureHost } from "./feature.ts";
 import type { BuiltinHost, EngineClient, Internals } from "./internals.ts";
-import type { FeatureLoaders } from "./model.ts";
+import type { FeatureWhen, Placement, Row } from "../features/table.ts";
 import { invalidate, scheduleLive } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import {
@@ -47,9 +48,12 @@ import {
 import { featureSlice, refresh, touched } from "./state.ts";
 import type { PlaygroundOptions } from "./types.ts";
 
-/** A model's features: the loaders, what is installed, what follows the engine. */
+/** A model's features: the rows it loads them from, what is installed, what follows the engine. */
 export class HostsState {
-  readonly loaders: FeatureLoaders | undefined;
+  /** The rows by name: the core's table and the site's features, from the facade; none for `createModel()`. */
+  readonly rows: ReadonlyMap<string, Row>;
+  /** The rows whose condition threw or whose load failed: not asked again. */
+  readonly failed = new Set<string>();
   readonly features = new Map<string, unknown>();
   readonly loading = new Map<string, Promise<unknown>>();
   readonly disposers: (() => void)[] = [];
@@ -66,8 +70,8 @@ export class HostsState {
   /** The rows the features serve (`host.engine.on`): one handler per row. */
   readonly served = new Set<Method>();
 
-  constructor(loaders: FeatureLoaders | undefined) {
-    this.loaders = loaders;
+  constructor(rows: readonly Row[] = []) {
+    this.rows = new Map(rows.map((row) => [row.name, row]));
   }
 }
 
@@ -124,8 +128,8 @@ export function feature<N extends keyof FeatureApis>(me: Parts, name: N): Promis
     return Promise.resolve(me.hosts.features.get(name) as FeatureApis[N]);
   let loading = me.hosts.loading.get(name);
   if (!loading) {
-    const load = me.hosts.loaders?.[name];
-    if (!load) {
+    const row = me.hosts.rows.get(name);
+    if (!row) {
       if (name.includes("."))
         return installed(me).then(() => {
           if (me.hosts.features.has(name)) return me.hosts.features.get(name) as FeatureApis[N];
@@ -137,12 +141,49 @@ export function feature<N extends keyof FeatureApis>(me: Parts, name: N): Promis
         ),
       );
     }
-    loading = load(me.model, me.options).then((loaded) => me.model.use(loaded));
+    loading = row.load().then((loaded) => me.model.use(loaded));
     me.hosts.loading.set(name, loading);
     const done = () => me.hosts.loading.delete(name);
     loading.then(done, done);
   }
   return loading as Promise<FeatureApis[N]>;
+}
+
+/**
+ * Loads each feature whose row's condition holds now (`features/table.ts`): asked when the model
+ * is made, after `update()` and `edit()`, when the connection is made and when the engine is
+ * ready. A row whose condition threw or whose load failed is not asked again; `feature(name)`
+ * still tries it. Resolves when those are in.
+ */
+export async function loadWanted(me: Parts): Promise<void> {
+  if (me.disposed || me.hosts.rows.size === 0) return;
+  const options = featureOptions(me);
+  const conn = me.session.conn;
+  const placement: Placement | undefined = conn && {
+    remote: conn.remote.facts !== undefined,
+    variant: conn.package.download.variant,
+  };
+  const rung = editorRung(me);
+  const asked = (when: FeatureWhen): boolean =>
+    when.option?.(options) === true ||
+    when.rung?.(rung, options) === true ||
+    (conn !== undefined && when.manifest?.(conn.package.manifest, options) === true) ||
+    (placement !== undefined && when.placement?.(placement, options) === true);
+  const loads: Promise<unknown>[] = [];
+  const { features, loading, failed } = me.hosts;
+  for (const row of me.hosts.rows.values()) {
+    if (features.has(row.name) || loading.has(row.name) || failed.has(row.name)) continue;
+    let wanted = false;
+    try {
+      wanted = asked(row.when);
+    } catch (error) {
+      failed.add(row.name);
+      console.error(`the feature ${row.name}: when() threw:`, error);
+    }
+    if (wanted)
+      loads.push(feature(me, row.name as keyof FeatureApis).catch(() => failed.add(row.name)));
+  }
+  await Promise.all(loads);
 }
 
 /** The features this model started loading are in: a run and an editor wait for them. */
@@ -156,7 +197,7 @@ export async function installed(me: Parts): Promise<void> {
  * call, so no write (`update()`, `setKeymap()`, `openKey()`) leaves one behind.
  */
 export function featureOptions(me: Parts): Readonly<PlaygroundOptions> {
-  return Object.freeze({ ...me.options });
+  return Object.freeze(own(me.options));
 }
 
 /** The states the features hold now, by their `holds()`. */
