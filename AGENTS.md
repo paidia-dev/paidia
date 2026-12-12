@@ -45,10 +45,12 @@ and not built:
 Next, the rest of D133 to D143 (the decision's file comes with the work): every `import()` as the
 value of a `load` property (20 files are still exempt, D135); every validator on `schema.ts`; the
 features moved onto the one feature host (the rest of D137: its interface, `FeatureHost`, `CorePort`
-and the core's feature table, is built); `extend()` and editor parts per rung; attributes as a
-table; view parts that redraw only for their own state. Then, by D108's table: sessions kept
-between runs (W22), input during a run (W21), behaviour lost to size restored, the documents, the
-release candidate (W27). Before 1.0.0, a review of security and of the public API.
+and the core's feature table, is built); `extend()` and editor parts per rung; the shell typed
+against each element's implementation, and an attribute's change doing what its row's `live` says
+(the table and what content may set are built, D139); view parts that redraw only for their own
+state. Then, by D108's table: sessions kept between runs (W22), input during a run (W21), behaviour
+lost to size restored, the documents, the release candidate (W27). Before 1.0.0, a review of
+security and of the public API.
 
 ## Hard rules
 
@@ -122,7 +124,7 @@ no other.
 | `flake.nix`, `modules/` | the Nix flake, one concern per module; `modules/templates/` and `modules/dev/` are the partition `full` (D70, `.claude/rules/nix.md`) |
 | `nix/inputs/` | the partition's inputs and their lock (D70) |
 | `packages/protocol/` | the manifest, JSON-RPC, every method between the page and a worker as a frozen row (`methods.ts`: `METHOD`, `METHODS`), and the items: types and validators; what a language package depends on (D77) |
-| `packages/data/` | pure data over the protocol: the fence notation, snapshots, items as Markdown and HTML, the composed document, the message catalogue (D67, D132); the export `paidia/data`, and an npm package of its own, `@paidia/data` (D135) |
+| `packages/data/` | pure data over the protocol: the fence notation, the elements' attributes and what content may set (`attributes.ts`, D139), snapshots, items as Markdown and HTML, the composed document, the message catalogue (D67, D132); the export `paidia/data`, and an npm package of its own, `@paidia/data` (D135) |
 | `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only its `index.ts` (D111); an engine is its public class (`engine.ts`) and one module for each job in `engine/`, functions over one record, `EngineParts`, that no other file imports (D133; a test holds it); one peer that sends and serves every method by its row and checks what a worker says (`peer.ts`, D133); a connection (`connection.ts`): `call`, `tell`, `on`, `initialize` by the rows, and the groups `package`, `admission` and `remote` (D133); `rpc.ts`, the raw JSON-RPC driver under Node, imported only by `node.ts` and tests (`biome.json`); the router (`router.ts`), which gives the workers integer request ids of its own (D133); what it checks with, frozen when it loads (`frozen.ts`; a schema or list the kernel comes to use is named there, and `frozen.test.ts` finds one that is not) |
 | `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists that the kernel and the build loop over (`rules.ts`, `index.ts`, `node.ts`) (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
@@ -141,7 +143,7 @@ no other.
 | `packages/conformance/` | the conformance kit (D20); its echo fixture is 0BSD |
 | `locales/` | the translators' files and the catalogues; a locale ships once an agent other than its translator checked it (D103) |
 | `schemas/` | JSON Schemas printed from `packages/protocol` |
-| `tests/` | the Playwright specs, their pages and packages, the golden files, and the sites that install the npm package (`consumer/`, `consumers/`) |
+| `tests/` | the Playwright specs, their pages and packages, the golden files (`golden/content-sets/`: what each notation of content may set, printed by `packages/static/content-sets.test.ts`; a change is the author's call, D139), and the sites that install the npm package (`consumer/`, `consumers/`) |
 | `templates/` | the λ-calculus as three complete packages to copy: `typescript/`, `rust/` and `native/` (D32, D99). 0BSD |
 | `docs/` | the documents for people. Printed: `plan.md`, `elements.md`, `modules.md`, `sizes.md` |
 | `docs/decisions/` | a file per decision, and `background.md`, the first plan's other parts (D144) |
