@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * The consent notice for a remote (docs/plan.md D93, D126), in the output pane of the run that
- * asked and never above the code (D106). Shown when a press of Run was held back because the
- * code would go to the site's remote and the reader has not agreed; or, with only the language
- * server on the remote, to ask whether it may check the code (D125). It names the host, and the
- * press of its button is the only one that agrees (`pg.nameRemoteHost`, D115). Focus moves to
- * the question only when a press of Run raised it, never while the reader types (`pane.ts`);
- * Escape or Cancel closes either (nothing is sent). A chunk
- * of its own: a page with no remote never loads it.
+ * The consent notice for a remote (docs/plan.md D93, D126), at the start of an output's pane and
+ * never above the code (D106). Shown when a press of Run was held back because the code would go
+ * to the site's remote and the reader has not agreed; or, with only the language server on the
+ * remote, to ask whether it may check the code (D125). It names the host, and the press of its
+ * button is the only one that agrees (the `remote` feature's `nameRemoteHost`, D115).
+ *
+ * Focus moves to the question only when a press raised it, so that a keyboard reader answers it
+ * at once; raised otherwise (a foreign text the reader agreed to send, then typed in, needs a new
+ * yes) it takes none: the pane's live region announces it, and every key the reader types goes on
+ * to the editor, never to its button. Escape or Cancel closes either (nothing is sent), until the
+ * next press asks again. A region (D140, `regions.ts`): a page with no remote never loads it.
  */
-import type { Translator } from "../core/i18n.ts";
-import type { Playground } from "../core/facade.ts";
+import type { RemoteApi } from "../core/features/remote.ts";
 import { h, setText } from "./dom.ts";
+import type { RegionView, RemoteQuestion, ViewContext } from "./regions.ts";
 
 /** The words of the question before a run, and of the one before checking alone (D125). */
 const RUN = {
@@ -27,30 +30,17 @@ const CHECK = {
   cancel: "remoteCheckCancel",
 } as const;
 
-export interface RemoteNotice {
-  readonly node: HTMLElement;
-  /** Says the words again (the host, the language). */
-  update(): void;
-  focus(): void;
-  destroy(): void;
-}
-
-export function createRemoteNotice(
-  pg: Playground,
-  translator: () => Translator,
-  cancel: () => void,
-): RemoteNotice {
+/** The question's elements, drawn while it is asked. */
+function draw(ctx: ViewContext, cancel: () => void, named: Promise<RemoteApi>) {
   const text = h("p", { class: "pg-remote-text", part: "remote-text" });
+  let check = false;
   const send = h("button", {
     type: "button",
     class: "pg-remote-send",
     part: "remote-send",
     // A remote that holds no run role asks to check the code, not to run it (D125): the press
     // connects the language server and Run stays Run.
-    onclick: (event: Event) =>
-      void (
-        pg.state.remote?.check ? pg.activate({ by: event }) : pg.run(undefined, { by: event })
-      ).catch(() => {}),
+    onclick: (event: Event) => ctx.press(check ? "activate" : "run", event),
   });
   const no = h("button", {
     type: "button",
@@ -74,23 +64,77 @@ export function createRemoteNotice(
     no,
   );
   // The question names the host in its text: only a press through it agrees (D115).
-  const named = pg.nameRemoteHost(node, { question: true });
-  const notice: RemoteNotice = {
+  let gone = false;
+  let unname: (() => void) | undefined;
+  void named.then(
+    (api) => {
+      if (!gone) unname = api.nameRemoteHost(node, { question: true });
+    },
+    () => {},
+  );
+  return {
     node,
-    update() {
-      const t = translator();
-      const host = pg.state.remote?.host ?? "";
-      const check = pg.state.remote?.check === true;
+    update(question: RemoteQuestion) {
+      const t = ctx.translator;
+      check = question.check;
       const words = check ? CHECK : RUN;
       node.setAttribute("aria-label", t(words.title));
-      setText(text, t(words.consent, { host }));
+      setText(text, t(words.consent, { host: question.host }));
       send.setAttribute("data-pg-act", check ? "activate" : "run");
-      setText(send, t(words.send, { host }));
+      setText(send, t(words.send, { host: question.host }));
       setText(no, t(words.cancel));
     },
     focus: () => send.focus(),
-    destroy: named,
+    destroy() {
+      gone = true;
+      unname?.();
+      node.remove();
+    },
   };
-  notice.update();
-  return notice;
 }
+
+export const view: RegionView<RemoteQuestion> = (host, ctx) => {
+  const named = ctx.feature("remote");
+  /** How many held-back presses the reader has answered with Cancel. */
+  let dismissed = 0;
+  /** The reader said "not now" to checking the code on the remote (D125). */
+  let notNow = false;
+  /** The held-back presses seen: one more is a press of the reader's. */
+  let seen = 0;
+  let last: RemoteQuestion | undefined;
+  let drawn: ReturnType<typeof draw> | undefined;
+  const drop = () => {
+    drawn?.destroy();
+    drawn = undefined;
+  };
+  const cancel = () => {
+    if (last?.check) notNow = true;
+    else dismissed = last?.asks ?? 0;
+    drop();
+  };
+  return {
+    update(question) {
+      last = question;
+      const press = (question?.asks ?? 0) > seen;
+      seen = Math.max(seen, question?.asks ?? 0);
+      if (!question || (question.check ? notNow : question.asks <= dismissed)) {
+        drop();
+        return;
+      }
+      if (!drawn) {
+        drawn = draw(ctx, cancel, named);
+        host.append(drawn.node);
+      }
+      drawn.update(question);
+      // The question of a press takes focus once it is on the page; the one that only offers to
+      // check the code does not.
+      if (press && !question.check) {
+        const focusing = drawn;
+        queueMicrotask(() => {
+          if (drawn === focusing && focusing.node.isConnected) focusing.focus();
+        });
+      }
+    },
+    destroy: drop,
+  };
+};

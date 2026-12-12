@@ -2,35 +2,29 @@
 /**
  * The fields an output asks the reader for up front (docs/plan.md D91): a text area for its
  * standard input, a line for its command-line arguments and a radio group for each option,
- * below the code. A lazy chunk: the playground view loads it only for an output that `takes`
- * input or declares `options`, once the `input` feature holds values for it. The values live in
- * the model (the snapshot's `input` key); typing writes them through the feature, and every run
- * of the output sends them. Parts `input`, `stdin`, `argv`, `option`.
+ * below the code. A region (D140, `regions.ts`): its chunk loads for the selected output once it
+ * `takes` input or declares `options` and the `input` feature holds values for it. The values
+ * live in the model (the snapshot's `input` key); typing writes them through the feature, and
+ * every run of the output sends them. Parts `input`, `stdin`, `argv`, `option`.
  */
 import type { OutputDecl } from "../protocol/index.ts";
-import type { Playground } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { InputApi } from "../core/features/input.ts";
 import type { InputValues } from "../core/model/types.ts";
-import { sheetOf } from "../core/styles.ts";
+import { addDefaultSheet } from "../core/styles.ts";
 import { h, set, setText } from "./dom.ts";
+import type { InputFields, RegionView } from "./regions.ts";
 
 let nextId = 0;
 
-/** The fields of `decl`, which the playground's `input` feature holds values for. */
+/** The fields of `decl`, as the page asked for them (`kinds`); `set` gives the feature a field's value. */
 function build(
-  pg: Playground,
   decl: OutputDecl,
-  translator: () => Translator,
-): { nodes: Node[]; update(): void } {
+  kinds: readonly string[],
+  set: (next: Partial<InputValues>) => void,
+): { nodes: Node[]; update(values: InputValues, t: Translator): void } {
   const uid = `pg-input-${++nextId}`;
-  const kinds = pg.snapshot.input[decl.id]?.kinds ?? [];
-  const values = () => pg.snapshot.input[decl.id];
-  /** What a field writes: through the feature, which keeps the values (it is in, or no field is). */
-  const set = (next: Partial<InputValues>) =>
-    (pg as unknown as { installed(name: "input"): InputApi | undefined })
-      .installed("input")
-      ?.set(decl.id, next);
+  let values: InputValues | undefined;
 
   const field = (label: HTMLElement, control: HTMLElement) =>
     h("div", { class: "pg-field" }, label, control);
@@ -67,7 +61,7 @@ function build(
         name: `${uid}-${option.id}`,
         value: value.id,
         onchange: () => {
-          if (radio.checked) set({ options: { ...values()?.options, [option.id]: value.id } });
+          if (radio.checked) set({ options: { ...values?.options, [option.id]: value.id } });
         },
       });
       return {
@@ -91,10 +85,8 @@ function build(
     ...(kinds.includes("options") ? groups.map((g) => g.node) : []),
   ].filter((n) => n !== undefined);
 
-  function update(): void {
-    const v = values();
-    if (!v) return;
-    const t = translator();
+  function update(v: InputValues, t: Translator): void {
+    values = v;
     setText(stdinLabel, t("inputStdin"));
     setText(argvLabel, t("inputArgv"));
     // A field the reader is typing in keeps its text and caret.
@@ -105,51 +97,51 @@ function build(
       for (const r of g.radios) r.radio.checked = r.id === chosen;
     }
   }
-  update();
-
   return { nodes, update };
 }
 
-/** The fields' layout, adopted by the root they are in; the rest of the look is the page's. */
+/** The fields' layout; the rest of the look is the page's. */
 const LAYOUT = `.pg-input { display: flex; flex-wrap: wrap; gap: var(--pg-space-2, var(--pgd-space-2));
   padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad)); }
 .pg-field { flex: 1 1 14em; margin: 0; padding: 0; border: 0; }
 .pg-field-text { box-sizing: border-box; width: 100%; font: inherit; }`;
-let layout: CSSStyleSheet | undefined;
+let laid = false;
 
 /**
- * The playground's fields: a function that, called at every update of the view with the selected
- * output, gives the group (`.pg-input`, part `input`) filled with the fields the page asked for
- * (`kinds`) and the output declares, or nothing when there are none. It makes the fields when
- * the output changed and reads the model again otherwise. `root` is where the view draws: the
- * layout sheet goes to its root, unless the host is `unstyled`.
+ * The selected output's fields: the group (`.pg-input`, part `input`) holds the fields the page
+ * asked for and the output declares. They are made again when the output changes and read the
+ * model's values otherwise.
  */
-export function mount(
-  pg: Playground,
-  translator: () => Translator,
-  root: Node,
-): (output: string | undefined) => HTMLElement | undefined {
+export const view: RegionView<InputFields> = (host, ctx) => {
   const container = h("div", { class: "pg-input", part: "input", role: "group" });
-  let was: { id: string; update(): void; shown: boolean } | undefined;
-  return (output) => {
-    const decl = pg.outputs.find((o) => o.id === output);
-    if (!decl) {
-      if (was) container.replaceChildren();
-      was = undefined;
-      return undefined;
-    }
-    if (was?.id !== decl.id) {
-      const made = build(pg, decl, translator);
-      container.replaceChildren(...made.nodes);
-      set(container, "aria-label", decl.title);
-      was = { id: decl.id, update: made.update, shown: made.nodes.length > 0 };
-      const sheets = root.getRootNode() as Document | ShadowRoot;
-      layout ??= sheetOf(LAYOUT);
-      if (was.shown && !(sheets as ShadowRoot).host?.hasAttribute("unstyled"))
-        if (!sheets.adoptedStyleSheets.includes(layout))
-          sheets.adoptedStyleSheets = [...sheets.adoptedStyleSheets, layout];
-    }
-    was.update();
-    return was.shown ? container : undefined;
+  // The region shows only once the feature holds values: its API is there before any typing.
+  let input: InputApi | undefined;
+  void ctx.feature("input").then(
+    (api) => {
+      input = api;
+    },
+    () => {},
+  );
+  let was: { id: string; update(values: InputValues, t: Translator): void } | undefined;
+  return {
+    update(value) {
+      if (!value) return;
+      const { decl, values } = value;
+      if (was?.id !== decl.id) {
+        const made = build(decl, values.kinds, (next) => input?.set(decl.id, next));
+        container.replaceChildren(...made.nodes);
+        set(container, "aria-label", decl.title);
+        was = { id: decl.id, update: made.update };
+        if (made.nodes.length > 0) {
+          if (!container.parentNode) host.append(container);
+          if (!laid) addDefaultSheet(LAYOUT);
+          laid = true;
+        } else container.remove();
+      }
+      was.update(values, ctx.translator);
+    },
+    destroy() {
+      container.remove();
+    },
   };
-}
+};

@@ -1,9 +1,9 @@
 /**
- * The kernel's wall in real browsers (docs/plan.md D111, D137): after a run in a real frame, no
- * `MessagePort`, `HTMLIFrameElement` or window is reachable through properties and getters from
- * a connection, a model, an element's `playground`, the host a site's feature gets, or the API of
- * any feature; and from all but the connection, nothing of the kernel's: no connection, no
- * `sync`, `allowRemote`, `autorun`, admission or the core's port.
+ * The kernel's wall in real browsers (docs/plan.md D111, D137, D140): after a run in a real
+ * frame, no `MessagePort`, `HTMLIFrameElement` or window is reachable through properties and
+ * getters from a connection, a model, an element's `playground`, the host a site's feature gets,
+ * the API of any feature or a region's context; and from all but the connection, nothing of the
+ * kernel's: no connection, no `sync`, `allowRemote`, `autorun`, admission or the core's port.
  */
 import { expect, test } from "@playwright/test";
 import { FRAMEWORKS, FULL } from "./sites.ts";
@@ -72,7 +72,7 @@ function walk(given: { roots: Record<string, unknown> }): string[] {
   return found;
 }
 
-test("a connection, a model, a feature's host and every feature's API reach nothing of the wall", {
+test("a connection, a model, a feature's host, every feature's API and a region's context reach nothing of the wall", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   await page.goto(`${FULL}/`);
@@ -86,8 +86,10 @@ test("a connection, a model, a feature's host and every feature's API reach noth
   }));
   await wall.evaluate((w) => w.close());
   expect({ found, produced, ran }).toEqual({ found: [], produced: "ok", ran: "ok" });
-  // The walk went through the host and each row of the core's table.
-  expect(roots).toEqual(expect.arrayContaining(["host", "feature(lsp)", "feature(storage)"]));
+  // The walk went through the host, each row of the core's table and a region's context.
+  expect(roots).toEqual(
+    expect.arrayContaining(["host", "feature(lsp)", "feature(storage)", "region"]),
+  );
 });
 
 test("an element's playground and a site's feature on it reach nothing of the wall", {

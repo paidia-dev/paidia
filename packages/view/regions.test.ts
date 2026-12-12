@@ -1,0 +1,178 @@
+/**
+ * The regions (docs/plan.md D140): when each row shows, from the snapshot and its place, and the
+ * loop that loads, keeps and places their views, over a DOM of plain objects. The views themselves
+ * are drawn in the browser (`tests/input.spec.ts`, `tests/remote.spec.ts`, `tests/regions.spec.ts`).
+ */
+import { beforeAll, describe, expect, it } from "vitest";
+import type { PlaygroundSnapshot } from "../core/facade.ts";
+import { createRegions, REGIONS, type RegionRow, type ViewContext } from "./regions.ts";
+
+const values = { kinds: ["stdin"], stdin: "", argv: "", options: {} } as const;
+const snapshot = (over: Partial<Record<string, unknown>> = {}) =>
+  ({
+    input: {},
+    language: {
+      outputs: [
+        { id: "run", title: "Output", triggers: ["run"], takes: ["stdin"] },
+        { id: "lines", title: "Lines", triggers: ["change"] },
+      ],
+    },
+    state: {},
+    ...over,
+  }) as unknown as PlaygroundSnapshot;
+
+const regions = createRegions(
+  ["toolbar-end", "above-code", "below-code", "output-start", "below-output"],
+  {} as ViewContext,
+  () => {},
+);
+const names = REGIONS.map((row) => row.name);
+const at = (s: PlaygroundSnapshot, output?: string) =>
+  Object.fromEntries(regions.pick(s, { output }).map((value, i) => [names[i], value]));
+
+describe("the regions' rows", () => {
+  it("are the input fields below the code and the remote's question at an output's start", () => {
+    expect(REGIONS.map((row) => [row.name, row.place])).toEqual([
+      ["input-fields", "below-code"],
+      ["remote-notice", "output-start"],
+    ]);
+  });
+
+  it("show nothing without a place, and nothing on a snapshot that asks for nothing", () => {
+    expect(regions.pick(snapshot(), undefined)).toEqual([undefined, undefined]);
+    expect(at(snapshot(), "run")).toEqual({
+      "input-fields": undefined,
+      "remote-notice": undefined,
+    });
+  });
+
+  it("show the fields of the output the place shows, once the feature holds its values", () => {
+    const s = snapshot({ input: { run: values } });
+    expect(at(s, "run")["input-fields"]).toMatchObject({ decl: { id: "run" }, values });
+    expect(at(s, "lines")["input-fields"]).toBeUndefined();
+    expect(at(s)["input-fields"]).toBeUndefined();
+  });
+
+  it("ask about the remote once a press was held back, or to check the code; never before", () => {
+    const remote = (r: object) => snapshot({ state: { remote: { host: "h.test", ...r } } });
+    expect(at(remote({ status: "consent" }), "run")["remote-notice"]).toBeUndefined();
+    expect(at(remote({ status: "connected", asks: 2 }), "run")["remote-notice"]).toBeUndefined();
+    expect(at(remote({ status: "consent", asks: 2 }), "run")["remote-notice"]).toEqual({
+      host: "h.test",
+      check: false,
+      asks: 2,
+    });
+    expect(at(remote({ status: "consent", check: true }), "run")["remote-notice"]).toEqual({
+      host: "h.test",
+      check: true,
+      asks: 0,
+    });
+  });
+});
+
+/** An element as the loop uses one: attributes, and whether it was taken out. */
+class FakeElement {
+  readonly attributes = new Map<string, string>();
+  removed = false;
+  hasAttribute = (name: string) => this.attributes.has(name);
+  getAttribute = (name: string) => this.attributes.get(name) ?? null;
+  setAttribute = (name: string, value: string) => void this.attributes.set(name, value);
+  removeAttribute = (name: string) => void this.attributes.delete(name);
+  appendChild = (child: unknown) => child;
+  addEventListener() {}
+  remove() {
+    this.removed = true;
+  }
+}
+
+beforeAll(() => {
+  (globalThis as unknown as { document: unknown }).document = {
+    createElement: () => new FakeElement(),
+  };
+});
+
+describe("the regions' loop", () => {
+  /** A row of `below-code` whose value is the snapshot's `v`, and what its view was told. */
+  function rig(reserve?: string) {
+    const told: unknown[] = [];
+    let loads = 0;
+    let destroyed = 0;
+    let placed = 0;
+    const row: RegionRow<unknown> = {
+      name: "test",
+      place: "below-code",
+      when: (s) => (s as unknown as { v?: unknown }).v,
+      load: async () => {
+        loads++;
+        return () => ({
+          update: (value) => void told.push(value),
+          destroy: () => void destroyed++,
+        });
+      },
+      ...(reserve ? { reserve } : {}),
+    };
+    const regions = createRegions(["below-code"], {} as ViewContext, () => placed++, [row]);
+    const draw = (v?: unknown) =>
+      regions.draw(regions.pick({ v } as unknown as PlaygroundSnapshot, { output: undefined }));
+    const host = () => regions.hosts("below-code")[0] as unknown as FakeElement | undefined;
+    return {
+      regions,
+      draw,
+      host,
+      told,
+      counts: () => ({ loads, destroyed, placed }),
+    };
+  }
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  it("loads a region's chunk at its first value, once, and places it when its view is there", async () => {
+    const r = rig();
+    r.draw();
+    expect(r.counts().loads).toBe(0);
+    r.draw({ n: 1 });
+    r.draw({ n: 1 });
+    expect(r.counts().loads).toBe(1);
+    expect(r.host()).toBeUndefined();
+    await settle();
+    expect(r.host()?.getAttribute("data-region")).toBe("test");
+    expect(r.told).toEqual([{ n: 1 }]);
+    expect(r.counts().placed).toBeGreaterThan(0);
+    // The same content is no news; a change is.
+    r.draw({ n: 1 });
+    r.draw({ n: 2 });
+    expect(r.told).toEqual([{ n: 1 }, { n: 2 }]);
+  });
+
+  it("keeps the view while the region shows nothing, and gives it the next value", async () => {
+    const r = rig();
+    r.draw({ n: 1 });
+    await settle();
+    r.draw();
+    expect(r.host()).toBeUndefined();
+    r.draw({ n: 3 });
+    expect(r.host()).toBeDefined();
+    expect(r.told).toEqual([{ n: 1 }, undefined, { n: 3 }]);
+    expect(r.counts()).toMatchObject({ loads: 1, destroyed: 0 });
+    r.regions.destroy();
+    expect(r.counts().destroyed).toBe(1);
+  });
+
+  it("holds a reserved place from the first value until the view is there", async () => {
+    const r = rig("pg-held");
+    r.draw({ n: 1 });
+    expect(r.host()?.getAttribute("class")).toBe("pg-region pg-held");
+    await settle();
+    expect(r.host()?.getAttribute("class")).toBe("pg-region");
+    const plain = rig();
+    plain.draw({ n: 1 });
+    expect(plain.host()).toBeUndefined();
+  });
+
+  it("makes no view once destroyed", async () => {
+    const r = rig();
+    r.draw({ n: 1 });
+    r.regions.destroy();
+    await settle();
+    expect(r.told).toEqual([]);
+  });
+});

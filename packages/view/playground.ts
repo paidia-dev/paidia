@@ -5,10 +5,11 @@
  * screen reader what happens, a face of the `Playground` model. No framework: `createElement`,
  * `setAttribute` and `textContent` (`dom.ts`), and the one HTML sink stays the kernel's.
  *
- * The view is parts (D140): the toolbar, the code, the tabs, the selected output's pane and the
- * status (the live region, the indicator, the lines below the code). Each watches its own slice
- * of the model (`slices.ts`, `watch.ts`) and draws only when that slice changed, setting only what
- * differs from what is there; lists keep their nodes. Before the editor is there the
+ * The view is parts (D140): the toolbar, the code, the tabs, the selected output's pane, the
+ * regions (`regions.ts`: what only some pages draw, each in its place) and the status (the live
+ * region, the indicator, the lines below the code). Each watches its own slice of the model
+ * (`slices.ts`, `watch.ts`) and draws only when that slice changed, setting only what differs from
+ * what is there; lists keep their nodes. Before the editor is there the
  * code shows highlighted at once, and the editor replaces it when the playground is first
  * visible, focused or typed into (or when the model needs it: `activate()`); nothing large
  * downloads until the reader presses Run, whose label says how much (D12). Classes are `pg-*`,
@@ -33,10 +34,10 @@ import { type Entry, h, keyedList, set, setText } from "./dom.ts";
 import { createIndicator } from "./indicator.ts";
 import { createViewMessages } from "./messages.ts";
 import { createPane, type Pane } from "./pane.ts";
+import { createRegions, type RegionPlace, regionContext } from "./regions.ts";
 import {
   type CodeSlice,
   codeSlice,
-  inputSlice,
   paneSlice,
   statusSlice,
   tabsSlice,
@@ -82,6 +83,9 @@ export interface PlaygroundView {
 }
 
 const DEFAULT_TOOLBAR = ["run", "stop", "reset"] as const;
+
+/** The places of the regions the playground draws; the pane draws those of its start. */
+const PLACES: readonly RegionPlace[] = ["toolbar-end", "above-code", "below-code", "below-output"];
 
 let nextId = 0;
 
@@ -217,10 +221,8 @@ export function mountPlayground(
     },
   );
 
-  // The fields of the selected output, when it asks the reader for input (D91): a lazy chunk,
-  // fetched once an output asks.
-  let fields: ReturnType<typeof import("./input-fields.ts").mount> | undefined;
-  let fieldsNode: HTMLElement | undefined;
+  // The regions (D140): the input fields of the selected output (D91), and what later rows add.
+  const regions = createRegions(PLACES, regionContext(pg, t), () => layout());
 
   // The selected output's pane, and what it watches.
   let pane: { id: string; view: Pane; off: Disposer } | undefined;
@@ -250,15 +252,6 @@ export function mountPlayground(
   }
   const runOutputs = () => pg.outputs.filter((o) => o.triggers.includes("run"));
   const loading = () => ["loading", "starting"].includes(pg.state.engine);
-  /** An inert button the size of a control, in the toolbar until the first control has loaded: the code does not move (D106). */
-  const hold = h("button", {
-    type: "button",
-    class: "pg-reset pg-hold",
-    disabled: "",
-    tabindex: "-1",
-    "aria-hidden": "true",
-  });
-  hold.textContent = " ";
   const toolbarItems = (): readonly string[] => options.toolbar ?? DEFAULT_TOOLBAR;
   function examples(): readonly ExampleEntry[] {
     return options.examples ?? packageExamples;
@@ -274,6 +267,7 @@ export function mountPlayground(
   function select(id: string): void {
     selected = id;
     parts.tabs.draw();
+    parts.regions.draw();
     parts.status.draw();
   }
 
@@ -334,14 +328,9 @@ export function mountPlayground(
         () => {},
       );
     }
-    // A control that does not apply now is not in the DOM.
-    let pending = false;
-    const names = toolbarItems().filter((name) => {
-      if (!isBuiltIn(name)) return false;
-      const here = ready(name);
-      pending ||= !here;
-      return here;
-    });
+    // A control that does not apply now is not in the DOM. The toolbar's line is kept while one
+    // loads (the base sheet), so the code does not move when it comes.
+    const names = toolbarItems().filter((name) => isBuiltIn(name) && ready(name));
     for (const [name, drawnControl] of drawn)
       if (!names.includes(name)) {
         drawnControl.destroy();
@@ -349,9 +338,6 @@ export function mountPlayground(
         drawn.delete(name);
       }
     for (const name of names) control(name).update();
-    if (pending && names.every((name) => control(name).hidden))
-      toolbar.insertBefore(hold, toolbarSlot);
-    else hold.remove();
     for (const name of names) {
       const node = control(name).node;
       const inputs = [node, ...node.querySelectorAll("button, select, input")].filter((el) =>
@@ -442,7 +428,6 @@ export function mountPlayground(
         : undefined;
     if (shown.copy) set(copySlot, "name", shown.copy);
     drawPane();
-    drawFields();
   }
 
   /** The selected output's pane, made when its tab changes; it watches its own slice. */
@@ -482,20 +467,6 @@ export function mountPlayground(
     pane = undefined;
   }
 
-  /** The selected output's input fields, below the code (D91). */
-  function drawFields(): void {
-    const id = current();
-    const asks = !bare() && id !== undefined && pg.snapshot.input[id] !== undefined;
-    if (asks && !fields)
-      void import("./input-fields.ts").then((m) => {
-        if (destroyed) return;
-        fields = m.mount(pg, t, root);
-        drawFields();
-      });
-    fieldsNode = fields?.(asks ? id : undefined);
-    layout();
-  }
-
   /** Puts the parts' nodes under the root in order, moving only those out of place. */
   function layout(): void {
     const below: (Node | undefined)[] = shown.copy
@@ -506,17 +477,24 @@ export function mountPlayground(
     const nodes = [
       sr,
       bare() ? undefined : toolbar,
+      ...regions.hosts("above-code"),
       editor,
       shown.chain ? usesError : undefined,
       shown.failure ? failure : undefined,
-      fieldsNode,
+      ...regions.hosts("below-code"),
       ...below,
+      ...regions.hosts("below-output"),
     ].filter((n): n is Node => n !== undefined);
     nodes.forEach((node, index) => {
       const at = root.childNodes[index];
       if (at !== node) root.insertBefore(node, at ?? null);
     });
     while (root.childNodes.length > nodes.length) root.lastChild?.remove();
+    // The toolbar's own end: after its controls and the note.
+    for (const host of regions.hosts("toolbar-end"))
+      if (host !== toolbar.lastChild) toolbar.append(host);
+    for (const host of toolbar.querySelectorAll(":scope > .pg-region"))
+      if (!regions.hosts("toolbar-end").includes(host as HTMLElement)) host.remove();
   }
 
   // The cell links ("Uses: Area, Setup").
@@ -587,7 +565,7 @@ export function mountPlayground(
     off: watch(pg, pick, apply),
     draw: () => apply(pick(pg.snapshot)),
   });
-  // In the order of the page: the tabs decide which output the status speaks of.
+  // In this order: the tabs decide which output the regions and the status speak of.
   const parts = {
     toolbar: part(toolbarSlice(pg, facts), drawToolbar),
     code: part(
@@ -595,7 +573,10 @@ export function mountPlayground(
       drawCode,
     ),
     tabs: part(tabsSlice, drawTabs),
-    fields: part(inputSlice, drawFields),
+    regions: part(
+      (s) => regions.pick(s, bare() ? undefined : { output: current() }),
+      (values) => regions.draw(values),
+    ),
     status: part(statusSlice, drawStatus),
   };
   /** Every part again: the options or the words changed. */
@@ -620,6 +601,7 @@ export function mountPlayground(
       indicator.destroy();
       controls.destroy();
       tabs.destroy();
+      regions.destroy();
       dropPane();
       messages.destroy();
       container.replaceChildren();

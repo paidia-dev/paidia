@@ -81,6 +81,3 @@ export const paneSlice = (output: string) => (s: PlaygroundSnapshot) => ({
   hovered: s.hovered,
   bands: s.bands,
 });
-
-/** The fields of the outputs that ask the reader for input up front (D91). */
-export const inputSlice = (s: PlaygroundSnapshot) => s.input;

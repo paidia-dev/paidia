@@ -220,9 +220,9 @@
   ::slotted(:is(span, div)[slot]) {
     display: contents;
   }
-  /* The blank button that keeps the toolbar's line while its controls load (D106, D130). */
-  .pg-hold {
-    visibility: hidden;
+  /* A region's host adds no box: its view's element is the region (D140). */
+  .pg-region {
+    display: contents;
   }
   /*! required:end */
 
@@ -273,6 +273,15 @@
     border-bottom: var(--pg-border-width, var(--pgd-border-width)) solid
       var(--pg-border, var(--pgd-border));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+  }
+  /* The toolbar keeps a control's line while its controls load: the code does not move (D106, D140). */
+  .pg-toolbar {
+    min-block-size: var(--pg-control-height, var(--pgd-control-height));
+  }
+  @media (pointer: coarse) {
+    .pg-toolbar {
+      min-block-size: 44px;
+    }
   }
   .pg-language,
   .pg-pane-title {

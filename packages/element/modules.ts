@@ -252,7 +252,8 @@ export const MODULES = {
     reach: "page",
   },
   "remote-notice": {
-    holds: "the consent question for the site's remote, in the pane of the run that asked (D93)",
+    holds:
+      "a region: the consent question for the site's remote, at the start of the pane of the run that asked (D93, D140)",
     by: ["a held-back press of Run (D93)", "only the language server on a remote (D125)"],
     loads: "use",
     needs: ["playground"],
@@ -511,7 +512,7 @@ export const MODULES = {
   },
   "input-fields": {
     holds:
-      "the fields of an output that asks for input up front (a text area, a line, radio groups) and their layout",
+      "a region: the fields of an output that asks for input up front (a text area, a line, radio groups) and their layout (D140)",
     by: ["a playground with `inputs`, once its selected output declares input"],
     loads: "mount",
     needs: ["playground", "input"],

@@ -23,6 +23,8 @@ import { createPlayground } from "../../packages/core/facade.ts";
 import { FEATURES } from "../../packages/core/features/table.ts";
 import { createModel, type Model } from "../../packages/core/model/model.ts";
 import type { PlaygroundUpdate } from "../../packages/core/model/types.ts";
+import { createTranslator } from "../../packages/core/i18n.ts";
+import { regionContext } from "../../packages/view/regions.ts";
 import {
   type CallOptions,
   type Calls,
@@ -365,8 +367,9 @@ const harness = {
   },
   /**
    * The kernel's wall (D111, D137): what a page reaches, after a run in a real frame: a
-   * connection, a model, the host a site's feature gets, and the API of each feature of the core's
-   * table. `tests/wall.spec.ts` walks them through every property and getter; `close()` ends them.
+   * connection, a model, the host a site's feature gets, the API of each feature of the core's
+   * table, and what a region's view is given (D140). `tests/wall.spec.ts` walks them through every
+   * property and getter; `close()` ends them.
    */
   async wall(id: string, code: string) {
     configure({ base: "/" });
@@ -392,7 +395,8 @@ const harness = {
     let host: unknown;
     (pg as unknown as Model).use({ name: "acme.wall", install: (given) => (host = given) });
     const ran = await pg.run("run");
-    const roots: Record<string, unknown> = { connection: conn, model: pg, host };
+    const region = regionContext(pg, () => createTranslator("en"));
+    const roots: Record<string, unknown> = { connection: conn, model: pg, host, region };
     for (const row of FEATURES) roots[`feature(${row.name})`] = await pg.feature(row.name);
     return {
       roots,

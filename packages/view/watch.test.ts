@@ -8,14 +8,8 @@ import type { Item, Manifest } from "../protocol/index.ts";
 import type { EditorAdapter, EditorOptions } from "../core/editor.ts";
 import { createPlayground, type Playground } from "../core/facade.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
-import {
-  codeSlice,
-  inputSlice,
-  paneSlice,
-  statusSlice,
-  tabsSlice,
-  toolbarSlice,
-} from "./slices.ts";
+import { createRegions, type ViewContext } from "./regions.ts";
+import { codeSlice, paneSlice, statusSlice, tabsSlice, toolbarSlice } from "./slices.ts";
 import { watch } from "./watch.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -113,7 +107,12 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 
 /** Each part's pick watched, and how many times each drew. */
 function parts(pg: Playground) {
-  const drawn = { toolbar: 0, code: 0, tabs: 0, status: 0, pane: 0, input: 0 };
+  const drawn = { toolbar: 0, code: 0, tabs: 0, status: 0, pane: 0, regions: 0 };
+  const regions = createRegions(
+    ["toolbar-end", "above-code", "below-code", "output-start", "below-output"],
+    {} as ViewContext,
+    () => {},
+  );
   const count = (name: keyof typeof drawn) => () => {
     drawn[name]++;
   };
@@ -131,7 +130,7 @@ function parts(pg: Playground) {
     watch(pg, tabsSlice, count("tabs")),
     watch(pg, statusSlice, count("status")),
     watch(pg, paneSlice("run"), count("pane")),
-    watch(pg, inputSlice, count("input")),
+    watch(pg, (s) => regions.pick(s, { output: "run" }), count("regions")),
   ];
   return {
     drawn,
@@ -174,7 +173,7 @@ describe("the view's parts", () => {
   it("each draws once at the start, and the tabs again when the package names its outputs", async () => {
     const pg = rig();
     const view = parts(pg);
-    expect(view.drawn).toEqual({ toolbar: 1, code: 1, tabs: 1, status: 1, pane: 1, input: 1 });
+    expect(view.drawn).toEqual({ toolbar: 1, code: 1, tabs: 1, status: 1, pane: 1, regions: 1 });
     await pg.ready;
     await settle();
     expect(view.drawn.tabs).toBe(2);
@@ -194,7 +193,7 @@ describe("the view's parts", () => {
     page.type("+");
     await settle();
     expect(pg.snapshot.code).toBe("let x = 1 +");
-    expect(view.drawn).toEqual({ toolbar: 0, code: 0, tabs: 0, status: 0, pane: 0, input: 0 });
+    expect(view.drawn).toEqual({ toolbar: 0, code: 0, tabs: 0, status: 0, pane: 0, regions: 0 });
     // A run is news to the toolbar (Stop), the status and the pane, not to the tabs.
     await pg.run();
     await settle();
@@ -215,7 +214,7 @@ describe("the view's parts", () => {
     view.reset();
     pg.applyChanges([{ from: 0, to: 0, insert: "b" }]);
     await settle();
-    expect(view.drawn).toEqual({ toolbar: 0, code: 1, tabs: 0, status: 0, pane: 0, input: 0 });
+    expect(view.drawn).toEqual({ toolbar: 0, code: 1, tabs: 0, status: 0, pane: 0, regions: 0 });
     view.off();
   });
 

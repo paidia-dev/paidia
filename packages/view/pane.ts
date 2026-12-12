@@ -4,8 +4,8 @@
  * items, as the tab view shows the selected one. The pane draws what every page has (text and
  * ANSI items, the failure's words, the placeholder and the page's own copy of the output through
  * a named slot); each other kind of item is a view of its own, loaded with the first item of its
- * kind (`item.ts`), and the remote's consent question loads when it is asked (`remote-notice.ts`).
- * Nothing of them is on a page whose outputs print text.
+ * kind (`item.ts`), and the regions of its start (the remote's consent question, D140) load when
+ * they first show (`regions.ts`). Nothing of them is on a page whose outputs print text.
  *
  * Showing an output makes it live (`follow`): a `change` or `demand` output is produced once the
  * engine is ready and it is empty or stale. A `run` output shows "Press Run" until Run fills it.
@@ -21,7 +21,7 @@ import type { Item } from "../protocol/index.ts";
 import { h, keyedList, set, setText } from "./dom.ts";
 import { createItemEntry, type ItemEnv } from "./item.ts";
 import { type Linker, linkerFor } from "./linker.ts";
-import type { RemoteNotice } from "./remote-notice.ts";
+import { createRegions, regionContext } from "./regions.ts";
 
 export interface PaneOptions {
   pg: Playground;
@@ -30,7 +30,7 @@ export interface PaneOptions {
   role?: string;
   id?: string;
   labelledBy?: string;
-  /** Show the consent question here, when a press of Run was held back (D93). */
+  /** Draw the regions of the pane's start: the consent question, when a press of Run was held back (D93). */
   notice?: boolean;
   chrome?: "full" | "none";
   /** The element that holds the pane: a view the site wrote gets its host in its light DOM (D124). */
@@ -51,16 +51,6 @@ export function createPane(options: PaneOptions): Pane {
   const release = pg.follow(output);
   const linker: Linker = linkerFor(pg, () => pg.output(output).firstLine);
   let destroyed = false;
-  /** How many held-back presses the reader has answered with Cancel. */
-  let dismissed = 0;
-  /** The reader said "not now" to checking the code on the remote (D125). */
-  let notNow = false;
-  let notice: RemoteNotice | undefined;
-  let askedNotice = false;
-  /** The held-back presses this pane has seen (`remote.asks`): one more is a press of the reader's. */
-  let seen = 0;
-  /** A press raised the question before its chunk came: it takes focus when drawn. */
-  let pressed = false;
 
   const srRunning = h("span", { class: "pg-sr" });
   const status = h("p", { part: "status" });
@@ -101,47 +91,22 @@ export function createPane(options: PaneOptions): Pane {
   );
   root.append(slot, itemsStart);
 
-  /**
-   * The consent question: loaded when a held-back press asks, gone when answered. It takes focus
-   * only when the reader's own press raised it (`press`), so that a keyboard reader answers it at
-   * once. Raised otherwise (a foreign text the reader agreed to send, then typed in, needs a new
-   * yes) it takes none: the pane's live region announces it, and every key the reader types goes
-   * on to the editor, never to its button.
-   */
-  function question(asking: boolean, press = false): void {
-    if (!asking) {
-      notice?.destroy();
-      notice?.node.remove();
-      notice = undefined;
-      askedNotice = false;
-      pressed = false;
-      return;
+  // The regions of the pane's start, before everything else in it.
+  const regions = createRegions(
+    options.notice ? ["output-start"] : [],
+    regionContext(pg, options.translator),
+    () => placeRegions(),
+  );
+  let placed: readonly HTMLElement[] = [];
+  function placeRegions(): void {
+    const hosts = regions.hosts("output-start");
+    for (const host of placed) if (!hosts.includes(host)) host.remove();
+    let at = root.firstChild;
+    for (const host of hosts) {
+      if (at !== host) root.insertBefore(host, at);
+      at = host.nextSibling;
     }
-    if (notice) {
-      notice.update();
-      if (press && !pg.state.remote?.check) notice.focus();
-      return;
-    }
-    pressed ||= press;
-    if (askedNotice) return;
-    askedNotice = true;
-    void import("./remote-notice.ts").then(
-      (m) => {
-        if (destroyed || !askedNotice) return;
-        notice = m.createRemoteNotice(pg, options.translator, () => {
-          if (pg.state.remote?.check) notNow = true;
-          else dismissed = pg.state.remote?.asks ?? 0;
-          update();
-        });
-        root.prepend(notice.node);
-        // The question of a press takes focus; the one that only offers to check the code does not.
-        if (pressed && !pg.state.remote?.check) notice.focus();
-        pressed = false;
-      },
-      () => {
-        askedNotice = false;
-      },
-    );
+    placed = hosts;
   }
 
   function update(): void {
@@ -153,16 +118,7 @@ export function createPane(options: PaneOptions): Pane {
     const stale = pg.state.stale.includes(output);
     const empty = snapshot.items.length === 0 && !running;
     const triggers = decl?.triggers ?? [];
-    const remote = pg.state.remote;
-    const asks = remote?.asks ?? 0;
-    const press = asks > seen;
-    seen = Math.max(seen, asks);
-    question(
-      options.notice === true &&
-        remote?.status === "consent" &&
-        (remote.check ? !notNow : asks > dismissed),
-      press,
-    );
+    regions.draw(regions.pick(pg.snapshot, { output }));
     set(
       root,
       "class",
@@ -209,7 +165,7 @@ export function createPane(options: PaneOptions): Pane {
       destroyed = true;
       release();
       items.destroy();
-      question(false);
+      regions.destroy();
     },
   };
 }

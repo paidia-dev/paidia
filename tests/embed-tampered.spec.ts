@@ -23,6 +23,7 @@ const KINDS = {
   "the editor": "editor",
   "a part of the editor": "editor-lsp",
   "an item view": "view-table",
+  "a region": "input-fields",
   "what every item view is given": "host",
   "the diagnosis of a frame": "diagnose",
   "the HTML sink": "html",
@@ -100,8 +101,8 @@ test.afterAll(() => {
 });
 
 /**
- * Opens the page, which asks for a diagnosis: a marked playground that keeps its edits, in an
- * inline frame, whose `Lines` output is a table.
+ * Opens the page, which asks for a diagnosis: a marked playground that keeps its edits and asks
+ * for input up front, in an inline frame, whose `Lines` output is a table.
  */
 async function open(page: Page, names: string[], loader: boolean, runs = true): Promise<void> {
   tampered = names;
@@ -127,7 +128,7 @@ async function open(page: Page, names: string[], loader: boolean, runs = true): 
     `configure({ base: "${CDN}/echo/cdn/", integrity: "${sri("echo/cdn/index.json", "sha256")}", frames: "inline" });`,
     'await diagnoseSandbox("/no-frame");',
     "</script></head><body><main>",
-    '<paidia-playground id="p" language="echo" autorun storage="local">echo "hi"</paidia-playground>',
+    '<paidia-playground id="p" language="echo" autorun storage="local" inputs>echo "hi"</paidia-playground>',
     "</main></body></html>",
   ].join("\n");
   await page.goto(SITE);
