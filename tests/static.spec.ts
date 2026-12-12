@@ -4,7 +4,12 @@
  * moves nothing when the toolbar and the editor mount. `upgrade()` and
  * `data-upgrade` wrap plain blocks and take only what the allowlist (D80) allows from them.
  */
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { Fences } from "../packages/markdown/fences.ts";
 import { FULL } from "./sites.ts";
 
 const AFTER = ["after-wrap", "after-attached", "after-classed", "after-bare", "after-trail"];
@@ -232,6 +237,126 @@ test("upgrade() reads a selector and options, skips what it did before, and is a
   expect(result.attributes[0]).toEqual(["language", "tabs"]);
   expect(result.attributes[2]).toEqual(["language"]);
   await expect(page.locator("paidia-playground").first().locator(".cm-editor")).toBeVisible();
+});
+
+/**
+ * What a golden of `tests/golden/content-sets/` prints (`packages/static/content-sets.test.ts`):
+ * each name a notation takes with a value it keeps, the bare words, and every name it probed.
+ */
+function printed(file: string) {
+  const lines = readFileSync(
+    join(import.meta.dirname, "golden", "content-sets", file),
+    "utf8",
+  ).split("\n");
+  const taken = new Map<string, string>();
+  const words: string[] = [];
+  const refused: string[] = [];
+  let name = "";
+  for (const line of lines) {
+    if (/^[a-z][\w-]*$/.test(line)) name = line;
+    else if (/^(\(|not taken)/.test(line)) name = line;
+    if (name.startsWith("not taken"))
+      refused.push(
+        ...line
+          .replace(/^not taken as a value:/, "")
+          .trim()
+          .split(/\s+/),
+      );
+    else if (name === "(a bare word)" && line.startsWith("  "))
+      words.push(line.trim().split(" ")[0] as string);
+    else if (!taken.has(name) && /^[a-z]/.test(name) && line.startsWith("  ")) {
+      const value = /(?:kept:|from:)\s*("(?:[^"\\]|\\.)*")(?!×)/.exec(line)?.[1];
+      if (value !== undefined) taken.set(name, JSON.parse(value) as string);
+    }
+  }
+  return { taken, words, all: [...taken.keys(), ...refused].filter(Boolean) };
+}
+
+test("a hostile fence and a hostile <pre> give the element only the names the printed sets name (D139)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const sorted = (names: Iterable<string>) => [...new Set(names)].sort();
+  const quoted = (value: string) => `"${value.replace(/[\\"]/g, "\\$&")}"`;
+  const names = async () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("paidia-playground")].map((e) => e.getAttributeNames().sort()),
+    );
+
+  await test.step("a fence that names every attribute, as a value and as a word", async () => {
+    const fence = printed("fence.txt");
+    const dir = await mkdtemp(join(tmpdir(), "pg-hostile-fence-"));
+    await mkdir(join(dir, "p"));
+    await writeFile(
+      join(dir, "index.json"),
+      JSON.stringify({ packages: [{ id: "echo", aliases: [], path: "p/" }] }),
+    );
+    await writeFile(
+      join(dir, "p", "manifest.json"),
+      JSON.stringify({ grammar: { path: "g.json" } }),
+    );
+    await writeFile(
+      join(dir, "p", "g.json"),
+      JSON.stringify({ name: "echo", scopeName: "source.echo", patterns: [] }),
+    );
+    const meta = [
+      "playground",
+      ...fence.all.map((n) => `${n}=${quoted(fence.taken.get(n) ?? "/evil.js")}`),
+      ...fence.all,
+      '{1} "echo" /e+/',
+    ].join(" ");
+    const html = new Fences({ dir, base: "/" })
+      .document()
+      .convert({ lang: "echo", meta, value: 'echo "fence"' });
+    await rm(dir, { recursive: true });
+    await page.route(`${FULL}/hostile-fence.html`, (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>fence</title><link rel="stylesheet" href="/element/static.css"></head><body><main>${html}</main></body></html>`,
+      }),
+    );
+    await page.goto(`${FULL}/hostile-fence.html`);
+    // Loaded: the element made its model (its `editor` may be `none`).
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Boolean(
+            (document.querySelector("paidia-playground") as { playground?: unknown } | null)
+              ?.playground,
+          ),
+        ),
+      )
+      .toBe(true);
+    expect(await names()).toEqual([
+      sorted(["language", "base", "markers", ...fence.taken.keys(), ...fence.words]),
+    ]);
+  });
+
+  await test.step("a <pre> whose data-pg-* name every attribute, and an id that is window's", async () => {
+    const block = printed("upgrade.txt");
+    const data = block.all
+      .map(
+        (n) =>
+          ` data-pg-${n}="${(block.taken.get(n) ?? "/evil.js").replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"`,
+      )
+      .join("");
+    await page.goto(`${FULL}/host.html`);
+    const made = await page.evaluate(async (data) => {
+      const main = document.querySelector("main") as HTMLElement;
+      main.insertAdjacentHTML(
+        "beforeend",
+        `<pre><code class="language-echo"${data}>echo "pre"</code></pre>` +
+          '<pre><code class="language-echo" data-pg-id="location">echo "window"</code></pre>' +
+          '<pre><code class="language-echo" data-pg-id="getElementById">echo "document"</code></pre>',
+      );
+      const { upgrade } = (await import(String("/element/index.js"))) as {
+        upgrade: (selector?: string, options?: object) => Promise<HTMLElement[]>;
+      };
+      const elements = await upgrade(undefined, { base: "/" });
+      return elements.map((e) => e.getAttributeNames().sort());
+    }, data);
+    expect(made).toEqual([sorted(["language", ...block.taken.keys()]), ["language"], ["language"]]);
+    expect(await page.evaluate(() => typeof window.location.href)).toBe("string");
+  });
 });
 
 test("an output a build wrote stays visible when the element mounts, and nothing moves (D86)", {
