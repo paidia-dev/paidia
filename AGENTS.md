@@ -45,10 +45,9 @@ and not built:
 Next, the rest of D133 to D143 (the decision's file comes with the work): every `import()` as the
 value of a `load` property (21 files are still exempt, D135); every validator on `schema.ts`; one
 feature host (the rest of D137); `extend()` and editor parts per rung; attributes as a table; view
-parts that redraw only for their own state; one matcher for headers, used by the server and by
-`paidia verify`, and a schema for the remote's limits file (D142). Then, by D108's table: sessions
-kept between runs (W22), input during a run (W21), behaviour lost to size restored, the documents,
-the release candidate (W27). Before 1.0.0, a review of security and of the public API.
+parts that redraw only for their own state. Then, by D108's table: sessions kept between runs
+(W22), input during a run (W21), behaviour lost to size restored, the documents, the release
+candidate (W27). Before 1.0.0, a review of security and of the public API.
 
 ## Hard rules
 
@@ -135,9 +134,9 @@ no other.
 | `packages/themes/` | the theme presets and the builder page (D83) |
 | `packages/testing/` | helpers for browser tests, for any project (D69) |
 | `packages/worker/` | the library for a worker written in TypeScript: `serve()` handles each method by its row and answers parameters that do not fit with `InvalidParams` (D77, D133) |
-| `packages/remote/` | the server that runs a site's engines in jails (D71). AGPL-3.0-or-later |
+| `packages/remote/` | the server that runs a site's engines in jails (D71), its limits read by a schema (`limits.ts`, D142). AGPL-3.0-or-later |
 | `packages/build/` | the `paidia` command (`cli.ts`) and what it runs: packages, playgrounds directories, engines, npm packages (D67, D68, D82); the main npm package's exports as data (`npm-exports.ts`) and its tree for a bundler (`npm-dist.ts`, D135) |
-| `packages/headers/`, `packages/serve/` | headers as data, rendered per host; a built directory served with them (D68, D75) |
+| `packages/headers/`, `packages/serve/` | headers as data, rendered per host, and the one reading of a rule's pattern (`patternMatches`, `headersAt`); a built directory served with them (D68, D75, D142) |
 | `packages/conformance/` | the conformance kit (D20); its echo fixture is 0BSD |
 | `locales/` | the translators' files and the catalogues; a locale ships once an agent other than its translator checked it (D103) |
 | `schemas/` | JSON Schemas printed from `packages/protocol` |
