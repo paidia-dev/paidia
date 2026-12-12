@@ -53,7 +53,8 @@ A fence may be written by a stranger, so the plugins pass on very little:
   makes a cell build on earlier ones: ` ```python playground id=defs ` and
   ` ```python playground depends-on=defs ` run the second after the first's document (D92);
   its `label` is what the "Uses:" link shows;
-- the flags `readonly`, `precompute` and `autorun`, and `markers` (the plain marks, printed back);
+- the flags `readonly`, `precompute`, `autorun`, `diff` and `bands`, and `markers` (the plain
+  marks, printed back);
 - more only where the site's build names them (`allow`, below): `toolbar`, `keymap`, `disable`,
   `start`, `live`;
 - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`, `storage-key`, `share`, `load`,

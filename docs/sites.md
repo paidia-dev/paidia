@@ -52,8 +52,8 @@ its code, its language and a few harmless attributes from the content, and nothi
 what may run: `src`, `remote`, `base`, `storage`, `share`, `load`, the sandbox and the rest come
 from the site's own script (`configure()`) or its own templates, never from Markdown (AGENTS.md,
 rule 5). `upgrade()` enforces it with an allowlist of `data-pg-*` attributes
-(`id`, `depends-on`, `markers`, `argv`, `title`, `label`, `tabs`, `editor`, `readonly`,
-`autorun`).
+(`id`, `depends-on`, `markers`, `argv`, `inputs`, `title`, `label`, `tabs`, `editor`, `readonly`,
+`autorun`): the attribute table's `content` column (`packages/data/attributes.ts`, D139).
 
 ## Forms and events
 

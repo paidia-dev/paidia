@@ -90,10 +90,12 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   origin); a closed set of message types, strict shapes, ten-second timeouts, no `eval`,
   `Function` or dynamic import from a message. The client's outer iframe has no `sandbox`
   attribute (a cross-origin page), and the `allow-same-origin` bundle check passes on it.
-- **Page-supplied configuration is narrow.** `upgrade()` reads only the code, its language
-  class and `data-pg-*` of `id`, `depends-on`, `markers`, `argv`, `inputs`, `title`, `label`, `tabs`;
-  `/regex/` markers never from an upgraded `<pre>`, a share link or storage. The static view
-  renders only safe kinds as escaped text.
+- **Page-supplied configuration is narrow.** What content (a fence, `upgrade()`'s `data-pg-*`,
+  the static renderer) may set is the `content` column of the attribute table
+  (`packages/data/attributes.ts`, D139); `tests/golden/content-sets/` prints each notation's
+  accepted set, and a change to it needs the author's approval. `upgrade()` reads only the code,
+  its language class and those `data-pg-*`; `/regex/` markers never from an upgraded `<pre>`, a
+  share link or storage. The static view renders only safe kinds as escaped text.
 - **Escape tests.** Every change to the frame or its policies keeps the Playwright escape
   tests (origin, cookies, storage, network, `parent`, `top`) passing in Chromium, Firefox
   and WebKit. They are tables: `packages/sandbox/<switch>/expected.json` (the default's is
