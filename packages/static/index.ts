@@ -17,16 +17,23 @@
  * reads as no markup, for the element to seed) and, as `itemsToHtml` draws
  * them, in a `<div>` a crawler reads.
  *
- * What may become an attribute of the element is a list: `FENCE_ATTRIBUTES`
- * (cleaned) and the flags `readonly`, `autorun`, `diff`, `bands` and `precompute` come from `input`,
- * which may carry text of a stranger (a Markdown fence); `options.attributes`
- * is the site's own and is written as given, its names checked.
+ * What may become an attribute of the element is the attribute table's `content.static` column
+ * (`data/attributes.ts`, D139): its text values (cleaned as a fence's) and flags come from
+ * `input`, which may carry text of a stranger (a Markdown fence); `options.attributes` is the
+ * site's own and is written as given, its names checked.
  */
+import {
+  ATTRIBUTES,
+  type AttributeRow,
+  type AttributeTable,
+  contentNames,
+  type GLOBAL_CONTENT,
+  type PlaygroundAttribute,
+} from "../data/attributes.ts";
 import { splitDiff } from "../data/diff-fence.ts";
 import {
   type FenceRole,
   FENCE_ROLES,
-  FENCE_ATTRIBUTES,
   cleanFenceAttribute,
   type LineMark,
   type Marker,
@@ -47,6 +54,29 @@ import { type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
 
 export { itemsToHtml } from "../data/items-html.ts";
 
+/** The rows of the attribute table of a type that the static renderer's input may set. */
+type StaticRows<Type> = {
+  [K in PlaygroundAttribute]: (typeof ATTRIBUTES)[K] extends {
+    readonly type: Type;
+    readonly content: { readonly static: true };
+  }
+    ? K
+    : never;
+}[PlaygroundAttribute];
+
+/**
+ * What `input.attributes` may hold: the attribute table's `content.static` (D139), with `id` and
+ * `title`; text, cleaned as a fence's, and flags. `markers` is a field of its own.
+ */
+export type StaticAttributes = {
+  readonly [K in
+    | keyof typeof GLOBAL_CONTENT
+    | Exclude<StaticRows<Exclude<AttributeRow["type"], "boolean">>, "markers">]?: string;
+} & { readonly [K in StaticRows<"boolean">]?: boolean };
+
+/** The names `input.attributes` may set, in the order they are written. */
+const STATIC_NAMES = contentNames((c) => c.static === true).filter((name) => name !== "markers");
+
 export interface StaticInput {
   /** The language package's id: the element's `language`. */
   language: string;
@@ -56,7 +86,7 @@ export interface StaticInput {
   markers?: string | readonly Marker[];
   /** Outputs computed in advance, shown to a reader with no script and seeded into the element. */
   outputs?: readonly unknown[];
-  /** `id`, `depends-on`, `argv`, `inputs`, `title`, `label`, `tabs` (cleaned), `readonly`, `autorun`, `diff`, `bands` and `precompute`; nothing else. */
+  /** `StaticAttributes`: text (cleaned as a fence's) and flags of the attribute table's `content.static`; nothing else. */
   attributes?: Readonly<Record<string, string | boolean>>;
   /** Code that goes before and around the reader's, as the element reads it (D49). */
   parts?: Partial<Record<FenceRole, string>>;
@@ -67,7 +97,7 @@ export interface StaticOptions extends ItemsHtmlOptions {
   highlight?: (language: string, code: string) => readonly CodeToken[] | undefined;
   /** Where the packages are served from: the element's `base`. */
   base?: string;
-  /** The site's own attributes of the element, written as given (names `[a-z][a-z0-9-]*`). */
+  /** The site's own attributes of the element, written as given (names `[a-z][a-z0-9-]*`); one wins over the content's of the same name. */
   attributes?: Readonly<Record<string, string | boolean>>;
   /** A regular expression in a `markers` string is the page author's, never a Markdown fence's (default: refused). */
   regex?: boolean;
@@ -184,20 +214,24 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
       ? diffTokens(input.code, input.language, options.highlight)
       : options.highlight(input.language, input.code)
     : undefined;
+  // The site's own attributes: one of them wins over the content's of the same name.
+  const site = Object.entries(options.attributes ?? {}).filter(
+    ([name]) => NAME.test(name) && name !== "language",
+  );
+  const bySite = new Set(site.map(([name]) => name));
   let attrs = attribute("language", input.language);
   attrs += attribute("base", options.base);
-  for (const name of FENCE_ATTRIBUTES) {
+  for (const name of STATIC_NAMES) {
+    if (bySite.has(name)) continue;
     const raw = given[name];
-    attrs += attribute(name, typeof raw === "string" ? cleanFenceAttribute(name, raw) : undefined);
+    attrs +=
+      (ATTRIBUTES as AttributeTable)[name]?.type === "boolean"
+        ? attribute(name, raw === true)
+        : attribute(name, typeof raw === "string" ? cleanFenceAttribute(name, raw) : undefined);
   }
-  attrs += attribute("readonly", given["readonly"] === true);
-  attrs += attribute("autorun", given["autorun"] === true);
-  attrs += attribute("diff", diff);
-  attrs += attribute("bands", given["bands"] === true);
-  attrs += attribute("precompute", given["precompute"] === true);
-  if (markers.length > 0) attrs += attribute("markers", printMarkers(markers));
-  for (const [name, value] of Object.entries(options.attributes ?? {}))
-    if (NAME.test(name) && name !== "language") attrs += attribute(name, value);
+  if (markers.length > 0 && !bySite.has("markers"))
+    attrs += attribute("markers", printMarkers(markers));
+  for (const [name, value] of site) attrs += attribute(name, value);
 
   const templates = FENCE_ROLES.map((role) => {
     const text = input.parts?.[role];

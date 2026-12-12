@@ -45,6 +45,21 @@ describe("renderStatic", () => {
     );
   });
 
+  test("the site's own attribute wins over the content's of the same name", () => {
+    const html = renderStatic(
+      {
+        language: "echo",
+        code: "x",
+        markers: "{1}",
+        attributes: { id: "content", readonly: true },
+      },
+      { attributes: { id: "site", readonly: false, markers: "{1}" } },
+    );
+    expect(html).toBe(
+      '<paidia-playground language="echo" id="site" markers="{1}"><pre class="pg-static"><code><mark class="pg-line-mark">x\n</mark></code></pre></paidia-playground>',
+    );
+  });
+
   test("a regex in a markers string needs the page author's say", () => {
     expect(renderStatic({ language: "echo", code: "a1", markers: "/\\d/" })).not.toContain("<mark");
     expect(
