@@ -29,6 +29,12 @@ const EDITORS = {
 };
 
 /**
+ * A control's key in the editor (D116, D138): what the editor gives each key press to. Its chunk
+ * comes with the editor's.
+ */
+const KEYS = { load: () => import("../editor/keys.ts").then((m) => m.keyPresser) };
+
+/**
  * The site's CodeMirror extensions (D124): `configure({ editorExtensions })` and the playground's
  * own. Their module loads only when some are given.
  */
@@ -323,11 +329,12 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   // editor gets the highlighter at every rung.
   const plain = editorRung(me) === "plain" && !me.attach.adapter;
   // The highlighter's chunk comes with the editor's; the grammar is fetched once the package is known.
-  const [createEditor] = await Promise.all([
+  const [createEditor, keyPresser] = await Promise.all([
     me.attach.adapter ??
       (plain
         ? (EDITORS.plain.load() as Promise<unknown> as Promise<EditorFactory>)
         : EDITORS.codemirror.load()),
+    KEYS.load(),
     plain ? undefined : HIGHLIGHTER.load(),
     me.session.ready,
     me.document.loaded,
@@ -377,7 +384,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     ...(l.manifest.editor?.wordChars ? { wordChars: l.manifest.editor.wordChars } : {}),
     ...(options.disable ? { disable: options.disable } : {}),
     unavailable: () => UNAVAILABLE[me.state.current.server] ?? "nothingYet",
-    onRun: (event) => void me.model.run(undefined, { by: event ?? "host" }).catch(() => {}),
+    onKey: keyPresser(me.model),
     onHover: (position) => {
       for (const client of me.hosts.clients) client.hover?.(position);
     },

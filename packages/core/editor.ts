@@ -438,8 +438,12 @@ export interface EditorOptions {
   language: string;
   indent?: string;
   readOnly?: boolean;
-  /** Ctrl/⌘+Enter; `event` is the key press (D115: the reader's action). */
-  onRun?: (event: KeyboardEvent | undefined) => void;
+  /**
+   * Each key pressed in the editor, before the editor's own keys: `true` when it pressed a
+   * control (D116, D138), and the editor does nothing else with it. The event is the reader's
+   * action (D115). With it, the editor's description says Ctrl/⌘+Enter runs.
+   */
+  onKey?: (event: KeyboardEvent) => boolean;
   /** After each update that changed the code; `remote` when only remote changes did. */
   onChange?: (text: string, remote: boolean) => void;
   /** The prefix changed in place (`setPrefix`): the offset in the document where the code starts now. */
@@ -687,7 +691,7 @@ export function createEditor(options: EditorOptions): Editor {
   description.id = described;
   description.hidden = true;
   let t = options.text ?? createTranslator(resolveLanguage(options.host));
-  description.textContent = keysDescription(!!options.onRun, t);
+  description.textContent = keysDescription(!!options.onKey, t);
   const said = document.createElement("div");
   said.className = "pg-sr";
   said.setAttribute("aria-live", "polite");
@@ -713,8 +717,6 @@ export function createEditor(options: EditorOptions): Editor {
   let start = layout.end;
   let server: ServerExtensions | undefined;
   const code = (doc: Text) => doc.sliceString(start);
-  /** The last key pressed here: Mod+Enter's run passes it as the reader's action (D115). */
-  let lastKey: KeyboardEvent | undefined;
   const view = new EditorView({
     parent,
     root,
@@ -722,11 +724,14 @@ export function createEditor(options: EditorOptions): Editor {
       doc: layout.text + options.doc,
       extensions: [
         prefixExtension(layout, t, options.reserve === true),
+        // A control's key (`editor/keys.ts` says which keys a control may take), before the
+        // editor's own keys and Vim's.
         Prec.highest(
           EditorView.domEventHandlers({
             keydown: (event) => {
-              lastKey = event;
-              return false;
+              if (!options.onKey?.(event)) return false;
+              event.preventDefault();
+              return true;
             },
           }),
         ),
@@ -748,18 +753,6 @@ export function createEditor(options: EditorOptions): Editor {
         phrases.of(EditorState.phrases.of(editorPhrases(t))),
         field.of(fieldAttributes()),
         keymap.of([
-          ...(options.onRun
-            ? [
-                {
-                  key: "Mod-Enter",
-                  run: () => {
-                    options.onRun?.(lastKey);
-                    return true;
-                  },
-                  preventDefault: true,
-                },
-              ]
-            : []),
           ...closeBracketsKeymap,
           ...completionKeymap,
           {
@@ -857,7 +850,7 @@ export function createEditor(options: EditorOptions): Editor {
 
   const setTranslator = (next: Translator): void => {
     t = next;
-    description.textContent = keysDescription(!!options.onRun, t);
+    description.textContent = keysDescription(!!options.onKey, t);
     view.dispatch({
       effects: [
         phrases.reconfigure(EditorState.phrases.of(editorPhrases(t))),

@@ -6,6 +6,8 @@
 |---|---|---|
 | a control's `press(pg, event, snapshot)` got a `Playground` | it gets a `PlaygroundCore` (`paidia/core`): the core's members and `feature()`, which a model from `createModel()` is too. A feature's method is reached through `feature()`; a feature's snapshot key may be missing, and a control's `snapshot.capabilities` is missing on a model without `lsp` | `pg.format()` to `(await pg.feature("lsp")).format()`, `pg.pin(…)` to `(await pg.feature("diff")).pin(…)` |
 | `EditorOptions.extensions`, the site's CodeMirror extensions given to `createEditor` | gone: the model extends `editorExtensions` into the editor through `extend()` | none: call `editor.extend(extensions)` after `createEditor` |
+| `EditorOptions.onRun(event)`, called on Ctrl/⌘+Enter (an editor of the site's own, `attach(host, { editor })`) | `EditorOptions.onKey(event)`, called with each `keydown`; `true` when the key pressed a control (`keyed()` of `paidia/controls`, Run's `Mod-Enter` among them) | none: call `options.onKey?.(event)` in the editor's `keydown` listener, and `event.preventDefault()` when it returns `true` |
+| `defineControl({ key })` took a key with no Ctrl, Alt or Meta (`a`, `Shift-x`, `Escape`, `Tab`) | it throws a `TypeError`: such a key types or moves in the editor, and no control takes it; F1 to F24 stay allowed | none: give the control a key with `Mod`, `Alt` or a function key |
 
 ## One host for every feature (D137)
 

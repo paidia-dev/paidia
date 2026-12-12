@@ -6,7 +6,8 @@
  *
  * - **The browser's own field**: touch, spelling (off), screen readers, input methods and the
  *   undo stack are the browser's. Nothing is coloured while typing.
- * - **Keys.** Ctrl/⌘+Enter runs (the key press is the reader's action, D115). Tab indents (a
+ * - **Keys.** A control's key presses it, Run's Ctrl/⌘+Enter among them (`onKey`, D138; the
+ *   key press is the reader's action, D115). Tab indents (a
  *   selection of lines indents each); Escape, then Tab, leaves the field, as CodeMirror's tab
  *   focus mode does, and the field's description says so.
  * - **Read-only** is `readonly` on the field, changed in place (the selection stays).
@@ -93,7 +94,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
   let leaving = false;
 
   const words = () => {
-    description.textContent = keysOf(!!options.onRun, t);
+    description.textContent = keysOf(!!options.onKey, t);
     field.setAttribute(
       "aria-label",
       options.label ??
@@ -144,9 +145,9 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
   });
   field.addEventListener("keydown", (event) => {
     const { key } = event;
-    if (key === "Enter" && (event.ctrlKey || event.metaKey) && options.onRun) {
+    // A control's key, before the field's own keys.
+    if (options.onKey?.(event)) {
       event.preventDefault();
-      options.onRun(event);
       return;
     }
     if (key === "Escape") {

@@ -309,9 +309,18 @@ export const MODULES = {
     entry: "core/highlight-translate-lazy.ts",
     reach: "page",
   },
+  "editor-keys": {
+    holds:
+      "a control's key in the editor (D116, D138): a key press read as CodeMirror reads one, and the control of that key pressed with it",
+    by: ["an editor the playground makes, on the `plain`, `basic` and `full` rungs"],
+    loads: "edit",
+    needs: ["playground", "controls"],
+    entry: "core/editor/keys.ts",
+    reach: "page",
+  },
   "editor-plain": {
     holds:
-      "the browser's own text field as the editor (D120): the run key, Tab, read-only in place, the size of the static code",
+      "the browser's own text field as the editor (D120): a control's key, Tab, read-only in place, the size of the static code",
     by: ['`editor="plain"` on `<paidia-playground>`'],
     loads: "edit",
     needs: ["playground"],

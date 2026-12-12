@@ -6,6 +6,7 @@
  */
 import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 import { createEditor, type Editor } from "../../packages/core/editor.ts";
+import { controlOf } from "../../packages/core/editor/keys.ts";
 import { Engine } from "../../packages/kernel/engine.ts";
 import { translate } from "../../packages/core/highlight-translate.ts";
 import { type Grammar, Highlighter } from "../../packages/core/highlight.ts";
@@ -249,7 +250,9 @@ const harness = {
       highlighter: new Highlighter([grammar], { translate }),
       language: grammar.name,
       ...(engine.manifest.editor?.wordChars ? { wordChars: engine.manifest.editor.wordChars } : {}),
-      onRun: () => {
+      // Run's key runs the engine here; no other control has a key on this page.
+      onKey: (event) => {
+        if (controlOf(event) !== "run") return false;
         // The session batches changes: send them before the run.
         session?.flush();
         const streamed: Item[] = [];
@@ -260,6 +263,7 @@ const harness = {
           .then((r) => {
             host.dataset["ran"] = JSON.stringify({ ...r, streamed });
           });
+        return true;
       },
     });
     editors.set(id, editor);

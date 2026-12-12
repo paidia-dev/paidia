@@ -3,7 +3,8 @@
  * page's `<pre>` and downloads no editor, `plain` is the browser's own text field, `basic` is
  * CodeMirror alone, `full` adds the language
  * server's session and what it draws; the attribute is live (a higher rung loads its chunk
- * then, a lower one keeps the text), and `readonly` changes the editor in place.
+ * then, a lower one keeps the text), and `readonly` changes the editor in place. A control's key
+ * presses it on every rung, and a site's control's key is never the reader's act (D138).
  */
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
@@ -266,4 +267,102 @@ test("editor=plain: the browser's own field, named, run by its key, Tab and Esca
     await expect(field).toHaveValue(`${BODY} typed\nmore  !`);
     await expect(page.locator("#p .cm-editor")).toHaveCount(0);
   });
+});
+
+/**
+ * Defines a site's control `test.keyed` with the key `Mod-Shift-9`, through `paidia/controls` of
+ * the page's own build. Each press is recorded in
+ * `window.pressed`; with `run`, `test.keyed` also asks the playground to run, as the site's own
+ * call, and records "ran" or the refusal's code.
+ */
+async function keyedControl(page: Page, run: boolean): Promise<void> {
+  await page.evaluate(async (run) => {
+    const { defineControl } = (await import("/element/controls.js" as string)) as {
+      defineControl(control: unknown): void;
+    };
+    const w = window as unknown as { pressed: Record<string, unknown>[] };
+    w.pressed = [];
+    defineControl({
+      name: "test.keyed",
+      key: "Mod-Shift-9",
+      state: () => ({ label: "Keyed" }),
+      press: async (pg: { run(): Promise<unknown> }, event: KeyboardEvent) => {
+        const seen: Record<string, unknown> = { type: event.type, trusted: event.isTrusted };
+        w.pressed.push(seen);
+        if (run)
+          seen["run"] = await pg.run().then(
+            () => "ran",
+            (e: { code?: string }) => e.code ?? String(e),
+          );
+      },
+    });
+  }, run);
+}
+
+const pressed = (page: Page) =>
+  page.evaluate(() => (window as unknown as { pressed: unknown[] }).pressed);
+
+test("a control's key presses it in the editor with the key press, and a key that types still types, on plain and basic (D138)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await open(page, 'editor="plain"');
+  await keyedControl(page, false);
+  for (const [rung, field] of [
+    ["plain", "#p textarea"],
+    ["basic", "#p .cm-content"],
+  ] as const)
+    await test.step(rung, async () => {
+      await page.locator("#p").evaluate((el, rung) => el.setAttribute("editor", rung), rung);
+      await page.locator(field).click();
+      const before = await text(page);
+      await page.evaluate(() => {
+        (window as unknown as { pressed: unknown[] }).pressed = [];
+      });
+      await page.keyboard.press("ControlOrMeta+Shift+9");
+      await expect.poll(() => pressed(page)).toEqual([{ type: "keydown", trusted: true }]);
+      // The key went to the control, not into the code.
+      expect(await text(page)).toBe(before);
+      // A letter is the editor's: it types and presses nothing.
+      await page.keyboard.type("a");
+      await expect.poll(() => text(page)).toHaveLength((before ?? "").length + 1);
+      expect(await pressed(page)).toEqual([{ type: "keydown", trusted: true }]);
+    });
+});
+
+/** A share link's fragment that puts `text` in the playground `id`: a foreign document (D105). */
+async function link(page: Page, id: string, text: string): Promise<string> {
+  const fragment = await page.evaluate(async (code) => {
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({ language: "echo", files: [{ name: "main", text: code }] }),
+    );
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+    const out = new Uint8Array(await new Response(stream).arrayBuffer());
+    return btoa(String.fromCharCode(...out))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replace(/=+$/, "");
+  }, text);
+  return `pg.${id}=${fragment}`;
+}
+
+test("a site's control's key is not the reader's act: on a foreign document it runs nothing (D138)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  for (const rung of ["plain", "basic", "full"] as const)
+    await test.step(rung, async () => {
+      await open(page, `editor="${rung}" share="p"`);
+      const fragment = await link(page, "p", "echo from a link");
+      await page.goto("about:blank");
+      await page.goto(`${FULL}/rung-test.html#${fragment}`);
+      const field = page.locator(rung === "plain" ? "#p textarea" : "#p .cm-content");
+      await expect.poll(() => text(page)).toBe("echo from a link");
+      await keyedControl(page, true);
+      await field.click();
+      await page.keyboard.press("ControlOrMeta+Shift+9");
+      await expect
+        .poll(() => pressed(page))
+        .toEqual([{ type: "keydown", trusted: true, run: "foreign-code" }]);
+      // Nothing started: no frame.
+      expect(await page.locator("iframe").count()).toBe(0);
+    });
 });

@@ -281,14 +281,34 @@ export function strokeOf(key: string, mac: boolean): string | undefined {
   return [...order, name === "Space" ? " " : name].join("-");
 }
 
+/** F1 to F24: keys that neither type nor move. */
+const FUNCTION_KEY = /^F([1-9]|1[0-9]|2[0-4])$/;
+
 /**
- * What is wrong with a site's control's key: not one stroke, a key a control has on either
- * platform, or the reader's chord.
+ * Whether a stroke (`strokeOf`'s form) types or moves in an editor: no Ctrl, Alt or Meta held,
+ * and no F1 to F24 (a letter, `Shift-x`, Enter, Tab, Escape, the arrows). Such a key is the
+ * editor's: `defineControl` refuses it, and the editor presses no control on it (D138). Why:
+ * a bare key as a control's would stop typing, and Escape then Tab must still leave the editor.
+ */
+export function typesOrMoves(stroke: string): boolean {
+  const parts = stroke.split(/-(?!$)/);
+  const name = parts.pop() ?? "";
+  return (
+    !parts.some((held) => held === "Alt" || held === "Ctrl" || held === "Meta") &&
+    !FUNCTION_KEY.test(name)
+  );
+}
+
+/**
+ * What is wrong with a site's control's key: not one stroke, a key that types or moves, a key a
+ * control has on either platform, or the reader's chord.
  */
 function keyProblem(key: string): string | undefined {
   const stroke = strokeOf(key, false);
   if (stroke === undefined)
     return `${JSON.stringify(key)} is no key in CodeMirror's notation, like "Mod-Shift-k"`;
+  if (typesOrMoves(stroke))
+    return `${JSON.stringify(key)} types or moves in the editor: a control's key holds Ctrl, Alt or Meta (Mod), or is F1 to F24`;
   const taken = keys.find((other) =>
     [true, false].some((mac) => strokeOf(other.key, mac) === strokeOf(key, mac)),
   );
@@ -331,8 +351,8 @@ const definitionSchema = object(
  * Registers a site's control by its name, for the toolbar, `<paidia-control>` and `control()`.
  * The definition is a plain object; its own members and its lists are read once, checked and
  * kept in a frozen copy. A wrong member throws a `TypeError` that names it. A name has a dot
- * (`acme.submit`) and is defined once; a key is one stroke that no other control has, and no
- * Enter with Ctrl or Meta.
+ * (`acme.submit`) and is defined once; a key is one stroke that no other control has, holds Ctrl,
+ * Alt or Meta or is a function key, and is no Enter with Ctrl or Meta.
  */
 export function defineControl(control: Control): void {
   const prototype: unknown =
