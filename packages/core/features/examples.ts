@@ -4,7 +4,7 @@
  * when the menu opens; a model that never asks never downloads it.
  */
 import { PlaygroundError } from "../../protocol/index.ts";
-import { builtin } from "../model/internals.ts";
+import { coreFeature } from "../model/core-port.ts";
 
 /** One example: its name in the manifest and its code. */
 export interface Example {
@@ -24,29 +24,30 @@ declare module "../model/feature.ts" {
   }
 }
 
-export const examples = builtin<ExamplesApi>("examples", (host) => {
-  const core = host.core;
-  let fetched: Promise<Example[]> | undefined;
-  return {
-    list() {
-      fetched ??= core.ready.then(async () => {
-        const l = core.package();
-        return Promise.all(
-          l.manifest.examples.map(async (e) => {
-            const url = new URL(e.path, l.base);
-            const response = await fetch(url);
-            if (!response.ok)
-              throw new PlaygroundError("network", `${e.path}: HTTP ${response.status}`, {
-                url: url.href,
-              });
-            return { name: e.name, code: await response.text() };
-          }),
-        );
-      });
-      fetched.catch(() => {
-        fetched = undefined;
-      });
-      return fetched;
-    },
-  };
+export const examples = coreFeature({
+  name: "examples",
+  install: (_host, core): ExamplesApi => {
+    let fetched: Promise<Example[]> | undefined;
+    return {
+      list() {
+        fetched ??= core.package().then(async (l) => {
+          return Promise.all(
+            l.manifest.examples.map(async (e) => {
+              const url = new URL(e.path, l.base);
+              const response = await fetch(url);
+              if (!response.ok)
+                throw new PlaygroundError("network", `${e.path}: HTTP ${response.status}`, {
+                  url: url.href,
+                });
+              return { name: e.name, code: await response.text() };
+            }),
+          );
+        });
+        fetched.catch(() => {
+          fetched = undefined;
+        });
+        return fetched;
+      },
+    };
+  },
 });
