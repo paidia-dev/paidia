@@ -65,6 +65,18 @@ export interface RemoteLink {
   changed(): void;
 }
 
+/** The autorun switch's rules for one playground (`CorePort.autorun`), weighing the model's facts (D123). */
+export interface AutorunGate {
+  /** Whether the rules allow this playground to autorun now, for the facts as they are. */
+  permits(): boolean;
+  /**
+   * Starts the playground once, when it is near the viewport (`near`'s box), the rules allow it
+   * and it is its turn: `start` gets the kernel's admission for an autorun and settles when the
+   * run ends. The function returned withdraws it.
+   */
+  enlist(near: Element, start: (by: By) => Promise<unknown>): Disposer;
+}
+
 /** The reserved acts a feature of the core's own table may ask for. */
 export interface CorePort {
   /**
@@ -90,6 +102,14 @@ export interface CorePort {
    * One per model: a second is a `TypeError`.
    */
   remote(state: (now: RemoteNow | undefined) => RemoteState | undefined): RemoteLink;
+  /**
+   * The autorun switch's rules (D123), loaded now, for this playground and the hash of the text
+   * the page's markup gave it; none when the site turned autorun off. Rejects as the model's
+   * `ready` does. The facts they weigh are the model's: the hash of the code, who wrote each
+   * part of the composed document (a part that does not say is `foreign`), whether a worker of
+   * the package would run on a remote.
+   */
+  autorun(originalHash: string): Promise<AutorunGate | undefined>;
 }
 
 /** A feature of the core's own table: its `install` gets the port too. A site's feature never does. */

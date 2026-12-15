@@ -7,7 +7,8 @@
  * contribution, a code listener a listener.
  */
 
-import type { By, Connection } from "../../kernel/index.ts";
+import { documentHash } from "../../data/prefix.ts";
+import type { AutorunFacts, By, Connection } from "../../kernel/index.ts";
 import { freeze, own } from "../../protocol/freeze.ts";
 import type { Method } from "../../protocol/index.ts";
 import {
@@ -474,6 +475,25 @@ function port(me: Parts): CorePort {
         },
         names: (element, question) => nameHost(me, element, question),
         changed: () => refresh(me, true),
+      });
+    },
+    autorun: async (originalHash) => {
+      await me.session.ready;
+      const gate = await me.session.conn?.autorun();
+      if (!gate) return undefined;
+      const facts = (): AutorunFacts => ({
+        hash: documentHash(me.model.code),
+        originalHash,
+        provenances: [
+          ...contributed(me).before.map((part) => part.provenance ?? "foreign"),
+          me.document.provenance,
+        ],
+        remote: (me.session.conn?.remote.workers.length ?? 0) > 0,
+      });
+      return Object.freeze({
+        permits: () => gate.permits(facts()),
+        enlist: (near: Element, start: (by: By) => Promise<unknown>) =>
+          gate.enlist({ near, facts, start }),
       });
     },
   };

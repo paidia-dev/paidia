@@ -19,7 +19,14 @@ import type { Playground } from "../facade.ts";
 import type { AnyFeatureRow, FeatureRow, FeatureWhen, Placement } from "../features/table.ts";
 import { FEATURES } from "../features/table.ts";
 import type * as core from "../index.ts";
-import type { CoreFeature, CorePort, RemoteLink, RemoteNow, StoredSource } from "./core-port.ts";
+import type {
+  AutorunGate,
+  CoreFeature,
+  CorePort,
+  RemoteLink,
+  RemoteNow,
+  StoredSource,
+} from "./core-port.ts";
 import type { editorPartsChanged } from "./editor-attach.ts";
 import type { PlaygroundEventMap, PlaygroundEvents } from "./events.ts";
 import type {
@@ -293,7 +300,24 @@ describe("the core's own features", () => {
       loadStored(force: boolean): Promise<boolean>;
       fallback(text: string): void;
       remote(state: (now: RemoteNow | undefined) => RemoteState | undefined): RemoteLink;
+      autorun(originalHash: string): Promise<AutorunGate | undefined>;
     }>();
+  });
+
+  it("autorun: the switch's rules on the model's facts, and the run it starts", () => {
+    const install = async (host: FeatureHost, core: CorePort, near: Element) => {
+      let current: By | undefined;
+      const gate = await core.autorun("sha256-of-the-markup");
+      if (!gate) return;
+      host.hold((start) => start.by === current && !gate.permits());
+      const withdraw = gate.enlist(near, async (by) => {
+        current = by;
+        await host.model.run(undefined, { by });
+      });
+      host.onDispose(withdraw);
+    };
+    expectTypeOf(install).toBeFunction();
+    expectTypeOf<keyof AutorunGate>().toEqualTypeOf<"permits" | "enlist">();
   });
 
   it("the remote's asker: the remote now, the reader's agreement, the elements that name the host", () => {
