@@ -47,10 +47,9 @@ Next, the rest of D133 to D143 (the decision's file comes with the work): every 
 value of a `load` property (14 files are still exempt, D135); every validator on `schema.ts`; the
 other features moved onto the one feature host, `Internals` and `EngineClient` deleted (the rest of
 D137: the hosts, the table's conditions and `storage`, `share`, `examples`, `diff` on the host are
-built); the shell typed against each element's implementation, and an attribute's change doing what
-its row's `live` says (the table and what content may set are built, D139). Then, by D108's table: sessions kept between runs (W22), input during a
-run (W21), behaviour lost to size restored, the documents, the release candidate (W27). Before
-1.0.0, a review of security and of the public API.
+built). Then, by D108's table: sessions kept between runs (W22), input during a run (W21),
+behaviour lost to size restored, the documents, the release candidate (W27). Before 1.0.0, a
+review of security and of the public API.
 
 ## Hard rules
 
