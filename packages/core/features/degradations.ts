@@ -2,11 +2,12 @@
  * The `degradations` feature (docs/plan.md D94): when this browser runs a fallback variant that
  * lacks features the package's first variant declares (`variants[].features`: `input`, say),
  * the snapshot says which, once, and the output's pane says it in words, below the code. The
- * model loads it only for a playground on a fallback variant (D107, D130): a page in a browser
- * that runs the package's first variant fetches nothing for it, and the check of what the
- * fallback lacks is the feature's, not the model's.
+ * table loads it only for a playground whose variant lacks one (`lackedFeatures`, D107, D130): a
+ * page in a browser that runs the package's first variant, or a fallback that lacks nothing,
+ * fetches nothing for it.
  */
-import { builtin } from "../model/internals.ts";
+import { coreFeature } from "../model/core-port.ts";
+import type { FeatureHost } from "../model/feature.ts";
 import type { DegradationsKeys } from "../model/types.ts";
 import { lackedFeatures } from "./table.ts";
 
@@ -19,25 +20,21 @@ declare module "../model/feature.ts" {
   }
 }
 
-export const degradations = builtin<DegradationsApi>("degradations", (host) => {
-  const core = host.core;
-  const slice = host.slice<DegradationsKeys>({ degraded: [] });
-  const read = (): void => {
-    const conn = core.connection();
-    const lacks = conn ? lackedFeatures(conn.package.manifest, conn.package.download.variant) : [];
-    const now = slice.get().degraded;
-    if (lacks.length !== now.length || lacks.some((f, i) => f !== now[i])) {
-      slice.set({ degraded: lacks });
-      core.touched();
-    }
-  };
-  // Said once the engine is ready, not when the connection is made: the table loads the feature
-  // as soon as the placement is known, and the reader hears of it when the code runs.
-  core.engine({
-    connect: async () => {
-      read();
-    },
-  });
-  if (core.connection()?.state.kind === "ready") read();
-  return {};
+export const degradations = coreFeature({
+  name: "degradations",
+  install: (host: FeatureHost): DegradationsApi => {
+    const slice = host.slice<DegradationsKeys>({ degraded: [] });
+    const read = (): void => {
+      const pkg = host.package();
+      const lacks = pkg ? lackedFeatures(pkg.manifest, pkg.variant) : [];
+      const now = slice.get().degraded;
+      if (lacks.length !== now.length || lacks.some((f, i) => f !== now[i]))
+        slice.set({ degraded: lacks });
+    };
+    // Said once the engine is ready, not when the connection is made: the table loads the feature
+    // as soon as the placement is known, and the reader hears of it when the code runs.
+    host.engine.onReady(read);
+    if (host.model.state.engine === "ready") read();
+    return {};
+  },
 });

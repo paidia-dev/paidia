@@ -98,8 +98,8 @@ export const FEATURES: readonly AnyFeatureRow[] = [
   },
   {
     name: "degradations",
-    // This browser runs a fallback variant: the feature says what it lacks of the first's (D94).
-    when: { placement: (p) => p.variant > 0 },
+    // This browser runs a fallback variant that lacks a feature of the first's: it says which (D94).
+    when: { placement: (p) => p.lacks.length > 0 },
     load: () => import("./degradations.ts").then((m) => m.degradations),
   },
   { name: "diff", when: {}, load: () => import("./diff.ts").then((m) => m.diff) },
