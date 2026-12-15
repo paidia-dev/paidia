@@ -24,39 +24,15 @@ interface Registered {
   readonly view: SiteView;
 }
 
-/**
- * A package's own kind, `application/vnd.<package>.<name>+json` (the protocol's `customKind`,
- * copied: this chunk stays out of the protocol's validators). `playground` is the framework's.
- */
-const CUSTOM = /^application\/vnd\.[a-z][a-z0-9-]*\.[a-z][a-z0-9.-]*\+json$/;
-const isCustom = (kind: string): boolean =>
-  kind.length <= 128 && CUSTOM.test(kind) && !kind.startsWith("application/vnd.playground.");
-
 const registry = new Map<string, Registered>();
-let checked = 0;
+let taken = 0;
 
-/**
- * The views `defineItemView` was given, checked once each: one that is refused (a kind that is
- * built in, `text/html` or not a package's own, no schema, a second view of one kind) is said in
- * the console and left out.
- */
+/** The views `defineItemView` checked and kept, by kind (one each: it refuses a second). */
 function register(): void {
-  const specs = siteSettings.views;
-  for (; checked < specs.length; checked++) {
-    const spec = specs[checked] as Partial<{ kind: unknown; schema: unknown; view: unknown }>;
-    const kind = spec?.kind;
-    const bad = (what: string): void => console.error(`defineItemView: ${what}`);
-    if (typeof kind !== "string" || !isCustom(kind))
-      bad(
-        `${JSON.stringify(kind)} is not a kind of your own (text/html and the framework's kinds are drawn by the framework): it looks like application/vnd.acme.chart+json`,
-      );
-    else if (typeof (spec.schema as Partial<Schema<unknown>> | null)?.check !== "function")
-      bad(`${kind}: a schema is required: it checks the item's data before the view sees it`);
-    else if (typeof spec.view !== "function")
-      bad(`${kind}: view is a function: view(host, item, ctx)`);
-    else if (registry.has(kind)) bad(`${JSON.stringify(kind)} has a view already`);
-    else
-      registry.set(kind, { schema: spec.schema as Schema<unknown>, view: spec.view as SiteView });
+  const specs = siteSettings.views as readonly (Registered & { readonly kind: string })[];
+  for (; taken < specs.length; taken++) {
+    const spec = specs[taken];
+    if (spec) registry.set(spec.kind, spec);
   }
 }
 

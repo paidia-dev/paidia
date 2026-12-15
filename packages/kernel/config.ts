@@ -80,7 +80,7 @@ export interface SiteFeature extends Readonly<SiteFeatureOptions> {
 
 /**
  * What a site adds besides settings (D124). `configure` has checked the features and the
- * extensions; an item view's spec is checked when a page first needs it (`view/items/site.ts`).
+ * extensions; `defineItemView` has checked each item view's spec and frozen it.
  */
 export interface SiteSettings {
   /** The features of every `configure({ features })`, in order; no id is there twice. */

@@ -9,39 +9,54 @@ const item = (kind: string, data: unknown) => ({ kind, data });
 const view = () => ({ update() {}, destroy() {} });
 
 describe("the site's item views (D124)", () => {
-  it("only keep what they are given until an item is drawn", () => {
+  it("refuse at the call what the framework draws, a name with no package, a second view and a wrong member", () => {
+    defineItemView({ kind: "application/vnd.acme.chart+json", schema: points, view });
     const before = siteSettings.views.length;
-    defineItemView({ kind: "text/html", schema: points, view });
-    expect(siteSettings.views).toHaveLength(before + 1);
-  });
-
-  it("refuse what the framework draws, a name with no package and a missing schema or view", () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    for (const kind of [
-      "text/plain",
-      "image/svg+xml",
-      "application/vnd.playground.table+json",
-      "application/vnd.playground.mine+json",
-      "chart",
-      "application/vnd.acme+json",
-    ])
-      defineItemView({ kind, schema: points, view });
-    defineItemView({ kind: "application/vnd.acme.a+json", schema: undefined as never, view });
-    defineItemView({
-      kind: "application/vnd.acme.b+json",
-      schema: points,
-      view: undefined as never,
-    });
-    const kind = "application/vnd.acme.chart+json";
-    defineItemView({ kind, schema: points, view });
-    defineItemView({ kind, schema: points, view });
-    gate(item(kind, { points: [] }), true);
-    const said = error.mock.calls.map((c) => String(c[0]));
-    error.mockRestore();
-    expect(said.filter((m) => /not a kind of your own/.test(m))).toHaveLength(7);
-    expect(said.some((m) => /schema is required/.test(m))).toBe(true);
-    expect(said.some((m) => /view is a function/.test(m))).toBe(true);
-    expect(said.some((m) => /has a view already/.test(m))).toBe(true);
+    const refused: [unknown, RegExp][] = [
+      ...[
+        "text/plain",
+        "text/html",
+        "image/svg+xml",
+        "application/vnd.playground.table+json",
+        "application/vnd.playground.mine+json",
+      ].map((kind): [unknown, RegExp] => [
+        { kind, schema: points, view },
+        /^defineItemView\(\): kind: .* is drawn by the framework/,
+      ]),
+      ...["chart", "application/vnd.acme+json", "application/vnd.Acme.chart+json"].map(
+        (kind): [unknown, RegExp] => [
+          { kind, schema: points, view },
+          /^defineItemView\(\): kind: .* is not a kind of your own/,
+        ],
+      ),
+      [
+        { kind: "application/vnd.acme.chart+json", schema: points, view },
+        /kind: .* has a view already/,
+      ],
+      [{ kind: "application/vnd.acme.a+json", view }, /schema: missing/],
+      [{ kind: "application/vnd.acme.a+json", schema: {}, view }, /schema: expected a schema/],
+      [{ kind: "application/vnd.acme.b+json", schema: points }, /view: missing/],
+      [
+        { kind: "application/vnd.acme.b+json", schema: points, view: "x" },
+        /view: expected a function/,
+      ],
+      [
+        { kind: "application/vnd.acme.c+json", schema: points, view, extra: 1 },
+        /extra: unexpected key/,
+      ],
+      [
+        Object.create({ kind: "application/vnd.acme.d+json", schema: points, view }),
+        /a plain object/,
+      ],
+      [null, /a plain object/],
+    ];
+    for (const [spec, message] of refused)
+      expect(() => defineItemView(spec as never), JSON.stringify(spec)).toThrow(
+        expect.objectContaining({ name: "TypeError", message: expect.stringMatching(message) }),
+      );
+    // What is refused is not kept, and what is kept is frozen.
+    expect(siteSettings.views).toHaveLength(before);
+    expect(Object.isFrozen(siteSettings.views.at(-1))).toBe(true);
   });
 
   it("give the view a frozen copy, and only of an item that fits and is owned", () => {

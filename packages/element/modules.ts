@@ -244,7 +244,7 @@ export const MODULES = {
   },
   "site-view": {
     holds:
-      "the views the site wrote (D124): the registry and its checks, the gate (schema, frozen copy, foreign items refused), the host in the element's light DOM, the narrow context, the guard around the view's calls",
+      "the views the site wrote (D124): the registry, the gate (schema, frozen copy, foreign items refused), the host in the element's light DOM, the narrow context, the guard around the view's calls",
     by: ["an item of a kind the framework does not draw, on a page that called `defineItemView`"],
     loads: "item",
     needs: ["item-host"],
