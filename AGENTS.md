@@ -43,10 +43,11 @@ and not built:
   catalogues in 19 languages (D103); the snapshot seam (D100).
 
 Next, the rest of D133 to D143 (the decision's file comes with the work): every `import()` as the
-value of a `load` property (20 files are still exempt, D135); every validator on `schema.ts`; the
-features moved onto the one feature host (the rest of D137: its interface, `FeatureHost`, `CorePort`
-and the core's feature table, is built); `extend()` and editor parts per rung; the shell typed
-against each element's implementation, and an attribute's change doing what its row's `live` says
+value of a `load` property (19 files are still exempt, D135); every validator on `schema.ts`; the
+other features moved onto the one feature host, `Internals` and `EngineClient` deleted (the rest
+of D137: the hosts, the table's conditions and `storage`, `share`, `examples`, `diff` on the host
+are built); `extend()` and editor parts per rung; the shell typed against each element's
+implementation, and an attribute's change doing what its row's `live` says
 (the table and what content may set are built, D139); view parts that redraw only for their own
 state. Then, by D108's table: sessions kept between runs (W22), input during a run (W21), behaviour
 lost to size restored, the documents, the release candidate (W27). Before 1.0.0, a review of
@@ -128,7 +129,7 @@ no other.
 | `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only its `index.ts` (D111); an engine is its public class (`engine.ts`) and one module for each job in `engine/`, functions over one record, `EngineParts`, that no other file imports (D133; a test holds it); one peer that sends and serves every method by its row and checks what a worker says (`peer.ts`, D133); a connection (`connection.ts`): `call`, `tell`, `on`, `initialize` by the rows, and the groups `package`, `admission` and `remote` (D133); `rpc.ts`, the raw JSON-RPC driver under Node, imported only by `node.ts` and tests (`biome.json`); the router (`router.ts`), which gives the workers integer request ids of its own (D133); what it checks with, frozen when it loads (`frozen.ts`; a schema or list the kernel comes to use is named there, and `frozen.test.ts` finds one that is not) |
 | `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists that the kernel and the build loop over (`rules.ts`, `index.ts`, `node.ts`) (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
-| `packages/core/` | the model without a framework (a module per concern, D137; `model/feature.ts`, the one host a feature gets, `FeatureHost`, by concern; `model/core-port.ts`, what a feature of the core's table also gets; `model/events.ts`, `PlaygroundEvents` and the listeners of `onEvent`), its features (`features/table.ts`, a row per built-in feature), the editor, the highlighter, the language-server session, the controls as data (`controls/builtin.ts`, `CONTROLS`, one row per built-in control with its key; `defineControl()` checked at the call), translation (D117, D114, D112, D85, D116, D103, D136) |
+| `packages/core/` | the model without a framework (a module per concern, D137; `model/feature.ts`, the one host a feature gets, `FeatureHost`, by concern; `model/core-port.ts`, what a feature of the core's own also gets (known by identity, `coreFeature()`); `model/events.ts`, `PlaygroundEvents` and the listeners of `onEvent`), its features (`features/table.ts`, a row per built-in feature with the condition that loads it, and a row per site feature), the editor, the highlighter, the language-server session, the controls as data (`controls/builtin.ts`, `CONTROLS`, one row per built-in control with its key; `defineControl()` checked at the call), translation (D117, D114, D112, D85, D116, D103, D136) |
 | `packages/view/` | the views in plain DOM, one per item kind in `items/` (D118, D126) |
 | `packages/element/` | the custom elements; their API (`api.ts`) and modules (`modules.ts`) as data; the build, which modules share a file (`groups.ts`), what a file that is entered names (`named.ts`), the plugin that pins the files by hash (`pinned.ts`), the loader and the embed for a CDN (D69, D108, D88, D135) |
 | `packages/adapters/` | a wrapper per framework (D87, D89, D127), and `gen/`, which prints every generated file |
@@ -149,7 +150,7 @@ no other.
 | `docs/decisions/` | a file per decision, and `background.md`, the first plan's other parts (D144) |
 | `changes/` | a fragment per visible change, for the release notes (D82) |
 | `.github/workflows/` | the release workflow, never run (D82) |
-| `biome-plugins/` | the repository's own lint rules, in GritQL, a test of every rule (`plugins.test.ts`) and the test of what a package may import (D111, D132, D133, D134, D135, D136) |
+| `biome-plugins/` | the repository's own lint rules, in GritQL, a test of every rule (`plugins.test.ts`) and the test of what a package may import (D111, D132, D133, D134, D135, D136, D137) |
 | `LICENSES/`, `REUSE.toml`, `CONTRIBUTING.md` | the licence texts, the licence of each path, how to contribute (D73) |
 
 ## Commands
