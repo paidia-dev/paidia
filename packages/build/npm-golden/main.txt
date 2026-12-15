@@ -219,6 +219,7 @@ dist/core/i18n.js
 dist/core/index.js
 dist/core/inlay-hints.js
 dist/core/lsp-session.js
+dist/core/model/core-port.js
 dist/core/model/document.js
 dist/core/model/editor-attach.js
 dist/core/model/errors.js
