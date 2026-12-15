@@ -13,6 +13,7 @@
       "/paidia/cdn/element/kernel.catalog-*.js",
       "/paidia/cdn/element/kernel.config-*.js",
       "/paidia/cdn/element/kernel.diagnosis-*.js",
+      "/paidia/cdn/element/keys-*.js",
       "/paidia/cdn/element/pane-*.js",
       "/paidia/cdn/element/playground-*.js",
       "/paidia/cdn/element/protocol.outputs-*.js",

@@ -32,6 +32,7 @@
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
       "/element/highlight-*.js",
+      "/element/keys-*.js",
       "/element/lsp-*.js",
       "/packages/echo.*/echo.tmLanguage.compiled.json"
     ]
@@ -70,6 +71,7 @@
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
       "/element/highlight-*.js",
+      "/element/keys-*.js",
       "/element/lsp-*.js",
       "/packages/roles.*/roles.tmLanguage.compiled.json"
     ]
@@ -109,6 +111,7 @@
     "edit": [
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
+      "/element/keys-*.js",
       "/element/lsp-*.js"
     ]
   },
@@ -148,6 +151,7 @@
     "edit": [
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
+      "/element/keys-*.js",
       "/element/lsp-*.js"
     ]
   }

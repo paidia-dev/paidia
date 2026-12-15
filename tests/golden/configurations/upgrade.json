@@ -18,6 +18,7 @@
       "/element/element.common-*.js",
       "/element/highlight-*.js",
       "/element/kernel.diagnosis-*.js",
+      "/element/keys-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
       "/element/protocol.text-*.js",
