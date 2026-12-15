@@ -9,7 +9,7 @@
  *
  *   <Playground language="python" value={code} onChange={setCode} />
  *
- * React 18 and 19; the file is a client module, so a server component imports
+ * React 19 or later; the file is a client module, so a server component imports
  * it and passes `<StaticCode>` (`paidia/react/server`) as children.
  */
 import "./generated/jsx.ts";

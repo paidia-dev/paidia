@@ -15,6 +15,7 @@
  *   written to the element when the prop changes, never over the reader's edits (the
  *   element ignores an echo of a text it reported);
  * - renders each named slot as a prop, in a `<span slot>`;
+ * - takes `ref` as a prop (React 19, Preact) and gives it the element, with its cleanup;
  * - loads the elements' definition in the browser, never while rendering on a server.
  *
  * The hand-written parts are the hooks (`hooks.ts`) and, for React, the server
@@ -77,20 +78,12 @@ function spec(e: ElementModel): string {
 `;
 }
 
-/** The text of a component: the call that renders it. */
+/** The text of a component: the call that renders it. React 19 and Preact pass \`ref\` as a prop. */
 function component(e: ElementModel, fw: Framework): string {
-  const render = `useHost(${specName(e)}, props, ${fw === "react" ? "ref" : "props.ref"})`;
-  if (fw === "react")
-    return `export const ${e.component}: ForwardRefExoticComponent<
-  ${e.component}Props & RefAttributes<${e.element}>
-> = forwardRef<${e.element}, ${e.component}Props>(function ${e.component}(props, ref) {
-  return ${render};
-});
-`;
   return `export function ${e.component}(
   props: ${e.component}Props & { ref?: Ref<${e.element}> },
-): VNode {
-  return ${render};
+): ${fw === "react" ? "ReactElement" : "VNode"} {
+  return useHost(${specName(e)}, props, props.ref);
 }
 `;
 }
@@ -168,11 +161,20 @@ function useHost(
   }
   // What the element has been given: the first value is already its text.
   const applied = useRef<Record<string, unknown>>(spec.value ? { value: first.current.value } : {});
+  // A callback ref's cleanup is kept: the framework calls it, in place of the ref with \`null\`.
   const setHost = useCallback(
     (el: any) => {
       host.current = el;
-      if (typeof forwarded === "function") forwarded(el);
-      else if (forwarded) (forwarded as { current: unknown }).current = el;
+      if (typeof forwarded !== "function") {
+        if (forwarded) (forwarded as { current: unknown }).current = el;
+        return;
+      }
+      const cleanup = forwarded(el);
+      if (typeof cleanup !== "function") return;
+      return () => {
+        host.current = null;
+        cleanup();
+      };
     },
     [forwarded],
   );
@@ -259,8 +261,8 @@ export function wrapperComponents(fw: Framework): string {
   ].join(", ")} } from "../../../element/generated/elements.ts";`;
   const framework =
     fw === "react"
-      ? `import { createElement, forwardRef, useCallback, useLayoutEffect, useRef } from "react";
-import type { ForwardRefExoticComponent, ReactElement, ReactNode, Ref, RefAttributes } from "react";
+      ? `import { createElement, useCallback, useLayoutEffect, useRef } from "react";
+import type { ReactElement, ReactNode, Ref } from "react";
 import { Outlet } from "../portals.ts";`
       : `import { createElement } from "preact";
 import type { ComponentChildren, Ref, VNode } from "preact";

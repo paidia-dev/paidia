@@ -275,7 +275,7 @@ peer dependency of `paidia`.
 
 | Framework | Install | Use |
 |---|---|---|
-| React 18, 19; Next.js, React Router | `npm i paidia react` | `import { Playground, PlaygroundOutput } from "paidia/react"` |
+| React 19; Next.js, React Router | `npm i paidia react` | `import { Playground, PlaygroundOutput } from "paidia/react"` |
 | Preact 11 | `npm i paidia preact` | `import { Playground } from "paidia/preact"`; signals: `paidia/preact/signals` (`@preact/signals-core`) |
 | Solid 2 | `npm i paidia solid-js @solidjs/web` | `import { Playground } from "paidia/solid"` |
 | Vue 3.5; Nuxt | `npm i paidia vue` | `import { Playground } from "paidia/vue"` |

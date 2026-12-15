@@ -56,9 +56,10 @@ const pick = (keep: (name: string) => boolean) =>
 
 // The frameworks a wrapper is for: peers that a site using none need not install.
 const frameworks = {
-  react: ">=18",
+  // A function component takes `ref` as a prop (19).
+  react: ">=19",
   // `itemView` and `controlView` draw through `createPortal` and `createRoot` (D124).
-  "react-dom": ">=18",
+  "react-dom": ">=19",
   preact: ">=11",
   vue: ">=3.5",
   svelte: ">=5",
