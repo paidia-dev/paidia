@@ -11,11 +11,14 @@ import type { ItemsDetail, OutputSnapshot } from "../data/snapshot.ts";
 import { type ItemsView, type ItemsViewProps, mountItems } from "../view/items-view.ts";
 import { resolveTarget, watchModels } from "./bind.ts";
 import { adoptElementStyles, fire, messagesOf, setStates, watchSize } from "./common.ts";
-import type { Factory, Implementation } from "./shell.ts";
+import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
+import type { ItemsMembers } from "./specs.ts";
+import type { ITEMS_ATTRIBUTES } from "../data/attributes.ts";
 
 type Shown = OutputSnapshot | ItemsDetail;
+type Table = typeof ITEMS_ATTRIBUTES;
 
-class ItemsImpl implements Implementation {
+class ItemsImpl implements Implementation<Table>, ItemsMembers {
   readonly #host: HTMLElement;
   readonly #states: Set<string> | undefined;
   #explicit: unknown;
@@ -115,46 +118,66 @@ class ItemsImpl implements Implementation {
 
   moved(): void {}
 
-  attribute(name: string): void {
-    if (name === "unstyled") {
-      refreshStyles();
-      return;
-    }
+  /** `for` binds again; the others are what the view draws (D139). */
+  readonly attributes: AttributeHandlers<Table> = {
+    htmlFor: () => this.#changed(),
+    output: () => this.#changed(),
+    chrome: () => this.#changed(),
+    readOnly: () => this.#changed(),
+    language: () => this.#changed(),
+    base: () => this.#changed(),
+    unstyled: () => refreshStyles(),
+    load: () => this.#changed(),
+  };
+
+  #changed(): void {
     if (this.#host.isConnected) this.#rebind();
     this.#draw();
     this.#sync();
   }
 
-  read(name: string): unknown {
-    if (name === "playground") return this.#bound;
-    if (name === "snapshot") return this.#snapshot;
-    if (name === "messages") return this.#messages;
-    if (name === "items") {
-      return [...(this.#snapshot?.items ?? this.#items ?? [])];
-    }
-    return undefined;
+  get playground(): Model | undefined {
+    return this.#bound;
   }
 
-  write(name: string, value: unknown): void {
-    if (name === "playground") {
-      this.#explicit = value;
-      if (this.#host.isConnected) this.#rebind();
-    } else if (name === "messages") {
-      this.#messages = messagesOf(value);
-    } else if (name === "snapshot") {
-      this.#items = undefined;
-      this.#snapshot = value === null || value === undefined ? undefined : (value as Shown);
-    } else if (name === "items") {
-      this.#snapshot = undefined;
-      this.#items = Array.isArray(value) ? value : undefined;
-    }
+  set playground(value: unknown) {
+    this.#explicit = value;
+    if (this.#host.isConnected) this.#rebind();
     this.#draw();
     this.#sync();
   }
 
-  call(): unknown {
-    return undefined;
+  get snapshot(): Shown | undefined {
+    return this.#snapshot;
+  }
+
+  set snapshot(value: unknown) {
+    this.#items = undefined;
+    this.#snapshot = value === null || value === undefined ? undefined : (value as Shown);
+    this.#draw();
+    this.#sync();
+  }
+
+  get items(): unknown[] {
+    return [...(this.#snapshot?.items ?? this.#items ?? [])];
+  }
+
+  set items(value: unknown) {
+    this.#snapshot = undefined;
+    this.#items = Array.isArray(value) ? value : undefined;
+    this.#draw();
+    this.#sync();
+  }
+
+  get messages(): MessageOverrides | undefined {
+    return this.#messages;
+  }
+
+  set messages(value: unknown) {
+    this.#messages = messagesOf(value);
+    this.#draw();
+    this.#sync();
   }
 }
 
-export const create: Factory = (host, states) => new ItemsImpl(host, states);
+export const create: Factory<ItemsMembers, Table> = (host, states) => new ItemsImpl(host, states);

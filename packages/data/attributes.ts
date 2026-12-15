@@ -3,8 +3,10 @@
  * The elements' attributes as data (docs/plan.md D139): one row per attribute. Pure data: no DOM.
  * The fences (`data/fence.ts`), `upgrade()`, the static renderer and the Astro component's props
  * read their names from `content`; `editor`, `inputs`, `keymap`, `start` and `disable` their words
- * from `values`. The elements' shells do not read the table yet: `element/specs.ts` lists the same
- * names (a test holds them equal), and `element/playground.ts` reads each attribute itself.
+ * from `values`. The elements' shells read it (`element/shell.ts`, `element/specs.ts`): each
+ * observes its table's names, reflects its properties, and hands a change, read by the row's type,
+ * to its implementation's function for the row; `<paidia-playground>`'s model is made from what
+ * its rows give (`element/playground.ts`).
  *
  * A row says how the attribute is read (`type`, `values`), what a change of it is to do
  * (`live`), the property and the option it is (`property`, `option`), and which notation of page
@@ -32,11 +34,9 @@ export interface AttributeRow {
   /** How the value is read: `parseAttribute`. `words` are separated by white space. */
   readonly type: "string" | "boolean" | "number" | "words" | "duration-ms";
   /**
-   * What a change is to do once the element runs: `update` changes the model in place
-   * (`update()`), `view` changes what the element draws and keeps the model, `remake` makes a
-   * new model with the code as it is. Not yet true of every row: the shell does not read this
-   * column, and a change of `argv`, `inputs`, `autorun`, `attach`, `precompute`, `name` or `load`
-   * after the element has started does nothing today.
+   * What a change does once the element runs: `update` changes the model in place (`update()`),
+   * `view` changes what the element draws or does and keeps the model, `remake` makes a new model
+   * with the code as it is.
    */
   readonly live: "update" | "view" | "remake";
   /** The element's property; default: the name in camel case. */

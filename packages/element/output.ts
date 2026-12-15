@@ -16,16 +16,22 @@ import type { PaneToolbar } from "../view/pane-toolbar.ts";
 import { resolveTarget, watchModels } from "./bind.ts";
 import { adoptElementStyles, fire, messagesOf, setStates, watchSize } from "./common.ts";
 import { idleSnapshot } from "./early.ts";
-import type { Factory, Implementation } from "./shell.ts";
+import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
+import type { OutputMembers } from "./specs.ts";
+import type { OUTPUT_ATTRIBUTES } from "../data/attributes.ts";
 
-class OutputImpl implements Implementation {
+type Table = typeof OUTPUT_ATTRIBUTES;
+
+class OutputImpl implements Implementation<Table>, OutputMembers {
   readonly #host: HTMLElement;
   readonly #states: Set<string> | undefined;
   #explicit: unknown;
   #bound: Model | undefined;
   #boundOutput = "";
-  /** What the pane compares with, and how (D90): part of what the pane was made for. */
-  #boundCompare = "";
+  /** What else the pane was made for: what it compares with and how (D90), its chrome and controls. */
+  #boundHow = "";
+  /** The playground `playground-bind` last named: a pane made again for it names it no second time. */
+  #announced: Model | undefined;
   #pane: Pane | undefined;
   #toolbar: PaneToolbar | undefined;
   #stopMessages: (() => void) | undefined;
@@ -33,7 +39,6 @@ class OutputImpl implements Implementation {
   #stopWatching: (() => void) | undefined;
   #stopSize: (() => void) | undefined;
   #off: (() => void) | undefined;
-  #attrs = new Map<string, string | null>();
   #messages = createViewMessages();
   #overrides: MessageOverrides | undefined;
   #root: HTMLElement | undefined;
@@ -57,20 +62,18 @@ class OutputImpl implements Implementation {
     const compare = this.#attr("compare") ?? "";
     const layout: CompareLayout = this.#attr("layout") === "split" ? "split" : "unified";
     const wanted = target && output ? target : undefined;
-    const how = `${compare}|${layout}`;
-    if (wanted === this.#bound && output === this.#boundOutput && how === this.#boundCompare)
-      return;
-    const had = this.#bound;
+    const chrome = this.#attr("chrome") === "none" ? "none" : "full";
+    const controls = this.#host.hasAttribute("controls");
+    const how = `${compare}|${layout}|${chrome}|${controls}`;
+    if (wanted === this.#bound && output === this.#boundOutput && how === this.#boundHow) return;
     this.#clear();
     if (!wanted) {
-      if (had) fire(this.#host, "playground-bind", { playground: null });
+      this.#announce(undefined);
       return;
     }
     this.#bound = wanted;
     this.#boundOutput = output;
-    this.#boundCompare = how;
-    const chrome = this.#attr("chrome") === "none" ? "none" : "full";
-    const controls = this.#host.hasAttribute("controls");
+    this.#boundHow = how;
     const translator = () => this.#messages.translator();
     // A pane that compares is a module of its own, loaded with the first one (D90).
     const pane: Pane | Promise<Pane> = compare
@@ -89,7 +92,7 @@ class OutputImpl implements Implementation {
     if (pane instanceof Promise)
       void pane.then(
         (made) => {
-          if (this.#bound === wanted && this.#boundCompare === how) this.#mount(wanted, made);
+          if (this.#bound === wanted && this.#boundHow === how) this.#mount(wanted, made);
           else made.destroy();
         },
         () => {},
@@ -116,7 +119,14 @@ class OutputImpl implements Implementation {
     });
     this.#redraw();
     this.#sync();
-    fire(this.#host, "playground-bind", { playground: wanted });
+    this.#announce(wanted);
+  }
+
+  /** `playground-bind`, when the playground the pane shows is another than the one last named. */
+  #announce(playground: Model | undefined): void {
+    if (playground === this.#announced) return;
+    this.#announced = playground;
+    fire(this.#host, "playground-bind", { playground: playground ?? null });
   }
 
   /** Draws the pane (and its toolbar, with `controls`) again from the model. */
@@ -184,7 +194,7 @@ class OutputImpl implements Implementation {
     this.#off = undefined;
     this.#bound = undefined;
     this.#boundOutput = "";
-    this.#boundCompare = "";
+    this.#boundHow = "";
     this.#host.shadowRoot?.replaceChildren();
     setStates(this.#states, []);
   }
@@ -197,45 +207,50 @@ class OutputImpl implements Implementation {
   disconnected(): void {
     this.#stopWatching?.();
     this.#stopWatching = undefined;
-    const had = this.#bound;
     this.#clear();
-    if (had) fire(this.#host, "playground-bind", { playground: null });
+    this.#announce(undefined);
   }
 
   moved(): void {}
 
-  attribute(name: string, value: string | null): void {
-    if (name === "unstyled") {
-      refreshStyles();
-      return;
-    }
-    this.#attrs.set(name, value);
+  /** Each attribute but `unstyled` says what the pane shows: it binds again (D139). */
+  readonly attributes: AttributeHandlers<Table> = {
+    htmlFor: () => this.#rebindConnected(),
+    output: () => this.#rebindConnected(),
+    compare: () => this.#rebindConnected(),
+    layout: () => this.#rebindConnected(),
+    controls: () => this.#rebindConnected(),
+    chrome: () => this.#rebindConnected(),
+    unstyled: () => refreshStyles(),
+    load: () => this.#rebindConnected(),
+  };
+
+  #rebindConnected(): void {
     if (this.#host.isConnected) this.#rebind();
   }
 
-  read(name: string): unknown {
-    if (name === "playground") return this.#bound;
-    if (name === "messages") return this.#overrides;
-    if (name === "snapshot")
-      return this.#bound?.output(this.#boundOutput) ?? idleSnapshot(this.#attr("output") ?? "");
-    return undefined;
+  get playground(): Model | undefined {
+    return this.#bound;
   }
 
-  write(name: string, value: unknown): void {
-    if (name === "messages") {
-      this.#overrides = messagesOf(value);
-      this.#messages.configure({ overrides: this.#overrides, source: this.#bound?.catalog });
-      return;
-    }
-    if (name !== "playground") return;
+  set playground(value: unknown) {
     this.#explicit = value;
-    if (this.#host.isConnected) this.#rebind();
+    this.#rebindConnected();
   }
 
-  call(): unknown {
-    return undefined;
+  get messages(): MessageOverrides | undefined {
+    return this.#overrides;
+  }
+
+  set messages(value: unknown) {
+    this.#overrides = messagesOf(value);
+    this.#messages.configure({ overrides: this.#overrides, source: this.#bound?.catalog });
+  }
+
+  get snapshot(): OutputSnapshot {
+    return this.#bound?.output(this.#boundOutput) ?? idleSnapshot(this.#attr("output") ?? "");
   }
 }
 
 export type { OutputSnapshot };
-export const create: Factory = (host, states) => new OutputImpl(host, states);
+export const create: Factory<OutputMembers, Table> = (host, states) => new OutputImpl(host, states);

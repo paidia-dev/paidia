@@ -3,8 +3,13 @@
  * model made from the element's attributes and children, the plain-DOM view
  * (`packages/view`, D118) in a shadow root, and the model's events and state on
  * the element. Loaded by the shell when its `load` attribute says (shell.ts).
+ *
+ * Every attribute is a row of `ATTRIBUTES` (D139) and is read one way: by its row's type, through
+ * the row's function here. The model's options are what the `update` and `remake` rows give; a
+ * change of an `update` row goes to the model's `update()`, of a `remake` row makes a new model
+ * with the code as it is, of a `view` row draws the view again.
  */
-import type { EditorFeature, Keymap } from "../core/editor.ts";
+import type { EditorFeature } from "../core/editor.ts";
 import { cellsOf } from "../core/cells.ts";
 import { isBuiltIn, pressControl } from "../core/controls/index.ts";
 import { createTranslator, type MessageOverrides, resolveLanguage } from "../core/i18n.ts";
@@ -14,12 +19,20 @@ import {
   type Live,
   type Playground as Model,
   type PlaygroundOptions,
-  type StorageOption,
+  type PlaygroundUpdate,
 } from "../core/facade.ts";
 import type { InputKind } from "../core/model/types.ts";
 import type { Storage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { settings } from "../kernel/index.ts";
+import {
+  ATTRIBUTES,
+  type AttributeValue,
+  type OptionOf,
+  optionOf,
+  type PlaygroundAttribute,
+  parseAttribute,
+} from "../data/attributes.ts";
 import type { Marker } from "../data/fence.ts";
 import { documentHash } from "../data/prefix.ts";
 import {
@@ -28,7 +41,7 @@ import {
   type PlaygroundViewOptions,
 } from "../view/playground.ts";
 import { announce, modelOf } from "./bind.ts";
-import { adoptElementStyles, fire, messagesOf, setStates, words } from "./common.ts";
+import { adoptElementStyles, fire, messagesOf, setStates } from "./common.ts";
 import {
   codeOf,
   parsedOf,
@@ -36,54 +49,86 @@ import {
   exampleTemplates,
   idleSnapshot,
   initialState,
+  languageClass,
   languageOf,
   preOf,
   templateText,
 } from "./early.ts";
-import type { Factory, Implementation } from "./shell.ts";
+import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
+import type { PlaygroundMembers } from "./specs.ts";
+
+type Table = typeof ATTRIBUTES;
+/** An attribute's option: the model's, or the view's for a `view` row. */
+type Option = { [K in PlaygroundAttribute]: OptionOf<Table, K> }[PlaygroundAttribute];
+/** The attribute whose option is `O`. */
+type NameOf<O extends Option> = {
+  [K in PlaygroundAttribute]: OptionOf<Table, K> extends O ? K : never;
+}[PlaygroundAttribute];
+/** The value of the attribute whose option is `O`, read by its row's type. */
+type Given<O extends Option> = AttributeValue<Table[NameOf<O>]["type"]>;
+
+/**
+ * What each attribute gives, by its option: an `update` or `remake` row, the model's option of
+ * that name (nothing where the model has none: `diff` and `attach` act on the element); a `view`
+ * row, nothing: what it does is done when it is called, and the view is drawn again.
+ */
+type Rows = {
+  readonly [O in Option]: (
+    value: Given<O>,
+  ) => Table[NameOf<O>]["live"] extends "view"
+    ? void
+    : O extends keyof PlaygroundOptions
+      ? PlaygroundOptions[O] | undefined
+      : void;
+};
+
+/** Each option's attribute. */
+const NAMES = Object.fromEntries(
+  Object.entries(ATTRIBUTES).map(([name, row]) => [optionOf(name, row), name]),
+) as Record<Option, PlaygroundAttribute>;
+
+/** The rows a change of which makes a new model. */
+const REMAKE = Object.entries(ATTRIBUTES).flatMap(([name, row]) =>
+  row.live === "remake" ? [name] : [],
+);
 
 /** How long a disconnected element keeps its model, for a move in the DOM done by removing and inserting. */
 const GRACE_MS = 30_000;
-const FEATURES: readonly EditorFeature[] = [
-  "semantic-tokens",
-  "signature-help",
-  "inlay-hints",
-  "completion",
-  "hover",
-];
+const FEATURES: readonly string[] = ATTRIBUTES.disable.values;
 
-function tabsOf(value: string | null): "all" | "none" | string[] {
-  const list = words(value);
+/** `tabs`: the outputs' ids, `all` (also empty, and `tabs`) or `none`. */
+function tabsOf(list: readonly string[] = []): "all" | "none" | string[] {
   if (list.length === 0 || (list.length === 1 && (list[0] === "all" || list[0] === "tabs")))
     return "all";
   if (list.length === 1 && list[0] === "none") return "none";
-  return list;
+  return [...list];
 }
 
 /** The `editor` attribute: the rungs of D114; anything else is the default, `full`. */
-function rungOf(value: string | null): EditorRung {
-  if (value === null) return settings().defaults.editor ?? "full";
+function rungOf(value: string | undefined): EditorRung {
+  if (value === undefined) return settings().defaults.editor ?? "full";
   return value === "none" || value === "plain" || value === "basic" ? value : "full";
 }
 
-function liveOf(value: string | null): Live {
-  const list = words(value);
+/** `live`: `shown` (also empty), `all`, `none`, or the outputs' ids. */
+function liveOf(list: readonly string[] = []): Live {
   if (list.length === 0) return "shown";
-  if (list.length === 1 && ["shown", "all", "none"].includes(list[0] as string))
-    return list[0] as Live;
-  return list;
+  const [one] = list;
+  if (list.length === 1 && (one === "shown" || one === "all" || one === "none")) return one;
+  return [...list];
 }
 
 /** How many texts the element reported a site may still send back: an echo of one is ignored (D118). */
 const ECHO_WINDOW = 32;
 
-class PaidiaPlaygroundImpl implements Implementation {
+class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   readonly #host: HTMLElement;
   readonly #states: Set<string> | undefined;
   readonly #internals: ElementInternals | undefined;
   /** What the toolbar's indicator draws now (D106): the states `busy` and `problem`. */
   #indicator: "none" | "busy" | "failed" = "none";
   #model: Model | undefined;
+  /** The `remake` rows' attributes the model was made with. */
   #made = "";
   #view: PlaygroundView | undefined;
   #offModel: (() => void) | undefined;
@@ -95,9 +140,6 @@ class PaidiaPlaygroundImpl implements Implementation {
   #storage: PgStorage | undefined;
   #waiting: ((model: Model) => void)[] = [];
   #queued: ((model: Model) => void)[] = [];
-  #tabs: "all" | "none" | string[] = "all";
-  #chrome: "full" | "none" = "full";
-  #toolbar: readonly string[] | undefined;
   #messages: MessageOverrides | undefined;
   #editorExtensions: PlaygroundOptions["editorExtensions"];
   #exampleList: readonly { id: string; label: string; code: string }[] | undefined;
@@ -111,12 +153,102 @@ class PaidiaPlaygroundImpl implements Implementation {
   /** The reader changed the code since the element last fired `change`. */
   #dirty = false;
   #disabled = false;
-  /** The first model took the `autorun` mark (D123). */
+  /** A model of this element took the `autorun` mark (D123): no later one does. */
   #autoran = false;
   /** What a `diff` host needs, once it is loaded (D90); the model waits for it. */
   #diff: typeof import("./diff-host.ts") | undefined;
-  /** `markers` as a property: it replaces the attribute (D90). */
-  #markers: string | readonly Marker[] | undefined;
+  /**
+   * `markers` as a property (D90): it replaces the attribute's until the attribute changes from
+   * what it was (`over`) when the property was set; the property is dropped then.
+   */
+  #markers: { value: string | readonly Marker[]; over: string | null } | undefined;
+
+  /** What each attribute gives (D139). */
+  readonly #rows: Rows = {
+    dependsOn: (list) => (list && list.length > 0 ? list : undefined),
+    argv: (value) => value || undefined,
+    label: (value) => value || undefined,
+    tabs: () => {},
+    editor: (value) => (value === undefined ? settings().defaults.editor : rungOf(value)),
+    // The fields the page asked for (D91): none listed is every one the output declares, a list
+    // names the kinds (`stdin`, `argv`, `options`, also separated by commas); the feature takes
+    // the ones it knows.
+    inputs: (list) =>
+      list === undefined
+        ? undefined
+        : list.length === 0
+          ? true
+          : (list.flatMap((w) => w.split(",")).filter(Boolean) as InputKind[]),
+    readOnly: (on) => on || this.#disabled,
+    // The page's mark, or the site's default for every playground (D123); only one model of an
+    // element carries it, so that a remade or reconnected playground never runs again.
+    autorun: (on) =>
+      this.#autoran || !(on || settings().defaults.autorun === true)
+        ? undefined
+        : {
+            near: this.#value("attach") ? (preOf(this.#host) ?? this.#host) : this.#host,
+            // The text when the element was first seen, not what the children are now (D123).
+            hash: documentHash(this.#pageCode(parsedOf(this.#host) ?? codeOf(this.#host))),
+          },
+    diff: () => {},
+    bands: (on) => on,
+    precompute: () => {},
+    markers: (value) => {
+      const given = this.#ownMarkers() ?? value;
+      const diff = this.#differ()?.withDiff(given, codeOf(this.#host));
+      return diff ? diff.markers : given;
+    },
+    toolbar: () => {},
+    keymap: (value) => (value === "vim" ? "vim" : undefined),
+    live: (list) => liveOf(list),
+    start: (value) =>
+      value === "edit" || value === "focus" || value === "run" ? value : undefined,
+    disable: (list) => {
+      const known = (list ?? []).filter((w): w is EditorFeature => FEATURES.includes(w));
+      return known.length > 0 ? known : undefined;
+    },
+    // The form submits under the attribute's name as it is: the platform reads it.
+    name: () => {},
+    language: (value) => value ?? languageClass(preOf(this.#host)) ?? "",
+    base: (value) => value || undefined,
+    scope: (value) => value || undefined,
+    remote: (value) => value || undefined,
+    chrome: () => {},
+    share: (value) => value || undefined,
+    storage: (value) =>
+      this.#storage ??
+      (value === "local" || value === "session" || value === "indexeddb" ? value : undefined),
+    // The program a page may keep under another key, for each example.
+    storageKey: (value) => {
+      if (value) return value;
+      const name = this.#value("share") || this.#host.id || undefined;
+      return `${location.pathname}${location.search}${name ? `#${name}` : ""}`;
+    },
+    runTimeout: (ms) => ms,
+    // The attached `<pre>`'s text is the page's; the next model watches it.
+    attach: () => {},
+    unstyled: () => refreshStyles(),
+    // When the chunk loads, which is done once it is here (the shell waits for it, D110).
+    load: () => {},
+  };
+
+  /** What a change of each attribute does, by its row's `live` (D139). */
+  readonly attributes = Object.fromEntries(
+    Object.entries(ATTRIBUTES).map(([name, row]) => {
+      const option = optionOf(name, row) as Option;
+      const give = this.#rows[option] as (value: unknown) => unknown;
+      const change =
+        row.live === "update"
+          ? (value: unknown) => this.#update(option, give(value))
+          : row.live === "remake"
+            ? () => this.#remakeIfChanged()
+            : (value: unknown) => {
+                give(value);
+                this.#redraw();
+              };
+      return [option, change];
+    }),
+  ) as AttributeHandlers<Table>;
 
   constructor(
     host: HTMLElement,
@@ -154,46 +286,58 @@ class PaidiaPlaygroundImpl implements Implementation {
     });
   }
 
+  // ---- the attributes
+
+  /** The attribute whose option is `option`, read by its row's type. */
+  #value<O extends Option>(option: O): Given<O> {
+    const name = NAMES[option];
+    return parseAttribute(ATTRIBUTES[name].type, this.#host.getAttribute(name)) as Given<O>;
+  }
+
+  /** What the attribute whose option is `option` gives now. */
+  #give<O extends Option>(option: O): ReturnType<Rows[O]> {
+    const row = this.#rows[option] as unknown as (value: Given<O>) => ReturnType<Rows[O]>;
+    return row(this.#value(option));
+  }
+
+  /** An `update` row changed: the model takes its option (D139). */
+  #update(option: Option, value: unknown): void {
+    const model = this.#model;
+    if (!model) return;
+    // The cells it builds on are the model's own member (D92), not an option of `update()`.
+    if (option === "dependsOn") model.dependsOn = (value ?? []) as readonly string[];
+    else model.update({ [option]: value } as PlaygroundUpdate);
+    this.#redraw();
+  }
+
+  /** A `remake` row changed: a new model, if what the model was made with changed. */
+  #remakeIfChanged(): void {
+    if (this.#model && this.#identity() !== this.#made) this.#remake();
+  }
+
+  #identity(): string {
+    return JSON.stringify(REMAKE.map((name) => this.#host.getAttribute(name)));
+  }
+
   // ---- the model
 
-  #attr(name: string): string | undefined {
-    return this.#host.getAttribute(name) ?? undefined;
-  }
-
-  #storageKinds(): "none" | "local" | "session" | "indexeddb" {
-    const kind = this.#attr("storage");
-    return kind === "local" || kind === "session" || kind === "indexeddb" ? kind : "none";
-  }
-
-  #key(): string | undefined {
-    const given = this.#attr("storage-key");
-    if (given) return given;
-    const name = this.#attr("share") ?? (this.#host.id || undefined);
-    return `${location.pathname}${location.search}${name ? `#${name}` : ""}`;
-  }
-
-  /** The program a page may keep under another key, for each example. */
+  /** The model's options: what the `update` and `remake` rows give, and the element's children. */
   #options(): PlaygroundOptions {
     const host = this.#host;
-    const share = this.#attr("share");
-    const kind = this.#storageKinds();
-    const storage: StorageOption | undefined =
-      this.#storage ?? (kind === "none" ? undefined : kind);
-    const key = this.#key();
-    const disable = words(this.#attr("disable")).filter((w): w is EditorFeature =>
-      (FEATURES as readonly string[]).includes(w),
-    );
-    const start = this.#attr("start");
-    const timeout = Number(this.#attr("run-timeout"));
+    const given: Record<string, unknown> = {};
+    for (const [name, row] of Object.entries(ATTRIBUTES)) {
+      if (row.live === "view") continue;
+      const option = optionOf(name, row) as Option;
+      const value = this.#give(option);
+      if (value !== undefined) given[option] = value;
+    }
     const parts = this.#parts;
     const setup = "setup" in parts ? parts.setup : templateText(host, "setup");
     const prelude = "prelude" in parts ? parts.prelude : templateText(host, "prelude");
     const tests = "tests" in parts ? parts.tests : templateText(host, "tests");
-    const rung = this.#attr("editor")
-      ? rungOf(this.#attr("editor") ?? null)
-      : settings().defaults.editor;
+    const removed = this.#removed();
     return {
-      language: languageOf(host) ?? "",
+      ...(given as Pick<PlaygroundOptions, "language">),
       locale: resolveLanguage(host),
       code: this.#code ?? this.#pageCode(),
       ...(setup ? { setup } : {}),
@@ -202,53 +346,36 @@ class PaidiaPlaygroundImpl implements Implementation {
       ...(host.id ? { id: host.id } : {}),
       // The cells of this root: `id`s and `depends-on` look in the root the element is in (D92).
       cells: cellsOf(host.getRootNode()),
-      ...(words(this.#attr("depends-on")).length > 0
-        ? { dependsOn: words(this.#attr("depends-on")) }
-        : {}),
-      ...(this.#attr("base") ? { base: this.#attr("base") as string } : {}),
-      ...(this.#attr("scope") ? { scope: this.#attr("scope") as string } : {}),
-      ...(this.#attr("remote") ? { remote: this.#attr("remote") as string } : {}),
-      live: liveOf(this.#attr("live") ?? null),
-      ...(share ? { share } : {}),
-      ...(storage ? { storage } : {}),
-      ...(key && storage ? { storageKey: key } : {}),
-      ...(start === "edit" || start === "focus" || start === "run" ? { start } : {}),
-      ...(host.hasAttribute("readonly") || this.#disabled ? { readOnly: true } : {}),
-      ...(rung ? { editor: rung } : {}),
-      ...(this.#attr("keymap") === "vim" ? { keymap: "vim" as Keymap } : {}),
-      ...(this.#attr("label") ? { label: this.#attr("label") as string } : {}),
-      ...(this.#attr("argv") ? { argv: this.#attr("argv") as string } : {}),
-      ...(this.#inputs() ? { inputs: this.#inputs() as true | InputKind[] } : {}),
-      ...(disable.length > 0 ? { disable } : {}),
       ...(this.#editorExtensions ? { editorExtensions: this.#editorExtensions } : {}),
       element: host,
-      ...(Number.isFinite(timeout) && timeout > 0 ? { runTimeout: timeout } : {}),
-      ...this.#marks(),
+      ...(removed ? { removed } : {}),
     };
   }
 
-  /**
-   * What the page marks (D90): `markers` (the property, else the attribute), and a `diff`
-   * fence's inserted lines and deleted lines. A property's markers are kept as the site gave them.
-   */
+  /** The `diff` module, while the element has `diff` (D90). */
+  #differ(): typeof import("./diff-host.ts") | undefined {
+    return this.#value("diff") ? this.#diff : undefined;
+  }
+
+  /** A `diff` fence's deleted lines (D90). */
+  #removed(): PlaygroundOptions["removed"] {
+    return this.#differ()?.withDiff(undefined, codeOf(this.#host)).removed;
+  }
+
+  /** What the page marks (D90): `markers`, `bands`, and a `diff` fence's deleted lines. */
   #marks(): Pick<PlaygroundOptions, "markers" | "bands" | "removed"> {
-    const given = this.#markers ?? this.#attr("markers") ?? undefined;
-    const diff = this.#diff?.withDiff(given, codeOf(this.#host));
-    return {
-      markers: diff ? diff.markers : given,
-      bands: this.#host.hasAttribute("bands"),
-      removed: diff?.removed,
-    };
+    return { markers: this.#give("markers"), bands: this.#give("bands"), removed: this.#removed() };
   }
 
   /** The page's code: with `diff`, the "after" text of its `+` and `-` lines (D90). */
   #pageCode(text: string = codeOf(this.#host)): string {
-    return this.#diff ? this.#diff.afterText(text) : text;
+    const diff = this.#differ();
+    return diff ? diff.afterText(text) : text;
   }
 
-  /** Loads what a `diff` host needs; `then` runs once it is there (at once when it is). */
+  /** Loads what a `diff` host needs; `then` runs once it is there (at once when it is, or without `diff`). */
   #withDiff(then: () => void): void {
-    if (this.#diff) {
+    if (this.#diff || !this.#value("diff")) {
       then();
       return;
     }
@@ -258,38 +385,11 @@ class PaidiaPlaygroundImpl implements Implementation {
     });
   }
 
-  #identity(): string {
-    return JSON.stringify([
-      languageOf(this.#host),
-      this.#attr("base"),
-      this.#attr("scope"),
-      this.#attr("remote"),
-    ]);
-  }
-
-  /**
-   * The mark of a playground the page said `autorun` for, or the site's default for every one
-   * (D123): the element to watch, and the hash of the page's markup. Only the first model of an
-   * element carries it, so that a remade or reconnected playground never runs again.
-   */
-  #autorun(): Pick<PlaygroundOptions, "autorun"> {
-    const host = this.#host;
-    if (this.#autoran || !(host.hasAttribute("autorun") || settings().defaults.autorun === true))
-      return {};
-    this.#autoran = true;
-    return {
-      autorun: {
-        near: host.hasAttribute("attach") ? (preOf(host) ?? host) : host,
-        // The text when the element was first seen, not what the children are now (D123).
-        hash: documentHash(this.#pageCode(parsedOf(host) ?? codeOf(host))),
-      },
-    };
-  }
-
   #make(): Model {
-    const options = { ...this.#options(), ...this.#autorun() };
+    const options = this.#options();
     const model = createPlayground(options);
     this.#model = model;
+    if (options.autorun) this.#autoran = true;
     this.#made = this.#identity();
     this.#pageText = this.#pageCode();
     this.#reported = [];
@@ -363,7 +463,7 @@ class PaidiaPlaygroundImpl implements Implementation {
       this.#pageText = text;
       this.#siteWrote(text);
       // A `diff` fence's inserted and deleted lines come from the same text.
-      if (this.#diff) this.#model?.update(this.#marks());
+      if (this.#differ()) this.#model?.update(this.#marks());
     });
     const init = { childList: true, subtree: true, characterData: true } as const;
     watcher.observe(this.#host, init);
@@ -443,15 +543,16 @@ class PaidiaPlaygroundImpl implements Implementation {
     else this.#queued.push(run);
   }
 
-  /** A new model with the code as it is: `language`, `base` or `scope` changed. */
+  /** A new model with the code as it is: a `remake` row changed (D139). */
   #remake(): void {
-    const old = this.#model;
-    if (!old) return;
-    this.#code = old.code;
-    const mounted = this.#view !== undefined;
-    this.#drop();
-    this.#make();
-    if (mounted && this.#host.isConnected) this.#mount();
+    // A `diff` host's model needs the "after" text, so it waits for the module that makes it.
+    this.#withDiff(() => {
+      if (!this.#model) return;
+      const mounted = this.#view !== undefined;
+      this.#drop();
+      this.#make();
+      if (mounted && this.#host.isConnected) this.#mount();
+    });
   }
 
   #drop(): void {
@@ -475,19 +576,9 @@ class PaidiaPlaygroundImpl implements Implementation {
     this.#view = undefined;
   }
 
-  /**
-   * The fields the page asked for (D91): `inputs` empty is every one the output declares, a list
-   * names the kinds (`stdin`, `argv`, `options`); the feature takes the ones it knows.
-   */
-  #inputs(): true | InputKind[] | undefined {
-    const raw = this.#attr("inputs");
-    if (raw === null || raw === undefined) return undefined;
-    return raw.trim() ? (raw.trim().split(/[\s,]+/) as InputKind[]) : true;
-  }
-
   /** What Download names its file after: the element's `title`, else its `label`. */
   #title(): string | undefined {
-    return this.#attr("title") || this.#attr("label") || undefined;
+    return this.#host.getAttribute("title") || this.#value("label") || undefined;
   }
 
   /** What the view draws from the element's attributes and properties. */
@@ -496,11 +587,12 @@ class PaidiaPlaygroundImpl implements Implementation {
     const coloured = colouredOf(host);
     const list = this.#exampleList ?? exampleTemplates(host);
     const model = this.#model as Model;
+    const toolbar = (this.#value("toolbar") ?? []).filter((w) => isBuiltIn(w));
     return {
-      chrome: this.#chrome,
-      tabs: this.#tabs,
-      toolbar: this.#toolbar,
-      keymap: this.#attr("keymap") === "vim" ? "vim" : undefined,
+      chrome: this.#value("chrome") === "none" ? "none" : "full",
+      tabs: tabsOf(this.#value("tabs")),
+      toolbar: toolbar.length > 0 ? toolbar : undefined,
+      keymap: this.#give("keymap"),
       title: this.#title(),
       messages: this.#messages,
       host,
@@ -547,8 +639,8 @@ class PaidiaPlaygroundImpl implements Implementation {
 
   /** An example chosen in the menu: kept under its own key where edits are kept, else replacing the code. */
   #chosen(model: Model, example: { id: string; code: string }): void {
-    const key = this.#key();
-    if (this.#storageKinds() !== "none" || this.#storage) {
+    if (this.#give("storage") !== undefined) {
+      const key = this.#give("storageKey");
       void model.openKey(`${key}:${example.id}`, example.code).catch(() => {});
       return;
     }
@@ -563,7 +655,7 @@ class PaidiaPlaygroundImpl implements Implementation {
     clearTimeout(this.#timer);
     this.#timer = undefined;
     this.#leaving = false;
-    if (!this.#model && this.#host.hasAttribute("diff") && !this.#diff) {
+    if (!this.#model && this.#value("diff") && !this.#diff) {
       // The model needs the "after" text, so it waits for the module that makes it.
       this.#withDiff(() => {
         if (this.#host.isConnected) this.connected();
@@ -621,245 +713,288 @@ class PaidiaPlaygroundImpl implements Implementation {
 
   formDisabled(disabled: boolean): void {
     this.#disabled = disabled;
-    this.#model?.update({ readOnly: disabled || this.#host.hasAttribute("readonly") });
+    this.#model?.update({ readOnly: this.#give("readOnly") });
     this.#redraw();
   }
 
   formRestore(state: string, mode: "restore" | "autocomplete"): void {
     // Only what the browser kept for this element, and only where the page keeps the reader's
     // edits and lets them edit; never run (D118).
-    if (mode !== "restore" || this.#host.hasAttribute("readonly") || this.#disabled) return;
-    if (this.#storageKinds() === "none" && !this.#storage) return;
+    if (mode !== "restore" || this.#give("readOnly")) return;
+    if (this.#give("storage") === undefined) return;
     this.#later((model) => {
       if (model.readOnly || state === model.code) return;
       model.applyChanges([{ from: 0, to: model.code.length, insert: state }], { as: "reader" });
     });
   }
 
-  attribute(name: string, value: string | null): void {
+  // ---- the element's members (`PlaygroundMembers`)
+
+  get value(): string {
+    return this.#model?.code ?? this.#code ?? this.#pageCode();
+  }
+
+  set value(value: unknown) {
+    this.#siteWrote(String(value));
+  }
+
+  get defaultValue(): string {
+    return this.#pageCode();
+  }
+
+  get setup(): string | undefined {
+    return this.#part("setup");
+  }
+
+  set setup(value: unknown) {
+    this.#setPart("setup", value);
+  }
+
+  get prelude(): string | undefined {
+    return this.#part("prelude");
+  }
+
+  set prelude(value: unknown) {
+    this.#setPart("prelude", value);
+  }
+
+  get tests(): string | undefined {
+    return this.#part("tests");
+  }
+
+  set tests(value: unknown) {
+    this.#setPart("tests", value);
+  }
+
+  #part(name: "setup" | "prelude" | "tests"): string | undefined {
+    if (this.#model) return this.#model[name];
+    return name in this.#parts ? this.#parts[name] : templateText(this.#host, name);
+  }
+
+  #setPart(name: "setup" | "prelude" | "tests", value: unknown): void {
+    const text = value === undefined || value === null ? undefined : String(value);
+    this.#parts = { ...this.#parts, [name]: text };
+    if (this.#model) this.#model[name] = text;
+  }
+
+  get examples(): readonly { id: string; label: string; code: string }[] {
+    return this.#exampleList ?? exampleTemplates(this.#host);
+  }
+
+  set examples(value: unknown) {
+    this.#exampleList = Array.isArray(value)
+      ? value.map((e, i) => ({
+          id: String(e.id ?? i),
+          label: String(
+            e.label ??
+              e.name ??
+              createTranslator(resolveLanguage(this.#host))("exampleN", { n: i + 1 }),
+          ),
+          code: String(e.code ?? ""),
+        }))
+      : undefined;
+    this.#redraw();
+  }
+
+  get live(): Live {
+    return this.#model?.live ?? this.#give("live") ?? "shown";
+  }
+
+  set live(value: unknown) {
     const model = this.#model;
-    switch (name) {
-      case "unstyled":
-        refreshStyles();
-        return;
-      case "chrome":
-        this.#chrome = value === "none" ? "none" : "full";
-        this.#redraw();
-        return;
-      case "tabs":
-        this.#tabs = tabsOf(value);
-        this.#redraw();
-        return;
-      case "toolbar": {
-        const list = words(value).filter((w) => isBuiltIn(w));
-        this.#toolbar = value === null || list.length === 0 ? undefined : list;
-        this.#redraw();
-        return;
-      }
-      case "language":
-      case "base":
-      case "scope":
-      case "remote":
-        if (model && this.#identity() !== this.#made) this.#remake();
-        return;
-      case "depends-on":
-        if (model) model.dependsOn = words(value);
-        return;
-      case "keymap":
-        this.#redraw();
-        break;
-      default:
-    }
-    if (!model) return;
-    if (name === "live") model.update({ live: liveOf(value) });
-    else if (name === "keymap") model.update({ keymap: value === "vim" ? "vim" : "default" });
-    else if (name === "start" && (value === "edit" || value === "focus" || value === "run"))
-      model.update({ start: value });
-    else if (name === "start") model.update({ start: "run" });
-    else if (name === "label") model.update(value ? { label: value } : { label: "" });
-    else if (name === "readonly") model.update({ readOnly: value !== null || this.#disabled });
-    else if (name === "editor") model.update({ editor: rungOf(value) });
-    else if (name === "diff" && value !== null && !this.#diff) this.#withDiff(() => this.#remake());
-    else if (name === "markers" || name === "bands") {
-      if (name === "markers") this.#markers = undefined;
-      model.update(this.#marks());
-    } else if (name === "share") model.update(value ? { share: value } : {});
-    else if (name === "run-timeout") {
-      const ms = Number(value);
-      if (Number.isFinite(ms) && ms > 0) model.update({ runTimeout: ms });
-    } else if (name === "disable")
+    if (model)
       model.update({
-        disable: words(value).filter((w): w is EditorFeature =>
-          (FEATURES as readonly string[]).includes(w),
-        ),
+        live:
+          typeof value === "string"
+            ? liveOf(parseAttribute("words", value))
+            : (value as Live | undefined),
       });
-    else if (name === "storage") {
-      const kind = this.#storageKinds();
-      model.update({ storage: this.#storage ?? (kind === "none" ? "none" : kind) });
-    } else if (name === "storage-key") {
-      const key = this.#key();
-      if (key) model.update({ storageKey: key });
+    else this.#host.setAttribute("live", Array.isArray(value) ? value.join(" ") : String(value));
+  }
+
+  get storage(): PgStorage | string {
+    return this.#storage ?? this.#value("storage") ?? "none";
+  }
+
+  set storage(value: unknown) {
+    if (typeof value === "object" && value !== null) {
+      this.#storage = value as PgStorage;
+      this.#model?.update({ storage: this.#storage });
+    } else {
+      this.#storage = undefined;
+      if (value === undefined || value === null) this.#host.removeAttribute("storage");
+      else this.#host.setAttribute("storage", String(value));
     }
   }
 
-  read(name: string): unknown {
-    const model = this.#model;
-    const host = this.#host;
-    switch (name) {
-      case "value":
-        return model?.code ?? this.#code ?? this.#pageCode();
-      case "defaultValue":
-        return this.#pageCode();
-      case "setup":
-      case "prelude":
-      case "tests":
-        if (model) return model[name];
-        return name in this.#parts ? this.#parts[name] : templateText(host, name);
-      case "examples":
-        return this.#exampleList ?? exampleTemplates(host);
-      case "live":
-        return model?.live ?? liveOf(this.#attr("live") ?? null);
-      case "storage":
-        return this.#storage ?? this.#attr("storage") ?? "none";
-      case "playground":
-        return model;
-      case "messages":
-        return this.#messages;
-      case "editorExtensions":
-        return this.#editorExtensions;
-      case "state":
-        return model?.state ?? initialState();
-      case "outputs":
-        return model?.outputs ?? [];
-      case "diagnostics":
-        return model?.diagnostics ?? [];
-      case "selection":
-        return model?.selection;
-      case "marked":
-        return model?.marked ?? [];
-      case "linked":
-        return model?.linked ?? [];
-      case "markers":
-        return this.#markers ?? this.#attr("markers") ?? "";
-      case "ready":
-        return this.#whenModel().then((m) => m.ready);
-      default:
-        return undefined;
-    }
+  get playground(): Model | undefined {
+    return this.#model;
   }
 
-  write(name: string, value: unknown): void {
-    const model = this.#model;
-    switch (name) {
-      case "value":
-        this.#siteWrote(String(value));
-        return;
-      case "setup":
-      case "prelude":
-      case "tests": {
-        const text = value === undefined || value === null ? undefined : String(value);
-        this.#parts = { ...this.#parts, [name]: text };
-        if (model) model[name] = text;
-        return;
-      }
-      case "markers":
-        this.#markers = (value ?? undefined) as string | readonly Marker[] | undefined;
-        this.#model?.update(this.#marks());
-        return;
-      case "messages":
-        this.#messages = messagesOf(value);
-        this.#redraw();
-        return;
-      case "editorExtensions":
-        this.#editorExtensions = value as PlaygroundOptions["editorExtensions"];
-        return;
-      case "examples":
-        this.#exampleList = Array.isArray(value)
-          ? value.map((e, i) => ({
-              id: String(e.id ?? i),
-              label: String(
-                e.label ??
-                  e.name ??
-                  createTranslator(resolveLanguage(this.#host))("exampleN", { n: i + 1 }),
-              ),
-              code: String(e.code ?? ""),
-            }))
-          : undefined;
-        this.#redraw();
-        return;
-      case "live":
-        if (model)
-          model.update({ live: typeof value === "string" ? liveOf(value) : (value as Live) });
-        else
-          this.#host.setAttribute("live", Array.isArray(value) ? value.join(" ") : String(value));
-        return;
-      case "storage":
-        if (typeof value === "object" && value !== null) {
-          this.#storage = value as PgStorage;
-          model?.update({ storage: this.#storage });
-        } else {
-          this.#storage = undefined;
-          if (value === undefined || value === null) this.#host.removeAttribute("storage");
-          else this.#host.setAttribute("storage", String(value));
-        }
-        return;
-      default:
-    }
+  get messages(): MessageOverrides | undefined {
+    return this.#messages;
   }
 
-  call(name: string, args: readonly unknown[]): unknown {
-    const model = this.#model;
-    const a = args as never[];
-    const waits = async <K extends keyof Model>(method: K): Promise<unknown> => {
-      const m = await this.#whenModel();
-      return (m[method] as unknown as (...rest: unknown[]) => unknown)(...a);
-    };
-    switch (name) {
-      case "run": {
-        const [output, options] = args;
-        return this.#whenModel().then((m) => m.run(output as never, (options ?? {}) as never));
-      }
-      case "act":
-      case "activate":
-      case "insertText":
-      case "hover":
-      case "inlayHints":
-      case "reset":
-      case "shareLink":
-      case "flush":
-      case "clearStored":
-      case "openKey":
-        return waits(name as keyof Model);
-      case "packageExamples":
-        return this.#whenModel().then((m) => m.examples());
-      case "mark":
-      case "link":
-      case "stop":
-      case "cancel":
-      case "applyChanges":
-        this.#later((m) => (m[name] as (...rest: unknown[]) => void)(...a));
-        return undefined;
-      case "focus":
-        this.#later((m) => m.focus(a[0] as never));
-        return undefined;
-      case "seed":
-        this.#later((m) => m.seed(a[0] as never));
-        return undefined;
-      case "output":
-        return model ? model.output(String(a[0])) : idleSnapshot(String(a[0]));
-      case "isLive":
-        return model ? model.isLive(a[0] as never) : false;
-      case "isStale":
-        return model ? model.isStale(a[0] as never) : false;
-      case "tokens":
-        return model ? model.tokens() : [];
-      case "progressOf":
-        return model ? model.progressOf(String(a[0])) : {};
-      default:
-        return undefined;
-    }
+  set messages(value: unknown) {
+    this.#messages = messagesOf(value);
+    this.#redraw();
+  }
+
+  get editorExtensions(): PlaygroundOptions["editorExtensions"] {
+    return this.#editorExtensions;
+  }
+
+  set editorExtensions(value: unknown) {
+    this.#editorExtensions = value as PlaygroundOptions["editorExtensions"];
+  }
+
+  get state(): Model["state"] | ReturnType<typeof initialState> {
+    return this.#model?.state ?? initialState();
+  }
+
+  get outputs(): Model["outputs"] {
+    return this.#model?.outputs ?? [];
+  }
+
+  get diagnostics(): Model["diagnostics"] {
+    return this.#model?.diagnostics ?? [];
+  }
+
+  get selection(): Model["selection"] | undefined {
+    return this.#model?.selection;
+  }
+
+  get marked(): Model["marked"] {
+    return this.#model?.marked ?? [];
+  }
+
+  get linked(): Model["linked"] {
+    return this.#model?.linked ?? [];
+  }
+
+  /** The `markers` property's value, until the attribute changes; then the property is gone. */
+  #ownMarkers(): string | readonly Marker[] | undefined {
+    if (this.#markers && this.#markers.over !== this.#host.getAttribute("markers"))
+      this.#markers = undefined;
+    return this.#markers?.value;
+  }
+
+  get markers(): string | readonly Marker[] {
+    return this.#ownMarkers() ?? this.#host.getAttribute("markers") ?? "";
+  }
+
+  set markers(value: unknown) {
+    this.#markers =
+      value === undefined || value === null
+        ? undefined
+        : {
+            value: value as string | readonly Marker[],
+            over: this.#host.getAttribute("markers"),
+          };
+    this.#model?.update(this.#marks());
+  }
+
+  get ready(): Promise<void> {
+    return this.#whenModel().then((m) => m.ready);
+  }
+
+  run(...args: Parameters<Model["run"]>): Promise<Awaited<ReturnType<Model["run"]>>> {
+    const [output, options] = args;
+    return this.#whenModel().then((m) => m.run(output, options ?? {}));
+  }
+
+  act(...args: Parameters<Model["act"]>): ReturnType<Model["act"]> {
+    return this.#whenModel().then((m) => m.act(...args));
+  }
+
+  activate(...args: Parameters<Model["activate"]>): ReturnType<Model["activate"]> {
+    return this.#whenModel().then((m) => m.activate(...args));
+  }
+
+  insertText(...args: Parameters<Model["insertText"]>): ReturnType<Model["insertText"]> {
+    return this.#whenModel().then((m) => m.insertText(...args));
+  }
+
+  hover(...args: Parameters<Model["hover"]>): ReturnType<Model["hover"]> {
+    return this.#whenModel().then((m) => m.hover(...args));
+  }
+
+  inlayHints(...args: Parameters<Model["inlayHints"]>): ReturnType<Model["inlayHints"]> {
+    return this.#whenModel().then((m) => m.inlayHints(...args));
+  }
+
+  reset(): ReturnType<Model["reset"]> {
+    return this.#whenModel().then((m) => m.reset());
+  }
+
+  shareLink(): ReturnType<Model["shareLink"]> {
+    return this.#whenModel().then((m) => m.shareLink());
+  }
+
+  flush(): ReturnType<Model["flush"]> {
+    return this.#whenModel().then((m) => m.flush());
+  }
+
+  clearStored(): ReturnType<Model["clearStored"]> {
+    return this.#whenModel().then((m) => m.clearStored());
+  }
+
+  openKey(...args: Parameters<Model["openKey"]>): ReturnType<Model["openKey"]> {
+    return this.#whenModel().then((m) => m.openKey(...args));
+  }
+
+  packageExamples(): ReturnType<Model["examples"]> {
+    return this.#whenModel().then((m) => m.examples());
+  }
+
+  mark(...args: Parameters<Model["mark"]>): void {
+    this.#later((m) => m.mark(...args));
+  }
+
+  link(...args: Parameters<Model["link"]>): void {
+    this.#later((m) => m.link(...args));
+  }
+
+  seed(snapshots: Parameters<Model["seed"]>[0]): void {
+    this.#later((m) => m.seed(snapshots));
+  }
+
+  stop(): void {
+    this.#later((m) => m.stop());
+  }
+
+  cancel(output?: string): void {
+    this.#later((m) => m.cancel(output));
+  }
+
+  applyChanges(...args: Parameters<Model["applyChanges"]>): void {
+    this.#later((m) => m.applyChanges(...args));
+  }
+
+  focus(options?: Parameters<Model["focus"]>[0]): void {
+    this.#later((m) => m.focus(options));
+  }
+
+  output(id: string): ReturnType<Model["output"]> {
+    return this.#model ? this.#model.output(String(id)) : idleSnapshot(String(id));
+  }
+
+  isLive(...args: Parameters<Model["isLive"]>): boolean {
+    return this.#model ? this.#model.isLive(...args) : false;
+  }
+
+  isStale(...args: Parameters<Model["isStale"]>): boolean {
+    return this.#model ? this.#model.isStale(...args) : false;
+  }
+
+  tokens(): ReturnType<Model["tokens"]> {
+    return this.#model ? this.#model.tokens() : [];
+  }
+
+  progressOf(output: string): ReturnType<Model["progressOf"]> {
+    return this.#model ? this.#model.progressOf(String(output)) : {};
   }
 }
 
-export const create: Factory = (host, states, internals) =>
+export const create: Factory<PlaygroundMembers, Table> = (host, states, internals) =>
   new PaidiaPlaygroundImpl(host, states, internals);

@@ -1,11 +1,18 @@
-import { expect, it, vi } from "vitest";
+import { expect, expectTypeOf, it, vi } from "vitest";
 import {
   ATTRIBUTES,
   CONTROL_ATTRIBUTES,
   ITEMS_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
 } from "../data/attributes.ts";
-import { paidiaControl, paidiaItems, paidiaOutput, paidiaPlayground } from "./specs.ts";
+import type { AttributeHandlers, TypedSpec } from "./shell.ts";
+import {
+  type ControlMembers,
+  paidiaControl,
+  paidiaItems,
+  paidiaOutput,
+  paidiaPlayground,
+} from "./specs.ts";
 
 it("observes the attributes of its element's table, no more and no fewer (D139)", () => {
   for (const [spec, table] of [
@@ -15,6 +22,30 @@ it("observes the attributes of its element's table, no more and no fewer (D139)"
     [paidiaControl, CONTROL_ATTRIBUTES],
   ] as const)
     expect([...spec.attributes].sort(), spec.tag).toEqual(Object.keys(table).sort());
+});
+
+it("is typed against its implementation: a function per row, the spec's names its members (D139)", () => {
+  // One function per row, named by the row's option, given the value its type reads.
+  expectTypeOf<keyof AttributeHandlers<typeof CONTROL_ATTRIBUTES>>().toEqualTypeOf<
+    "htmlFor" | "name" | "output" | "unstyled" | "load"
+  >();
+  type Playground = AttributeHandlers<typeof ATTRIBUTES>;
+  expectTypeOf<Parameters<Playground["runTimeout"]>[0]>().toEqualTypeOf<number | undefined>();
+  expectTypeOf<Parameters<Playground["dependsOn"]>[0]>().toEqualTypeOf<
+    readonly string[] | undefined
+  >();
+  expectTypeOf<Parameters<Playground["readOnly"]>[0]>().toEqualTypeOf<boolean>();
+  const rebind = () => {};
+  // @ts-expect-error: a row with no function does not compile
+  const missing: AttributeHandlers<typeof CONTROL_ATTRIBUTES> = {
+    htmlFor: rebind,
+    name: rebind,
+    output: rebind,
+    unstyled: rebind,
+  };
+  // @ts-expect-error: a spec names only members the implementation has
+  const unknown: TypedSpec<ControlMembers, typeof CONTROL_ATTRIBUTES>["writable"] = ["value"];
+  expect([missing, unknown]).toHaveLength(2);
 });
 
 it("leaves a tag that another copy defined, and says so once for the page (D135)", async () => {

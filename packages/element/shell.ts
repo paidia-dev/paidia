@@ -20,10 +20,30 @@
  * - an element whose spec has a `form` value (`<paidia-playground>`: its code) is a form control.
  *
  * The implementation does the rest, and fires the events on the shell.
+ *
+ * A shell is typed against its implementation (D139, D118): the spec names members of `M`, the
+ * element's members the chunk implements, and the chunk has a function for each row of the
+ * element's attribute table `T`. An attribute's change reaches that function with the value read
+ * by the row's type; the function does what the row's `live` says.
  */
+import {
+  type AttributeTable,
+  type AttributeValue,
+  type OptionOf,
+  optionOf,
+  parseAttribute,
+} from "../data/attributes.ts";
 
-/** What a chunk gives a shell. */
-export interface Implementation {
+/**
+ * What a change of each attribute of a table does: one function per row, named by the row's
+ * option, given the value read by the row's type. A row with no function does not compile.
+ */
+export type AttributeHandlers<T extends AttributeTable> = {
+  readonly [K in keyof T & string as OptionOf<T, K>]: (value: AttributeValue<T[K]["type"]>) => void;
+};
+
+/** What a chunk gives a shell besides the element's members. */
+export interface Implementation<T extends AttributeTable> {
   /** The element is connected (again): draw. */
   connected(): void;
   /** The form the element is in was reset: the page's text comes back. */
@@ -36,39 +56,71 @@ export interface Implementation {
   disconnected(): void;
   /** It moved by `moveBefore()`: keep everything. */
   moved(): void;
-  attribute(name: string, value: string | null): void;
-  /** A member of the element that is not an attribute. */
-  read(name: string): unknown;
-  write(name: string, value: unknown): void;
-  call(name: string, args: readonly unknown[]): unknown;
+  /** What a change of each attribute of the element's table does. */
+  readonly attributes: AttributeHandlers<T>;
   /** The last click on the element from before this was there (`ShellSpec.keepsPress`); admission still weighs it. */
   press?(event: Event): void;
 }
 
-export type Factory = (
+/** What makes the implementation of an element whose members are `M` and whose table is `T`. */
+export type Factory<M, T extends AttributeTable> = (
   host: HTMLElement,
   states: Set<string> | undefined,
   internals: ElementInternals | undefined,
-) => Implementation;
+) => Implementation<T> & M;
 
+/** The members of `M` that are methods. */
+export type MethodsOf<M> = {
+  [K in keyof M & string]: M[K] extends (...args: never[]) => unknown ? K : never;
+}[keyof M & string];
+
+/** The members of `M` that are properties. */
+export type PropertiesOf<M> = Exclude<keyof M & string, MethodsOf<M>>;
+
+/** A spec checked against the element's members `M` and its attribute table `T`. */
+export interface TypedSpec<M, T extends AttributeTable> extends ShellSpec {
+  table: T;
+  attributes: readonly (keyof T & string)[];
+  reflected: readonly { name: string; attribute: keyof T & string; boolean?: boolean }[];
+  early: { readonly [K in PropertiesOf<M>]?: (host: HTMLElement) => M[K] };
+  writable: readonly PropertiesOf<M>[];
+  lazy?: readonly PropertiesOf<M>[];
+  waits: readonly MethodsOf<M>[];
+  queued: readonly MethodsOf<M>[];
+  answers: {
+    readonly [K in MethodsOf<M>]?: M[K] extends (...args: infer A) => infer R
+      ? (host: HTMLElement, args: A) => R
+      : never;
+  };
+  load: () => Promise<Factory<M, T>>;
+}
+
+/** What the shell itself needs of an implementation: its members are reached by the spec's names. */
+type AnyImplementation = Omit<Implementation<AttributeTable>, "attributes"> & {
+  readonly attributes: Readonly<Record<string, (value: never) => void>>;
+};
+
+/** An element as data; written as a `TypedSpec` of its members and table, read as this. */
 export interface ShellSpec {
   tag: string;
-  /** Attributes that are observed. */
+  /** The element's attributes (D139): each row is observed, parsed by its type, and handed to the implementation. */
+  table: AttributeTable;
+  /** The observed attributes: the table's names. */
   attributes: readonly string[];
   /** Properties that are an attribute's value: name, attribute, and whether it is a boolean. */
   reflected: readonly { name: string; attribute: string; boolean?: boolean }[];
   /** Properties the implementation owns, with the value they have before it is there. */
-  early: Readonly<Record<string, (host: HTMLElement) => unknown>>;
+  early: { readonly [name: string]: ((host: HTMLElement) => unknown) | undefined };
   /** Those among them a page may set. */
   writable: readonly string[];
   /** Properties whose value is a promise that waits for the implementation (`ready`). */
-  lazy?: readonly string[];
+  lazy?: readonly string[] | undefined;
   /** Methods that return a promise which waits for the implementation. */
   waits: readonly string[];
   /** Methods with nothing to return: they run when the implementation is there. */
   queued: readonly string[];
   /** Methods that answer at once: from `early` before the implementation, else its own. */
-  answers: Readonly<Record<string, (host: HTMLElement, args: readonly unknown[]) => unknown>>;
+  answers: { readonly [name: string]: ((host: HTMLElement, args: never) => unknown) | undefined };
   /**
    * A form-associated element (D118): `value` is what the form submits under its `name` before the
    * implementation is there; `form` and `labels` are the element's own.
@@ -83,7 +135,13 @@ export interface ShellSpec {
    */
   keepsPress?: boolean;
   /** Loads the chunk. */
-  load: () => Promise<Factory>;
+  load: () => Promise<
+    (
+      host: HTMLElement,
+      states: Set<string> | undefined,
+      internals: ElementInternals | undefined,
+    ) => AnyImplementation
+  >;
   /** Elements whose implementation this one's needs, loaded with it whatever their `load`. */
   needs?: (host: HTMLElement) => readonly Element[];
   /** The element that shows in the host's place until it loads, when not the host itself. */
@@ -210,6 +268,11 @@ function onceWanted(
   };
 }
 
+/** Calls the implementation's method that the spec names. */
+function call(impl: AnyImplementation, name: string, args: readonly unknown[]): unknown {
+  return Reflect.apply(Reflect.get(impl, name), impl, args);
+}
+
 /** Makes the custom element class for a spec. */
 export function makeShell(spec: ShellSpec): CustomElementConstructor {
   const shell = class extends HTMLElement {
@@ -217,9 +280,9 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     static readonly formAssociated = spec.form !== undefined;
     #internals: ElementInternals | undefined;
     #disabled = false;
-    #impl: Implementation | undefined;
-    #loading: Promise<Implementation> | undefined;
-    readonly #queue: ((impl: Implementation) => void)[] = [];
+    #impl: AnyImplementation | undefined;
+    #loading: Promise<AnyImplementation> | undefined;
+    readonly #queue: ((impl: AnyImplementation) => void)[] = [];
     readonly #states: Set<string> | undefined;
     readonly #pending = new Map<string, unknown>();
     #stopWaiting: (() => void) | undefined;
@@ -271,7 +334,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
         );
     }
 
-    #load(): Promise<Implementation> {
+    #load(): Promise<AnyImplementation> {
       this.#stopWaiting?.();
       this.#stopWaiting = undefined;
       if (this.#loading) return this.#loading;
@@ -279,11 +342,8 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
         const impl = factory(this, this.#states, this.#internals);
         this.#impl = impl;
         if (this.#disabled) impl.formDisabled?.(true);
-        for (const attribute of spec.attributes) {
-          const value = this.getAttribute(attribute);
-          if (value !== null) impl.attribute(attribute, value);
-        }
-        for (const [name, value] of this.#pending) impl.write(name, value);
+        // The implementation reads the attributes as they are; what changes later reaches it below.
+        for (const [name, value] of this.#pending) Reflect.set(impl, name, value);
         this.#pending.clear();
         for (const run of this.#queue.splice(0)) run(impl);
         const early = this.#early;
@@ -298,7 +358,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     }
 
     /** What a method of the element does when the implementation is there. */
-    #soon<T>(run: (impl: Implementation) => T): Promise<T> {
+    #soon<T>(run: (impl: AnyImplementation) => T): Promise<T> {
       return this.#impl ? Promise.resolve(run(this.#impl)) : this.#load().then(run);
     }
 
@@ -327,7 +387,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
 
     formStateRestoreCallback(state: unknown, mode: "restore" | "autocomplete"): void {
       if (typeof state !== "string") return;
-      const restore = (impl: Implementation) => impl.formRestore?.(state, mode);
+      const restore = (impl: AnyImplementation) => impl.formRestore?.(state, mode);
       if (this.#impl) restore(this.#impl);
       else {
         this.#queue.push(restore);
@@ -350,7 +410,10 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       if (name === "name") this.#formValue();
       if (name === "load" && this.#stopWaiting) this.#wait();
       else if (this.#loading) for (const element of spec.needs?.(this) ?? []) wake(element);
-      this.#impl?.attribute(name, value);
+      const row = spec.table[name];
+      // The row's function, by its option, with the value its type reads (D139).
+      if (row)
+        this.#impl?.attributes[optionOf(name, row)]?.(parseAttribute(row.type, value) as never);
     }
 
     static {
@@ -384,14 +447,14 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
           configurable: true,
           get(this: InstanceType<typeof shell>) {
             const impl = this.#impl;
-            if (impl) return impl.read(name);
+            if (impl) return Reflect.get(impl, name);
             if (this.#pending.has(name)) return this.#pending.get(name);
             return (spec.early[name] as (host: HTMLElement) => unknown)(this);
           },
           ...(writable
             ? {
                 set(this: InstanceType<typeof shell>, value: unknown) {
-                  if (this.#impl) this.#impl.write(name, value);
+                  if (this.#impl) Reflect.set(this.#impl, name, value);
                   else {
                     this.#pending.set(name, value);
                     void this.#load();
@@ -405,7 +468,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
         Object.defineProperty(proto, name, {
           configurable: true,
           get(this: InstanceType<typeof shell>) {
-            return this.#soon((impl) => impl.read(name));
+            return this.#soon((impl) => Reflect.get(impl, name));
           },
         });
       for (const name of spec.waits)
@@ -413,7 +476,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
           configurable: true,
           writable: true,
           value(this: InstanceType<typeof shell>, ...args: unknown[]) {
-            return this.#soon((impl) => impl.call(name, args));
+            return this.#soon((impl) => call(impl, name, args));
           },
         });
       for (const name of spec.queued)
@@ -421,9 +484,9 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
           configurable: true,
           writable: true,
           value(this: InstanceType<typeof shell>, ...args: unknown[]) {
-            if (this.#impl) this.#impl.call(name, args);
+            if (this.#impl) call(this.#impl, name, args);
             else {
-              this.#queue.push((impl) => impl.call(name, args));
+              this.#queue.push((impl) => call(impl, name, args));
               void this.#load();
             }
           },
@@ -433,9 +496,9 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
           configurable: true,
           writable: true,
           value(this: InstanceType<typeof shell>, ...args: unknown[]) {
-            if (this.#impl) return this.#impl.call(name, args);
+            if (this.#impl) return call(this.#impl, name, args);
             void this.#load();
-            return early(this, args);
+            return early?.(this, args as never);
           },
         });
     }

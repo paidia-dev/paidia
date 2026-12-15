@@ -33,10 +33,14 @@ import { h } from "../view/dom.ts";
 import { createViewMessages } from "../view/messages.ts";
 import { modelOf, resolveTarget, watchModels } from "./bind.ts";
 import { adoptElementStyles, fire, messagesOf, setStates } from "./common.ts";
-import type { Factory, Implementation } from "./shell.ts";
+import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
 import { wake } from "./shell.ts";
+import type { ControlMembers } from "./specs.ts";
+import type { CONTROL_ATTRIBUTES } from "../data/attributes.ts";
 
-class ControlImpl implements Implementation {
+type Table = typeof CONTROL_ATTRIBUTES;
+
+class ControlImpl implements Implementation<Table>, ControlMembers {
   readonly #host: HTMLElement;
   readonly #states: Set<string> | undefined;
   readonly #messages = createViewMessages();
@@ -280,34 +284,37 @@ class ControlImpl implements Implementation {
 
   moved(): void {}
 
-  attribute(name: string, _value: string | null): void {
-    if (name === "unstyled") {
-      refreshStyles();
-      return;
-    }
+  /** Each attribute but `unstyled` says which control of which playground it is: it binds again (D139). */
+  readonly attributes: AttributeHandlers<Table> = {
+    htmlFor: () => this.#rebindConnected(),
+    name: () => this.#rebindConnected(),
+    output: () => this.#rebindConnected(),
+    unstyled: () => refreshStyles(),
+    load: () => this.#rebindConnected(),
+  };
+
+  #rebindConnected(): void {
     if (this.#host.isConnected) this.#rebind();
   }
 
-  read(name: string): unknown {
-    if (name === "playground") return this.#bound;
-    if (name === "messages") return this.#overrides;
-    return undefined;
+  get playground(): Model | undefined {
+    return this.#bound;
   }
 
-  write(name: string, value: unknown): void {
-    if (name === "messages") {
-      this.#overrides = messagesOf(value);
-      this.#messages.configure({ overrides: this.#overrides, source: this.#bound?.catalog });
-      return;
-    }
-    if (name !== "playground") return;
+  set playground(value: unknown) {
     this.#explicit = value;
-    if (this.#host.isConnected) this.#rebind();
+    this.#rebindConnected();
   }
 
-  call(): unknown {
-    return undefined;
+  get messages(): MessageOverrides | undefined {
+    return this.#overrides;
+  }
+
+  set messages(value: unknown) {
+    this.#overrides = messagesOf(value);
+    this.#messages.configure({ overrides: this.#overrides, source: this.#bound?.catalog });
   }
 }
 
-export const create: Factory = (host, states) => new ControlImpl(host, states);
+export const create: Factory<ControlMembers, Table> = (host, states) =>
+  new ControlImpl(host, states);
