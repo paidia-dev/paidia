@@ -233,9 +233,7 @@ export function holds(
   let held = false;
   for (const client of me.hosts.clients) if (client.held?.(conn, kind, by, check)) held = true;
   // No feature to ask the reader: an output that follows the code never starts a remote.
-  return (
-    held || (kind === "auto" && reachesRemote(conn, "outputs") && !me.hosts.features.has("remote"))
-  );
+  return held || (kind === "auto" && reachesRemote(conn, "outputs") && !me.hosts.remote);
 }
 
 /** Produces the live `change` and `demand` outputs that are empty or stale, once the engine is ready. */

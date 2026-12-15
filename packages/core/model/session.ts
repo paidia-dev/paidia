@@ -12,6 +12,7 @@ import {
   type EngineState,
   HOST_FEATURES_NAMED,
   open,
+  settings,
 } from "../../kernel/index.ts";
 import {
   isLocaleTag,
@@ -40,6 +41,8 @@ export class SessionState {
   placing: Promise<void> | undefined;
   packageError: PlaygroundError | undefined;
   engineError: PlaygroundError | undefined;
+  /** The remote the playground names is not one of the site's (`remoteUnknown`): the name and its error, kept while the name is. */
+  remoteError: { readonly name: string; readonly error: PlaygroundError } | undefined;
   offEngine: (() => void) | undefined;
   ready!: Promise<void>;
   // The language server.
@@ -74,7 +77,8 @@ function openConnection(me: Parts, follows?: Connection): Promise<Connection> {
   return open(o.language, {
     ...(o.base === undefined ? {} : { base: o.base }),
     ...(o.scope === undefined ? {} : { scope: o.scope }),
-    ...(connectionOptions(me) ?? (o.remote === undefined ? {} : { remote: o.remote })),
+    // A remote the site does not have is the playground's error; its package still loads.
+    ...(o.remote === undefined ? {} : { remote: remoteUnknown(me) ? "off" : o.remote }),
     trust: trust(me),
     uri: (manifest) => `playground:///${id}/main${manifest.extensions[0] ?? ""}`,
     ...(follows ? { follows } : {}),
@@ -103,13 +107,23 @@ export async function connectEngine(me: Parts, from?: Connection): Promise<void>
   bind(me, conn);
 }
 
-/** What a feature insists on in the connection's options (an unknown remote is "off"). */
-function connectionOptions(me: Parts): { remote?: string } | undefined {
-  for (const client of me.hosts.clients) {
-    const options = client.options?.();
-    if (options) return options;
-  }
-  return undefined;
+/**
+ * The remote the playground names, when the site has none by that name (D93): a name of its
+ * `configure({ remotes })`, never a URL. The playground's error; its package loads without one.
+ */
+export function remoteUnknown(me: Parts): PlaygroundError | undefined {
+  const wanted = me.options.remote;
+  if (wanted === undefined || wanted === "off" || settings().remotes.includes(wanted))
+    return undefined;
+  if (me.session.remoteError?.name !== wanted)
+    me.session.remoteError = {
+      name: wanted,
+      error: new PlaygroundError(
+        "remote-unknown",
+        `remote ${JSON.stringify(wanted)} is not one of this site's remotes: name one that configure({ remotes }) holds, or "off"`,
+      ),
+    };
+  return me.session.remoteError.error;
 }
 
 function bind(me: Parts, conn: Connection): void {
@@ -270,15 +284,18 @@ export async function engineReady(
   const l = await placed(me);
   // Nothing is sent to a remote before the reader agrees, and an unknown remote is an error (D93).
   await installed(me);
-  for (const client of me.hosts.clients) {
-    const refused = client.refuse?.(l);
-    if (refused) throw refused;
-  }
+  const unknown = remoteUnknown(me);
+  if (unknown) throw unknown;
   // Without the feature that asks the reader, nothing is sent to a remote.
-  if (reachesRemote(l, "outputs") && !me.hosts.features.has("remote"))
+  if (reachesRemote(l, "outputs") && !me.hosts.remote)
     throw new PlaygroundError(
       "remote-consent",
       `${l.package.manifest.name} runs on the site's remote, and this model has no \`remote\` feature to ask the reader`,
+    );
+  if (reachesRemote(l, "outputs") && !l.remote.consented)
+    throw new PlaygroundError(
+      "remote-consent",
+      `running ${l.package.manifest.name} sends the code to ${l.remote.facts?.host ?? "the site's remote"}: the reader has to agree first, with a press on a control that names the host`,
     );
   const engine = l;
   const stepName = (s: EngineState): string =>
@@ -349,7 +366,7 @@ function wantsServer(me: Parts): boolean {
 /** The workers' roles this playground needs: Run's, and the language server's when wanted. */
 function roles(me: Parts): Role[] {
   const l = me.session.conn;
-  return wantsServer(me) && !(l && serverHeld(me, l)) ? ["outputs", "lsp"] : ["outputs"];
+  return wantsServer(me) && !(l && serverWaits(me, l)) ? ["outputs", "lsp"] : ["outputs"];
 }
 
 /**
@@ -362,13 +379,14 @@ function startRoles(me: Parts, l: Connection): Role[] {
 }
 
 /**
- * The language server's worker is on the site's remote and the reader has not agreed, or no
- * feature can ask them (D125): nothing they type goes there, so the server starts with the
- * press that agrees, and until then the editor has none (no diagnostics), while the other
- * roles run.
+ * The language server's worker is on the site's remote and its start waits (D125): no feature
+ * asks the reader, or a feature holds it back (the `remote` feature, until they agree; a
+ * question of `host.hold` with `check` that no press asked). Nothing they type goes there, so
+ * the server starts with the press that agrees, and until then the editor has none (no
+ * diagnostics), while the other roles run.
  */
-function serverHeld(me: Parts, l: Connection): boolean {
-  return reachesRemote(l, "lsp") && !(l.remote.consented && me.hosts.features.has("remote"));
+function serverWaits(me: Parts, l: Connection): boolean {
+  return reachesRemote(l, "lsp") && (!me.hosts.remote || holds(me, l, "auto", "auto", true));
 }
 
 /** Whether this playground has a language server: the `full` rung, and a worker that serves `lsp`. */
@@ -376,7 +394,7 @@ export function hasLanguageServer(me: Parts, l: Connection): boolean {
   return (
     editorRung(me) === "full" &&
     l.package.manifest.workers.some((w) => w.serves.includes("lsp")) &&
-    !serverHeld(me, l)
+    !serverWaits(me, l)
   );
 }
 
