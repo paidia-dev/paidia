@@ -5,6 +5,7 @@ bands?: boolean
 code: string
 depends-on?: string
 diff?: boolean
+editor?: "none" | "plain" | "basic" | "full"
 id?: string
 inputs?: string
 label?: string

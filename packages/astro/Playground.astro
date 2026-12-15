@@ -10,18 +10,19 @@
  * Needs the integration (`paidia/astro`), which tells it where the
  * playgrounds directory is. `code` and `markers` are the fence's own, and the
  * other props are what a fence may set (`StaticAttributes`, the attribute
- * table's `content.static`; docs/fences.md); `outputs` are snapshots computed
- * in advance.
+ * table's `content.static`; docs/fences.md), `editor` one of its row's `values`;
+ * `outputs` are snapshots computed in advance.
  */
 import config from "virtual:paidia";
+import type { ATTRIBUTES } from "paidia/data";
 import { fencesFor } from "paidia/remark";
 import type { StaticAttributes } from "paidia/static";
 
-// `editor` is not a prop: the static renderer takes it, the component does not.
-interface Props extends Omit<StaticAttributes, "editor"> {
+interface Props extends StaticAttributes {
   language: string;
   code: string;
   markers?: string;
+  editor?: (typeof ATTRIBUTES)["editor"]["values"][number];
   outputs?: unknown[];
 }
 const { language, code, markers, outputs, ...attributes } = Astro.props;

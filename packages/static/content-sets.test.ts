@@ -321,7 +321,10 @@ describe("what content may set", () => {
       types: [],
       lib: ["lib.es2023.d.ts", "lib.dom.d.ts"],
       // The package's own names, as a site that installed it resolves them.
-      paths: { "paidia/static": [join(root, "packages", "static", "index.ts")] },
+      paths: {
+        "paidia/static": [join(root, "packages", "static", "index.ts")],
+        "paidia/data": [join(root, "packages", "data", "index.ts")],
+      },
     };
     const host = ts.createCompilerHost(options);
     const read = host.getSourceFile.bind(host);
