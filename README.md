@@ -532,9 +532,10 @@ installs it from the store:
    elements (docs/plan.md D41).
 
 `tests/consumer` is such a site, built by `checks.consumer` and run in three browsers. A site
-that uses Astro's `security.csp` needs nothing more: the integration adds the hash of Solid's
-hydration script, which Astro leaves out. It also writes the headers for the site's URL base and
-checks the built site (`verify`, an error by default). `host: "none"` is for a host that sends no
+that uses Astro's `security.csp` and has an inline script Astro does not hash, such as the
+hydration script of `@astrojs/solid-js`, names its text (or its `sha256-` hash) in the
+integration's `inlineScripts`, and its hash joins the policy. The integration also writes the
+headers for the site's URL base and checks the built site (`verify`, an error by default). `host: "none"` is for a host that sends no
 headers, such as GitHub Pages: it writes no header file and verifies the pages' and frames'
 `<meta>` policies instead (docs/hosts.md).
 

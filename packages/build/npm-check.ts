@@ -99,15 +99,14 @@ export function identifiers(text: string): string[] {
 
 /**
  * What a built file of the npm package must not name (docs/plan.md D127): Solid, outside the
- * Solid wrapper's own folder and the Astro integration (`solidHydrationHash`), and the tests' accessibility checker, anywhere. Bundled chunks
+ * Solid wrapper's own folder, and the tests' accessibility checker, anywhere. Bundled chunks
  * are held by the build's own plugin (`packages/element/no-framework.ts`); this reads the
  * specifiers of the compiled files.
  */
 export function forbiddenImports(file: string, text: string): string[] {
   const names =
     /(?:from|import)\s*\(?\s*["'](solid-js|@solidjs\/[^"']*|axe-core|@axe-core\/[^"']*)/g;
-  // The Astro integration reads Solid's hydration script when the site has Solid installed.
-  const solidAllowed = file.startsWith("dist/adapters/solid/") || file === "dist/astro/index.js";
+  const solidAllowed = file.startsWith("dist/adapters/solid/");
   return [...text.matchAll(names)]
     .map((m) => m[1] ?? "")
     .filter((name) => !(solidAllowed && /^(solid-js|@solidjs\/)/.test(name)));

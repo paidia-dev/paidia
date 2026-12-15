@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { chmod, mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
@@ -7,7 +8,7 @@ import { echoDirectory } from "../build/fixtures.ts";
 import { verifySite } from "../build/verify.ts";
 import { copyInto, joinBase } from "../build/copy-site.ts";
 import { remarkPlaygrounds } from "../markdown/remark.ts";
-import paidia, { solidHydrationHash } from "./index.ts";
+import paidia from "./index.ts";
 
 /** A playgrounds directory with the echo language. */
 async function playgroundsDir(): Promise<string> {
@@ -166,25 +167,69 @@ describe("the build hook", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("adds the hash of Solid's hydration script to a site with a CSP", async () => {
-    const hash = await solidHydrationHash();
-    expect(hash).toMatch(/^sha256-[A-Za-z0-9+/]{43}=$/);
-    const updates: unknown[] = [];
-    const hooks = paidia({ dir: await echoDirectory() }).hooks;
-    const setup = (config: object) =>
-      hooks["astro:config:setup"]({
+  it("adds the hash of each inline script the site names to a site with a CSP, and nothing else", async () => {
+    const dir = await echoDirectory();
+    const text = "window._$HY||(_$HY={events:[]});";
+    const given = `sha256-${createHash("sha256").update("other").digest("base64")}`;
+    /** What a setup writes beside the module `<Playground>` reads. */
+    const written = async (options: object, config: object) => {
+      const updates: unknown[] = [];
+      await paidia({ dir, ...options }).hooks["astro:config:setup"]({
         config: {
           markdown: { processor: { name: "unified", options: { remarkPlugins: [] } } },
           ...config,
         },
         updateConfig: (c: unknown) => updates.push(c),
       } as never);
-    await setup({});
-    expect(updates.filter((u) => !isVite(u))).toEqual([]);
-    await setup({ security: { csp: true } });
-    expect(updates.filter((u) => !isVite(u))).toEqual([
-      { security: { csp: { scriptDirective: { hashes: [hash] } } } },
+      return updates.filter((u) => !isVite(u));
+    };
+    const csp = { security: { csp: true } };
+    // A text is hashed as the browser hashes the script's content; a hash is taken as it is.
+    expect(await written({ inlineScripts: [text, given] }, csp)).toEqual([
+      {
+        security: {
+          csp: {
+            scriptDirective: {
+              hashes: [`sha256-${createHash("sha256").update(text).digest("base64")}`, given],
+            },
+          },
+        },
+      },
     ]);
+    // Without the option, or without a policy, nothing is written.
+    expect(await written({}, csp)).toEqual([]);
+    expect(await written({ inlineScripts: [text] }, {})).toEqual([]);
+  });
+
+  it("refuses, at configuration, an inline script that is not a script's text or its sha256- hash", async () => {
+    const dir = await echoDirectory();
+    // A script may start with a quoted string, end with one, or name a hash inside it.
+    expect(() =>
+      paidia({
+        dir,
+        inlineScripts: ["'use strict';window.x=1", "window.x='a'", "window.y='sha256-a'"],
+      }),
+    ).not.toThrow();
+    for (const [inlineScripts, problem] of [
+      ["window.x=1", "expected an array"],
+      [[42], "expected a string"],
+      [[""], "shorter than 1"],
+      [["<script>window.x=1"], "not its <script> element"],
+      [["'unsafe-inline'"], "not a source of the policy"],
+      [["'sha256-abc='"], "not a source of the policy"],
+      [["sha256-short"], "44 characters of base64"],
+      [[`sha384-${"A".repeat(64)}`], "44 characters of base64"],
+    ] as const) {
+      let error: unknown;
+      try {
+        paidia({ dir, inlineScripts } as never);
+      } catch (thrown) {
+        error = thrown;
+      }
+      expect(error, String(inlineScripts)).toBeInstanceOf(TypeError);
+      expect((error as Error).message).toMatch(/^paidia\(\{ inlineScripts \}\): /);
+      expect((error as Error).message).toContain(problem);
+    }
   });
 
   it("joins the Markdown processor's own plugin list, and falls back to markdown.remarkPlugins", async () => {

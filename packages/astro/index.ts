@@ -18,8 +18,9 @@
  *   (packages/build/verify.ts): a failure fails the build (`verify: "warn"`
  *   only says it). It adds no inline script or style, so a site's CSP-hash
  *   step is unaffected, whichever runs first.
- * - CSP: with `security.csp` on, the hash of Solid's hydration script (which
- *   `@astrojs/solid-js` injects and Astro does not hash) joins `scriptDirective.hashes`.
+ * - CSP: with `security.csp` on, the hash of each script of `inlineScripts` (the inline
+ *   scripts the site's pages carry that Astro does not hash, such as the hydration script
+ *   `@astrojs/solid-js` injects) joins `scriptDirective.hashes`, and nothing else does.
  * - Outputs computed at build time (D41): after the build, each
  *   `<paidia-playground precompute>` (a fence with `precompute` in its meta,
  *   every fence with `precompute: "all"`, or an element written so) gets its
@@ -54,6 +55,7 @@ import { verifySite } from "../build/verify.ts";
 import { report } from "../conformance/findings.ts";
 import type { Host, RenderOptions } from "../headers/index.ts";
 import { remarkPlaygrounds } from "../markdown/remark.ts";
+import { array, formatIssues, refine, string, validate } from "../protocol/schema.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 import { satteriPlaygrounds } from "./satteri.ts";
 
@@ -87,6 +89,14 @@ export interface Options {
    * default), for every fence (`"all"`), or not at all (`false`).
    */
   precompute?: boolean | "all";
+  /**
+   * The inline scripts of the site's pages that Astro's CSP does not hash, such as the hydration
+   * script of `@astrojs/solid-js`: each the script's text (what is between its tags), or its
+   * hash, `sha256-` and 44 characters of base64. With `security.csp` on, each script's
+   * `sha256-` hash joins `scriptDirective.hashes`; nothing else of the policy changes. Only the
+   * site's configuration names them, never a page's content. Anything else is a `TypeError`.
+   */
+  inlineScripts?: readonly string[];
 }
 
 interface SetupContext {
@@ -111,21 +121,32 @@ interface BuildDoneContext {
 }
 type Handler = (request: IncomingMessage, response: ServerResponse, next: () => void) => void;
 
-/**
- * The CSP hash of Solid's hydration script, the inline script
- * `@astrojs/solid-js` puts in a page and Astro's CSP does not hash; undefined
- * where `@solidjs/web` is not installed. It changes with `@solidjs/web`.
- */
-export async function solidHydrationHash(): Promise<string | undefined> {
-  try {
-    const web = (await import("@solidjs/web")) as { generateHydrationScript?: () => string };
-    const script = /<script[^>]*>([\s\S]*)<\/script>/.exec(web.generateHydrationScript?.() ?? "");
-    return script?.[1] === undefined
-      ? undefined
-      : `sha256-${createHash("sha256").update(script[1]).digest("base64")}`;
-  } catch {
-    return undefined;
-  }
+/** A hash as Astro's `scriptDirective.hashes` takes it: the only source this option writes. */
+const SHA256 = /^sha256-[A-Za-z0-9+/]{43}=$/;
+
+/** `inlineScripts`: a script's text or its `sha256-` hash; never its element, a source or another hash. */
+const INLINE_SCRIPTS = array(
+  refine(string({ minLength: 1 }), (text) =>
+    /^sha(256|384|512)-/.test(text)
+      ? SHA256.test(text)
+        ? undefined
+        : "a hash is sha256- and 44 characters of base64"
+      : /<\/?script\b/i.test(text)
+        ? "the script's text, not its <script> element"
+        : /^\s*'[^']*'\s*$/.test(text)
+          ? "a script's text or its sha256- hash, not a source of the policy"
+          : undefined,
+  ),
+);
+
+/** The `sha256-` source of each of `inlineScripts`: a hash as given, a text hashed. */
+function inlineScriptHashes(scripts: unknown): string[] {
+  const checked = validate(INLINE_SCRIPTS, scripts);
+  if (!checked.ok)
+    throw new TypeError(`paidia({ inlineScripts }): ${formatIssues(checked.issues)}`);
+  return checked.value.map((text) =>
+    SHA256.test(text) ? text : `sha256-${createHash("sha256").update(text).digest("base64")}`,
+  );
 }
 
 /** The Vite plugin behind `virtual:paidia`: the directory and its URL base. */
@@ -141,6 +162,8 @@ function configModule(value: { dir: string; base: string }) {
 
 export default function paidia(options: Options) {
   const base = joinBase(options.base ?? "/paidia/");
+  const hashes =
+    options.inlineScripts === undefined ? [] : inlineScriptHashes(options.inlineScripts);
   let url = base;
   return {
     name: "paidia",
@@ -166,11 +189,8 @@ export default function paidia(options: Options) {
           updateConfig({
             markdown: { remarkPlugins: [[remarkPlaygrounds, plugin]] },
           } as never);
-        if (config.security?.csp) {
-          const hash = await solidHydrationHash();
-          if (hash)
-            updateConfig({ security: { csp: { scriptDirective: { hashes: [hash] } } } } as never);
-        }
+        if (config.security?.csp && hashes.length > 0)
+          updateConfig({ security: { csp: { scriptDirective: { hashes } } } } as never);
       },
       "astro:server:setup": ({ server }: ServerContext) => {
         const handle = toNodeHandler(serveDirectory(options.dir, { base: url }));
