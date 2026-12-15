@@ -77,7 +77,7 @@ describe("the input feature", () => {
     expect(out).toContain("X|calltwo words three");
   }, 30000);
 
-  it("ignores a stored program's input without the feature, and sends the page's argv alone", async () => {
+  it("ignores a stored program's input without the feature, and sends the page's argv alone, as it is now", async () => {
     const store: Storage = {
       list: async () => ({ entries: [] }),
       load: async () => ({
@@ -104,6 +104,9 @@ describe("the input feature", () => {
     expect(out).toContain("ypage two words");
     expect(out).not.toContain("kept");
     expect(out).not.toContain("Y");
+    // The option as it is when the run starts (D91).
+    model.update({ argv: "later" });
+    expect(printed(await model.run("run"))).toContain("ylater");
   }, 30000);
 
   it("keeps stdin and the options with a program and never argv; a link is cut to what a run may take", async () => {
