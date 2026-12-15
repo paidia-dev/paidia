@@ -22,7 +22,7 @@
  * `@change(value, detail)` beside `update:modelValue`.
  */
 import { HEADER } from "./element-types.ts";
-import { allImports, type ElementModel, elements, hasCode, oneLine } from "./model.ts";
+import { allImports, type ElementModel, elements, hasCode, literal, oneLine } from "./model.ts";
 
 const lit = (value: string) => JSON.stringify(value);
 
@@ -83,18 +83,20 @@ function emitsOf(e: ElementModel): string {
 }
 
 function spec(e: ElementModel): string {
-  const words = (list: string[]) => lit(list.join(" "));
+  const wiring = {
+    tag: e.tag,
+    attributes: Object.fromEntries(e.attributes.map((a) => [camel(a.attribute), a.attribute])),
+    booleans: e.attributes.filter((a) => a.type === "boolean").map((a) => camel(a.attribute)),
+    properties: e.properties.map((p) => p.prop),
+    slots: e.slots.map((s) => s.name),
+    events: Object.fromEntries(e.events.map((v) => [vueEvent(v.event), v.event])),
+    value: hasCode(e),
+  };
   return `const ${propsName(e)} = {
 ${propsOf(e)}
 };
 
-const ${specName(e)} = /* @__PURE__ */ expand({
-  tag: ${lit(e.tag)},
-  properties: ${words(e.properties.map((p) => p.prop))},
-  slots: ${words(e.slots.map((s) => s.name))},
-  events: ${words(e.events.map((v) => vueEvent(v.event)))},
-  value: ${hasCode(e)},
-}, ${propsName(e)});
+const ${specName(e)} = ${literal(wiring)} satisfies Spec<typeof ${propsName(e)}>;
 `;
 }
 
@@ -127,59 +129,28 @@ ${slotTypes(e)}
 }
 
 const RUNTIME = `
-interface Spec {
+/** An element's wiring, named by its component's declared props \`P\`: a name they lack does not compile. */
+interface Spec<P = Record<string, unknown>> {
   tag: string;
-  /** prop name to attribute name */
-  attributes: Readonly<Record<string, string>>;
-  booleans: readonly string[];
+  /** Prop to attribute. */
+  attributes: { readonly [K in keyof P]?: string };
+  /** The props that are boolean attributes. */
+  booleans: readonly (keyof P)[];
   /** Props set as properties: values that are not text. */
-  properties: readonly string[];
+  properties: readonly (keyof P)[];
   /** The named slots. */
   slots: readonly string[];
-  /** Emitted event to DOM event. */
+  /** Emitted event to the DOM event; \`change\` also updates \`modelValue\`. */
   events: Readonly<Record<string, string>>;
-  /** What an event would have told, for a state reached before the listener was there. */
-  replay: Readonly<Record<string, (el: any) => unknown>>;
   /** The element has \`value\`: props \`modelValue\` and \`defaultValue\`. */
   value: boolean;
 }
 
-/** An element's wiring as short strings: attribute, property, slot and event names, spaced. */
-interface Compact {
-  tag: string;
-  properties: string;
-  slots: string;
-  events: string;
-  value: boolean;
-}
-
-const words = (list: string): string[] => (list ? list.split(" ") : []);
-
 /** What an event would have told, for a state reached before the listener was there. */
-const REPLAY: Record<string, (el: any) => unknown> = {
+const REPLAY: Readonly<Record<string, (el: any) => unknown>> = {
   state: (el) => el.state,
   diagnostics: (el) => ({ diagnostics: el.diagnostics }),
 };
-
-/** The props that are not attributes of the element. */
-const NOT_ATTRIBUTES = new Set(["modelValue", "defaultValue", "id", "title", "lang", "dir", "hidden"]);
-const hyphenate = (name: string): string => name.replace(/[A-Z]/g, (c) => \`-\${c.toLowerCase()}\`);
-
-/** The wiring from the short strings and the component's declared props (their names are the attributes'). */
-function expand(c: Compact, declared: Record<string, unknown>): Spec {
-  const events = words(c.events);
-  const props = Object.keys(declared).filter((k) => !NOT_ATTRIBUTES.has(k) && !c.properties.split(" ").includes(k));
-  return {
-    tag: c.tag,
-    attributes: Object.fromEntries(props.map((k) => [k, hyphenate(k)])),
-    booleans: props.filter((k) => (declared[k] as { type?: unknown } | null)?.type === Boolean),
-    properties: words(c.properties),
-    slots: words(c.slots),
-    events: Object.fromEntries(events.map((n) => [n, \`playground-\${n}\`])),
-    replay: Object.fromEntries(events.filter((n) => n in REPLAY).map((n) => [n, REPLAY[n]])),
-    value: c.value,
-  } as Spec;
-}
 
 let defined: Promise<unknown> | undefined;
 
@@ -249,9 +220,11 @@ function useHost(
     });
     // A model that made its state before the listeners were there: say it once.
     if (el.playground !== undefined)
-      for (const [name, read] of Object.entries(spec.replay)) {
+      for (const [name, read] of Object.entries(REPLAY)) {
+        const type = spec.events[name];
+        if (type === undefined) continue;
         const detail = read(el);
-        emit(name, detail, new CustomEvent(spec.events[name] ?? "", { detail }));
+        emit(name, detail, new CustomEvent(type, { detail }));
       }
   });
   onBeforeUnmount(() => {
@@ -280,7 +253,7 @@ function useHost(
     const attributes: Record<string, unknown> = { ref: element };
     for (const [prop, attribute] of Object.entries(spec.attributes)) {
       const value = props[prop];
-      if (value === undefined || value === null || value === false) continue;
+      if (attribute === undefined || value === undefined || value === null || value === false) continue;
       attributes[attribute] = spec.booleans.includes(prop) ? "" : String(value);
     }
     for (const name of ["id", "title", "lang", "dir"]) if (props[name] !== undefined) attributes[name] = props[name];

@@ -21,12 +21,13 @@
 import { HEADER } from "./element-types.ts";
 import {
   allImports,
-  COMPACT_RUNTIME,
-  compactSpec,
   type ElementModel,
   elements,
   hasCode,
+  literal,
   oneLine,
+  WIRING_RUNTIME,
+  wiring,
 } from "./model.ts";
 
 const specName = (e: ElementModel) => `${e.component[0]?.toLowerCase()}${e.component.slice(1)}Spec`;
@@ -66,7 +67,7 @@ function propsInterface(e: ElementModel): string {
 }
 
 function spec(e: ElementModel): string {
-  return `const ${specName(e)} = /* @__PURE__ */ expand(${compactSpec(e)});
+  return `const ${specName(e)} = ${literal(wiring(e))} satisfies Spec<${e.component}Props>;
 `;
 }
 
@@ -92,23 +93,7 @@ export interface HostProps {
   [aria: \`aria-\${string}\`]: string | number | boolean | undefined;
 }
 
-interface Spec {
-  tag: string;
-  /** prop name to attribute name */
-  attributes: Readonly<Record<string, string>>;
-  booleans: readonly string[];
-  /** Props set as properties: values that are not text. */
-  properties: readonly string[];
-  /** Slot props to slot names. */
-  slots: Readonly<Record<string, string>>;
-  events: Readonly<Record<string, { type: string; value?: boolean }>>;
-  /** What an event would have told, for a state reached before the listener was there. */
-  replay: Readonly<Record<string, (el: any) => unknown>>;
-  /** The element has \`value\`: props \`value\` and \`defaultValue\`. */
-  value: boolean;
-}
-
-${COMPACT_RUNTIME}
+${WIRING_RUNTIME}
 let defined: Promise<unknown> | undefined;
 
 /**
@@ -197,12 +182,12 @@ function host(spec: Spec, props: Record<string, any>): JSX.Element {
       },
     });
     given["value"] ??= first();
-    const offs = Object.entries(spec.events).map(([prop, { type, value }]) => {
+    const offs = Object.entries(spec.events).map(([prop, type = ""]) => {
       const listener = (event: Event) => {
         const handler = props[prop];
         if (typeof handler !== "function") return;
         const detail = (event as CustomEvent).detail;
-        if (value) {
+        if (type === "playground-change") {
           // The page's own write is not an edit to report.
           if (detail?.by !== "host") {
             given["value"] = detail.value;
@@ -215,11 +200,12 @@ function host(spec: Spec, props: Record<string, any>): JSX.Element {
     });
     // A model that made its state before the listeners were there: say it once.
     if (el.playground !== undefined)
-      for (const [prop, read] of Object.entries(spec.replay)) {
+      for (const [prop, read] of Object.entries(REPLAY)) {
         const handler = props[prop];
-        if (typeof handler === "function") {
+        const type = spec.events[prop];
+        if (type !== undefined && typeof handler === "function") {
           const detail = read(el);
-          handler(detail, new CustomEvent(spec.events[prop]?.type ?? "", { detail }));
+          handler(detail, new CustomEvent(type, { detail }));
         }
       }
     return () => {
@@ -238,14 +224,15 @@ function host(spec: Spec, props: Record<string, any>): JSX.Element {
     },
   };
   for (const [prop, attribute] of Object.entries(spec.attributes))
-    Object.defineProperty(attributes, attribute, {
-      enumerable: true,
-      get: () => {
-        const value = props[prop];
-        if (value === undefined || value === null || value === false) return undefined;
-        return spec.booleans.includes(prop) ? "" : String(value);
-      },
-    });
+    if (attribute !== undefined)
+      Object.defineProperty(attributes, attribute, {
+        enumerable: true,
+        get: () => {
+          const value = props[prop];
+          if (value === undefined || value === null || value === false) return undefined;
+          return spec.booleans.includes(prop) ? "" : String(value);
+        },
+      });
   for (const name of ["id", "title", "lang", "dir", "slot", "class"])
     Object.defineProperty(attributes, name, { enumerable: true, get: () => props[name] });
   Object.defineProperty(attributes, "hidden", {

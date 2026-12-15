@@ -281,74 +281,60 @@ export function allImports(all: ElementModel[]): { imports: Imports; names: stri
   return { imports, names: [...new Set(names)].sort() };
 }
 
-/** The few attributes whose prop is not their camelCase: `readonly` is `readOnly`, `for` is `htmlFor`. */
-const ATTRIBUTE_PROPS: Record<string, string> = { readOnly: "readonly", htmlFor: "for" };
-const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
 /**
- * An element's wiring as short strings, which `expand` (`COMPACT_RUNTIME`) turns into the spec at
- * load: the names a prop implies (its attribute, its slot, its event) are not written out, which
- * keeps a wrapper's module small. Throws where a name is not what the runtime derives.
+ * A value as a TypeScript literal, an object's members one a line: how a wrapper writes its
+ * element's wiring, which the bundler and the type checker read as it is.
  */
-export function compactSpec(e: ElementModel): string {
-  for (const a of e.attributes)
-    if ((ATTRIBUTE_PROPS[a.prop] ?? kebab(a.prop)) !== a.attribute)
-      throw new Error(`${e.tag}: attribute ${a.attribute} is not derived from prop ${a.prop}`);
-  for (const s of e.slots)
-    if (kebab(s.prop.replace(/Slot$/, "")) !== s.name)
-      throw new Error(`${e.tag}: slot ${s.name} is not derived from prop ${s.prop}`);
-  for (const v of e.events)
-    if (`playground${kebab(v.prop.slice(2))}` !== v.event)
-      throw new Error(`${e.tag}: event ${v.event} is not derived from prop ${v.prop}`);
-  const words = (list: string[]) => JSON.stringify(list.join(" "));
-  return `{
-  tag: ${JSON.stringify(e.tag)},
-  attributes: ${words(e.attributes.map((a) => a.prop))},
-  booleans: ${words(e.attributes.filter((a) => a.type === "boolean").map((a) => a.prop))},
-  properties: ${words(e.properties.map((p) => p.prop))},
-  slots: ${words(e.slots.map((s) => s.prop))},
-  events: ${words(e.events.map((v) => v.prop))},
-  value: ${hasCode(e)},
-}`;
+export function literal(value: unknown, indent = ""): string {
+  if (Array.isArray(value)) return `[${value.map((v) => literal(v, indent)).join(", ")}]`;
+  if (typeof value === "object" && value !== null) {
+    const inner = `${indent}  `;
+    const members = Object.entries(value).map(
+      ([key, v]) =>
+        `${inner}${IDENTIFIER.test(key) ? key : JSON.stringify(key)}: ${literal(v, inner)},`,
+    );
+    return members.length === 0 ? "{}" : `{\n${members.join("\n")}\n${indent}}`;
+  }
+  return JSON.stringify(value);
 }
 
-/** The runtime half of `compactSpec`, for a file that declares `Spec` (the one the wrapper reads). */
-export const COMPACT_RUNTIME = `
-/** An element's wiring as short strings (the names a prop implies are derived). */
-interface Compact {
+/** An element's wiring in the React, Preact and Solid wrappers: its props' attributes, slots and events. */
+export function wiring(e: ElementModel): object {
+  return {
+    tag: e.tag,
+    attributes: Object.fromEntries(e.attributes.map((a) => [a.prop, a.attribute])),
+    booleans: e.attributes.filter((a) => a.type === "boolean").map((a) => a.prop),
+    properties: e.properties.map((p) => p.prop),
+    slots: Object.fromEntries(e.slots.map((s) => [s.prop, s.name])),
+    events: Object.fromEntries(e.events.map((v) => [v.prop, v.event])),
+    value: hasCode(e),
+  };
+}
+
+/** The type of `wiring()`'s literal, and the events a wrapper replays, in the React, Preact and Solid runtimes. */
+export const WIRING_RUNTIME = `
+/** An element's wiring, named by its component's props \`P\`: a name the props lack does not compile. */
+interface Spec<P = Record<string, unknown>> {
   tag: string;
-  attributes: string;
-  booleans: string;
-  properties: string;
-  slots: string;
-  events: string;
+  /** Prop to attribute. */
+  attributes: { readonly [K in keyof P]?: string };
+  /** The props that are boolean attributes. */
+  booleans: readonly (keyof P)[];
+  /** Props set as properties: values that are not text. */
+  properties: readonly (keyof P)[];
+  /** Slot prop to slot name. */
+  slots: { readonly [K in keyof P]?: string };
+  /** Handler prop to the event it hears; \`playground-change\`'s is called with the value first. */
+  events: { readonly [K in keyof P]?: string };
+  /** The element has \`value\`: props \`value\` and \`defaultValue\`. */
   value: boolean;
 }
 
-const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => \`-\${c.toLowerCase()}\`);
-const words = (list: string): string[] => (list ? list.split(" ") : []);
-
 /** What an event would have told, for a state reached before the listener was there. */
-const REPLAY: Record<string, (el: any) => unknown> = {
+const REPLAY: Readonly<Record<string, (el: any) => unknown>> = {
   onState: (el) => el.state,
   onDiagnostics: (el) => ({ diagnostics: el.diagnostics }),
 };
-
-function expand(c: Compact): Spec {
-  const events = words(c.events);
-  return {
-    tag: c.tag,
-    attributes: Object.fromEntries(
-      words(c.attributes).map((p) => [p, p === "readOnly" ? "readonly" : p === "htmlFor" ? "for" : kebab(p)]),
-    ),
-    booleans: words(c.booleans),
-    properties: words(c.properties),
-    slots: Object.fromEntries(words(c.slots).map((p) => [p, kebab(p.replace(/Slot$/, ""))])),
-    events: Object.fromEntries(
-      events.map((p) => [p, { type: \`playground\${kebab(p.slice(2))}\`, value: p === "onChange" }]),
-    ),
-    replay: Object.fromEntries(events.filter((p) => p in REPLAY).map((p) => [p, REPLAY[p]])),
-    value: c.value,
-  } as Spec;
-}
 `;
