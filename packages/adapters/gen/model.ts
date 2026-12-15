@@ -1,10 +1,13 @@
 /**
  * What every generator reads (docs/plan.md D87): `packages/element/api.ts`
- * (the documented names, types and texts) and `specs.ts` (which properties a
- * page may set), arranged for a framework wrapper: the attributes, the
- * properties that need a script, the ones that are children, the events.
+ * (the documented names, types and texts; an attribute's row of `data/attributes.ts`, D139)
+ * and `specs.ts` (which properties a page may set), arranged for a framework wrapper: the
+ * attributes, the properties that need a script, the ones that are children, the events. A
+ * name it does not know (a documented type, an event's detail) throws: nothing is printed as
+ * `unknown` by default.
  */
-import { API, type ElementApi, type Member } from "../../element/api.ts";
+import { propertyOf } from "../../data/attributes.ts";
+import { API, type AttributeMember, type ElementApi, type Member } from "../../element/api.ts";
 import { paidiaControl, paidiaItems, paidiaOutput, paidiaPlayground } from "../../element/specs.ts";
 
 /** A name of the API's documented types, the type it is, and where it comes from (a package specifier, or a path from `packages/element/generated/`; none: printed in `elements.ts` itself). */
@@ -29,12 +32,22 @@ const TYPES: Record<string, { name: string; from?: string }> = {
   RunSnapshot: { name: "OutputSnapshot", from: "../../data/snapshot.ts" },
   OutputInfo: { name: "OutputDecl", from: "../../protocol/index.ts" },
   Change: { name: "TextChange" },
+  Marker: { name: "Marker", from: "../../data/fence.ts" },
   Example: { name: "ExampleItem" },
   Progress: { name: "{ step?: string; since?: number }" },
 };
 
 /** Names of the platform's own types, which need no import. */
-const BUILTIN = new Set(["Promise", "Element", "FocusOptions", "Array", "Record", "Partial"]);
+const BUILTIN = new Set([
+  "Promise",
+  "Element",
+  "FocusOptions",
+  "HTMLFormElement",
+  "NodeList",
+  "Array",
+  "Record",
+  "Partial",
+]);
 
 export interface Imports {
   /** module to type names */
@@ -43,13 +56,14 @@ export interface Imports {
 
 export const newImports = (): Imports => ({ map: new Map() });
 
-/** A documented type as TypeScript, with the imports it needs; a name this does not know is `unknown`. */
+/** A documented type as TypeScript, with the imports it needs; a name this does not know throws. */
 export function tsType(doc: string, imports: Imports): string {
-  if (doc === "") return "unknown";
+  if (doc === "") throw new Error("the generators print no type for an empty one");
   return doc.replace(/\b[A-Z][A-Za-z]*\b/g, (word) => {
     if (BUILTIN.has(word)) return word;
-    const known = TYPES[word];
-    if (!known) return "unknown";
+    const known = Object.hasOwn(TYPES, word) ? TYPES[word] : undefined;
+    if (!known)
+      throw new Error(`the generators know no type ${word} (in \`${doc}\`): add it to TYPES`);
     if (known.from) {
       const names = imports.map.get(known.from) ?? new Set<string>();
       names.add(known.name);
@@ -77,7 +91,7 @@ const pascal = (name: string) => camel(name).replace(/^[a-z]/, (c) => c.toUpperC
 
 /** An attribute a wrapper renders. */
 export interface AttributeProp {
-  /** The prop's name: camelCase (`storageKey`); `readOnly` for `readonly`, `htmlFor` for `for`. */
+  /** The prop's name: the element's property (`storageKey`, `readOnly`, `htmlFor`). */
   prop: string;
   attribute: string;
   type: "string" | "boolean" | "number";
@@ -152,7 +166,7 @@ const COMPONENT: Record<string, string> = {
 
 /** `detail` of each event, over the model's `PlaygroundEventMap` (the element's change carries `value`, D118). */
 const DETAIL: Record<string, string> = {
-  "playground-change": '{ changes: TextChange[]; value: string; by: "reader" | "host" }',
+  "playground-change": '{ changes: Change[]; value: string; by: "reader" | "host" }',
   "playground-state": 'PlaygroundEventMap["playground-state"]["detail"]',
   "playground-items": 'PlaygroundEventMap["playground-items"]["detail"]',
   "playground-diagnostics": 'PlaygroundEventMap["playground-diagnostics"]["detail"]',
@@ -164,20 +178,24 @@ const DETAIL: Record<string, string> = {
 /** An event whose prop is not `on` plus its name: the change of the code is `onChange(value, detail)`. */
 const HANDLER: Record<string, string> = { "playground-change": "onChange" };
 
-const attributeProp = (name: string): string =>
-  name === "readonly" ? "readOnly" : name === "for" ? "htmlFor" : camel(name);
+/** An event's detail as TypeScript; an event with no entry in `DETAIL` throws. */
+function detailOf(event: string, imports: Imports): string {
+  const detail = Object.hasOwn(DETAIL, event) ? DETAIL[event] : undefined;
+  if (detail === undefined)
+    throw new Error(`the generators know no detail of ${event}: add it to DETAIL`);
+  return tsType(detail, imports);
+}
 
 function build(api: ElementApi): ElementModel {
   const spec = SPECS[api.tag as keyof typeof SPECS];
   const imports = newImports();
-  const attributes: AttributeProp[] = api.attributes
-    .filter((a) => !a.description.startsWith("Deprecated"))
-    .map((a) => ({
-      prop: attributeProp(a.name),
-      attribute: a.name,
-      type: a.type === "boolean" ? "boolean" : a.type === "number" ? "number" : "string",
-      description: a.description,
-    }));
+  // The prop is the element's property (`readOnly`, `htmlFor`); the type is the row's.
+  const attributes: AttributeProp[] = api.attributes.map((a: AttributeMember) => ({
+    prop: propertyOf(a.name, a.row),
+    attribute: a.name,
+    type: a.type,
+    description: a.description,
+  }));
   const attributeNames = new Set(attributes.map((a) => a.prop));
   const writable = new Set(spec.writable);
   const properties: PropertyProp[] = [];
@@ -191,7 +209,7 @@ function build(api: ElementApi): ElementModel {
     .map((e) => ({
       event: e.name,
       prop: HANDLER[e.name] ?? `on${pascal(e.name.replace(/^playground-/, ""))}`,
-      detail: tsType(DETAIL[e.name] ?? "unknown", imports),
+      detail: detailOf(e.name, imports),
       description: e.description,
     }));
   const members = [

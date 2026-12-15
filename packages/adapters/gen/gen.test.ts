@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { readHeading } from "./decisions.ts";
-import { elements } from "./model.ts";
+import { attributeType, liveSentence } from "../../element/api.ts";
+import { elements, newImports, tsType } from "./model.ts";
 import { generatedFiles } from "./index.ts";
 
 const root = join(import.meta.dirname, "..", "..", "..");
@@ -33,11 +34,11 @@ describe("files printed from the elements' API (docs/plan.md D87)", () => {
     );
   });
 
-  test("a documented type the generators do not know is `unknown`, never a bad import", () => {
-    const text = generatedFiles()
-      .map(([, t]) => t)
-      .join("\n");
-    expect(text).not.toMatch(/import type \{[^}]*\bundefined\b/);
+  test("what the generators do not know throws, with its name", () => {
+    const row = { type: "string", live: "view" } as const;
+    expect(() => attributeType({ ...row, type: "date" } as never)).toThrow("date");
+    expect(() => liveSentence({ ...row, live: "later" } as never)).toThrow("later");
+    expect(() => tsType("Playground | Widget", newImports())).toThrow("Widget");
   });
 
   test("editor data names every element and attribute", () => {
