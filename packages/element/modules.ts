@@ -342,8 +342,17 @@ export const MODULES = {
       "the editor as a client of the session: diagnostics, completion, hover, signature help, inlay hints, semantic tokens, document highlights, folding by the server's ranges, keys for format, definition, rename, references and code actions",
     by: ['`editor="full"` and a worker serving `lsp`, minus what `disable` names'],
     loads: "active",
-    needs: ["editor-basic", "lsp"],
+    needs: ["lsp-editor"],
     entry: "core/editor-lsp.ts",
+    reach: "page",
+  },
+  "lsp-editor": {
+    holds:
+      "the `lsp` feature's part of the editor (D138): the session's extensions in each editor on the `full` rung, the diagnostics it shows, and the toolbar's Rename and Actions run there",
+    by: ['`editor="full"` and a worker serving `lsp`, once the session is open'],
+    loads: "active",
+    needs: ["lsp", "editor-basic"],
+    entry: "core/features/lsp.editor.ts",
     reach: "page",
   },
   "editor-capable": {

@@ -116,8 +116,6 @@ function siteEditor() {
   const editor: Partial<EditorAdapter> = {
     text: () => text,
     selection: () => ({ from: text.length, to: text.length }),
-    onDiagnostics: () => () => {},
-    setServer: () => {},
     destroy: () => {},
   };
   return {

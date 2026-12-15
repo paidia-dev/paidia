@@ -76,8 +76,6 @@ function siteEditors() {
       extend: extender(dispatch),
       text: () => options.doc,
       selection: () => ({ from: 0, to: 0 }),
-      onDiagnostics: () => () => {},
-      setServer: () => {},
       setReadOnly: () => {},
       setKeymap: async () => {},
       destroy: () => {},

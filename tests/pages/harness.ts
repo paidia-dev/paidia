@@ -292,7 +292,8 @@ const harness = {
     const opened = connection.open(uri, id, text);
     session = opened;
     sessions.set(id, opened);
-    editor.setServer((start, disable) => sessionExtensions(opened, start, disable));
+    // The editor's one extension point (D138): no prefix here, so the code starts at 0.
+    editor.extend(sessionExtensions(opened, 0, new Set()));
     return true;
   },
   /**

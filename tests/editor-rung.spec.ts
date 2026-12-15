@@ -121,6 +121,30 @@ test("editor=none keeps the page's code and downloads no editor, and the rung is
   await expect(page.locator("#p .cm-content")).toContainText("typed");
 });
 
+test("the features' parts draw again after each change of rung and in a remade editor: the session's diagnostics and the page's marks (D138)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await open(page, 'editor="full" markers="{1}"');
+  const p = page.locator("#p");
+  await p.evaluate((el) => (el as unknown as { activate(): Promise<void> }).activate());
+  const drawn = async (diagnostics: number) => {
+    await expect(p.locator(".cm-lintRange-error")).toHaveCount(diagnostics);
+    await expect(p.locator(".cm-line.pg-line-mark")).toContainText('echo "one"');
+  };
+  await drawn(1);
+  // basic keeps the editor and the marks; the session's part leaves with the session.
+  await p.evaluate((el) => el.setAttribute("editor", "basic"));
+  await drawn(0);
+  await p.evaluate((el) => el.setAttribute("editor", "full"));
+  await drawn(1);
+  // plain is the browser's field: no part is drawn there.
+  await p.evaluate((el) => el.setAttribute("editor", "plain"));
+  await expect(p.locator(".cm-editor")).toHaveCount(0);
+  // full again: a new editor, which takes both parts from its first frame.
+  await p.evaluate((el) => el.setAttribute("editor", "full"));
+  await drawn(1);
+});
+
 test("readonly changes the editor in place and refuses edits, format and rename", async ({
   page,
 }) => {

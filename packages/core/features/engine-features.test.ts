@@ -59,7 +59,6 @@ function siteEditor() {
   let options: EditorOptions | undefined;
   const nothing = () => {};
   const editor: EditorAdapter = {
-    setServer: nothing,
     setReadOnly: nothing,
     setKeymap: async () => {},
     applyRemote: nothing,
@@ -69,8 +68,6 @@ function siteEditor() {
     prefixLines: 0,
     setPrefix: nothing,
     text: () => text,
-    diagnostics: () => [],
-    onDiagnostics: () => nothing,
     insert: () => false,
     focus: nothing,
     setTranslator: nothing,

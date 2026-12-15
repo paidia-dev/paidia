@@ -818,8 +818,6 @@ describe("the model: storage", () => {
     const editor: Partial<EditorAdapter> = {
       text: () => text,
       selection: () => ({ from: text.length, to: text.length }),
-      onDiagnostics: () => () => {},
-      setServer: () => {},
       applyRemote: (changes) => {
         for (const c of [...changes].reverse())
           text = text.slice(0, c.from) + c.insert + text.slice(c.to);

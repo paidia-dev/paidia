@@ -34,6 +34,7 @@ class Engine {
   }
   readonly remoteWorkers: string[] = [];
   readonly remote = undefined;
+  readonly negotiated = { host: [], worker: [] };
   readonly channel: Channel;
   constructor(channel: Channel) {
     this.channel = channel;

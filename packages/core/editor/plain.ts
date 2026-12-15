@@ -13,8 +13,8 @@
  * - **Read-only** is `readonly` on the field, changed in place (the selection stays).
  * - **Nothing shifts the code (D106)**: the field takes the static `<pre>`'s font, line height
  *   and padding from the same tokens, and grows with the reader's lines.
- * - What a textarea cannot show is left out: the hidden parts of a cell (`prefix`) and
- *   diagnostics. `prefixLines` is 0 and those calls do nothing. Marks and links are editor
+ * - What a textarea cannot show is left out: the hidden parts of a cell (`prefix`), so
+ *   `prefixLines` is 0 and `setPrefix` does nothing. Diagnostics, marks and links are editor
  *   parts, which a field has none of (D138).
  * - **Edits** the reader types, pastes or drops are typed input; undo and redo are not (the
  *   same split as CodeMirror's `input.type` events). A site's calls (`applyLocal`, `insert`,
@@ -228,7 +228,6 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
   return {
     field,
     prefixLines: 0,
-    setServer: () => {},
     setReadOnly: (readOnly) => {
       field.readOnly = readOnly;
     },
@@ -254,8 +253,6 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     },
     setPrefix: () => {},
     text: () => field.value,
-    diagnostics: () => [],
-    onDiagnostics: () => () => {},
     insert: (text, at) => {
       if (field.readOnly) return false;
       const before = field.value;

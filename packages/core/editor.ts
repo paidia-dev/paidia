@@ -10,7 +10,7 @@
  * - **Highlighting** from the package's TextMate grammar before any engine
  *   loads (`textmate`), line by line with the grammar's state carried over.
  * - **The language server** is not here (D114): this is the `basic` rung, and CodeMirror
- *   only. `setServer()` takes the extensions of `editor-lsp.ts` (the `full` rung, its own
+ *   only. The `lsp` feature's part (`extend()`, D138) adds the extensions of `editor-lsp.ts` (the `full` rung, its own
  *   chunk), which make the editor a client of the model's session (D85): diagnostics, hover,
  *   completion and the rest. `@codemirror/lint` draws diagnostics with a `data:` image,
  *   which `img-src 'self'` refuses; the theme below draws a plain underline.
@@ -440,8 +440,6 @@ export interface EditorOptions {
    * `editor.wordChars`): completion filters by the word at the cursor.
    */
   wordChars?: string;
-  /** Editor features to leave out (`disable`): the server's ones, and the editor's own marks of them. */
-  disable?: readonly EditorFeature[];
   /** Why no language server answers now, for Ctrl/Cmd+I to say (default: `nothingYet`). */
   unavailable?: () => MessageKey;
   /**
@@ -482,15 +480,6 @@ export const EDITOR_FEATURES: readonly EditorFeature[] = [
   "hover",
 ];
 
-/**
- * What the `full` rung adds (D114): the extensions of a language-server client, given where
- * the reader's code starts (it moves with the prefix) and the features `disable` names.
- */
-export type ServerExtensions = (
-  codeStart: number,
-  disable: ReadonlySet<EditorFeature>,
-) => Extension;
-
 /** Reads the hover at the cursor as text for a screen reader; the language-server extensions provide it. */
 export const hoverReader = Facet.define<
   (view: EditorView) => Promise<string | null>,
@@ -526,8 +515,9 @@ const reported = StateField.define<readonly ShownDiagnostic[]>({
 
 /**
  * What the model needs of an editor (D114): the interface a site's own editor implements
- * (`attach(host, { editor })`); the built-in one is `createEditor`. An adapter that has no
- * language server takes `setServer()` and does nothing with it.
+ * (`attach(host, { editor })`); the built-in one is `createEditor`. What the features draw
+ * (the session's diagnostics and completion, the marks) comes as editor parts through
+ * `extend()`; an adapter without it draws none.
  */
 export interface EditorAdapter {
   /**
@@ -536,13 +526,6 @@ export interface EditorAdapter {
    * part into it, at every mount. An editor that is not CodeMirror leaves this out (`plain`).
    */
   extend?(extension: Extension): ExtensionSlot;
-  /**
-   * Makes the editor a client of a language server (the `full` rung, `editor-lsp.ts`, D85):
-   * the extensions that link it to the model's session, or `null` to disconnect it. The
-   * session owns the document on the server; the editor tells it the text and draws what it
-   * answers.
-   */
-  setServer(extensions: ServerExtensions | null): void;
   /** Allows or refuses the reader's edits, in place: the selection, scroll and history stay. */
   setReadOnly(readOnly: boolean): void;
   /** Switches the key bindings; Vim's load on first use. */
@@ -567,10 +550,6 @@ export interface EditorAdapter {
   setPrefix(prefix: Prefix): void;
   /** The reader's code, without the prefix. */
   text(): string;
-  /** The diagnostics the server gave last, mapped over edits since, in document positions. */
-  diagnostics(): Diagnostic[];
-  /** Calls `listener` each time the server gives new diagnostics; returns the unsubscribe. */
-  onDiagnostics(listener: (diagnostics: Diagnostic[]) => void): () => void;
   /**
    * Inserts text as the reader's own typing (one undo entry, `onLocalChange`),
    * at the end of the code or at the cursor; false in a read-only editor.
@@ -610,7 +589,7 @@ async function hoverText(view: EditorView, unavailable: () => string): Promise<s
 const SEVERITY = { error: 1, warning: 2, info: 3, hint: 4 } as const;
 
 /** The diagnostics the editor shows, as LSP gives them, in document positions. */
-function diagnosticsIn(state: EditorState): Diagnostic[] {
+export function diagnosticsIn(state: EditorState): Diagnostic[] {
   return state.field(reported).map((d) => ({
     range: { start: positionAt(state.doc, d.from), end: positionAt(state.doc, d.to) },
     severity: SEVERITY[d.severity],
@@ -652,7 +631,6 @@ export function createEditor(options: EditorOptions): Editor {
   said.setAttribute("aria-live", "polite");
   root.append(description, said, parent);
 
-  const lsp = new Compartment();
   const access = new Compartment();
   // What a language switch changes: CodeMirror's phrases and the field's name.
   const phrases = new Compartment();
@@ -665,11 +643,8 @@ export function createEditor(options: EditorOptions): Editor {
         (options.name ? t("editorLabelNamed", { name: options.name }) : t("editorLabel")),
       "aria-describedby": described,
     });
-  const disabled = new Set<EditorFeature>(options.disable ?? []);
-  const diagnosticListeners = new Set<(diagnostics: Diagnostic[]) => void>();
   let layout = prefixLayout(options.prefix);
   let start = layout.end;
-  let server: ServerExtensions | undefined;
   const code = (doc: Text) => doc.sliceString(start);
   const view = new EditorView({
     parent,
@@ -737,13 +712,6 @@ export function createEditor(options: EditorOptions): Editor {
           indentWithTab,
         ]),
         EditorView.updateListener.of((u) => {
-          if (
-            diagnosticListeners.size > 0 &&
-            u.transactions.some((tr) => tr.effects.some((e) => e.is(reportDiagnostics)))
-          ) {
-            const now = diagnosticsIn(u.state);
-            for (const listener of diagnosticListeners) listener(now);
-          }
           if (!u.docChanged) return;
           let remote = true;
           for (const tr of u.transactions) {
@@ -765,7 +733,6 @@ export function createEditor(options: EditorOptions): Editor {
           }
           options.onChange?.(code(u.state.doc), remote);
         }),
-        lsp.of([]),
         EditorView.domEventHandlers({
           keydown: (event, view) => {
             if (event.key !== "Tab" && event.key !== "Escape" && event.key !== "Shift")
@@ -827,16 +794,6 @@ export function createEditor(options: EditorOptions): Editor {
   return {
     view,
     extend,
-    setServer: (next) => {
-      server = next ?? undefined;
-      view.dispatch({
-        effects: [
-          lsp.reconfigure(server ? server(start, disabled) : []),
-          // Without a server there are no diagnostics to show.
-          ...(server ? [] : [reportDiagnostics.of([])]),
-        ],
-      });
-    },
     setReadOnly: (readOnly) =>
       view.dispatch({ effects: access.reconfigure(accessExtension(readOnly)) }),
     setPrefix: (prefix) => {
@@ -854,10 +811,7 @@ export function createEditor(options: EditorOptions): Editor {
         changes: change,
         // Text inserted where the cursor stands goes before it, so that it stays in the code.
         selection: view.state.selection.map(ChangeSet.of(change, doc.length), 1),
-        effects: [
-          setLayout.of(next),
-          ...(server ? [lsp.reconfigure(server(start, disabled))] : []),
-        ],
+        effects: [setLayout.of(next)],
         annotations: [
           prefixChange.of(true),
           Transaction.remote.of(true),
@@ -910,11 +864,6 @@ export function createEditor(options: EditorOptions): Editor {
       return layout.usesLines + layout.setupLines + layout.preludeLines;
     },
     text: () => code(view.state.doc),
-    diagnostics: () => diagnosticsIn(view.state),
-    onDiagnostics: (listener) => {
-      diagnosticListeners.add(listener);
-      return () => diagnosticListeners.delete(listener);
-    },
     insert: (text, at) => {
       if (view.state.readOnly) return false;
       const state = view.state;
