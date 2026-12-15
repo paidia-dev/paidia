@@ -34,6 +34,7 @@ import type {
   Feature,
   FeatureApis,
   FeatureHost,
+  PackageInfo,
   RunInputs,
   StartQuestion,
   Trigger,
@@ -179,6 +180,15 @@ describe("a feature's host, by concern", () => {
       name: "acme.prelude",
       install: (host) => {
         expectTypeOf(host.options()).toEqualTypeOf<Readonly<PlaygroundOptions>>();
+        // The package, as `examples` reads it: a site's feature reads the same.
+        const facts = host.package();
+        expectTypeOf(facts).toEqualTypeOf<PackageInfo | undefined>();
+        if (facts) {
+          expectTypeOf(facts.manifest.examples[0]?.path).toEqualTypeOf<string | undefined>();
+          expectTypeOf(facts.base).toEqualTypeOf<URL>();
+          expectTypeOf(facts.variant).toBeNumber();
+          expectTypeOf(facts.negotiated.worker).toEqualTypeOf<readonly string[]>();
+        }
         host.document.onCode((change) => expectTypeOf(change.code).toBeString());
         expectTypeOf(host.document.composed()).toEqualTypeOf<ComposedDocument>();
         expectTypeOf(host.document.composed().provenance).toEqualTypeOf<
@@ -282,7 +292,6 @@ describe("the core's own features", () => {
       source(source: StoredSource): () => void;
       loadStored(force: boolean): Promise<boolean>;
       fallback(text: string): void;
-      package(): Promise<{ readonly manifest: Manifest; readonly base: URL }>;
     }>();
   });
 

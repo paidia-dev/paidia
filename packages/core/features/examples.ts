@@ -5,6 +5,7 @@
  */
 import { PlaygroundError } from "../../protocol/index.ts";
 import { coreFeature } from "../model/core-port.ts";
+import type { FeatureHost } from "../model/feature.ts";
 
 /** One example: its name in the manifest and its code. */
 export interface Example {
@@ -26,11 +27,13 @@ declare module "../model/feature.ts" {
 
 export const examples = coreFeature({
   name: "examples",
-  install: (_host, core): ExamplesApi => {
+  install: (host: FeatureHost): ExamplesApi => {
     let fetched: Promise<Example[]> | undefined;
     return {
       list() {
-        fetched ??= core.package().then(async (l) => {
+        fetched ??= host.model.ready.then(async () => {
+          const l = host.package();
+          if (!l) throw new PlaygroundError("cancelled", "the playground was disposed");
           return Promise.all(
             l.manifest.examples.map(async (e) => {
               const url = new URL(e.path, l.base);

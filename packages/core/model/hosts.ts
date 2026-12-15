@@ -8,8 +8,8 @@
  */
 
 import type { By, Connection } from "../../kernel/index.ts";
-import { own } from "../../protocol/freeze.ts";
-import { type Method, PlaygroundError } from "../../protocol/index.ts";
+import { freeze, own } from "../../protocol/freeze.ts";
+import type { Method } from "../../protocol/index.ts";
 import { type CoreFeature, type CorePort, isCoreFeature } from "./core-port.ts";
 import {
   composedDocument,
@@ -240,6 +240,22 @@ function documentMoved(me: Parts): void {
   touched(me, true);
 }
 
+/** The frozen copies of each loaded package's manifest that features are given, one per package. */
+const manifests = new WeakMap<Connection["package"], Connection["package"]["manifest"]>();
+
+/**
+ * A deep-frozen copy of a package's manifest, made once: the kernel reads its own object at each
+ * start (placement, files, workers), so a feature never holds it.
+ */
+function manifestCopy(facts: Connection["package"]): Connection["package"]["manifest"] {
+  let copy = manifests.get(facts);
+  if (!copy) {
+    copy = freeze(structuredClone(facts.manifest));
+    manifests.set(facts, copy);
+  }
+  return copy;
+}
+
 /** Adds an engine client for one hook; the disposer takes it out. */
 function hook(me: Parts, client: EngineClient): () => void {
   me.hosts.clients.add(client);
@@ -266,6 +282,17 @@ function hostFor(me: Parts, feature: Feature | CoreFeature, own: boolean): Featu
   return {
     model: me.model,
     options: () => featureOptions(me),
+    package: () => {
+      const conn = me.session.conn;
+      if (!conn) return undefined;
+      const facts = conn.package;
+      return Object.freeze({
+        manifest: manifestCopy(facts),
+        base: new URL(facts.base),
+        variant: facts.download.variant,
+        negotiated: freeze(conn.negotiated),
+      });
+    },
     slice: (initial, derive) => featureSlice(me, { name: feature.name, own }, initial, derive),
     document: {
       contribute: (get) => {
@@ -421,12 +448,6 @@ function port(me: Parts): CorePort {
     },
     loadStored: (force) => loadStored(me, force),
     fallback: (text) => fallbackText(me, text),
-    package: async () => {
-      await me.session.ready;
-      const conn = me.session.conn;
-      if (!conn) throw new PlaygroundError("cancelled", "the playground was disposed");
-      return Object.freeze({ manifest: conn.package.manifest, base: new URL(conn.package.base) });
-    },
   };
 }
 

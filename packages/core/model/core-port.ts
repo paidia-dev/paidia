@@ -11,7 +11,6 @@
  * new member is a change of its own, read a second time for security.
  */
 
-import type { Manifest } from "../../protocol/index.ts";
 import type { Provenance } from "../storage.ts";
 import type { Feature, FeatureHost } from "./feature.ts";
 
@@ -44,12 +43,6 @@ export interface CorePort {
    * key starts with when nothing is kept under it. A read-only playground ignores it.
    */
   fallback(text: string): void;
-  /**
-   * The package's manifest and its directory, once it is loaded (`examples`); rejects as the
-   * model's `ready` does, or `cancelled` once disposed. Data the kernel already checked, and a
-   * copy of the URL: nothing that reaches the connection or its workers.
-   */
-  package(): Promise<{ readonly manifest: Manifest; readonly base: URL }>;
 }
 
 /** A feature of the core's own table: its `install` gets the port too. A site's feature never does. */

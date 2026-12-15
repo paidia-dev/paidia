@@ -12,7 +12,6 @@ import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import type { Feature, FeatureHost } from "./feature.ts";
 import { lsp } from "../features/lsp.ts";
 import { remote } from "../features/remote.ts";
-import { type CorePort, coreFeature } from "./core-port.ts";
 import { builtin } from "./internals.ts";
 import { createModel, type Model } from "./model.ts";
 import type { MarksKeys } from "./types.ts";
@@ -52,10 +51,12 @@ function modelOf(code = "a", away: { remote?: boolean } = {}): Model {
       listeners.add(h);
       return () => listeners.delete(h);
     },
+    download: { variant: 0, runtime: "wasm", bytes: 1 },
     downloadOf: () => ({ variant: 0, runtime: "wasm", bytes: 1 }),
     // The language server's worker on the site's remote, which no foreign text was allowed on.
     remoteWorkers: away.remote ? ["s"] : [],
     remote: away.remote ? { name: "r", host: "remote.test" } : undefined,
+    negotiated: { host: [], worker: [] },
     channel: {} as Channel,
   };
   const scope = `feature-${++rigs}`;
@@ -111,18 +112,29 @@ describe("a feature on the model core", () => {
     expect(model.hasFeature("acme.other")).toBe(false);
   });
 
-  it("gives a feature of the core's own the package's manifest and a copy of its directory, once loaded (D137)", async () => {
+  it("gives a site's feature the package's facts and a copy of its directory, once loaded (D137)", async () => {
     const model = modelOf();
-    const port = model.use(
-      coreFeature({ name: "probe", install: (_host: FeatureHost, core: CorePort) => core }),
-    );
-    const facts = await port.package();
-    expect(facts.manifest.id).toBe("toy");
-    expect(facts.base.href).toBe("https://example.test/pg/toy/");
+    let host!: FeatureHost;
+    model.use(third("acme.p", (given) => (host = given)));
+    expect(host.package()).toBeUndefined();
+    await model.ready;
+    const facts = host.package();
+    expect(facts).toMatchObject({ manifest: { id: "toy" }, variant: 0 });
+    expect(facts?.base.href).toBe("https://example.test/pg/toy/");
     expect(Object.isFrozen(facts)).toBe(true);
     // A copy: what the feature does to it is not the package's.
-    facts.base.pathname = "/elsewhere/";
-    expect((await port.package()).base.href).toBe("https://example.test/pg/toy/");
+    if (facts) facts.base.pathname = "/elsewhere/";
+    expect(host.package()?.base.href).toBe("https://example.test/pg/toy/");
+    // The manifest is a deep-frozen copy, never the kernel's: a write throws in strict mode.
+    const given = facts?.manifest as Manifest;
+    expect(given).not.toBe(manifest);
+    expect(host.package()?.manifest).toBe(given);
+    for (const part of [given, given.workers, given.workers[0], facts?.negotiated])
+      expect(Object.isFrozen(part)).toBe(true);
+    expect(() => {
+      (given.workers[0] as { serves: string[] }).serves = [];
+    }).toThrow(TypeError);
+    expect(() => (given.workers as unknown as unknown[]).pop()).toThrow(TypeError);
   });
 
   it("takes a name with a dot from a third party, and loads nothing without a loader", async () => {
@@ -162,6 +174,7 @@ describe("a feature on the model core", () => {
         "onReset",
         "options",
         "outputs",
+        "package",
         "run",
         "slice",
         "state",

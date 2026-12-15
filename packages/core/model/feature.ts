@@ -20,6 +20,7 @@ import type { Extension } from "@codemirror/state";
 import type { RangeInput } from "../../data/snapshot.ts";
 import type { By, Handler } from "../../kernel/index.ts";
 import type {
+  Manifest,
   PageNotification,
   PageRequest,
   PlaygroundError,
@@ -167,6 +168,18 @@ export interface EngineCallOptions {
   readonly timeoutMs?: number | undefined;
 }
 
+/** The package as a feature reads it (`FeatureHost.package()`): plain data, a copy made at each call. */
+export interface PackageInfo {
+  /** The manifest, as the kernel checked it. */
+  readonly manifest: Manifest;
+  /** The package's directory: a copy, so what a feature does to it is not the package's. */
+  readonly base: URL;
+  /** The variant of the package's workers this browser runs: 0 is the first, the one with every feature (D94). */
+  readonly variant: number;
+  /** The features each side named at `initialize` (D84): none until a worker has answered it. */
+  readonly negotiated: Readonly<{ host: readonly string[]; worker: readonly string[] }>;
+}
+
 /** What a feature may touch: one host, grouped by concern, the same for the framework's features and a site's. */
 export interface FeatureHost {
   /** The public model, nothing more. */
@@ -176,6 +189,12 @@ export interface FeatureHost {
    * a feature reads them when it needs them, not once.
    */
   options(): Readonly<PlaygroundOptions>;
+  /**
+   * The package once it is loaded (after `model.ready`), frozen; none before, or when it failed
+   * to load. The variant and what was negotiated may change with the engine, so a feature reads
+   * them when it needs them.
+   */
+  package(): PackageInfo | undefined;
   /**
    * Snapshot keys this feature owns, with their first values. `derive` gives the part that
    * follows the model without an event: it is called once when a change moved something (the

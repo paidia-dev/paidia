@@ -79,6 +79,7 @@ export type {
   FeatureApis,
   FeatureHost,
   FeatureParams,
+  PackageInfo,
   RunInputs,
   Slice,
   StartQuestion,
