@@ -152,6 +152,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #watcher: MutationObserver | undefined;
   /** The texts reported since the site last wrote: an echo of one is ignored. */
   #reported: string[] = [];
+  /** What the form was last given (`#setForm`). */
+  #form: { value: string; state: string | null } | undefined;
   /** The reader changed the code since the element last fired `change`. */
   #dirty = false;
   #disabled = false;
@@ -448,9 +450,16 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     return model;
   }
 
-  /** The code is what the form submits under the element's `name`; the reader's edit restores with it. */
+  /**
+   * The code is what the form submits under the element's `name`, and the state the browser
+   * restores after Back as the reader's edit (`formRestore`). A foreign text keeps no state: a
+   * restore would make a share link's text the reader's (D105).
+   */
   #setForm(value: string): void {
-    this.#internals?.setFormValue(value, value);
+    const state = this.#model?.provenance === "foreign" ? null : value;
+    if (this.#form && this.#form.value === value && this.#form.state === state) return;
+    this.#form = { value, state };
+    this.#internals?.setFormValue(value, state);
   }
 
   /** `change`: the reader left the editor with a change made, after `value` holds the text. */
@@ -545,6 +554,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     if (this.#indicator === "failed") wanted.push("problem");
     if (model.code !== this.#pageCode()) wanted.push("edited");
     setStates(this.#states, wanted);
+    // The provenance may change without the text (D115): the form's state follows it.
+    this.#setForm(model.code);
   }
 
   #whenModel(): Promise<Model> {

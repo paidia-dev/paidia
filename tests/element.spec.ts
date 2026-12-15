@@ -225,6 +225,49 @@ test("the page's own run() of a link's program is refused until the reader has r
   expect(await call()).toBe("ran");
 });
 
+test("the form state the browser restores after Back never makes a link's text the reader's (D105)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.goto(`${SITE}/element.html`);
+  const payload = await page.evaluate(async () => {
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({ language: "echo", files: [{ name: "main", text: "echo from a link" }] }),
+    );
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+    const out = new Uint8Array(await new Response(stream).arrayBuffer());
+    return btoa(String.fromCharCode(...out))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replace(/=+$/, "");
+  });
+  // Served with `no-store`: Back loads the page again and the browser restores its form state.
+  await page.route(`${SITE}/element.html`, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), "cache-control": "no-store" },
+    });
+  });
+  await page.goto("about:blank");
+  await page.goto(`${SITE}/element.html#pg.second=${payload}`);
+  const second = page.locator("#second");
+  await expect(second.locator(".cm-content")).toContainText("echo from a link");
+  type El = HTMLElement & { value: string; playground: { provenance: string } };
+  expect(await second.evaluate((el) => (el as El).playground.provenance)).toBe("foreign");
+  // The link is gone from the address; Back comes to the page without it.
+  await page.evaluate(() => history.replaceState(null, "", location.pathname));
+  await page.goto(`${SITE}/reader.html`);
+  await page.goBack();
+  await expect(second.locator(".cm-content")).toContainText('echo "two"');
+  await page.waitForTimeout(500);
+  expect(
+    await second.evaluate((el) => [
+      (el as El).value.includes("from a link"),
+      (el as El).playground.provenance,
+    ]),
+  ).toEqual([false, "page"]);
+});
+
 test("a check-only language activates instead of running", async ({ page }) => {
   await page.goto(`${FULL}/element.html`);
   const third = page.locator("#third");
