@@ -183,6 +183,10 @@
                   {
                     "group": ["**/kernel/**", "!**/../kernel/index.ts"],
                     "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                  },
+                  {
+                    "group": ["**/core/model/**", "!**/core/model/{feature,events,types,model}.ts"],
+                    "message": "The model's record holds the kernel's connection (docs/plan.md D137): outside packages/core/model, code imports only its model.ts, feature.ts, events.ts and types.ts."
                   }
                 ]
               }
@@ -210,6 +214,10 @@
                   {
                     "group": ["**/kernel/**", "!**/../kernel/{index,node}.ts"],
                     "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                  },
+                  {
+                    "group": ["**/core/model/**", "!**/core/model/{feature,events,types,model}.ts"],
+                    "message": "The model's record holds the kernel's connection (docs/plan.md D137): outside packages/core/model, code imports only its model.ts, feature.ts, events.ts and types.ts."
                   }
                 ]
               }
@@ -220,6 +228,126 @@
     },
     {
       "includes": ["packages/core/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": [
+                      "../../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
+                      "!**/../{protocol,data,kernel}/**"
+                    ],
+                    "message": "Layers (docs/plan.md D108, D132): packages/core (the model, its features, the editor) imports only packages/protocol, packages/data and the kernel's entry from this repository."
+                  },
+                  {
+                    "group": ["**/kernel/**", "!**/../kernel/index.ts"],
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                  },
+                  {
+                    "group": ["**/model/**", "!**/model/{feature,events,types,model}.ts"],
+                    "message": "The model's record holds the kernel's connection (docs/plan.md D137): outside packages/core/model, code imports only its model.ts, feature.ts, events.ts and types.ts."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/core/features/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": [
+                      "../../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
+                      "!**/../{protocol,data,kernel}/**"
+                    ],
+                    "message": "Layers (docs/plan.md D108, D132): packages/core (the model, its features, the editor) imports only packages/protocol, packages/data and the kernel's entry from this repository."
+                  },
+                  {
+                    "group": ["**/kernel/**", "!**/../kernel/index.ts"],
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                  },
+                  {
+                    "group": ["**/model/**", "!**/model/{feature,events,types,model,core-port}.ts"],
+                    "message": "The model's record holds the kernel's connection (docs/plan.md D137): a feature reaches the model through FeatureHost and CorePort; of packages/core/model it imports only model.ts, feature.ts, events.ts, types.ts and core-port.ts (cells.ts also since.ts)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/core/features/cells.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": [
+                      "../../**",
+                      "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
+                      "!**/../{protocol,data,kernel}/**"
+                    ],
+                    "message": "Layers (docs/plan.md D108, D132): packages/core (the model, its features, the editor) imports only packages/protocol, packages/data and the kernel's entry from this repository."
+                  },
+                  {
+                    "group": ["**/kernel/**", "!**/../kernel/index.ts"],
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                  },
+                  {
+                    "group": [
+                      "**/model/**",
+                      "!**/model/{feature,events,types,model,core-port,since}.ts"
+                    ],
+                    "message": "The model's record holds the kernel's connection (docs/plan.md D137): a feature reaches the model through FeatureHost and CorePort; of packages/core/model it imports only model.ts, feature.ts, events.ts, types.ts and core-port.ts (cells.ts also since.ts)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/core/model/**"],
       "linter": {
         "rules": {
           "style": {
@@ -280,6 +408,10 @@
                   {
                     "group": ["**/kernel/**", "!**/../kernel/index.ts"],
                     "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                  },
+                  {
+                    "group": ["**/core/model/**", "!**/core/model/{feature,events,types,model}.ts"],
+                    "message": "The model's record holds the kernel's connection (docs/plan.md D137): outside packages/core/model, code imports only its model.ts, feature.ts, events.ts and types.ts."
                   }
                 ]
               }
@@ -315,6 +447,10 @@
                   {
                     "group": ["**/kernel/**", "!**/../kernel/index.ts"],
                     "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                  },
+                  {
+                    "group": ["**/core/model/**", "!**/core/model/{feature,events,types,model}.ts"],
+                    "message": "The model's record holds the kernel's connection (docs/plan.md D137): outside packages/core/model, code imports only its model.ts, feature.ts, events.ts and types.ts."
                   }
                 ]
               }

@@ -1,5 +1,6 @@
 // What an import of packages/ may name, held by `biome.json` and the no-*-import.grit rules beside
-// this file: the kernel's wall (docs/plan.md D111), the layers (D132) and a wrapper's imports (D87).
+// this file: the kernel's wall (docs/plan.md D111), the layers (D132), a wrapper's imports (D87)
+// and the closed model (D137).
 // One run of Biome, with the repository's own configuration, over files that hold only imports: no
 // other test shows that a path is refused, and the wall is a part of the sandbox.
 import { readdirSync, readFileSync } from "node:fs";
@@ -95,6 +96,49 @@ const files: Record<string, { passes: string[]; refused: string[] }> = {
   "packages/core/features/node-rig.ts": { passes: ["../../build/x.ts"], refused: ["vue"] },
   // The Node side's raw JSON-RPC driver: kernel/node.ts (in the loop below) and tests alone import it.
   "packages/kernel/x.test.ts": { passes: ["./rpc.ts"], refused: [] },
+  // The model's record holds the kernel's connection (D137): outside core/model, its public
+  // modules alone; a feature also reaches the core's port, and the cells how old a text is.
+  "packages/core/features/x.ts": {
+    passes: [
+      ...["../model/feature.ts", "../model/events.ts", "../model/types.ts", "../model/model.ts"],
+      ...["../model/core-port.ts", "./y.ts"],
+    ],
+    refused: [
+      // Only the cells read how old a model's text is; `trackSince` writes what admission reads.
+      "../model/since.ts",
+      ...["../model/hosts.ts", "../model/parts.ts", "../model/session.ts", "../model/state.ts"],
+      ...["../model/document.ts", "../model/outputs.ts", "../model/editor-attach.ts"],
+      ...[
+        "./../model/hosts.ts",
+        "../model/feature.ts/../hosts.ts",
+        "../controls/../model/parts.ts",
+      ],
+    ],
+  },
+  "packages/core/features/cells.ts": {
+    passes: ["../model/since.ts", "../model/core-port.ts"],
+    refused: ["../model/hosts.ts", "../model/parts.ts"],
+  },
+  "packages/core/controls/x.ts": {
+    passes: ["../model/model.ts", "../model/types.ts", "../features/table.ts"],
+    refused: ["../model/core-port.ts", "../model/since.ts", "../model/hosts.ts"],
+  },
+  "packages/core/model/x.ts": {
+    passes: ["./hosts.ts", "./session.ts", "./core-port.ts", "../features/table.ts"],
+    refused: ["../../view/x.ts"],
+  },
+  "packages/element/y.ts": {
+    passes: ["../core/model/types.ts", "../core/model/model.ts", "../core/facade.ts"],
+    refused: [
+      "../core/model/hosts.ts",
+      "../core/model/core-port.ts",
+      "../core/x/../model/state.ts",
+    ],
+  },
+  "packages/build/y.ts": {
+    passes: ["../core/model/feature.ts"],
+    refused: ["../core/model/parts.ts", "../core/model/session.ts"],
+  },
   // Directories that bear the name of build output, which Biome skips at the root alone.
   "packages/core/result/y.ts": { passes: [], refused: ["../../kernel/x.ts"] },
   "packages/core/dist-x/y.ts": { passes: [], refused: ["../../kernel/x.ts"] },
