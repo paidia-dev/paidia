@@ -177,6 +177,7 @@ export function rungChanged(me: Parts): void {
     if (me.attach.host) void needEditor(me).catch(() => {});
   } else if (!me.attach.editor && me.attach.host) void needEditor(me).catch(() => {});
   for (const client of me.hosts.clients) client.rung?.(rung, me.session.conn);
+  if (rung !== "full") me.hosts.server?.lowered();
   // Between `basic` and `full` the editor stays: its parts are made again for the rung.
   editorPartsChanged(me);
   const conn = me.session.conn;
@@ -305,7 +306,11 @@ export function detach(me: Parts): void {
   me.attach.editorMaking = undefined;
   editor?.destroy();
   me.attach.host = undefined;
-  if (me.session.headless || [...me.hosts.clients].some((client) => client.open?.()))
+  if (
+    me.session.headless ||
+    [...me.hosts.clients].some((client) => client.open?.()) ||
+    me.hosts.server?.open()
+  )
     void syncHeadless(me).catch(() => {});
   editorIs(me, undefined);
   refresh(me);

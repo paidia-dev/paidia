@@ -385,6 +385,33 @@ describe("the core's port", () => {
   });
 });
 
+describe("the core's port for the language server", () => {
+  it("takes one session, says the server's state, and gives an engine without its connection (D85)", async () => {
+    const model = modelOf("a", { remote: true });
+    let port!: CorePort;
+    model.use(
+      coreFeature({ name: "probe", install: (_h: FeatureHost, c: CorePort) => (port = c) }),
+    );
+    const client = {
+      connect: async () => {},
+      dropped: () => {},
+      lowered: () => {},
+      sync: () => false,
+      open: () => false,
+      settled: () => undefined,
+    };
+    const link = port.server(client);
+    expect(() => port.server(client)).toThrow(TypeError);
+    expect(Object.isFrozen(link)).toBe(true);
+    await model.ready;
+    // The server's worker is on the site's remote, held back: the model does not ask for it.
+    expect(link.wanted()).toBe(false);
+    expect(link.foreign()).toBe(false);
+    link.state("failed", new Error("no server"));
+    expect(model.snapshot.state.error).toMatchObject({ message: "no server" });
+  });
+});
+
 describe("the remote feature on the model core", () => {
   it("makes a remote the site does not have an error state, and a plain model has none", async () => {
     const plain = modelOf();

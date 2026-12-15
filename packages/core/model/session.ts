@@ -21,7 +21,8 @@ import {
   PROTOCOL_VERSION,
   type Role,
 } from "../../protocol/index.ts";
-import type { RemoteNow } from "./core-port.ts";
+import type { LspLink } from "../lsp-session.ts";
+import type { RemoteNow, ServerEngine } from "./core-port.ts";
 import { composedDocument, makeWhy, trust } from "./document.ts";
 import { editorRung, needEditor } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
@@ -206,6 +207,7 @@ function dropConnection(me: Parts): void {
   me.session.headless = undefined;
   sessionIs(me, "off");
   for (const client of me.hosts.clients) client.dropped?.();
+  me.hosts.server?.dropped();
 }
 
 function engineChanged(me: Parts, conn: Connection, s: EngineState): void {
@@ -412,7 +414,48 @@ export async function connect(me: Parts, l: Connection): Promise<void> {
   )
     await me.model.feature("lsp").catch(() => undefined);
   await loadWanted(me);
-  await Promise.all([...me.hosts.clients].map((client) => client.connect?.(l)));
+  await Promise.all([
+    ...[...me.hosts.clients].map((client) => client.connect?.(l)),
+    me.hosts.server?.connect(serverEngine(me, l)),
+  ]);
+}
+
+/**
+ * The engine's language-server side for this playground (`CorePort.server`, D85, D113): the
+ * session's link, under this playground's reason and the kernel's admission, and the engine's one
+ * session, shared by its playgrounds. A run's `initialize` waits for that session's
+ * (`initialized`).
+ */
+function serverEngine(me: Parts, l: Connection): ServerEngine {
+  const why = makeWhy(me, "auto");
+  const { manifest } = l.package;
+  const link: LspLink = Object.freeze({
+    call: l.call,
+    on: l.on,
+    initialize: (params: Readonly<Record<string, unknown>>, timeoutMs: number) =>
+      l.initialize(params, why, { timeoutMs }),
+    sync: (message: DocumentSync) => sync(me, l, message),
+  });
+  return Object.freeze({
+    link,
+    uri: l.uri,
+    languageId: manifest.languageId ?? manifest.id,
+    shared: <T>(make: () => Promise<T>, close: (made: Promise<T>) => void): Promise<T> => {
+      const started = l.shared("lsp-session", make, close);
+      // The server is initialized, for what asks next (a run's `initialize`).
+      const initialized = started.then(() => undefined);
+      initialized.catch(() => {});
+      l.shared("lsp-initialized", () => initialized);
+      // A session that failed to start is made again by the next ask.
+      started.catch(() => {
+        l.unshare("lsp-session", started);
+        l.unshare("lsp-initialized", initialized);
+      });
+      return started;
+    },
+    without: () => l.failure !== undefined && reachesRemote(l, "lsp"),
+    start: () => l.start("lsp", makeWhy(me, "auto"), { roles: ["lsp"] }),
+  });
 }
 
 export function uri(me: Parts): string {
@@ -464,6 +507,7 @@ function initialized(me: Parts, l: Connection): Promise<void> {
 export async function syncHeadless(me: Parts): Promise<void> {
   const text = composedDocument(me).text;
   for (const client of me.hosts.clients) if (client.sync?.(text)) return;
+  if (me.hosts.server?.sync(text)) return;
   const l = me.session.conn;
   if (!l) return;
   if (l.state.kind !== "ready") return;
@@ -535,5 +579,8 @@ export async function activate(me: Parts, options: { by?: By } = {}): Promise<vo
   });
   await needEditor(me).catch(() => undefined);
   await connect(me, l);
-  await Promise.all([...me.hosts.clients].map((client) => client.settled?.()));
+  await Promise.all([
+    ...[...me.hosts.clients].map((client) => client.settled?.()),
+    me.hosts.server?.settled(),
+  ]);
 }

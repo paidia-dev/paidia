@@ -13,6 +13,7 @@
 
 import type { By, EngineState, RemoteFacts } from "../../kernel/index.ts";
 import type { Role } from "../../protocol/index.ts";
+import type { LspLink } from "../lsp-session.ts";
 import type { Provenance } from "../storage.ts";
 import type { Disposer, Feature, FeatureHost } from "./feature.ts";
 import type { RemoteState } from "./types.ts";
@@ -77,6 +78,64 @@ export interface AutorunGate {
   enlist(near: Element, start: (by: By) => Promise<unknown>): Disposer;
 }
 
+/**
+ * One engine's side of the language server for this playground (`ServerClient.connect`, D85,
+ * D113, D125): what a session speaks through, never the connection.
+ */
+export interface ServerEngine {
+  /**
+   * Requests and the workers' methods; `initialize`, which starts the server's worker; the
+   * document's sync, refused (`false`) for a text the kernel's admission holds back (D115). Each
+   * goes under this playground's reason, asked about the document as it is then.
+   */
+  readonly link: LspLink;
+  /** The playground's document at the workers, and its language. */
+  readonly uri: string;
+  readonly languageId: string;
+  /**
+   * The engine's one session, which its playgrounds share: `make` at the first ask, `close` when
+   * the engine stops; one that fails is made again at the next ask. A run on the engine waits
+   * for it to be initialized before its own `initialize`.
+   */
+  shared<T>(make: () => Promise<T>, close: (made: Promise<T>) => void): Promise<T>;
+  /** The engine runs without the server: the site's remote refused it at the last start (D125). */
+  without(): boolean;
+  /** Starts the server's worker on this engine, as the model's own ask, after such a refusal. */
+  start(): Promise<void>;
+}
+
+/** What the model asks of the feature that holds the language server's session (`CorePort.server`). */
+export interface ServerClient {
+  /** The engine is ready, a run or `activate()` is about to use it, or the editor was made: the session follows. */
+  connect(engine: ServerEngine): Promise<void>;
+  /** The engine's connection is gone: a new one makes a new session. */
+  dropped(): void;
+  /** The editor went below the `full` rung (D114): the session ends, and the server is told the document is closed. */
+  lowered(): void;
+  /** Tells the server the document before a run; true when the session took it. */
+  sync(text: string): boolean;
+  /** Whether the session holds the document open at the worker. */
+  open(): boolean;
+  /** `activate()` waits for it after `connect`. */
+  settled(): Promise<unknown> | undefined;
+}
+
+/** What the session's feature reads and says (`CorePort.server`). */
+export interface ServerLink {
+  /**
+   * Whether the model asks for the server now: the `full` rung, a worker that serves it, its
+   * start not held back, and no refusal of the site's remote since a run or `activate()` last
+   * asked (D113, D125).
+   */
+  wanted(): boolean;
+  /** What the session says of itself (`state.server`); with `failed`, `error` is why. */
+  state(next: "off" | "starting" | "ready" | "failed", error?: unknown): void;
+  /** The session takes the document over: the model's own, opened without a session, is closed at the worker. */
+  closeHeadless(): void;
+  /** Whether the engine now runs foreign code (D105): what its server says is drawn as foreign markup. */
+  foreign(): boolean;
+}
+
 /** The reserved acts a feature of the core's own table may ask for. */
 export interface CorePort {
   /**
@@ -110,6 +169,13 @@ export interface CorePort {
    * the package would run on a remote.
    */
   autorun(originalHash: string): Promise<AutorunGate | undefined>;
+  /**
+   * Registers the feature that holds the language server's session (D85, D113): `initialize`, a
+   * start of the server's worker and the document's sync reach it through the engine it is given,
+   * under this playground's reason and the kernel's admission. One per model: a second is a
+   * `TypeError`.
+   */
+  server(client: ServerClient): ServerLink;
 }
 
 /** A feature of the core's own table: its `install` gets the port too. A site's feature never does. */

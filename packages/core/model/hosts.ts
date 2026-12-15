@@ -17,6 +17,7 @@ import {
   isCoreFeature,
   type RemoteLink,
   type RemoteNow,
+  type ServerClient,
 } from "./core-port.ts";
 import {
   composedDocument,
@@ -81,6 +82,8 @@ export class HostsState {
   readonly served = new Set<Method>();
   /** The feature that asks the reader before code goes to the site's remote: the `remote` part of the state it gives (`CorePort.remote`). */
   remote: ((now: RemoteNow | undefined) => RemoteState | undefined) | undefined;
+  /** The feature that holds the language server's session (`CorePort.server`). */
+  server: ServerClient | undefined;
 
   constructor(rows: readonly Row[] = []) {
     this.rows = new Map(rows.map((row) => [row.name, row]));
@@ -494,6 +497,24 @@ function port(me: Parts): CorePort {
         permits: () => gate.permits(facts()),
         enlist: (near: Element, start: (by: By) => Promise<unknown>) =>
           gate.enlist({ near, facts, start }),
+      });
+    },
+    server: (client) => {
+      if (me.hosts.server)
+        throw new TypeError("a feature holds the language server's session already: one per model");
+      me.hosts.server = client;
+      return Object.freeze({
+        wanted: () => {
+          const l = me.session.conn;
+          return l !== undefined && hasLanguageServer(me, l) && asksServer(me);
+        },
+        state: (next: "off" | "starting" | "ready" | "failed", error?: unknown) => {
+          sessionIs(me, next);
+          if (next === "failed" && error !== undefined) me.session.engineError ??= asError(error);
+          refresh(me, true);
+        },
+        closeHeadless: () => closeHeadless(me),
+        foreign: () => me.session.conn?.foreign === true,
       });
     },
   };

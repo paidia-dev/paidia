@@ -19,12 +19,16 @@ import type { Playground } from "../facade.ts";
 import type { AnyFeatureRow, FeatureRow, FeatureWhen, Placement } from "../features/table.ts";
 import { FEATURES } from "../features/table.ts";
 import type * as core from "../index.ts";
+import type { LspLink } from "../lsp-session.ts";
 import type {
   AutorunGate,
   CoreFeature,
   CorePort,
   RemoteLink,
   RemoteNow,
+  ServerClient,
+  ServerEngine,
+  ServerLink,
   StoredSource,
 } from "./core-port.ts";
 import type { editorPartsChanged } from "./editor-attach.ts";
@@ -305,7 +309,50 @@ describe("the core's own features", () => {
       fallback(text: string): void;
       remote(state: (now: RemoteNow | undefined) => RemoteState | undefined): RemoteLink;
       autorun(originalHash: string): Promise<AutorunGate | undefined>;
+      server(client: ServerClient): ServerLink;
     }>();
+  });
+
+  it("server: the session on an engine that hands out no connection", () => {
+    const install = (_host: FeatureHost, core: CorePort) => {
+      const link = core.server({
+        connect: async (engine) => {
+          if (!link.wanted()) return;
+          link.state("starting");
+          const made = await engine.shared(
+            async () => engine.link.initialize({}, 1000),
+            () => {},
+          );
+          link.closeHeadless();
+          engine.link.sync({
+            method: "textDocument/didOpen",
+            params: {
+              textDocument: {
+                uri: engine.uri,
+                languageId: engine.languageId,
+                version: 1,
+                text: "",
+              },
+            },
+          });
+          link.state(made ? "ready" : "failed", new Error("no answer"));
+        },
+        dropped: () => {},
+        lowered: () => {},
+        sync: () => false,
+        open: () => false,
+        settled: () => undefined,
+      });
+      return link.foreign();
+    };
+    expectTypeOf(install).returns.toEqualTypeOf<boolean>();
+    expectTypeOf<keyof ServerEngine>().toEqualTypeOf<
+      "link" | "uri" | "languageId" | "shared" | "without" | "start"
+    >();
+    expectTypeOf<ServerEngine["link"]>().toEqualTypeOf<LspLink>();
+    expectTypeOf<keyof ServerLink>().toEqualTypeOf<
+      "wanted" | "state" | "closeHeadless" | "foreign"
+    >();
   });
 
   it("autorun: the switch's rules on the model's facts, and the run it starts", () => {
