@@ -80,7 +80,6 @@ import type { Marker } from "../data/fence.ts";
 import type { Diagnostic, Position, Range } from "../protocol/index.ts";
 import { checkChanges, diffText, type TextChange } from "./changes.ts";
 import { type ExtensionSlot, extender } from "./editor/extend.ts";
-import type { createMarks } from "./editor/markers.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { ROLES } from "./highlight.ts";
 import { adoptStyles, sheetOf } from "./styles.ts";
@@ -103,32 +102,6 @@ export function positionAt(doc: Text, offset: number): Position {
   const line = doc.lineAt(offset);
   return { line: line.number - 1, character: offset - line.from };
 }
-
-/** A layer of marks over document ranges, replaced as a whole by its effect. */
-function markLayer(className: string) {
-  const set = StateEffect.define<{ from: number; to: number }[]>();
-  const mark = Decoration.mark({ class: className });
-  const field = StateField.define<DecorationSet>({
-    create: () => Decoration.none,
-    update(marks, tr) {
-      let next = marks.map(tr.changes);
-      for (const effect of tr.effects)
-        if (effect.is(set))
-          next = Decoration.set(
-            effect.value.filter((r) => r.to > r.from).map((r) => mark.range(r.from, r.to)),
-            true,
-          );
-      return next;
-    },
-    provide: (f) => EditorView.decorations.from(f),
-  });
-  return { set, field };
-}
-
-/** Ranges an output links to while it is hovered (`Editor.link`, D39). */
-const linked = markLayer("pg-linked");
-/** Ranges the page marks until it changes them (`Editor.mark`, D52). */
-const marked = markLayer("pg-marked");
 
 /** Unfolds or folds the prelude. */
 const togglePrelude = StateEffect.define<boolean>();
@@ -454,8 +427,6 @@ export interface EditorOptions {
    * reader's own typing, pasting or deleting (not undo, redo, a format, a completion or a fix).
    */
   onLocalChange?: (changes: TextChange[], text: string, typed: boolean) => void;
-  /** The document position under the pointer, as it moves; `null` when it leaves. */
-  onHover?: (position: Position | null) => void;
   /** The editor takes focus. */
   onFocus?: () => void;
   /** Accessible name, the site's own text. */
@@ -594,19 +565,6 @@ export interface EditorAdapter {
    * reader's history, selection, scroll and the fold stay. The code must be the same.
    */
   setPrefix(prefix: Prefix): void;
-  /**
-   * Marks ranges an output links to (none clears them); with `scroll`,
-   * scrolls the first into view.
-   */
-  link(ranges: readonly Range[], scroll?: boolean): void;
-  /** Marks ranges until the next call (none clears them), as `link` does but kept (D52). */
-  mark(ranges: readonly Range[], scroll?: boolean): void;
-  /**
-   * Draws marks, bands and deleted lines over the code, in a gutter of their own (D90): each part
-   * given replaces what was drawn of its kind, the others stay as the reader's edits moved them;
-   * `null` takes them all away. An editor that draws none leaves this out (`plain`).
-   */
-  decorate?(decorations: EditorDecorations | null): void;
   /** The reader's code, without the prefix. */
   text(): string;
   /** The diagnostics the server gave last, mapped over edits since, in document positions. */
@@ -670,9 +628,6 @@ const accessExtension = (readOnly: boolean): Extension =>
 /** Vim's key bindings (`keymap="vim"`): their chunk loads on first use. */
 const VIM = { load: () => import("@replit/codemirror-vim").then((m) => m.vim) };
 
-/** The page's marks (D90): their chunk loads when something is to be drawn. */
-const MARKERS = { load: () => import("./editor/markers.ts").then((m) => m.createMarks) };
-
 export function createEditor(options: EditorOptions): Editor {
   const root = options.host.shadowRoot ?? options.host.attachShadow({ mode: "open" });
   // The element that holds this editor is the one whose `unstyled` attribute drops the default look.
@@ -698,7 +653,6 @@ export function createEditor(options: EditorOptions): Editor {
   root.append(description, said, parent);
 
   const lsp = new Compartment();
-  const marking = new Compartment();
   const access = new Compartment();
   // What a language switch changes: CodeMirror's phrases and the field's name.
   const phrases = new Compartment();
@@ -812,20 +766,6 @@ export function createEditor(options: EditorOptions): Editor {
           options.onChange?.(code(u.state.doc), remote);
         }),
         lsp.of([]),
-        marking.of([]),
-        linked.field,
-        marked.field,
-        options.onHover
-          ? EditorView.domEventHandlers({
-              mousemove: (event, view) => {
-                const at = view.posAtCoords({ x: event.clientX, y: event.clientY });
-                options.onHover?.(at === null ? null : positionAt(view.state.doc, at));
-              },
-              mouseleave: () => {
-                options.onHover?.(null);
-              },
-            })
-          : [],
         EditorView.domEventHandlers({
           keydown: (event, view) => {
             if (event.key !== "Tab" && event.key !== "Escape" && event.key !== "Shift")
@@ -870,33 +810,6 @@ export function createEditor(options: EditorOptions): Editor {
           stopLocales();
         };
       })();
-
-  /** Replaces a mark layer's ranges; scrolls the first into view without taking focus. */
-  const setMarks = (set: typeof linked.set, ranges: readonly Range[], scroll: boolean): void => {
-    const doc = view.state.doc;
-    const marks = ranges
-      .map((r) => ({ from: offsetOf(doc, r.start), to: offsetOf(doc, r.end) }))
-      .map((r) => (r.from <= r.to ? r : { from: r.to, to: r.from }));
-    const first = marks[0];
-    view.dispatch({
-      effects: [
-        set.of(marks),
-        ...(scroll && first ? [EditorView.scrollIntoView(first.from, { y: "nearest" })] : []),
-      ],
-    });
-  };
-
-  let drawn: EditorDecorations | null = null;
-  let marks: ReturnType<typeof createMarks> | undefined;
-  let gone = false;
-  const decorate = (decorations: EditorDecorations | null): void => {
-    drawn = decorations;
-    void MARKERS.load().then((create) => {
-      if (gone) return;
-      marks ??= create({ view, slot: marking, start: () => start, t });
-      marks.draw(drawn);
-    });
-  };
 
   let wanted: Keymap = "default";
   /** Where Vim's bindings are, once a keymap other than the default was asked for. */
@@ -996,9 +909,6 @@ export function createEditor(options: EditorOptions): Editor {
     get prefixLines() {
       return layout.usesLines + layout.setupLines + layout.preludeLines;
     },
-    decorate,
-    link: (ranges, scroll = false) => setMarks(linked.set, ranges, scroll),
-    mark: (ranges, scroll = false) => setMarks(marked.set, ranges, scroll),
     text: () => code(view.state.doc),
     diagnostics: () => diagnosticsIn(view.state),
     onDiagnostics: (listener) => {
@@ -1028,7 +938,6 @@ export function createEditor(options: EditorOptions): Editor {
     },
     setTranslator,
     destroy: () => {
-      gone = true;
       stopFollowing();
       stopParts();
       view.destroy();

@@ -437,12 +437,21 @@ export const MODULES = {
     entry: "element/diff-host.ts",
     reach: "page",
   },
+  "marks-editor": {
+    holds:
+      "the `marks` feature's part of the editor (D138): the marked and linked ranges, the pointer's position, and the drawing of the page's marks",
+    by: ["the `marks` feature, with an editor above `plain`"],
+    loads: "edit",
+    needs: ["marks", "editor-basic"],
+    entry: "core/features/marks.editor.ts",
+    reach: "page",
+  },
   "editor-markers": {
     holds:
       "the editor's marks (D90): line and word marks, labels, deleted lines, band colours and the gutter column, mapped through edits",
     by: ["a playground with `markers`, `bands` or a `diff` fence, in an editor above `plain`"],
     loads: "edit",
-    needs: ["editor-basic"],
+    needs: ["marks-editor"],
     entry: "core/editor/markers.ts",
     reach: "page",
   },

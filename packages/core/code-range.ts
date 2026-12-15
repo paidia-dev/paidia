@@ -10,6 +10,7 @@
 import type { CodeRange, HiddenPart, RangeInput } from "../data/snapshot.ts";
 import type { Position, Range } from "../protocol/index.ts";
 import { offsetAt } from "../protocol/text.ts";
+import type { FeatureHost } from "./model/feature.ts";
 
 /** What the document is made of, as far as positions go. */
 export interface DocumentLayout {
@@ -21,6 +22,36 @@ export interface DocumentLayout {
   terminator?: string | undefined;
   code: string;
 }
+
+/**
+ * A document's layout from its pieces: the model's setup, prelude and code (a hidden part's last
+ * newline is no line of its own), the package's terminator, the lines the contributed parts take.
+ */
+export function layoutFrom(
+  model: {
+    readonly setup?: string | undefined;
+    readonly prelude?: string | undefined;
+    readonly code: string;
+  },
+  terminator: string | undefined,
+  usesLines: number | undefined,
+): DocumentLayout {
+  return {
+    setup: model.setup?.replace(/\n$/, ""),
+    prelude: model.prelude?.replace(/\n$/, ""),
+    terminator,
+    usesLines,
+    code: model.code,
+  };
+}
+
+/** The layout of a playground's document now, read through a feature's host: `marks` and `lsp` convert the reader's ranges with it, as a site's feature can. */
+export const layoutOf = (host: FeatureHost): DocumentLayout =>
+  layoutFrom(
+    host.model,
+    host.package()?.manifest.document?.terminator,
+    host.document.composed().usesLines,
+  );
 
 /** The position of an offset in a text. Offsets past the end are clamped. */
 export function positionOf(text: string, offset: number): Position {

@@ -68,8 +68,6 @@ function siteEditor() {
     setText: nothing,
     prefixLines: 0,
     setPrefix: nothing,
-    link: nothing,
-    mark: nothing,
     text: () => text,
     diagnostics: () => [],
     onDiagnostics: () => nothing,

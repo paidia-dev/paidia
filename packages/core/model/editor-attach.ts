@@ -390,9 +390,6 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     ...(options.disable ? { disable: options.disable } : {}),
     unavailable: () => UNAVAILABLE[me.state.current.server] ?? "nothingYet",
     onKey: keyPresser(me.model),
-    onHover: (position) => {
-      for (const client of me.hosts.clients) client.hover?.(position);
-    },
     ...(options.start === "focus"
       ? {
           onFocus: () => {

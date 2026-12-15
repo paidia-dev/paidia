@@ -10,7 +10,7 @@ import { documentHash, type Prefix } from "../../data/prefix.ts";
 import type { By, Why, WhyDocument } from "../../kernel/index.ts";
 import type { PlaygroundError } from "../../protocol/index.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
-import type { DocumentLayout } from "../code-range.ts";
+import { type DocumentLayout, layoutFrom } from "../code-range.ts";
 import type { Playground } from "../facade.ts";
 import type { Provenance } from "../storage.ts";
 import { needEditor, readOnly, remakeEditor } from "./editor-attach.ts";
@@ -159,13 +159,11 @@ export function hidden(
 }
 
 export function documentLayout(me: Parts): DocumentLayout {
-  return {
-    setup: me.document.setup?.replace(/\n$/, ""),
-    prelude: me.document.prelude?.replace(/\n$/, ""),
-    terminator: me.session.conn?.package.manifest.document?.terminator,
-    usesLines: composedDocument(me).usesLines,
-    code: me.model.code,
-  };
+  return layoutFrom(
+    me.model,
+    me.session.conn?.package.manifest.document?.terminator,
+    composedDocument(me).usesLines,
+  );
 }
 
 /**

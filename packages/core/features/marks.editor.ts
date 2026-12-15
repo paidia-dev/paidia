@@ -1,0 +1,152 @@
+/**
+ * The `marks` feature's part of the editor (docs/plan.md D39, D52, D90, D138): the ranges the site
+ * marks (`pg-marked`) and links (`pg-linked`), the page's markers, bands and deleted lines, and
+ * where the pointer is. The model extends it into every editor on the `basic` and `full` rungs,
+ * after each remake and change of rung; `plain` draws none. The markers' own module
+ * (`editor/markers.ts`) loads only when the page declares some.
+ *
+ * The feature keeps what is marked; this module draws it. A mounted editor registers its drawer
+ * with the feature, so the feature holds functions and never the editor.
+ */
+import { Compartment, type Extension, Facet, StateEffect, StateField } from "@codemirror/state";
+import { Decoration, type DecorationSet, EditorView, ViewPlugin } from "@codemirror/view";
+import type { Position, Range } from "../../protocol/index.ts";
+import { type EditorDecorations, offsetOf, positionAt } from "../editor.ts";
+import type { createMarks } from "../editor/markers.ts";
+import { createTranslator, resolveLanguage } from "../i18n.ts";
+import type { EditorContext } from "../model/feature.ts";
+
+/** What a mounted editor draws for the feature: ranges in the document's positions. */
+export interface MarksDrawer {
+  mark(ranges: readonly Range[], scroll: boolean): void;
+  link(ranges: readonly Range[], scroll: boolean): void;
+  /** Each part given replaces what is drawn of its kind; `null` takes them all away. */
+  decorate(decorations: EditorDecorations | null): void;
+}
+
+/** The feature's side, as an editor sees it. */
+export interface MarksSide {
+  /** What an editor draws as it mounts: the marked ranges, and the page's decorations (none when it declares none). */
+  initial(): { marked: readonly Range[]; decorations: EditorDecorations | null };
+  /** An editor that draws the marks mounted; the function returned is called when it goes. */
+  mounted(drawer: MarksDrawer): () => void;
+  /** The pointer is over this position of the document, or left the editor (`null`). */
+  hover(position: Position | null): void;
+}
+
+/** The markers' module: a chunk of its own, loaded the first time a page's decorations are drawn. */
+const MARKERS = { load: () => import("../editor/markers.ts").then((m) => m.createMarks) };
+
+/** A layer of marks over document ranges, replaced as a whole by its effect. */
+function markLayer(className: string) {
+  const set = StateEffect.define<{ from: number; to: number }[]>();
+  const mark = Decoration.mark({ class: className });
+  const field = StateField.define<DecorationSet>({
+    create: () => Decoration.none,
+    update(marks, tr) {
+      let next = marks.map(tr.changes);
+      for (const effect of tr.effects)
+        if (effect.is(set))
+          next = Decoration.set(
+            effect.value.filter((r) => r.to > r.from).map((r) => mark.range(r.from, r.to)),
+            true,
+          );
+      return next;
+    },
+    provide: (f) => EditorView.decorations.from(f),
+  });
+  return { set, field };
+}
+
+/** Ranges an output links to while it is hovered (D39). */
+const linked = markLayer("pg-linked");
+/** Ranges the page marks until it changes them (D52). */
+const marked = markLayer("pg-marked");
+
+/** Where the reader's code starts in the document: the part's context, which moves with the prefix. */
+const codeStart = Facet.define<number, number>({ combine: (values) => values[0] ?? 0 });
+
+/** Replaces a mark layer's ranges; scrolls the first into view without taking focus. */
+function setMarks(
+  view: EditorView,
+  set: typeof linked.set,
+  ranges: readonly Range[],
+  scroll: boolean,
+): void {
+  const doc = view.state.doc;
+  const marks = ranges
+    .map((r) => ({ from: offsetOf(doc, r.start), to: offsetOf(doc, r.end) }))
+    .map((r) => (r.from <= r.to ? r : { from: r.to, to: r.from }));
+  const first = marks[0];
+  view.dispatch({
+    effects: [
+      set.of(marks),
+      ...(scroll && first ? [EditorView.scrollIntoView(first.from, { y: "nearest" })] : []),
+    ],
+  });
+}
+
+/**
+ * The part for one playground's feature: the same plugin for every context, so a move of the
+ * code's start keeps what is drawn where the reader's edits moved it.
+ */
+export function marksPart(side: MarksSide): (context: EditorContext) => Extension {
+  const marking = new Compartment();
+  const plugin = ViewPlugin.define(
+    (view) => {
+      let markers: ReturnType<typeof createMarks> | undefined;
+      let drawn: EditorDecorations | null = null;
+      let gone = false;
+      const decorate = (decorations: EditorDecorations | null): void => {
+        drawn = decorations;
+        if (!decorations && !markers) return;
+        void MARKERS.load().then((create) => {
+          if (gone) return;
+          markers ??= create({
+            view,
+            slot: marking,
+            start: () => view.state.facet(codeStart),
+            t: (key) => createTranslator(resolveLanguage(view.dom))(key),
+          });
+          markers.draw(drawn);
+        });
+      };
+      const off = side.mounted({
+        mark: (ranges, scroll) => setMarks(view, marked.set, ranges, scroll),
+        link: (ranges, scroll) => setMarks(view, linked.set, ranges, scroll),
+        decorate,
+      });
+      // What was marked before this editor existed; a plugin may not dispatch while it is made.
+      queueMicrotask(() => {
+        if (gone) return;
+        const { marked: ranges, decorations } = side.initial();
+        if (ranges.length > 0) setMarks(view, marked.set, ranges, false);
+        decorate(decorations);
+      });
+      return {
+        destroy: () => {
+          gone = true;
+          off();
+        },
+      };
+    },
+    {
+      eventHandlers: {
+        mousemove: (event, view) => {
+          const at = view.posAtCoords({ x: event.clientX, y: event.clientY });
+          side.hover(at === null ? null : positionAt(view.state.doc, at));
+        },
+        mouseleave: () => {
+          side.hover(null);
+        },
+      },
+    },
+  );
+  return (context) => [
+    codeStart.of(context.codeStart),
+    marked.field,
+    linked.field,
+    marking.of([]),
+    plugin,
+  ];
+}
