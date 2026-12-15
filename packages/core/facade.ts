@@ -71,13 +71,25 @@ export { checkItem } from "../protocol/index.ts";
 export { codeRangesOverlap } from "./code-range.ts";
 export * from "./model/types.ts";
 
-export interface Playground extends EventTarget {
+/**
+ * What a playground's snapshot holds whatever made it: the core's keys, and a feature's keys once
+ * that feature is in (D117). A `Playground` has every key from the start (`PlaygroundSnapshot`).
+ */
+export type PlaygroundCoreSnapshot = ModelSnapshot &
+  Partial<Omit<PlaygroundSnapshot, keyof ModelSnapshot>>;
+
+/**
+ * What a model from `createModel()` and a `Playground` both are (D117, D138): the core's members
+ * and `feature()`, through which a feature's API is reached. A control's press gets one
+ * (`Control.press`). A `Playground` adds the features' methods as its own.
+ */
+export interface PlaygroundCore extends EventTarget {
   readonly language: LanguageInfo | undefined;
   /** The package is loaded; rejects with a `PlaygroundError`. */
   readonly ready: Promise<void>;
   readonly state: PlaygroundState;
   /** Immutable; the same object until something changes. Also `getSnapshot()`. */
-  readonly snapshot: PlaygroundSnapshot;
+  readonly snapshot: PlaygroundCoreSnapshot;
   readonly phase: Phase;
   readonly load: LoadMode;
   readonly outputs: readonly OutputDecl[];
@@ -86,7 +98,6 @@ export interface Playground extends EventTarget {
    * none until the server has started, and none for a package that names none.
    */
   readonly workerFeatures: readonly string[];
-  readonly diagnostics: readonly Diagnostic[];
   readonly selection: CodeRange;
   /** Set: the host's write, silent. */
   code: string;
@@ -113,8 +124,6 @@ export interface Playground extends EventTarget {
    * fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing`.
    */
   dependsOn: readonly (Playground | string)[];
-  /** The cells it builds on that exist now, as `snapshot.uses`. */
-  readonly uses: readonly Use[];
   /** Whether the reader cannot edit: `readOnly`, or the `none` rung, which implies it (D114). */
   readonly readOnly: boolean;
   /**
@@ -145,13 +154,6 @@ export interface Playground extends EventTarget {
     args?: unknown,
     options?: { by?: By },
   ): Promise<RunResult>;
-  /**
-   * Registers an element that names the remote's host (D115): a press through it, connected,
-   * visible and showing the host, may send code to the site's remote; with `question`, it is the
-   * blocking question's button, the only agreement a foreign document takes. The function
-   * returned unregisters it. Nothing without a remote.
-   */
-  nameRemoteHost(element: Element, options?: { question?: boolean }): () => void;
   /** Ends runs, keeps the engine. */
   cancel(output?: string): void;
   /** Ends runs and lets go of the engine. */
@@ -163,6 +165,67 @@ export interface Playground extends EventTarget {
   isLive(snapshot: string | OutputSnapshot | ItemsDetail): boolean;
   isStale(snapshot: OutputSnapshot | ItemsDetail): boolean;
   seed(snapshots: OutputSnapshot | readonly OutputSnapshot[]): void;
+  tokens(): readonly Token[];
+  /** Lines of hidden code (setup, prelude, terminators) before the reader's code, as the package sees the document now. */
+  readonly firstLine: number;
+  /** An item's range (a place in the document the package saw) in code terms. */
+  toCodeRange(range: Range, options?: { firstLine?: number }): CodeRange;
+  /** The editor goes into `host` (its shadow root); `defer` only says where, and it loads when first needed. */
+  attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory }): Promise<void>;
+  detach(): void;
+  focus(options?: FocusOptions & { at?: "start" | "end" }): void;
+  /** The step a running output reports and when it began, for a status line. */
+  progressOf(output: string): { step?: string; since?: number };
+  /** Switches the editor's key bindings. */
+  setKeymap(keymap: Keymap): void;
+  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `storage`, `markers`, `bands`, `removed`, `argv`, `inputs`. */
+  update(changes: PlaygroundUpdate): void;
+  /** The API of the feature `name`, loading a built-in one first (`lsp`, `marks`, `storage`, …); a site's is the one it installed. */
+  feature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]>;
+  /** Hears every event the playground dispatches, its features' too; `false` cancels a cancelable one. */
+  onEvent(listener: PlaygroundEventListener): Disposer;
+  onEvent(listener: PlaygroundEventDetailListener): Disposer;
+  onEvent(listener: PlaygroundEventForwarder): Disposer;
+  /** A view shows this output: it stays current while live (`live="shown"`). Returns the release. */
+  follow(output: string): () => void;
+  /**
+   * `listener` is called with nothing after a change, once per microtask at
+   * most. The function is the same for the model's life.
+   */
+  readonly subscribe: (listener: () => void) => () => void;
+  getSnapshot(): PlaygroundCoreSnapshot;
+  /** One part of the snapshot, identical while that part does not change. */
+  select<T>(pick: (snapshot: PlaygroundCoreSnapshot) => T): Selection<T>;
+  dispose(): void;
+  addEventListener<K extends keyof PlaygroundEventMap>(
+    type: K,
+    listener: (event: PlaygroundEventMap[K]) => void,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  addEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+}
+
+/** The playground of `createPlayground()`: the core, with every feature's keys and methods as its own. */
+export interface Playground extends PlaygroundCore {
+  /** Immutable; the same object until something changes. Also `getSnapshot()`. */
+  readonly snapshot: PlaygroundSnapshot;
+  getSnapshot(): PlaygroundSnapshot;
+  /** One part of the snapshot, identical while that part does not change. */
+  select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T>;
+  readonly diagnostics: readonly Diagnostic[];
+  /** The cells it builds on that exist now, as `snapshot.uses`. */
+  readonly uses: readonly Use[];
+  /**
+   * Registers an element that names the remote's host (D115): a press through it, connected,
+   * visible and showing the host, may send code to the site's remote; with `question`, it is the
+   * blocking question's button, the only agreement a foreign document takes. The function
+   * returned unregisters it. Nothing without a remote.
+   */
+  nameRemoteHost(element: Element, options?: { question?: boolean }): () => void;
   hover(at: number | Position, options?: { part?: "setup" | "prelude" }): Promise<Hover | null>;
   inlayHints(range?: RangeInput): Promise<InlayHint[]>;
   /** What the server answers now. */
@@ -196,7 +259,6 @@ export interface Playground extends EventTarget {
    * server that offers it, or in a read-only editor (D94).
    */
   command(name: "rename" | "code-actions"): Promise<boolean>;
-  tokens(): readonly Token[];
   mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
   /** What hovering an output marks (an item's range); `null` clears. */
   link(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
@@ -211,54 +273,13 @@ export interface Playground extends EventTarget {
   readonly linked: readonly CodeRange[];
   /** The place under the pointer in the editor, as an empty range. */
   readonly hovered: CodeRange | undefined;
-  /** Lines of hidden code (setup, prelude, terminators) before the reader's code, as the package sees the document now. */
-  readonly firstLine: number;
-  /** An item's range (a place in the document the package saw) in code terms. */
-  toCodeRange(range: Range, options?: { firstLine?: number }): CodeRange;
   /** The package's examples. */
   examples(): Promise<{ name: string; code: string }[]>;
-  /** The editor goes into `host` (its shadow root); `defer` only says where, and it loads when first needed. */
-  attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory }): Promise<void>;
-  detach(): void;
-  focus(options?: FocusOptions & { at?: "start" | "end" }): void;
   flush(): Promise<void>;
   clearStored(): Promise<void>;
   shareLink(): Promise<string>;
-  /** The step a running output reports and when it began, for a status line. */
-  progressOf(output: string): { step?: string; since?: number };
-  /** Switches the editor's key bindings. */
-  setKeymap(keymap: Keymap): void;
   /** Switches to the program kept under `key`; where none is, to `fallback`, which is saved only once the reader edits it. */
   openKey(key: string, fallback: string): Promise<void>;
-  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `storage`, `markers`, `bands`, `removed`, `argv`, `inputs`. */
-  update(changes: PlaygroundUpdate): void;
-  /** The API of the feature `name`, loading a built-in one first (`lsp`, `marks`, `storage`, …); a site's is the one it installed. */
-  feature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]>;
-  /** Hears every event the playground dispatches, its features' too; `false` cancels a cancelable one. */
-  onEvent(listener: PlaygroundEventListener): Disposer;
-  onEvent(listener: PlaygroundEventDetailListener): Disposer;
-  onEvent(listener: PlaygroundEventForwarder): Disposer;
-  /** A view shows this output: it stays current while live (`live="shown"`). Returns the release. */
-  follow(output: string): () => void;
-  /**
-   * `listener` is called with nothing after a change, once per microtask at
-   * most. The function is the same for the model's life.
-   */
-  readonly subscribe: (listener: () => void) => () => void;
-  getSnapshot(): PlaygroundSnapshot;
-  /** One part of the snapshot, identical while that part does not change. */
-  select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T>;
-  dispose(): void;
-  addEventListener<K extends keyof PlaygroundEventMap>(
-    type: K,
-    listener: (event: PlaygroundEventMap[K]) => void,
-    options?: boolean | AddEventListenerOptions,
-  ): void;
-  addEventListener(
-    type: string,
-    listener: EventListenerOrEventListenerObject,
-    options?: boolean | AddEventListenerOptions,
-  ): void;
 }
 
 /** The snapshot keys of the features, empty until one is installed. */

@@ -7,7 +7,7 @@
  * editable.
  */
 import { freeze } from "../../protocol/freeze.ts";
-import type { Playground } from "../facade.ts";
+import type { PlaygroundCore } from "../facade.ts";
 import type { Control, ControlSnapshot, ControlState } from "./control.ts";
 
 const LOADING = ["loading", "starting"];
@@ -38,7 +38,7 @@ const refreshable = (s: ControlSnapshot) => {
  * The reader's press of Run or Refresh: their event is the call's `by` (D115). No event (a test,
  * a script) is the site's own call, which a foreign document refuses.
  */
-const runPress = (pg: Playground, event: Event | undefined, s: ControlSnapshot) =>
+const runPress = (pg: PlaygroundCore, event: Event | undefined, s: ControlSnapshot) =>
   pg.run(s.output, { by: event ?? "host" });
 
 /**

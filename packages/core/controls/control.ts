@@ -22,7 +22,7 @@ import {
 } from "../../protocol/schema.ts";
 import type { Keymap } from "../editor.ts";
 import type { MessageKey, Translator } from "../i18n.ts";
-import type { Playground, PlaygroundSnapshot } from "../facade.ts";
+import type { Playground, PlaygroundCore, PlaygroundSnapshot } from "../facade.ts";
 import { CONTROLS, type ControlRow, type LazyControl } from "./builtin.ts";
 
 /** What a control shows now. Every field but `label` may be left out. */
@@ -65,16 +65,10 @@ export interface ControlLanguage {
  */
 export type ControlSnapshot = Pick<
   PlaygroundSnapshot,
-  | "phase"
-  | "state"
-  | "outputs"
-  | "progress"
-  | "usesError"
-  | "readOnly"
-  | "keymap"
-  | "examples"
-  | "capabilities"
+  "phase" | "state" | "outputs" | "progress" | "usesError" | "readOnly" | "keymap" | "examples"
 > & {
+  /** What the language server answers; none on a model without the `lsp` feature. */
+  readonly capabilities?: PlaygroundSnapshot["capabilities"] | undefined;
   readonly language: ControlLanguage | undefined;
   /** The outputs a reader pinned (D90). */
   readonly pinned?: readonly string[] | undefined;
@@ -114,7 +108,11 @@ export interface Control {
    * The press, with the reader's event. Presses never reject: a run's failure is the
    * output's status, not the press's.
    */
-  press?(pg: Playground, event: Event | undefined, snapshot: ControlSnapshot): void | Promise<void>;
+  press?(
+    pg: PlaygroundCore,
+    event: Event | undefined,
+    snapshot: ControlSnapshot,
+  ): void | Promise<void>;
   /**
    * A view of its own instead of a button (D108's host-mount contract): the view gets an element
    * whose inside it owns, in the light DOM when the control is not built in so that the site's
@@ -376,7 +374,7 @@ export function controlNames(): string[] {
 }
 
 /** The snapshot a control reads: the model's, with what the view adds. */
-export function controlSnapshot(pg: Playground, view: ViewFacts = {}): ControlSnapshot {
+export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): ControlSnapshot {
   const {
     phase,
     state,
@@ -402,7 +400,8 @@ export function controlSnapshot(pg: Playground, view: ViewFacts = {}): ControlSn
       foreign: language.foreign,
       outputs: language.outputs,
     },
-    pinned: Object.keys(pg.snapshot.pinned),
+    // A feature's keys are there once it is in: a model from `createModel()` has no `pinned`.
+    pinned: Object.keys(pg.snapshot.pinned ?? {}),
     readOnly: view.readOnly ?? readOnly,
     keymap: view.keymap ?? keymap,
     examples: view.examples ?? examples,
@@ -419,7 +418,7 @@ export function controlSnapshot(pg: Playground, view: ViewFacts = {}): ControlSn
  * tracked playground (`paidia/solid`) makes a read in a reactive scope follow the model.
  */
 export function control(
-  pg: Playground,
+  pg: PlaygroundCore,
   name: string,
   view: () => ViewFacts = () => ({}),
 ): BoundControl {
@@ -449,7 +448,7 @@ export function control(
 
 /** A `commandfor` button's press of a built-in control (D91): loads it if it is lazy, then presses it. */
 export async function pressControl(
-  pg: Playground,
+  pg: PlaygroundCore,
   name: string,
   event: Event,
   facts: ViewFacts = {},

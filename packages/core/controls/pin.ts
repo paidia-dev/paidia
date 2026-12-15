@@ -15,6 +15,7 @@ export const pin: Control = {
   },
   async press(pg, _event, s) {
     const output = s.output ?? s.language?.outputs[0]?.id;
-    if (output !== undefined) await pg.pin(output, s.pinned?.includes(output) !== true);
+    if (output !== undefined)
+      (await pg.feature("diff")).pin(output, s.pinned?.includes(output) !== true);
   },
 };

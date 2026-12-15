@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { createTranslator, type MessageKey } from "../i18n.ts";
-import type { Playground } from "../facade.ts";
+import type { PlaygroundCore } from "../facade.ts";
 import { english } from "../../data/messages.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
 import { CONTROLS } from "./builtin.ts";
-import { strokeOf } from "./control.ts";
+import { createModel } from "../model/model.ts";
+import { pressControl, strokeOf } from "./control.ts";
 import {
   type ControlSnapshot,
   control,
@@ -262,7 +263,8 @@ function fakePlayground(over: Record<string, unknown> = {}) {
     update: record("update"),
     edit: record("edit"),
     setKeymap: record("setKeymap"),
-    pin: record("pin", Promise.resolve()),
+    // A feature's method is reached through `feature()`: the `diff` feature's `pin`.
+    feature: async (name: string) => (name === "diff" ? { pin: record("pin") } : {}),
     subscribe: (l: () => void) => {
       listeners.add(l);
       return () => listeners.delete(l);
@@ -270,7 +272,7 @@ function fakePlayground(over: Record<string, unknown> = {}) {
     ...over,
     // A playground's snapshot also holds what the pinned outputs are.
     snapshot: { pinned: {}, ...((over["snapshot"] as object | undefined) ?? snap()) },
-  } as unknown as Playground;
+  } as unknown as PlaygroundCore;
   return { pg, calls, listeners };
 }
 
@@ -286,6 +288,14 @@ describe("control(pg, name)", () => {
     });
     expect(snapshot.keymap).toBe("vim");
     expect(control(pg, "run").state(t).label).toBe("Run");
+  });
+
+  test("a model without the diff feature is pressed: Run's key press runs it", async () => {
+    const model = createModel({ language: "echo", code: 'echo "bare"' });
+    const run = vi.spyOn(model, "run").mockResolvedValue(undefined as never);
+    const event = new Event("keydown");
+    await pressControl(model, "run", event);
+    expect(run).toHaveBeenCalledWith(undefined, { by: event });
   });
 
   test("the view's facts are read at every call", () => {
@@ -594,7 +604,7 @@ describe("Copy and Download, which load on demand", () => {
     const write = vi.fn();
     vi.stubGlobal("navigator", { clipboard: { writeText: write } });
     const copy = await loadControl("copy");
-    const pg = { code: "secret" } as unknown as Playground;
+    const pg = { code: "secret" } as unknown as PlaygroundCore;
     await copy?.press?.(pg, undefined, snap());
     await copy?.press?.(pg, new Event("click"), snap());
     expect(write).not.toHaveBeenCalled();

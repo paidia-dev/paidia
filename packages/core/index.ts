@@ -52,6 +52,8 @@ export {
   type Phase,
   PlaygroundError,
   type Playground,
+  type PlaygroundCore,
+  type PlaygroundCoreSnapshot,
   type PlaygroundOptions,
   type PlaygroundSnapshot,
   type PlaygroundState,

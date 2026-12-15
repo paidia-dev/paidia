@@ -23,7 +23,8 @@ function serverControl(
     state(s, t) {
       const server = s.state.server;
       if (server === "none" || server === "failed") return { label: "", hidden: true };
-      if (server === "ready" && !s.capabilities[capability]) return { label: "", hidden: true };
+      if (server === "ready" && s.capabilities?.[capability] !== true)
+        return { label: "", hidden: true };
       return { label: t(message), disabled: server !== "ready" || s.readOnly };
     },
     ...(press ? { press } : {}),
@@ -31,11 +32,11 @@ function serverControl(
 }
 
 export const format = serverControl("format", "format", "format", async (pg) => {
-  await pg.format();
+  await (await pg.feature("lsp")).format();
 });
 
 export const rename = serverControl("rename", "rename", "rename", async (pg) => {
-  await pg.command("rename");
+  await (await pg.feature("lsp")).command("rename");
 });
 
 export const codeActions = serverControl(
@@ -43,6 +44,6 @@ export const codeActions = serverControl(
   "codeActions",
   "codeActions",
   async (pg) => {
-    await pg.command("code-actions");
+    await (await pg.feature("lsp")).command("code-actions");
   },
 );
