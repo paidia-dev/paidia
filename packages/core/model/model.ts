@@ -327,7 +327,8 @@ export class Model extends EventTarget {
 
   set dependsOn(value: readonly (Playground | string)[]) {
     this.#m.document.declared = [...value];
-    for (const client of this.#m.hosts.clients) client.declared?.();
+    // The cells it builds on are what the `cells` feature follows.
+    touched(this.#m);
   }
 
   applyChanges(changes: readonly TextChange[], options: { as?: "host" | "reader" } = {}): void {
@@ -560,6 +561,7 @@ export class Model extends EventTarget {
     for (const client of this.#m.hosts.clients) client.disposing?.();
     this.#m.disposed = true;
     clearTimeout(this.#m.outputs.changeTimer);
+    clearTimeout(this.#m.document.prefixTimer);
     this.#m.document.offCell?.call(this);
     this.#m.document.offCell = undefined;
     this.cancel();

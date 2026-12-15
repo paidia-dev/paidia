@@ -25,6 +25,7 @@ import {
   fallbackText,
   loadStored,
   makeWhy,
+  prefixSoon,
   trust,
 } from "./document.ts";
 import { editorPartsChanged, editorRung } from "./editor-attach.ts";
@@ -247,6 +248,7 @@ function documentMoved(me: Parts): void {
   placeEngine(me);
   scheduleLive(me);
   void syncHeadless(me).catch(() => {});
+  prefixSoon(me);
   touched(me, true);
 }
 

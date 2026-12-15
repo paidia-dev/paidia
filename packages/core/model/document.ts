@@ -52,6 +52,8 @@ export class DocumentState {
   nextBy: "host" | undefined;
   readonly codeListeners = new Set<(change: CodeChange) => void>();
   readonly contributions = new Set<() => DocumentContribution | undefined>();
+  /** An editor takes what the contributions give a moment after it last changed (`prefixSoon`). */
+  prefixTimer: ReturnType<typeof setTimeout> | undefined;
   /** Where code may come from at the start: a share link, a store. */
   readonly sources = new Set<StoredSource>();
   edited = false;
@@ -209,6 +211,31 @@ export function editorPrefix(me: Parts): Prefix | undefined {
     ...(me.document.prelude ? { prelude: me.document.prelude.replace(/\n$/, "") } : {}),
     ...(terminator ? { terminator } : {}),
   };
+}
+
+/** How long after what features put before the code last changed an editor takes it; a run does not wait. */
+const QUIET_MS = 300;
+
+/**
+ * What features put before the code changed: an editor takes it in place a moment after the last
+ * change, as it holds that text (a dependency that is typed in moves each time, D92), and a run
+ * at once (`prefixNow`).
+ */
+export function prefixSoon(me: Parts): void {
+  clearTimeout(me.document.prefixTimer);
+  me.document.prefixTimer = me.attach.editor
+    ? setTimeout(() => prefixNow(me), QUIET_MS)
+    : undefined;
+}
+
+/** The editor takes what features put before the code now, if it has not yet: the language server reads the document from it. */
+export function prefixNow(me: Parts): void {
+  if (me.document.prefixTimer === undefined) return;
+  clearTimeout(me.document.prefixTimer);
+  me.document.prefixTimer = undefined;
+  if (me.disposed) return;
+  me.attach.editor?.setPrefix(editorPrefix(me) ?? {});
+  refresh(me);
 }
 
 /** The code changed with no editor to report it: a call of the site's, or a remote source's. */

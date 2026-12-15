@@ -24,7 +24,7 @@ import {
   releasedRefs,
 } from "../../protocol/index.ts";
 import { codeRangeOf, resolveRange, toDocumentRange } from "../code-range.ts";
-import { composedDocument, contributed, documentLayout, makeWhy } from "./document.ts";
+import { composedDocument, contributed, documentLayout, makeWhy, prefixNow } from "./document.ts";
 import { asError } from "./errors.ts";
 import type { RunInputs, Trigger } from "./feature.ts";
 import { installed } from "./hosts.ts";
@@ -574,8 +574,9 @@ async function produce(
       by,
     );
     if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
-    // What the features do before a run, which it waits for: a dependency's text that changed a
-    // moment ago is put in the editor first, which the server reads the document from (D92).
+    // A dependency's text that changed a moment ago is put in the editor first, which the server
+    // reads the document from (D92); then what the features do before a run, which it waits for.
+    prefixNow(me);
     for (const client of [...me.hosts.clients]) {
       const before = client.beforeRun?.(by);
       if (before) await before;
