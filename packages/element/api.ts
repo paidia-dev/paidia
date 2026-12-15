@@ -175,9 +175,10 @@ export const API: ElementApi[] = [
       storage: "Where edits are kept: `none` (default), `local`, `session`, `indexeddb`.",
       "storage-key": "The key edits are kept under; by default the page and the share name.",
       "run-timeout": "Milliseconds before a run is stopped.",
-      precompute: "Outputs computed at build time are in a `<template data-outputs>`.",
+      precompute:
+        "Outputs computed at build time are in a `<template data-outputs>`. Only the build reads it: a change on the page does nothing.",
       autorun:
-        "Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: \"off\" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123).",
+        "Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: \"off\" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark.",
       markers:
         'Lines and words of the code to mark, in the notation of a fence (docs/fences.md): `{3,5-7} ins={3} del={2} {"A":6-10} "word" /re/`. `ins` and `del` mark inserted and deleted code, a label names a range, `"word"` and `/re/` mark every match. Lines count the code from 1. The editor and the static view draw the same classes (`--pg-mark`, `--pg-ins`, `--pg-del`; `<mark>`, `<ins>`, `<del>` in the static view) and a label, a sign and a hidden word say what colour does; marks follow the reader\'s edits and leave with their text (the `plain` editor draws none). A `/re/` here is the page\'s own: `upgrade()` and Markdown never pass one. As a property, an array of `{ lines: [from, to], type?, label? }` and `{ text, type? }` markers.',
       bands:
@@ -254,7 +255,7 @@ export const API: ElementApi[] = [
       m(
         "markers",
         "string | Marker[]",
-        "As the `markers` attribute, or markers as data; setting it replaces the attribute's.",
+        "As the `markers` attribute, or markers as data; setting it replaces the attribute's until the attribute changes.",
       ),
       m("bands", "boolean", "As the `bands` attribute."),
       m("diff", "boolean", "As the `diff` attribute."),
@@ -871,7 +872,8 @@ script) (docs/plan.md D118):
    \`labels\` as a \`<textarea>\` has them. The form submits the code under \`name\` (before the element's
    code has loaded, the page's text); a form reset is \`reset()\`; a disabled \`<fieldset>\` makes it
    read-only with its controls unavailable; the browser's restored form state fills it in as the reader's
-   edit, but only where the code is not read-only and \`storage\` keeps the reader's edits. A \`<label>\`
+   edit, but only where the code is not read-only and \`storage\` keeps the reader's edits, and never
+   a share link's text: a foreign text gives the form no state to restore. A \`<label>\`
    focuses the editor. \`input\` fires per change by the reader, \`change\` when the reader leaves the
    editor with the code changed, both after \`value\` holds the text.
 6. Event names are lowercase ASCII with dashes; each event bubbles and is composed; every detail
@@ -906,9 +908,9 @@ defineItemView({
 - A \`schema\` is required: the framework checks the item's data with it, copies the item and freezes
   it before the view sees it. An item that fails is drawn the built-in way, with one console error
   per kind.
-- Refused, with a console error when the first item is drawn (the checks load only then):
-  \`text/html\`, the framework's \`application/vnd.playground.*\` kinds, a name with no package, a
-  kind that has a view already.
+- Refused at the call, with a \`TypeError\` that names the member: \`text/html\` and the other
+  kinds the framework draws, a name with no package, a kind that has a view already, a missing
+  \`schema\`, a \`view\` that is no function.
 - \`host\` is an element in the output's light DOM, slotted into its shadow tree: your stylesheet
   and your framework's contexts reach it. Make nodes with the DOM or with your framework, never
   from a string of markup. \`ctx\` is \`{ language, translator, linker, act }\`: the words, the links
@@ -943,6 +945,8 @@ configure({
 
 \`when\` gets \`{ language, attributes }\` (plain data) and decides per playground; \`load\` is a lazy
 import of a module whose default export, or \`feature\`, is a \`Feature\` of \`paidia/core\` named the same.
+\`load\` is the site's own import, like any script of the page: what it loads, and that file's
+integrity, are the site's.
 Features see the public model only (\`FeatureHost\`) and are not stable yet.
 
 **CodeMirror extensions** (the \`basic\` and \`full\` editors): \`configure({ editorExtensions })\` takes an
