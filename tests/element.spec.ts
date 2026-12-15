@@ -105,11 +105,63 @@ test("a share link pre-fills one playground and runs nothing", async ({ page }) 
   await expect(page.locator("#second .cm-content")).toContainText('echo "two"');
   await page.waitForTimeout(500);
   expect(await page.locator("iframe").count()).toBe(0);
+
+  // A new model, made when the site changes a `remake` attribute, holds the link's text as foreign,
+  // and Reset brings the page's own text back, never the link's as the page's (D105).
+  type El = HTMLElement & {
+    value: string;
+    defaultValue: string;
+    reset(): Promise<void>;
+    playground: { code: string; provenance: string };
+  };
+  const first = page.locator("#first");
+  await first.evaluate((el) => {
+    (window as unknown as { was: unknown }).was = (el as El).playground;
+    el.setAttribute("argv", "-v");
+  });
+  await expect
+    .poll(() =>
+      first.evaluate((el) => (el as El).playground !== (window as unknown as { was: unknown }).was),
+    )
+    .toBe(true);
+  expect(await first.evaluate((el) => (el as El).playground.provenance)).toBe("foreign");
+  expect(await first.evaluate((el) => (el as El).playground.code)).toBe("echo shared");
+  await first.evaluate((el) => (el as El).reset());
+  expect(
+    await first.evaluate((el) => [(el as El).value === (el as El).defaultValue, (el as El).value]),
+  ).toEqual([true, expect.not.stringContaining("shared")]);
+  expect(await first.evaluate((el) => (el as El).playground.provenance)).toBe("page");
+
+  // The reader's text, kept through a new model, gives way to the page's on Reset too.
+  const second = page.locator("#second");
+  await second.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" typed");
+  await second.evaluate((el) => {
+    (window as unknown as { was: unknown }).was = (el as El).playground;
+    el.setAttribute("argv", "-v");
+  });
+  await expect
+    .poll(() =>
+      second.evaluate(
+        (el) => (el as El).playground !== (window as unknown as { was: unknown }).was,
+      ),
+    )
+    .toBe(true);
+  expect(await second.evaluate((el) => (el as El).value)).toContain(" typed");
+  await second.evaluate((el) => (el as El).reset());
+  expect(
+    await second.evaluate((el) => [
+      (el as El).value === (el as El).defaultValue,
+      (el as El).playground.provenance,
+    ]),
+  ).toEqual([true, "page"]);
 });
 
 test("the page's own run() of a link's program is refused until the reader has run it (D105)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
+  await page.clock.install();
   await page.goto(`${SITE}/element.html`);
   const payload = await page.evaluate(async () => {
     const bytes = new TextEncoder().encode(
@@ -136,6 +188,29 @@ test("the page's own run() of a link's program is refused until the reader has r
   expect(await call()).toBe("foreign-code");
   // Nothing started: no frame.
   expect(await page.locator("iframe").count()).toBe(0);
+  // Out of the page past its grace period, the element drops its model and keeps the link's text;
+  // the site writing that text back keeps it foreign, so the next model refuses it too.
+  type Kept = HTMLElement & { value: string; playground: { provenance: string } | undefined };
+  await page.evaluate(() => {
+    const el = document.getElementById("first") as Kept;
+    (window as unknown as { kept: Kept }).kept = el;
+    el.remove();
+  });
+  await page.clock.runFor(31_000);
+  expect(
+    await page.evaluate(() => {
+      const el = (window as unknown as { kept: Kept }).kept;
+      const dropped = el.playground === undefined;
+      const text = el.value;
+      el.value = text;
+      document.querySelector("main")?.prepend(el);
+      return [dropped, text];
+    }),
+  ).toEqual([true, "echo from a link"]);
+  expect(await call()).toBe("foreign-code");
+  expect(await page.locator("#first").evaluate((el) => (el as Kept).playground?.provenance)).toBe(
+    "foreign",
+  );
   // The reader's own Run is the consent; the page's calls work after it.
   await page.locator("#first .pg-run").click();
   await expect(page.locator("#first .pg-output")).toContainText("from a link");

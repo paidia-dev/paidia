@@ -347,12 +347,12 @@ test("reset, shareLink, outputs and output() read and reset an element", async (
   const link = await page.evaluate(() => (document.getElementById("a") as El).shareLink());
   expect(link).toMatch(/#pg\.a=[A-Za-z0-9_-]+$/);
 
-  // Reset: the original code, no outputs.
+  // Reset: the page's own text (`defaultValue`), not what the site wrote to `value`; no outputs.
   await page.locator("#a .cm-content").click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type(" more");
   await page.evaluate(() => (document.getElementById("a") as El).reset());
-  await expect(page.locator("#a .cm-content")).toHaveText('echo "m"');
+  await expect(page.locator("#a .cm-content")).toHaveText("from the text");
   expect(await read()).toMatchObject({ kinds: [], status: "idle" });
 });
 

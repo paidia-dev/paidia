@@ -133,8 +133,10 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #view: PlaygroundView | undefined;
   #offModel: (() => void) | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
-  /** The code a page set or the element kept when its model went. */
+  /** The code a page set, or the element kept when its model went, until the next model holds it. */
   #code: string | undefined;
+  /** The kept code was foreign (a share link's, D105): the next model holds it as foreign too. */
+  #foreign = false;
   #parts: { setup?: string | undefined; prelude?: string | undefined; tests?: string | undefined } =
     {};
   #storage: PgStorage | undefined;
@@ -339,7 +341,9 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     return {
       ...(given as Pick<PlaygroundOptions, "language">),
       locale: resolveLanguage(host),
-      code: this.#code ?? this.#pageCode(),
+      // The model's original, which Reset brings back, is always the page's text; the code the
+      // element kept is loaded once the model is made (`#make`).
+      code: this.#pageCode(),
       ...(setup ? { setup } : {}),
       ...(prelude ? { prelude } : {}),
       ...(tests ? { tests } : {}),
@@ -388,6 +392,13 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #make(): Model {
     const options = this.#options();
     const model = createPlayground(options);
+    // The kept code comes back as it was: a share link's text stays foreign, never the page's
+    // (D105); any other text is the site's, as a write of `value` is.
+    const kept = this.#code;
+    if (kept !== undefined && (this.#foreign || kept !== options.code))
+      model.loadText(kept, this.#foreign ? { provenance: "foreign" } : {});
+    this.#code = undefined;
+    this.#foreign = false;
     this.#model = model;
     if (options.autorun) this.#autoran = true;
     this.#made = this.#identity();
@@ -486,7 +497,11 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     if (model) {
       if (model.code !== text) model.code = text;
       this.#setForm(model.code);
-    } else this.#code = text;
+    } else if (text !== this.#code) {
+      // Writing back the text it holds keeps a foreign text foreign, as `loadText` does (D115).
+      this.#code = text;
+      this.#foreign = false;
+    }
   }
 
   /** Outputs computed at build time: snapshots, or the old `{ output: items }` record. */
@@ -528,7 +543,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     if (state.variant?.fallback) wanted.push("fallback");
     if (this.#indicator === "busy") wanted.push("busy");
     if (this.#indicator === "failed") wanted.push("problem");
-    if (model.code !== (this.#code ?? this.#pageCode())) wanted.push("edited");
+    if (model.code !== this.#pageCode()) wanted.push("edited");
     setStates(this.#states, wanted);
   }
 
@@ -565,6 +580,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#watcher?.disconnect();
     this.#watcher = undefined;
     this.#code = model.code;
+    this.#foreign = model.provenance === "foreign";
     model.dispose();
     this.#model = undefined;
     this.#indicator = "none";
@@ -698,6 +714,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#dirty = false;
     const text = this.#pageCode();
     this.#code = text;
+    this.#foreign = false;
     this.#setForm(text);
     const model = this.#model;
     if (model)
