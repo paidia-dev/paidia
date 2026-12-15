@@ -12,13 +12,14 @@
  * - `stdin` and the chosen options start empty and are kept with the code where `storage` and
  *   `share` are on, as the reader's input.
  *
- * The fields are the site's choice: the facade loads it only for a playground with the `inputs`
+ * The fields are the site's choice: the table loads it only for a playground with the `inputs`
  * option (the element's `inputs` attribute, a fence's `inputs`) once the package is in and an
  * output declares input. Without it nothing is drawn, nothing stored or shared is applied, and a
  * run sends only the page's own `argv`.
  */
 import type { OutputDecl } from "../../protocol/index.ts";
-import { builtin } from "../model/internals.ts";
+import { coreFeature } from "../model/core-port.ts";
+import type { FeatureHost } from "../model/feature.ts";
 import type { InputKeys, InputKind, InputValues } from "../model/types.ts";
 import type { ProgramInput } from "../storage.ts";
 import { splitArgv } from "../argv.ts";
@@ -71,82 +72,85 @@ export function cleanInput(raw: unknown): ProgramInput | undefined {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-export const input = builtin<InputApi>("input", (host) => {
-  const core = host.core;
-  const model = host.model;
-  const outputs = (): readonly OutputDecl[] => model.outputs.filter(asksInput);
-  /** The kinds of field the page asked for: `inputs` is `true` for all, or a list. */
-  const kinds = (): readonly InputKind[] =>
-    core.options.inputs === true ? ["stdin", "argv", "options"] : core.options.inputs || [];
-  const initial = (): Record<string, InputValues> =>
-    Object.fromEntries(
-      outputs().map((o) => [
-        o.id,
-        {
-          kinds: kinds(),
-          stdin: "",
-          argv: core.options.argv ?? "",
-          options: {},
-        } satisfies InputValues,
-      ]),
-    );
-  const slice = host.slice<InputKeys>({ input: initial() });
+export const input = coreFeature({
+  name: "input",
+  install: (host: FeatureHost): InputApi => {
+    const model = host.model;
+    const outputs = (): readonly OutputDecl[] => model.outputs.filter(asksInput);
+    /** The kinds of field the page asked for: `inputs` is `true` for all, or a list. */
+    const kinds = (): readonly InputKind[] => {
+      const inputs = host.options().inputs;
+      return inputs === true ? ["stdin", "argv", "options"] : inputs || [];
+    };
+    const initial = (): Record<string, InputValues> =>
+      Object.fromEntries(
+        outputs().map((o) => [
+          o.id,
+          {
+            kinds: kinds(),
+            stdin: "",
+            argv: host.options().argv ?? "",
+            options: {},
+          } satisfies InputValues,
+        ]),
+      );
+    const slice = host.slice<InputKeys>({ input: initial() });
 
-  /** Fields for an output that asks, once the package says which do: now, and when it binds. */
-  const ensure = (): void => {
-    const now = slice.get().input;
-    const missing = outputs().filter((o) => !now[o.id]);
-    if (missing.length > 0) slice.set({ input: { ...initial(), ...now } });
-  };
+    /** Fields for an output that asks, once the package says which do: now, and when it is loaded. */
+    const ensure = (): void => {
+      const now = slice.get().input;
+      const missing = outputs().filter((o) => !now[o.id]);
+      if (missing.length > 0) slice.set({ input: { ...initial(), ...now } });
+    };
 
-  const set = (output: string, values: Partial<InputValues>): void => {
-    ensure();
-    const now = slice.get().input;
-    const was = now[output];
-    if (!was) return;
-    slice.set({ input: { ...now, [output]: { ...was, ...values } } });
-    // Storage keeps the reader's input as it keeps an edit of the code.
-    model.dispatchEvent(new CustomEvent("playground-input", { detail: { output } }));
-  };
+    const set = (output: string, values: Partial<InputValues>): void => {
+      ensure();
+      const now = slice.get().input;
+      const was = now[output];
+      if (!was) return;
+      slice.set({ input: { ...now, [output]: { ...was, ...values } } });
+      // Storage keeps the reader's input as it keeps an edit of the code.
+      host.emit("playground-input", { output });
+    };
 
-  const carried = (): ProgramInput | undefined => {
-    const kept: ProgramInput = {};
-    for (const [id, v] of Object.entries(slice.get().input)) {
-      const entry: ProgramInput[string] = {
-        ...(v.stdin === "" ? {} : { stdin: v.stdin }),
-        ...(Object.keys(v.options).length === 0 ? {} : { options: v.options }),
-      };
-      if (Object.keys(entry).length > 0) kept[id] = entry;
-    }
-    return Object.keys(kept).length > 0 ? kept : undefined;
-  };
+    const carried = (): ProgramInput | undefined => {
+      const kept: ProgramInput = {};
+      for (const [id, v] of Object.entries(slice.get().input)) {
+        const entry: ProgramInput[string] = {
+          ...(v.stdin === "" ? {} : { stdin: v.stdin }),
+          ...(Object.keys(v.options).length === 0 ? {} : { options: v.options }),
+        };
+        if (Object.keys(entry).length > 0) kept[id] = entry;
+      }
+      return Object.keys(kept).length > 0 ? kept : undefined;
+    };
 
-  const take = (raw: unknown): void => {
-    ensure();
-    const found = cleanInput(raw);
-    const next = initial();
-    for (const decl of outputs()) {
-      const entry = found?.[decl.id];
-      const into = next[decl.id];
-      if (!entry || !into) continue;
-      const options: Record<string, string> = {};
-      // Only what the output declares, as the model would send it.
-      for (const [id, value] of Object.entries(entry.options ?? {}))
-        if (decl.options?.find((o) => o.id === id)?.values.some((x) => x.id === value))
-          options[id] = value;
-      next[decl.id] = {
-        ...into,
-        stdin: decl.takes?.includes("stdin") ? (entry.stdin ?? "") : "",
-        options,
-      };
-    }
-    slice.set({ input: next });
-  };
+    const take = (raw: unknown): void => {
+      ensure();
+      const found = cleanInput(raw);
+      const next = initial();
+      for (const decl of outputs()) {
+        const entry = found?.[decl.id];
+        const into = next[decl.id];
+        if (!entry || !into) continue;
+        const options: Record<string, string> = {};
+        // Only what the output declares, as the model would send it.
+        for (const [id, value] of Object.entries(entry.options ?? {}))
+          if (decl.options?.find((o) => o.id === id)?.values.some((x) => x.id === value))
+            options[id] = value;
+        next[decl.id] = {
+          ...into,
+          stdin: decl.takes?.includes("stdin") ? (entry.stdin ?? "") : "",
+          options,
+        };
+      }
+      slice.set({ input: next });
+    };
 
-  core.engine({
-    bind: ensure,
+    // Installed before the package is in (`use()`), the fields come with it.
+    void model.ready.then(ensure, () => {});
     // What the fields hold under what the call named: stdin when not empty, argv when it has a word.
-    inputs(output, given) {
+    host.run.inputs((output, given) => {
       const v = slice.get().input[output];
       if (!v) return given;
       const argv = splitArgv(v.argv);
@@ -157,13 +161,10 @@ export const input = builtin<InputApi>("input", (host) => {
         ...(given.argv === undefined && argv.length > 0 ? { argv } : {}),
         ...(Object.keys(options).length > 0 ? { options } : {}),
       };
-    },
+    });
     // The page's text again: the page's `argv`, nothing typed.
-    reset() {
-      slice.set({ input: initial() });
-      return undefined;
-    },
-  });
+    host.onReset(() => slice.set({ input: initial() }));
 
-  return { set, carried, take };
+    return { set, carried, take };
+  },
 });
