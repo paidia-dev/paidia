@@ -2,12 +2,30 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { EDITOR_PART_NAMES } from "../core/editor.ts";
-import { API, implemented, manifest, markdown } from "./api.ts";
+import { API, attributesOf, implemented, manifest, markdown } from "./api.ts";
 
 const root = join(import.meta.dirname, "..", "..");
 const sorted = (names: string[]) => [...names].sort();
 
 describe("the elements' documented API", () => {
+  test("an element's attributes are its table's rows: a missing or an extra name does not compile", () => {
+    const table = {
+      one: { type: "boolean", live: "remake" },
+      two: { type: "words", live: "view" },
+    } as const;
+    const [one, two] = attributesOf(table, { one: "One.", two: "Two." });
+    // The type and what a change does are the row's.
+    expect(one).toMatchObject({ name: "one", type: "boolean", row: table.one });
+    expect(one?.description).toMatch(/^One\. A change makes a new playground/);
+    expect(two).toMatchObject({ name: "two", type: "string", description: "Two." });
+    // @ts-expect-error: `two` has no prose
+    expect(() => attributesOf(table, { one: "One." })).toThrow("two");
+    // @ts-expect-error: the table has no `three`
+    expect(() => attributesOf(table, { one: "One.", two: "Two.", three: "Three." })).toThrow(
+      "three",
+    );
+  });
+
   for (const element of API) {
     test(`${element.tag} documents what it implements, and nothing else`, () => {
       const real = implemented(element.tag);
