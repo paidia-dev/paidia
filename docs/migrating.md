@@ -19,6 +19,8 @@
 | `host.link(methods).request(method, params, { signal })`, and the type `Link` | `host.engine.call(METHOD.hover, params, { signal })` with a row of `METHOD` from `paidia/core`; leave `textDocument.uri` out, the host names the document. The answer of a query is a `Deferred`: `.validate(schema)` reads it | none: name the row |
 | a `DocumentPart` without a name | `name` is required: a cell's id or label, what a message calls the part | add `name` |
 | the `playground-input` event with no detail | `detail` is `{ output }`, the output whose inputs changed | none |
+| an editor of the site's own (`attach(host, { editor })`) offered `setServer`, `link`, `mark`, `decorate`, `diagnostics()` and `onDiagnostics()`, and took the options `disable` and `onHover` | nothing calls them: the language server's session and the marks reach an editor as the features' parts, through `extend()` (D138) | none: drop them, and offer `extend()` for the session and the marks |
+| `setServer((start, disable) => sessionExtensions(s, start, disable))` on the built-in editor | `editor.extend(sessionExtensions(s, start, disable))`; the `lsp` feature does this for each editor itself | none |
 
 ## The npm package in two trees (D135)
 
