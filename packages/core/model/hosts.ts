@@ -1,10 +1,9 @@
 /**
  * What the model gives a feature (docs/plan.md D117, D137): `use()` and `feature()`, the
- * `FeatureHost` every feature gets, the core's port for a feature of its own table
- * (`./core-port.ts`), and what a built-in one still reaches beyond them (`Internals`,
- * `./internals.ts`) until it is moved onto the host. Each member of the host registers on the
- * sets and loops the model already has: a hook is an `EngineClient`, a part of the document a
- * contribution, a code listener a listener.
+ * `FeatureHost` every feature gets, and the core's port for a feature of its own table
+ * (`./core-port.ts`). Each member of the host registers on a set the model reads: a hook on
+ * the set of its kind (`HostsState.hooks`), a part of the document a contribution, a code
+ * listener a listener.
  */
 
 import { documentHash } from "../../data/prefix.ts";
@@ -22,15 +21,12 @@ import {
 import {
   composedDocument,
   contributed,
-  documentLayout,
-  editorPrefix,
   fallbackText,
   loadStored,
   makeWhy,
   prefixSoon,
-  trust,
 } from "./document.ts";
-import { editorPartsChanged, editorRung } from "./editor-attach.ts";
+import { editorPartsChanged } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
 import type {
   PlaygroundEventDetailListener,
@@ -38,8 +34,15 @@ import type {
   PlaygroundEventListener,
   PlaygroundEvents,
 } from "./events.ts";
-import type { EditorPart, Feature, FeatureApis, FeatureHost } from "./feature.ts";
-import type { BuiltinHost, EngineClient, Internals } from "./internals.ts";
+import type {
+  EditorPart,
+  Feature,
+  FeatureApis,
+  FeatureHost,
+  RunInputs,
+  StartQuestion,
+  Trigger,
+} from "./feature.ts";
 import { type FeatureWhen, lackedFeatures, type Placement, type Row } from "../features/table.ts";
 import { invalidate, scheduleLive } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
@@ -52,9 +55,7 @@ import {
   nameHost,
   remoteNow,
   sessionIs,
-  sync,
   syncHeadless,
-  uri,
 } from "./session.ts";
 import { featureSlice, refresh, touched } from "./state.ts";
 import type { PlaygroundOptions, RemoteState } from "./types.ts";
@@ -68,8 +69,21 @@ export class HostsState {
   readonly features = new Map<string, unknown>();
   readonly loading = new Map<string, Promise<unknown>>();
   readonly disposers: (() => void)[] = [];
-  /** What follows the engine and the editor: the language server's session, the features' hooks. */
-  readonly clients = new Set<EngineClient>();
+  /** The features' hooks (`FeatureHost`), each kind in a set of its own, asked in the order they came. */
+  readonly hooks = {
+    /** The engine is ready, or a run or `activate()` is about to use it (`engine.onReady`). */
+    ready: new Set<() => void | Promise<void>>(),
+    /** A connection became the model's, the first or after a move (`engine.on`). */
+    bind: new Set<(conn: Connection) => void>(),
+    /** A start about to happen, which a hook may hold back (`hold`). */
+    hold: new Set<(start: StartQuestion) => boolean>(),
+    /** A run is about to start; it waits for each (`run.beforeRun`). */
+    beforeRun: new Set<(by: By | "auto") => void | Promise<void>>(),
+    /** What a run is given up front (`run.inputs`). */
+    inputs: new Set<(output: string, given: RunInputs, trigger: Trigger) => RunInputs>(),
+    /** The playground was reset (`onReset`). */
+    reset: new Set<() => void | Promise<void>>(),
+  };
   /** The features' parts of the editor (`host.editor.part`). */
   readonly editorParts = new Set<EditorPart>();
   /** The states the features declare (`host.state`), by name. */
@@ -125,12 +139,7 @@ export function use<Api>(me: Parts, feature: Feature<Api> | CoreFeature<Api>): A
   const host = hostFor(me, feature, own);
   // A built-in feature's API is frozen: no script of the page patches what another reads (D137).
   const api = own
-    ? Object.freeze(
-        (feature as CoreFeature<Api>).install(
-          { ...host, core: internals(me) } as BuiltinHost,
-          port(me),
-        ),
-      )
+    ? Object.freeze((feature as CoreFeature<Api>).install(host, port(me)))
     : (feature as Feature<Api>).install(host);
   me.hosts.features.set(feature.name, api);
   return api;
@@ -272,10 +281,10 @@ function manifestCopy(facts: Connection["package"]): Connection["package"]["mani
   return copy;
 }
 
-/** Adds an engine client for one hook; the disposer takes it out. */
-function hook(me: Parts, client: EngineClient): () => void {
-  me.hosts.clients.add(client);
-  return () => void me.hosts.clients.delete(client);
+/** Adds a hook to its set, as an entry of its own: the disposer takes out this one alone. */
+function hook<F>(set: Set<F>, entry: F): () => void {
+  set.add(entry);
+  return () => void set.delete(entry);
 }
 
 /** `key` of `object` if the object has it itself, never what it inherits. */
@@ -329,9 +338,9 @@ function hostFor(me: Parts, feature: Feature | CoreFeature, own: boolean): Featu
       composed: () => composedDocument(me),
     },
     run: {
-      beforeRun: (before) => hook(me, { beforeRun: (by) => before(by) }),
+      beforeRun: (before) => hook(me.hosts.hooks.beforeRun, (by) => before(by)),
       inputs: (give) =>
-        hook(me, { inputs: (output, given, trigger) => give(output, given, trigger) }),
+        hook(me.hosts.hooks.inputs, (output, given, trigger) => give(output, given, trigger)),
     },
     outputs: {
       produce: (id, options = {}) => {
@@ -340,8 +349,7 @@ function hostFor(me: Parts, feature: Feature | CoreFeature, own: boolean): Featu
       },
       invalidate: (ids) => invalidate(me, ids),
     },
-    hold: (question) =>
-      hook(me, { held: (_conn, kind, by, check = false) => question({ kind, by, check }) }),
+    hold: (question) => hook(me.hosts.hooks.hold, (start) => question(start)),
     editor: {
       part: (part) => {
         me.hosts.editorParts.add(part);
@@ -389,7 +397,7 @@ function hostFor(me: Parts, feature: Feature | CoreFeature, own: boolean): Featu
             globalThis.reportError?.(error);
           }
         };
-        const unhook = hook(me, { bind: serve });
+        const unhook = hook(me.hosts.hooks.bind, serve);
         if (me.session.conn) serve(me.session.conn);
         return () => {
           unhook();
@@ -398,12 +406,7 @@ function hostFor(me: Parts, feature: Feature | CoreFeature, own: boolean): Featu
           me.hosts.served.delete(row);
         };
       },
-      onReady: (ready) =>
-        hook(me, {
-          connect: async () => {
-            await ready();
-          },
-        }),
+      onReady: (ready) => hook(me.hosts.hooks.ready, () => ready()),
     },
     emit: (name, detail, init = {}) => emit(me, own, name, detail, init.cancelable === true),
     state: (name, holds) => {
@@ -423,12 +426,7 @@ function hostFor(me: Parts, feature: Feature | CoreFeature, own: boolean): Featu
         refresh(me, true);
       };
     },
-    onReset: (reset) =>
-      hook(me, {
-        reset: async () => {
-          await reset();
-        },
-      }),
+    onReset: (reset) => hook(me.hosts.hooks.reset, () => reset()),
     onDispose: (run) => void me.hosts.disposers.push(run),
   };
 }
@@ -516,66 +514,6 @@ function port(me: Parts): CorePort {
         closeHeadless: () => closeHeadless(me),
         foreign: () => me.session.conn?.foreign === true,
       });
-    },
-  };
-}
-
-/** What a built-in feature reaches beyond `FeatureHost` (`internals.ts`). */
-function internals(me: Parts): Internals {
-  return {
-    options: me.options,
-    ready: me.session.ready,
-    connection: () => me.session.conn,
-    package: () => (me.session.conn as Connection).package,
-    why: (by: By | "auto") => makeWhy(me, by),
-    document: () => composedDocument(me),
-    trust: () => trust(me),
-    autorun: async () => {
-      await me.session.ready;
-      return me.session.conn?.autorun();
-    },
-    provenances: () => [
-      ...contributed(me).before.map((part) => part.provenance ?? "foreign"),
-      me.document.provenance,
-    ],
-    prefix: () => editorPrefix(me),
-    placeEngine: () => placeEngine(me),
-    scheduleLive: () => scheduleLive(me),
-    syncDocument: () => syncHeadless(me),
-    layout: () => documentLayout(me),
-    editor: () => me.attach.editor,
-    uri: () => uri(me),
-    rung: () => editorRung(me),
-    hasServer: (conn) => hasLanguageServer(me, conn),
-    asksServer: () => asksServer(me),
-    serverState: (next) => sessionIs(me, next),
-    get state() {
-      return me.state.current;
-    },
-    refresh: () => refresh(me, true),
-    touched: () => touched(me, true),
-    fail: (error) => {
-      me.session.engineError ??= asError(error);
-    },
-    sync: (conn, message) => sync(me, conn, message),
-    closeHeadless: () => closeHeadless(me),
-    source: (source) => {
-      me.document.sources.add(source);
-      return () => void me.document.sources.delete(source);
-    },
-    loadStored: (force) => loadStored(me, force),
-    get edited() {
-      return me.document.edited;
-    },
-    set edited(value: boolean) {
-      me.document.edited = value;
-    },
-    fallback: (text) => fallbackText(me, text),
-    engine: (client) => {
-      me.hosts.clients.add(client);
-      // A feature loaded after the editor was made (`lsp` loads when the engine connects) follows it from now.
-      if (me.attach.editor) client.editor?.(me.attach.editor, me.session.conn);
-      return () => void me.hosts.clients.delete(client);
     },
   };
 }

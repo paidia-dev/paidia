@@ -20,6 +20,7 @@ import {
   PlaygroundError,
   PROTOCOL_VERSION,
   type Role,
+  workersFor,
 } from "../../protocol/index.ts";
 import type { LspLink } from "../lsp-session.ts";
 import type { RemoteNow, ServerEngine } from "./core-port.ts";
@@ -28,7 +29,6 @@ import { editorRung, needEditor } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
 import type { Disposer } from "./feature.ts";
 import { installed, loadWanted } from "./hosts.ts";
-import { reachesRemote } from "./internals.ts";
 import { holds, produceDue } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { refresh } from "./state.ts";
@@ -66,6 +66,21 @@ export class SessionState {
   headless: { version: number; text: string } | undefined;
   /** The elements that name the site's remote's host (`RemoteLink.names`), registered with each connection in turn. */
   readonly named = new Set<{ element: Element; question: boolean; off: Disposer | undefined }>();
+}
+
+/**
+ * Whether `role` needs a worker that runs on the site's remote now, or would at the next start
+ * (docs/plan.md D93, D125): starting the role then sends the code there. A connection may hold
+ * the language server there and run the outputs here, or the reverse.
+ */
+export function reachesRemote(
+  { package: { manifest }, remote }: Pick<Connection, "package" | "remote">,
+  role: Role,
+): boolean {
+  const { workers } = manifest;
+  return workersFor(manifest, [role]).some((i) =>
+    remote.workers.includes((workers[i] as (typeof workers)[number]).id),
+  );
 }
 
 /** The limit for a step of starting the engine, which each progress report starts again. */
@@ -136,7 +151,7 @@ function bind(me: Parts, conn: Connection): void {
     entry.off?.();
     entry.off = conn.remote.names(entry.element, { question: entry.question });
   }
-  for (const client of me.hosts.clients) client.bind?.(conn);
+  for (const bind of me.hosts.hooks.bind) bind(conn);
   me.session.offEngine = conn.onState((s) => engineChanged(me, conn, s));
   engineChanged(me, conn, conn.state);
 }
@@ -206,7 +221,6 @@ export async function placed(me: Parts): Promise<Connection> {
 function dropConnection(me: Parts): void {
   me.session.headless = undefined;
   sessionIs(me, "off");
-  for (const client of me.hosts.clients) client.dropped?.();
   me.hosts.server?.dropped();
 }
 
@@ -415,7 +429,9 @@ export async function connect(me: Parts, l: Connection): Promise<void> {
     await me.model.feature("lsp").catch(() => undefined);
   await loadWanted(me);
   await Promise.all([
-    ...[...me.hosts.clients].map((client) => client.connect?.(l)),
+    ...[...me.hosts.hooks.ready].map(async (ready) => {
+      await ready();
+    }),
     me.hosts.server?.connect(serverEngine(me, l)),
   ]);
 }
@@ -506,7 +522,6 @@ function initialized(me: Parts, l: Connection): Promise<void> {
  */
 export async function syncHeadless(me: Parts): Promise<void> {
   const text = composedDocument(me).text;
-  for (const client of me.hosts.clients) if (client.sync?.(text)) return;
   if (me.hosts.server?.sync(text)) return;
   const l = me.session.conn;
   if (!l) return;
@@ -579,8 +594,5 @@ export async function activate(me: Parts, options: { by?: By } = {}): Promise<vo
   });
   await needEditor(me).catch(() => undefined);
   await connect(me, l);
-  await Promise.all([
-    ...[...me.hosts.clients].map((client) => client.settled?.()),
-    me.hosts.server?.settled(),
-  ]);
+  await me.hosts.server?.settled();
 }

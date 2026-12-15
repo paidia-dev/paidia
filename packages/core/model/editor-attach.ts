@@ -176,7 +176,6 @@ export function rungChanged(me: Parts): void {
     dropEditor(me);
     if (me.attach.host) void needEditor(me).catch(() => {});
   } else if (!me.attach.editor && me.attach.host) void needEditor(me).catch(() => {});
-  for (const client of me.hosts.clients) client.rung?.(rung, me.session.conn);
   if (rung !== "full") me.hosts.server?.lowered();
   // Between `basic` and `full` the editor stays: its parts are made again for the rung.
   editorPartsChanged(me);
@@ -306,12 +305,7 @@ export function detach(me: Parts): void {
   me.attach.editorMaking = undefined;
   editor?.destroy();
   me.attach.host = undefined;
-  if (
-    me.session.headless ||
-    [...me.hosts.clients].some((client) => client.open?.()) ||
-    me.hosts.server?.open()
-  )
-    void syncHeadless(me).catch(() => {});
+  if (me.session.headless || me.hosts.server?.open()) void syncHeadless(me).catch(() => {});
   editorIs(me, undefined);
   refresh(me);
 }
@@ -428,15 +422,11 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   refresh(me);
 }
 
-/**
- * The features that follow the editor hear that one was made, or that there is none; a new one
- * takes the features' parts.
- */
+/** An editor was made, or there is none: a new one takes the features' parts, and the slots of one that went are let go. */
 export function editorIs(me: Parts, editor: EditorAdapter | undefined): void {
   // What was held was the slots of an editor that is gone.
   me.attach.held.clear();
   if (editor) editorPartsChanged(me);
-  for (const client of me.hosts.clients) client.editor?.(editor, me.session.conn);
 }
 
 export function focus(me: Parts, options: FocusOptions & { at?: "start" | "end" } = {}): void {

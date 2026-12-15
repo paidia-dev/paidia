@@ -28,13 +28,13 @@ import { composedDocument, contributed, documentLayout, makeWhy, prefixNow } fro
 import { asError } from "./errors.ts";
 import type { RunInputs, Trigger } from "./feature.ts";
 import { installed } from "./hosts.ts";
-import { reachesRemote } from "./internals.ts";
 import type { Parts } from "./parts.ts";
 import {
   askServerAgain,
   connect,
   engineReady,
   placed,
+  reachesRemote,
   START_STEP_MS,
   syncHeadless,
 } from "./session.ts";
@@ -231,7 +231,8 @@ export function holds(
   check = false,
 ): boolean {
   let held = false;
-  for (const client of me.hosts.clients) if (client.held?.(conn, kind, by, check)) held = true;
+  // Every question is asked: one may count the ask (the remote's consent).
+  for (const question of me.hosts.hooks.hold) if (question({ kind, by, check })) held = true;
   // No feature to ask the reader: an output that follows the code never starts a remote.
   return held || (kind === "auto" && reachesRemote(conn, "outputs") && !me.hosts.remote);
 }
@@ -577,10 +578,7 @@ async function produce(
     // A dependency's text that changed a moment ago is put in the editor first, which the server
     // reads the document from (D92); then what the features do before a run, which it waits for.
     prefixNow(me);
-    for (const client of [...me.hosts.clients]) {
-      const before = client.beforeRun?.(by);
-      if (before) await before;
-    }
+    for (const before of [...me.hosts.hooks.beforeRun]) await before(by);
     await me.attach.editorMaking?.catch(() => {});
     await installed(me);
     await connect(me, conn);
@@ -661,7 +659,7 @@ function runInputs(me: Parts, id: string, given: RunOptions, trigger: Trigger): 
     ...(given.argv === undefined ? {} : { argv: given.argv }),
     ...(given.options === undefined ? {} : { options: given.options }),
   };
-  for (const client of me.hosts.clients) inputs = client.inputs?.(id, inputs, trigger) ?? inputs;
+  for (const give of me.hosts.hooks.inputs) inputs = give(id, inputs, trigger) ?? inputs;
   return inputs;
 }
 

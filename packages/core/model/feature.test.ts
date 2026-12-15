@@ -13,7 +13,6 @@ import { type CorePort, coreFeature } from "./core-port.ts";
 import type { Feature, FeatureHost } from "./feature.ts";
 import { lsp } from "../features/lsp.ts";
 import { remote } from "../features/remote.ts";
-import { builtin } from "./internals.ts";
 import { createModel, type Model } from "./model.ts";
 import type { MarksKeys } from "./types.ts";
 
@@ -284,8 +283,17 @@ describe("a feature on the model core", () => {
   it("places the engine again for a foreign part added after it, so the reader's press runs it there (D105)", async () => {
     const model = modelOf();
     await model.ready;
-    const core = model.use(builtin("peek", (given) => given.core));
-    expect(core.connection()?.foreign).toBe(false);
+    let port!: CorePort;
+    model.use(coreFeature({ name: "peek", install: (_h: FeatureHost, c: CorePort) => (port = c) }));
+    const engine = port.server({
+      connect: async () => {},
+      dropped: () => {},
+      lowered: () => {},
+      sync: () => false,
+      open: () => false,
+      settled: () => undefined,
+    });
+    expect(engine.foreign()).toBe(false);
     model.use(
       third("acme.f", (host) =>
         host.document.contribute(() => ({ before: [{ name: "x", code: "evil()" }] })),
@@ -293,7 +301,7 @@ describe("a feature on the model core", () => {
     );
     await model.ready;
     await model.run(undefined, { by: readerToken() }).catch(() => {});
-    expect(core.connection()?.foreign).toBe(true);
+    expect(engine.foreign()).toBe(true);
   });
 
   it("dispatches a feature's events to onEvent, where a listener may cancel them", () => {
@@ -342,7 +350,7 @@ describe("a feature on the model core", () => {
     ])
       expect(() => host.state(name, () => true), name).toThrow(TypeError);
     // A built-in feature's may be one the model gives itself: listed once.
-    const own = model.use(builtin("own", (given) => given));
+    const own = model.use(coreFeature({ name: "own", install: (given: FeatureHost) => given }));
     own.state("idle", () => true);
     expect(model.snapshot.states).toEqual(["idle"]);
     off();

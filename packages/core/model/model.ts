@@ -427,7 +427,11 @@ export class Model extends EventTarget {
     }
     // After the editor's own change event, which counts as the reader's.
     provenanceIs(this.#m, "page");
-    await Promise.all([...this.#m.hosts.clients].map((client) => client.reset?.()));
+    await Promise.all(
+      [...this.#m.hosts.hooks.reset].map(async (reset) => {
+        await reset();
+      }),
+    );
     touched(this.#m);
   }
 
@@ -557,8 +561,6 @@ export class Model extends EventTarget {
 
   dispose(): void {
     if (this.#m.disposed) return;
-    // A pending save is not lost: the features write what they hold before the model goes.
-    for (const client of this.#m.hosts.clients) client.disposing?.();
     this.#m.disposed = true;
     clearTimeout(this.#m.outputs.changeTimer);
     clearTimeout(this.#m.document.prefixTimer);

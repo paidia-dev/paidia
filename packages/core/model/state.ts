@@ -83,15 +83,11 @@ function computeState(me: Parts): PlaygroundState {
   // A disposed model has no engine, whatever the shared one does for other playgrounds.
   const engine = me.disposed ? undefined : l?.state;
   const kind = engine?.kind ?? "idle";
-  const owned = [...me.hosts.clients].map((c) => c.state?.(l));
   const error = sameError(
     me.state.current.error,
-    me.session.packageError ??
-      remoteUnknown(me) ??
-      owned.find((o) => o?.error)?.error ??
-      me.session.engineError,
+    me.session.packageError ?? remoteUnknown(me) ?? me.session.engineError,
   );
-  const remote = me.hosts.remote?.(remoteNow(me)) ?? owned.find((o) => o?.remote)?.remote;
+  const remote = me.hosts.remote?.(remoteNow(me));
   const variant =
     engine?.kind === "ready" && l
       ? ({
