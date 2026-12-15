@@ -11,8 +11,11 @@
  * new member is a change of its own, read a second time for security.
  */
 
+import type { By, EngineState, RemoteFacts } from "../../kernel/index.ts";
+import type { Role } from "../../protocol/index.ts";
 import type { Provenance } from "../storage.ts";
-import type { Feature, FeatureHost } from "./feature.ts";
+import type { Disposer, Feature, FeatureHost } from "./feature.ts";
+import type { RemoteState } from "./types.ts";
 
 /** A place that has code to offer when the playground starts: a share link, a stored program (D105). */
 export interface StoredSource {
@@ -23,6 +26,43 @@ export interface StoredSource {
     names: ReadonlySet<string>,
     force: boolean,
   ): Promise<{ text: string; provenance: Provenance; input?: unknown } | undefined>;
+}
+
+/** The site's remote and the engine as they are now (`RemoteLink.now()`): data, made at each call. */
+export interface RemoteNow {
+  /** The remote's name in `configure({ remotes })`, and its host. */
+  readonly facts: RemoteFacts;
+  /** The package's workers that run there, or would at the next start (D125). */
+  readonly workers: readonly string[];
+  /** Whether the code may go there now: the site's `consent: "site"`, or the reader's agreement for this text (D115). */
+  readonly consented: boolean;
+  /** The engine's state. */
+  readonly engine: EngineState;
+  /** Why the engine failed, or, while it is ready, why the remote refused the workers that run only there. */
+  readonly failure: unknown;
+  /** Whether starting `role` needs a worker there (D125). */
+  reaches(role: Role): boolean;
+}
+
+/** What the feature that asks the reader to agree to the site's remote reads and does (`CorePort.remote`). */
+export interface RemoteLink {
+  /** The remote and the engine now: none before the connection is made, or when its engine has no remote. */
+  now(): RemoteNow | undefined;
+  /**
+   * The reader's press agrees to send the code there: true, and the agreement kept by the
+   * kernel, only for a press through an element that names the host (`names`), connected,
+   * visible and showing it; for a foreign document only through the question's own button, for
+   * that text alone (D115). Nothing else agrees.
+   */
+  allow(by: By): boolean;
+  /**
+   * Registers an element that names the remote's host, with the connection there is now and
+   * each later one: a press through it may agree; with `question`, it is the blocking question's
+   * button. The function returned takes it away; the model's end takes them all.
+   */
+  names(element: Element, question: boolean): Disposer;
+  /** The `remote` part of the state that the feature gives changed: the snapshot follows. */
+  changed(): void;
 }
 
 /** The reserved acts a feature of the core's own table may ask for. */
@@ -43,6 +83,13 @@ export interface CorePort {
    * key starts with when nothing is kept under it. A read-only playground ignores it.
    */
   fallback(text: string): void;
+  /**
+   * Registers the feature that asks the reader before code goes to the site's remote (D93,
+   * D115, D125), with the `remote` part of the playground's state it gives for the remote as it
+   * is now (asked at each change of the state). The model starts no worker there without one.
+   * One per model: a second is a `TypeError`.
+   */
+  remote(state: (now: RemoteNow | undefined) => RemoteState | undefined): RemoteLink;
 }
 
 /** A feature of the core's own table: its `install` gets the port too. A site's feature never does. */

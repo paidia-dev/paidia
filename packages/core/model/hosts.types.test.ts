@@ -5,7 +5,7 @@
  */
 import type { Extension } from "@codemirror/state";
 import { describe, expectTypeOf, it } from "vitest";
-import type { By } from "../../kernel/index.ts";
+import type { By, EngineState } from "../../kernel/index.ts";
 import {
   type Deferred,
   type Manifest,
@@ -19,7 +19,7 @@ import type { Playground } from "../facade.ts";
 import type { AnyFeatureRow, FeatureRow, FeatureWhen, Placement } from "../features/table.ts";
 import { FEATURES } from "../features/table.ts";
 import type * as core from "../index.ts";
-import type { CoreFeature, CorePort, StoredSource } from "./core-port.ts";
+import type { CoreFeature, CorePort, RemoteLink, RemoteNow, StoredSource } from "./core-port.ts";
 import type { editorPartsChanged } from "./editor-attach.ts";
 import type { PlaygroundEventMap, PlaygroundEvents } from "./events.ts";
 import type {
@@ -42,7 +42,7 @@ import type {
 import type { HostsState } from "./hosts.ts";
 import type { Model } from "./model.ts";
 import type { Parts } from "./parts.ts";
-import type { PlaygroundOptions, PlaygroundUpdate } from "./types.ts";
+import type { PlaygroundOptions, PlaygroundUpdate, RemoteState } from "./types.ts";
 
 // A site's events and feature, declared as a site does: on the package's entry.
 declare module "paidia/core" {
@@ -292,7 +292,32 @@ describe("the core's own features", () => {
       source(source: StoredSource): () => void;
       loadStored(force: boolean): Promise<boolean>;
       fallback(text: string): void;
+      remote(state: (now: RemoteNow | undefined) => RemoteState | undefined): RemoteLink;
     }>();
+  });
+
+  it("the remote's asker: the remote now, the reader's agreement, the elements that name the host", () => {
+    const install = (host: FeatureHost, core: CorePort, by: By, button: Element) => {
+      let asks = 0;
+      const link = core.remote(
+        (now) => now && { name: now.facts.name, host: now.facts.host, status: "consent", asks },
+      );
+      host.hold((start) => {
+        const now = link.now();
+        if (!now || now.consented || !now.reaches(start.check ? "lsp" : "outputs")) return false;
+        if (start.by !== "auto" && link.allow(start.by)) return false;
+        asks++;
+        link.changed();
+        return true;
+      });
+      expectTypeOf(link.now()?.engine).toEqualTypeOf<EngineState | undefined>();
+      expectTypeOf(link.names(button, true)).toEqualTypeOf<Disposer>();
+      expectTypeOf(link.allow(by)).toBeBoolean();
+    };
+    expectTypeOf(install).toBeFunction();
+    expectTypeOf<keyof RemoteNow>().toEqualTypeOf<
+      "facts" | "workers" | "consented" | "engine" | "failure" | "reaches"
+    >();
   });
 
   it("use() and needs take one as they take a site's", () => {

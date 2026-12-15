@@ -18,7 +18,7 @@ import type { Slice } from "./feature.ts";
 import { featureStates } from "./hosts.ts";
 import { snapshotOf, staleOuts } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
-import { hasLanguageServer } from "./session.ts";
+import { hasLanguageServer, remoteNow } from "./session.ts";
 import type { ModelSnapshot, Phase, PlaygroundEventMap, PlaygroundState } from "./types.ts";
 
 /** A model's observable state: the store, the last state computed, the slices. */
@@ -88,7 +88,7 @@ function computeState(me: Parts): PlaygroundState {
     me.state.current.error,
     me.session.packageError ?? owned.find((o) => o?.error)?.error ?? me.session.engineError,
   );
-  const remote = owned.find((o) => o?.remote)?.remote;
+  const remote = me.hosts.remote?.(remoteNow(me)) ?? owned.find((o) => o?.remote)?.remote;
   const variant =
     engine?.kind === "ready" && l
       ? ({

@@ -9,6 +9,7 @@ import type { EngineState } from "../../kernel/engine.ts";
 import { readerToken } from "../../kernel/node.ts";
 import { type Manifest, METHOD } from "../../protocol/index.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
+import { type CorePort, coreFeature } from "./core-port.ts";
 import type { Feature, FeatureHost } from "./feature.ts";
 import { lsp } from "../features/lsp.ts";
 import { remote } from "../features/remote.ts";
@@ -360,6 +361,27 @@ describe("the lsp feature on the model core", () => {
     expect(await server.hover(0)).toBeNull();
     expect(await server.complete(0)).toEqual([]);
     expect(await server.format()).toBe(false);
+  });
+});
+
+describe("the core's port", () => {
+  it("takes one asker for the remote, whose state the snapshot shows (D93)", async () => {
+    const model = modelOf("a", { remote: true });
+    let port!: CorePort;
+    model.use(
+      coreFeature({ name: "probe", install: (_h: FeatureHost, c: CorePort) => (port = c) }),
+    );
+    let status: "consent" | "idle" = "consent";
+    const link = port.remote((now) => now && { ...now.facts, status });
+    expect(() => port.remote(() => undefined)).toThrow(TypeError);
+    expect(Object.isFrozen(link)).toBe(true);
+    await model.ready;
+    expect(link.now()).toMatchObject({ facts: { host: "remote.test" }, workers: ["s"] });
+    expect(link.now()?.reaches("lsp")).toBe(true);
+    expect(model.snapshot.state.remote).toMatchObject({ host: "remote.test", status: "consent" });
+    status = "idle";
+    link.changed();
+    expect(model.snapshot.state.remote?.status).toBe("idle");
   });
 });
 

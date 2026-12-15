@@ -92,7 +92,7 @@ import {
   snapshotOf,
 } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
-import { activate, connectEngine, language, SessionState } from "./session.ts";
+import { activate, connectEngine, language, SessionState, unnameAll } from "./session.ts";
 import { trackSince } from "./since.ts";
 import {
   type CoreSnapshot,
@@ -573,6 +573,7 @@ export class Model extends EventTarget {
     this.#m.attach.editor?.destroy();
     this.#m.attach.editor = undefined;
     for (const run of this.#m.hosts.disposers.splice(0).reverse()) run();
+    unnameAll(this.#m);
     // After the editor and the session closed their document through it.
     this.#m.session.conn?.close();
     refresh(this.#m, true);

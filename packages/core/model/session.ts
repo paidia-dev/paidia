@@ -20,9 +20,11 @@ import {
   PROTOCOL_VERSION,
   type Role,
 } from "../../protocol/index.ts";
+import type { RemoteNow } from "./core-port.ts";
 import { composedDocument, makeWhy, trust } from "./document.ts";
 import { editorRung, needEditor } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
+import type { Disposer } from "./feature.ts";
 import { installed, loadWanted } from "./hosts.ts";
 import { reachesRemote } from "./internals.ts";
 import { holds, produceDue } from "./outputs.ts";
@@ -58,6 +60,8 @@ export class SessionState {
   serverGivenUp = false;
   /** The document with no session (below the `full` rung): its version, and the text the worker last heard. */
   headless: { version: number; text: string } | undefined;
+  /** The elements that name the site's remote's host (`RemoteLink.names`), registered with each connection in turn. */
+  readonly named = new Set<{ element: Element; question: boolean; off: Disposer | undefined }>();
 }
 
 /** The limit for a step of starting the engine, which each progress report starts again. */
@@ -112,9 +116,52 @@ function bind(me: Parts, conn: Connection): void {
   me.session.conn = conn;
   // The rows that ask for the package or the engine's placement (a remote, input fields).
   void loadWanted(me);
+  // The elements that name the host name it to this connection now.
+  for (const entry of me.session.named) {
+    entry.off?.();
+    entry.off = conn.remote.names(entry.element, { question: entry.question });
+  }
   for (const client of me.hosts.clients) client.bind?.(conn);
   me.session.offEngine = conn.onState((s) => engineChanged(me, conn, s));
   engineChanged(me, conn, conn.state);
+}
+
+/**
+ * Registers an element that names the site's remote's host (D115), with the connection there is
+ * now and each later one; the model's end takes it away.
+ */
+export function nameHost(me: Parts, element: Element, question: boolean): Disposer {
+  const entry = {
+    element,
+    question,
+    off: me.session.conn?.remote.names(element, { question }),
+  };
+  me.session.named.add(entry);
+  return () => {
+    entry.off?.();
+    me.session.named.delete(entry);
+  };
+}
+
+/** The model's end: no element names the host for it any more. */
+export function unnameAll(me: Parts): void {
+  for (const entry of me.session.named) entry.off?.();
+  me.session.named.clear();
+}
+
+/** The site's remote and the engine now, for the feature that asks the reader: none without either. */
+export function remoteNow(me: Parts): RemoteNow | undefined {
+  const l = me.session.conn;
+  const facts = l?.remote.facts;
+  if (!l || !facts) return undefined;
+  return Object.freeze({
+    facts,
+    workers: l.remote.workers,
+    consented: l.remote.consented,
+    engine: l.state,
+    failure: l.failure,
+    reaches: (role: Role) => reachesRemote(l, role),
+  });
 }
 
 /** Moves the code to the engine its provenance calls for, when that changed. */

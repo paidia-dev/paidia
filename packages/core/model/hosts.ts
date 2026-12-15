@@ -10,7 +10,13 @@
 import type { By, Connection } from "../../kernel/index.ts";
 import { freeze, own } from "../../protocol/freeze.ts";
 import type { Method } from "../../protocol/index.ts";
-import { type CoreFeature, type CorePort, isCoreFeature } from "./core-port.ts";
+import {
+  type CoreFeature,
+  type CorePort,
+  isCoreFeature,
+  type RemoteLink,
+  type RemoteNow,
+} from "./core-port.ts";
 import {
   composedDocument,
   contributed,
@@ -40,13 +46,15 @@ import {
   hasLanguageServer,
   placed,
   placeEngine,
+  nameHost,
+  remoteNow,
   sessionIs,
   sync,
   syncHeadless,
   uri,
 } from "./session.ts";
 import { featureSlice, refresh, touched } from "./state.ts";
-import type { PlaygroundOptions } from "./types.ts";
+import type { PlaygroundOptions, RemoteState } from "./types.ts";
 
 /** A model's features: the rows it loads them from, what is installed, what follows the engine. */
 export class HostsState {
@@ -69,6 +77,8 @@ export class HostsState {
   >();
   /** The rows the features serve (`host.engine.on`): one handler per row. */
   readonly served = new Set<Method>();
+  /** The feature that asks the reader before code goes to the site's remote: the `remote` part of the state it gives (`CorePort.remote`). */
+  remote: ((now: RemoteNow | undefined) => RemoteState | undefined) | undefined;
 
   constructor(rows: readonly Row[] = []) {
     this.rows = new Map(rows.map((row) => [row.name, row]));
@@ -448,6 +458,22 @@ function port(me: Parts): CorePort {
     },
     loadStored: (force) => loadStored(me, force),
     fallback: (text) => fallbackText(me, text),
+    remote: (state) => {
+      if (me.hosts.remote)
+        throw new TypeError("a feature asks for the remote already: one per model");
+      me.hosts.remote = state;
+      refresh(me, true);
+      return Object.freeze<RemoteLink>({
+        now: () => remoteNow(me),
+        allow: (by) => {
+          const allowed = me.session.conn?.remote.allow(by) === true;
+          if (allowed) refresh(me, true);
+          return allowed;
+        },
+        names: (element, question) => nameHost(me, element, question),
+        changed: () => refresh(me, true),
+      });
+    },
   };
 }
 
