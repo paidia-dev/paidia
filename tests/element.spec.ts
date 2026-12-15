@@ -6,6 +6,14 @@
  */
 import { FULL } from "./sites.ts";
 import { expect, test } from "@playwright/test";
+import {
+  ATTRIBUTES,
+  type AttributeRow,
+  CONTROL_ATTRIBUTES,
+  ITEMS_ATTRIBUTES,
+  OUTPUT_ATTRIBUTES,
+  optionOf,
+} from "../packages/data/attributes.ts";
 
 const SITE = FULL;
 
@@ -426,6 +434,247 @@ test("a page that produces HTML: its markup stays, a move keeps the editor, its 
     );
     await expect(content).not.toHaveAttribute("aria-readonly", "true");
   });
+});
+
+test("every attribute is live: a change does what its row's `live` says (D139)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.goto(`${SITE}/element.html`);
+  await page.evaluate(() => {
+    document
+      .querySelector("main")
+      ?.insertAdjacentHTML(
+        "beforeend",
+        '<form id="wf"><paidia-playground id="w" language="echo" base="/" load="eager"><pre><code>echo "w"</code></pre></paidia-playground></form><paidia-output id="wo" for="w" output="run" controls></paidia-output><paidia-items id="wi" for="w" output="run"></paidia-items><paidia-control id="wc" for="w" name="run"></paidia-control>',
+      );
+  });
+  const w = page.locator("#w");
+  await expect(w.locator(".cm-content")).toContainText('echo "w"');
+  await w.locator(".pg-run").click();
+  await expect(page.locator("#wi")).toContainText("w");
+
+  /**
+   * What a `view` row changes: the element's shadow tree (not what the editor holds, static or
+   * live), its style sheets, or the entries of its form; `null`: nothing at run time in this page,
+   * and why.
+   */
+  type Effect = "shadow" | "sheets" | "form" | null;
+  const effects = (id: string) =>
+    page.locator(`#${id}`).evaluate((el) => {
+      const root = el.shadowRoot;
+      const nodes = root ? [...root.querySelectorAll("*")] : [];
+      const form = el.closest("form");
+      return {
+        shadow: nodes
+          .filter((e) => !e.parentElement?.closest(".pg-editor"))
+          .map((e) => `${e.localName}.${e.getAttribute("class") ?? ""}`)
+          .join(" "),
+        sheets: root?.adoptedStyleSheets.length ?? 0,
+        form: form ? [...new FormData(form).keys()].join(" ") : "",
+      };
+    });
+  /**
+   * What a row with `effect` is compared on: the sheets only for a row about them, as a lazy part
+   * of the default look (a comparison's marks, D90) joins every root once it is used.
+   */
+  const seenOf = (
+    { sheets, ...rest }: Awaited<ReturnType<typeof effects>>,
+    effect: Effect,
+  ): object => (effect === "sheets" ? { sheets, ...rest } : rest);
+  const seen = async (id: string, effect: Effect) => seenOf(await effects(id), effect);
+  /** A value of the row other than `was`; a few rows name the one that shows. */
+  const otherOf = (name: string, row: AttributeRow, was: string | null): string | null =>
+    ({ tabs: "none", toolbar: "run" })[name] ??
+    (row.type === "boolean"
+      ? was === null
+        ? ""
+        : null
+      : (row.values?.findLast((v) => v !== was) ??
+        (row.type === "number" || row.type === "duration-ms" ? "1234" : "x")));
+  const attribute = (id: string, name: string, value: string | null) =>
+    page.locator(`#${id}`).evaluate(
+      (el, [name, value]) => {
+        if (typeof value === "string") el.setAttribute(name as string, value);
+        else el.removeAttribute(name as string);
+      },
+      [name, value],
+    );
+  /** Each `view` row changes what it says, and changing it back restores the element. */
+  const walk = async (
+    id: string,
+    table: Readonly<Record<string, AttributeRow>>,
+    expected: Record<string, Effect>,
+  ) => {
+    const views = Object.keys(table).filter((name) => table[name]?.live === "view");
+    expect(Object.keys(expected).sort()).toEqual(views.sort());
+    for (const [name, effect] of Object.entries(expected)) {
+      await test.step(`#${id} ${name}: ${effect ?? "no run-time effect"}`, async () => {
+        const row = table[name] as AttributeRow;
+        const was = await page
+          .locator(`#${id}`)
+          .evaluate((el, name) => el.getAttribute(name), name);
+        const before = await effects(id);
+        await attribute(id, name, otherOf(name, row, was));
+        if (effect)
+          await expect.poll(async () => (await effects(id))[effect]).not.toEqual(before[effect]);
+        else {
+          await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+          expect(await seen(id, effect)).toEqual(seenOf(before, effect));
+        }
+        await attribute(id, name, was);
+        await expect.poll(() => seen(id, effect)).toEqual(seenOf(before, effect));
+      });
+    }
+  };
+  await walk("wo", OUTPUT_ATTRIBUTES, {
+    for: "shadow",
+    output: "shadow",
+    compare: "shadow",
+    // How a comparison is laid out: without `compare` there is none.
+    layout: null,
+    controls: "shadow",
+    chrome: "shadow",
+    unstyled: "sheets",
+    // When to load: the element is loaded.
+    load: null,
+  });
+  // A pane made again for the same playground does not name it again (`playground-bind`).
+  const binds = await page.locator("#wo").evaluate(async (el) => {
+    let count = 0;
+    el.addEventListener("playground-bind", () => count++);
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+    el.setAttribute("chrome", "none");
+    el.removeAttribute("controls");
+    await settle();
+    el.removeAttribute("chrome");
+    el.setAttribute("controls", "");
+    await settle();
+    return count;
+  });
+  expect(binds).toBe(0);
+  await walk("wi", ITEMS_ATTRIBUTES, {
+    for: "shadow",
+    output: "shadow",
+    chrome: "shadow",
+    // Items with no actions: the echo's text has none.
+    readonly: null,
+    // The language and base of items with no playground: these have one.
+    language: null,
+    base: null,
+    unstyled: "sheets",
+    load: null,
+  });
+  await walk("wc", CONTROL_ATTRIBUTES, {
+    for: "shadow",
+    name: "shadow",
+    // The output a press concerns: read when pressed.
+    output: null,
+    unstyled: "sheets",
+    load: null,
+  });
+  type Watch = { model: unknown; changed: string[] };
+  /** Sets or removes the attribute, and notes what the model it had was told. */
+  const change = (name: string, value: string | null, option: string) =>
+    w.evaluate(
+      (el, [name, value, option]) => {
+        type Model = Record<string, unknown> & { update(patch: object): void };
+        const model = (el as unknown as { playground: Model }).playground;
+        const watch = { model, changed: [] as string[] };
+        (window as unknown as { watch: Watch }).watch = watch;
+        const update = model.update.bind(model);
+        model.update = (patch) => {
+          watch.changed.push(...Object.keys(patch));
+          update(patch);
+        };
+        // A member the model has of the option's name: its setter says so too (`dependsOn`).
+        for (let p = Object.getPrototypeOf(model); p; p = Object.getPrototypeOf(p)) {
+          const own = Object.getOwnPropertyDescriptor(p, option as string);
+          if (!own) continue;
+          if (own.set)
+            Object.defineProperty(model, option as string, {
+              configurable: true,
+              get: () => own.get?.call(model),
+              set: (v: unknown) => {
+                watch.changed.push(option as string);
+                own.set?.call(model, v);
+              },
+            });
+          break;
+        }
+        if (typeof value === "string") el.setAttribute(name as string, value);
+        else el.removeAttribute(name as string);
+      },
+      [name, value, option],
+    );
+  const now = () =>
+    w.evaluate((el) => {
+      const { model, changed } = (window as unknown as { watch: Watch }).watch;
+      const current = (el as unknown as { playground: { code: string } }).playground;
+      return {
+        remade: current !== model && current !== undefined,
+        changed: [...new Set(changed)],
+        kept: current?.code === (model as { code: string }).code,
+      };
+    });
+  /** What each of the playground's `view` rows changes (`effects`). */
+  const VIEW: Record<string, Effect> = {
+    tabs: "shadow",
+    toolbar: "shadow",
+    chrome: "shadow",
+    unstyled: "sheets",
+    name: "form",
+    // Outputs computed at build time: read by the build, not the page.
+    precompute: null,
+    // When to load: the element is loaded.
+    load: null,
+  };
+  expect(Object.keys(VIEW).sort()).toEqual(
+    Object.keys(ATTRIBUTES)
+      .filter((name) => ATTRIBUTES[name as keyof typeof ATTRIBUTES].live === "view")
+      .sort(),
+  );
+  for (const [name, row] of Object.entries(ATTRIBUTES) as [string, AttributeRow][]) {
+    await test.step(`${name}: ${row.live}`, async () => {
+      const option = optionOf(name, row);
+      const was = await w.evaluate((el, name) => el.getAttribute(name), name);
+      const other = otherOf(name, row, was);
+      const before = await effects("w");
+      for (const value of [other, was]) {
+        await change(name, value, option);
+        if (row.live === "remake") {
+          // A new model, with the code as it was.
+          await expect.poll(now).toMatchObject({ remade: true, kept: true });
+        } else {
+          await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+          // `update`: the same model takes the row's option; `view`: the model is not told.
+          expect(await now()).toEqual({
+            remade: false,
+            changed: row.live === "update" ? [option] : [],
+            kept: true,
+          });
+          const effect = VIEW[name];
+          // `view`: the element shows the change, and shows what it did once the value is back.
+          if (effect && value === other)
+            await expect.poll(async () => (await effects("w"))[effect]).not.toEqual(before[effect]);
+          else if (row.live === "view")
+            await expect
+              .poll(() => seen("w", effect ?? null))
+              .toEqual(seenOf(before, effect ?? null));
+        }
+      }
+    });
+  }
+  // `markers` set as a property gives way for good once the attribute changes (D90).
+  expect(
+    await w.evaluate((el) => {
+      const e = el as HTMLElement & { markers: unknown };
+      e.markers = "2";
+      const own = e.markers;
+      el.setAttribute("markers", "1");
+      el.removeAttribute("markers");
+      return [own, e.markers];
+    }),
+  ).toEqual(["2", ""]);
 });
 
 test("<paidia-control> draws or wraps a control, names its states, and an empty one keeps its box (D118)", {
