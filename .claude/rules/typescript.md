@@ -71,7 +71,7 @@ A change adds no new case.
   no test and no test's helper, and no comment turns these rules off.
   `biome-plugins/imports.test.ts` is the list of what passes and what fails; a new package goes into
   the list of names in `biome.json`.
-- `data` takes no DOM node; `svg.ts` is the one exception (D132). Import a name from its module
+- `data` takes no DOM node (D132, D140). Import a name from its module
   (`packages/data/chain.ts`), not from `packages/data/index.ts`, the entry of the npm package.
 - **No framework in the framework** (`packages/protocol`, `data`, `kernel`, `core`, `frame`, `worker`,
   `conformance`, `build`, `view`, `element`: all plain DOM and plain TypeScript). A site's framework

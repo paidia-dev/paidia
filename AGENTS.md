@@ -33,6 +33,7 @@ and not built:
 
 - `frameSite`, the frames on another site (D105, D109);
 - lazy files: a worker's file fetched when it is first read (D69);
+- the rare item views (table, tree, verdicts) behind one shared chunk (D140);
 - for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image,
   `verify --online` (D71); the jail's check of a native language server (D99);
 - deferred on 2026-12-11 until after the release candidate, or until someone needs it (D108):
@@ -47,8 +48,7 @@ value of a `load` property (14 files are still exempt, D135); every validator on
 other features moved onto the one feature host, `Internals` and `EngineClient` deleted (the rest of
 D137: the hosts, the table's conditions and `storage`, `share`, `examples`, `diff` on the host are
 built); the shell typed against each element's implementation, and an attribute's change doing what
-its row's `live` says (the table and what content may set are built, D139); view parts that redraw
-only for their own state. Then, by D108's table: sessions kept between runs (W22), input during a
+its row's `live` says (the table and what content may set are built, D139). Then, by D108's table: sessions kept between runs (W22), input during a
 run (W21), behaviour lost to size restored, the documents, the release candidate (W27). Before
 1.0.0, a review of security and of the public API.
 
@@ -129,7 +129,7 @@ no other.
 | `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists that the kernel and the build loop over (`rules.ts`, `index.ts`, `node.ts`) (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
 | `packages/core/` | the model without a framework (a module per concern, D137; `model/feature.ts`, the one host a feature gets, `FeatureHost`, by concern; `model/core-port.ts`, what a feature of the core's own also gets (known by identity, `coreFeature()`); `model/events.ts`, `PlaygroundEvents` and the listeners of `onEvent`), its features (`features/table.ts`, a row per built-in feature with the condition that loads it, and a row per site feature), the editor (`editor.ts`, CodeMirror, with `extend()`, the one way configuration comes in from outside: `editor/extend.ts`; its sheets `editor.css` and `editor-required.css`; `editor/keys.ts`, a control's key pressed in the editor, D138), the highlighter, the language-server session, the controls as data (`controls/builtin.ts`, `CONTROLS`, one row per built-in control with its key; `defineControl()` checked at the call, a key that types or moves refused; a press gets `PlaygroundCore`, what a model and a playground both are), translation (D117, D114, D112, D85, D116, D103, D136, D138) |
-| `packages/view/` | the views in plain DOM, one per item kind in `items/` (D118, D126) |
+| `packages/view/` | the views in plain DOM: parts that each watch their slice of the model (`playground.ts`, `slices.ts`, `watch.ts`); the regions that only some pages draw, a row each with its place and chunk (`regions.ts`); the item views, a row per kind the framework draws (`items/table.ts`), tried before the site's view (`defineItemView()`, checked at the call) and the renderer's frame; a sheet beside each part that loads later; the page's tokens where an item is shown (`tokens.ts`) (D118, D126, D140) |
 | `packages/element/` | the custom elements; their API (`api.ts`) and modules (`modules.ts`) as data; the build, which modules share a file (`groups.ts`), what a file that is entered names (`named.ts`), the plugin that pins the files by hash (`pinned.ts`), the loader and the embed for a CDN (D69, D108, D88, D135) |
 | `packages/adapters/` | a wrapper per framework (D87, D89, D127), and `gen/`, which prints every generated file |
 | `packages/astro/`, `packages/markdown/` | the Astro integration; the Markdown and Vite plugins (D86) |
