@@ -24,15 +24,15 @@ import {
   loadControl,
   playgroundActivity,
 } from "../core/controls/index.ts";
-import type { MessageOverrides } from "../core/i18n.ts";
 import type { Playground as Model } from "../core/facade.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { settings } from "../kernel/index.ts";
 import { type DrawnControl, drawControl } from "../view/controls.ts";
 import { h } from "../view/dom.ts";
 import { createViewMessages } from "../view/messages.ts";
-import { modelOf, resolveTarget, watchModels } from "./bind.ts";
-import { adoptElementStyles, fire, messagesOf, setStates } from "./common.ts";
+import { modelOf } from "./bind.ts";
+import { BoundView } from "./bound.ts";
+import { adoptElementStyles, setStates } from "./common.ts";
 import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
 import { wake } from "./shell.ts";
 import type { ControlMembers } from "./specs.ts";
@@ -40,14 +40,9 @@ import type { CONTROL_ATTRIBUTES } from "../data/attributes.ts";
 
 type Table = typeof CONTROL_ATTRIBUTES;
 
-class ControlImpl implements Implementation<Table>, ControlMembers {
-  readonly #host: HTMLElement;
-  readonly #states: Set<string> | undefined;
+class ControlImpl extends BoundView implements Implementation<Table>, ControlMembers {
   readonly #messages = createViewMessages();
-  #explicit: unknown;
-  #bound: Model | undefined;
   #boundName = "";
-  #stopWatching: (() => void) | undefined;
   #off: (() => void) | undefined;
   #watcher: MutationObserver | undefined;
   #drawn: DrawnControl | undefined;
@@ -55,19 +50,17 @@ class ControlImpl implements Implementation<Table>, ControlMembers {
   #control: BoundControl | undefined;
   /** The attributes this element set on the site's own button, to take back. */
   #set = new Map<Element, string[]>();
-  #overrides: MessageOverrides | undefined;
   /** A click the shell kept from before this was there, until the control is bound. */
   #early: Event | undefined;
   #onClick = (event: Event): void => {
     // The site's own element is wrapped: its press is the control's, with the reader's event.
     if (!this.#control || this.#drawn || this.#custom) return;
-    if (this.#host.hasAttribute("data-pg-disabled")) return;
+    if (this.host.hasAttribute("data-pg-disabled")) return;
     void this.#control.press(event);
   };
 
   constructor(host: HTMLElement, states: Set<string> | undefined) {
-    this.#host = host;
-    this.#states = states;
+    super(host, states);
     host.addEventListener("click", this.#onClick);
     this.#messages.subscribe(() => this.#sync());
   }
@@ -79,14 +72,14 @@ class ControlImpl implements Implementation<Table>, ControlMembers {
   }
 
   #attr(name: string): string | null {
-    return this.#host.getAttribute(name);
+    return this.host.getAttribute(name);
   }
 
   /** The playground it is for: `playground`, `for`, else the one it is inside. */
-  #target(): Model | undefined {
-    const found = resolveTarget(this.#host, this.#explicit, this.#attr("for"));
-    if (found || this.#explicit !== undefined || this.#attr("for")) return found;
-    const inside = this.#host.closest("paidia-playground");
+  protected override target(): Model | undefined {
+    const found = super.target();
+    if (found || this.explicit !== undefined || this.#attr("for")) return found;
+    const inside = this.host.closest("paidia-playground");
     if (!inside) return undefined;
     const model = modelOf(inside);
     if (!model) wake(inside);
@@ -95,28 +88,31 @@ class ControlImpl implements Implementation<Table>, ControlMembers {
 
   /** Whether the page put its own element inside (the control wraps it). */
   #wrapped(): boolean {
-    return [...this.#host.children].some(
+    return [...this.host.children].some(
       (c) => !c.hasAttribute("data-pg-view") && !c.hasAttribute("slot"),
     );
   }
 
-  #rebind(): void {
-    const target = this.#target();
+  protected rebind(): void {
+    const target = this.target();
     const name = this.#attr("name") ?? "";
     // A built-in control that loads on demand is drawn once its chunk is in (D91).
     if (target && !controlNamed(name))
-      void loadControl(name).then((found) => found && this.#rebind());
+      void loadControl(name).then((found) => found && this.rebind());
     const wanted = target && name && controlNamed(name) ? target : undefined;
-    if (wanted === this.#bound && name === this.#boundName) return;
-    this.#clear();
-    if (!wanted) return;
-    this.#bound = wanted;
+    if (wanted === this.bound && name === this.#boundName) return;
+    this.unbind();
+    if (!wanted) {
+      this.announce(undefined);
+      return;
+    }
+    this.bound = wanted;
     this.#boundName = name;
-    const root = this.#host.shadowRoot ?? this.#host.attachShadow({ mode: "open" });
-    adoptElementStyles(root, this.#host, { inline: true });
+    const root = this.host.shadowRoot ?? this.host.attachShadow({ mode: "open" });
+    adoptElementStyles(root, this.host, { inline: true });
     const mount = h("div", { class: "pg pg-control", part: "root" });
     root.replaceChildren(mount);
-    this.#messages.configure({ overrides: this.#overrides, source: wanted.catalog });
+    this.#messages.configure({ overrides: this.overrides, source: wanted.catalog });
     this.#messages.watch(mount);
     const facts = () => {
       const element = this.#for();
@@ -133,10 +129,10 @@ class ControlImpl implements Implementation<Table>, ControlMembers {
     const definition = controlNamed(name);
     if (definition?.view && !isBuiltIn(name)) {
       // A third party's control: its view gets an element of its own in the light DOM.
-      let node = this.#host.querySelector(":scope > [data-pg-view]");
+      let node = this.host.querySelector(":scope > [data-pg-view]");
       if (!(node instanceof HTMLElement)) {
         node = h("span", { "data-pg-view": "" });
-        this.#host.append(node);
+        this.host.append(node);
       }
       const handle = definition.view(node as HTMLElement, this.#control, {
         pg: wanted,
@@ -165,27 +161,27 @@ class ControlImpl implements Implementation<Table>, ControlMembers {
       const wrapping = this.#drawn === undefined && this.#custom === undefined;
       if (!this.#custom && this.#wrapped() !== wrapping) this.#rebindNow();
     });
-    this.#watcher.observe(this.#host, { childList: true });
+    this.#watcher.observe(this.host, { childList: true });
     this.#off = wanted.subscribe(() => this.#sync());
     this.#sync();
     const early = this.#early;
     this.#early = undefined;
     if (early) this.#onClick(early);
-    fire(this.#host, "playground-bind", { playground: wanted });
+    this.announce(wanted);
   }
 
   #rebindNow(): void {
-    this.#clear();
-    this.#rebind();
+    this.unbind();
+    this.rebind();
   }
 
   /** The `<paidia-playground>` element that `for` names, or the one this is in. */
   #for(): Element | null {
     const id = this.#attr("for");
-    const root = this.#host.getRootNode();
+    const root = this.host.getRootNode();
     if (id && (root instanceof Document || root instanceof ShadowRoot))
       return root.getElementById(id);
-    return this.#host.closest("paidia-playground");
+    return this.host.closest("paidia-playground");
   }
 
   /** The examples the page offers: the playground element's own, else none. */
@@ -195,10 +191,10 @@ class ControlImpl implements Implementation<Table>, ControlMembers {
   }
 
   #sync(): void {
-    const pg = this.#bound;
+    const pg = this.bound;
     const bound = this.#control;
     if (!pg || !bound) {
-      setStates(this.#states, []);
+      setStates(this.states, []);
       return;
     }
     const t = this.#messages.translator();
@@ -212,15 +208,15 @@ class ControlImpl implements Implementation<Table>, ControlMembers {
     if (state.hidden) wanted.push("unavailable");
     if (pg.state.running.length > 0) wanted.push("running");
     if (playgroundActivity(pg, Date.now(), t).kind === "failed") wanted.push("problem");
-    setStates(this.#states, wanted);
+    setStates(this.states, wanted);
     // The act it names (D115): a foreign document runs only on a press of a control that names it.
-    if (state.act) this.#host.setAttribute("data-pg-act", state.act);
-    else this.#host.removeAttribute("data-pg-act");
+    if (state.act) this.host.setAttribute("data-pg-act", state.act);
+    else this.host.removeAttribute("data-pg-act");
     // The site's own element follows the control.
     if (!this.#drawn && !this.#custom) {
       const el =
-        this.#host.querySelector(":scope > button, :scope > * > button") ??
-        this.#host.firstElementChild;
+        this.host.querySelector(":scope > button, :scope > * > button") ??
+        this.host.firstElementChild;
       if (el) this.#follow(el, state);
     }
   }
@@ -242,11 +238,11 @@ class ControlImpl implements Implementation<Table>, ControlMembers {
     put("aria-busy", state.busy ? "true" : undefined);
     put("aria-pressed", state.pressed === undefined ? undefined : String(state.pressed));
     this.#set.set(el, mine);
-    if (state.disabled) this.#host.setAttribute("data-pg-disabled", "");
-    else this.#host.removeAttribute("data-pg-disabled");
+    if (state.disabled) this.host.setAttribute("data-pg-disabled", "");
+    else this.host.removeAttribute("data-pg-disabled");
   }
 
-  #clear(): void {
+  protected unbind(): void {
     this.#watcher?.disconnect();
     this.#watcher = undefined;
     this.#off?.();
@@ -260,59 +256,26 @@ class ControlImpl implements Implementation<Table>, ControlMembers {
     }
     for (const [el, names] of this.#set) for (const name of names) el.removeAttribute(name);
     this.#set.clear();
-    this.#host.removeAttribute("data-pg-act");
-    this.#host.removeAttribute("data-pg-disabled");
+    this.host.removeAttribute("data-pg-act");
+    this.host.removeAttribute("data-pg-disabled");
     this.#control = undefined;
-    const had = this.#bound;
-    this.#bound = undefined;
+    this.bound = undefined;
     this.#boundName = "";
-    this.#host.shadowRoot?.replaceChildren();
-    setStates(this.#states, []);
-    if (had) fire(this.#host, "playground-bind", { playground: null });
+    this.host.shadowRoot?.replaceChildren();
+    setStates(this.states, []);
   }
-
-  connected(): void {
-    this.#stopWatching ??= watchModels(() => this.#rebind());
-    this.#rebind();
-  }
-
-  disconnected(): void {
-    this.#stopWatching?.();
-    this.#stopWatching = undefined;
-    this.#clear();
-  }
-
-  moved(): void {}
 
   /** Each attribute but `unstyled` says which control of which playground it is: it binds again (D139). */
   readonly attributes: AttributeHandlers<Table> = {
-    htmlFor: () => this.#rebindConnected(),
-    name: () => this.#rebindConnected(),
-    output: () => this.#rebindConnected(),
+    htmlFor: () => this.changed(),
+    name: () => this.changed(),
+    output: () => this.changed(),
     unstyled: () => refreshStyles(),
-    load: () => this.#rebindConnected(),
+    load: () => this.changed(),
   };
 
-  #rebindConnected(): void {
-    if (this.#host.isConnected) this.#rebind();
-  }
-
-  get playground(): Model | undefined {
-    return this.#bound;
-  }
-
-  set playground(value: unknown) {
-    this.#explicit = value;
-    this.#rebindConnected();
-  }
-
-  get messages(): MessageOverrides | undefined {
-    return this.#overrides;
-  }
-
-  set messages(value: unknown) {
-    this.#overrides = messagesOf(value);
-    this.#messages.configure({ overrides: this.#overrides, source: this.#bound?.catalog });
+  protected messagesChanged(): void {
+    this.#messages.configure({ overrides: this.overrides, source: this.bound?.catalog });
   }
 }
 
