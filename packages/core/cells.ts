@@ -30,6 +30,8 @@ export interface Cell {
   readonly code: string;
   /** The cells (or the ids of cells) this one builds on, as declared. */
   readonly dependsOn: readonly (Cell | string)[];
+  /** The session its runs share (its `session` option, D145); none without one. */
+  readonly session: string | undefined;
   /** The model itself, whatever wraps it (a tracked proxy): the identity of a cell. */
   readonly [CELL]: Cell;
 }

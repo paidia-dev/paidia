@@ -12,7 +12,8 @@
  *   playground/produce   request    produce one output for a document
  *   playground/items     → host     items streamed while a produce runs
  *   playground/action    request    a button an item offers
- *   playground/release   notification  the host dropped items holding state
+ *   playground/input     → host     a running produce asks the reader for text
+ *   playground/release   notification  the host dropped items holding state or sessions
  *   playground/reset     request    forget sessions; the next run is fresh
  *   $/cancelRequest      notification  LSP's own, on produce and action
  */
@@ -59,6 +60,12 @@ export const diagnostic = object({
 export type Diagnostic = Infer<typeof diagnostic>;
 
 const outputId = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
+
+/**
+ * A session's name as the worker hears it (D145): the page's name, with `:foreign` appended while
+ * the code is foreign, so foreign code never shares the environment the page's code built.
+ */
+export const sessionName = string({ pattern: /^[A-Za-z0-9][\w.:-]{0,79}$/ });
 
 /**
  * A vendor's kind: `application/vnd.<vendor>.<name>+json`. An item or an output may name one in
@@ -205,6 +212,11 @@ export const outputDecl = refine(
      * and the cursor rests. A host that does not know it produces on demand.
      */
     follow: optional(literal("cursor")),
+    /**
+     * The output keeps a session (D145): a run may name one (`produce.session`), and the worker
+     * keeps what it defined there for the next run of the same name.
+     */
+    session: optional(literal(true)),
   }),
   (o) => {
     if (o.triggers.length === 0) return "triggers is empty: an output needs at least one";
@@ -271,11 +283,18 @@ export function checkItem(value: unknown): Item | string {
   return it;
 }
 
-/** A hidden file the page's author adds to a run, such as an exercise's tests. */
+/**
+ * What a context file is to a run: `prelude`, `setup` and `tests` are hidden files the page's
+ * author adds; `document` is the text the run evaluates in place of the open document (an output
+ * that keeps a session, without the parts that ran in it already).
+ */
+export const CONTEXT_ROLES = ["prelude", "setup", "tests", "document"] as const;
+
+/** A text that goes with a run beside the document. */
 export const contextFile = object({
   name: string({ minLength: 1, maxLength: 256 }),
   text: string(),
-  role: oneOf(["prelude", "setup", "tests"] as const),
+  role: oneOf(CONTEXT_ROLES),
 });
 export type ContextFile = Infer<typeof contextFile>;
 
@@ -314,6 +333,8 @@ export const produceParams = refine(
      * only for an output that declares options.
      */
     options: optional(record(choiceId)),
+    /** The session the run belongs to (D145); only for an output that declares `session`. */
+    session: optional(sessionName),
   }),
   (p) => {
     if (p.stdin !== undefined && utf8Bytes(p.stdin) > RUN_INPUT_LIMITS.stdinBytes)
@@ -327,14 +348,17 @@ export const produceParams = refine(
 export type ProduceParams = Infer<typeof produceParams>;
 
 /**
- * What the output declares against what a run sends (D84): `stdin` and `argv`
- * only to an output that takes them, `options` only its own ids and values.
- * The host checks before it sends, the worker SDK on receiving.
+ * What the output declares against what a run sends (D84, D145): `stdin` and `argv`
+ * only to an output that takes them, `options` only its own ids and values, `session`
+ * only to an output that keeps one. The host checks before it sends, the worker SDK on
+ * receiving.
  */
 export function checkRunInputs(
   decl: OutputDecl,
-  params: { stdin?: unknown; argv?: unknown; options?: unknown },
+  params: { stdin?: unknown; argv?: unknown; options?: unknown; session?: unknown },
 ): string | undefined {
+  if (params.session !== undefined && member(decl, "session") !== true)
+    return `output ${decl.id} keeps no session`;
   if (params.stdin !== undefined && !decl.takes?.includes("stdin"))
     return `output ${decl.id} does not take stdin`;
   if (params.argv !== undefined && !decl.takes?.includes("argv"))
@@ -398,7 +422,33 @@ export const actionParams = object({
 });
 export type ActionParams = Infer<typeof actionParams>;
 
-export const releaseParams = object({ refs: array(string({ maxLength: 256 })) });
+/** The host no longer shows items holding these refs, and left these sessions (D145). */
+export const releaseParams = object({
+  refs: array(string({ maxLength: 256 })),
+  sessions: optional(array(sessionName, { maxItems: 64 })),
+});
+
+/** Forget one session (D145); without `session`, every one. */
+export const resetParams = object({ session: optional(sessionName) });
+
+/** The most a reader's answer to `playground/input` holds, in characters. */
+export const INPUT_TEXT_MAX = 65_536;
+
+/**
+ * A running produce asks the reader for text (D145): `request` is that produce's id, `prompt`
+ * what the program printed before it asked.
+ */
+export const inputParams = object({
+  request: union([number({ integer: true }), string({ maxLength: 256 })]),
+  prompt: optional(string({ maxLength: 1000 })),
+});
+
+/** The reader's answer: a line of text, or the end of their input. */
+export const inputResult = union([
+  object({ text: string({ maxLength: INPUT_TEXT_MAX }) }),
+  object({ eof: literal(true) }),
+]);
+export type InputResult = Infer<typeof inputResult>;
 
 /**
  * `initialize`'s `capabilities.experimental.playground`, from the host.

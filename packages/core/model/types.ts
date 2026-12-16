@@ -398,6 +398,13 @@ export interface PlaygroundOptions {
   dependsOn?: readonly (PlaygroundCore | string)[];
   /** The cells that `id` and `dependsOn` ids belong to (default: the page's; the element passes its root's). */
   cells?: Cells;
+  /**
+   * The session this playground's runs share with others of the same name (D145): an output that
+   * keeps one remembers what earlier runs defined. A plain name, `[A-Za-z0-9][\w.-]{0,63}`; any
+   * other is a `TypeError`. Foreign code runs in a session of its own (`<name>:foreign`), never
+   * in the one the page's code built. `update({ session })` takes effect at the next run.
+   */
+  session?: string;
   /** Where the built directory is (default: `defaultBase()`). */
   base?: string;
   /** Playgrounds share an engine only within a scope (D63). */
@@ -505,5 +512,6 @@ export type PlaygroundUpdate = {
     | "bands"
     | "removed"
     | "argv"
-    | "inputs"]?: PlaygroundOptions[K] | undefined;
+    | "inputs"
+    | "session"]?: PlaygroundOptions[K] | undefined;
 };

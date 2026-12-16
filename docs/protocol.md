@@ -796,6 +796,8 @@ none. Each later addition adds its row.
 | variant features | `variants[].features?` (§3) | declared | ignores it | ignores it |
 | wire `.2` | the subprotocol `paidia-remote.2`; `hello.limits?`, `welcome.limits.memoryMiB?`, `cpuSeconds?`; close 4503 `maintenance` (§8.4) | the subprotocol, offered beside `.1` | speaks `.1` | speaks `.1` |
 | manifest hash | `index.json` entries' `hash?`, the sha256 of `manifest.json` (§1) | declared | does not check the manifest | has none: the host reads the manifest unchecked, as before |
+| sessions | `outputs[].session?: true`; `produce.session`, the context role `document`, `reset { session? }`, `release { sessions? }` (§5.1, §5.2) | declared | sends no session: every run is fresh | declares none, is sent none |
+| interactive input | the request `playground/input` (worker to host, during a produce; §5.2) | host feature `input` | names none: the worker reads its `stdin` | never asks |
 
 ## 8. The wire to a remote
 

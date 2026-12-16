@@ -339,6 +339,10 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
       beforeRun: (before) => hook(me.hosts.hooks.beforeRun, (kind) => before(kind)),
       inputs: (give) =>
         hook(me.hosts.hooks.inputs, (output, given, trigger) => give(output, given, trigger)),
+      serve: () => {
+        throw new TypeError("run.serve() is not built yet");
+      },
+      session: () => undefined,
     },
     outputs: {
       produce: (id, options = {}) => {

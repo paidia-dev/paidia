@@ -19,8 +19,11 @@ import { MAX_MESSAGE_LENGTH, requestId } from "./jsonrpc.ts";
 import {
   actionParams,
   checkItem,
+  INPUT_TEXT_MAX,
   type Item,
   initializeParams,
+  inputParams,
+  inputResult,
   item,
   itemsParams,
   position,
@@ -28,6 +31,7 @@ import {
   produceResult,
   range,
   releaseParams,
+  resetParams,
 } from "./outputs.ts";
 import type { Role } from "./roles.ts";
 import {
@@ -370,7 +374,8 @@ export const METHOD = Object.freeze({
     role: "outputs",
     admits: "none",
     idle: "skip",
-    params: none,
+    // Absent parameters forget every session, as an older host sends them.
+    params: omissible(resetParams),
     result: literal(null),
   }),
   release: method({
@@ -401,6 +406,20 @@ export const METHOD = Object.freeze({
     name: "playground/progress",
     limits: { perSecond: 100 },
     params: object({ request: requestId, step: string() }),
+  }),
+  // The reader types while the run waits: one question at a time, and the run's clock stands
+  // still for up to ten minutes. The answer is a text of at most 64 Ki characters; its JSON may
+  // take 80 KiB, room for 64 KiB of UTF-8 and the escapes of its line breaks.
+  input: method({
+    name: "playground/input",
+    from: "worker",
+    kind: "request",
+    role: "outputs",
+    during: ["playground/produce"],
+    feature: { side: "host", name: "input" },
+    limits: { pending: 1, holdMs: 600_000, answerBytes: INPUT_TEXT_MAX + 16_384 },
+    params: inputParams,
+    result: inputResult,
   }),
 
   // What the editor asks of a language server (§4.1.1): questions about a document. None carries
@@ -580,6 +599,7 @@ export const METHODS = Object.freeze({
   produce: METHOD.produce.name,
   items: METHOD.items.name,
   progress: METHOD.progress.name,
+  input: METHOD.input.name,
   action: METHOD.action.name,
   release: METHOD.release.name,
   reset: METHOD.reset.name,

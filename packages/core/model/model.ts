@@ -325,6 +325,11 @@ export class Model extends EventTarget {
     return this.#m.document.declared;
   }
 
+  /** The session its runs share: the `session` option (D145). */
+  get session(): string | undefined {
+    return this.#m.options.session;
+  }
+
   set dependsOn(value: readonly (PlaygroundCore | string)[]) {
     this.#m.document.declared = [...value];
     // The cells it builds on are what the `cells` feature follows.

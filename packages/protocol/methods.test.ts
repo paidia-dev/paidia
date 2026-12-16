@@ -52,8 +52,8 @@ const SAMPLES: Record<keyof typeof METHOD, { params: Sample; answer?: Sample }> 
   didClose: { params: { takes: { textDocument }, refuses: { textDocument: {} } } },
   produce: {
     params: {
-      takes: { output: "run", textDocument, trigger: "run" },
-      refuses: { output: "run", textDocument, trigger: "now" },
+      takes: { output: "run", textDocument, trigger: "run", session: "nb:foreign" },
+      refuses: { output: "run", textDocument, trigger: "run", session: "nb foreign" },
     },
     answer: ran,
   },
@@ -64,13 +64,25 @@ const SAMPLES: Record<keyof typeof METHOD, { params: Sample; answer?: Sample }> 
     },
     answer: ran,
   },
-  reset: { params: { takes: undefined, refuses: { all: true } }, answer: nothing },
-  release: { params: { takes: { refs: ["r1"] }, refuses: { refs: [1] } } },
+  reset: { params: { takes: { session: "nb" }, refuses: { session: ":nb" } }, answer: nothing },
+  release: {
+    params: {
+      takes: { refs: ["r1"], sessions: ["nb", "nb:foreign"] },
+      refuses: { refs: [], sessions: Array.from({ length: 65 }, (_, i) => `s${i}`) },
+    },
+  },
   items: {
     params: { takes: { request: "pg-1", items: [text] }, refuses: { request: "pg-1", items: "x" } },
   },
   progress: {
     params: { takes: { request: "pg-1", step: "line 3" }, refuses: { request: "pg-1", step: 3 } },
+  },
+  input: {
+    params: {
+      takes: { request: 7, prompt: "name? " },
+      refuses: { request: 7, prompt: "x".repeat(1001) },
+    },
+    answer: { takes: { eof: true }, refuses: { text: "x".repeat(65_537) } },
   },
   hover: { params: at },
   completion: {
@@ -225,6 +237,19 @@ describe("the table of methods", () => {
     expect(METHOD.produce.entries.items).toBe(items);
   });
 
+  it("forgets every session when reset says none, and names the input it answers", () => {
+    expect(is(METHOD.reset.params, undefined)).toBe(true);
+    expect(is(METHOD.reset.params, {})).toBe(true);
+    expect(is(METHOD.release.params, { sessions: ["nb"] })).toBe(false);
+    expect(is(METHOD.input.result, { text: "x".repeat(65_536) })).toBe(true);
+    expect(is(METHOD.input.result, { eof: false })).toBe(false);
+    expect(METHOD.input).toMatchObject({
+      during: ["playground/produce"],
+      feature: { side: "host", name: "input" },
+      limits: { pending: 1, holdMs: 600_000 },
+    });
+  });
+
   it("takes a step of any length: an empty one and a long one count too", () => {
     for (const step of ["", "x".repeat(300)])
       expect(is(METHOD.progress.params, { request: "pg-1", step })).toBe(true);
@@ -235,6 +260,7 @@ describe("the table of methods", () => {
       produce: "playground/produce",
       items: "playground/items",
       progress: "playground/progress",
+      input: "playground/input",
       action: "playground/action",
       release: "playground/release",
       reset: "playground/reset",
@@ -243,6 +269,7 @@ describe("the table of methods", () => {
       readonly produce: "playground/produce";
       readonly items: "playground/items";
       readonly progress: "playground/progress";
+      readonly input: "playground/input";
       readonly action: "playground/action";
       readonly release: "playground/release";
       readonly reset: "playground/reset";

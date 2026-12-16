@@ -73,6 +73,12 @@ export interface DocumentPart {
   readonly provenance?: Provenance | undefined;
   /** `performance.now()` when its text last changed, for the admission a press carries (D115). */
   readonly since?: number | undefined;
+  /**
+   * The part ran in this run's environment already (D145): the text a run evaluates leaves it out,
+   * and an output that keeps a session gets that text as the context `document`. The language
+   * server's document still holds it.
+   */
+  readonly inSession?: boolean | undefined;
 }
 
 /** What a feature puts before the reader's document, or why that cannot be done. */
@@ -113,8 +119,35 @@ export interface ComposedDocument {
   readonly provenance: Provenance;
 }
 
-/** What a run gives its output up front (D84, D91): the input text, the program's arguments, the options chosen. */
-export type RunInputs = Pick<RunOptions, "stdin" | "argv" | "options">;
+/**
+ * What a run gives its output up front (D84, D91): the input text, the program's arguments, the
+ * options chosen. A session is the model's to name (D145): a hook cannot give one.
+ */
+export type RunInputs = Pick<RunOptions, "stdin" | "argv" | "options"> & {
+  readonly session?: never;
+};
+
+/**
+ * A worker's request that a feature answers while a run waits (D145): valid during
+ * `playground/produce`, of a feature the host names at `initialize` (`playground/input`).
+ */
+export type RunRequest<P, R> = WorkerMethod<P, R> & {
+  readonly kind: "request";
+  readonly during: readonly ["playground/produce", ...string[]];
+  readonly feature: { readonly side: "host"; readonly name: string };
+};
+
+/** What the handler of a run's request learns beside the parameters (`host.run.serve`). */
+export interface RunServeContext {
+  /** Aborts when the answer is no longer wanted: the worker cancelled, the run ended or timed out. */
+  readonly signal: AbortSignal;
+  /** The output whose run asks. */
+  readonly output: string;
+  /** The run's id, as the page sees it (`Run.id`, `playground-items`' `run.id`). */
+  readonly run: string;
+  /** Who started the run, as the kernel's admission judged it; never the event itself (D123). */
+  readonly kind: "reader" | "host" | "auto";
+}
 
 /** What asked for an output: Run (`run`), the reader's edit (`change`), a view that shows it (`demand`). */
 export type { Trigger };
@@ -228,6 +261,21 @@ export interface FeatureHost {
      * the hooks before this one gave; gives what the run sends. The call's own values should win.
      */
     inputs(hook: (output: string, given: RunInputs, trigger: Trigger) => RunInputs): Disposer;
+    /**
+     * Answers a worker's request that comes while one of this playground's runs waits (D145): the
+     * handler is bound to each run's output, id and kind. Its row also names its feature at
+     * `initialize` while the feature is installed; outside a run the request is refused. One
+     * handler per row: a second is a `TypeError`.
+     */
+    serve<P, R>(
+      row: RunRequest<P, R>,
+      handler: (params: P, context: RunServeContext) => NoInfer<R> | Promise<NoInfer<R>>,
+    ): Disposer;
+    /**
+     * The session a run names now, as the worker hears it (D145): the `session` option, with
+     * `:foreign` appended while the composed document is foreign; none without the option.
+     */
+    session(): string | undefined;
   };
   /** The outputs. */
   readonly outputs: {
@@ -263,9 +311,13 @@ export interface FeatureHost {
     /**
      * Serves a method the workers send, on the connection there is now and on each later one.
      * Register it before the first start: a host feature is named at `initialize` only if a
-     * handler serves it then. One handler per row.
+     * handler serves it then. One handler per row. A row valid only during a request is a
+     * `TypeError`: `run.serve()` answers one for a run.
      */
-    on<P, R>(row: WorkerMethod<P, R>, handler: NoInfer<Handler<P, R>>): Disposer;
+    on<P, R>(
+      row: WorkerMethod<P, R> & { readonly during?: undefined },
+      handler: NoInfer<Handler<P, R>>,
+    ): Disposer;
     /**
      * Called each time the engine is ready, and again before a run or `activate()` uses it, so
      * once or more per start; the run and `activate()` wait for what it returns.

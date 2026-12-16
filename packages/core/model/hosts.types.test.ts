@@ -13,9 +13,10 @@ import {
   type PageRequest,
   type WorkerMethod,
 } from "../../protocol/index.ts";
+import type { Cell } from "../cells.ts";
 import type { Control } from "../controls/control.ts";
 import type { EditorFeature } from "../editor.ts";
-import type { Playground } from "../facade.ts";
+import type { createPlayground, Playground } from "../facade.ts";
 import type { AnyFeatureRow, FeatureRow, FeatureWhen, Placement } from "../features/table.ts";
 import { FEATURES } from "../features/table.ts";
 import type * as core from "../index.ts";
@@ -48,6 +49,7 @@ import type {
   FeatureHost,
   PackageInfo,
   RunInputs,
+  RunServeContext,
   StartQuestion,
   Trigger,
 } from "./feature.ts";
@@ -234,11 +236,13 @@ describe("a feature's host, by concern", () => {
       host.onReset(async () => {});
     };
     expectTypeOf(install).toBeFunction();
-    expectTypeOf<RunInputs>().toEqualTypeOf<{
-      stdin?: string;
-      argv?: readonly string[];
-      options?: Readonly<Record<string, string>>;
-    }>();
+    expectTypeOf<RunInputs>().toEqualTypeOf<
+      {
+        stdin?: string;
+        argv?: readonly string[];
+        options?: Readonly<Record<string, string>>;
+      } & { readonly session?: never }
+    >();
     expectTypeOf<StartQuestion["kind"]>().toEqualTypeOf<"reader" | "host" | "auto">();
     // Who asks, the event or the kernel's token, is no site feature's (D123).
     expectTypeOf<keyof StartQuestion>().toEqualTypeOf<"kind" | "check">();
@@ -266,10 +270,61 @@ describe("a feature's host, by concern", () => {
       PageRequest<unknown, unknown, "none" | "check">
     >();
     expectTypeOf<Parameters<FeatureHost["engine"]["on"]>[0]>().toEqualTypeOf<
-      WorkerMethod<unknown, unknown>
+      WorkerMethod<unknown, unknown> & { readonly during?: undefined }
     >();
     // Who asks is said by `by`: no `why`, no `during` reaches the connection from a feature.
     expectTypeOf<keyof EngineCallOptions>().toEqualTypeOf<"by" | "signal" | "timeoutMs">();
+  });
+
+  it("a run's request, answered with the run's output, id and kind, never its event (D145)", () => {
+    const serve = (host: FeatureHost) => {
+      const off = host.run.serve(
+        METHOD.input,
+        async ({ prompt }, { signal, output, run, kind }) => {
+          expectTypeOf(prompt).toEqualTypeOf<string | undefined>();
+          expectTypeOf(signal).toEqualTypeOf<AbortSignal>();
+          expectTypeOf(output).toBeString();
+          expectTypeOf(run).toBeString();
+          // The reader's press decides the focus; the press itself stays with the kernel.
+          return kind === "reader" ? { text: "…" } : { eof: true as const };
+        },
+      );
+      expectTypeOf(off).toEqualTypeOf<Disposer>();
+      host.run.serve(METHOD.input, (_, context) => {
+        // @ts-expect-error who pressed is the kernel's.
+        void context.by;
+        return { eof: true as const };
+      });
+      // @ts-expect-error a notification is heard, not answered.
+      host.run.serve(METHOD.items, () => undefined);
+      // @ts-expect-error a run is the page's request, not the worker's.
+      host.run.serve(METHOD.produce, () => ({ status: "ok" }));
+      // @ts-expect-error a run's request is answered for the run: run.serve().
+      host.engine.on(METHOD.input, () => ({ eof: true }));
+    };
+    expectTypeOf(serve).toBeFunction();
+    expectTypeOf<keyof RunServeContext>().toEqualTypeOf<"signal" | "output" | "run" | "kind">();
+  });
+
+  it("a session: its name on the wire, its reset and release, the parts that ran in it (D145)", () => {
+    const session = async (
+      host: FeatureHost,
+      make: typeof createPlayground,
+      cell: Cell,
+      name: string,
+    ) => {
+      const wire = host.run.session();
+      expectTypeOf(wire).toEqualTypeOf<string | undefined>();
+      await host.engine.call(METHOD.reset, { session: name });
+      host.engine.tell(METHOD.release, { refs: [], sessions: [name] });
+      host.document.contribute(() => ({ before: [{ name: "a", code: "x", inSession: true }] }));
+      // @ts-expect-error a feature never names the session: the model does.
+      host.run.inputs((_output, given) => ({ ...given, session: name }));
+      const pg = make({ language: "toy", session: "nb" });
+      pg.update({ session: undefined });
+      expectTypeOf(cell.session).toEqualTypeOf<string | undefined>();
+    };
+    expectTypeOf(session).toBeFunction();
   });
 
   it("its events and its states", () => {

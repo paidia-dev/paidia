@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, it } from "vitest";
-import { checkItem, defaultTimeout, produceParams } from "./outputs.ts";
+import { checkItem, checkRunInputs, defaultTimeout, outputDecl, produceParams } from "./outputs.ts";
 import { is } from "./schema.ts";
 
 const ok = (v: unknown) => typeof checkItem(v) !== "string";
@@ -105,5 +105,24 @@ describe("produce params", () => {
     expect(is(produceParams, { ...base, firstLine: -1 })).toBe(false);
     expect(is(produceParams, { ...base, firstLine: 1.5 })).toBe(false);
     expect(is(produceParams, { ...base, firstLine: "3" })).toBe(false);
+  });
+});
+
+describe("a session (D145)", () => {
+  const decl = { id: "run", title: "Run", triggers: ["run"], kinds: ["text/plain"] };
+
+  it("is declared by an output, named by a run, and sent only to an output that keeps one", () => {
+    expect(is(outputDecl, { ...decl, session: true })).toBe(true);
+    expect(is(outputDecl, { ...decl, session: "yes" })).toBe(false);
+    const run = { output: "run", textDocument: { uri: "playground:///a" }, trigger: "run" };
+    for (const name of ["nb", "nb:foreign", "A1.b-c_d", "x".repeat(80)])
+      expect(is(produceParams, { ...run, session: name }), name).toBe(true);
+    for (const name of ["", ":nb", "-nb", "nb foreign", "x".repeat(81)])
+      expect(is(produceParams, { ...run, session: name }), name).toBe(false);
+    expect(
+      is(produceParams, { ...run, context: [{ name: "run", text: "x", role: "document" }] }),
+    ).toBe(true);
+    expect(checkRunInputs({ ...decl, session: true } as never, { session: "nb" })).toBeUndefined();
+    expect(checkRunInputs(decl as never, { session: "nb" })).toMatch(/keeps no session/);
   });
 });
