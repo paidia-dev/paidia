@@ -325,10 +325,10 @@ A name is letters and digits (`fileProgress`), a list holds each name once and a
 side sends nothing whose feature the other did not name: an old host names none and gets
 version 1 as it was, and an old worker names none and is asked nothing new. A name a side
 does not know is ignored, and a list that is not valid counts as none. The host names a feature
-only while it serves the method that needs it, and names none today (`input` and
-`fileProgress` are reserved for it); a worker may name `steps`, `viewRange`, `inspect`, `files`
+only while it serves the method that needs it: `input` while the page answers
+`playground/input` (§5.2), and `fileProgress` is reserved; a worker may name `steps`, `viewRange`, `inspect`, `files`
 and `snapshots`. A feature is named only once the side implements it. The additions of §7.1 that a package or an
-output declares (`takes`, `options`, `follow`, `project`, `l10n`) need no feature: the
+output declares (`takes`, `options`, `follow`, `session`, `project`, `l10n`) need no feature: the
 declaration is the offer.
 
 **The page's language.** The params also carry LSP's own `locale` (an IETF tag such as `de`
@@ -404,7 +404,9 @@ The host times every `playground/produce` and `playground/action` request:
 - otherwise 5 s for `run` and `demand`, and 2 s for `change`.
 
 A worker that announces its steps (`playground/progress`, §5.2) gets the limit for each step:
-every notice starts the time again.
+every notice starts the time again. While the host answers a request the worker sent during the
+run (`playground/input`), the time stops, for at most that row's hold in all across the run's requests; a site's ceiling on the
+whole run (`runTimeout`) does not stop.
 
 When the time is up, the host:
 1. sends `$/cancelRequest`;
@@ -474,6 +476,7 @@ sent, or a foreign change held back until the reader's press, is not one).
 | `takes?` | `["stdin"]`, `["argv"]` or both: the output reads the reader's input text, and the program's arguments. The host sends `produce.stdin` and `produce.argv` only to an output that lists them (§5.2). |
 | `options?` | the reader's choices for this output, at most 8: `{ id, title, values: { id, title }[], default? }`. `values` has two to sixteen entries, ids `[a-z][a-z0-9-]*` (at most 32 characters), none twice; `default` is one of them (default: the first). The host shows each as a choice and sends the chosen value as `produce.options[id]` (§5.2); the worker gets the default when the host sends none. |
 | `follow?` | `"cursor"`, for an output with `needs`: while it is live, the host produces it again when the cursor rests, as for a demand output that moves. A host that does not know it produces on demand, as before. An output with `follow` and no `needs` is refused. |
+| `session?` | `true`: the output keeps a session, an environment that lasts from one run to the next while the page names it (a notebook's cells, a toplevel). The host sends `produce.session` only to such an output (§5.2). |
 
 **What runs when.** An output is *live* when a tab shows it, a pane or a bound items element
 shows it, or the page's `live` setting names it (`all`: every `change` and `demand` output;
@@ -518,12 +521,13 @@ params: {
   textDocument: { uri: string };
   trigger: "run" | "change" | "demand";
   range?: Range;                        // when the output needs one
-  context?: { name: string; text: string; role: "prelude" | "setup" | "tests" }[];
+  context?: { name: string; text: string; role: "prelude" | "setup" | "tests" | "document" }[];
   args?: unknown;                       // the page's parameters for this run (a seed, a count)
   firstLine?: number;                   // the line (from 0) where the reader's code starts
   stdin?: string;                       // the reader's input text, at most 1 MiB; output `takes` it
   argv?: string[];                      // the program's arguments, at most 64 of 4 KiB each; output `takes` it
   options?: { [option: string]: string }; // option id → value id; the output declares them
+  session?: string;                     // the session the run continues; output declares `session`
 }
 result: { status: "ok" | "error"; items?: Item[] }
 ```
@@ -545,7 +549,9 @@ result: { status: "ok" | "error"; items?: Item[] }
 - **`context`** carries hidden files the page's author adds, in order:
   - a `prelude` runs before the document, and the reader sees it;
   - a `setup` runs before the document, and the reader does not see it;
-  - `tests` run after the document, for a `check` output.
+  - `tests` run after the document, for a `check` output;
+  - a `document` is the text a run in a session evaluates in place of the document: what the
+    session has not run yet (see **Sessions** below).
 
   The host this repository builds puts a page's setup and prelude at the start of the
   document instead (§4.2, D49), so the language server sees them too: a package needs nothing
@@ -562,7 +568,28 @@ result: { status: "ok" | "error"; items?: Item[] }
   or `text/plain` among the output's kinds for the reason. The conformance kit checks it for
   a document the package names (`invalid`, D64).
 - **Fresh state.** Each `run` starts from a fresh environment: nothing of an earlier run or
-  of another document is visible.
+  of another document is visible, unless it names a session.
+- **Sessions.** `session` names an environment the worker keeps from one run to the next, for
+  an output that declares `session` (§5.1). A name is `[A-Za-z0-9][\w.:-]{0,79}`; one that ends
+  in `:foreign` holds code from outside the page (a link's), kept apart from the page's own
+  session. A run with a session evaluates in it the context `document`
+  when it is sent, else the whole document, and the worker makes the session on its first run.
+  A run without one, and every `change` run, is fresh. `reset` and `release` forget sessions.
+
+**`playground/input`** (request, worker → host, during a produce; host feature `input`)
+
+```ts
+params: { request: number | string; prompt?: string }   // request: the produce's id; prompt: at most 1000 characters
+result: { text: string } | { eof: true }                // text: at most 65,536 characters
+```
+
+The program reads its standard input while it runs, and the host asks the reader. Send it only
+to a host that named `input` (§4.1), only while the produce it names runs, and one at a time:
+the host answers another with `InvalidRequest` (-32600). The answer is at most 80 KiB of JSON. While
+the host waits, the produce's clock stops, for at most ten minutes in all across the run's
+requests; then the clock runs on with the produce's own limit (§4.4), and the request may still be
+answered. `eof` means the reader closed the input. A worker of a host that does not name
+`input` reads `produce.stdin`.
 
 **`playground/items`** (notification, worker → host)
 
@@ -596,14 +623,20 @@ update the output, usually by `replace` of the item's `id`.
 **`playground/release`** (notification, host → worker)
 
 ```ts
-params: { refs: string[] }
+params: { refs: string[]; sessions?: string[] }   // sessions: at most 64
 ```
 
-The host no longer shows items carrying these `ref`s, so forget the state they stood for.
+The host no longer shows items carrying these `ref`s, so forget the state they stood for, and
+no playground names these sessions any more, so forget them.
 
-**`playground/reset`** (request, host → worker, no params, result `null`)
+**`playground/reset`** (request, host → worker, result `null`)
 
-Forget every session and environment. The reader pressed Reset.
+```ts
+params?: { session?: string }
+```
+
+Forget the session named, or every session and environment when none is. The reader pressed
+Reset.
 
 `$/cancelRequest` applies to `produce` and `action`. Answer a cancelled request with
 error -32800, or at least stop streaming: the host uses nothing more of it, and waits for its end

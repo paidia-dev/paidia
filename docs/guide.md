@@ -71,11 +71,14 @@ Each message, both ways, is one JSON-RPC 2.0 message as a string, through `postM
 **Optional additions** change nothing for a package that ignores them (protocol §7.1 has the
 table). Declare what the language offers: `takes: ["stdin", "argv"]` on an output that reads
 input (`produce` then carries `stdin` and `argv`), `options` for a choice the reader makes
-(`produce.options`), `follow: "cursor"` for an output that tracks the cursor, `project` for the
-files a reader downloads, `l10n` for translated titles. The `initialize` params may name the
+(`produce.options`), `follow: "cursor"` for an output that tracks the cursor, `session: true` for an output that
+keeps its environment from one run to the next (`produce.session`, `reset { session? }`),
+`project` for the files a reader downloads, `l10n` for translated titles. A worker may ask the
+reader for input during a run with `playground/input` once the host names `input`. The `initialize` params may name the
 host's `features` and carry the page's `locale`; list your own in `features` of your capability
 once you implement one. `serve()` does the bookkeeping: `ctx.stdin`, `ctx.argv`,
-`ctx.options` (defaults filled in), `ctx.host.features` and `ctx.host.locale`. The kit checks
+`ctx.options` (defaults filled in), `ctx.host.features` and `ctx.host.locale`; it does not
+hand on a session or ask for input yet. The kit checks
 each addition you declare.
 
 **Items** are typed: `text/plain`, `text/x-ansi` (stdout and stderr), `code` (highlighted
