@@ -1,8 +1,9 @@
 /**
  * The `storage` feature (docs/plan.md D105, D117): the reader's edits are kept in the page's
  * `localStorage`, `sessionStorage` or IndexedDB, or in a `Storage` the site gives, under the
- * `storageKey`; the next visit starts from them. A program read from the store is the reader's
- * own, unless the site's adapter says it is not (D115). Edits are written a second after the
+ * `storageKey`; the next visit starts from them. Each save says whose text it is, and a program
+ * read from the store is the reader's own only where its entry says so (D115): foreign text the
+ * reader edited is saved as foreign and comes back foreign. Edits are written a second after the
  * last one, and when the page is hidden or left.
  *
  * Loads with a playground that names a `storage` and a `storageKey`. A read-only playground
@@ -52,6 +53,8 @@ export const storage = coreFeature({
     const model = host.model;
     const options = host.options();
     let store = storageOf(options.storage);
+    /** The store is one of the framework's own (`local`, `session`, `indexeddb`): this reader's alone. */
+    let ours = typeof options.storage === "string";
     /** The key the program is kept under: the option's, or the one `openKey()` opened. */
     let key = options.storageKey;
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -85,11 +88,16 @@ export const storage = coreFeature({
       if (!store || !key || !pending) return;
       pending = false;
       const language = model.languageId ?? options.language;
+      // Foreign text stays foreign through the reader's edits, also across a visit (D115). Only
+      // the framework's own stores are told "reader": a site's backend may hand the entry to
+      // another user, to whom it must not say so.
+      const provenance = model.provenance === "foreign" ? "foreign" : ours ? "reader" : undefined;
       await store
         .save(key, {
           language,
           files: [{ name: "main", text: model.code }],
           input: model.installed("input")?.carried(),
+          ...(provenance === undefined ? {} : { provenance }),
         })
         .catch(() => {});
     }
@@ -108,19 +116,18 @@ export const storage = coreFeature({
       core.fallback(fallback);
     }
 
-    // A stored program: the reader's own where the backend is one of ours, else the adapter says (D115).
+    // A stored program is the reader's own only where its entry says so, by a key of its own; an
+    // entry that says nothing is foreign, whichever store it came from (D115).
     core.source({
       rank: 1,
       async lookup(names) {
         if (!store || !key) return undefined;
         const found = await store.load(key).catch(() => undefined);
         const text = found && names.has(found.language) ? found.files[0]?.text : undefined;
-        if (text === undefined) return undefined;
-        // The option as it is now: `update()` may have given the site's own adapter since.
-        const own = typeof host.options().storage === "string" || found?.provenance === "reader";
-        const provenance: Provenance =
-          found?.provenance !== "foreign" && own ? "reader" : "foreign";
-        return { text, provenance, input: found?.input };
+        if (text === undefined || !found) return undefined;
+        const said = Object.hasOwn(found, "provenance") ? found.provenance : undefined;
+        const provenance: Provenance = said === "reader" ? "reader" : "foreign";
+        return { text, provenance, input: Object.hasOwn(found, "input") ? found.input : undefined };
       },
     });
     // The reader typed in a field: it is kept like an edit of the code.
@@ -144,6 +151,7 @@ export const storage = coreFeature({
       updated(changes) {
         if ("storage" in changes) {
           store = storageOf(changes.storage);
+          ours = typeof changes.storage === "string";
           pageListeners?.();
           pageListeners = undefined;
           watchPage();

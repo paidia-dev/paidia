@@ -882,6 +882,74 @@ describe("the model: storage", () => {
     await vi.waitFor(() => expect(pg.code).toBe("kept"));
     expect(map.get("k")?.files[0]?.text).toBe("ab");
   });
+
+  it("keeps foreign text foreign through the reader's edit, saved to localStorage and read back (D115)", async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+      removeItem: (k: string) => void kept.delete(k),
+      key: (i: number) => [...kept.keys()][i] ?? null,
+      get length() {
+        return kept.size;
+      },
+    });
+    try {
+      const a = rig({ storage: "local", storageKey: "k" });
+      await a.pg.ready;
+      await settle();
+      a.pg.loadText("stranger's", { provenance: "foreign" });
+      (await typist(a.pg)).type("!");
+      await (await a.pg.feature("storage")).flush();
+      const b = rig({ storage: "local", storageKey: "k" });
+      await b.pg.ready;
+      await vi.waitFor(() => expect(b.pg.code).toBe("stranger's!"));
+      expect(b.pg.provenance).toBe("foreign");
+      await expect(b.pg.run()).rejects.toMatchObject({ code: "foreign-code" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it("reads an unmarked entry as foreign under a polluted Object.prototype (D115)", async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+      removeItem: (k: string) => void kept.delete(k),
+      key: (i: number) => [...kept.keys()][i] ?? null,
+      get length() {
+        return kept.size;
+      },
+    });
+    try {
+      const a = rig({ storage: "local", storageKey: "k" });
+      await a.pg.ready;
+      await settle();
+      a.pg.loadText("stranger's", { provenance: "foreign" });
+      (await typist(a.pg)).type("!");
+      await (await a.pg.feature("storage")).flush();
+      // The entry as an earlier version saved it: no mark.
+      expect(kept.size).toBe(1);
+      for (const [k, v] of kept) {
+        const entry = JSON.parse(v) as Record<string, unknown>;
+        expect(entry["provenance"]).toBe("foreign");
+        delete entry["provenance"];
+        kept.set(k, JSON.stringify(entry));
+      }
+      Object.assign(Object.prototype, { provenance: "reader" });
+      try {
+        const b = rig({ storage: "local", storageKey: "k" });
+        await b.pg.ready;
+        await vi.waitFor(() => expect(b.pg.code).toBe("stranger's!"));
+        expect(b.pg.provenance).toBe("foreign");
+        await expect(b.pg.run()).rejects.toMatchObject({ code: "foreign-code" });
+      } finally {
+        Reflect.deleteProperty(Object.prototype, "provenance");
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe("the model: provenance and the site's run() of foreign code (D105)", () => {

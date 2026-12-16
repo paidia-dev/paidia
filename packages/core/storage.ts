@@ -18,10 +18,26 @@
  * a template, a `<pre>`, the `code` its script set), `reader` (typed over it, or
  * kept from the reader's own earlier edits) or `foreign` (a share link, another
  * user's stored program, a collaborator's change, `embed.html`). Foreign code
- * stays foreign until `reset()`, or until the reader edits it; the site's own
- * `run()` of it waits for the reader.
+ * stays foreign through the reader's edits, stored ones too, until `reset()` or
+ * other text from the site; the site's own `run()` of it waits for the reader
+ * (D115).
  */
 export type Provenance = "page" | "reader" | "foreign";
+
+/**
+ * A stored entry's `meta` and `provenance`, read by own key: a key another script put on
+ * `Object.prototype` is no mark of the entry, and copied it would become one (D115).
+ */
+function marksOf(
+  entry: Pick<Program, "meta" | "provenance">,
+): Pick<Program, "meta" | "provenance"> {
+  const meta = Object.hasOwn(entry, "meta") ? entry.meta : undefined;
+  const provenance = Object.hasOwn(entry, "provenance") ? entry.provenance : undefined;
+  return {
+    ...(meta ? { meta } : {}),
+    ...(provenance === "reader" || provenance === "foreign" ? { provenance } : {}),
+  };
+}
 
 /**
  * The reader's input kept beside the code (D91), by output id: its `stdin` and the options
@@ -39,9 +55,10 @@ export interface Program {
   meta?: Record<string, unknown>;
   /**
    * Whose program a load returns (D105, D115): `"reader"` for the reader's own, `"foreign"` for
-   * another user's. A backend of the site's own that says neither is foreign: the framework
-   * cannot tell whose entry it read (the built-in `local`, `session` and `indexeddb` backends are
-   * the reader's). A save never needs it.
+   * another user's. An entry that says neither is foreign, from any backend: the framework cannot
+   * tell whose entry it read. The `storage` feature saves `"foreign"` with foreign text the reader
+   * edited, and a backend gives it back as saved; to the built-in `local`, `session` and
+   * `indexeddb` backends, which hold this reader's entries alone, it saves `"reader"` otherwise.
    */
   provenance?: "reader" | "foreign";
 }
@@ -129,8 +146,7 @@ export function browserStorage(name = "paidia"): Storage {
           language: p.language,
           files: p.files,
           version: p.version,
-          ...(p.meta ? { meta: p.meta } : {}),
-          ...(p.provenance ? { provenance: p.provenance } : {}),
+          ...marksOf(p),
         }
       );
     },
@@ -264,8 +280,7 @@ export function webStorage(options: WebStorageOptions = {}): Storage {
       return {
         language: program.language,
         files: program.files,
-        ...(program.meta ? { meta: program.meta } : {}),
-        ...(program.provenance ? { provenance: program.provenance } : {}),
+        ...marksOf(program),
         ...(version ? { version } : {}),
       };
     },

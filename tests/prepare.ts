@@ -873,6 +873,10 @@ await writeFile(
     '<paidia-playground id="pc" language="echo" base="/" depends-on="fc">',
     '  echo "pc"',
     "</paidia-playground>",
+    // A playground a share link fills in that keeps the reader's edits.
+    '<paidia-playground id="kept" language="echo" base="/" share="kept" storage="local" storage-key="provenance-kept">',
+    '  echo "kept"',
+    "</paidia-playground>",
     "</main></body>",
     "</html>",
     "",
