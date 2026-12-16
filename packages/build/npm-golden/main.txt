@@ -99,6 +99,7 @@ cdn/element/view.indicator-HASH.js
 cdn/element/view.items.links-HASH.js
 cdn/element/view.site-views-HASH.js
 cdn/element/view.tokens-HASH.js
+cdn/element/w3c-keyname-HASH.js
 cdn/embed.js
 cdn/frames/eval/HASH.html
 cdn/frames/plain/HASH.html

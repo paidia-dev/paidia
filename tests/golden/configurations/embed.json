@@ -24,6 +24,7 @@
       "/paidia/cdn/element/view.controls-*.js",
       "/paidia/cdn/element/view.indicator-*.js",
       "/paidia/cdn/element/view.site-views-*.js",
+      "/paidia/cdn/element/w3c-keyname-*.js",
       "/paidia/cdn/embed.js"
     ],
     "active": [

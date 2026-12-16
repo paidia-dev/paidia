@@ -26,6 +26,7 @@
       "/element/view.controls-*.js",
       "/element/view.indicator-*.js",
       "/element/view.site-views-*.js",
+      "/element/w3c-keyname-*.js",
       "/index.json",
       "/packages/echo.*/echo.tmLanguage.compiled.json",
       "/packages/echo.*/manifest.json"

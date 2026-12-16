@@ -38,6 +38,7 @@
       "/element/keys-*.js",
       "/element/lsp-*.js",
       "/element/lsp.editor-*.js",
+      "/element/w3c-keyname-*.js",
       "/packages/echo.*/echo.tmLanguage.compiled.json"
     ]
   },
@@ -81,6 +82,7 @@
       "/element/keys-*.js",
       "/element/lsp-*.js",
       "/element/lsp.editor-*.js",
+      "/element/w3c-keyname-*.js",
       "/packages/roles.*/roles.tmLanguage.compiled.json"
     ]
   },
@@ -124,7 +126,8 @@
       "/element/editor-lsp-*.js",
       "/element/keys-*.js",
       "/element/lsp-*.js",
-      "/element/lsp.editor-*.js"
+      "/element/lsp.editor-*.js",
+      "/element/w3c-keyname-*.js"
     ]
   },
   "lambda-template-rust": {
@@ -168,7 +171,8 @@
       "/element/editor-lsp-*.js",
       "/element/keys-*.js",
       "/element/lsp-*.js",
-      "/element/lsp.editor-*.js"
+      "/element/lsp.editor-*.js",
+      "/element/w3c-keyname-*.js"
     ]
   }
 }
