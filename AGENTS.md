@@ -44,7 +44,7 @@ and not built:
   catalogues in 19 languages (D103); the snapshot seam (D100).
 
 Next, the rest of D133 to D143 (the decision's file comes with the work): every `import()` as the
-value of a `load` property (14 files are still exempt, D135); every validator on `schema.ts`; the
+value of a `load` property (`kernel/registry.ts` is still exempt, D135); every validator on `schema.ts`; the
 facade's forwarders to the features removed (the rest of D137: every feature on the one host,
 `Internals` and `EngineClient` gone, `core/model/` closed by an import rule, are built). Then, by
 D108's table: sessions kept between runs (W22), input during a run (W21), behaviour lost to size
@@ -129,7 +129,7 @@ no other.
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
 | `packages/core/` | the model without a framework (a module per concern, D137; `model/feature.ts`, the one host a feature gets, `FeatureHost`, by concern; `model/core-port.ts`, what a feature of the core's own also gets (known by identity, `coreFeature()`; only what the kernel reserves: `source`, `loadStored`, `fallback`, `remote`, `autorun`, `server`); outside `core/model/` code imports only `model.ts`, `feature.ts`, `events.ts`, `types.ts`, a feature also `core-port.ts` and `since.ts` (`biome.json`); `model/events.ts`, `PlaygroundEvents` and the listeners of `onEvent`), its features (`features/table.ts`, a row per built-in feature with the condition that loads it, and a row per site feature; `features/marks.editor.ts` and `features/lsp.editor.ts`, the two features' editor parts (D138); `layoutOf(host)` in `code-range.ts`, the document's layout read through a host), the editor (`editor.ts`, CodeMirror, with `extend()`, the one way configuration comes in from outside: `editor/extend.ts`; its sheets `editor.css` and `editor-required.css`; `editor/keys.ts`, a control's key pressed in the editor, D138), the highlighter, the language-server session, the controls as data (`controls/builtin.ts`, `CONTROLS`, one row per built-in control with its key; `defineControl()` checked at the call, a key that types or moves refused; a press gets `PlaygroundCore`, what a model and a playground both are), translation (D117, D114, D112, D85, D116, D103, D136, D138) |
 | `packages/view/` | the views in plain DOM: parts that each watch their slice of the model (`playground.ts`, `slices.ts`, `watch.ts`); the regions that only some pages draw, a row each with its place and chunk (`regions.ts`); the item views, a row per kind the framework draws (`items/table.ts`), tried before the site's view (`defineItemView()`, checked at the call) and the renderer's frame; a sheet beside each part that loads later; the page's tokens where an item is shown (`tokens.ts`) (D118, D126, D140) |
-| `packages/element/` | the custom elements; their API (`api.ts`, its attributes' prose keyed by the attribute tables, D139) and modules (`modules.ts`) as data; the build, which modules share a file (`groups.ts`), what a file that is entered names (`named.ts`), the plugin that pins the files by hash (`pinned.ts`), the loader and the embed for a CDN (D69, D108, D88, D135) |
+| `packages/element/` | the custom elements, a small surface over the model (D139): shells with one list of methods (`specs.ts`, `shell.ts`; `ready` gives the model), the implementations in plain DOM on `packages/view` (`playground.ts` forwards the model's events and states and presses a control by its `command`; `control.ts`, `output.ts`, `items.ts` on one bound-view base, `bound.ts`); their API (`api.ts`, its attributes' prose keyed by the attribute tables, D139) and modules (`modules.ts`) as data; the build, which modules share a file (`groups.ts`), what a file that is entered names (`named.ts`), the plugin that pins the files by hash (`pinned.ts`), the loader and the embed for a CDN (D69, D108, D88, D135) |
 | `packages/adapters/` | a wrapper per framework (D87, D89, D127), and `gen/`, which prints every generated file |
 | `packages/astro/`, `packages/markdown/` | the Astro integration (its `inlineScripts`: the hashes of the site's inline scripts in its policy, D139); the Markdown and Vite plugins (D86) |
 | `packages/static/` | a playground as HTML, with no DOM (D86) |
@@ -148,7 +148,7 @@ no other.
 | `docs/decisions/` | a file per decision, and `background.md`, the first plan's other parts (D144) |
 | `changes/` | a fragment per visible change, for the release notes (D82) |
 | `.github/workflows/` | the release workflow, never run (D82) |
-| `biome-plugins/` | the repository's own lint rules, in GritQL, a test of every rule (`plugins.test.ts`) and the test of what a package may import (D111, D132, D133, D134, D135, D136, D137, D138) |
+| `biome-plugins/` | the repository's own lint rules, in GritQL, a test of every rule (`plugins.test.ts`) and the test of what a package may import (D111, D132, D133, D134, D135, D136, D137, D138, D139) |
 | `LICENSES/`, `REUSE.toml`, `CONTRIBUTING.md` | the licence texts, the licence of each path, how to contribute (D73) |
 
 ## Commands
