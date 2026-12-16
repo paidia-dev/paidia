@@ -438,10 +438,11 @@ export class Model extends EventTarget {
   async reset(): Promise<void> {
     const l = this.#m.session.conn;
     this.cancel();
-    // This playground's session, or every one (D145).
+    // This playground's session (D145). Without one there is nothing of its own in the worker to
+    // forget, and the others' sessions are not its to end (D98).
     const session = sessionName(this.#m);
-    if (l && l.state.kind === "ready")
-      await l.call(METHOD.reset, session === undefined ? {} : { session }).catch(() => {});
+    if (l && l.state.kind === "ready" && session !== undefined)
+      await l.call(METHOD.reset, { session }).catch(() => {});
     clearOutputs(this.#m);
     if (this.#m.attach.editor) this.#m.attach.editor.setText(this.#m.document.original);
     else {

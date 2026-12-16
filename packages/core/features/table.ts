@@ -128,6 +128,12 @@ export const FEATURES: readonly AnyFeatureRow[] = [
     load: () => import("./remote.ts").then((m) => m.remote),
   },
   {
+    name: "session",
+    // Playgrounds with one session's name share an environment of the worker (D98).
+    when: { option: (o) => o.session !== undefined },
+    load: () => import("./session.ts").then((m) => m.session),
+  },
+  {
     name: "share",
     when: { option: (o) => Boolean(o.share) },
     load: () => import("./share.ts").then((m) => m.share),

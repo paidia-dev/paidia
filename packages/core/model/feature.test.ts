@@ -743,7 +743,7 @@ describe("a session's name (D145)", () => {
     expect(Object.hasOwn(produced()[0]?.params, "session")).toBe(false);
   });
 
-  it("is the one `reset()` forgets, or every one without the option", async () => {
+  it("is the one `reset()` forgets; without the option `reset()` forgets none (D98)", async () => {
     const resets = (heard: Said[]) =>
       heard.filter((m) => m.method === "playground/reset").map((m) => m.params);
     const named = spokenModel({ session: "nb" }, answers);
@@ -753,7 +753,7 @@ describe("a session's name (D145)", () => {
     const bare = spokenModel({}, answers);
     await bare.model.run("run");
     await bare.model.reset();
-    expect(resets(bare.heard)).toEqual([{}]);
+    expect(resets(bare.heard)).toEqual([]);
   });
 });
 

@@ -637,7 +637,8 @@ params?: { session?: string }
 ```
 
 Forget the session named, or every session and environment when none is. The reader pressed
-Reset.
+Reset. The host this repository builds names the session of the playground reset; a playground
+without one sends none, since its runs are fresh (D98).
 
 `$/cancelRequest` applies to `produce` and `action`. Answer a cancelled request with
 error -32800, or at least stop streaming: the host uses nothing more of it, and waits for its end

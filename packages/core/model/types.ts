@@ -317,6 +317,35 @@ export interface InputKeys {
 }
 
 /**
+ * Why a session's environment is gone (D98): a run took longer than its limit (`ms`), or the
+ * engine stopped for another reason.
+ */
+export interface SessionLost {
+  readonly cause: "timeout" | "crash";
+  /** The limit that was passed, for `timeout`. */
+  readonly ms?: number;
+}
+
+/** What a playground in a session says of it (D98). */
+export interface SessionState {
+  /** The session's name, as the page gave it. */
+  readonly name: string;
+  /** The runs the session's environment has had, all its playgrounds together. */
+  readonly runs: number;
+  /** This playground's own latest run in it (1 is the environment's first run), if it has one. */
+  readonly run?: number;
+  /** The code changed since that run. */
+  readonly edited: boolean;
+  /** The environment is gone: its outputs are stale, and the next run starts a fresh one. */
+  readonly lost?: SessionLost;
+}
+
+/** The key of the `session` feature (D98): none without `session`. */
+export interface SessionKeys {
+  readonly session: SessionState | undefined;
+}
+
+/**
  * Everything a view draws, immutable: the same object until something changes
  * (`Object.is`), and every part that did not change keeps its identity. The facade has every
  * key from the start, a feature's empty until it is installed (D117).
@@ -327,7 +356,8 @@ export type PlaygroundSnapshot = ModelSnapshot &
   MarksKeys &
   DiffKeys &
   DegradationsKeys &
-  InputKeys;
+  InputKeys &
+  SessionKeys;
 
 /**
  * A run: awaitable (it settles with the `RunResult`, as `run()` always did),

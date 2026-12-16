@@ -6,7 +6,9 @@
  * (`dependency-cycle`, `dependency-language`, `dependency-missing`).
  *
  * The cells it builds on are parts of the document before the reader's own, each with who wrote
- * it (D115): the most foreign part decides the engine and what a press admits. The feature owns
+ * it (D115): the most foreign part decides the engine and what a press admits. A part that ran in
+ * this run's environment already, as the `session` feature says (D98), stays in the language
+ * server's document and out of the text a run in the session sends (`inSession`). The feature owns
  * `uses` and `usesError` of the snapshot. A playground with an `id` is found by the others
  * without it; the table loads it only for a playground that has a `dependsOn`, so a page with
  * none downloads nothing of it. An editor takes what the dependencies contribute a moment after
@@ -18,6 +20,7 @@ import type { FeatureHost } from "../model/feature.ts";
 import { textSince } from "../model/since.ts";
 import type { CellsKeys } from "../model/types.ts";
 import type { Provenance } from "../storage.ts";
+import type { SessionApi } from "./session.ts";
 
 /** What `feature("cells")` gives. */
 export interface CellsApi {
@@ -56,6 +59,23 @@ export const cells = coreFeature({
     /** The list of cells this one builds on that `watch()` followed. */
     let declared = model.dependsOn;
     let gone = false;
+    /**
+     * The session feature of this playground, once it is in: it alone knows which cells ran in the
+     * environment this run names. Until then no part is left out of a run: each runs whole.
+     */
+    let session: SessionApi | undefined;
+    let asked = false;
+    const askSession = (): void => {
+      if (asked || host.options().session === undefined) return;
+      asked = true;
+      void model.feature("session").then(
+        (api) => {
+          session = api;
+        },
+        () => {},
+      );
+    };
+    askSession();
 
     const chain = () => chainOf(self, registry);
     const usesError = (): CellsKeys["usesError"] => {
@@ -68,6 +88,7 @@ export const cells = coreFeature({
     }));
 
     const contribution = host.document.contribute(() => {
+      askSession();
       const { cells: found, error } = chain();
       if (error) return { error };
       return {
@@ -80,6 +101,7 @@ export const cells = coreFeature({
             code: c.code,
             provenance: provenanceOf(c),
             since: textSince(c[CELL]),
+            inSession: session?.ran(c) === true,
           })),
       };
     });

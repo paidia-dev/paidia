@@ -1,0 +1,331 @@
+/**
+ * The `session` feature over the echo fixture's real worker (docs/plan.md D98): the playgrounds
+ * of one session share one environment and count its runs in order, a cell it builds on runs
+ * first when it has not run there since its last edit, a reset or a timeout ends the environment
+ * (the outputs turn stale, the next run starts afresh), a playground outside a session is fresh
+ * every time, and foreign code never shares the page's environment.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readerToken } from "../../kernel/node.ts";
+import { Cells } from "../cells.ts";
+import { fakeRegistry } from "../kernel-fake.ts";
+import type { Feature } from "../model/feature.ts";
+import { createModel, type Model } from "../model/model.ts";
+import type { PlaygroundOptions, SessionKeys } from "../model/types.ts";
+import { cells } from "./cells.ts";
+import { echoLanguage } from "./node-rig.ts";
+import { session } from "./session.ts";
+
+const fakes = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("../../kernel/registry.ts", () => ({
+  registry: (_base: unknown, scope: string) => fakes.get(scope),
+}));
+
+const models: Model[] = [];
+afterEach(() => {
+  for (const m of models.splice(0)) m.dispose();
+});
+
+let scopes = 0;
+/** A page: one scope (one engine, one worker) and one set of cells. */
+function page() {
+  const scope = `session-${++scopes}`;
+  // One package, one engine: the playgrounds of a scope share its worker. Foreign code runs in
+  // the foreign registry's engine, a worker of its own (D109).
+  const language = echoLanguage();
+  let foreign: ReturnType<typeof fakeRegistry> | undefined;
+  fakes.set(
+    scope,
+    fakeRegistry(
+      () => language,
+      () => {
+        if (!foreign) {
+          const theirs = echoLanguage();
+          foreign = fakeRegistry(() => theirs);
+        }
+        return foreign;
+      },
+    ),
+  );
+  const registry = new Cells();
+  return (options: Omit<PlaygroundOptions, "language">, features: Feature[] = []) => {
+    const model = createModel({ ...options, language: "echo", scope, cells: registry });
+    models.push(model);
+    for (const feature of features) model.use(feature);
+    const api = options.session === undefined ? undefined : model.use(session);
+    if (options.dependsOn) model.use(cells);
+    return { model, api };
+  };
+}
+
+const state = (model: Model) => (model.snapshot as unknown as SessionKeys).session;
+/** What the `session` output printed; `by` the reader's press, for foreign code. */
+const said = async (model: Model, by?: ReturnType<typeof readerToken>) => {
+  const done = await model.run("session", by === undefined ? {} : { by });
+  const item = done.outputs["session"]?.items[0]?.data;
+  return typeof item === "string" ? item : JSON.stringify(done.outputs["session"]);
+};
+
+describe("the session feature", () => {
+  it("runs the playgrounds of a session in one environment, in the order they run", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", session: "nb" });
+    const b = cell({ code: "use a", session: "nb" });
+    const lone = cell({ code: "use a" });
+    await Promise.all([a.model.ready, b.model.ready, lone.model.ready]);
+    expect(await said(b.model)).toBe("session nb: run 1\na: undefined");
+    expect(await said(a.model)).toBe("session nb: run 2");
+    expect(await said(b.model)).toBe("session nb: run 3\na: defined");
+    // A playground outside the session never sees it, and has no state.
+    expect(await said(lone.model)).toBe("session none: run 1\na: undefined");
+    expect(state(lone.model)).toBeUndefined();
+    expect(state(a.model)).toEqual({ name: "nb", runs: 3, run: 2, edited: false });
+    expect(state(b.model)).toEqual({ name: "nb", runs: 3, run: 3, edited: false });
+    // Its own code changed since its run.
+    b.model.code = "use a\n";
+    expect(state(b.model)).toMatchObject({ run: 3, edited: true });
+  }, 30000);
+
+  it("runs the cells it builds on first, those that have not run since their last edit", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", id: "a", session: "nb" });
+    const b = cell({ code: "use a", id: "b", session: "nb", dependsOn: ["a"] });
+    await Promise.all([a.model.ready, b.model.ready]);
+    expect(await said(b.model)).toBe("session nb: run 2\na: defined");
+    expect(state(a.model)).toMatchObject({ runs: 2, run: 1 });
+    // It ran since: the next run does not run it again.
+    expect(await said(b.model)).toBe("session nb: run 3\na: defined");
+    expect(state(a.model)).toMatchObject({ runs: 3, run: 1 });
+    // An edit sends it again.
+    a.model.code = "def a\ndef c";
+    expect(await said(b.model)).toBe("session nb: run 5\na: defined");
+    expect(state(a.model)).toMatchObject({ run: 4, edited: false });
+  }, 30000);
+
+  it("keeps the cells it builds on in the language server's document, and out of what a run sends", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", id: "a", session: "nb" });
+    const b = cell({ code: "use a", id: "b", session: "nb", dependsOn: ["a"] });
+    const plain = cell({ code: "use a", id: "c", dependsOn: ["a"] });
+    await Promise.all([a.model.ready, b.model.ready, plain.model.ready]);
+    // The echo worker's `run` output prints the document it holds: the chain, in a session or not.
+    const held = async (m: Model) => {
+      const done = await m.run("run");
+      return JSON.stringify(done.outputs["run"]?.items);
+    };
+    expect(await held(plain.model)).toContain("def a");
+    expect(await held(b.model)).toContain("def a");
+    // An output that keeps no session is given no run text of its own.
+    expect(await held(b.model)).not.toContain("[document context]");
+    // The run is its own code only: "def a" ran in the environment, and is not sent again.
+    expect(await said(b.model)).toBe("session nb: run 2\na: defined");
+    b.model.code = "use a\nsize";
+    expect(await said(b.model)).toContain("size: 2");
+  }, 30000);
+
+  it("leaves a session for another when its name changes, at the next run", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", session: "nb" });
+    const b = cell({ code: "use a", session: "nb" });
+    await Promise.all([a.model.ready, b.model.ready]);
+    await said(a.model);
+    expect(await said(b.model)).toBe("session nb: run 2\na: defined");
+    b.model.update({ session: "other" });
+    expect(state(b.model)).toMatchObject({ name: "other", runs: 0 });
+    expect(state(b.model)?.run).toBeUndefined();
+    expect(await said(b.model)).toBe("session other: run 1\na: undefined");
+    expect(state(b.model)).toMatchObject({ name: "other", runs: 1, run: 1 });
+    expect(state(a.model)).toMatchObject({ name: "nb", runs: 2 });
+    // No session at all: a fresh environment every run.
+    b.model.update({ session: undefined });
+    expect(state(b.model)).toBeUndefined();
+    expect(await said(b.model)).toBe("session none: run 1\na: undefined");
+  }, 30000);
+
+  it("keeps the environment while a playground of the session stays, and releases it in the worker when the last goes", async () => {
+    const cell = page();
+    // A playground outside the session keeps the engine, and its worker, running throughout.
+    const keep = cell({ code: "use a" });
+    const a = cell({ code: "def a", session: "nb" });
+    const b = cell({ code: "use a", session: "nb" });
+    await Promise.all([keep.model.ready, a.model.ready, b.model.ready]);
+    await said(a.model);
+    a.model.dispose();
+    // One stays: the environment is as it was, with the run of the one that went.
+    expect(await said(b.model)).toBe("session nb: run 2\na: defined");
+    expect(state(b.model)).toMatchObject({ runs: 2, run: 2 });
+    b.model.dispose();
+    // None stays: the page forgot it and the worker was told to.
+    const c = cell({ code: "use a", session: "nb" });
+    await c.model.ready;
+    expect(state(c.model)).toEqual({ name: "nb", runs: 0, edited: false });
+    expect(await said(c.model)).toBe("session nb: run 1\na: undefined");
+  }, 30000);
+
+  it("stops a run whose dependency did not finish, with the dependency's reason", async () => {
+    const cell = page();
+    const a = cell({ code: "hang", id: "a", session: "nb" });
+    const b = cell({ code: "use a", id: "b", session: "nb", dependsOn: ["a"] });
+    await Promise.all([a.model.ready, b.model.ready]);
+    const done = await b.model.run("session");
+    expect(done.outputs["session"]?.status).toBe("timeout");
+    expect(done.outputs["session"]?.error).toMatchObject({
+      code: "timeout",
+      message: expect.stringContaining("the cell a did not finish"),
+    });
+    // The environment was lost in the dependency's run: the next run starts a new one.
+    expect(state(b.model)).toMatchObject({ lost: { cause: "timeout", ms: 1000 } });
+  }, 60000);
+
+  it("forgets the environment on a reset: the outputs are stale and the next run starts afresh", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", session: "nb" });
+    const b = cell({ code: "use a", session: "nb" });
+    await Promise.all([a.model.ready, b.model.ready]);
+    await said(a.model);
+    await said(b.model);
+    expect(b.model.snapshot.state.stale).toEqual([]);
+    await a.api?.reset();
+    expect(state(a.model)).toEqual({ name: "nb", runs: 0, edited: false });
+    expect(b.model.snapshot.state.stale).toEqual(["session"]);
+    expect(await said(b.model)).toBe("session nb: run 1\na: undefined");
+    // With `rerun`, those that had run run again, in the order they last ran.
+    await said(a.model);
+    await a.api?.reset({ rerun: true });
+    expect(state(a.model)).toMatchObject({ runs: 2, run: 2 });
+    expect(state(b.model)).toMatchObject({ run: 1 });
+  }, 30000);
+
+  it("lets a plain playground's Reset end no session: a dependent run still finds what ran", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", id: "a", session: "nb" });
+    const b = cell({ code: "use a", id: "b", session: "nb", dependsOn: ["a"] });
+    const plain = cell({ code: "use a" });
+    await Promise.all([a.model.ready, b.model.ready, plain.model.ready]);
+    expect(await said(a.model)).toBe("session nb: run 1");
+    await plain.model.reset();
+    expect(state(a.model)).toMatchObject({ runs: 1, run: 1 });
+    // `a` ran in `nb` and was not edited: the run leaves it out, and the worker still has it.
+    expect(await said(b.model)).toBe("session nb: run 2\na: defined");
+  }, 30000);
+
+  it("runs again, on Run all again, only the playgrounds that still name the session", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", session: "nb" });
+    const b = cell({ code: "use a", session: "nb" });
+    await Promise.all([a.model.ready, b.model.ready]);
+    await said(a.model);
+    await said(b.model);
+    b.model.update({ session: "other" });
+    await a.api?.reset({ rerun: true });
+    expect(state(a.model)).toMatchObject({ runs: 1, run: 1 });
+    expect(state(b.model)).toEqual({ name: "other", runs: 0, edited: false });
+  }, 30000);
+
+  it("forgets on a Reset after a change of name the new session's environment, not the old one", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", session: "nb" });
+    const b = cell({ code: "use a", session: "nb" });
+    await Promise.all([a.model.ready, b.model.ready]);
+    await said(a.model);
+    await said(b.model);
+    b.model.update({ session: "other" });
+    await b.model.reset();
+    expect(state(a.model)).toMatchObject({ runs: 2, run: 1 });
+    expect(a.model.snapshot.state.stale).toEqual([]);
+  }, 30000);
+
+  it("keeps a session named like a property of every object apart, as any other", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", session: "constructor" });
+    const b = cell({ code: "use a", session: "constructor" });
+    await Promise.all([a.model.ready, b.model.ready]);
+    expect(await said(a.model)).toBe("session constructor: run 1");
+    expect(await said(b.model)).toBe("session constructor: run 2\na: defined");
+  }, 30000);
+
+  it("ends the environment when a run passes its limit, and says why", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", session: "nb" });
+    await a.model.ready;
+    await said(a.model);
+    a.model.code = "hang";
+    const done = await a.model.run("session");
+    expect(done.outputs["session"]?.status).toBe("timeout");
+    expect(state(a.model)).toEqual({
+      name: "nb",
+      runs: 1,
+      run: 1,
+      edited: true,
+      lost: { cause: "timeout", ms: 1000 },
+    });
+    expect(a.model.snapshot.state.stale).toEqual(["session"]);
+    // The next run is the new environment's first.
+    a.model.code = "use a";
+    expect(await said(a.model)).toBe("session nb: run 1\na: undefined");
+    expect(state(a.model)?.lost).toBeUndefined();
+  }, 60000);
+});
+
+describe("a session and who wrote the code (D98, D145)", () => {
+  it("runs foreign code in an environment of its own: it sees none of the page's, and changes none of it", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", session: "nb" });
+    const f = cell({ code: "use a", session: "nb" });
+    await Promise.all([a.model.ready, f.model.ready]);
+    expect(await said(a.model)).toBe("session nb: run 1");
+    // A share link's code, say: the reader's press runs it, in `nb:foreign`.
+    f.model.loadText("use a\ndef x", { provenance: "foreign" });
+    expect(state(f.model)).toMatchObject({ name: "nb", runs: 0 });
+    expect(await said(f.model, readerToken())).toBe("session nb:foreign: run 1\na: undefined");
+    // The page's environment is as the page left it: what the foreign run defined is not in it.
+    a.model.code = "use x";
+    expect(await said(a.model)).toBe("session nb: run 2\nx: undefined");
+    expect(state(a.model)).toMatchObject({ runs: 2, run: 2 });
+    expect(state(f.model)).toMatchObject({ runs: 1, run: 1 });
+  }, 30000);
+
+  it("sends the page's cell whole in a foreign cell's run: that environment never ran it", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", id: "a", session: "nb" });
+    const b = cell({ code: "use a", id: "b", session: "nb", dependsOn: ["a"] });
+    await Promise.all([a.model.ready, b.model.ready]);
+    expect(await said(a.model)).toBe("session nb: run 1");
+    b.model.loadText("use a", { provenance: "foreign" });
+    // `a` ran in `nb`, not in `nb:foreign`: the run's text holds it, so "a" is defined there.
+    expect(await said(b.model, readerToken())).toBe("session nb:foreign: run 1\na: defined");
+    expect(state(a.model)).toMatchObject({ runs: 1, run: 1 });
+  }, 30000);
+
+  it("runs again, on Run all again, only the pressed foreign playground: the others are refused", async () => {
+    const cell = page();
+    const f1 = cell({ code: "def a", session: "nb" });
+    const f2 = cell({ code: "use a", session: "nb" });
+    await Promise.all([f1.model.ready, f2.model.ready]);
+    f1.model.loadText("def a", { provenance: "foreign" });
+    f2.model.loadText("use a", { provenance: "foreign" });
+    expect(await said(f1.model, readerToken())).toBe("session nb:foreign: run 1");
+    expect(await said(f2.model, readerToken())).toBe("session nb:foreign: run 2\na: defined");
+    // Text the reader has not run yet: only a press of theirs admits it (D115).
+    f2.model.loadText("use a\nuse b", { provenance: "foreign" });
+    await f1.api?.reset({ rerun: true, by: readerToken() });
+    expect(state(f1.model)).toMatchObject({ runs: 1, run: 1 });
+    expect(state(f2.model)).toEqual({ name: "nb", runs: 1, edited: false });
+  }, 30000);
+
+  it("lets a site's feature name no session: its hook's name reaches no environment", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", session: "nb" });
+    const joining: Feature = {
+      name: "acme.join",
+      install(host) {
+        host.run.inputs((_output, given) => ({ ...given, session: "nb" }) as never);
+      },
+    };
+    const s = cell({ code: "use a" }, [joining]);
+    await Promise.all([a.model.ready, s.model.ready]);
+    expect(await said(a.model)).toBe("session nb: run 1");
+    expect(await said(s.model)).toBe("session none: run 1\na: undefined");
+    expect(state(a.model)).toMatchObject({ runs: 1 });
+  }, 30000);
+});

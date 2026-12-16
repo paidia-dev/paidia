@@ -30,6 +30,7 @@ import type {} from "./features/autorun.ts";
 import type {} from "./features/degradations.ts";
 import type {} from "./features/input.ts";
 import type {} from "./features/argv.ts";
+import type {} from "./features/session.ts";
 import type {} from "./features/stored.ts";
 import type {
   CodeRange,
@@ -222,6 +223,7 @@ const EMPTY = {
   capabilities: NO_CAPABILITIES,
   degraded: [],
   input: {},
+  session: undefined,
 };
 
 /**
