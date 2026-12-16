@@ -21,7 +21,7 @@ import {
   type PlaygroundOptions,
   type PlaygroundUpdate,
 } from "../core/facade.ts";
-import type { PlaygroundEvents } from "../core/model/events.ts";
+import { forwarded, type PlaygroundEvents } from "../core/model/events.ts";
 import type { InputKind } from "../core/model/types.ts";
 import type { Storage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
@@ -133,7 +133,7 @@ export function forward(
   detail: unknown,
   init: { readonly cancelable: boolean },
 ): boolean {
-  if (!name.startsWith("playground-") && !name.includes(".")) return true;
+  if (!forwarded(name)) return true;
   return host.dispatchEvent(
     new CustomEvent(name, { detail, bubbles: true, composed: true, cancelable: init.cancelable }),
   );
@@ -431,7 +431,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#made = this.#identity();
     this.#pageText = this.#pageCode();
     this.#reported = [];
-    // Every event the model dispatches, the framework's and a site feature's, reaches the page
+    // Every event the model makes, the framework's and a site feature's, reaches the page
     // from the element (D137). The change of the code is the form control's first (D118).
     const offEvents = model.onEvent((name, detail, init) =>
       name === "playground-change"

@@ -28,11 +28,12 @@ import {
 } from "./document.ts";
 import { editorPartsChanged } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
-import type {
-  PlaygroundEventDetailListener,
-  PlaygroundEventForwarder,
-  PlaygroundEventListener,
-  PlaygroundEvents,
+import {
+  forwarded,
+  type PlaygroundEventDetailListener,
+  type PlaygroundEventForwarder,
+  type PlaygroundEventListener,
+  type PlaygroundEvents,
 } from "./events.ts";
 import type {
   EditorPart,
@@ -120,11 +121,6 @@ function stateName(feature: string, own: boolean, name: string): boolean {
     STATE_NAME.test(vendor) &&
     STATE_NAME.test(name.slice(vendor.length + 2))
   );
-}
-
-/** An event's name the model dispatches and forwards: the framework's own, or a third party's with a dot. */
-export function forwarded(name: string): boolean {
-  return name.startsWith("playground-") || name.includes(".");
 }
 
 export function use<Api>(me: Parts, feature: Feature<Api> | CoreFeature<Api>): Api {

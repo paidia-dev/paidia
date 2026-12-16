@@ -9,6 +9,14 @@ import type { ItemsDetail } from "../../data/snapshot.ts";
 import type { TextChange } from "../changes.ts";
 import type { CodeRange, Diagnostic, PlaygroundState } from "./types.ts";
 
+/**
+ * An event's name the model dispatches and forwards: the framework's own (`playground-…`), or a
+ * site feature's, with a dot. Never a platform event's (`click`, `submit`, `command`).
+ */
+export function forwarded(name: string): boolean {
+  return name.startsWith("playground-") || name.includes(".");
+}
+
 /** Each event's detail, by the event's name. */
 export interface PlaygroundEvents {
   /** The package, the engine, the server or the editor changed state. */
