@@ -47,11 +47,13 @@ import {
   CloseCodes,
   ErrorCodes,
   formatIssues,
+  type Id,
   type Item,
   l10nFile,
   itemsToText,
   type Manifest,
   manifestSchema,
+  METHOD,
   METHODS,
   type OutputDecl,
   type ProduceResult,
@@ -129,6 +131,13 @@ export interface KitOptions {
    * package, so the package names it.
    */
   invalid?: { text: string };
+  /**
+   * The lines the reader types for a program that asks while it runs (`playground/input`, D97):
+   * the kit names the host feature `input`, answers each request with the next line, then with
+   * the end of input, and fails a request whose params do not fit the row or that names no
+   * running `produce`. Without it the kit names no host feature, and a worker reads `stdin`.
+   */
+  input?: readonly string[];
   /** Per-request patience, ms; a package's own timeouts apply on top. */
   patienceMs?: number;
   /**
@@ -151,6 +160,33 @@ export interface RemoteOptions {
 }
 
 type Position = { line: number; character: number };
+
+/**
+ * Answers a worker's `playground/input` (D97) with the next of `lines`, then the end of input,
+ * and reports a request whose params do not fit the row or that names no running `produce`.
+ */
+function answerInput(
+  client: Client,
+  lines: readonly string[],
+  running: ReadonlySet<Id>,
+  fail: (why: string) => void,
+): void {
+  let next = 0;
+  client.onRequest(METHOD.input.name, (params) => {
+    const checked = validate(METHOD.input.params, params);
+    const why = !checked.ok
+      ? formatIssues(checked.issues)
+      : !running.has(checked.value.request)
+        ? "request is not a running produce"
+        : undefined;
+    if (why !== undefined) {
+      fail(`${METHOD.input.name}: ${why}`);
+      throw new Error(why);
+    }
+    const line = lines[next++];
+    return line === undefined ? { eof: true } : { text: line };
+  });
+}
 
 /**
  * A hover's contents as the reader sees them, in plain text: the strings,
@@ -578,9 +614,13 @@ async function checkVariant(
         {
           processId: null,
           rootUri: null,
-          // The kit names no host features and gives the locale a page would (D84).
+          // The kit names `input` only with lines to answer, and gives the locale a page would (D84).
           locale: "en",
-          capabilities: { experimental: { playground: { version: 1, kinds: [], features: [] } } },
+          capabilities: {
+            experimental: {
+              playground: { version: 1, kinds: [], features: options.input ? ["input"] : [] },
+            },
+          },
         },
         { timeoutMs: patience },
       )
@@ -840,6 +880,19 @@ async function checkVariant(
       }
       streamed.set(params.request, list);
     });
+    // The produces that run now: a request for input names one of them.
+    const running = new Set<Id>();
+    const track = <P extends { readonly id: Id; readonly result: Promise<unknown> }>(
+      pending: P,
+    ) => {
+      running.add(pending.id);
+      void pending.result.then(
+        () => running.delete(pending.id),
+        () => running.delete(pending.id),
+      );
+      return pending;
+    };
+    if (options.input) answerInput(client, options.input, running, (why) => malformed.push(why));
     const produce = async (
       output: OutputDecl,
       uri: string,
@@ -865,18 +918,20 @@ async function checkVariant(
       // `selection` gets the whole text; `position` an empty range at the caret.
       const caret = hidden.caret === "end" ? end : start;
       const range = output.needs === "position" ? { start: caret, end: caret } : { start, end };
-      const pending = client.request<ProduceResult>(
-        METHODS.produce,
-        {
-          output: output.id,
-          textDocument: { uri },
-          trigger,
-          ...(output.needs ? { range } : {}),
-          ...(hidden.firstLine ? { firstLine: hidden.firstLine } : {}),
-          ...(hidden.context ? { context: hidden.context } : {}),
-          ...hidden.inputs,
-        },
-        { timeoutMs: patience },
+      const pending = track(
+        client.request<ProduceResult>(
+          METHODS.produce,
+          {
+            output: output.id,
+            textDocument: { uri },
+            trigger,
+            ...(output.needs ? { range } : {}),
+            ...(hidden.firstLine ? { firstLine: hidden.firstLine } : {}),
+            ...(hidden.context ? { context: hidden.context } : {}),
+            ...hidden.inputs,
+          },
+          { timeoutMs: patience },
+        ),
       );
       const result = await pending.result;
       const items = [...(streamed.get(pending.id) ?? [])];
@@ -1119,10 +1174,12 @@ async function checkVariant(
     const output = manifest.outputs.find((o) => o.triggers.includes("run")) ?? manifest.outputs[0];
     if (first && output) {
       const uri = open("cancel", await readFile(join(dir, first.path), "utf8"));
-      const pending = client.request(
-        METHODS.produce,
-        { output: output.id, textDocument: { uri }, trigger: output.triggers[0] ?? "run" },
-        { timeoutMs: 250 + (output.timeoutMs ?? 5000) },
+      const pending = track(
+        client.request(
+          METHODS.produce,
+          { output: output.id, textDocument: { uri }, trigger: output.triggers[0] ?? "run" },
+          { timeoutMs: 250 + (output.timeoutMs ?? 5000) },
+        ),
       );
       pending.cancel();
       await pending.result.then(

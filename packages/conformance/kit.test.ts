@@ -253,6 +253,60 @@ describe.concurrent("the conformance kit", () => {
     expect(await again("hello, world\n")).toMatch(/FAIL server:js: Run on world: printed/);
   });
 
+  describe("a program that asks for input (D97)", () => {
+    /** The echo worker, whose Run asks for lines until the end of input: ok only if it heard alpha and beta. */
+    const asking = () =>
+      echo((server) =>
+        server
+          .replace(
+            "var documents = {};",
+            `var documents = {};
+var waiting = {};
+function ask(id) {
+  return new Promise(function (resolve) {
+    waiting["w" + id] = resolve;
+    postMessage(JSON.stringify({ jsonrpc: "2.0", id: "w" + id, method: "playground/input", params: { request: id, prompt: "Name?" } }));
+  });
+}
+function hear(id, got) {
+  return ask(id).then(function (r) {
+    if (r.text === undefined) return got;
+    got.push(r.text);
+    return hear(id, got);
+  });
+}`,
+          )
+          .replace(
+            "  if (m.id === undefined) return;",
+            '  if (m.id === undefined) return;\n  if (typeof m.id === "string" && waiting[m.id]) {\n    waiting[m.id](m.result || {});\n    delete waiting[m.id];\n    return;\n  }',
+          )
+          .replace(
+            "return started.then(function (greeting) {",
+            "return hear(m.id, []).then(function (got) { return started.then(function (greeting) {",
+          )
+          .replace(
+            'result: { status: "ok", items: [{ kind: "text/x-ansi"',
+            'result: { status: got.join(",") === "alpha,beta" ? "ok" : "error", items: [{ kind: "text/x-ansi"',
+          )
+          .replace(
+            '\n      });\n    }\n    if (m.params.output === "session")',
+            '\n      }); });\n    }\n    if (m.params.output === "session")',
+          ),
+      );
+
+    it("answers each request from the `input` option, then with the end of input", async () => {
+      expect(
+        report(await checkPackage(await asking(), { ...options, input: ["alpha", "beta"] })),
+      ).not.toContain("FAIL");
+    });
+
+    it("names no feature without the option: the request is refused and the program hears nothing", async () => {
+      expect(report(await checkPackage(await asking(), options))).toMatch(
+        /FAIL server:js: Run on world: statuses run: error, expected ok/,
+      );
+    });
+  });
+
   it("prints code as a block of its own", () => {
     expect(
       printedText([
