@@ -34,6 +34,7 @@
       "/blobs/*.txt",
       "/element/editor-lsp-*.js",
       "/element/lsp-*.js",
+      "/element/lsp.editor-*.js",
       "/frame/wasm/*.html"
     ]
   }

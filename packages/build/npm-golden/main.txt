@@ -22,7 +22,6 @@ cdn/element/core.controls.press-HASH.js
 cdn/element/core.graph-HASH.js
 cdn/element/core.highlight-translate-HASH.js
 cdn/element/dagre-HASH.js
-cdn/element/data.fence-HASH.js
 cdn/element/define.js
 cdn/element/degradations-HASH.js
 cdn/element/diagnose-HASH.js
@@ -53,10 +52,12 @@ cdn/element/keys-HASH.js
 cdn/element/launch-remote-HASH.js
 cdn/element/loader.js
 cdn/element/lsp-HASH.js
+cdn/element/lsp.editor-HASH.js
 cdn/element/marked-HASH.js
 cdn/element/markers-HASH.js
 cdn/element/marks-HASH.js
 cdn/element/marks-sheet-HASH.js
+cdn/element/marks.editor-HASH.js
 cdn/element/output-HASH.js
 cdn/element/pane-HASH.js
 cdn/element/pane-toolbar-HASH.js
@@ -211,7 +212,9 @@ dist/core/features/degradations.js
 dist/core/features/diff.js
 dist/core/features/examples.js
 dist/core/features/input.js
+dist/core/features/lsp.editor.js
 dist/core/features/lsp.js
+dist/core/features/marks.editor.js
 dist/core/features/marks.js
 dist/core/features/remote.js
 dist/core/features/share.js
@@ -231,7 +234,6 @@ dist/core/model/document.js
 dist/core/model/editor-attach.js
 dist/core/model/errors.js
 dist/core/model/hosts.js
-dist/core/model/internals.js
 dist/core/model/model.js
 dist/core/model/outputs.js
 dist/core/model/session.js
