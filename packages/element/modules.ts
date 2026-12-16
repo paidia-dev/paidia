@@ -569,6 +569,16 @@ export const MODULES = {
     entry: "core/controls/server.ts",
     reach: "page",
   },
+  "control-session": {
+    holds: "the Reset session and Run all again controls (D98, D130)",
+    by: [
+      'the session chip, `reset-session` or `rerun-session` in a toolbar, `<paidia-control name="reset-session">`, `command="--reset-session"` or `command="--rerun-session"`',
+    ],
+    loads: "use",
+    needs: ["playground"],
+    entry: "core/controls/session-reset.ts",
+    reach: "page",
+  },
   examples: {
     holds: "the `examples` feature (D117): the package's example programs",
     by: ['the examples menu, `feature("examples")`'],
@@ -599,6 +609,24 @@ export const MODULES = {
     loads: "active",
     needs: ["playground", "storage-codec"],
     entry: "core/features/share.ts",
+    reach: "page",
+  },
+  session: {
+    holds:
+      "the `session` feature (D98): playgrounds of one session share the worker's environment, in the order they run",
+    by: ["a playground with `session`"],
+    loads: "near",
+    needs: ["playground"],
+    entry: "core/features/session.ts",
+    reach: "page",
+  },
+  "session-chip": {
+    holds:
+      "a region: the session chip at the end of the toolbar, its runs, Reset session, why it ended (D98, D140)",
+    by: ["a playground with `session`, once its feature is in"],
+    loads: "use",
+    needs: ["playground"],
+    entry: "view/session-chip.ts",
     reach: "page",
   },
   markdown: {

@@ -242,3 +242,22 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
   expect(await reported(page), "violations").toEqual([]);
   expect(found, found.join("\n")).toEqual([]);
 });
+
+test("the session chip draws with no Trusted Types violation", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const found = await watch(page);
+  await page.goto(`${server.url}/sessions.html`);
+  test.skip(
+    !(await page.evaluate(() => "trustedTypes" in window)),
+    "this browser has no Trusted Types",
+  );
+  const a = page.locator("#a");
+  await expect(a.locator(".pg-session")).toContainText("Session nb · 0 runs");
+  await a.evaluate((e) => (e as unknown as { run(o: string): Promise<unknown> }).run("session"));
+  await expect(a.locator(".pg-session")).toContainText("Run 1");
+  await a.locator(".pg-session").getByRole("button", { name: "Reset session" }).click();
+  await expect(a.locator(".pg-session")).toContainText("Session nb · 0 runs");
+  expect(await reported(page), "violations").toEqual([]);
+  expect(found, found.join("\n")).toEqual([]);
+});

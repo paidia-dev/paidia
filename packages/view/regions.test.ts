@@ -31,18 +31,20 @@ const at = (s: PlaygroundSnapshot, output?: string) =>
   Object.fromEntries(regions.pick(s, { output }).map((value, i) => [names[i], value]));
 
 describe("the regions' rows", () => {
-  it("are the input fields below the code and the remote's question at an output's start", () => {
+  it("are the input fields below the code, the remote's question at an output's start, the session chip at the toolbar's end", () => {
     expect(REGIONS.map((row) => [row.name, row.place])).toEqual([
       ["input-fields", "below-code"],
       ["remote-notice", "output-start"],
+      ["session-chip", "toolbar-end"],
     ]);
   });
 
   it("show nothing without a place, and nothing on a snapshot that asks for nothing", () => {
-    expect(regions.pick(snapshot(), undefined)).toEqual([undefined, undefined]);
+    expect(regions.pick(snapshot(), undefined)).toEqual([undefined, undefined, undefined]);
     expect(at(snapshot(), "run")).toEqual({
       "input-fields": undefined,
       "remote-notice": undefined,
+      "session-chip": undefined,
     });
   });
 

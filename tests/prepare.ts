@@ -445,6 +445,35 @@ await writeFile(
   ].join("\n"),
 );
 
+// Sessions kept between runs (D98): two playgrounds of one session, one without a session, and one
+// with a share name, whose link's code is foreign; a press that names the reader's act runs it.
+await writeFile(
+  join(out, "sessions.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds sessions test</title>',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="a" language="echo" base="/" session="nb" tabs="run">',
+    "  def w",
+    "</paidia-playground>",
+    '<paidia-playground id="b" language="echo" base="/" session="nb" tabs="run">',
+    "  use w",
+    "</paidia-playground>",
+    '<paidia-playground id="c" language="echo" base="/" tabs="run">',
+    "  use w",
+    "</paidia-playground>",
+    '<paidia-playground id="f" language="echo" base="/" session="nb" share="f" tabs="run">',
+    "  use w",
+    "</paidia-playground>",
+    '<button id="press" type="button" data-pg-act="run">Run</button>',
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
 // A playground written by `renderStatic` (D86): its code, and an output computed in advance in
 // a slotted copy the element keeps showing. A paragraph after it, for the layout test.
 await writeFile(

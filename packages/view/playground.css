@@ -304,6 +304,18 @@
   .pg-uses-link:focus-visible {
     outline-offset: -2px;
   }
+  /* The session chip (D98) is the toolbar's last item. Its place is held from the first paint by
+     the attribute: a pseudo-element takes what is left of the row and wraps nothing, and the chip
+     takes it over, so nothing moves when the chip arrives and a narrow toolbar keeps its rows. */
+  :host([session]) .pg-toolbar::after,
+  .pg-session {
+    content: "";
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  :host([session]) .pg-toolbar:has(.pg-session)::after {
+    display: none;
+  }
   .pg-run,
   .pg-reset,
   .pg-stop,
@@ -311,7 +323,8 @@
   .pg-keymap,
   .pg-tab,
   .pg-action,
-  .pg-graph-save {
+  .pg-graph-save,
+  .pg-session-button {
     box-sizing: border-box;
     font: inherit;
     color: var(--pg-muted, var(--pgd-muted));
@@ -351,9 +364,38 @@
   .pg-examples:hover,
   .pg-keymap:hover,
   .pg-action:hover:not(:disabled),
-  .pg-graph-save:hover {
+  .pg-graph-save:hover,
+  .pg-session-button:hover {
     color: var(--pg-fg, var(--pgd-fg));
     background: var(--pg-hover, var(--pgd-hover));
+  }
+  /* In a narrow toolbar the chip's texts are cut before its button, which is cut last. */
+  .pg-session {
+    display: flex;
+    align-items: center;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+    overflow: hidden;
+    color: var(--pg-muted, var(--pgd-muted));
+  }
+  .pg-session-label,
+  .pg-session-cell,
+  .pg-session-lost {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  /* A button with words is read as text: the foreground, not the muted colour of the icon buttons. */
+  .pg-session-button {
+    flex: 0 0.01 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--pg-fg, var(--pgd-fg));
+  }
+  .pg-session-button:focus-visible {
+    outline-offset: -2px;
   }
   .pg-run {
     color: var(--pg-accent-fg, var(--pgd-accent-fg));

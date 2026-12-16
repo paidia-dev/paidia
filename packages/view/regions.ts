@@ -14,7 +14,7 @@ import { pressControl } from "../core/controls/index.ts";
 import type { Playground, PlaygroundSnapshot } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { FeatureApis } from "../core/model/feature.ts";
-import type { InputValues } from "../core/model/types.ts";
+import type { InputValues, SessionState } from "../core/model/types.ts";
 import { share } from "../core/store.ts";
 import type { CatalogView } from "../kernel/index.ts";
 import type { OutputDecl } from "../protocol/index.ts";
@@ -113,7 +113,16 @@ const remoteNotice: RegionRow<RemoteQuestion> = {
   load: () => import("./remote-notice.ts").then((m) => m.view),
 };
 
-export const REGIONS = [inputFields, remoteNotice] as const;
+const sessionChip: RegionRow<SessionState> = {
+  name: "session-chip",
+  place: "toolbar-end",
+  // The playground is in a session (D98). The base sheet holds the chip's place from the first
+  // paint on the element's `session` attribute: the host adds no box, so it reserves none.
+  when: (s) => s.session,
+  load: () => import("./session-chip.ts").then((m) => m.view),
+};
+
+export const REGIONS = [inputFields, remoteNotice, sessionChip] as const;
 
 /** The context of a region of `pg`, speaking with `translator`. */
 export function regionContext(pg: Playground, translator: () => Translator): ViewContext {

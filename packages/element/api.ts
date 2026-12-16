@@ -176,6 +176,8 @@ export const API: ElementApi[] = [
         "The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92).",
       disable:
         "Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`.",
+      session:
+        "The name of a session (docs/plan.md D98): playgrounds of one scope and language with the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says \"Session nb · 3 runs\", this playground's own run and whether its code changed since, with Reset session. A timeout or a crash ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: [\"session\"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit; any other name is a `TypeError`. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic, survives a restart and matches the build.",
       share: "A name under which `#<name>=…` in the address pre-fills this playground.",
       storage: "Where edits are kept: `none` (default), `local`, `session`, `indexeddb`.",
       "storage-key": "The key edits are kept under; by default the page and the share name.",
@@ -251,6 +253,7 @@ export const API: ElementApi[] = [
       m("label", "string", "As the `label` attribute."),
       m("dependsOn", "string", "As the `depends-on` attribute."),
       m("disable", "string", "As the `disable` attribute."),
+      m("session", "string", "As the `session` attribute."),
       m("share", "string", "As the `share` attribute."),
       m("precompute", "boolean", "As the `precompute` attribute."),
       m("readOnly", "boolean", "As the `readonly` attribute."),
@@ -424,6 +427,24 @@ export const API: ElementApi[] = [
         'The toolbar\'s "Uses" label that links to the cells this one builds on (`depends-on`).',
       ),
       m("uses-link", "", "One of those links."),
+      m("session", "", "The session chip at the end of the toolbar (`session`, D98)."),
+      m("session-label", "", 'The session\'s name and its runs: "Session nb · 3 runs".'),
+      m(
+        "session-cell",
+        "",
+        "This playground's own latest run in the session, and whether its code changed since.",
+      ),
+      m("session-lost", "", "Why the session's environment ended: a timeout or a crash."),
+      m(
+        "session-reset",
+        "",
+        "Reset session: forgets the environment; the next run starts a fresh one.",
+      ),
+      m(
+        "session-rerun",
+        "",
+        "Run all again, once the environment ended: the session's playgrounds run again in order.",
+      ),
       m("tabs", "", "The row of tabs."),
       m("tab", "", "One tab."),
       m("output", "", "The selected output."),
@@ -490,6 +511,16 @@ export const API: ElementApi[] = [
         "Pins the first output's result, or unpins it: later runs are compared with it (D90).",
       ),
       m("--keymap", "", "Turns the Vim keys on or off."),
+      m(
+        "--reset-session",
+        "",
+        "Resets the playground's session (`session`, D98): the next run starts a fresh environment.",
+      ),
+      m(
+        "--rerun-session",
+        "",
+        "Once the session's environment ended, runs the playgrounds that had run in it again, in order.",
+      ),
       m(
         "--<name>",
         "",
