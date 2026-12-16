@@ -6,7 +6,7 @@ import { createElement } from "preact";
 import type { ComponentChildren, Ref, VNode } from "preact";
 import { useCallback, useLayoutEffect, useRef } from "preact/hooks";
 import { Outlet } from "../portals.ts";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, CodeRange, Diagnostic, ExampleItem, Hover, InlayHint, Item, Live, MessageOverrides, OutputDecl, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RangeInput, RunInfo, RunOptions, StorageOption, TextChange, Token } from "../../../element/generated/elements.ts";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, CodeRange, Diagnostic, ExampleItem, Hover, InlayHint, Item, Live, Marker, MessageOverrides, OutputDecl, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RangeInput, RunInfo, RunOptions, StorageOption, TextChange, Token } from "../../../element/generated/elements.ts";
 
 /** The props every element takes. `style` is left out: the page's policy refuses a `style` attribute. */
 export interface HostProps {
@@ -21,60 +21,29 @@ export interface HostProps {
   [aria: `aria-${string}`]: string | number | boolean | undefined;
 }
 
-interface Spec {
+
+/** An element's wiring, named by its component's props `P`: a name the props lack does not compile. */
+interface Spec<P = Record<string, unknown>> {
   tag: string;
-  /** prop name to attribute name */
-  attributes: Readonly<Record<string, string>>;
-  booleans: readonly string[];
+  /** Prop to attribute. */
+  attributes: { readonly [K in keyof P]?: string };
+  /** The props that are boolean attributes. */
+  booleans: readonly (keyof P)[];
   /** Props set as properties: values that are not text. */
-  properties: readonly string[];
-  /** Slot props to slot names. */
-  slots: Readonly<Record<string, string>>;
-  events: Readonly<Record<string, { type: string; value?: boolean }>>;
-  /** What an event would have told, for a state reached before the listener was there. */
-  replay: Readonly<Record<string, (el: any) => unknown>>;
+  properties: readonly (keyof P)[];
+  /** Slot prop to slot name. */
+  slots: { readonly [K in keyof P]?: string };
+  /** Handler prop to the event it hears; `playground-change`'s is called with the value first. */
+  events: { readonly [K in keyof P]?: string };
   /** The element has `value`: props `value` and `defaultValue`. */
   value: boolean;
 }
 
-
-/** An element's wiring as short strings (the names a prop implies are derived). */
-interface Compact {
-  tag: string;
-  attributes: string;
-  booleans: string;
-  properties: string;
-  slots: string;
-  events: string;
-  value: boolean;
-}
-
-const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-const words = (list: string): string[] => (list ? list.split(" ") : []);
-
 /** What an event would have told, for a state reached before the listener was there. */
-const REPLAY: Record<string, (el: any) => unknown> = {
+const REPLAY: Readonly<Record<string, (el: any) => unknown>> = {
   onState: (el) => el.state,
   onDiagnostics: (el) => ({ diagnostics: el.diagnostics }),
 };
-
-function expand(c: Compact): Spec {
-  const events = words(c.events);
-  return {
-    tag: c.tag,
-    attributes: Object.fromEntries(
-      words(c.attributes).map((p) => [p, p === "readOnly" ? "readonly" : p === "htmlFor" ? "for" : kebab(p)]),
-    ),
-    booleans: words(c.booleans),
-    properties: words(c.properties),
-    slots: Object.fromEntries(words(c.slots).map((p) => [p, kebab(p.replace(/Slot$/, ""))])),
-    events: Object.fromEntries(
-      events.map((p) => [p, { type: `playground${kebab(p.slice(2))}`, value: p === "onChange" }]),
-    ),
-    replay: Object.fromEntries(events.filter((p) => p in REPLAY).map((p) => [p, REPLAY[p]])),
-    value: c.value,
-  } as Spec;
-}
 
 let defined: Promise<unknown> | undefined;
 
@@ -134,11 +103,20 @@ function useHost(
   }
   // What the element has been given: the first value is already its text.
   const applied = useRef<Record<string, unknown>>(spec.value ? { value: first.current.value } : {});
+  // A callback ref's cleanup is kept: the framework calls it, in place of the ref with `null`.
   const setHost = useCallback(
     (el: any) => {
       host.current = el;
-      if (typeof forwarded === "function") forwarded(el);
-      else if (forwarded) (forwarded as { current: unknown }).current = el;
+      if (typeof forwarded !== "function") {
+        if (forwarded) (forwarded as { current: unknown }).current = el;
+        return;
+      }
+      const cleanup = forwarded(el);
+      if (typeof cleanup !== "function") return;
+      return () => {
+        host.current = null;
+        cleanup();
+      };
     },
     [forwarded],
   );
@@ -152,12 +130,12 @@ function useHost(
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
-    const offs = Object.entries(spec.events).map(([prop, { type, value }]) => {
+    const offs = Object.entries(spec.events).map(([prop, type = ""]) => {
       const listener = (event: Event) => {
         const handler = latest.current[prop];
         if (typeof handler !== "function") return;
         const detail = (event as CustomEvent).detail;
-        if (value) {
+        if (type === "playground-change") {
           // The page's own write is not an edit to report.
           if (detail?.by !== "host") handler(detail.value, detail);
         } else handler(detail, event);
@@ -167,11 +145,12 @@ function useHost(
     });
     // A model that made its state before the listeners were there: say it once.
     if (el.playground !== undefined)
-      for (const [prop, read] of Object.entries(spec.replay)) {
+      for (const [prop, read] of Object.entries(REPLAY)) {
         const handler = latest.current[prop];
-        if (typeof handler === "function") {
+        const type = spec.events[prop];
+        if (type !== undefined && typeof handler === "function") {
           const detail = read(el);
-          handler(detail, new CustomEvent(spec.events[prop]?.type ?? "", { detail }));
+          handler(detail, new CustomEvent(type, { detail }));
         }
       }
     return () => {
@@ -197,7 +176,7 @@ function useHost(
   const attributes: Record<string, unknown> = { ref: setHost };
   for (const [prop, attribute] of Object.entries(spec.attributes)) {
     const value = props[prop];
-    if (value === undefined || value === null || value === false) continue;
+    if (attribute === undefined || value === undefined || value === null || value === false) continue;
     attributes[attribute] = spec.booleans.includes(prop) ? true : String(value);
   }
   for (const name of ["id", "title", "lang", "dir", "slot"]) if (props[name] !== undefined) attributes[name] = props[name];
@@ -216,13 +195,13 @@ function useHost(
 export interface PlaygroundProps extends HostProps {
   /** The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`). */
   name?: string;
-  /** The language package: a name from the package index, or an alias. */
+  /** The language package: a name from the package index, or an alias. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
   language?: string;
-  /** Where the packages are served from; the default is beside the built element. */
+  /** Where the packages are served from; the default is beside the built element. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
   base?: string;
-  /** Playgrounds share one engine (one loaded runtime and language server) only when their language, base and scope are equal; with no scope, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63). */
+  /** Playgrounds share one engine (one loaded runtime and language server) only when their language, base and scope are equal; with no scope, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
   scope?: string;
-  /** Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"` (docs/plan.md D93). */
+  /** Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"` (docs/plan.md D93). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
   remote?: string;
   /** `none` is the editor alone, with no toolbar, tabs or outputs. */
   chrome?: string;
@@ -242,9 +221,9 @@ export interface PlaygroundProps extends HostProps {
   start?: string;
   /** The accessible name of the editor. */
   label?: string;
-  /** The command line a run sends an output that takes `argv`, and the arguments field starts with when `inputs` shows it: words split at spaces, `'…'` and `"…"` for words with spaces. Read when the playground is made. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). */
+  /** The command line a run sends an output that takes `argv`, and the arguments field starts with when `inputs` shows it: words split at spaces, `'…'` and `"…"` for words with spaces. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
   argv?: string;
-  /** Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv`, and nothing stored or shared is applied. Read when the playground is made. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, like the tabs row; `<paidia-output>` has none. */
+  /** Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, like the tabs row; `<paidia-output>` has none. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
   inputs?: string;
   /** The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92). */
   dependsOn?: string;
@@ -258,17 +237,17 @@ export interface PlaygroundProps extends HostProps {
   storageKey?: string;
   /** Milliseconds before a run is stopped. */
   runTimeout?: number;
-  /** Outputs computed at build time are in a `<template data-outputs>`. */
+  /** Outputs computed at build time are in a `<template data-outputs>`. Only the build reads it: a change on the page does nothing. */
   precompute?: boolean;
-  /** Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). */
+  /** Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
   autorun?: boolean;
   /** Lines and words of the code to mark, in the notation of a fence (docs/fences.md): `{3,5-7} ins={3} del={2} {"A":6-10} "word" /re/`. `ins` and `del` mark inserted and deleted code, a label names a range, `"word"` and `/re/` mark every match. Lines count the code from 1. The editor and the static view draw the same classes (`--pg-mark`, `--pg-ins`, `--pg-del`; `<mark>`, `<ins>`, `<del>` in the static view) and a label, a sign and a hidden word say what colour does; marks follow the reader's edits and leave with their text (the `plain` editor draws none). A `/re/` here is the page's own: `upgrade()` and Markdown never pass one. As a property, an array of `{ lines: [from, to], type?, label? }` and `{ text, type? }` markers. */
   markers?: string;
   /** Colours each distinct source range that a part of an output maps to (an item's `source`, a code item's `mappings`, a tree or graph node's `range`) with `--pg-band-1` to `-8`, in the editor and in the output parts alike, with its number in the editor's gutter and by the part. Kept while the reader edits elsewhere. */
   bands?: boolean;
-  /** The code has `+` and `-` lines (a space starts a kept one): the text that runs is the "after", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. Read when the element makes its model. */
+  /** The code has `+` and `-` lines (a space starts a kept one): the text that runs is the "after", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
   diff?: boolean;
-  /** The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. */
+  /** The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
   attach?: boolean;
   /** Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). */
   unstyled?: boolean;
@@ -337,7 +316,7 @@ export interface PlaygroundProps extends HostProps {
   /** Slot `download-label`. Replaces Download's label. */
   downloadLabel?: ComponentChildren;
   /** The code changed: the new text, then the event's detail. Called for every change but the wrapper's own writes (`value`). */
-  onChange?: (value: string, detail: { changes: unknown[]; value: string; by: "reader" | "host" }) => void;
+  onChange?: (value: string, detail: { changes: TextChange[]; value: string; by: "reader" | "host" }) => void;
   /** The engine, server or editor changed state. */
   onState?: (detail: PlaygroundEventMap["playground-state"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-state"]["detail"]>) => void;
   /** An output's items changed. */
@@ -350,15 +329,76 @@ export interface PlaygroundProps extends HostProps {
   children?: ComponentChildren;
 }
 
-const playgroundSpec = /* @__PURE__ */ expand({
+const playgroundSpec = {
   tag: "paidia-playground",
-  attributes: "name language base scope remote chrome tabs live toolbar readOnly editor keymap start label argv inputs dependsOn disable share storage storageKey runTimeout precompute autorun markers bands diff attach unstyled load",
-  booleans: "readOnly precompute autorun bands diff attach unstyled",
-  properties: "setup prelude tests examples messages editorExtensions",
-  slots: "toolbarSlot runIcon runLabel stopIcon stopLabel resetIcon resetLabel editIcon editLabel activateIcon activateLabel diffIcon diffLabel formatIcon formatLabel renameIcon renameLabel codeActionsIcon codeActionsLabel copyIcon copyLabel downloadIcon downloadLabel",
-  events: "onChange onState onItems onDiagnostics onLink",
+  attributes: {
+    name: "name",
+    language: "language",
+    base: "base",
+    scope: "scope",
+    remote: "remote",
+    chrome: "chrome",
+    tabs: "tabs",
+    live: "live",
+    toolbar: "toolbar",
+    readOnly: "readonly",
+    editor: "editor",
+    keymap: "keymap",
+    start: "start",
+    label: "label",
+    argv: "argv",
+    inputs: "inputs",
+    dependsOn: "depends-on",
+    disable: "disable",
+    share: "share",
+    storage: "storage",
+    storageKey: "storage-key",
+    runTimeout: "run-timeout",
+    precompute: "precompute",
+    autorun: "autorun",
+    markers: "markers",
+    bands: "bands",
+    diff: "diff",
+    attach: "attach",
+    unstyled: "unstyled",
+    load: "load",
+  },
+  booleans: ["readOnly", "precompute", "autorun", "bands", "diff", "attach", "unstyled"],
+  properties: ["setup", "prelude", "tests", "examples", "messages", "editorExtensions"],
+  slots: {
+    toolbarSlot: "toolbar",
+    runIcon: "run-icon",
+    runLabel: "run-label",
+    stopIcon: "stop-icon",
+    stopLabel: "stop-label",
+    resetIcon: "reset-icon",
+    resetLabel: "reset-label",
+    editIcon: "edit-icon",
+    editLabel: "edit-label",
+    activateIcon: "activate-icon",
+    activateLabel: "activate-label",
+    diffIcon: "diff-icon",
+    diffLabel: "diff-label",
+    formatIcon: "format-icon",
+    formatLabel: "format-label",
+    renameIcon: "rename-icon",
+    renameLabel: "rename-label",
+    codeActionsIcon: "code-actions-icon",
+    codeActionsLabel: "code-actions-label",
+    copyIcon: "copy-icon",
+    copyLabel: "copy-label",
+    downloadIcon: "download-icon",
+    downloadLabel: "download-label",
+  },
+  events: {
+    onChange: "playground-change",
+    onState: "playground-state",
+    onItems: "playground-items",
+    onDiagnostics: "playground-diagnostics",
+    onLink: "playground-link",
+  },
   value: true,
-});
+} satisfies Spec<PlaygroundProps>;
 
 export function Playground(
   props: PlaygroundProps & { ref?: Ref<PaidiaPlaygroundElement> },
@@ -391,15 +431,26 @@ export interface PlaygroundControlProps extends HostProps {
   children?: ComponentChildren;
 }
 
-const playgroundControlSpec = /* @__PURE__ */ expand({
+const playgroundControlSpec = {
   tag: "paidia-control",
-  attributes: "htmlFor name output unstyled load",
-  booleans: "unstyled",
-  properties: "playground messages",
-  slots: "runIcon runLabel",
-  events: "onBind",
+  attributes: {
+    htmlFor: "for",
+    name: "name",
+    output: "output",
+    unstyled: "unstyled",
+    load: "load",
+  },
+  booleans: ["unstyled"],
+  properties: ["playground", "messages"],
+  slots: {
+    runIcon: "run-icon",
+    runLabel: "run-label",
+  },
+  events: {
+    onBind: "playground-bind",
+  },
   value: false,
-});
+} satisfies Spec<PlaygroundControlProps>;
 
 export function PlaygroundControl(
   props: PlaygroundControlProps & { ref?: Ref<PaidiaControlElement> },
@@ -448,15 +499,34 @@ export interface PlaygroundOutputProps extends HostProps {
   children?: ComponentChildren;
 }
 
-const playgroundOutputSpec = /* @__PURE__ */ expand({
+const playgroundOutputSpec = {
   tag: "paidia-output",
-  attributes: "htmlFor output compare layout controls chrome unstyled load",
-  booleans: "controls unstyled",
-  properties: "playground messages",
-  slots: "runIcon runLabel refreshIcon refreshLabel stopIcon stopLabel",
-  events: "onBind onRender",
+  attributes: {
+    htmlFor: "for",
+    output: "output",
+    compare: "compare",
+    layout: "layout",
+    controls: "controls",
+    chrome: "chrome",
+    unstyled: "unstyled",
+    load: "load",
+  },
+  booleans: ["controls", "unstyled"],
+  properties: ["playground", "messages"],
+  slots: {
+    runIcon: "run-icon",
+    runLabel: "run-label",
+    refreshIcon: "refresh-icon",
+    refreshLabel: "refresh-label",
+    stopIcon: "stop-icon",
+    stopLabel: "stop-label",
+  },
+  events: {
+    onBind: "playground-bind",
+    onRender: "playground-render",
+  },
   value: false,
-});
+} satisfies Spec<PlaygroundOutputProps>;
 
 export function PlaygroundOutput(
   props: PlaygroundOutputProps & { ref?: Ref<PaidiaOutputElement> },
@@ -497,15 +567,27 @@ export interface PlaygroundItemsProps extends HostProps {
   children?: ComponentChildren;
 }
 
-const playgroundItemsSpec = /* @__PURE__ */ expand({
+const playgroundItemsSpec = {
   tag: "paidia-items",
-  attributes: "htmlFor output chrome readOnly language base unstyled load",
-  booleans: "readOnly unstyled",
-  properties: "playground messages snapshot items",
-  slots: "",
-  events: "onBind onRender",
+  attributes: {
+    htmlFor: "for",
+    output: "output",
+    chrome: "chrome",
+    readOnly: "readonly",
+    language: "language",
+    base: "base",
+    unstyled: "unstyled",
+    load: "load",
+  },
+  booleans: ["readOnly", "unstyled"],
+  properties: ["playground", "messages", "snapshot", "items"],
+  slots: {},
+  events: {
+    onBind: "playground-bind",
+    onRender: "playground-render",
+  },
   value: false,
-});
+} satisfies Spec<PlaygroundItemsProps>;
 
 export function PlaygroundItems(
   props: PlaygroundItemsProps & { ref?: Ref<PaidiaItemsElement> },

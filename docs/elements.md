@@ -57,7 +57,8 @@ script) (docs/plan.md D118):
    `labels` as a `<textarea>` has them. The form submits the code under `name` (before the element's
    code has loaded, the page's text); a form reset is `reset()`; a disabled `<fieldset>` makes it
    read-only with its controls unavailable; the browser's restored form state fills it in as the reader's
-   edit, but only where the code is not read-only and `storage` keeps the reader's edits. A `<label>`
+   edit, but only where the code is not read-only and `storage` keeps the reader's edits, and never
+   a share link's text: a foreign text gives the form no state to restore. A `<label>`
    focuses the editor. `input` fires per change by the reader, `change` when the reader leaves the
    editor with the code changed, both after `value` holds the text.
 6. Event names are lowercase ASCII with dashes; each event bubbles and is composed; every detail
@@ -92,9 +93,9 @@ defineItemView({
 - A `schema` is required: the framework checks the item's data with it, copies the item and freezes
   it before the view sees it. An item that fails is drawn the built-in way, with one console error
   per kind.
-- Refused, with a console error when the first item is drawn (the checks load only then):
-  `text/html`, the framework's `application/vnd.playground.*` kinds, a name with no package, a
-  kind that has a view already.
+- Refused at the call, with a `TypeError` that names the member: `text/html` and the other
+  kinds the framework draws, a name with no package, a kind that has a view already, a missing
+  `schema`, a `view` that is no function.
 - `host` is an element in the output's light DOM, slotted into its shadow tree: your stylesheet
   and your framework's contexts reach it. Make nodes with the DOM or with your framework, never
   from a string of markup. `ctx` is `{ language, translator, linker, act }`: the words, the links
@@ -129,6 +130,8 @@ configure({
 
 `when` gets `{ language, attributes }` (plain data) and decides per playground; `load` is a lazy
 import of a module whose default export, or `feature`, is a `Feature` of `paidia/core` named the same.
+`load` is the site's own import, like any script of the page: what it loads, and that file's
+integrity, are the site's.
 Features see the public model only (`FeatureHost`) and are not stable yet.
 
 **CodeMirror extensions** (the `basic` and `full` editors): `configure({ editorExtensions })` takes an
@@ -156,10 +159,10 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | Attribute | Meaning |
 |---|---|
 | `name` : `string` | The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`). |
-| `language` : `string` | The language package: a name from the package index, or an alias. |
-| `base` : `string` | Where the packages are served from; the default is beside the built element. |
-| `scope` : `string` | Playgrounds share one engine (one loaded runtime and language server) only when their language, base and scope are equal; with no scope, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63). |
-| `remote` : `string` | Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"` (docs/plan.md D93). |
+| `language` : `string` | The language package: a name from the package index, or an alias. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
+| `base` : `string` | Where the packages are served from; the default is beside the built element. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
+| `scope` : `string` | Playgrounds share one engine (one loaded runtime and language server) only when their language, base and scope are equal; with no scope, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
+| `remote` : `string` | Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"` (docs/plan.md D93). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
 | `chrome` : `string` | `none` is the editor alone, with no toolbar, tabs or outputs. |
 | `tabs` : `string` | The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. |
 | `live` : `string` | Which outputs follow the code: `shown` (default), `all`, `none`, or ids. |
@@ -169,20 +172,20 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `keymap` : `string` | `vim` for Vim's key bindings; otherwise the default. |
 | `start` : `string` | `edit` or `focus` starts the language server on the reader's first edit or focus, not only on Run. |
 | `label` : `string` | The accessible name of the editor. |
-| `argv` : `string` | The command line a run sends an output that takes `argv`, and the arguments field starts with when `inputs` shows it: words split at spaces, `'…'` and `"…"` for words with spaces. Read when the playground is made. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). |
-| `inputs` : `string` | Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv`, and nothing stored or shared is applied. Read when the playground is made. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, like the tabs row; `<paidia-output>` has none. |
+| `argv` : `string` | The command line a run sends an output that takes `argv`, and the arguments field starts with when `inputs` shows it: words split at spaces, `'…'` and `"…"` for words with spaces. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
+| `inputs` : `string` | Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, like the tabs row; `<paidia-output>` has none. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
 | `depends-on` : `string` | The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92). |
 | `disable` : `string` | Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`. |
 | `share` : `string` | A name under which `#<name>=…` in the address pre-fills this playground. |
 | `storage` : `string` | Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. |
 | `storage-key` : `string` | The key edits are kept under; by default the page and the share name. |
 | `run-timeout` : `number` | Milliseconds before a run is stopped. |
-| `precompute` : `boolean` | Outputs computed at build time are in a `<template data-outputs>`. |
-| `autorun` : `boolean` | Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). |
+| `precompute` : `boolean` | Outputs computed at build time are in a `<template data-outputs>`. Only the build reads it: a change on the page does nothing. |
+| `autorun` : `boolean` | Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
 | `markers` : `string` | Lines and words of the code to mark, in the notation of a fence (docs/fences.md): `{3,5-7} ins={3} del={2} {"A":6-10} "word" /re/`. `ins` and `del` mark inserted and deleted code, a label names a range, `"word"` and `/re/` mark every match. Lines count the code from 1. The editor and the static view draw the same classes (`--pg-mark`, `--pg-ins`, `--pg-del`; `<mark>`, `<ins>`, `<del>` in the static view) and a label, a sign and a hidden word say what colour does; marks follow the reader's edits and leave with their text (the `plain` editor draws none). A `/re/` here is the page's own: `upgrade()` and Markdown never pass one. As a property, an array of `{ lines: [from, to], type?, label? }` and `{ text, type? }` markers. |
 | `bands` : `boolean` | Colours each distinct source range that a part of an output maps to (an item's `source`, a code item's `mappings`, a tree or graph node's `range`) with `--pg-band-1` to `-8`, in the editor and in the output parts alike, with its number in the editor's gutter and by the part. Kept while the reader edits elsewhere. |
-| `diff` : `boolean` | The code has `+` and `-` lines (a space starts a kept one): the text that runs is the "after", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. Read when the element makes its model. |
-| `attach` : `boolean` | The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. |
+| `diff` : `boolean` | The code has `+` and `-` lines (a space starts a kept one): the text that runs is the "after", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
+| `attach` : `boolean` | The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
 | `unstyled` : `boolean` | Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). |
 | `load` : `string` | When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
 
@@ -231,7 +234,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `runTimeout` : `number` | As the `run-timeout` attribute. |
 | `unstyled` : `boolean` | As the `unstyled` attribute. |
 | `autorun` : `boolean` | As the `autorun` attribute. |
-| `markers` : `string \| Marker[]` | As the `markers` attribute, or markers as data; setting it replaces the attribute's. |
+| `markers` : `string \| Marker[]` | As the `markers` attribute, or markers as data; setting it replaces the attribute's until the attribute changes. |
 | `bands` : `boolean` | As the `bands` attribute. |
 | `diff` : `boolean` | As the `diff` attribute. |
 | `attach` : `boolean` | As the `attach` attribute. |

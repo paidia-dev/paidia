@@ -20,7 +20,7 @@
             },
             {
               "name": "language",
-              "description": "The language package: a name from the package index, or an alias.",
+              "description": "The language package: a name from the package index, or an alias. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -28,7 +28,7 @@
             },
             {
               "name": "base",
-              "description": "Where the packages are served from; the default is beside the built element.",
+              "description": "Where the packages are served from; the default is beside the built element. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -36,7 +36,7 @@
             },
             {
               "name": "scope",
-              "description": "Playgrounds share one engine (one loaded runtime and language server) only when their language, base and scope are equal; with no scope, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63).",
+              "description": "Playgrounds share one engine (one loaded runtime and language server) only when their language, base and scope are equal; with no scope, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -44,7 +44,7 @@
             },
             {
               "name": "remote",
-              "description": "Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `\"site\"` (docs/plan.md D93).",
+              "description": "Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `\"site\"` (docs/plan.md D93). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -123,7 +123,7 @@
             },
             {
               "name": "argv",
-              "description": "The command line a run sends an output that takes `argv`, and the arguments field starts with when `inputs` shows it: words split at spaces, `'…'` and `\"…\"` for words with spaces. Read when the playground is made. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91).",
+              "description": "The command line a run sends an output that takes `argv`, and the arguments field starts with when `inputs` shows it: words split at spaces, `'…'` and `\"…\"` for words with spaces. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -131,7 +131,7 @@
             },
             {
               "name": "inputs",
-              "description": "Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv`, and nothing stored or shared is applied. Read when the playground is made. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, like the tabs row; `<paidia-output>` has none.",
+              "description": "Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, like the tabs row; `<paidia-output>` has none. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -187,14 +187,14 @@
             },
             {
               "name": "precompute",
-              "description": "Outputs computed at build time are in a `<template data-outputs>`.",
+              "description": "Outputs computed at build time are in a `<template data-outputs>`. Only the build reads it: a change on the page does nothing.",
               "value": {
                 "kind": "no-value"
               }
             },
             {
               "name": "autorun",
-              "description": "Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: \"off\" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123).",
+              "description": "Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), only in the browser, one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: \"off\" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one.",
               "value": {
                 "kind": "no-value"
               }
@@ -216,14 +216,14 @@
             },
             {
               "name": "diff",
-              "description": "The code has `+` and `-` lines (a space starts a kept one): the text that runs is the \"after\", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. Read when the element makes its model.",
+              "description": "The code has `+` and `-` lines (a space starts a kept one): the text that runs is the \"after\", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one.",
               "value": {
                 "kind": "no-value"
               }
             },
             {
               "name": "attach",
-              "description": "The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden.",
+              "description": "The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one.",
               "value": {
                 "kind": "no-value"
               }
@@ -453,7 +453,7 @@
               },
               {
                 "name": "markers",
-                "description": "As the `markers` attribute, or markers as data; setting it replaces the attribute's.",
+                "description": "As the `markers` attribute, or markers as data; setting it replaces the attribute's until the attribute changes.",
                 "type": "string | Marker[]"
               },
               {
