@@ -1,9 +1,10 @@
 # AGENTS.md
 
-Instructions for coding agents working in this repository. People start with `README.md`.
+Instructions for coding agents working in this repository. People start with `README.md`;
+how the code is built is in `docs/architecture.md`, how to contribute in `CONTRIBUTING.md`.
 
 <!-- Maintainers: keep under 200 lines (Claude Code's guidance, code.claude.com/docs/en/memory,
-checked 2026-11-30). Area conventions go in .claude/rules/, procedures in .claude/skills/.
+checked 2026-12-16). Area conventions go in .claude/rules/, procedures in .claude/skills/.
 Block comments like this one are stripped before an agent sees the file. -->
 
 ## What this is
@@ -33,20 +34,21 @@ and not built:
 
 - `frameSite`, the frames on another site (D105, D109);
 - lazy files: a worker's file fetched when it is first read (D69);
-- the rare item views (table, tree, verdicts) behind one shared chunk (D140);
+- a contribution's `after` and `files`, an editor part's `lines` (D137);
 - for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image,
-  `verify --online` (D71); the jail's check of a native language server (D99);
+  `verify --online` (D71); the jail's check of a native language server (D99); `paidia verify`
+  refusing a rule a host's own pattern limits break (D142);
 - deferred on 2026-12-11 until after the release candidate, or until someone needs it (D108):
   stepping, following, progress, tags and proof goals (D95); notes on code (D96); the framed
   embed, `embed.html` (D78, D88, D101);
 - deferred on 2026-12-11 until after 1.0.0 (D108): the engine's code loaded at the first admitted
-  start (D141); the command line as a table, with its `--help` printed from it (D142); the
-  catalogues in 19 languages (D103); the snapshot seam (D100).
+  start (D141; until then `kernel/registry.ts` keeps its `import()` outside a `load` property);
+  the rare item views (table, tree, verdicts) behind one shared chunk (D140); the command line as
+  a table, with its `--help` printed from it (D142); the catalogues in 19 languages (D103); the
+  snapshot seam (D100).
 
-Next, the rest of D133 to D143 (the decision's file comes with the work): every `import()` as the
-value of a `load` property (`kernel/registry.ts` is still exempt until the engine loads at the first admitted start, D135, D141); every validator on `schema.ts`. Then, by
-D108's table: the documents, the release candidate (W27). Before 1.0.0, a review of security and of the
-public API.
+Next: the npm packages' final layout; then the release candidate; a review of security and of
+the public API; 1.0.0.
 
 ## Hard rules
 
@@ -119,46 +121,47 @@ depends on (D72 lists it) needs that repository's lock moved.
 
 ## Layout
 
-What one file holds is in its header comment. The licence is MIT OR Apache-2.0 where a row names
-no other.
+What one file holds is in its header comment; the layers, their walls and the tables a feature
+adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. The licence is MIT OR Apache-2.0 where a row names no other.
 
 | Path | What |
 |---|---|
 | `flake.nix`, `modules/` | the Nix flake, one concern per module; `modules/templates/` and `modules/dev/` are the partition `full` (D70, `.claude/rules/nix.md`) |
 | `nix/inputs/` | the partition's inputs and their lock (D70) |
-| `packages/protocol/` | the manifest, JSON-RPC, every method between the page and a worker as a frozen row (`methods.ts`: `METHOD`, `METHODS`), and the items: types and validators; `schema.ts`, the one validator library, and `schema-json.ts`, which prints its schemas as JSON Schema for `schemas/` (no page loads it); `kinds.ts`, the framework's namespace of item kinds and the pattern of a kind of one's own (a leaf: the elements' index reads it without `outputs.ts`); what a language package depends on (D77) |
-| `packages/data/` | pure data over the protocol: the fence notation, the elements' attributes and what content may set (`attributes.ts`, D139), snapshots, items as Markdown and HTML, the composed document, the message catalogue (D67, D132); the export `paidia/data`, and an npm package of its own, `@paidia/data` (D135) |
-| `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only its `index.ts`, which exports only what code outside the kernel uses (D111, D141); an engine is its public class (`engine.ts`) and one module for each job in `engine/`, functions over one record, `EngineParts`, that no other file imports (D133; a test holds it); one peer that sends and serves every method by its row and checks what a worker says (`peer.ts`, D133); a connection (`connection.ts`): `call`, `tell`, `on`, `initialize` by the rows, and the groups `package`, `admission` and `remote` (D133); `rpc.ts`, the raw JSON-RPC driver under Node, imported only by `node.ts` and tests (`biome.json`); the router (`router.ts`), which gives the workers integer request ids of its own (D133); the catalogue (`catalog.ts`), which freezes a package's manifest to its leaves when it loads it (D141); what it checks with is frozen as the protocol makes it (`make()` in `protocol/schema.ts`; `frozen.test.ts` holds it with no kernel loaded) |
-| `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists that the kernel and the build loop over (`rules.ts`, `index.ts`, `node.ts`) (D119, D134) |
+| `packages/protocol/` | the wire: the manifest, JSON-RPC, every method as a frozen row (`methods.ts`), the items and their kinds; `schema.ts`, the one validator library; what a language package depends on (D77, D133) |
+| `packages/data/` | pure data over the protocol: the fence notation, the elements' attributes and what content may set (`attributes.ts`, D139), snapshots, items as Markdown and HTML, the composed document, the message catalogue; also the npm package `@paidia/data` (D67, D132, D135) |
+| `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only `index.ts` (D111, D141); engines, the peer that sends and serves each method by its row, the router, connections, the catalogue (D133) |
+| `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists the kernel and the build loop over (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
-| `packages/core/` | the model without a framework (a module per concern, D137; `model/feature.ts`, the one host a feature gets, `FeatureHost`, by concern; `model/core-port.ts`, what a feature of the core's own also gets (known by identity, `coreFeature()`; only what the kernel reserves: `source`, `loadStored`, `fallback`, `remote`, `autorun`, `server`, and `hold`, `FeatureHost.hold` with who asks, D115); outside `core/model/` code imports only `model.ts`, `feature.ts`, `events.ts`, `types.ts`, a feature also `core-port.ts`, `features/cells.ts` also `since.ts` (`biome.json`); `model/events.ts`, `PlaygroundEvents` and the listeners of `onEvent`), its features (`features/table.ts`, a row per built-in feature with the condition that loads it, and a row per site feature; `features/marks.editor.ts` and `features/lsp.editor.ts`, the two features' editor parts (D138); `layoutOf(host)` in `code-range.ts`, the document's layout read through a host), the editor (`editor.ts`, CodeMirror, with `extend()`, the one way configuration comes in from outside: `editor/extend.ts`; its sheets `editor.css` and `editor-required.css`; `editor/keys.ts`, a control's key pressed in the editor, D138), the highlighter, the language-server session, the controls as data (`controls/builtin.ts`, `CONTROLS`, one row per built-in control with its key; `defineControl()` checked at the call, a key that types or moves refused; a press gets `PlaygroundCore`, what a model and a playground both are, and may say a key back for 2 s, `acknowledgement(pg)`, D143); `facade.ts`, `createPlayground()`: the core, the features' snapshot keys from the start, a feature's methods only through `feature()` (the model has no `hasFeature()`: `installed(name)` answers it), translation (D117, D114, D112, D85, D116, D103, D136, D138) |
-| `packages/view/` | the views in plain DOM: parts that each watch their slice of the model (`playground.ts`, `slices.ts`, `watch.ts`); the regions that only some pages draw, a row each with its place and chunk (`regions.ts`); the item views, a row per kind the framework draws (`items/table.ts`), tried before the site's view (`defineItemView()`, checked at the call; `site-views.ts`, the one list of them, D124) and the renderer's frame; a sheet beside each part that loads later; the page's tokens where an item is shown (`tokens.ts`) (D118, D126, D140) |
-| `packages/element/` | the custom elements, a small surface over the model (D139): shells with one list of methods (`specs.ts`, `shell.ts`; `ready` gives the model), the implementations in plain DOM on `packages/view` (`playground.ts` forwards the model's events and states and presses a control by its `command`; `control.ts`, `output.ts`, `items.ts` on one bound-view base, `bound.ts`); their API (`api.ts`, its attributes' prose keyed by the attribute tables, D139) and modules (`modules.ts`) as data; the build, which modules share a file (`groups.ts`), what a file that is entered names (`named.ts`), the plugin that pins the files by hash (`pinned.ts`), the loader and the embed for a CDN (D69, D108, D88, D135) |
+| `packages/core/` | the model without a framework (`model/`, D137), the features and their table (`features/`, D117), the editor and its one extension point (`extend()`, D138), the controls as data (`controls/`, D116), the highlighter (D112), the language-server session (D114), `createPlayground()`, translation (D103, D136) |
+| `packages/view/` | the views in plain DOM: parts that each watch their slice of the model, the regions and the item views as tables, the default sheets (D118, D126, D140) |
+| `packages/element/` | the custom elements, a small surface over the model (D139): shells, implementations on `packages/view`, the API (`api.ts`) and the modules (`modules.ts`) as data, the build, the loader and the embed for a CDN (D69, D108, D88, D135) |
 | `packages/adapters/` | a wrapper per framework (D87, D89, D127), and `gen/`, which prints every generated file |
-| `packages/astro/`, `packages/markdown/` | the Astro integration (its `inlineScripts`: the hashes of the site's inline scripts in its policy, D139); the Markdown and Vite plugins (D86) |
+| `packages/astro/`, `packages/markdown/` | the Astro integration (`inlineScripts`, D139); the Markdown and Vite plugins (D86) |
 | `packages/static/` | a playground as HTML, with no DOM (D86) |
 | `packages/themes/` | the theme presets and the builder page (D83) |
 | `packages/testing/` | helpers for browser tests, for any project (D69) |
-| `packages/worker/` | the library for a worker written in TypeScript: `serve()` handles each method by its row and answers parameters that do not fit with `InvalidParams` (D77, D133) |
-| `packages/remote/` | the server that runs a site's engines in jails (D71), its limits read by a schema (`limits.ts`, D142). AGPL-3.0-or-later |
-| `packages/build/` | the `paidia` command (`cli.ts`) and what it runs: packages, playgrounds directories, engines, npm packages (D67, D68, D82); the main npm package's exports as data (`npm-exports.ts`) and its tree for a bundler (`npm-dist.ts`, D135) |
-| `packages/headers/`, `packages/serve/` | headers as data, rendered per host, and the one reading of a rule's pattern (`patternMatches`, `headersAt`); a built directory served with them (D68, D75, D142) |
+| `packages/worker/` | the library for a worker written in TypeScript, `serve()` (D77, D133) |
+| `packages/remote/` | the server that runs a site's engines in jails (D71, D142). AGPL-3.0-or-later |
+| `packages/build/` | the `paidia` command (`cli.ts`) and what it runs: packages, playgrounds directories, engines, the npm packages and their exports (D67, D68, D82, D135) |
+| `packages/headers/`, `packages/serve/` | headers as data, rendered per host; a built directory served with them (D68, D75, D142) |
 | `packages/conformance/` | the conformance kit (D20); its echo fixture is 0BSD |
 | `locales/` | the translators' files and the catalogues; a locale ships once an agent other than its translator checked it (D103) |
 | `schemas/` | JSON Schemas printed from `packages/protocol` |
-| `tests/` | the Playwright specs, their pages and packages, the golden files (`golden/content-sets/`: what each notation of content may set, printed by `packages/static/content-sets.test.ts`; a change is the author's call, D139), and the sites that install the npm package (`consumer/`, `consumers/`) |
+| `tests/` | the Playwright specs, their pages and packages, the golden files (`golden/`: the configurations, the sandbox's default, what content may set, D108, D109, D139), and the sites that install the npm package (`consumer/`, `consumers/`) |
 | `templates/` | the λ-calculus as three complete packages to copy: `typescript/`, `rust/` and `native/` (D32, D99). 0BSD |
-| `docs/` | the documents for people. Printed: `plan.md`, `elements.md`, `modules.md`, `sizes.md` |
+| `docs/` | the documents for people, a page per reader (README's table): a site's author starts at `sites.md`, a language's author at `guide.md`, an operator at `hosts.md` and `remote.md`, a contributor at `architecture.md` (the layers, walls and tables, D144). Printed: `plan.md`, `elements.md`, `modules.md`, `sizes.md` |
 | `docs/decisions/` | a file per decision, and `background.md`, the first plan's other parts (D144) |
 | `changes/` | a fragment per visible change, for the release notes (D82) |
 | `.github/workflows/` | the release workflow, never run (D82) |
-| `biome-plugins/` | the repository's own lint rules, in GritQL, a test of every rule (`plugins.test.ts`) and the test of what a package may import (D111, D132, D133, D134, D135, D136, D137, D138, D139) |
-| `LICENSES/`, `REUSE.toml`, `CONTRIBUTING.md` | the licence texts, the licence of each path, how to contribute (D73) |
+| `biome-plugins/` | the repository's own lint rules in GritQL, a test of every rule (`plugins.test.ts`) and of what a package may import (`imports.test.ts`) |
+| `LICENSES/`, `REUSE.toml`, `CONTRIBUTING.md` | the licence texts, the licence of each path; a contributor's start: the dev shell, the commit form, the licences by part and the sign-off (D73) |
 
 ## Commands
 
-Run inside the dev shell (direnv loads it; otherwise `nix develop -c <cmd>`). `menu` lists
-them.
+Run inside the dev shell (direnv loads it; otherwise `nix develop -c <cmd>`). `menu` lists its
+own commands: `tests`, `lint`, `check`, `e2e`, `embed`, `configurations`, `mutate`, `paidia`,
+`up`.
 
 | Command | Does |
 |---|---|
@@ -175,7 +178,7 @@ them.
 | `paidia check <dir>` | check a built language package; `--engines <dir>` or `--remote <url>` runs it through a remote. The command's other subcommands and options are in the header of `packages/build/cli.ts` |
 | `paidia remote status\|drain\|resume [--socket <path>]` | talks to a running remote's control socket (D93): drain refuses new sessions with 4503 while running ones finish |
 | `paidia serve [<dir>] --engines <dir> --sandbox bubblewrap\|unsafe-process` | the built directory with its headers and a remote's engines on one port, or the remote alone with no `<dir>` (`--origin`, `--listen`, `--seccomp`, `--limits-file`; it prints its ticket secret once; only `unsafe-process` is loopback-only). The engine server is AGPL and not in the npm package |
-| `node packages/remote/cli.ts <engines-dir> --unsafe-process` | the same remote on its own, for harnesses |
+| `node packages/remote/cli.ts <engines-dir> --sandbox unsafe-process` | the same remote on its own, for harnesses |
 | `e2e [file]` | Playwright: Chromium runs every test, Firefox and WebKit the ones tagged `@cross-browser`, in one go (`--project <browser>` or `--shard=<i>/<n>` narrows it, as the gate's checks do); builds the templates' packages, the consumer site and the wrappers' site first (`PLAYGROUND_PACKAGES`, `E2E_CONSUMER`, `E2E_FRAMEWORKS` skip that); serves on ten free ports unless `E2E_PORT` is set |
 | `embed [file]` | Playwright on the one-script embed from two local origins (`tests/embed*.spec.ts`), in three browsers |
 | `configurations [file]` | the tested configurations in three browsers (`tests/configurations.spec.ts`, `checks.configurations-<browser>`): files per phase against the golden lists; prints each page's bytes; `UPDATE_GOLDEN=1 configurations --project chromium` rewrites the lists |
