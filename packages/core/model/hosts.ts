@@ -39,7 +39,7 @@ import type {
 } from "./events.ts";
 import type { EditorPart, Feature, FeatureApis, FeatureHost } from "./feature.ts";
 import type { BuiltinHost, EngineClient, Internals } from "./internals.ts";
-import type { FeatureWhen, Placement, Row } from "../features/table.ts";
+import { type FeatureWhen, lackedFeatures, type Placement, type Row } from "../features/table.ts";
 import { invalidate, scheduleLive } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import {
@@ -174,9 +174,11 @@ export async function loadWanted(me: Parts): Promise<void> {
   if (me.disposed || me.hosts.rows.size === 0) return;
   const options = featureOptions(me);
   const conn = me.session.conn;
+  const variant = conn?.package.download.variant ?? 0;
   const placement: Placement | undefined = conn && {
     remote: conn.remote.facts !== undefined,
-    variant: conn.package.download.variant,
+    variant,
+    lacks: lackedFeatures(conn.package.manifest, variant),
   };
   const rung = editorRung(me);
   const asked = (when: FeatureWhen): boolean =>

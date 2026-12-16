@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FileEntry, Manifest } from "../../protocol/manifest.ts";
-import { lackedFeatures } from "./degradations.ts";
+import { lackedFeatures } from "./table.ts";
 
 const file = (path: string) =>
   ({ path, hash: "1".repeat(64), bytes: 10, compressed: 10 }) as FileEntry;

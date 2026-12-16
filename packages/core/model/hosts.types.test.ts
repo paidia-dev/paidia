@@ -292,6 +292,11 @@ describe("the core's own features", () => {
       readonly rung?: (rung: core.EditorRung, options: Readonly<PlaygroundOptions>) => boolean;
       readonly placement?: (placement: Placement, options: Readonly<PlaygroundOptions>) => boolean;
     }>();
+    expectTypeOf<Placement>().toEqualTypeOf<{
+      readonly remote: boolean;
+      readonly variant: number;
+      readonly lacks: readonly string[];
+    }>();
     expectTypeOf<CoreFeature["install"]>().toEqualTypeOf<
       (host: FeatureHost, core: CorePort) => unknown
     >();

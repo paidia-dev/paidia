@@ -9,6 +9,7 @@
  */
 import { siteSettings } from "../../kernel/index.ts";
 import type { Manifest } from "../../protocol/index.ts";
+import { variantsAt } from "../../protocol/roles.ts";
 import type { CoreFeature } from "../model/core-port.ts";
 import type { Feature, FeatureApis } from "../model/feature.ts";
 import type { EditorRung, PlaygroundOptions } from "../model/types.ts";
@@ -19,6 +20,8 @@ export interface Placement {
   readonly remote: boolean;
   /** The variant of the package's workers this browser runs: 0 is the first, the one with every feature (D94). */
   readonly variant: number;
+  /** The host features the package's first variants declare that this one lacks (`lackedFeatures`, D94). */
+  readonly lacks: readonly string[];
 }
 
 /**
@@ -53,6 +56,23 @@ export interface Row {
   readonly name: string;
   readonly when: FeatureWhen;
   readonly load: () => Promise<CoreFeature | Feature>;
+}
+
+/**
+ * The host features (`variants[].features`, D84) the package's first variants declare that the
+ * variants at `index` lack: what a reader whose browser runs a fallback does without (D94).
+ * Empty at the first variant (it lacks nothing of itself), and for a package whose variants
+ * declare the same features.
+ */
+export function lackedFeatures(manifest: Pick<Manifest, "workers">, index: number): string[] {
+  const chosen = variantsAt(manifest, index);
+  return [
+    ...new Set(
+      manifest.workers.flatMap((w, i) =>
+        (w.variants[0]?.features ?? []).filter((f) => !chosen[i]?.features?.includes(f)),
+      ),
+    ),
+  ];
 }
 
 /** Whether an output of the package takes input up front: stdin, argv or options (D91). */
