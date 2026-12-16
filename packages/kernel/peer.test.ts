@@ -72,11 +72,16 @@ const ready: Speaker = { serves: ["outputs", "lsp"], initialized: true };
 function rig(named: { host?: string[]; worker?: string[] } = {}) {
   const sent: Message[] = [];
   const reasons: string[] = [];
+  /** Who said each of `reasons`, by the worker's id. */
+  const by: (string | undefined)[] = [];
   const peer = new Peer({
     table,
     send: (message) => sent.push(message),
     negotiated: () => ({ host: named.host ?? [], worker: named.worker ?? [] }),
-    malformed: (reason) => reasons.push(reason),
+    malformed: (reason, from) => {
+      reasons.push(reason);
+      by.push(from?.id);
+    },
   });
   /** A worker's notification, and its request; the code of the error that answers it, or the result. */
   const says = (name: string, params?: unknown, from = ready) =>
@@ -90,7 +95,7 @@ function rig(named: { host?: string[]; worker?: string[] } = {}) {
     if (!answer || "method" in answer) return undefined;
     return answer.error ? answer.error.code : answer.result;
   };
-  return { peer, sent, reasons, says, asks };
+  return { peer, sent, reasons, by, says, asks };
 }
 
 beforeEach(() => void vi.useFakeTimers());
@@ -434,6 +439,19 @@ describe("what the peer serves", () => {
     vi.advanceTimersByTime(1000);
     expect(lines).toEqual([1, 2, 3, 1000, 1001, 1002, 2000]);
     expect(reasons).toEqual(["playground/checking: more than 3 in a second"]);
+  });
+
+  it("names the worker that said each message it could not use, whichever check found it", () => {
+    const { peer, by, says } = rig({ host: ["checking"] });
+    const one: Speaker = { ...ready, id: "one" };
+    const two: Speaker = { ...ready, id: "two" };
+    const three: Speaker = { ...ready, id: "three" };
+    peer.serve(checking, () => {}, a);
+    says("playground/checking", { uri, line: "x" }, one);
+    for (let line = 1; line <= 4; line++) says("playground/checking", { uri, line }, two);
+    const { id } = peer.call(METHOD.produce, run);
+    peer.receive(success(id, { status: "ok", items: [7] }), three);
+    expect(by).toEqual(["one", "two", "three"]);
   });
 
   it("a worker that floods the page is held to each row's rate: items, steps and diagnostics", async () => {

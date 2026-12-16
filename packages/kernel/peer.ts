@@ -135,6 +135,8 @@ export interface Sending {
 
 /** The worker a message came from: what it may send depends on both. */
 export interface Speaker {
+  /** The worker's id in the manifest: a fault in what it said is that worker's. */
+  readonly id?: string;
   readonly serves: readonly Role[];
   /** Its answer to `initialize` came and fits. Before it, a worker sends the page nothing else. */
   readonly initialized: boolean;
@@ -152,8 +154,8 @@ export interface PeerOptions {
   send(message: Message): void;
   /** The features each side named at `initialize` (D84). */
   negotiated(): { readonly host: readonly string[]; readonly worker: readonly string[] };
-  /** Told what a worker said that could not be used. */
-  malformed(reason: string): void;
+  /** Told what a worker said that could not be used, and which worker said it if it is known. */
+  malformed(reason: string, from?: Speaker): void;
   /** The methods there are. */
   table?: Readonly<Record<string, Method>>;
 }
@@ -278,8 +280,8 @@ interface Keep {
   readonly bytes: number;
   /** The parameters of the messages that waited, as one message's. */
   merge(held: readonly unknown[]): unknown;
-  /** More would wait than `bytes`: nothing more is taken. */
-  cut(): void;
+  /** More would wait than `bytes`: nothing more is taken. `from` said the message cut. */
+  cut(from?: Speaker): void;
 }
 
 /**
@@ -288,7 +290,7 @@ interface Keep {
  */
 class Pace {
   readonly #most: number;
-  readonly #over: () => void;
+  readonly #over: (from?: Speaker) => void;
   readonly #keep: Keep | undefined;
   #since = -Infinity;
   #count = 0;
@@ -299,13 +301,14 @@ class Pace {
   #timer: ReturnType<typeof setTimeout> | undefined;
   #cut = false;
 
-  constructor(most: number, over: () => void, keep?: Keep) {
+  constructor(most: number, over: (from?: Speaker) => void, keep?: Keep) {
     this.#most = most;
     this.#over = over;
     this.#keep = keep;
   }
 
-  take(params: unknown, hand: (params: unknown) => void): void {
+  /** One message's parameters, which `from` said. */
+  take(params: unknown, hand: (params: unknown) => void, from?: Speaker): void {
     if (this.#cut) return;
     const now = performance.now();
     if (!this.#hand && now - this.#since >= 1000) this.#begin(now, 0);
@@ -315,17 +318,17 @@ class Pace {
       return;
     }
     if (!this.#keep) {
-      this.#wait(now, hand);
+      this.#wait(now, hand, from);
       this.#held = [params];
       return;
     }
     const bytes = new TextEncoder().encode(JSON.stringify(params)).length;
     if (this.#bytes + bytes > this.#keep.bytes) {
       this.#cut = true;
-      this.#keep.cut();
+      this.#keep.cut(from);
       return;
     }
-    this.#wait(now, hand);
+    this.#wait(now, hand, from);
     this.#bytes += bytes;
     this.#held.push(params);
   }
@@ -342,9 +345,9 @@ class Pace {
   }
 
   /** The first message past the rate in this second: reported, and handed on with the next. */
-  #wait(now: number, hand: (params: unknown) => void): void {
+  #wait(now: number, hand: (params: unknown) => void, from?: Speaker): void {
     if (!this.#hand) {
-      this.#over();
+      this.#over(from);
       this.#timer = setTimeout(
         () => {
           const since = performance.now();
@@ -394,7 +397,8 @@ interface Waiting {
   readonly gone: AbortController;
   readonly clock: Clock;
   readonly notified: Sending["notified"];
-  answer(message: ResponseMessage): void;
+  /** The worker's answer, which `from` sent. */
+  answer(message: ResponseMessage, from?: Speaker): void;
   fail(error: Error): void;
 }
 
@@ -529,11 +533,11 @@ export class Peer {
       clock,
       notified: options.notified,
       fail: (error) => fail(signal?.aborted ? aborted() : error),
-      answer: ({ result: value, error }) => {
+      answer: ({ result: value, error }, from) => {
         if (error && grace) return fail(late());
         if (signal?.aborted) return fail(aborted());
         if (error) return fail(new RpcError(error));
-        const read = this.#result(row as Method, value);
+        const read = this.#result(row as Method, value, from);
         if (read instanceof Error) return fail(read);
         settle();
         resolve(read.value as R);
@@ -587,7 +591,7 @@ export class Peer {
   receive(message: Message, from?: Speaker): boolean {
     if (isResponse(message)) {
       const waiting = message.id === null ? undefined : this.#waiting.get(message.id);
-      waiting?.answer(own(message));
+      waiting?.answer(own(message), from);
       return waiting !== undefined;
     }
     const { method, params: said } = own(message);
@@ -621,15 +625,15 @@ export class Peer {
       if (!of || of.gone.signal.aborted || !row.during.includes(of.row.name)) {
         // A worker that was cancelled may still say what it had to say: no fault.
         if (asks === undefined && typeof id !== "string" && typeof id !== "number")
-          this.#options.malformed(`${row.name}: request: expected the id of a request`);
+          this.#options.malformed(`${row.name}: request: expected the id of a request`, from);
         refuse(ErrorCodes.InvalidRequest, "the request it belongs to does not run");
         return true;
       }
     }
-    const params = this.#read(row, row.params, said);
+    const params = this.#read(row, row.params, said, from);
     if (!params.ok) {
       const reason = told(params.issues);
-      if (!asks) this.#options.malformed(`${row.name}: ${reason}`);
+      if (!asks) this.#options.malformed(`${row.name}: ${reason}`, from);
       refuse(ErrorCodes.InvalidParams, reason);
       return true;
     }
@@ -637,7 +641,7 @@ export class Peer {
     const [first] = handlers;
     if (!asks) {
       const given = of?.notified ? of.notified(row, params.value) : params.value;
-      for (const it of handlers) this.#hand(it, of, given as never);
+      for (const it of handlers) this.#hand(it, of, given as never, from);
     } else if (!first) refuse(ErrorCodes.MethodNotFound, "nothing serves it");
     else if (this.#count(row, of) >= (row.limits?.pending ?? Infinity))
       refuse(ErrorCodes.InvalidRequest, "another waits for its answer");
@@ -653,12 +657,13 @@ export class Peer {
     { row, handler }: Serving,
     owner?: Owner,
     gone = new AbortController(),
-    cut = () => this.#options.malformed(`${row.name}: more waited than it holds; the rest dropped`),
+    cut = (from?: Speaker) =>
+      this.#options.malformed(`${row.name}: more waited than it holds; the rest dropped`, from),
   ): Served {
     const { perSecond: most, heldBytes: bytes } = row.limits ?? {};
-    const over = () => {
+    const over = (from?: Speaker) => {
       if (!this.#fast.has(row))
-        this.#options.malformed(`${row.name}: more than ${most} in a second`);
+        this.#options.malformed(`${row.name}: more than ${most} in a second`, from);
       this.#fast.add(row);
     };
     const keep = bytes
@@ -692,7 +697,7 @@ export class Peer {
   }
 
   /** Hands a notification on, at its row's rate. A handler that fails is no fault of the next one. */
-  #hand(it: Served, of: Waiting | undefined, params: never): void {
+  #hand(it: Served, of: Waiting | undefined, params: never, from?: Speaker): void {
     const signal = this.#until(it, of);
     const hand = async (given: never) => {
       try {
@@ -702,9 +707,13 @@ export class Peer {
       }
     };
     if (it.pace)
-      it.pace.take(params, (given) => {
-        if (!signal.aborted) void hand(given as never);
-      });
+      it.pace.take(
+        params,
+        (given) => {
+          if (!signal.aborted) void hand(given as never);
+        },
+        from,
+      );
     else void hand(params);
   }
 
@@ -745,7 +754,7 @@ export class Peer {
   }
 
   /** A value as the row takes it: an entry of its `entries` lists that does not fit is left out and reported. */
-  #read<T>(row: Method, schema: Schema<T>, value: unknown): Result<T> {
+  #read<T>(row: Method, schema: Schema<T>, value: unknown, from?: Speaker): Result<T> {
     if (typeof value !== "object" || value === null || Array.isArray(value))
       return judge(schema, value);
     const read = own(value as Record<string, unknown>);
@@ -759,6 +768,7 @@ export class Peer {
       const kept = list.filter((_, i) => judged[i]?.ok);
       this.#options.malformed(
         `${row.name}: ${list.length - kept.length} of ${name} left out, the first ${name}[${at}]: ${told(first.issues)}`,
+        from,
       );
       read[name] = kept;
     }
@@ -766,9 +776,9 @@ export class Peer {
   }
 
   /** A request's answer: what fits the row, or what is wrong with it. */
-  #result(row: Method, value: unknown): { value: unknown } | Error {
+  #result(row: Method, value: unknown, from?: Speaker): { value: unknown } | Error {
     if ((row.result as Schema<unknown> | undefined) === deferred) return { value: defer(value) };
-    const read = this.#read(row, row.result as Schema<unknown>, value);
+    const read = this.#read(row, row.result as Schema<unknown>, value, from);
     return read.ok ? read : new Error(misfit(row, value, read.issues));
   }
 }

@@ -378,7 +378,7 @@ function connectWorkers(me: EngineParts, mine: Generation): void {
   const router = new Router(
     me.engine.manifest.workers.flatMap((_, i) => (mine.launched[i] ? [routed(me, mine, i)] : [])),
   );
-  router.onMalformed = (worker, reason) => me.engine.onMalformed(`${worker}: ${reason}`);
+  router.onMalformed = (worker, reason) => me.engine.onMalformed(reason, worker);
   router.onMessage = (message, from) => receive(me, message, from);
   mine.router = router;
 }

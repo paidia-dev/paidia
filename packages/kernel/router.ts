@@ -201,6 +201,7 @@ export class Router implements Channel {
 
   #emit(message: Message, worker?: RoutedWorker): void {
     const from = worker && {
+      id: worker.id,
       serves: worker.serves,
       initialized: this.#initResults.has(worker.id),
     };
@@ -337,7 +338,7 @@ export class Router implements Channel {
       this.#routed.delete(id);
       this.#sent.delete(routed.id);
       const answer = routed.initialize ? this.#judged(worker, message) : message;
-      this.#emit({ ...answer, id: routed.id });
+      this.#emit({ ...answer, id: routed.id }, worker);
     } else if (isRequest(message)) {
       const asked = this.#during(worker, message);
       if (!asked) {

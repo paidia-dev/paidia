@@ -13,7 +13,7 @@ import { type Server, serve } from "../worker/index.ts";
 import { pair } from "./channel.ts";
 import { unknown } from "../protocol/schema.ts";
 import { applyChanges } from "../protocol/text.ts";
-import { Engine, type EngineState } from "./engine.ts";
+import { Engine, type EngineState, MALFORMED_WARNINGS } from "./engine.ts";
 import { Client, Timeout } from "./rpc.ts";
 import type { Launched, Launcher } from "./sandbox.ts";
 
@@ -1932,5 +1932,47 @@ describe("a role placed on a remote (D125)", () => {
     state.agreed = true;
     await engine.activate(["outputs"]);
     expect(away).toEqual(["out"]);
+  });
+});
+
+describe("a worker's faults and the restarts (D147)", () => {
+  /** Until what the workers say and the restarts it causes have happened. */
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const answering = () => {
+    const rig = { answers: true };
+    const spoke = spoken(({ id, method }, say) => {
+      if (method === "initialize" && rig.answers) say({ id, result: { capabilities: {} } });
+    });
+    return Object.assign(spoke, { rig });
+  };
+
+  it("says a dropped message once per worker and reason, with its role and nothing of the message", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { engine, say } = answering();
+      await engine.activate();
+      await engine.initialize({ capabilities: {} });
+      const notRpc = { secret: "SECRET" };
+      const badParams = {
+        method: "textDocument/publishDiagnostics",
+        params: { uri: "SECRET", diagnostics: 5 },
+      };
+      for (const message of [notRpc, notRpc, badParams, badParams]) say(message);
+      await settled();
+      const lines = warn.mock.calls.map(([line]) => String(line));
+      expect(lines).toEqual([
+        "paidia: toy: a message from its worker server (lsp, outputs) was dropped: message is not a JSON-RPC 2.0 request, notification or response",
+        expect.stringContaining(
+          "its worker server (lsp, outputs) was dropped: textDocument/publishDiagnostics: diagnostics:",
+        ),
+      ]);
+      expect(lines.join()).not.toContain("SECRET");
+      // A worker that finds ever new reasons cannot fill the console.
+      for (let i = 0; i < 3 * MALFORMED_WARNINGS; i++) engine.onMalformed(`reason ${i}`, "server");
+      expect(warn).toHaveBeenCalledTimes(MALFORMED_WARNINGS + 1);
+      expect(String(warn.mock.calls.at(-1)?.[0])).toMatch(/sent more messages that were dropped/);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

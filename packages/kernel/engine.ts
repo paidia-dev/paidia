@@ -143,6 +143,9 @@ export const heard = (
   serve(METHOD.progress, ({ step }) => onStep(step)),
 ];
 
+/** How many reasons the console says for one worker whose messages are dropped (`Engine.onMalformed`). */
+export const MALFORMED_WARNINGS = 10;
+
 export class Engine {
   readonly #m: EngineParts;
   readonly manifest: Manifest;
@@ -151,11 +154,19 @@ export class Engine {
   readonly #peer = new Peer({
     send: (message) => this.#m.workers.generation.router?.post(message),
     negotiated: () => this.negotiated,
-    malformed: (reason) => this.onMalformed(reason),
+    malformed: (reason, from) => this.onMalformed(reason, from?.id),
   });
 
-  /** Reasons the engine could not use something a worker said. */
-  onMalformed: (reason: string) => void = () => {};
+  /** The reasons said in the console, by worker (`#warn`). */
+  readonly #warned = new Map<string, Set<string>>();
+
+  /**
+   * Told each reason the engine could not use something a worker said, with the worker's id when
+   * one worker said it. By default each reason is said once in the console, per worker (`#warn`);
+   * a caller that sets this (a test, a checker) gets every reason instead.
+   */
+  onMalformed: (reason: string, worker?: string) => void = (reason, worker) =>
+    this.#warn(reason, worker);
 
   constructor(given: EngineOptions) {
     // Only what the caller gave: an option on `Object.prototype` (a `remote`, a `fetch`) is none.
@@ -409,6 +420,25 @@ export class Engine {
     timeoutMs?: number,
   ): Promise<Infer<typeof METHOD.initialize.result>> {
     return initializeWorkers(this.#m, params, timeoutMs);
+  }
+
+  /**
+   * A worker's message was dropped (D147): one `console.warn` per worker and reason, which names
+   * the worker and its roles and holds nothing of the message beyond the reason. A worker that
+   * finds more than `MALFORMED_WARNINGS` reasons gets one line more, and then none.
+   */
+  #warn(reason: string, worker: string | undefined): void {
+    const said = this.#warned.get(worker ?? "") ?? new Set<string>();
+    this.#warned.set(worker ?? "", said);
+    if (said.has(reason) || said.size > MALFORMED_WARNINGS) return;
+    said.add(reason);
+    const w = this.manifest.workers.find((w) => w.id === worker);
+    const who = w ? `its worker ${w.id} (${w.serves.join(", ")})` : "its workers";
+    console.warn(
+      said.size > MALFORMED_WARNINGS
+        ? `paidia: ${this.manifest.id}: ${who} sent more messages that were dropped; they are not said`
+        : `paidia: ${this.manifest.id}: a message from ${who} was dropped: ${reason}`,
+    );
   }
 
   /** Stops everything; the engine can be activated again. */

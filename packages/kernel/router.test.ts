@@ -88,8 +88,8 @@ describe("the router", () => {
         say(out, notification("window/logMessage"));
         await tick();
         expect(from).toEqual([
-          { serves: ["lsp"], initialized: at !== "lsp" },
-          { serves: ["outputs"], initialized: at !== "out" },
+          { id: "lsp", serves: ["lsp"], initialized: at !== "lsp" },
+          { id: "outputs", serves: ["outputs"], initialized: at !== "out" },
         ]);
       }
   });
