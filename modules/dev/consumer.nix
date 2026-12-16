@@ -27,9 +27,13 @@
 #                           strict page (tests/ext.spec.ts, D124), and /bundle/, /two-copies/ and
 #                           /tag-and-wrapper/, the pages of one kernel (tests/dist.spec.ts, D135)
 #
-# To change a site's dependencies: link `nix build .#npm', `.#npm-protocol' and `.#npm-worker'
-# to .paidia, .paidia-protocol and .paidia-worker in tests/consumer (or tests/consumers/<name>)
-# and run `npm install' there (the lock only).
+# To change a site's dependencies, or to take a new build of the npm packages into its lock:
+# link `nix build .#npm', `.#npm-protocol' and `.#npm-worker' to .paidia, .paidia-protocol and
+# .paidia-worker in tests/consumer (or tests/consumers/<name>), and there run
+# `npm install --install-links=false', then `npm install --install-links=true' (the lock only).
+# The first reads the linked package again (a plain `npm install' keeps the lock's entry); the
+# second writes the entry back as a copy named `file:.paidia', which `packageSourceOverrides'
+# replaces. Remove the links, and check with `npm ls --package-lock-only --install-links=true'.
 { self, ... }:
 {
   perSystem =

@@ -498,7 +498,9 @@ installs it from the store:
 
 1. Link `nix build .#npm` to `.paidia` in the site (git-ignored), add
    `"paidia": "file:.paidia"` to its `package.json`, set `install-links=true` in its
-   `.npmrc`, and run `npm install` to update the lock.
+   `.npmrc`, and update the lock with `npm install --install-links=false`, then
+   `npm install`. The first reads the linked package again (a plain `npm install` keeps the
+   lock's entry from an earlier build); the second writes the entry back as a copy.
 2. Build `node_modules` with the store path in place of that entry:
 
    ```nix

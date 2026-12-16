@@ -12,39 +12,18 @@
  * - Any other key is the control's before the editor's own binding (Format's `Shift-Alt-f`,
  *   Rename's `F2`, select-all's `Mod-a`), as Run's `Mod-Enter` always was.
  *
- * A chunk of its own, loaded with the editor; no CodeMirror.
+ * A chunk of its own, loaded with the editor; no CodeMirror, only its key tables (`w3c-keyname`).
  */
+import { base, shift } from "w3c-keyname";
 import { keyed, pressControl, strokeOf, typesOrMoves } from "../controls/control.ts";
 import type { PlaygroundCore } from "../facade.ts";
 
-// The tables below copy w3c-keyname 2.2.8's (`base`, `shift`; MIT), which CodeMirror reads keys with.
-
-/** The punctuation keys by `keyCode`: unshifted, then shifted (US layout, as CodeMirror reads them). */
-const PUNCTUATION: Readonly<Record<number, string>> = {
-  59: ";:",
-  61: "=+",
-  173: "-_",
-  186: ";:",
-  187: "=+",
-  188: ",<",
-  189: "-_",
-  190: ".>",
-  191: "/?",
-  192: "`~",
-  219: "[{",
-  220: "\\|",
-  221: "]}",
-  222: "'\"",
-};
-
-/** The character key at `keyCode`, unshifted or shifted: a digit, a letter, a punctuation mark. */
-function keyAt(code: number, shifted: boolean): string | undefined {
-  if (code >= 48 && code <= 57) return shifted ? ")!@#$%^&*("[code - 48] : String(code - 48);
-  if (code >= 96 && code <= 105) return String(code - 96);
-  if (code >= 106 && code <= 111) return "*+,-./"[code - 106];
-  if (code >= 65 && code <= 90) return String.fromCharCode(shifted ? code : code + 32);
-  return PUNCTUATION[code]?.[shifted ? 1 : 0];
-}
+/**
+ * The key at `keyCode`, unshifted or shifted (US layout): w3c-keyname's tables (`base`, `shift`),
+ * which CodeMirror reads keys with.
+ */
+const keyAt = (code: number, shifted: boolean): string | undefined =>
+  (shifted ? shift : base)[code];
 
 /** Old names some browsers give `KeyboardEvent.key`, and the names CodeMirror uses for them. */
 const RENAMED: Readonly<Record<string, string>> = {

@@ -83,6 +83,10 @@ describe("a control's key", () => {
     expect(controlOf(keydown("Escape", 27), "Linux")).toBeUndefined();
     expect(controlOf(keydown("Enter", 13, { shiftKey: true }), "Linux")).toBeUndefined();
     expect(controlOf(keydown("F2", 113), "Linux")).toBe("test.f2");
+    // A key the browser cannot name goes by its keyCode, any key: F2 is the control's, the left
+    // arrow moves.
+    expect(controlOf(keydown("Unidentified", 113), "Linux")).toBe("test.f2");
+    expect(controlOf(keydown("Unidentified", 37), "Linux")).toBeUndefined();
   });
 
   it("is pressed with the event, and the editor is told the key was taken", async () => {

@@ -350,7 +350,10 @@ language's workers with it and a framework change to the UI leaves the language'
 and its binary-cache entry, as it was (docs/plan.md D77, D82).
 `lib.checkLanguageInputs pkgs [ package… ]` is the check that a package reaches no other framework
 file. To refresh the lock, link `nix build
-.#npm` to `.paidia` and run `npm install` (the lock only). The link is a build input,
+.#npm` to `.paidia` and run `npm install --install-links=false`, then
+`npm install --install-links=true` (the lock only): the first reads the linked package again,
+which a plain `npm install` does not, and the second writes its entry back as a copy, which
+`lib.npmOverrides` replaces. The link is a build input,
 not source: put `.paidia` in the ignore lists of the site's linters, formatters and
 version control (Biome: `"!!.paidia"` in `files.includes`; `tsconfig.json`:
 `"exclude": [".paidia"]`).
