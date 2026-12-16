@@ -8,7 +8,7 @@
  * Under Node, `node.ts` adds the engine with an injected launcher, for the conformance kit
  * and `paidia/testing`; no browser chunk holds it.
  */
-export type { AutorunToken, By, Provenance, ReaderToken, Why, WhyDocument } from "./admit.ts";
+export type { By, Why, WhyDocument } from "./admit.ts";
 export {
   type Catalog,
   type CatalogEntry,
@@ -19,45 +19,25 @@ export {
 export {
   configure,
   defaultBase,
-  type Defaults,
-  type FramesOption,
-  type RemoteConfig,
-  type Sandbox,
-  type SandboxOptions,
-  type Settings,
   type EditorExtensionsSource,
-  type FeatureDeclarations,
-  type SiteFeatureOptions,
-  type SiteSettings,
-  siteSettings,
-  type Source,
+  type RemoteConfig,
   settings,
+  siteSettings,
 } from "./config.ts";
 export {
   type CallOptions,
   type Calls,
   type Connection,
   type DocumentSync,
-  type Handshake,
-  type InitializeOptions,
-  type OpenOptions,
   open,
-  type PackageFacts,
   type RemoteFacts,
 } from "./connection.ts";
-export type { Autorun, AutorunEntry, AutorunFacts } from "../sandbox/switch.ts";
+export type { AutorunFacts } from "../sandbox/switch.ts";
 export { diagnoseSandbox } from "./diagnosis.ts";
 export type { EngineState } from "./engine.ts";
 export type { GrammarSource } from "./grammar.ts";
 export { markupText } from "./switches.ts";
 export { type Drawing, drawInFrame } from "./render-host.ts";
-export {
-  type Disposer,
-  type Handler,
-  type HandlerContext,
-  RpcError,
-  type Serving,
-  serve,
-} from "./peer.ts";
+export { type Disposer, type Handler, RpcError, serve } from "./peer.ts";
 export { htmlSink } from "./sink.ts";
 export { PlaygroundError } from "../protocol/error.ts";
