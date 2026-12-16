@@ -34,9 +34,8 @@ the signal aborts; `data-upgrade` observes.
 An element loads its code when it comes within one viewport of the visible area, or when its
 `load` attribute says (`idle`, `click`, `eager`); a page below the fold downloads only
 `define.js` until the reader scrolls near. Every element answers before its code has loaded:
-attributes and their properties work at once, `queued` methods (`mark`, `seed`, `stop`, …)
-run when the implementation arrives, and the others return a promise that waits for it; either
-loads the code at once.
+attributes and their properties work at once, and a method (`run`, `stop`, …) or `ready` loads
+the code at once and returns a promise that waits for it.
 
 ## For a page that produces HTML
 
@@ -132,7 +131,9 @@ configure({
 import of a module whose default export, or `feature`, is a `Feature` of `paidia/core` named the same.
 `load` is the site's own import, like any script of the page: what it loads, and that file's
 integrity, are the site's.
-Features see the public model only (`FeatureHost`) and are not stable yet.
+Features see the public model only (`FeatureHost`) and are not stable yet. A feature's events
+(`host.emit`) reach the page from `<paidia-playground>`, and its states (`host.state`,
+`acme--graded`) are the element's `:state()`.
 
 **CodeMirror extensions** (the `basic` and `full` editors): `configure({ editorExtensions })` takes an
 array or a lazy import of a module whose default export or `extensions` are them, and the
@@ -201,19 +202,13 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `setup` : `string` | Code run before the program, not shown. |
 | `prelude` : `string` | Code shown before the program. |
 | `tests` : `string` | Checks run with the program. |
-| `examples` : `Example[]` | The page's own examples; the package's are `packageExamples()`. |
+| `examples` : `Example[]` | The page's own examples; the package's are the model's: `(await element.ready).feature("examples")`. |
 | `live` : `Live` | As the attribute. |
 | `storage` : `StorageOption` | As the attribute. |
 | `messages` : `MessageOverrides \| undefined` | Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). |
 | `editorExtensions` : `readonly unknown[] \| (() => Promise<unknown>) \| undefined` | CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`: an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` (docs/elements.md, "Extending"). |
-| `playground` : `Playground \| undefined` | The model; undefined until the element has made it. |
-| `state` : `PlaygroundState` | `engine`, `server`, `editor`: `loading` before the chunk. |
-| `outputs` : `OutputInfo[]` | The package's outputs. |
-| `diagnostics` : `Diagnostic[]` | The language server's current diagnostics. |
-| `selection` : `Range \| undefined` | The editor's selection. |
-| `marked` : `Range[]` | Ranges marked with `mark()`. |
-| `linked` : `Range[]` | Ranges linked to a hovered item. |
-| `ready` : `Promise<void>` | Settles when the model is made and its stored code loaded. |
+| `playground` : `Playground \| undefined` | The model; undefined until the element has made it. Everything the element does not name is the model's: its `state`, `snapshot` (outputs, diagnostics, marks), `output(id)`, `applyChanges`, and its features (`feature("marks")`, `"lsp"`, `"share"`, `"storage"`, `"examples"`). |
+| `ready` : `Promise<Playground>` | Resolves with the model once the element has made it, loading the element's code at once: `(await element.ready).feature("marks")`. The model's own `ready` waits for its package. A change of a `remake` attribute makes a new model: read `ready` or `playground` again. |
 | `language` : `string` | As the attribute. |
 | `base` : `string` | As the `base` attribute. |
 | `scope` : `string` | As the `scope` attribute. |
@@ -245,29 +240,10 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | Method | Meaning |
 |---|---|
 | `run` : `(output?: string \| string[], options?: RunOptions) => Promise<RunInfo>` | Runs, and resolves with the run's result. |
-| `act` : `(output: string, item: number, action: string) => Promise<void>` | An item's action (a proof step, for example). |
 | `activate` : `() => Promise<void>` | Starts the engine and the editor now. |
-| `insertText` : `(text: string) => Promise<boolean>` | Inserts at the cursor. |
-| `hover` : `(offset: number) => Promise<Hover \| null>` | The language server's hover. |
-| `inlayHints` : `(range?: RangeInput) => Promise<InlayHint[]>` | The language server's inlay hints. |
 | `reset` : `() => Promise<void>` | Restores the original code. |
-| `shareLink` : `() => Promise<string>` | An address that pre-fills the playground with the code. |
-| `flush` : `() => Promise<void>` | Writes the code to storage now. |
-| `clearStored` : `() => Promise<void>` | Forgets the stored code. |
-| `openKey` : `(key: string) => Promise<void>` | Switches to the code stored under another key. |
-| `packageExamples` : `() => Promise<Example[]>` | The package's examples. |
-| `mark` : `(ranges: RangeInput[]) => void` | Marks ranges of the code. |
-| `link` : `(ranges: RangeInput[]) => void` | Links ranges as an item does. |
-| `seed` : `(snapshot: RunSnapshot) => void` | Shows an output from outside: one a build computed. |
-| `stop` : `() => void` | Stops a run. |
-| `cancel` : `() => void` | Cancels pending work. |
-| `applyChanges` : `(changes: Change[]) => void` | Applies remote changes to the code. |
+| `stop` : `() => void` | Stops the runs and lets the engine go, unless another playground holds it. |
 | `focus` : `(options?: FocusOptions) => void` | Focuses the editor. |
-| `output` : `(id: string) => RunInfo` | An output's last result: idle until it ran. |
-| `isLive` : `(id: string) => boolean` | Whether the output follows the code. |
-| `isStale` : `(id: string) => boolean` | Whether the output shows an earlier version of the code. |
-| `tokens` : `() => readonly Token[]` | The grammar's tokens of the code, the same array until they change: empty until the highlighter has loaded; the first call starts it and `playground-state` listeners hear when it is there. |
-| `progressOf` : `(id: string) => Progress` | An output's progress. |
 
 ### Events
 
@@ -280,6 +256,8 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `playground-items` : `ItemsDetail` | An output's items changed. |
 | `playground-diagnostics` : `Diagnostic[]` | The diagnostics changed. |
 | `playground-link` : `{ ranges }` | Ranges were linked or unlinked. |
+
+Every other event of the model reaches the element as the model dispatched it, bubbling and composed: `playground-input` (the reader changed an output's fields, D91) and each event a site's feature emits (a name with a dot, `acme.graded`). A feature's event that may be cancelled is cancelled for it by `preventDefault()` on the element. A site declares its events in `PlaygroundEvents` of `paidia/core`, and the element's listeners are typed by them.
 
 ### States (`:state()`)
 
@@ -409,9 +387,10 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 
 | Command | Meaning |
 |---|---|
-| `--run` | Runs. |
+| `--run` | Runs, as the Run button: a check-only package activates. |
 | `--activate` | Activates. |
-| `--stop` | Stops. |
+| `--stop` | Stops the run in progress; the engine stays. |
+| `--refresh` | Runs again. |
 | `--reset` | Resets. |
 | `--edit` | Makes the code editable; with `editor="none"`, loads the editor then. |
 | `--format` | Formats the code with the language server (D94). |
@@ -419,6 +398,9 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `--code-actions` | Lists the language server's code actions at the cursor. |
 | `--copy` | Copies the code to the clipboard. |
 | `--download` | Saves the program as a ZIP file: the code and the project's files. |
+| `--diff` | Pins the first output's result, or unpins it: later runs are compared with it (D90). |
+| `--keymap` | Turns the Vim keys on or off. |
+| `--<name>` | Presses the site's control `<name>` (`defineControl`) if its definition says `command: true`; without it the command is ignored, since markup in content may name any control. Every command presses its control with the event: only a trusted press runs or activates. |
 
 ## `<paidia-control>`
 

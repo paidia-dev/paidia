@@ -288,7 +288,7 @@
               },
               {
                 "name": "examples",
-                "description": "The page's own examples; the package's are `packageExamples()`.",
+                "description": "The page's own examples; the package's are the model's: `(await element.ready).feature(\"examples\")`.",
                 "type": "Example[]"
               },
               {
@@ -313,43 +313,13 @@
               },
               {
                 "name": "playground",
-                "description": "The model; undefined until the element has made it.",
+                "description": "The model; undefined until the element has made it. Everything the element does not name is the model's: its `state`, `snapshot` (outputs, diagnostics, marks), `output(id)`, `applyChanges`, and its features (`feature(\"marks\")`, `\"lsp\"`, `\"share\"`, `\"storage\"`, `\"examples\"`).",
                 "type": "Playground | undefined"
               },
               {
-                "name": "state",
-                "description": "`engine`, `server`, `editor`: `loading` before the chunk.",
-                "type": "PlaygroundState"
-              },
-              {
-                "name": "outputs",
-                "description": "The package's outputs.",
-                "type": "OutputInfo[]"
-              },
-              {
-                "name": "diagnostics",
-                "description": "The language server's current diagnostics.",
-                "type": "Diagnostic[]"
-              },
-              {
-                "name": "selection",
-                "description": "The editor's selection.",
-                "type": "Range | undefined"
-              },
-              {
-                "name": "marked",
-                "description": "Ranges marked with `mark()`.",
-                "type": "Range[]"
-              },
-              {
-                "name": "linked",
-                "description": "Ranges linked to a hovered item.",
-                "type": "Range[]"
-              },
-              {
                 "name": "ready",
-                "description": "Settles when the model is made and its stored code loaded.",
-                "type": "Promise<void>"
+                "description": "Resolves with the model once the element has made it, loading the element's code at once: `(await element.ready).feature(\"marks\")`. The model's own `ready` waits for its package. A change of a `remake` attribute makes a new model: read `ready` or `playground` again.",
+                "type": "Promise<Playground>"
               },
               {
                 "name": "language",

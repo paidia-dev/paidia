@@ -5,7 +5,7 @@
 import { createComponent, createEffect, createRoot, createSignal, getOwner, onSettled, runWithOwner } from "solid-js";
 import { Dynamic, insert, type JSX } from "@solidjs/web";
 import { adopt } from "../portals.ts";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, CodeRange, Diagnostic, ExampleItem, Hover, InlayHint, Item, Live, Marker, MessageOverrides, OutputDecl, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RangeInput, RunInfo, RunOptions, StorageOption, TextChange, Token } from "../../../element/generated/elements.ts";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, ExampleItem, Item, Live, Marker, MessageOverrides, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, RunInfo, RunOptions, StorageOption, TextChange } from "../../../element/generated/elements.ts";
 
 /** The props every element takes. `style` is left out: the page's policy refuses a `style` attribute. */
 export interface HostProps {
@@ -40,8 +40,8 @@ interface Spec<P = Record<string, unknown>> {
 
 /** What an event would have told, for a state reached before the listener was there. */
 const REPLAY: Readonly<Record<string, (el: any) => unknown>> = {
-  onState: (el) => el.state,
-  onDiagnostics: (el) => ({ diagnostics: el.diagnostics }),
+  onState: (el) => el.playground.state,
+  onDiagnostics: (el) => ({ diagnostics: el.playground.snapshot.diagnostics }),
 };
 
 let defined: Promise<unknown> | undefined;
@@ -290,7 +290,7 @@ export interface PlaygroundProps extends HostProps {
   prelude?: string;
   /** Checks run with the program. */
   tests?: string;
-  /** The page's own examples; the package's are `packageExamples()`. */
+  /** The page's own examples; the package's are the model's: `(await element.ready).feature("examples")`. */
   examples?: ExampleItem[];
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;

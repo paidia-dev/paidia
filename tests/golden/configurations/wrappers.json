@@ -2,6 +2,7 @@
   "react": {
     "parse": [
       "/assets/attributes-*.js",
+      "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
       "/assets/controls-*.js",
@@ -44,6 +45,7 @@
   "preact": {
     "parse": [
       "/assets/attributes-*.js",
+      "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
       "/assets/controls-*.js",
@@ -86,6 +88,7 @@
   "vue": {
     "parse": [
       "/assets/attributes-*.js",
+      "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
       "/assets/controls-*.js",
@@ -127,6 +130,7 @@
   "svelte": {
     "parse": [
       "/assets/attributes-*.js",
+      "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
       "/assets/controls-*.js",
@@ -168,6 +172,7 @@
   "solid": {
     "parse": [
       "/assets/attributes-*.js",
+      "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
       "/assets/controls-*.js",

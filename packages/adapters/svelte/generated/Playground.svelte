@@ -123,8 +123,8 @@
     // A model that made its state before the listeners were there: say it once.
     untrack(() => {
       if (element?.playground === undefined) return;
-      onstate?.(element.state, new CustomEvent("playground-state", { detail: element.state }));
-      ondiagnostics?.({ diagnostics: element.diagnostics }, new CustomEvent("playground-diagnostics", { detail: { diagnostics: element.diagnostics } }));
+      onstate?.(element.playground.state, new CustomEvent("playground-state", { detail: element.playground.state }));
+      ondiagnostics?.({ diagnostics: element.playground.snapshot.diagnostics }, new CustomEvent("playground-diagnostics", { detail: { diagnostics: element.playground.snapshot.diagnostics } }));
     });
     return off;
   });

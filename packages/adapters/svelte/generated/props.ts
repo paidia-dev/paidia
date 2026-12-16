@@ -4,7 +4,7 @@
 
 import type { Snippet } from "svelte";
 import type { HTMLAttributes } from "svelte/elements";
-import type { PaidiaPlaygroundElement, PaidiaControlElement, PaidiaOutputElement, PaidiaItemsElement, CodeRange, Diagnostic, ExampleItem, Hover, InlayHint, Item, Live, Marker, MessageOverrides, OutputDecl, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RangeInput, RunInfo, RunOptions, StorageOption, TextChange, Token } from "../../../element/generated/elements.ts";
+import type { PaidiaPlaygroundElement, PaidiaControlElement, PaidiaOutputElement, PaidiaItemsElement, ExampleItem, Item, Live, Marker, MessageOverrides, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, RunInfo, RunOptions, StorageOption, TextChange } from "../../../element/generated/elements.ts";
 
 /** Props of `<Playground>`. `class`, `id`, `hidden`, `title`, `lang`, `dir`, `slot`, `data-*` and `aria-*` pass to the element; `style` is left out: the page's policy refuses a `style` attribute. */
 export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundElement>, "style" | "children" | "onchange"> {
@@ -78,7 +78,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   prelude?: string;
   /** Checks run with the program. */
   tests?: string;
-  /** The page's own examples; the package's are `packageExamples()`. */
+  /** The page's own examples; the package's are the model's: `(await element.ready).feature("examples")`. */
   examples?: ExampleItem[];
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;

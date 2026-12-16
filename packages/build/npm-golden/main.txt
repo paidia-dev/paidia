@@ -31,6 +31,7 @@ cdn/element/download-HASH.js
 cdn/element/editor-HASH.js
 cdn/element/editor-extensions-HASH.js
 cdn/element/editor-lsp-HASH.js
+cdn/element/element.bound-HASH.js
 cdn/element/element.common-HASH.js
 cdn/element/element.shells-HASH.js
 cdn/element/examples-HASH.js
@@ -269,6 +270,7 @@ dist/data/prefix.js
 dist/data/snapshot.js
 dist/data/svg.js
 dist/element/bind.js
+dist/element/bound.js
 dist/element/chunks.js
 dist/element/common.js
 dist/element/control.js

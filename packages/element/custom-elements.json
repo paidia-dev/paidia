@@ -298,7 +298,7 @@
               "type": {
                 "text": "Example[]"
               },
-              "description": "The page's own examples; the package's are `packageExamples()`."
+              "description": "The page's own examples; the package's are the model's: `(await element.ready).feature(\"examples\")`."
             },
             {
               "kind": "field",
@@ -338,63 +338,15 @@
               "type": {
                 "text": "Playground | undefined"
               },
-              "description": "The model; undefined until the element has made it."
-            },
-            {
-              "kind": "field",
-              "name": "state",
-              "type": {
-                "text": "PlaygroundState"
-              },
-              "description": "`engine`, `server`, `editor`: `loading` before the chunk."
-            },
-            {
-              "kind": "field",
-              "name": "outputs",
-              "type": {
-                "text": "OutputInfo[]"
-              },
-              "description": "The package's outputs."
-            },
-            {
-              "kind": "field",
-              "name": "diagnostics",
-              "type": {
-                "text": "Diagnostic[]"
-              },
-              "description": "The language server's current diagnostics."
-            },
-            {
-              "kind": "field",
-              "name": "selection",
-              "type": {
-                "text": "Range | undefined"
-              },
-              "description": "The editor's selection."
-            },
-            {
-              "kind": "field",
-              "name": "marked",
-              "type": {
-                "text": "Range[]"
-              },
-              "description": "Ranges marked with `mark()`."
-            },
-            {
-              "kind": "field",
-              "name": "linked",
-              "type": {
-                "text": "Range[]"
-              },
-              "description": "Ranges linked to a hovered item."
+              "description": "The model; undefined until the element has made it. Everything the element does not name is the model's: its `state`, `snapshot` (outputs, diagnostics, marks), `output(id)`, `applyChanges`, and its features (`feature(\"marks\")`, `\"lsp\"`, `\"share\"`, `\"storage\"`, `\"examples\"`)."
             },
             {
               "kind": "field",
               "name": "ready",
               "type": {
-                "text": "Promise<void>"
+                "text": "Promise<Playground>"
               },
-              "description": "Settles when the model is made and its stored code loaded."
+              "description": "Resolves with the model once the element has made it, loading the element's code at once: `(await element.ready).feature(\"marks\")`. The model's own `ready` waits for its package. A change of a `remake` attribute makes a new model: read `ready` or `playground` again."
             },
             {
               "kind": "field",
@@ -608,51 +560,11 @@
             },
             {
               "kind": "method",
-              "name": "act",
-              "description": "An item's action (a proof step, for example).",
-              "return": {
-                "type": {
-                  "text": "(output: string, item: number, action: string) => Promise<void>"
-                }
-              }
-            },
-            {
-              "kind": "method",
               "name": "activate",
               "description": "Starts the engine and the editor now.",
               "return": {
                 "type": {
                   "text": "() => Promise<void>"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "insertText",
-              "description": "Inserts at the cursor.",
-              "return": {
-                "type": {
-                  "text": "(text: string) => Promise<boolean>"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "hover",
-              "description": "The language server's hover.",
-              "return": {
-                "type": {
-                  "text": "(offset: number) => Promise<Hover | null>"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "inlayHints",
-              "description": "The language server's inlay hints.",
-              "return": {
-                "type": {
-                  "text": "(range?: RangeInput) => Promise<InlayHint[]>"
                 }
               }
             },
@@ -668,111 +580,11 @@
             },
             {
               "kind": "method",
-              "name": "shareLink",
-              "description": "An address that pre-fills the playground with the code.",
-              "return": {
-                "type": {
-                  "text": "() => Promise<string>"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "flush",
-              "description": "Writes the code to storage now.",
-              "return": {
-                "type": {
-                  "text": "() => Promise<void>"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "clearStored",
-              "description": "Forgets the stored code.",
-              "return": {
-                "type": {
-                  "text": "() => Promise<void>"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "openKey",
-              "description": "Switches to the code stored under another key.",
-              "return": {
-                "type": {
-                  "text": "(key: string) => Promise<void>"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "packageExamples",
-              "description": "The package's examples.",
-              "return": {
-                "type": {
-                  "text": "() => Promise<Example[]>"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "mark",
-              "description": "Marks ranges of the code.",
-              "return": {
-                "type": {
-                  "text": "(ranges: RangeInput[]) => void"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "link",
-              "description": "Links ranges as an item does.",
-              "return": {
-                "type": {
-                  "text": "(ranges: RangeInput[]) => void"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "seed",
-              "description": "Shows an output from outside: one a build computed.",
-              "return": {
-                "type": {
-                  "text": "(snapshot: RunSnapshot) => void"
-                }
-              }
-            },
-            {
-              "kind": "method",
               "name": "stop",
-              "description": "Stops a run.",
+              "description": "Stops the runs and lets the engine go, unless another playground holds it.",
               "return": {
                 "type": {
                   "text": "() => void"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "cancel",
-              "description": "Cancels pending work.",
-              "return": {
-                "type": {
-                  "text": "() => void"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "applyChanges",
-              "description": "Applies remote changes to the code.",
-              "return": {
-                "type": {
-                  "text": "(changes: Change[]) => void"
                 }
               }
             },
@@ -783,56 +595,6 @@
               "return": {
                 "type": {
                   "text": "(options?: FocusOptions) => void"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "output",
-              "description": "An output's last result: idle until it ran.",
-              "return": {
-                "type": {
-                  "text": "(id: string) => RunInfo"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "isLive",
-              "description": "Whether the output follows the code.",
-              "return": {
-                "type": {
-                  "text": "(id: string) => boolean"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "isStale",
-              "description": "Whether the output shows an earlier version of the code.",
-              "return": {
-                "type": {
-                  "text": "(id: string) => boolean"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "tokens",
-              "description": "The grammar's tokens of the code, the same array until they change: empty until the highlighter has loaded; the first call starts it and `playground-state` listeners hear when it is there.",
-              "return": {
-                "type": {
-                  "text": "() => readonly Token[]"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "progressOf",
-              "description": "An output's progress.",
-              "return": {
-                "type": {
-                  "text": "(id: string) => Progress"
                 }
               }
             }

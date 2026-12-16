@@ -5,7 +5,7 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, shallowRef, watchPostEffect } from "vue";
 import type { PropType, SlotsType, VNode } from "vue";
 import { adopt, drawPortals, newPortals } from "../portals.ts";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, CodeRange, Diagnostic, ExampleItem, Hover, InlayHint, Item, Live, Marker, MessageOverrides, OutputDecl, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RangeInput, RunInfo, RunOptions, StorageOption, TextChange, Token } from "../../../element/generated/elements.ts";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, ExampleItem, Item, Live, Marker, MessageOverrides, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, RunInfo, RunOptions, StorageOption, TextChange } from "../../../element/generated/elements.ts";
 
 /** An element's wiring, named by its component's declared props `P`: a name they lack does not compile. */
 interface Spec<P = Record<string, unknown>> {
@@ -26,8 +26,8 @@ interface Spec<P = Record<string, unknown>> {
 
 /** What an event would have told, for a state reached before the listener was there. */
 const REPLAY: Readonly<Record<string, (el: any) => unknown>> = {
-  state: (el) => el.state,
-  diagnostics: (el) => ({ diagnostics: el.diagnostics }),
+  state: (el) => el.playground.state,
+  diagnostics: (el) => ({ diagnostics: el.playground.snapshot.diagnostics }),
 };
 
 let defined: Promise<unknown> | undefined;
@@ -223,7 +223,7 @@ const playgroundProps = {
     prelude: null as unknown as PropType<string>,
     /** Checks run with the program. */
     tests: null as unknown as PropType<string>,
-    /** The page's own examples; the package's are `packageExamples()`. */
+    /** The page's own examples; the package's are the model's: `(await element.ready).feature("examples")`. */
     examples: null as unknown as PropType<ExampleItem[]>,
     /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
     messages: null as unknown as PropType<MessageOverrides | undefined>,
