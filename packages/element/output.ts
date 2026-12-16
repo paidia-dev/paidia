@@ -21,6 +21,10 @@ import type { OUTPUT_ATTRIBUTES } from "../data/attributes.ts";
 
 type Table = typeof OUTPUT_ATTRIBUTES;
 
+/** A pane that compares (D90), and an output's toolbar: chunks of their own, loaded when wanted. */
+const COMPARE = { load: () => import("../view/compare.ts").then((m) => m.createCompare) };
+const TOOLBAR = { load: () => import("../view/pane-toolbar.ts").then((m) => m.createPaneToolbar) };
+
 class OutputImpl extends BoundView implements Implementation<Table>, OutputMembers {
   #boundOutput = "";
   /** What else the pane was made for: what it compares with and how (D90), its chrome and controls. */
@@ -59,8 +63,8 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
     const translator = () => this.#messages.translator();
     // A pane that compares is a module of its own, loaded with the first one (D90).
     const pane: Pane | Promise<Pane> = compare
-      ? import("../view/compare.ts").then((m) =>
-          m.createCompare({ pg: wanted, output, compare, layout, translator, chrome }),
+      ? COMPARE.load().then((createCompare) =>
+          createCompare({ pg: wanted, output, compare, layout, translator, chrome }),
         )
       : createPane({
           pg: wanted,
@@ -121,11 +125,11 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
       pg.outputs.some((o) => o.id === this.#boundOutput)
     ) {
       this.#toolbarLoading = true;
-      void import("../view/pane-toolbar.ts").then(
-        (m) => {
+      void TOOLBAR.load().then(
+        (createPaneToolbar) => {
           this.#toolbarLoading = false;
           if (this.#pane !== pane) return;
-          this.#toolbar = m.createPaneToolbar(pg, this.#boundOutput, () =>
+          this.#toolbar = createPaneToolbar(pg, this.#boundOutput, () =>
             this.#messages.translator(),
           );
           pane.root.prepend(this.#toolbar.node);

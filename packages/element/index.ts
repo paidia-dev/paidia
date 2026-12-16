@@ -17,6 +17,9 @@ export type {
 export { PaidiaControl, PaidiaItems, PaidiaOutput, PaidiaPlayground } from "./shells.ts";
 export type { UpgradeOptions } from "./upgrade.ts";
 
+/** `upgrade.ts`, a chunk of its own. */
+const UPGRADE = { load: () => import("./upgrade.ts").then((m) => m.upgrade) };
+
 /**
  * Wraps plain `<pre><code class="language-x">` blocks in playgrounds
  * (docs/plan.md D80); see `upgrade.ts`. Loaded when called.
@@ -25,5 +28,5 @@ export function upgrade(
   selector?: string,
   options?: import("./upgrade.ts").UpgradeOptions,
 ): Promise<HTMLElement[]> {
-  return import("./upgrade.ts").then((m) => m.upgrade(selector, options));
+  return UPGRADE.load().then((upgrade) => upgrade(selector, options));
 }

@@ -57,6 +57,9 @@ import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
 import type { PlaygroundMembers } from "./specs.ts";
 
 type Table = typeof ATTRIBUTES;
+
+/** What a `diff` host needs (D90): a chunk of its own, loaded with the first. */
+const DIFF_HOST = { load: () => import("./diff-host.ts") };
 /** An attribute's option: the model's, or the view's for a `view` row. */
 type Option = { [K in PlaygroundAttribute]: OptionOf<Table, K> }[PlaygroundAttribute];
 /** The attribute whose option is `O`. */
@@ -407,7 +410,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       then();
       return;
     }
-    void import("./diff-host.ts").then((module) => {
+    void DIFF_HOST.load().then((module) => {
       this.#diff = module;
       then();
     });

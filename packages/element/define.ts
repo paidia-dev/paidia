@@ -25,14 +25,13 @@ defineOnce("paidia-control", PaidiaControl);
 
 // `data-upgrade` on the one script in <head> that loads this file, read as embed.js reads its
 // data-* (D88): wrap the page's plain code blocks, and those a later change brings (D80, D128).
+const UPGRADE = { load: () => import("./upgrade.ts").then((m) => m.upgrade) };
 const tags = [...document.querySelectorAll("script")].filter((s) => s.src === import.meta.url);
 const [tag] = tags;
 if (tags.length === 1 && tag?.parentElement === document.head) {
   const selector = tag.getAttribute("data-upgrade");
   if (selector !== null)
-    void import("./upgrade.ts").then((m) =>
-      m.upgrade(selector.trim() || undefined, { observe: true }),
-    );
+    void UPGRADE.load().then((upgrade) => upgrade(selector.trim() || undefined, { observe: true }));
 } else if (tags.some((s) => s.hasAttribute("data-upgrade")))
   console.error(
     `define.js: data-upgrade is read from exactly one script that loads ${import.meta.url}, in <head>`,
