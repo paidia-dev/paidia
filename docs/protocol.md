@@ -324,9 +324,10 @@ The conformance kit checks that these equal the manifest's.
 A name is letters and digits (`fileProgress`), a list holds each name once and at most 64. A
 side sends nothing whose feature the other did not name: an old host names none and gets
 version 1 as it was, and an old worker names none and is asked nothing new. A name a side
-does not know is ignored, and a list that is not valid counts as none. The host names `input`
-and `fileProgress`; the worker `steps`, `viewRange`, `inspect`, `files` and `snapshots`. A
-feature is named only once the side implements it. The additions of §7.1 that a package or an
+does not know is ignored, and a list that is not valid counts as none. The host names a feature
+only while it serves the method that needs it, and names none today (`input` and
+`fileProgress` are reserved for it); a worker may name `steps`, `viewRange`, `inspect`, `files`
+and `snapshots`. A feature is named only once the side implements it. The additions of §7.1 that a package or an
 output declares (`takes`, `options`, `follow`, `project`, `l10n`) need no feature: the
 declaration is the offer.
 
