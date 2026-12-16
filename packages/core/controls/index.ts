@@ -1,6 +1,7 @@
 /**
- * `paidia/controls` (docs/plan.md D116): what the toolbar's buttons show and do, as data
- * without a DOM, and the words and the timing of the status indicator.
+ * `paidia/controls` (docs/plan.md D116, D143): what the toolbar's buttons show and do, as data
+ * without a DOM, what a press says back (`acknowledgement`), and the words and the timing of the
+ * status indicator.
  *
  *   const run = control(pg, "run");
  *   button.textContent = run.state(translator).label;
@@ -8,6 +9,9 @@
  *   run.subscribe(() => redraw());
  */
 export {
+  ACKNOWLEDGED_MS,
+  type Acknowledgement,
+  acknowledgement,
   type BoundControl,
   type Control,
   type ControlLanguage,
@@ -25,7 +29,9 @@ export {
   keyed,
   keyOf,
   loadControl,
+  onAcknowledgement,
   onKeyed,
+  type PressResult,
   pressControl,
   type ViewFacts,
 } from "./control.ts";

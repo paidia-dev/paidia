@@ -210,11 +210,28 @@ export function registerMessages<
   return words.keys as RegisteredMessages<N, keyof M & string>;
 }
 
+/** Whether `texts` has the text `key`, or the plural family of that name. */
+const hasText = (texts: Texts, key: string): boolean =>
+  textOf(texts, key) !== undefined || textOf(texts, `${key}_other`) !== undefined;
+
+/**
+ * Whether `key` is a key the translator has words for: a key of the English catalogue or one of
+ * its plural families, or `namespace.key` of words a site registered (`registerMessages`). What
+ * a key handed in at run time is checked by, before a view says it (a press's `said`, D143).
+ */
+export function isMessageKey(key: unknown): key is MessageKey | RegisteredKey {
+  if (typeof key !== "string") return false;
+  const dot = key.indexOf(".");
+  if (dot < 0) return hasText(english, key);
+  const words = state().words.get(key.slice(0, dot));
+  return words !== undefined && hasText(words.english, key.slice(dot + 1));
+}
+
 /** The keys of a namespace, as `registerMessages` hands them out. */
 function keysOf(namespace: string, english: Texts): RegisteredMessages<string, string> {
   return Object.freeze({
     key<const Key extends string>(key: Key) {
-      if (textOf(english, key) === undefined && textOf(english, `${key}_other`) === undefined)
+      if (!hasText(english, key))
         throw new TypeError(`key(${JSON.stringify(key)}): "${namespace}" has no such text`);
       return `${namespace}.${key}` as RegisteredKey<string, Key>;
     },

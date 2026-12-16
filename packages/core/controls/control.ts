@@ -21,7 +21,7 @@ import {
   unknown,
 } from "../../protocol/schema.ts";
 import type { Keymap } from "../editor.ts";
-import type { MessageKey, Translator } from "../i18n.ts";
+import { isMessageKey, type MessageKey, type RegisteredKey, type Translator } from "../i18n.ts";
 import type { Playground, PlaygroundCore, PlaygroundSnapshot } from "../facade.ts";
 import { CONTROLS, type ControlRow, type LazyControl } from "./builtin.ts";
 
@@ -78,6 +78,11 @@ export type ControlSnapshot = Pick<
   /** The playground's title: what Download names its file after (D91). */
   readonly title?: string | undefined;
   /**
+   * What this control's last press said ("Copied"), for `ACKNOWLEDGED_MS` after it; undefined
+   * before, after, and once another control's press said something (D143).
+   */
+  readonly acknowledged?: MessageKey | RegisteredKey | undefined;
+  /**
    * The view draws Run itself and names the site's remote in it (`configure({ sandbox: {
    * consent: "notice" } })`, the default): its label reads "Run on {host}" until the reader agrees.
    */
@@ -89,6 +94,12 @@ export interface Control {
   readonly name: string;
   /** The catalogue keys its state says: a test checks that each exists. */
   readonly messages?: readonly MessageKey[];
+  /**
+   * The keys its press may say (`{ said }`, D143). The view sizes the button for its label and each
+   * of these texts at once, so it keeps its width when it says one. A press that says a key not
+   * listed here says nothing.
+   */
+  readonly says?: readonly (MessageKey | RegisteredKey)[];
   /** The modules (rows of `modules.ts`) its press needs; the view loads them before it draws the control. */
   readonly needs?: readonly string[];
   /**
@@ -108,13 +119,15 @@ export interface Control {
   state(snapshot: ControlSnapshot, t: Translator): ControlState;
   /**
    * The press, with the reader's event. Presses never reject: a run's failure is the
-   * output's status, not the press's.
+   * output's status, not the press's. A press that did what it names may say so (`{ said:
+   * "copied" }`, a key of `says`): the control's `state` then reads it as `acknowledged`, and the
+   * playground's live region says it once (D143). A press that failed or did nothing says nothing.
    */
   press?(
     pg: PlaygroundCore,
     event: Event | undefined,
     snapshot: ControlSnapshot,
-  ): void | Promise<void>;
+  ): void | PressResult | Promise<void> | Promise<PressResult | undefined>;
   /**
    * A view of its own instead of a button (D108's host-mount contract): the view gets an element
    * whose inside it owns, in the light DOM when the control is not built in so that the site's
@@ -126,6 +139,26 @@ export interface Control {
     control: BoundControl,
     context: ControlViewContext,
   ) => ControlViewHandle;
+}
+
+/**
+ * What a press says when it did what it names: one key of the catalogue, or of the site's words
+ * (`registerMessages`), never a text of its own.
+ */
+export interface PressResult {
+  readonly said: MessageKey | RegisteredKey;
+}
+
+/** How long a press's acknowledgement lasts, in milliseconds (D143). */
+export const ACKNOWLEDGED_MS: number = 2000;
+
+/** What a playground's controls say now: the last press that said something, and which control's. */
+export interface Acknowledgement {
+  /** The control's name. */
+  readonly control: string;
+  /** The output it stood for; undefined for the playground's own. */
+  readonly output: string | undefined;
+  readonly said: MessageKey | RegisteredKey;
 }
 
 /** What a control's view reads besides its control. */
@@ -148,7 +181,10 @@ export interface BoundControl {
   state(t: Translator): ControlState;
   /** Presses it with the reader's event; a control with no press does nothing. */
   press(event?: Event): Promise<void>;
-  /** Tells the listener when the playground changed, so `state` may have; returns the way to stop. */
+  /**
+   * Tells the listener when the playground changed or an acknowledgement began or ended, so
+   * `state` may have; returns the way to stop.
+   */
   subscribe(listener: () => void): () => void;
 }
 
@@ -366,6 +402,7 @@ const definitionSchema = object(
     key: optional(refine(string(), keyProblem)),
     command: optional(literal(true)),
     messages: optional(array(string())),
+    says: optional(array(string())),
     needs: optional(array(string())),
     state: func,
     press: optional(func),
@@ -389,8 +426,9 @@ export function defineControl(control: Control): void {
   const definition = own(control);
   // The lists too are copied before the check: what is checked is what is kept, and no code of
   // the site runs between the check and the registry.
-  const lists = definition as { messages?: unknown; needs?: unknown };
+  const lists = definition as { messages?: unknown; says?: unknown; needs?: unknown };
   if (Array.isArray(lists.messages)) lists.messages = Array.from(lists.messages);
+  if (Array.isArray(lists.says)) lists.says = Array.from(lists.says);
   if (Array.isArray(lists.needs)) lists.needs = Array.from(lists.needs);
   const issues: Issue[] = [];
   if (!definitionSchema.check(definition, "", issues))
@@ -418,6 +456,95 @@ export function controlNamed(name: string): Control | undefined {
 export function controlNames(): string[] {
   const names = [...registry.keys()];
   return [...names.filter(isBuiltIn), ...names.filter((name) => !isBuiltIn(name))];
+}
+
+/** A playground's acknowledgement and who hears of it. */
+interface Said {
+  now: Acknowledgement | undefined;
+  timer: ReturnType<typeof setTimeout> | undefined;
+  readonly listeners: Set<() => void>;
+}
+
+const saids = new WeakMap<PlaygroundCore, Said>();
+
+function saidOf(pg: PlaygroundCore): Said {
+  let said = saids.get(pg);
+  if (!said) {
+    said = { now: undefined, timer: undefined, listeners: new Set() };
+    saids.set(pg, said);
+  }
+  return said;
+}
+
+function tellSaid(said: Said): void {
+  for (const listener of [...said.listeners]) {
+    try {
+      listener();
+    } catch (error) {
+      globalThis.reportError?.(error);
+    }
+  }
+}
+
+/** The controls already warned about a key their `says` leaves out: one warning each. */
+const warnedSays = new Set<string>();
+
+/**
+ * Records what a press said for `ACKNOWLEDGED_MS`: a second press starts the time again, another
+ * control's replaces it. Anything but `{ said: <key> }` with a key the translator has
+ * (`isMessageKey`) and the control lists in `says` says nothing; a key `says` leaves out is
+ * warned about once per control.
+ */
+function acknowledge(
+  pg: PlaygroundCore,
+  definition: Control,
+  output: string | undefined,
+  result: unknown,
+) {
+  const said: unknown =
+    typeof result === "object" && result !== null && Object.hasOwn(result, "said")
+      ? (result as { said: unknown }).said
+      : undefined;
+  if (!isMessageKey(said)) return;
+  const name = definition.name;
+  if (!definition.says?.includes(said)) {
+    if (!warnedSays.has(name)) {
+      warnedSays.add(name);
+      console.warn(
+        `The control "${name}" said ${JSON.stringify(said)}, which its \`says\` does not list: it says nothing.`,
+      );
+    }
+    return;
+  }
+  const s = saidOf(pg);
+  clearTimeout(s.timer);
+  s.now = Object.freeze({ control: name, output, said });
+  s.timer = setTimeout(() => {
+    s.now = undefined;
+    s.timer = undefined;
+    tellSaid(s);
+  }, ACKNOWLEDGED_MS);
+  tellSaid(s);
+}
+
+/**
+ * What the playground's controls say now (D143): the last press that said something, for
+ * `ACKNOWLEDGED_MS` after it, whichever view drew the control. A live region says
+ * `t(acknowledgement(pg).said)` when it begins, and nothing when it ends.
+ */
+export function acknowledgement(pg: PlaygroundCore): Acknowledgement | undefined {
+  return saids.get(pg)?.now;
+}
+
+/**
+ * Calls `listener` when an acknowledgement begins, starts again or ends; returns the way to stop.
+ * The listener gets no argument: `acknowledgement(pg)` is undefined once it ended, and a new
+ * object each time it began again. A listener that throws is reported, and the others still hear.
+ */
+export function onAcknowledgement(pg: PlaygroundCore, listener: () => void): () => void {
+  const s = saidOf(pg);
+  s.listeners.add(listener);
+  return () => s.listeners.delete(listener);
 }
 
 /** The snapshot a control reads: the model's, with what the view adds. */
@@ -473,24 +600,39 @@ export function control(
   const definition = registry.get(name);
   if (!definition) throw new RangeError(`No control is named "${name}"`);
   const builtIn = isBuiltIn(name);
+  /** The snapshot with this control's acknowledgement, if the last one is its own. */
+  const snapshot = (): ControlSnapshot => {
+    const facts = view();
+    const now = acknowledgement(pg);
+    const mine = now?.control === name && now.output === facts.output;
+    return { ...controlSnapshot(pg, facts), ...(mine ? { acknowledged: now.said } : {}) };
+  };
   return {
     name,
     state(t) {
       // Its own members, each read once, inheriting nothing: what a view reads is what this
       // gave, whatever a getter, a proxy or `Object.prototype` says.
-      const state = own(definition.state(controlSnapshot(pg, view()), t));
+      const state = own(definition.state(snapshot(), t));
       // A site's control is never the reader's act (D115): only a built-in one names it.
       if (!builtIn) delete (state as { act?: unknown }).act;
       return state;
     },
     async press(event) {
+      const s = snapshot();
       try {
-        await definition.press?.(pg, event, controlSnapshot(pg, view()));
+        acknowledge(pg, definition, s.output, await definition.press?.(pg, event, s));
       } catch {
         // A refused or failed run is the output's status; a press has nothing more to say.
       }
     },
-    subscribe: (listener) => pg.subscribe(listener),
+    subscribe(listener) {
+      const offModel = pg.subscribe(listener);
+      const offSaid = onAcknowledgement(pg, listener);
+      return () => {
+        offModel();
+        offSaid();
+      };
+    },
   };
 }
 

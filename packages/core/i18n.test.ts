@@ -8,6 +8,7 @@ import {
   ensureLocale,
   localeChain,
   formatMessage,
+  isMessageKey,
   onLocales,
   type RegisteredKey,
   registerLocale,
@@ -408,6 +409,15 @@ describe("a site's own words", () => {
     ]);
     expect(createTranslator("de")("run")).toBe("Run");
     expect(said("fr")).toEqual(said("en"));
+  });
+
+  test("are keys isMessageKey knows once registered; a key's shape alone is not one", () => {
+    expect(isMessageKey("quiz.correct")).toBe(false);
+    registerMessages("quiz", quiz, inGerman);
+    for (const key of ["quiz.correct", "quiz.score", "quiz.score_one", "copy", "graphLabel"])
+      expect(isMessageKey(key), key).toBe(true);
+    for (const key of ["quiz.wrong", "acme.unknown", "quiz", "Copied!", "", "toString", 1, null])
+      expect(isMessageKey(key), String(key)).toBe(false);
   });
 
   test("another language is another call with the same English", () => {
