@@ -190,3 +190,19 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
     expect(found, found.join("\n")).toEqual([]);
   });
 }
+
+// React 19 and Preact 11 call the cleanup a callback ref returns when the element goes, in place
+// of the ref with `null`: the wrapper's own ref hands the page's cleanup on.
+for (const framework of ["react", "preact"] as const) {
+  test(`${framework}: a callback ref gets the element, and its cleanup runs when the element goes`, async ({
+    page,
+  }) => {
+    const refs = () => page.evaluate(() => (globalThis as { __refs?: string[] }).__refs ?? []);
+    await page.goto(`${FRAMEWORKS}/${framework}-views/`);
+    await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
+    await expect.poll(refs).toEqual(["ref paidia-output"]);
+    await page.locator("#drop").click();
+    await expect(page.locator('paidia-output[output="lines"]')).toHaveCount(0);
+    expect(await refs()).toEqual(["ref paidia-output", "cleanup"]);
+  });
+}

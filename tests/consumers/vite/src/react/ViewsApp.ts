@@ -3,6 +3,7 @@
 import {
   itemView,
   type ItemViewProps,
+  type PaidiaOutputElement,
   type PaidiaPlaygroundElement,
   Playground,
   PlaygroundOutput,
@@ -11,13 +12,25 @@ import {
   usePlaygroundState,
 } from "paidia/react";
 import type { SiteItemCtx } from "paidia/element";
-import { createContext, createElement as h, memo, useContext, useRef, useState } from "react";
+import {
+  createContext,
+  createElement as h,
+  memo,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 
 const MESSAGES = { downloadSize: "[{size}]" };
 
 /** How many times each reader of one slice rendered: a page's own bookkeeping, read by the test. */
 const renders = (globalThis as { __renders?: Record<string, number> }).__renders ?? {};
 (globalThis as { __renders?: Record<string, number> }).__renders = renders;
+
+/** What a callback ref with a cleanup was called with, in order: read by the test. */
+const refs = (globalThis as { __refs?: string[] }).__refs ?? [];
+(globalThis as { __refs?: string[] }).__refs = refs;
 
 /** Reads one slice of the model, and nothing else: it renders when the phase changes. */
 const Phase = memo(function Phase(props: { model: PlaygroundModel | undefined }) {
@@ -40,6 +53,15 @@ export const shout = itemView(Shout);
 
 export function App() {
   const [code, setCode] = useState('echo "react"');
+  const [kept, setKept] = useState(true);
+  // The wrapper hands the element to the page's callback ref, and the framework calls the
+  // cleanup it returns when the element goes, in place of the ref with null.
+  const tracked = useCallback((el: PaidiaOutputElement | null) => {
+    refs.push(`ref ${el?.localName ?? "null"}`);
+    return () => {
+      refs.push("cleanup");
+    };
+  }, []);
   const [events, setEvents] = useState<string[]>([]);
   const ref = useRef<PaidiaPlaygroundElement>(null);
   const model = useElementPlayground(ref);
@@ -75,6 +97,8 @@ export function App() {
       }),
       h(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
       h(PlaygroundOutput, { htmlFor: "lesson", output: "rich" }),
+      kept ? h(PlaygroundOutput, { htmlFor: "lesson", output: "lines", ref: tracked }) : null,
+      h("button", { type: "button", id: "drop", onClick: () => setKept(false) }, "Drop"),
       h(
         "button",
         {
