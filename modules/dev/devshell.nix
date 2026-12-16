@@ -14,8 +14,11 @@
 # git index, which only a jj command writes, so `check' snapshots the working
 # copy first. Command names avoid shell builtins (`test'), hence `tests'.
 #
-#   tests, lint, check   the verify commands; `e2e' and `embed' are defined in
-#                        e2e.nix, `configurations' in checks.nix
+#   tests, lint, check   the verify commands; `e2e', `embed' and `configurations'
+#                        are defined in e2e.nix. `check' runs half as many jobs as the
+#                        machine has cores, two cores each: most checks are one browser
+#                        or one Node process, so that keeps every core busy without
+#                        starving the browser tests
 #   paidia               the package author's command (packages/build/cli.ts)
 #   up                   update flake.lock and nix/inputs/flake.lock and commit them with jj
 { inputs, ... }:
@@ -133,10 +136,10 @@
           {
             category = "verify";
             name = "check";
-            help = "Snapshot the working copy so nix sees new files, then run every flake check";
+            help = "Snapshot the working copy so nix sees new files, then run every flake check, side by side";
             command = ''
               jj util snapshot >/dev/null 2>&1 || true
-              nix flake check --max-jobs auto --cores 0 "$@"
+              nix flake check --max-jobs $((($(nproc) + 1) / 2)) --cores 2 --keep-going "$@"
             '';
           }
           {
