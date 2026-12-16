@@ -704,6 +704,14 @@ The keys:
 | `phraseNoReferences` | `No references found` | The editor's own phrase: said when the name at the cursor is used nowhere else. |
 | `phraseCodeActions` | `Code actions` | The editor's own phrase: the name of the list of fixes and refactorings the language server offers (screen readers). |
 | `phraseNoCodeActions` | `No code actions here` | The editor's own phrase: said when the language server offers no fix at the cursor. |
+| `sessionLabel_one` | `Session {name} · {count} run` | The session chip's name for the session: one run so far; {name} is the session's name chosen by the page. |
+| `sessionLabel_other` | `Session {name} · {count} runs` | The same, {count} runs. |
+| `sessionRun` | `Run {n}` | The chip's note on this playground's own latest run in the session: {n} is the run's number, counted over all the session's playgrounds. |
+| `sessionRunEdited` | `Run {n} (edited since run)` | The same when the code was changed after that run. |
+| `sessionReset` | `Reset session` | Button that forgets everything the session's runs left behind; the next run starts afresh. |
+| `sessionLostTimeout` | `The session was reset: a run took longer than {time}.` | The session ended because a run took too long and the engine was restarted: {time} is how long a run may take ("5 s"). |
+| `sessionLostCrash` | `The session was reset: the engine stopped.` | The session ended because the engine stopped. |
+| `sessionRerun` | `Run all again` | Button that runs again, in order, the playgrounds that had run in the session that ended. |
 | `sizeB` | `{n} B` | A size in bytes: {n} is a number. |
 | `sizeKB` | `{n} kB` | A size in kilobytes (1000 bytes). |
 | `sizeMB` | `{n} MB` | A size in megabytes. |

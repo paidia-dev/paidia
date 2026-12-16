@@ -227,6 +227,24 @@ export interface Messages {
   /** The editor's own phrase: said when the language server offers no fix at the cursor. @max 40 */
   phraseNoCodeActions: string;
 
+  // ---- Sessions (D98)
+  /** The session chip's name for the session: one run so far; {name} is the session's name chosen by the page. @max 40 */
+  sessionLabel_one: string;
+  /** The same, {count} runs. @max 40 */
+  sessionLabel_other: string;
+  /** The chip's note on this playground's own latest run in the session: {n} is the run's number, counted over all the session's playgrounds. @max 20 */
+  sessionRun: string;
+  /** The same when the code was changed after that run. @max 36 */
+  sessionRunEdited: string;
+  /** Button that forgets everything the session's runs left behind; the next run starts afresh. @max 22 */
+  sessionReset: string;
+  /** The session ended because a run took too long and the engine was restarted: {time} is how long a run may take ("5 s"). @max 70 */
+  sessionLostTimeout: string;
+  /** The session ended because the engine stopped. @max 70 */
+  sessionLostCrash: string;
+  /** Button that runs again, in order, the playgrounds that had run in the session that ended. @max 22 */
+  sessionRerun: string;
+
   // ---- Numbers
   /** A size in bytes: {n} is a number. */
   sizeB: string;

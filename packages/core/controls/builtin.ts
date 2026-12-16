@@ -201,7 +201,9 @@ export const CONTROLS: readonly ControlRow[] = freeze([
   keymap,
   refresh,
   { name: "rename", load: () => import("./server.ts").then((m) => m.rename) },
+  { name: "rerun-session", load: () => import("./session-reset.ts").then((m) => m.rerunSession) },
   reset,
+  { name: "reset-session", load: () => import("./session-reset.ts").then((m) => m.resetSession) },
   run,
   stop,
 ]);

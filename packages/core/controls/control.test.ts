@@ -22,7 +22,7 @@ import {
 
 const t = createTranslator("en");
 /** The built-in controls that load on demand, but Copy and Download, whose own tests load them (D91, D94, D130). */
-const LAZY = ["diff", "format", "rename", "code-actions"];
+const LAZY = ["diff", "format", "rename", "code-actions", "reset-session", "rerun-session"];
 /** The built-in controls these tests read at once: every one but Copy and Download. */
 const LOADED = CONTROLS.map((row) => row.name).filter(
   (name) => !["copy", "download"].includes(name),
@@ -83,13 +83,28 @@ describe("the built-in definitions", () => {
       "keymap",
       "refresh",
       "rename",
+      "rerun-session",
       "reset",
+      "reset-session",
       "run",
       "stop",
     ]);
     for (const name of LOADED)
       for (const key of controlNamed(name)?.messages ?? [])
         expect(english).toHaveProperty(key as MessageKey);
+  });
+
+  test("Reset session is there in a session, Run all again once its environment ended (D98)", () => {
+    expect(stateOf("reset-session", snap())).toMatchObject({ hidden: true });
+    expect(stateOf("rerun-session", snap())).toMatchObject({ hidden: true });
+    const live = { name: "nb", runs: 2, edited: false };
+    expect(stateOf("reset-session", snap({ session: live }))).toEqual({ label: "Reset session" });
+    expect(stateOf("rerun-session", snap({ session: live }))).toMatchObject({ hidden: true });
+    const lost = { ...live, lost: { cause: "crash" as const } };
+    expect(stateOf("rerun-session", snap({ session: lost }))).toEqual({
+      label: "Run all again",
+      act: "run",
+    });
   });
 
   test("state is pure: the same input, the same answer", () => {
