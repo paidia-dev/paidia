@@ -180,10 +180,8 @@ export async function loadWanted(me: Parts): Promise<void> {
     variant,
     lacks: lackedFeatures(conn.package.manifest, variant),
   };
-  const rung = editorRung(me);
   const asked = (when: FeatureWhen): boolean =>
     when.option?.(options) === true ||
-    when.rung?.(rung, options) === true ||
     (conn !== undefined && when.manifest?.(conn.package.manifest, options) === true) ||
     (placement !== undefined && when.placement?.(placement, options) === true);
   const loads: Promise<unknown>[] = [];

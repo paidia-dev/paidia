@@ -289,7 +289,6 @@ describe("the core's own features", () => {
     expectTypeOf<FeatureWhen>().toEqualTypeOf<{
       readonly option?: (options: Readonly<PlaygroundOptions>) => boolean;
       readonly manifest?: (manifest: Manifest, options: Readonly<PlaygroundOptions>) => boolean;
-      readonly rung?: (rung: core.EditorRung, options: Readonly<PlaygroundOptions>) => boolean;
       readonly placement?: (placement: Placement, options: Readonly<PlaygroundOptions>) => boolean;
     }>();
     expectTypeOf<Placement>().toEqualTypeOf<{

@@ -12,7 +12,7 @@ import type { Manifest } from "../../protocol/index.ts";
 import { variantsAt } from "../../protocol/roles.ts";
 import type { CoreFeature } from "../model/core-port.ts";
 import type { Feature, FeatureApis } from "../model/feature.ts";
-import type { EditorRung, PlaygroundOptions } from "../model/types.ts";
+import type { PlaygroundOptions } from "../model/types.ts";
 
 /** Where the engine runs, once its connection is made. */
 export interface Placement {
@@ -35,8 +35,6 @@ export interface FeatureWhen {
   readonly option?: (options: Readonly<PlaygroundOptions>) => boolean;
   /** On the package's manifest, once the connection is made. */
   readonly manifest?: (manifest: Manifest, options: Readonly<PlaygroundOptions>) => boolean;
-  /** On the editor's rung (D114). */
-  readonly rung?: (rung: EditorRung, options: Readonly<PlaygroundOptions>) => boolean;
   /** On where the engine runs, once the connection is made. */
   readonly placement?: (placement: Placement, options: Readonly<PlaygroundOptions>) => boolean;
 }
