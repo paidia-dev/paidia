@@ -15,7 +15,7 @@ import { createStore, type Store, share } from "../store.ts";
 import { trackText } from "./document.ts";
 import { readOnly } from "./editor-attach.ts";
 import type { Slice } from "./feature.ts";
-import { featureStates } from "./hosts.ts";
+import { dispatch, featureStates } from "./hosts.ts";
 import { snapshotOf, staleOuts } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { hasLanguageServer, remoteNow, remoteUnknown } from "./session.ts";
@@ -142,7 +142,7 @@ export function touched(me: Parts, follow = false): void {
 }
 
 export function fire(me: Parts, type: keyof PlaygroundEventMap, detail: unknown): void {
-  me.model.dispatchEvent(new CustomEvent(type, { detail }));
+  dispatch(me, new CustomEvent(type, { detail }));
 }
 
 /** The states for `:state()`: the model's own by its state, then the features' (`host.state`), sorted. */

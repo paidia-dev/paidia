@@ -327,6 +327,34 @@ describe("a feature on the model core", () => {
     ]);
   });
 
+  it("hands onEvent only the events the model made: none a feature dispatches on the model", () => {
+    const model = modelOf();
+    let host!: FeatureHost;
+    model.use(third("acme.d", (given) => (host = given)));
+    const heard: string[] = [];
+    model.onEvent((name) => void heard.push(name));
+    const dom: string[] = [];
+    model.addEventListener("playground-change", () => void dom.push("dom"));
+    const forged = new CustomEvent("playground-change", {
+      detail: { changes: [], code: "forged", by: "reader" },
+    });
+    host.model.dispatchEvent(forged);
+    host.model.dispatchEvent(new CustomEvent("acme.graded", { detail: {} }));
+    expect(heard).toEqual([]);
+    // The DOM's own listeners hear what any script dispatches, as on any EventTarget.
+    expect(dom).toEqual(["dom"]);
+    // The model's own event, dispatched again by a script that kept it, is heard only once.
+    let kept: Event | undefined;
+    model.addEventListener("playground-state", (event) => {
+      kept ??= event;
+    });
+    (host.emit as (name: string, detail: unknown) => boolean)("acme.seen", {});
+    model.applyChanges([{ from: 0, to: 0, insert: "x" }]);
+    expect(heard).toEqual(["acme.seen", "playground-state"]);
+    host.model.dispatchEvent(kept as Event);
+    expect(heard).toEqual(["acme.seen", "playground-state"]);
+  });
+
   it("lists a feature's state among the model's own while it holds, a site's under its vendor", async () => {
     const model = modelOf();
     await model.ready;

@@ -537,7 +537,7 @@ export class Model extends EventTarget {
     return () => void listeners.delete(listener);
   }
 
-  /** Also hands the event to `onEvent`'s listeners, after the DOM's. */
+  /** Also hands an event the model made (`fire`, a feature's `emit`) to `onEvent`'s listeners, after the DOM's. */
   override dispatchEvent(event: Event): boolean {
     super.dispatchEvent(event);
     if (!heard(this.#m, event)) event.preventDefault();

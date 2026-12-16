@@ -234,8 +234,21 @@ export function featureStates(me: Parts): string[] {
   return held;
 }
 
-/** Hands an event the model dispatched to `onEvent`'s listeners; false when one cancelled it. */
+/**
+ * The events the model made (`dispatch`), each until `onEvent`'s listeners heard it: no other
+ * script, not a feature through `host.model`, makes one they hear as the framework's.
+ */
+const made = new WeakSet<Event>();
+
+/** Dispatches an event the model or a feature (`emit`) made, which `onEvent`'s listeners hear. */
+export function dispatch(me: Parts, event: CustomEvent): boolean {
+  made.add(event);
+  return me.model.dispatchEvent(event);
+}
+
+/** Hands an event the model made to `onEvent`'s listeners; false when one cancelled it. */
 export function heard(me: Parts, event: Event): boolean {
+  if (!made.delete(event)) return true;
   if (me.hosts.listeners.size === 0 || !(event instanceof CustomEvent) || !forwarded(event.type))
     return true;
   let kept = true;
@@ -450,7 +463,7 @@ function emit<K extends keyof PlaygroundEvents>(
         ? `a built-in feature's event is named playground-…: "${String(name)}"`
         : `a feature's event has a dot in its name, like "acme.graded": "${String(name)}"`,
     );
-  return me.model.dispatchEvent(new CustomEvent(name, { detail, cancelable }));
+  return dispatch(me, new CustomEvent(name, { detail, cancelable }));
 }
 
 /** The core's port (`./core-port.ts`): only a feature of the core's own table gets it. */
