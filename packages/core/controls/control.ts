@@ -300,13 +300,38 @@ export function typesOrMoves(stroke: string): boolean {
 }
 
 /**
- * What is wrong with a site's control's key: not one stroke, a key that types or moves, a key a
- * control has on either platform, or the reader's chord.
+ * The names of keys, as `KeyboardEvent.key` gives them (UI Events), that a control's key may name
+ * besides a character and F1 to F24. CodeMirror matches a key by that name, so any other (`ENTER`,
+ * `Return`) is a key no press ever gives.
+ */
+const NAMED_KEYS = new Set([
+  "Enter",
+  "Tab",
+  "Escape",
+  "Backspace",
+  "Delete",
+  "Insert",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+]);
+
+/**
+ * What is wrong with a site's control's key: not one stroke, a name no key has, a key that types
+ * or moves, a key a control has on either platform, or the reader's chord.
  */
 function keyProblem(key: string): string | undefined {
   const stroke = strokeOf(key, false);
   if (stroke === undefined)
     return `${JSON.stringify(key)} is no key in CodeMirror's notation, like "Mod-Shift-k"`;
+  const name = stroke.split(/-(?!$)/).at(-1) ?? "";
+  if (name.length > 1 && !NAMED_KEYS.has(name) && !FUNCTION_KEY.test(name))
+    return `${JSON.stringify(key)} names no key: a character, F1 to F24, or a key's name as the browser gives it, like "Enter" or "ArrowUp"`;
   if (typesOrMoves(stroke))
     return `${JSON.stringify(key)} types or moves in the editor: a control's key holds Ctrl, Alt or Meta (Mod), or is F1 to F24`;
   const taken = keys.find((other) =>
