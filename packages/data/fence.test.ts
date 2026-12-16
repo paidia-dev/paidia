@@ -157,6 +157,14 @@ describe("fenceAttributes", () => {
     expect(fenceAttributes(parseFence("editor=vim"))).toEqual({});
   });
 
+  test("takes a session only where the site's build allows it, and only a session's name (D98)", () => {
+    const f = parseFence("session=nb");
+    expect(fenceAttributes(f)).toEqual({});
+    expect(fenceAttributes(f, ["session"])).toEqual({ session: "nb" });
+    for (const name of ["nb:foreign", "-nb", '"a b"', "x".repeat(65)])
+      expect(fenceAttributes(parseFence(`session=${name}`), ["session"]), name).toEqual({});
+  });
+
   test("refuses a name that would clobber or break", () => {
     expect(fenceAttributes(parseFence('id="a b"'))).toEqual({});
     expect(fenceAttributes(parseFence('id="1a"'))).toEqual({});

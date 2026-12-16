@@ -50,9 +50,9 @@ export interface MarkdownOptions {
   /**
    * The options a fence's content may use besides the default list (`id`, `depends-on`, `argv`,
    * `title`, `label`, `tabs`, `editor` and the flags `readonly`, `autorun`, `precompute`): any of
-   * `toolbar`, `keymap`, `live`, `start`, `disable` (docs/fences.md says what each lets a content
-   * author do). Each value is cleaned to a closed vocabulary. `start` and `live` are out unless
-   * named here; a name outside the list is a `TypeError`.
+   * `toolbar`, `keymap`, `live`, `start`, `disable`, `session` (docs/fences.md says what each lets a
+   * content author do). Each value is cleaned to a closed vocabulary or a name. `start`, `live` and
+   * `session` are out unless named here; a name outside the list is a `TypeError`.
    */
   allow?: readonly AllowableFenceAttribute[];
   /**

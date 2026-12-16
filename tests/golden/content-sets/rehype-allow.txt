@@ -1,4 +1,4 @@
-# a block's `data-pg-*` (rehype), with allow: toolbar, keymap, live, start, disable
+# a block's `data-pg-*` (rehype), with allow: toolbar, keymap, live, start, disable, session
 argv
   kept: "a" "a b" "A-b_1" "1a" "a.b" "none" "plain" "basic" "full" "default" "vim" "run" "edit"
         "focus" "shown" "all" "local" "indexeddb" "split" "eager" "idle" "stdin"
@@ -45,6 +45,10 @@ live
   → "a b" from: " a  b "
 markers
   → "{1} \"w\" ins={2-3}" from: "{1} /a+/ \"w\" ins={2-3}"
+session
+  kept: "a" "A-b_1" "1a" "a.b" "none" "plain" "basic" "full" "default" "vim" "run" "edit" "focus"
+        "shown" "all" "local" "indexeddb" "split" "eager" "idle" "stdin" "Run" "false" "true" "0"
+        "500" "location" "getElementById" "a"×64
 start
   kept: "run" "edit" "focus"
 tabs
@@ -72,5 +76,4 @@ toolbar
 not taken as a value: attach autorun bands base chrome class compare consent controls data-x diff
                       dir follow-delay for frames hidden href integrity is lang language layout load
                       name notes onclick output part precompute readonly remote remotes run-timeout
-                      sandbox scope session share slot sources src srcdoc storage storage-key style
-                      unstyled
+                      sandbox scope share slot sources src srcdoc storage storage-key style unstyled

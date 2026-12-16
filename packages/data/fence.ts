@@ -434,8 +434,8 @@ export type FenceAttribute = keyof typeof GLOBAL_CONTENT | Exclude<FenceRows<"de
  * Options a fence may give only where the site's build names them (`allow` of the Markdown
  * plugins, docs/fences.md): the rows whose `content.fence` is `allow`. Each is a closed vocabulary,
  * none a setting, a `base`, a `remote`, a `scope` or a place to keep or send code. `start` and
- * `live` change when the reader's browser downloads an engine and runs the code, so they stay out
- * unless named.
+ * `live` change when the reader's browser downloads an engine and runs the code, and `session`
+ * joins the environment of the site's own cells of that name (D98), so they stay out unless named.
  */
 export type AllowableFenceAttribute = FenceRows<"allow">;
 
@@ -461,13 +461,15 @@ const valuesOf = (name: string): readonly string[] =>
   (ATTRIBUTES as AttributeTable)[name]?.values ?? [];
 
 const NAME = /^[A-Za-z][\w-]{0,63}$/;
+/** A session's name as the `session` option takes it (D98): the colon is the model's. */
+const SESSION = /^[A-Za-z0-9][\w.-]{0,63}$/;
 
 /**
  * The value an allowlisted attribute may take from Markdown, or undefined
  * when it is refused: `id` and `depends-on` are names (`depends-on` a list
  * of them), `tabs` a list of names, `editor`, `keymap` and `start` one of their row's `values`,
  * `inputs` empty or a list of its row's `values`, `disable` a list of its row's `values`,
- * the rest text without control characters. Never `src`, `integrity`, `remote`, `base`, `scope`,
+ * `session` a session's name, the rest text without control characters. Never `src`, `integrity`, `remote`, `base`, `scope`,
  * `storage`, `storage-key`, `share`, `load`, or anything not in the list.
  */
 export function cleanFenceAttribute(name: string, raw: string): string | undefined {
@@ -516,6 +518,8 @@ export function cleanFenceAttribute(name: string, raw: string): string | undefin
         ? names.join(" ")
         : undefined;
     }
+    case "session":
+      return SESSION.test(value) ? value : undefined;
     case "argv":
     case "title":
     case "label":

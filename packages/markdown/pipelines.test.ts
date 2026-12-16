@@ -188,6 +188,8 @@ describe("allow and defaults", () => {
       remarkPlaygrounds({ dir, base: "/p/", ...extra } as never);
     expect(made({ allow: ["remote"] })).toThrow(/not an option/);
     expect(made({ defaults: { remote: "x" } })).toThrow(/cannot be set/);
+    // A session for every fence would put each in the site's environment (D98).
+    expect(made({ defaults: { session: "nb" } })).toThrow(/cannot be set/);
     expect(made({ defaults: { editor: "vim" } })).toThrow(/not a value/);
   });
 });

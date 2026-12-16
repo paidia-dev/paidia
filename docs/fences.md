@@ -56,7 +56,7 @@ A fence may be written by a stranger, so the plugins pass on very little:
 - the flags `readonly`, `precompute`, `autorun`, `diff` and `bands`, and `markers` (the plain
   marks, printed back);
 - more only where the site's build names them (`allow`, below): `toolbar`, `keymap`, `disable`,
-  `start`, `live`;
+  `start`, `live`, `session`;
 - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`, `storage-key`, `share`, `load`,
   or any other name. `base` is the site's own, written by the plugin.
 
@@ -82,12 +82,16 @@ Each plugin takes two more options (docs/plan.md D124). Both are the site's buil
 | `disable` | Turn editor features off (`semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`). |
 | `start` | Decide when the playground gets ready: `run` makes the reader's browser download the engine as soon as the page loads, `edit` when the editor is made, `focus` when it is focused. |
 | `live` | Name the outputs that run again after every change the reader types. |
+| `session` | Join the site's session of that name (`session=nb`; letters, digits, `.`, `_` and `-`, up to 64): the playground runs in the environment the site's own playgrounds of that name share, and sees what they defined (D98). |
 
-- `allow` adds to the default list above; it holds only the five names of the table. `start` and
-  `live` change when a reader's browser downloads an engine and runs code, so they stay out unless
-  `allow` names them: name them for Markdown you write, not for Markdown strangers write.
-- `defaults` takes the names of the table and `editor`, `tabs`, `readonly` and `autorun`, with the same
-  cleaning as a fence's. A fence overrides a default only where it may give that option.
+- `allow` adds to the default list above; it holds only the six names of the table. `start` and
+  `live` change when a reader's browser downloads an engine and runs code, and `session` puts the
+  fence's code in the environment of the site's own cells, so they stay out unless `allow` names
+  them: name them for Markdown you write, not for Markdown strangers write. `upgrade()` never reads
+  a session.
+- `defaults` takes the names of the table but `session`, and `editor`, `tabs`, `readonly` and
+  `autorun`, with the same cleaning as a fence's. A fence overrides a default only where it may
+  give that option.
 - A name outside both lists, or a value outside its vocabulary, is dropped.
 
 ## What a plugin writes

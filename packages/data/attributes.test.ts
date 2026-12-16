@@ -77,6 +77,7 @@ describe("what content may set", () => {
         fence: "allow",
         values: ["semantic-tokens", "signature-help", "inlay-hints", "completion", "hover"],
       },
+      session: { fence: "allow" },
     });
     expect(GLOBAL_CONTENT).toEqual({ id: everywhere, title: everywhere });
   });

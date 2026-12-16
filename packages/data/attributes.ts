@@ -98,6 +98,9 @@ export const ATTRIBUTES = {
   live: { type: "words", live: "update", content: ALLOW },
   start: { type: "string", live: "update", values: ["run", "edit", "focus"], content: ALLOW },
   disable: { type: "words", live: "update", values: EDITOR_FEATURES, content: ALLOW },
+  // A block that names the site's session joins its environment: only where the build allows it,
+  // never from an upgraded `<pre>` (the author, 2026-12-16, D98).
+  session: { type: "string", live: "update", content: ALLOW },
   name: { type: "string", live: "view" },
   language: { type: "string", live: "remake" },
   base: { type: "string", live: "remake" },

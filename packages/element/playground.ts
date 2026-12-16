@@ -243,6 +243,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       const known = (list ?? []).filter((w): w is EditorFeature => FEATURES.includes(w));
       return known.length > 0 ? known : undefined;
     },
+    // A name the model does not take is a `TypeError` there (D98).
+    session: (value) => value || undefined,
     // The form submits under the attribute's name as it is: the platform reads it.
     name: () => {},
     language: (value) => value ?? languageClass(preOf(this.#host)) ?? "",

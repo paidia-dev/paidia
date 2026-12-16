@@ -127,6 +127,19 @@ describe("blockLanguage", () => {
 });
 
 describe("allowedAttributes", () => {
+  test("never reads a session: a stranger's block joins no environment of the site's (D98)", async () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("document", { getElementById: () => null });
+    try {
+      const { allowedAttributes } = await import("./upgrade.ts");
+      const given: Record<string, string> = { "data-pg-session": "nb", "data-pg-label": "L" };
+      const pre = { getAttribute: (name: string) => given[name] ?? null } as unknown as Element;
+      expect(allowedAttributes(pre, null)).toEqual({ label: "L" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test("refuses a row it has no check for, also one the table lets it set (D139)", async () => {
     vi.resetModules();
     vi.doMock("../data/attributes.ts", async (importOriginal) => {

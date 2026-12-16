@@ -205,13 +205,14 @@ test("upgrade() reads a selector and options, skips what it did before, and is a
   page,
 }) => {
   await page.goto(`${FULL}/host.html`);
+  // A stranger's block joins no session of the site's (D98): `data-pg-session` is never read.
   const result = await page.evaluate(async () => {
     document
       .querySelector("main")
       ?.insertAdjacentHTML(
         "beforeend",
         [
-          '<pre id="a" data-pg-tabs="none"><code>echo "by option"</code></pre>',
+          '<pre id="a" data-pg-tabs="none" data-pg-session="nb"><code>echo "by option"</code></pre>',
           '<pre id="b"><code class="language-echo">echo "by class"</code></pre>',
           '<pre id="c"><code class="language-echo" data-pg-share="s" data-pg-load="eager">echo "unlisted"</code></pre>',
           '<div class="highlight-echo notranslate"><div class="highlight"><pre id="d"><span class="n">echo</span> "by wrapper"\n</pre></div></div>',

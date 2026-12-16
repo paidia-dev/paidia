@@ -53,7 +53,9 @@ what may run: `src`, `remote`, `base`, `storage`, `share`, `load`, the sandbox a
 from the site's own script (`configure()`) or its own templates, never from Markdown (AGENTS.md,
 rule 5). `upgrade()` enforces it with an allowlist of `data-pg-*` attributes
 (`id`, `depends-on`, `markers`, `argv`, `inputs`, `title`, `label`, `tabs`, `editor`, `readonly`,
-`autorun`): the attribute table's `content` column (`packages/data/attributes.ts`, D139).
+`autorun`): the attribute table's `content` column (`packages/data/attributes.ts`, D139). A
+`session`, which joins the environment of the site's own cells (D98), comes from a fence only
+where the site's build allows it (`allow`), never from `upgrade()`.
 
 ## Forms and events
 
