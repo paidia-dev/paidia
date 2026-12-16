@@ -19,8 +19,6 @@ export const SIDE_EFFECTS = [
   "*.css",
   // Defines the elements.
   "./dist/element/define.js",
-  // Freezes what the kernel checks with (D111).
-  "./dist/kernel/grammar.js",
   // Gives the catalogue the gate a renderer passes (D119).
   "./dist/kernel/registry.js",
   // Sets up the worker thread it runs in.

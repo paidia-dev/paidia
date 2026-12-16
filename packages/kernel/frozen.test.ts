@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import * as protocol from "../protocol/index.ts";
 import * as remote from "../protocol/remote.ts";
-import "./index.ts";
 import { sink } from "./sink.ts";
 
 /** The source of each file of `dir` that is no test, without its comments. */
@@ -54,13 +53,11 @@ const open = (value: unknown): boolean =>
   (!Object.isFrozen(value) || Object.values(value).some(open));
 
 describe("what the kernel checks with (D111)", () => {
-  // `frozen.ts` itself is left out: what it names says nothing of what the kernel uses.
-  const names = sources(".")
-    .filter((source) => !source.includes("function freezeChecks"))
-    .flatMap(imported);
+  const names = sources(".").flatMap(imported);
   const used = reached(names, declarations(sources("../protocol")));
 
-  it("is frozen once the kernel is loaded: what it imports of the protocol, and all that is made of", () => {
+  // No kernel is loaded here: a script that imports the protocol's modules first finds them frozen.
+  it("is frozen as it is made: what the kernel imports of the protocol, and all that is made of", () => {
     const exports = Object.entries({ ...protocol, ...remote });
     expect(exports.filter(([name, value]) => used.has(name) && open(value))).toEqual([]);
   });

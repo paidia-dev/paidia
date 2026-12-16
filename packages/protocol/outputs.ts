@@ -85,7 +85,7 @@ export interface Tree {
 }
 
 /** Every kind a host may know, and its data's shape. */
-export const KINDS = {
+export const KINDS = Object.freeze({
   "text/plain": string(),
   "text/x-ansi": object({ stream: oneOf(["stdout", "stderr"] as const), text: string() }),
   "application/vnd.playground.code+json": object({
@@ -125,7 +125,7 @@ export const KINDS = {
   "image/svg+xml": string(),
   /** Drawn only by a renderer the package declares, in a frame of its own (D13). */
   "text/html": string(),
-} as const satisfies Record<string, Schema<unknown>>;
+} as const satisfies Record<string, Schema<unknown>>);
 
 export type KnownKind = keyof typeof KINDS;
 export type KindData<K extends KnownKind> = Infer<(typeof KINDS)[K]>;

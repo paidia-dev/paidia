@@ -471,5 +471,6 @@ export async function verifyRemoteToken(
 /** Whether `code` is one the remote sends to end a worker for a reason of the fixed list. */
 export const isRemoteCloseCode = (code: number): boolean => Object.hasOwn(CLOSE_WORDS, code);
 
-// What the page checks a remote's frames and close reasons with: no script of the page may change it.
-freeze([beforeSchema, CLOSE_WORDS, queuedSchema, REMOTE_SUBPROTOCOLS, welcomeSchema]);
+// What the page checks a remote's close reasons and subprotocols with: no script of the page may
+// change it. The schemas are frozen as they are made.
+freeze([CLOSE_WORDS, REMOTE_SUBPROTOCOLS]);

@@ -80,27 +80,19 @@ test.each([
   expect(closure(holding(start), graph)).not.toContain(holding("element/playground.ts"));
 });
 
-// `kernel/frozen.test.ts` holds it for the sources; the bundler could drop the call or put it later.
-test.each([
-  ["a page with a playground", "kernel/catalog.ts"],
-  ["a page that only highlights", "highlight.js"],
-])("%s freezes what the kernel checks with as its catalogue loads", (_, start) => {
-  expect(closure(holding("element/playground.ts"), graph)).toContain(holding("kernel/catalog.ts"));
+// `kernel/frozen.test.ts` holds it for the sources; the bundler could drop a freeze.
+test("the protocol's schemas and lists are frozen as the page's file makes them", () => {
   const run = join(dir, "..", `${basename(dir)}.mjs`);
-  // The protocol's schemas and lists, which the catalogue's file imports: first as they are made,
-  // then as the page has them.
   writeFileSync(
     run,
     `const open = (v) => typeof v === "object" && v !== null &&
        (!Object.isFrozen(v) || Object.values(v).some(open));
      const checks = Object.values(await import("${join(dir, holding("protocol/outputs.ts"))}"));
-     const before = checks.filter(open).length;
-     await import("${join(dir, holding(start))}");
-     console.log(JSON.stringify({ before: before > 10, after: checks.filter(open).length }));`,
+     console.log(JSON.stringify({ checks: checks.length > 10, open: checks.filter(open).length }));`,
   );
   const output = execFileSync(process.execPath, [run], { encoding: "utf8" });
   rmSync(run);
-  expect(JSON.parse(output)).toEqual({ before: true, after: 0 });
+  expect(JSON.parse(output)).toEqual({ checks: true, open: 0 });
 });
 
 test("each row has one file, and it holds the row's entry", () => {

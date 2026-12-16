@@ -9,8 +9,8 @@
  * - A row is known by identity: one of the same shape made elsewhere is not a row of the table.
  * - A schema is a real one, which refuses something. An answer that the module asking for it checks
  *   has the result `deferred`; the parameters of a method never do.
- * - The table and its rows are frozen with the schemas they hold; `kernel/frozen.ts` says who
- *   freezes the others.
+ * - The table and its rows are frozen with the schemas they hold; every schema is frozen as it is
+ *   made (`make()` in `schema.ts`).
  *
  * The schemas written here are LSP's: the members this host sends or reads. Other members pass.
  */

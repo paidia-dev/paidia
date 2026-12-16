@@ -43,8 +43,8 @@ export const isLocaleTag = (value: unknown): value is string =>
   typeof value === "string" && value.length <= 35 && LOCALE_PATTERN.test(value);
 
 /** What a run may carry up front (docs/protocol.md §5.2): `stdin` in bytes, `argv` in strings and bytes each. */
-export const RUN_INPUT_LIMITS = {
+export const RUN_INPUT_LIMITS = Object.freeze({
   stdinBytes: 1_048_576,
   argvItems: 64,
   argvItemBytes: 4096,
-} as const;
+} as const);

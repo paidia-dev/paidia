@@ -13,6 +13,8 @@
  * frame, every output item) and in the frame (every message from the page).
  */
 
+import { freeze } from "./freeze.ts";
+
 export type JsonSchema = { [key: string]: unknown };
 
 export interface Issue {
@@ -41,13 +43,16 @@ export type Infer<S> = S extends Schema<infer T> ? T : never;
 const kindOf = (value: unknown): string =>
   value === null ? "null" : Array.isArray(value) ? "an array" : `a ${typeof value}`;
 
-/** A schema, frozen: nothing changes what it accepts after it is made. */
+/**
+ * A schema, frozen with what it was made from (a shape, a list of values, options): nothing
+ * changes what it accepts after it is made, also not a script that imports the same module.
+ */
 export function make<T>(
   kind: string,
   check: (value: unknown, path: string, issues: Issue[]) => boolean,
   ...args: unknown[]
 ): Schema<T> {
-  return Object.freeze({ kind, check, args: Object.freeze(args) });
+  return Object.freeze({ kind, check, args: freeze(args) });
 }
 
 /** Validates `value`; the value is returned as is, typed, never copied. */

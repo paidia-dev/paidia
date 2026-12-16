@@ -10,11 +10,7 @@
  * grammar.
  */
 import type { Manifest } from "../protocol/index.ts";
-import { freezeChecks } from "./frozen.ts";
 import { checkHash, httpError } from "./hash.ts";
-
-// Every page that loads the kernel loads this module, and before `catalog.ts` checks anything.
-freezeChecks();
 
 /** A grammar as a package ships it: TextMate JSON with a name and a scopeName. */
 export interface Grammar {
