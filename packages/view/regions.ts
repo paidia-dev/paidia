@@ -14,7 +14,7 @@ import { pressControl } from "../core/controls/index.ts";
 import type { Playground, PlaygroundSnapshot } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { FeatureApis } from "../core/model/feature.ts";
-import type { InputValues, SessionState } from "../core/model/types.ts";
+import type { Asking, InputValues, SessionState } from "../core/model/types.ts";
 import { share } from "../core/store.ts";
 import type { CatalogView } from "../kernel/index.ts";
 import type { OutputDecl } from "../protocol/index.ts";
@@ -80,6 +80,8 @@ export interface RegionRow<T> {
 export interface InputFields {
   readonly decl: OutputDecl;
   readonly values: InputValues;
+  /** This browser runs a variant that cannot pause a program to ask for input (D94, D97). */
+  readonly cannotPause: boolean;
 }
 
 /** The consent question for the site's remote (D93, D125), once a press was held back or a check is offered. */
@@ -97,7 +99,7 @@ const inputFields: RegionRow<InputFields> = {
   when(s, at) {
     const values = at.output === undefined ? undefined : s.input[at.output];
     const decl = s.language?.outputs.find((o) => o.id === at.output);
-    return values && decl ? { decl, values } : undefined;
+    return values && decl ? { decl, values, cannotPause: s.degraded.includes("input") } : undefined;
   },
   load: () => import("./input-fields.ts").then((m) => m.view),
 };
@@ -113,6 +115,14 @@ const remoteNotice: RegionRow<RemoteQuestion> = {
   load: () => import("./remote-notice.ts").then((m) => m.view),
 };
 
+const inputLine: RegionRow<Asking> = {
+  name: "input-line",
+  place: "below-output",
+  // A running program asks the reader for a line, and no listener of `playground-ask` cancelled it (D97).
+  when: (s) => (s.asking?.line ? s.asking : undefined),
+  load: () => import("./input-line.ts").then((m) => m.view),
+};
+
 const sessionChip: RegionRow<SessionState> = {
   name: "session-chip",
   place: "toolbar-end",
@@ -122,7 +132,7 @@ const sessionChip: RegionRow<SessionState> = {
   load: () => import("./session-chip.ts").then((m) => m.view),
 };
 
-export const REGIONS = [inputFields, remoteNotice, sessionChip] as const;
+export const REGIONS = [inputFields, inputLine, remoteNotice, sessionChip] as const;
 
 /** The context of a region of `pg`, speaking with `translator`. */
 export function regionContext(pg: Playground, translator: () => Translator): ViewContext {

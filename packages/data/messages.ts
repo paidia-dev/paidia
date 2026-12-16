@@ -64,6 +64,14 @@ export interface Messages {
   inputStdin: string;
   /** Label of the field for the program's command-line arguments. @max 18 */
   inputArgv: string;
+  /** Name of the line a running program waits on while the reader types it, for a screen reader. @max 30 */
+  inputWaiting: string;
+  /** Button that tells a program waiting for a line that the reader has no more input. @max 18 */
+  inputEnd: string;
+  /** Note under that line once the program has waited long: from now on the run's time limit counts while it waits, and may stop it. @max 80 */
+  inputTimed: string;
+  /** Note under the standard-input field: this browser cannot pause a program to ask for input, so the reader types it before Run. */
+  inputCannotPause: string;
   /** Note: the engine runs as plain JavaScript because this browser lacks something. @max 36 */
   jsFallback: string;
   /** Tooltip of that note: {features} is a list of browser features. */

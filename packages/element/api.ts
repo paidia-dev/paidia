@@ -299,6 +299,11 @@ export const API: ElementApi[] = [
       m("playground-items", "ItemsDetail", "An output's items changed."),
       m("playground-diagnostics", "Diagnostic[]", "The diagnostics changed."),
       m("playground-link", "{ ranges }", "Ranges were linked or unlinked."),
+      m(
+        "playground-ask",
+        "{ output, prompt, run }",
+        "A running program asks the reader for a line (docs/plan.md D97). Cancelable: `preventDefault()` keeps the playground's own line away, and the page answers with `playground.feature(\"input-live\")`'s `answer({ text })` or `answer({ eof: true })`.",
+      ),
     ],
     forwards:
       "Every other event of the model reaches the element as the model dispatched it, bubbling and composed: `playground-input` (the reader changed an output's fields, D91) and each event a site's feature emits (a name with a dot, `acme.graded`). A feature's event that may be cancelled is cancelled for it by `preventDefault()` on the element. A site declares its events in `PlaygroundEvents` of `paidia/core`, and the element's listeners are typed by them.",
@@ -316,6 +321,7 @@ export const API: ElementApi[] = [
       m("ready", "", "The engine is ready."),
       m("restarting", "", "The engine is restarting."),
       m("running", "", "A run is in progress."),
+      m("asking", "", "A running program waits for the reader to type a line (`snapshot.asking`)."),
       m(
         "busy",
         "",
@@ -397,6 +403,28 @@ export const API: ElementApi[] = [
       m("stdin", "", "The standard input's text area."),
       m("argv", "", "The command-line arguments' field."),
       m("option", "", "The group of choices for one of the output's options."),
+      m(
+        "stdin-note",
+        "",
+        "A note under the standard input's text area: this browser cannot pause a program for input, so the reader types it before Run (docs/plan.md D97).",
+      ),
+      m(
+        "ask",
+        "",
+        'The line below the output while a running program waits for the reader to type: the prompt, the field and the end-of-input button. Drawn unless a listener of `playground-ask` cancelled it, or `chrome="none"` (docs/plan.md D97).',
+      ),
+      m("ask-prompt", "", "The prompt the program gave, the field's label."),
+      m(
+        "ask-line",
+        "",
+        "The text field the reader types the line in: Enter sends it, Ctrl+D ends the input.",
+      ),
+      m("ask-end", "", "The button that sends the end of input."),
+      m(
+        "ask-note",
+        "",
+        "A note under the line once the run's hold is spent: its time limit counts while it waits.",
+      ),
       m("examples", "", "The examples menu."),
       m("keymap", "", "The Vim keys checkbox and its label."),
       m("note", "", "A note in the toolbar (`JavaScript fallback`)."),

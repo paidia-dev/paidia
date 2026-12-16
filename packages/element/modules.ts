@@ -525,6 +525,28 @@ export const MODULES = {
     entry: "core/features/argv.ts",
     reach: "page",
   },
+  "input-live": {
+    holds:
+      "the `input-live` feature (D97): a running program's request for a line, `snapshot.asking`, `playground-ask`, `answer()`",
+    by: [
+      "a package whose workers have a variant that declares the feature `input`, once its connection is made",
+    ],
+    loads: "near",
+    needs: ["playground"],
+    entry: "core/features/input-live.ts",
+    reach: "page",
+  },
+  "input-line": {
+    holds:
+      "a region: the line below the output a running program waits on, its End of input button and its layout (D97, D140)",
+    by: [
+      "a program that asks the reader for a line, unless a listener of `playground-ask` cancelled it",
+    ],
+    loads: "use",
+    needs: ["playground", "input-live"],
+    entry: "view/input-line.ts",
+    reach: "page",
+  },
   "input-fields": {
     holds:
       "a region: the fields of an output that asks for input up front (a text area, a line, radio groups) and their layout (D140)",

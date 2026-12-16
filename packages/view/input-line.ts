@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+/// <reference types="vite/client" />
+/**
+ * The line a running program asks the reader for (docs/plan.md D97): the prompt, a text field and
+ * an "End of input" button, below the output, while the program waits. Enter sends the line;
+ * Ctrl+D or the button sends the end of input. A region (D140, `regions.ts`): its chunk loads the
+ * first time a program asks and no listener cancelled `playground-ask`, so a page whose programs
+ * never ask fetches none of it. The text goes to the program through the `input-live` feature's
+ * `answer()` and nowhere else: the field never autofills, and nothing stores or shares it. Focus
+ * moves to the field only when the reader's own press started the run (`asking.focus`), and only
+ * while the focus is still in this playground or on nothing: a program that asks again later never
+ * takes it from where the reader went (D115). The playground's live region says the program waits.
+ * When the run's hold is spent, a note says its time limit runs while it waits. Parts `ask`,
+ * `ask-prompt`, `ask-line`, `ask-end`, `ask-note`.
+ */
+import type { InputLiveApi } from "../core/features/input-live.ts";
+import type { Asking } from "../core/model/types.ts";
+import type { InputResult } from "../protocol/index.ts";
+import { addDefaultSheet } from "../core/styles.ts";
+import { h, set, setText } from "./dom.ts";
+import css from "./input-line.css?raw";
+import type { RegionView } from "./regions.ts";
+
+let nextId = 0;
+
+/** The longest line the field takes: within the 64 KiB in UTF-8 an answer may be. */
+const LINE_MAX = 16_384;
+
+/**
+ * The focus is in the playground that holds `el`, on a `<paidia-control>` for it, or on nothing.
+ * The playground is the element in whose shadow root `el` is, or the view's root (`.pg`) in a
+ * page's own DOM.
+ */
+function focusHere(el: Element): boolean {
+  const active = document.activeElement;
+  if (active === null || active === document.body) return true;
+  const root = el.getRootNode();
+  const playground = root instanceof ShadowRoot ? root.host : el.closest(".pg");
+  if (playground === null) return false;
+  if (playground === active || playground.contains(active)) return true;
+  return (
+    active.localName === "paidia-control" &&
+    playground.id !== "" &&
+    active.getAttribute("for") === playground.id
+  );
+}
+
+export const view: RegionView<Asking> = (host, ctx) => {
+  addDefaultSheet(css);
+  const uid = `pg-ask-${++nextId}`;
+  // The region shows once the feature asks: its API is there before the reader can type.
+  let input: InputLiveApi | undefined;
+  void ctx.feature("input-live").then(
+    (api) => {
+      input = api;
+    },
+    () => {},
+  );
+  let shown: Asking | undefined;
+  const send = (answer: InputResult) => {
+    if (shown) input?.answer(answer, shown.run);
+    line.value = "";
+  };
+  const prompt = h("label", { class: "pg-ask-prompt", part: "ask-prompt", for: `${uid}-line` });
+  const line = h("input", {
+    id: `${uid}-line`,
+    class: "pg-ask-line",
+    part: "ask-line",
+    type: "text",
+    maxlength: LINE_MAX,
+    autocomplete: "off",
+    spellcheck: false,
+    onkeydown: (event: KeyboardEvent) => {
+      if (event.isComposing) return;
+      if (event.key === "Enter") {
+        event.preventDefault();
+        send({ text: line.value });
+      } else if (event.key === "d" && event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        send({ eof: true });
+      }
+    },
+  });
+  const end = h("button", {
+    type: "button",
+    class: "pg-ask-end",
+    part: "ask-end",
+    onclick: () => send({ eof: true }),
+  });
+  const note = h("p", { class: "pg-ask-note", part: "ask-note", role: "status" });
+  const group = h("div", { class: "pg-ask", part: "ask", role: "group" }, prompt, line, end);
+  host.append(group);
+  return {
+    update(asking) {
+      if (!asking) {
+        // The request ended: what the reader typed and did not send goes with it.
+        shown = undefined;
+        line.value = "";
+        return;
+      }
+      const t = ctx.translator;
+      setText(prompt, asking.prompt === "" ? t("inputStdin") : asking.prompt);
+      setText(end, t("inputEnd"));
+      set(group, "aria-label", t("inputWaiting"));
+      if (asking.timed) {
+        setText(note, t("inputTimed"));
+        if (!note.parentNode) group.append(note);
+      } else note.remove();
+      const opened = shown === undefined;
+      shown = asking;
+      // The reader's own press began the run: the field takes the focus once the line is placed,
+      // unless the reader has gone elsewhere since.
+      if (opened && asking.focus)
+        queueMicrotask(() => {
+          if (focusHere(host)) line.focus();
+        });
+    },
+    destroy() {
+      group.remove();
+    },
+  };
+};

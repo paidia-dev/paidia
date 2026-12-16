@@ -18,6 +18,8 @@ const snapshot = (over: Partial<Record<string, unknown>> = {}) =>
       ],
     },
     state: {},
+    degraded: [],
+    asking: null,
     ...over,
   }) as unknown as PlaygroundSnapshot;
 
@@ -31,18 +33,25 @@ const at = (s: PlaygroundSnapshot, output?: string) =>
   Object.fromEntries(regions.pick(s, { output }).map((value, i) => [names[i], value]));
 
 describe("the regions' rows", () => {
-  it("are the input fields below the code, the remote's question at an output's start, the session chip at the toolbar's end", () => {
+  it("are the input fields below the code, the line a program asks for below the output, the remote's question at an output's start, the session chip at the toolbar's end", () => {
     expect(REGIONS.map((row) => [row.name, row.place])).toEqual([
       ["input-fields", "below-code"],
+      ["input-line", "below-output"],
       ["remote-notice", "output-start"],
       ["session-chip", "toolbar-end"],
     ]);
   });
 
   it("show nothing without a place, and nothing on a snapshot that asks for nothing", () => {
-    expect(regions.pick(snapshot(), undefined)).toEqual([undefined, undefined, undefined]);
+    expect(regions.pick(snapshot(), undefined)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
     expect(at(snapshot(), "run")).toEqual({
       "input-fields": undefined,
+      "input-line": undefined,
       "remote-notice": undefined,
       "session-chip": undefined,
     });
@@ -50,9 +59,24 @@ describe("the regions' rows", () => {
 
   it("show the fields of the output the place shows, once the feature holds its values", () => {
     const s = snapshot({ input: { run: values } });
-    expect(at(s, "run")["input-fields"]).toMatchObject({ decl: { id: "run" }, values });
+    expect(at(s, "run")["input-fields"]).toMatchObject({
+      decl: { id: "run" },
+      values,
+      cannotPause: false,
+    });
+    expect(at(snapshot({ input: { run: values }, degraded: ["input"] }), "run")).toMatchObject({
+      "input-fields": { cannotPause: true },
+    });
     expect(at(s, "lines")["input-fields"]).toBeUndefined();
     expect(at(s)["input-fields"]).toBeUndefined();
+  });
+
+  it("show the line a program asks for, under any output, unless a listener took the request", () => {
+    const asking = { output: "run", run: "r1", prompt: "", focus: false, line: true, timed: false };
+    expect(at(snapshot({ asking }), "lines")["input-line"]).toBe(asking);
+    expect(
+      at(snapshot({ asking: { ...asking, line: false } }), "run")["input-line"],
+    ).toBeUndefined();
   });
 
   it("ask about the remote once a press was held back, or to check the code; never before", () => {

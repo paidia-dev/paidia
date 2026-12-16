@@ -173,6 +173,7 @@ const DETAIL: Record<string, string> = {
   "playground-items": 'PlaygroundEventMap["playground-items"]["detail"]',
   "playground-diagnostics": 'PlaygroundEventMap["playground-diagnostics"]["detail"]',
   "playground-link": 'PlaygroundEventMap["playground-link"]["detail"]',
+  "playground-ask": 'PlaygroundEventMap["playground-ask"]["detail"]',
   "playground-bind": "{ playground: Playground | Element | null }",
   "playground-render": "{ width: number; height: number }",
 };

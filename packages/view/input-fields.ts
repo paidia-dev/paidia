@@ -6,7 +6,9 @@
  * below the code. A region (D140, `regions.ts`): its chunk loads for the selected output once it
  * `takes` input or declares `options` and the `input` feature holds values for it. The values
  * live in the model (the snapshot's `input` key); typing writes them through the feature, and
- * every run of the output sends them. Parts `input`, `stdin`, `argv`, `option`.
+ * every run of the output sends them. Where this browser runs a variant that cannot pause a program
+ * for input (D94, D97), a note under the stdin field says to type it before Run. Parts `input`,
+ * `stdin`, `argv`, `option`, `stdin-note`.
  */
 import type { OutputDecl } from "../protocol/index.ts";
 import type { Translator } from "../core/i18n.ts";
@@ -24,12 +26,14 @@ function build(
   decl: OutputDecl,
   kinds: readonly string[],
   set: (next: Partial<InputValues>) => void,
-): { nodes: Node[]; update(values: InputValues, t: Translator): void } {
+): { nodes: Node[]; update(values: InputValues, t: Translator, cannot: boolean): void } {
   const uid = `pg-input-${++nextId}`;
   let values: InputValues | undefined;
 
-  const field = (label: HTMLElement, control: HTMLElement) =>
-    h("div", { class: "pg-field" }, label, control);
+  const field = (label: HTMLElement, control: HTMLElement, ...more: HTMLElement[]) =>
+    h("div", { class: "pg-field" }, label, control, ...more);
+  /** Under the stdin field, where this browser runs a variant that cannot pause a program for input (D97). */
+  const cannotPause = h("p", { class: "pg-field-note", part: "stdin-note" });
 
   const stdinLabel = h("label", { class: "pg-field-label", for: `${uid}-stdin` });
   const stdin = h("textarea", {
@@ -82,15 +86,19 @@ function build(
   });
 
   const nodes = [
-    kinds.includes("stdin") && decl.takes?.includes("stdin") ? field(stdinLabel, stdin) : undefined,
+    kinds.includes("stdin") && decl.takes?.includes("stdin")
+      ? field(stdinLabel, stdin, cannotPause)
+      : undefined,
     kinds.includes("argv") && decl.takes?.includes("argv") ? field(argvLabel, argv) : undefined,
     ...(kinds.includes("options") ? groups.map((g) => g.node) : []),
   ].filter((n) => n !== undefined);
 
-  function update(v: InputValues, t: Translator): void {
+  function update(v: InputValues, t: Translator, cannot: boolean): void {
     values = v;
     setText(stdinLabel, t("inputStdin"));
     setText(argvLabel, t("inputArgv"));
+    cannotPause.hidden = !cannot;
+    setText(cannotPause, t("inputCannotPause"));
     // A field the reader is typing in keeps its text and caret.
     if (stdin.value !== v.stdin) stdin.value = v.stdin;
     if (argv.value !== v.argv) argv.value = v.argv;
@@ -120,11 +128,13 @@ export const view: RegionView<InputFields> = (host, ctx) => {
     },
     () => {},
   );
-  let was: { id: string; update(values: InputValues, t: Translator): void } | undefined;
+  let was:
+    | { id: string; update(values: InputValues, t: Translator, cannot: boolean): void }
+    | undefined;
   return {
     update(value) {
       if (!value) return;
-      const { decl, values } = value;
+      const { decl, values, cannotPause } = value;
       if (was?.id !== decl.id) {
         const made = build(decl, values.kinds, (next) => input?.set(decl.id, next));
         container.replaceChildren(...made.nodes);
@@ -134,7 +144,7 @@ export const view: RegionView<InputFields> = (host, ctx) => {
           if (!container.parentNode) host.append(container);
         } else container.remove();
       }
-      was.update(values, ctx.translator);
+      was.update(values, ctx.translator, cannotPause);
     },
     destroy() {
       container.remove();

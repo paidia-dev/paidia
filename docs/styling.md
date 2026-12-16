@@ -627,6 +627,10 @@ The keys:
 | `download` | `Download` | Button that saves the program as a ZIP file with the files of its project. |
 | `inputStdin` | `Input` | Label of the text field that holds what the program reads from its standard input. |
 | `inputArgv` | `Arguments` | Label of the field for the program's command-line arguments. |
+| `inputWaiting` | `Waiting for input` | Name of the line a running program waits on while the reader types it, for a screen reader. |
+| `inputEnd` | `End of input` | Button that tells a program waiting for a line that the reader has no more input. |
+| `inputTimed` | `The run's time limit counts again while it waits.` | Note under that line once the program has waited long: from now on the run's time limit counts while it waits, and may stop it. |
+| `inputCannotPause` | `This browser cannot pause a program for input: type it before Run.` | Note under the standard-input field: this browser cannot pause a program to ask for input, so the reader types it before Run. |
 | `jsFallback` | `JavaScript fallback` | Note: the engine runs as plain JavaScript because this browser lacks something. |
 | `missingFeatures` | `This browser lacks {features}` | Tooltip of that note: {features} is a list of browser features. |
 | `degraded` | `In this browser {name} runs without {features}.` | Note above an output when this browser runs a build of the language that lacks features the package declared elsewhere: {name} is the language, {features} a list of the package's own feature names ("input"). |

@@ -214,7 +214,7 @@ test("a control the server cannot answer is not there, and the toolbar keeps its
     expect(new Set(bars[id]).size, id + JSON.stringify([...new Set(bars[id])])).toBe(1);
 });
 
-test("a browser that runs the fallback variant is told what it lacks, once, below the code (D94)", async ({
+test("a browser that runs the fallback variant is told what it lacks, once, below the code (D94, D97)", async ({
   page,
 }) => {
   // The package's first variant needs JSPI; this browser has none.
@@ -228,7 +228,7 @@ test("a browser that runs the fallback variant is told what it lacks, once, belo
         "<!doctype html>",
         '<html lang="en"><head><meta charset="utf-8"><title>degrade</title>',
         '<script type="module" src="/element/define.js"></script></head><body><main>',
-        '<paidia-playground id="d" language="degrade" base="/" scope="d">print</paidia-playground>',
+        '<paidia-playground id="d" language="degrade" base="/" scope="d" inputs>print</paidia-playground>',
         "</main></body></html>",
       ].join("\n"),
     }),
@@ -243,6 +243,10 @@ test("a browser that runs the fallback variant is told what it lacks, once, belo
     "In this browser Degrade runs without input.",
   );
   await expect(d.locator(".pg-output")).toContainText("print");
+  // The field for typed-ahead input says why the program cannot ask (D97).
+  await expect(d.locator("[part=stdin-note]")).toHaveText(
+    "This browser cannot pause a program for input: type it before Run.",
+  );
   // Below the code: the editor's box did not move.
   expect(await d.locator(".pg-editor").boundingBox()).toEqual(code);
 });

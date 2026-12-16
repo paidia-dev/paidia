@@ -1,0 +1,29 @@
+/*
+ * The line a running program asks the reader for (docs/plan.md D97, D140): adopted with its chunk,
+ * after `playground.css` and in its cascade layer. It reads the tokens `playground.css` sets.
+ */
+@layer paidia {
+  .pg-ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+    padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad));
+  }
+  .pg-ask-prompt {
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .pg-ask-line {
+    flex: 1 1 12em;
+    box-sizing: border-box;
+    min-width: 0;
+    font: inherit;
+  }
+  .pg-ask-note {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--pg-muted, var(--pgd-muted));
+  }
+}

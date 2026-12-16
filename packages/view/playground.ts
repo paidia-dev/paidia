@@ -281,6 +281,8 @@ export function mountPlayground(
     if (failed) return failed;
     if (pg.state.engine === "ready" && pg.state.server === "starting") return tr("serverStarting");
     const statuses = runOutputs().map((o) => pg.output(o.id).status);
+    // A program asks for a line, and the playground draws it (D97).
+    if (pg.snapshot.asking?.line) return tr("inputWaiting");
     if (statuses.includes("running")) return tr("srRunning");
     if (statuses.includes("timeout")) return tr("srTimedOut");
     if (statuses.includes("failed")) return tr("couldNotRun");

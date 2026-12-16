@@ -62,6 +62,7 @@ export const statusSlice = (s: PlaygroundSnapshot) => ({
     Object.entries(s.outputs).map(([id, o]) => [id, { status: o.status, error: o.error }]),
   ),
   progress: s.progress,
+  waiting: s.asking?.line === true,
 });
 
 /**
