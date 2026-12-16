@@ -191,6 +191,7 @@ describe("a feature's editor part (D138)", () => {
     const editors = siteEditors();
     await model.attach({} as HTMLElement, { editor: editors.make });
     await vi.waitFor(() => expect(editors.values()).toEqual(["own", "part basic 0"]));
+    expect(String(errors.mock.calls[0]?.[0])).toMatch(/two copies of @codemirror\/state/);
     expect(String(errors.mock.calls[0]?.[1])).toMatch(/Unrecognized extension value/);
     errors.mockRestore();
     const fine = modelOf({ editorExtensions: [seen.of("site")] });

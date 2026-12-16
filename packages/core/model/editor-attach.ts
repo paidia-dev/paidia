@@ -200,8 +200,13 @@ const sameContext = (a: EditorContext, b: EditorContext): boolean =>
   a.disabled.size === b.disabled.size &&
   [...a.disabled].every((f) => b.disabled.has(f));
 
-/** What the console says of a part that did not load, or failed to make its extension. */
-const PART_FAILED = "An editor part failed; the editor goes on without it:";
+/**
+ * What the console says of a part that did not load, or failed to make its extension, before the
+ * error. A value CodeMirror does not recognize most often comes from a second copy of
+ * `@codemirror/state` (D138): the text names that cause and what to do.
+ */
+const PART_FAILED =
+  'An editor part failed; the editor goes on without it. When CodeMirror does not recognize an extension, the page has two copies of @codemirror/state: let the bundler give the site and Paidia one copy (docs/elements.md, "Extending").';
 
 /** A part's CodeMirror module as the part holds it itself, never one on `Object.prototype`. */
 const codemirrorOf = (part: EditorPart) =>
