@@ -639,21 +639,39 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
       },
       [name, value],
     );
+  /** The element's effects once two reads 100 ms apart agree: after a lazy part has drawn. */
+  const settled = async (id: string) => {
+    let last = await effects(id);
+    await expect
+      .poll(async () => {
+        const was = last;
+        last = await effects(id);
+        return JSON.stringify(last) === JSON.stringify(was);
+      })
+      .toBe(true);
+    return last;
+  };
+  /** A row's effect, and the other attributes it has an effect with (`layout` needs `compare`). */
+  type Expected = Effect | { effect: Effect; with: Record<string, string> };
   /** Each `view` row changes what it says, and changing it back restores the element. */
   const walk = async (
     id: string,
     table: Readonly<Record<string, AttributeRow>>,
-    expected: Record<string, Effect>,
+    expected: Record<string, Expected>,
   ) => {
     const views = Object.keys(table).filter((name) => table[name]?.live === "view");
     expect(Object.keys(expected).sort()).toEqual(views.sort());
-    for (const [name, effect] of Object.entries(expected)) {
-      await test.step(`#${id} ${name}: ${effect ?? "no run-time effect"}`, async () => {
+    for (const [name, entry] of Object.entries(expected)) {
+      const { effect, with: given = {} } =
+        typeof entry === "object" && entry !== null ? entry : { effect: entry };
+      const label = Object.entries(given).map(([k, v]) => ` with ${k}="${v}"`);
+      await test.step(`#${id} ${name}: ${effect ?? "no run-time effect"}${label.join("")}`, async () => {
         const row = table[name] as AttributeRow;
         const was = await page
           .locator(`#${id}`)
           .evaluate((el, name) => el.getAttribute(name), name);
-        const before = await effects(id);
+        for (const [other, value] of Object.entries(given)) await attribute(id, other, value);
+        const before = await settled(id);
         await attribute(id, name, otherOf(name, row, was));
         if (effect)
           await expect.poll(async () => (await effects(id))[effect]).not.toEqual(before[effect]);
@@ -663,6 +681,7 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
         }
         await attribute(id, name, was);
         await expect.poll(() => seen(id, effect)).toEqual(seenOf(before, effect));
+        for (const other of Object.keys(given)) await attribute(id, other, null);
       });
     }
   };
@@ -670,8 +689,8 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
     for: "shadow",
     output: "shadow",
     compare: "shadow",
-    // How a comparison is laid out: without `compare` there is none.
-    layout: null,
+    // How a comparison is laid out: unified or side by side, an output compared with itself.
+    layout: { effect: "shadow", with: { compare: "run" } },
     controls: "shadow",
     chrome: "shadow",
     unstyled: "sheets",
