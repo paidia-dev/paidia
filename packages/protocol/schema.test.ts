@@ -54,6 +54,8 @@ describe("schema", () => {
     expect(is(string({ pattern: /^a+$/ }), "aaa")).toBe(true);
     expect(is(string({ pattern: /^a+$/ }), "ab")).toBe(false);
     expect(is(string({ maxLength: 2 }), "abc")).toBe(false);
+    expect(() => string({ pattern: /a/g })).toThrow(TypeError);
+    expect(() => string({ pattern: /a/y })).toThrow(/g or y flag/);
     expect(is(literal("2.0"), "2.0")).toBe(true);
     expect(is(oneOf(["a", "b"] as const), "c")).toBe(false);
     expect(is(tuple([string(), number()]), ["a", 1])).toBe(true);

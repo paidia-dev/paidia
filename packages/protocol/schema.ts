@@ -71,9 +71,18 @@ export function formatIssues(issues: Issue[]): string {
   return issues.map((i) => `${i.path || "(root)"}: ${i.message}`).join("\n");
 }
 
+/**
+ * A string, with a length and a pattern if given. The pattern is frozen with the schema, so one
+ * with the `g` or `y` flag, whose `test()` moves `lastIndex`, is refused here with a `TypeError`.
+ */
 export function string(
   options: { pattern?: RegExp; minLength?: number; maxLength?: number } = {},
 ): Schema<string> {
+  const { pattern } = options;
+  if (pattern?.global || pattern?.sticky)
+    throw new TypeError(
+      `string(): the pattern ${pattern} has the g or y flag, whose test() moves lastIndex; a schema's pattern is frozen`,
+    );
   return make(
     "string",
     (value, path, issues) => {
@@ -89,8 +98,8 @@ export function string(
         issues.push({ path, message: `longer than ${options.maxLength}` });
         return false;
       }
-      if (options.pattern && !options.pattern.test(value)) {
-        issues.push({ path, message: `does not match ${options.pattern.source}` });
+      if (pattern && !pattern.test(value)) {
+        issues.push({ path, message: `does not match ${pattern.source}` });
         return false;
       }
       return true;
