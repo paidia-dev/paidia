@@ -39,12 +39,13 @@ export type Infer<S> = S extends Schema<infer T> ? T : never;
 const kindOf = (value: unknown): string =>
   value === null ? "null" : Array.isArray(value) ? "an array" : `a ${typeof value}`;
 
+/** A schema, frozen: nothing changes what it accepts after it is made. */
 function make<T>(
   kind: string,
   check: (value: unknown, path: string, issues: Issue[]) => boolean,
   json: () => JsonSchema,
 ): Schema<T> {
-  return { kind, check, json };
+  return Object.freeze({ kind, check, json });
 }
 
 /** Validates `value`; the value is returned as is, typed, never copied. */
@@ -238,7 +239,7 @@ export function tuple<const T extends readonly Schema<unknown>[]>(
 }
 
 export function optional<T>(schema: Schema<T>): Optional<T> {
-  return { ...schema, optional: true };
+  return Object.freeze({ ...schema, optional: true });
 }
 
 type Shape = { readonly [key: string]: Schema<unknown> };
@@ -278,7 +279,7 @@ export function object<const S extends Shape>(
       for (const [key, schema] of Object.entries(shape)) {
         const at = path ? `${path}.${key}` : key;
         if (!Object.hasOwn(value, key) || value[key] === undefined) {
-          if (!("optional" in schema)) {
+          if (!Object.hasOwn(schema, "optional")) {
             issues.push({ path: at, message: "missing" });
             ok = false;
           }
@@ -300,7 +301,7 @@ export function object<const S extends Shape>(
       type: "object",
       properties: Object.fromEntries(Object.entries(shape).map(([k, s]) => [k, s.json()])),
       required: Object.entries(shape)
-        .filter(([, s]) => !("optional" in s))
+        .filter(([, s]) => !Object.hasOwn(s, "optional"))
         .map(([k]) => k),
       ...(options.strict ? { additionalProperties: false } : {}),
     }),
@@ -366,11 +367,11 @@ export function refine<T>(base: Schema<T>, predicate: (value: T) => string | und
 
 /** A named schema: written once under `$defs` and referenced elsewhere. */
 export function named<T>(name: string, schema: Schema<T>, description?: string): Schema<T> {
-  return {
+  return Object.freeze({
     ...schema,
     kind: `named:${name}`,
     json: () => ({ ...schema.json(), title: name, ...(description ? { description } : {}) }),
-  };
+  });
 }
 
 /**

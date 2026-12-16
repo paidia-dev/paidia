@@ -160,6 +160,13 @@ describe("a polluted Object.prototype (D109, D134)", () => {
     }, put);
   });
 
+  it("makes no key optional: a schema's own mark is what counts", async () => {
+    const { validateIndex } = await import("../protocol/directory.ts");
+    await polluted(() => expect(() => validateIndex({})).toThrow(/paidia: missing/), {
+      optional: true,
+    });
+  });
+
   it("is no pin of an index: the page's own is the one it is fetched with", async () => {
     const { configure } = await import("./config.ts");
     const { catalog } = await import("./catalog.ts");
