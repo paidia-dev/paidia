@@ -366,15 +366,16 @@ export class Engine {
     return runRequest(this.#m, METHOD.action, params, { signal, timeoutMs, during });
   }
 
-  /** Forgets every session in the workers. */
-  async reset(): Promise<void> {
+  /** Forgets the session `session` in the workers, or every one (D145). */
+  async reset(session?: string): Promise<void> {
     // Only the outputs worker holds sessions; one that never started has none to forget.
-    await this.call(METHOD.reset, undefined);
+    await this.call(METHOD.reset, session === undefined ? {} : { session });
   }
 
-  /** The host no longer shows items holding these refs. */
-  release(refs: string[]): void {
-    if (refs.length > 0) this.tell(METHOD.release, { refs });
+  /** The host no longer shows items holding these refs, and left these sessions (D145). */
+  release(refs: string[], sessions: string[] = []): void {
+    if (refs.length > 0 || sessions.length > 0)
+      this.tell(METHOD.release, { refs, ...(sessions.length > 0 ? { sessions } : {}) });
   }
 
   /**

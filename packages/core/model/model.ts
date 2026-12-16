@@ -423,7 +423,7 @@ export class Model extends EventTarget {
   async reset(): Promise<void> {
     const l = this.#m.session.conn;
     this.cancel();
-    if (l && l.state.kind === "ready") await l.call(METHOD.reset, undefined).catch(() => {});
+    if (l && l.state.kind === "ready") await l.call(METHOD.reset, {}).catch(() => {});
     clearOutputs(this.#m);
     if (this.#m.attach.editor) this.#m.attach.editor.setText(this.#m.document.original);
     else {

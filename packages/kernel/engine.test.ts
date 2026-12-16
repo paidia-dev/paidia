@@ -760,6 +760,27 @@ describe("engine", () => {
     expect(log).toEqual([]);
   });
 
+  it("forgets one session or every one, and tells the sessions the page left (D145)", async () => {
+    const { engine, heard } = spoken(({ id }, say) => {
+      if (id !== undefined) say({ id, result: null });
+    });
+    await engine.activate();
+    await engine.reset("nb:foreign");
+    await engine.reset();
+    engine.release([], ["nb"]);
+    engine.release(["r1"]);
+    engine.release([]);
+    await new Promise((r) => setTimeout(r, 0));
+    const told = heard.filter(({ method }) => method?.startsWith("playground/"));
+    expect(told.map((m) => [m.method, (m as { params?: unknown }).params])).toEqual([
+      ["playground/reset", { session: "nb:foreign" }],
+      ["playground/reset", {}],
+      ["playground/release", { refs: [], sessions: ["nb"] }],
+      ["playground/release", { refs: ["r1"] }],
+    ]);
+    engine.close();
+  });
+
   it("sends nothing of a run that was cancelled while its workers started (D133)", async () => {
     const { engine, log, heard } = spoken(({ id }, say) => say({ id, result: { status: "ok" } }));
     const stop = new AbortController();

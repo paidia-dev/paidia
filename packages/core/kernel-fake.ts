@@ -36,7 +36,8 @@ interface Told extends EngineLike {
   readonly negotiated?: { readonly host: readonly string[]; readonly worker: readonly string[] };
   produce(...run: unknown[]): Promise<unknown>;
   action(...run: unknown[]): Promise<unknown>;
-  reset(): Promise<void>;
+  /** What the model sent with `playground/reset`. */
+  reset(params?: unknown): Promise<void>;
 }
 
 /**
@@ -66,7 +67,7 @@ function byRows(engine: Told) {
   });
   return {
     call: async (row: Method, params: unknown, options: Asking = {}): Promise<unknown> => {
-      if (row === METHOD.reset) return engine.reset();
+      if (row === METHOD.reset) return engine.reset(params);
       if (row !== METHOD.produce && row !== METHOD.action)
         return peer().call(row, params, options).result;
       const { signal = new AbortController().signal, timeoutMs } = options;
