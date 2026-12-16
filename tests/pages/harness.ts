@@ -371,8 +371,9 @@ const harness = {
   /**
    * The kernel's wall (D111, D137): what a page reaches, after a run in a real frame: a
    * connection, a model, the host a site's feature gets, the API of each feature of the core's
-   * table, and what a region's view is given (D140). `tests/wall.spec.ts` walks them through every
-   * property and getter; `close()` ends them.
+   * table, what a region's view is given (D140), and what a site's handler of a run's request for a
+   * line is given (D97). `tests/wall.spec.ts` walks them through every property and getter;
+   * `close()` ends them.
    */
   async wall(id: string, code: string) {
     configure({ base: "/" });
@@ -401,13 +402,33 @@ const harness = {
     const region = regionContext(pg, () => createTranslator("en"));
     const roots: Record<string, unknown> = { connection: conn, model: pg, host, region };
     for (const row of FEATURES) roots[`feature(${row.name})`] = await pg.feature(row.name);
+    // A site's feature that answers a running program's request for a line (D97): what its handler is given.
+    const asker = createModel({ language: "degrade", code: "Name?" });
+    let given: object | undefined;
+    asker.use({
+      name: "acme.ask",
+      install: (host) => {
+        host.run.serve(METHOD.input, (_params, context) => {
+          given = context;
+          return { eof: true as const };
+        });
+      },
+    });
+    const asked = await asker.run("run");
+    roots["serve(input)"] = given;
     return {
       roots,
       produced: produced.status,
       ran: ran.outputs["run"]?.status,
+      asked: asked.outputs["run"]?.status,
+      context: given && {
+        keys: Reflect.ownKeys(given).map(String).sort(),
+        frozen: Object.isFrozen(given),
+      },
       close() {
         conn.close();
         pg.dispose();
+        asker.dispose();
       },
     };
   },

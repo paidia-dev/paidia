@@ -13,7 +13,13 @@
       "id": "server",
       "serves": ["lsp", "outputs"],
       "variants": [
-        { "runtime": "js", "entry": "worker.js", "files": ["worker.js"], "policy": "wasm" }
+        {
+          "runtime": "js",
+          "entry": "worker.js",
+          "files": ["worker.js"],
+          "policy": "wasm",
+          "features": ["input"]
+        }
       ]
     }
   ],
@@ -23,6 +29,12 @@
       "title": "Output",
       "triggers": ["run"],
       "timeoutMs": 10000,
+      "kinds": ["text/plain"]
+    },
+    {
+      "id": "other",
+      "title": "Other",
+      "triggers": ["demand"],
       "kinds": ["text/plain"]
     }
   ],

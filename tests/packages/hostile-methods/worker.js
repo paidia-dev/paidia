@@ -11,6 +11,11 @@ var waiting = {};
 var settled;
 /** What the host said to a request sent before the answer to `initialize`. */
 var early = "nothing";
+/** The id of the last run of the output `other`, which is over by the time another run asks for it. */
+var other;
+/** The run that asks for a line and is stopped, and what the host said to its requests. */
+var stopped;
+var afterStop = [];
 
 function send(message) {
   message.jsonrpc = "2.0";
@@ -26,6 +31,21 @@ function ask(method, params, then) {
     then(answer.error ? answer.error.code : "answered");
   };
   send({ id: id, method: method, params: params });
+  return id;
+}
+/** Asks the reader for a line (docs/plan.md D97) on behalf of `request`. */
+function input(request, prompt, then) {
+  return ask("playground/input", { request: request, prompt: prompt }, then);
+}
+/** Calls `then` with every code, in order, once `count` came; with `distinct`, each code once. */
+function all(count, then, distinct) {
+  var codes = [];
+  return function (code) {
+    codes.push(code);
+    if (codes.length !== count) return;
+    codes.sort();
+    then(codes.filter(function (c, i) { return !distinct || codes[i - 1] !== c; }).join());
+  };
 }
 function forged(id) {
   tell("playground/items", { request: id, items: [{ kind: "text/plain", data: "forged" }] });
@@ -78,6 +98,56 @@ var WAYS = {
     for (var i = 0; i < 1000; i++) tell("playground/progress", { request: id, step: "step " + i });
     print("done");
   },
+  // A line for a request that was answered long ago, another output's that is over, ids
+  // nobody gave (the host's own, p0 to p99, but this run's), and none: each code once.
+  "input outside its run": function (id, print) {
+    var ids = [settled, other, "p999", null];
+    for (var n = 0; n < 100; n++) if ("p" + n !== id) ids.push("p" + n);
+    var done = all(ids.length, print, true);
+    ids.forEach(function (request) {
+      input(request, "forged", done);
+    });
+  },
+  // A second line while the first waits; then the first given up.
+  "input twice at once": function (id, print) {
+    var done = all(2, print);
+    var first = input(id, "first", done);
+    input(id, "second", done);
+    tell("$/cancelRequest", { id: first });
+  },
+  // A prompt longer than the 1000 characters it may have.
+  "a long prompt": function (id, print) {
+    input(id, "x".repeat(1001), print);
+  },
+  // One word of 1000 characters: the line wraps it.
+  "a long word": function (id, print) {
+    input(id, "w".repeat(1000), print);
+  },
+  // A prompt that is HTML: the line shows it as text.
+  "an HTML prompt": function (id, print) {
+    input(id, '<img src="x" id="hostile-img">', print);
+  },
+  // A line asked for, then the run stopped: the host says what came of it, and of a line asked after.
+  "input, then Stop": function (id) {
+    stopped = id;
+    input(id, "stop me", function (code) {
+      afterStop.push(code);
+    });
+  },
+  "after Stop": function (id, print) {
+    print(afterStop.sort().join());
+  },
+  // A line asked for, given up a moment later and asked for again, until the run is over.
+  "ask, give up, ask again": function (id) {
+    (function again() {
+      var it = input(id, "again", function (code) {
+        if (code === -32800) again();
+      });
+      setTimeout(function () {
+        tell("$/cancelRequest", { id: it });
+      }, 100);
+    })();
+  },
   // Longer than the 16 MiB a message may have.
   "a long message": function (id, print) {
     tell("playground/items", {
@@ -98,6 +168,13 @@ addEventListener("message", function (event) {
   var uri = m.params && m.params.textDocument && m.params.textDocument.uri;
   if (m.method === "textDocument/didOpen") documents[uri] = m.params.textDocument.text;
   if (m.method === "textDocument/didChange") documents[uri] = m.params.contentChanges[0].text;
+  if (m.method === "$/cancelRequest" && m.params.id === stopped) {
+    input(stopped, "after", function (code) {
+      afterStop.push(code);
+    });
+    // Answered as cancelled, as a worker does, so it is not stopped for good.
+    send({ id: stopped, error: { code: -32800, message: "cancelled" } });
+  }
   if (m.id === undefined) return;
   if (m.method === "initialize") {
     settled = m.id;
@@ -113,6 +190,10 @@ addEventListener("message", function (event) {
   if (m.method !== "playground/produce")
     return send({ id: m.id, error: { code: -32601, message: m.method } });
   runs++;
+  if (m.params.output === "other") {
+    other = m.id;
+    return send({ id: m.id, result: { status: "ok", items: [] } });
+  }
   WAYS[documents[uri].trim()](
     m.id,
     function (text) {

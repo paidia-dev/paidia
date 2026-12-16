@@ -1,12 +1,13 @@
 /**
  * What a worker cannot do by what it says (docs/plan.md D133): a package that breaks the protocol
  * in each way a worker can, on a site's page. Nothing of it is shown, the worker is not started
- * again for it, and the next Run works.
+ * again for it, and the next Run works. Its requests for a line (D97) are held to the run that
+ * asks, one at a time, a plain-text prompt of a bounded length, and the run's hold.
  */
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { assemble } from "../packages/build/assemble.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { buildFrames } from "../packages/frame/build.ts";
@@ -64,9 +65,8 @@ const WAYS = {
   "a long message": "done",
 };
 
-test("a worker that breaks the protocol shows nothing on the page, and the next Run works", {
-  tag: "@cross-browser",
-}, async ({ page }) => {
+/** A page with the playground `#a` on the hostile package, its model and package loaded. */
+async function hostilePage(page: Page): Promise<void> {
   await page.goto(`${server.url}/page.html`);
   await page.evaluate(async () => {
     const el = document.createElement("paidia-playground") as HTMLElement as El;
@@ -83,14 +83,26 @@ test("a worker that breaks the protocol shows nothing on the page, and the next 
     // The model, then its package.
     await (await el.ready).ready;
   });
-  const run = (code: string) =>
-    page.evaluate(async (code) => {
+}
+
+/** Runs `code` on the output, and what it printed once it is over. */
+const runOn = (page: Page, code: string, output = "run") =>
+  page.evaluate(
+    async ([code, output]) => {
       const el = document.getElementById("a") as El;
       el.value = code;
-      await el.run("run");
-      const { status, items, error } = el.playground.output("run");
+      await el.run(output);
+      const { status, items, error } = el.playground.output(output);
       return { status, printed: items.map((i) => i.data).join(), error: error?.message };
-    }, code);
+    },
+    [code, output] as const,
+  );
+
+test("a worker that breaks the protocol shows nothing on the page, and the next Run works", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await hostilePage(page);
+  const run = (code: string) => runOn(page, code);
 
   let runs = 1;
   expect(await run("fine")).toMatchObject({ status: "ok", printed: "run 1" });
@@ -112,4 +124,79 @@ test("a worker that breaks the protocol shows nothing on the page, and the next 
   expect(said).not.toContain("forged");
   expect(said).not.toContain("restarting");
   await expect(page.locator("body")).not.toContainText("forged");
+});
+
+test("a worker asks for a line only for its own running output, one at a time, with a short plain-text prompt, and not after Stop", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await hostilePage(page);
+  const a = page.locator("#a");
+  const ask = a.locator(".pg-ask");
+  await test.step("for a request that was answered, another output's run that is over, an id nobody gave (the host's own among them), or none: refused", async () => {
+    expect(await runOn(page, "fine", "other")).toMatchObject({ status: "ok" });
+    expect(await runOn(page, "input outside its run")).toMatchObject({
+      status: "ok",
+      printed: "-32600",
+    });
+  });
+  await test.step("a second request while the first waits: refused; the first given up closes the line", async () => {
+    expect(await runOn(page, "input twice at once")).toMatchObject({
+      status: "ok",
+      printed: "-32600,-32800",
+    });
+    await expect(ask).toHaveCount(0);
+  });
+  await test.step("a prompt over 1000 characters: refused", async () => {
+    expect(await runOn(page, "a long prompt")).toMatchObject({ status: "ok", printed: "-32602" });
+  });
+  await test.step("a prompt of one 1000-character word stays inside the element", async () => {
+    const asked = runOn(page, "a long word");
+    await expect(ask).toBeVisible();
+    // The text itself, not only its box: a box may keep its width while the word runs past it.
+    const [right, edge] = await ask.locator("[part=ask-prompt]").evaluate((label) => {
+      const text = document.createRange();
+      text.selectNodeContents(label);
+      const host = (label.getRootNode() as ShadowRoot).host;
+      return [text.getBoundingClientRect().right, host.getBoundingClientRect().right];
+    });
+    expect(right).toBeLessThanOrEqual(edge + 0.5);
+    await ask.getByRole("button", { name: "End of input" }).click();
+    expect(await asked).toMatchObject({ status: "ok", printed: "answered" });
+  });
+  await test.step("a prompt that is HTML is shown as its text", async () => {
+    const asked = runOn(page, "an HTML prompt");
+    await expect(ask).toBeVisible();
+    await expect(ask.locator("[part=ask-prompt]")).toHaveText('<img src="x" id="hostile-img">');
+    await expect(page.locator("#hostile-img, img")).toHaveCount(0);
+    expect(await a.evaluate((el) => el.shadowRoot?.querySelectorAll("img").length)).toBe(0);
+    await ask.getByRole("button", { name: "End of input" }).click();
+    expect(await asked).toMatchObject({ status: "ok", printed: "answered" });
+  });
+  await test.step("after Stop the waiting request is cancelled, and one asked after it refused", async () => {
+    const stopped = runOn(page, "input, then Stop");
+    await expect(ask).toBeVisible();
+    await a.locator(".pg-stop").click();
+    expect(await stopped).toMatchObject({ status: "cancelled" });
+    await expect(ask).toHaveCount(0);
+    await expect.poll(async () => (await runOn(page, "after Stop")).printed).toBe("-32600,-32800");
+  });
+});
+
+test("a worker that gives up its request and asks again does not hold its run past the hold: the run times out", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.clock.install();
+  await hostilePage(page);
+  const a = page.locator("#a");
+  const asked = runOn(page, "ask, give up, ask again");
+  await expect(a.locator(".pg-ask")).toBeVisible();
+  // Past the run's hold (ten minutes, METHOD.input.limits.holdMs): the waiting line says the time limit counts again.
+  await page.clock.fastForward(600_000);
+  await expect(a.locator("[part=ask-note]")).toBeVisible();
+  // It gives up and asks again several times: a fresh request holds nothing more.
+  await page.waitForTimeout(1000);
+  // Past the run's own limit (timeoutMs, ten seconds), however often it asks again.
+  await page.clock.fastForward(11_000);
+  expect(await asked).toMatchObject({ status: "timeout" });
+  await expect(a.locator(".pg-ask")).toHaveCount(0);
 });
