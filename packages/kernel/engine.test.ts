@@ -13,9 +13,18 @@ import { type Server, serve } from "../worker/index.ts";
 import { pair } from "./channel.ts";
 import { unknown } from "../protocol/schema.ts";
 import { applyChanges } from "../protocol/text.ts";
+import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
+import { open } from "./connection.ts";
 import { Engine, type EngineState, MALFORMED_WARNINGS } from "./engine.ts";
+import { FAILURES_BEFORE_PAUSE } from "./engine/workers.ts";
+import { readerToken } from "./node.ts";
 import { Client, Timeout } from "./rpc.ts";
 import type { Launched, Launcher } from "./sandbox.ts";
+
+const fakes = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("./registry.ts", () => ({
+  registry: (_base: unknown, scope: string) => fakes.get(scope),
+}));
 
 const hex = (s: string) => createHash("sha256").update(s).digest("hex");
 const FILES: Record<string, string> = { "wasm/server.js": "wasm", "js/server.js": "js" };
@@ -1949,6 +1958,46 @@ describe("a worker's faults and the restarts (D147)", () => {
     return Object.assign(spoke, { rig });
   };
 
+  /** Workers that fail right after they start while `dies` says so; `starts` counts the starts. */
+  function dying() {
+    const state = { dies: true, starts: 0 };
+    const launch = async (): Promise<Launcher> => ({
+      start() {
+        state.starts++;
+        const [host, worker] = pair();
+        let stopped = false;
+        serve(
+          { name: "toy", outputs: manifest().outputs, produce: { run: async () => "ok" as const } },
+          {
+            post: (m) => stopped || worker.send(m),
+            listen: (h) => worker.subscribe((m) => stopped || h(m)),
+          },
+        );
+        const dies = state.dies;
+        return {
+          channel: host,
+          ready: Promise.resolve(),
+          onFailed: (handler) => {
+            if (dies) setTimeout(() => stopped || handler("out of memory"));
+          },
+          refused: [],
+          stop: () => {
+            stopped = true;
+          },
+        };
+      },
+      close: () => {},
+    });
+    const engine = new Engine({
+      manifest: manifest(),
+      base,
+      launch,
+      fetch: fetchFiles,
+      missing: () => [],
+    });
+    return { engine, state };
+  }
+
   it("says a dropped message once per worker and reason, with its role and nothing of the message", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
@@ -1977,5 +2026,53 @@ describe("a worker's faults and the restarts (D147)", () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it("restarts a worker that fails once at once", async () => {
+    const { engine, state } = dying();
+    await engine.activate();
+    state.dies = false;
+    await vi.waitFor(() => expect(state.starts).toBe(2));
+    await settled();
+    expect(engine.state.kind).toBe("ready");
+  });
+
+  it("stops restarting a worker that fails at each start, and starts it again at the next press", async () => {
+    const { engine, state } = dying();
+    await engine.activate();
+    await vi.waitFor(() => expect(engine.state.kind).toBe("failed"));
+    await settled();
+    expect(state.starts).toBe(FAILURES_BEFORE_PAUSE);
+    expect(engine.state).toMatchObject({ reason: expect.stringContaining("out of memory") });
+    expect(engine.failure).toMatchObject({ code: "worker-failed" });
+    state.dies = false;
+    await engine.activate();
+    expect(engine.state.kind).toBe("ready");
+    expect(state.starts).toBe(FAILURES_BEFORE_PAUSE + 1);
+  });
+
+  it("starts an engine that stopped restarting only as admission lets a run start: foreign code waits for the reader", async () => {
+    const { engine, state } = dying();
+    const language = fakeLanguage({ manifest: manifest(), engine });
+    fakes.set(
+      "paused",
+      fakeRegistry(async () => language),
+    );
+    const conn = await open("toy", { scope: "paused", uri: () => "playground:///1/main.toy" });
+    const document = { provenance: "page" as const, since: 0, text: "a" };
+    await conn.start("run", { by: "host", document });
+    await vi.waitFor(() => expect(engine.state.kind).toBe("failed"));
+    await settled();
+    const starts = state.starts;
+    state.dies = false;
+    const foreign = { ...document, provenance: "foreign" as const, text: "evil()" };
+    await expect(conn.start("run", { by: "host", document: foreign })).rejects.toMatchObject({
+      code: "foreign-code",
+    });
+    expect(state.starts).toBe(starts);
+    await conn.start("run", { by: readerToken(), document: foreign });
+    expect(engine.state.kind).toBe("ready");
+    expect(state.starts).toBe(starts + 1);
+    conn.close();
   });
 });

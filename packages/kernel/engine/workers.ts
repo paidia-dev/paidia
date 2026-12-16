@@ -10,6 +10,9 @@
  *   `initialize` and sent the open documents, and the engine's state stays `ready`.
  * - **A start ends with its generation** (`generation.ts`): a restart or `close()` stops its workers
  *   and ends each of its waits. A role that was starting begins again after the restart.
+ * - **A worker that fails is restarted at once** (D147), unless one failed `FAILURES_BEFORE_PAUSE`
+ *   times within `FAILURE_WINDOW_MS`: then the engine is `failed`, and the next run or activation
+ *   starts it again.
  * - **What a start holds to.** `startWorkers` freezes the page's sandbox settings (D105), and
  *   places no worker on a remote unless `allowed()` says so, whoever asks (D93).
  */
@@ -50,6 +53,16 @@ import { placementOf, takenByRemote } from "./placement.ts";
 /** The code of an error that says no worker runs for this. */
 export const NOT_RUNNING = ErrorCodes.ServerNotInitialized;
 
+/**
+ * How many failures of running workers within `FAILURE_WINDOW_MS` end the restarts (D147): one
+ * can be a program the reader ran, two a press again; a third with no pause is a worker that dies
+ * at each start.
+ */
+export const FAILURES_BEFORE_PAUSE = 3;
+
+/** The time in which `FAILURES_BEFORE_PAUSE` failures end the restarts, in ms (D147). */
+export const FAILURE_WINDOW_MS = 10_000;
+
 const isEmptyList = (value: unknown): boolean => Array.isArray(value) && value.length === 0;
 
 /** The workers: their launchers, the router over them, and what starts and restarts them again. */
@@ -69,6 +82,8 @@ export class WorkersState {
   restarting: Promise<void> | undefined;
   /** Whether the workers ever ran: only then can a failed restart be retried. */
   started = false;
+  /** When running workers failed lately (`performance.now()`): too many end the restarts (D147). */
+  failures: number[] = [];
   initialize: unknown;
   /** The id of the `initialize` request, to know its answer (D84). */
   initializeId: Id | undefined;
@@ -341,7 +356,7 @@ async function startWorkers(
       for (const [k, l] of launched.entries())
         l.onFailed((message) => {
           const reason = `a worker failed: ${message}`;
-          if (mine.running.has(wanted[k] as number)) void me.engine.restart(reason);
+          if (mine.running.has(wanted[k] as number)) workerFailed(me, mine, reason);
           else reject(new Error(reason));
         });
     });
@@ -434,17 +449,57 @@ function receive(me: EngineParts, message: Message, from?: Speaker): void {
   if (clients) me.workers.listeners.emit(textOf(message));
 }
 
-/** Never rejects: a failure is the state `failed`. */
-export async function restartWorkers(me: EngineParts, reason: string): Promise<void> {
-  // The workers that ran start again; roles that never started stay so.
-  const running = [...me.workers.ran].sort((a, b) => a - b);
-  const mine = nextGeneration(me, new Restarted(reason));
-  me.peer.stop(new RpcError({ code: ErrorCodes.ContentModified, message: reason }));
+/**
+ * A worker of `mine` that ran failed (D147). The workers restart at once, unless running workers
+ * failed `FAILURES_BEFORE_PAUSE` times within `FAILURE_WINDOW_MS`: then they stop, the engine is
+ * `failed` with the reason, and the next run or activation starts them again with the count at
+ * zero.
+ */
+function workerFailed(me: EngineParts, mine: Generation, reason: string): void {
+  // A worker of a generation that ended is no news: a restart or `close()` stopped it.
+  if (me.workers.generation !== mine) return;
+  const now = performance.now();
+  const failures = [...me.workers.failures.filter((t) => now - t < FAILURE_WINDOW_MS), now];
+  if (failures.length < FAILURES_BEFORE_PAUSE) {
+    me.workers.failures = failures;
+    void me.engine.restart(reason);
+    return;
+  }
+  me.workers.failures = [];
+  const error = new PlaygroundError(
+    "worker-failed",
+    `${reason}; it failed ${failures.length} times within ${FAILURE_WINDOW_MS / 1000} s and is not restarted until the next run`,
+  );
+  stopWorkers(me, error);
+  me.failure = error;
+  setState(me, { kind: "failed", reason: error.message });
+}
+
+/**
+ * Ends the generation that runs with `reason`, and each request that waits on its workers, the
+ * clients' on `channel` too. The next generation is returned, with no worker yet.
+ */
+function stopWorkers(me: EngineParts, reason: Error): Generation {
+  const mine = nextGeneration(me, reason);
+  me.peer.stop(new RpcError({ code: ErrorCodes.ContentModified, message: reason.message }));
   for (const id of me.runs.pending)
-    me.workers.listeners.emit(JSON.stringify(failure(id, ErrorCodes.ContentModified, reason)));
+    me.workers.listeners.emit(
+      JSON.stringify(failure(id, ErrorCodes.ContentModified, reason.message)),
+    );
   me.runs.pending.clear();
   for (const timer of me.runs.watch.values()) clearTimeout(timer);
   me.runs.watch.clear();
+  return mine;
+}
+
+/**
+ * Starts the workers that ran again, then replays `initialize` and the open documents. Never
+ * rejects: a failure is the state `failed`.
+ */
+export async function restartWorkers(me: EngineParts, reason: string): Promise<void> {
+  // The workers that ran start again; roles that never started stay so.
+  const running = [...me.workers.ran].sort((a, b) => a - b);
+  const mine = stopWorkers(me, new Restarted(reason));
   try {
     // Each where its start placed it, or here: a restart moves none to the remote. One that the
     // remote refuses now is asked for again by the next restart, and by an activation of its role.
@@ -463,7 +518,7 @@ export async function restartWorkers(me: EngineParts, reason: string): Promise<v
       ...fallbackFields(me),
     });
   } catch (error) {
-    // Closed meanwhile: the engine is idle, and nothing of this restart is left.
+    // Its generation ended meanwhile (a close, a stop, another restart): nothing of it is left.
     if (mine.signal.aborted) return;
     me.failure = error;
     const why = error instanceof Error ? error : new Error(String(error));
@@ -515,6 +570,7 @@ export function closeEngine(me: EngineParts): void {
   me.workers.activations.clear();
   me.workers.restarting = undefined;
   me.workers.started = false;
+  me.workers.failures = [];
   // A later activation is a fresh start: its language client initialises and opens its documents.
   me.workers.initialize = undefined;
   me.documents.open.clear();
