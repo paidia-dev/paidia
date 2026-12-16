@@ -25,7 +25,14 @@ import {
 } from "../../protocol/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import { codeRangeOf, resolveRange, toDocumentRange } from "../code-range.ts";
-import { composedDocument, contributed, documentLayout, makeWhy, prefixNow } from "./document.ts";
+import {
+  composedDocument,
+  contributed,
+  documentLayout,
+  makeWhy,
+  prefixNow,
+  runDocument,
+} from "./document.ts";
 import { asError } from "./errors.ts";
 import type { RunInputs, Trigger } from "./feature.ts";
 import { installed } from "./hosts.ts";
@@ -543,6 +550,9 @@ async function produce(
   );
   const fresh = !extra.action;
   const doc = composedDocument(me);
+  // The text a run of an output that keeps a session evaluates, without what ran in it (D145).
+  // Only that output gets it, as the context `document`: it is the one that knows the role.
+  const sent = fresh && keepsSession(decl) && kind !== "change" ? runDocument(me) : undefined;
   const state: OutState = me.outputs.outs.get(id) ?? { items: [], status: "idle", seeded: false };
   me.outputs.outs.set(id, state);
   state.run = info;
@@ -551,7 +561,7 @@ async function produce(
   delete state.step;
   state.startedAt = Date.now();
   state.code = me.model.code;
-  state.firstLine = doc.firstLine;
+  state.firstLine = (sent ?? doc).firstLine;
   state.documentHash = doc.hash;
   if (fresh && kind !== "change") {
     show(me, id, [], true);
@@ -603,11 +613,12 @@ async function produce(
       }),
     ];
     const selection = me.attach.editor?.selection();
-    const firstLine = doc.firstLine;
+    const firstLine = (sent ?? doc).firstLine;
     const range = decl.needs ? needsRange(me, options.range, selection, decl) : undefined;
-    // The kernel admits the produce (D105) and makes a worker's timeout the error `timeout`.
+    // The kernel admits the produce (D105), the run's own text with it, and makes a worker's
+    // timeout the error `timeout`.
     const asking = {
-      why: makeWhy(me, by),
+      why: makeWhy(me, by, sent && [sent.text]),
       signal,
       during,
       ...(limit === undefined ? {} : { timeoutMs: limit }),
@@ -631,8 +642,15 @@ async function produce(
             textDocument: { uri: conn.uri },
             trigger: kind,
             ...(range ? { range } : {}),
-            ...(me.document.tests
-              ? { context: [{ name: "tests", text: me.document.tests, role: "tests" as const }] }
+            ...(me.document.tests || sent
+              ? {
+                  context: [
+                    ...(me.document.tests
+                      ? [{ name: "tests", text: me.document.tests, role: "tests" as const }]
+                      : []),
+                    ...(sent ? [{ name: "run", text: sent.text, role: "document" as const }] : []),
+                  ],
+                }
               : {}),
             ...(options.args === undefined ? {} : { args: options.args }),
             ...(firstLine > 0 ? { firstLine } : {}),
@@ -657,6 +675,10 @@ async function produce(
     return finish("failed", error);
   }
 }
+
+/** Whether the output keeps a session (D145), by its own key: one on `Object.prototype` is none. */
+const keepsSession = (decl: OutputDecl): boolean =>
+  Object.hasOwn(decl, "session") && decl.session === true;
 
 /** What the run of `id` asks for up front: the call's own, over what the features supply (D91). */
 function runInputs(me: Parts, id: string, given: RunOptions, trigger: Trigger): RunInputs {

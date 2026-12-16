@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { documentHash } from "../data/prefix.ts";
+import { CONTEXT_ROLES } from "../protocol/index.ts";
 import {
   ADMITTED_ROLES,
   Admission,
@@ -100,9 +101,21 @@ describe("admission (D105, D111, D115)", () => {
       expect.objectContaining({ code: "foreign-code" }),
     );
     expect(() => admitContext(why("host"), sent("three"), roles)).not.toThrow();
-    // No role of the protocol is the reader's to admit (a port that adds one lists it).
-    expect(ADMITTED_ROLES).toEqual([]);
+    // The run's own text is admitted with the document (D145); the page's hidden files are not.
+    const run = (text: string) => [{ name: "run", role: "document" as const, text }];
+    expect(() => admitContext(host, run("two"))).not.toThrow();
+    expect(() => admitContext(host, run("three"))).toThrow(
+      expect.objectContaining({ code: "foreign-code" }),
+    );
     expect(() => admitContext(host, sent("three"))).not.toThrow();
+  });
+
+  it("classifies every role of context: admitted with the document, or the page's own (D145)", () => {
+    // A role added to the protocol fails here until it is put in one of the two lists.
+    const pages = ["prelude", "setup", "tests"];
+    for (const role of CONTEXT_ROLES)
+      expect(ADMITTED_ROLES.includes(role) !== pages.includes(role), role).toBe(true);
+    expect([...ADMITTED_ROLES, ...pages].sort()).toEqual([...CONTEXT_ROLES].sort());
   });
 
   it("refuses the old strings and anything that is not an event", () => {

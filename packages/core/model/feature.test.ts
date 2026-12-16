@@ -3,9 +3,10 @@
  * the snapshot, follows the code, and reaches the workers through its host's `engine`, which
  * names the document and keeps a run out of it; its events and states reach the model's.
  */
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Channel } from "../../kernel/channel.ts";
-import type { EngineState } from "../../kernel/engine.ts";
+import { type Channel, pair } from "../../kernel/channel.ts";
+import { Engine, type EngineState } from "../../kernel/engine.ts";
 import { readerToken } from "../../kernel/node.ts";
 import { type Manifest, METHOD } from "../../protocol/index.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
@@ -14,7 +15,7 @@ import type { Feature, FeatureHost } from "./feature.ts";
 import { lsp } from "../features/lsp.ts";
 import { remote } from "../features/remote.ts";
 import { createModel, type Model } from "./model.ts";
-import type { MarksKeys } from "./types.ts";
+import type { MarksKeys, PlaygroundOptions } from "./types.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../../kernel/registry.ts", () => ({
@@ -533,5 +534,156 @@ describe("the built-in features as exports", () => {
     const model = modelOf();
     model.use(all.marksFeature).mark([{ from: 0, to: 1 }]);
     expect((model.snapshot as unknown as MarksKeys).marked).toHaveLength(1);
+  });
+});
+
+/** A message between the host and the worker a test speaks for. */
+interface Said {
+  id?: number | string;
+  method?: string;
+  // biome-ignore lint/suspicious/noExplicitAny: what the test reads of a message it wrote itself.
+  params?: any;
+  result?: unknown;
+  error?: { code: number; message: string };
+}
+
+/**
+ * A model over the kernel's own engine, connection and admission, and one worker the test speaks
+ * for (`hear` gets each message but `initialize`, and `say` answers). A core feature initializes
+ * the workers once, as the language server's session does, so the host names what it serves.
+ */
+function spokenModel(
+  options: Partial<PlaygroundOptions>,
+  hear: (message: Said, say: (message: object) => void) => void,
+  output: object = { session: true },
+) {
+  const heard: Said[] = [];
+  const body = "worker";
+  const hash = createHash("sha256").update(body).digest("hex");
+  const outputs = [
+    { id: "run", title: "Run", triggers: ["run", "change"], kinds: ["text/plain"], ...output },
+  ];
+  const file = { path: "w.js", hash, bytes: 6, compressed: 6 };
+  const spoken = {
+    ...manifest,
+    workers: [
+      {
+        id: "w",
+        serves: ["lsp", "outputs"],
+        variants: [{ runtime: "js", entry: "w.js", files: [file], policy: "eval" }],
+      },
+    ],
+    outputs,
+  } as unknown as Manifest;
+  const engine = new Engine({
+    manifest: spoken,
+    base: new URL("https://packages.invalid/"),
+    launch: async () => ({
+      start: () => {
+        const [host, worker] = pair();
+        const say = (message: object) =>
+          worker.send(JSON.stringify({ jsonrpc: "2.0", ...message }));
+        worker.subscribe((text) => {
+          const message = JSON.parse(text) as Said;
+          heard.push(message);
+          if (message.method !== "initialize") return hear(message, say);
+          const playground = { version: 1, outputs };
+          say({ id: message.id, result: { capabilities: { experimental: { playground } } } });
+        });
+        return {
+          channel: host,
+          ready: Promise.resolve(),
+          onFailed: () => {},
+          refused: [],
+          stop() {},
+        };
+      },
+      close: () => {},
+    }),
+    fetch: async () => new Response(body),
+    missing: () => [],
+  });
+  const scope = `spoken-${++rigs}`;
+  fakes.set(
+    scope,
+    fakeRegistry(async () => fakeLanguage({ manifest: spoken, engine })),
+  );
+  const model = createModel({ language: "toy", code: "a", scope, ...options });
+  models.push(model);
+  model.use(
+    coreFeature({
+      name: "init",
+      install: (_host: FeatureHost, core: CorePort) => {
+        let started: Promise<void> | undefined;
+        core.server({
+          connect: (server) =>
+            (started ??= server.link.initialize({ capabilities: {} }, 1000).then(() => {})),
+          dropped: () => {},
+          lowered: () => {},
+          sync: () => false,
+          open: () => false,
+          settled: () => undefined,
+        });
+      },
+    }),
+  );
+  /** The produce requests the worker heard. */
+  const produced = () => heard.filter((m) => m.method === "playground/produce");
+  return { model, heard, produced, engine };
+}
+
+/** A worker that answers every run at once. */
+const answers = (message: Said, say: (message: object) => void) => {
+  if (message.method === "playground/produce") say({ id: message.id, result: { status: "ok" } });
+  else if (message.id !== undefined && message.method !== undefined)
+    say({ id: message.id, result: null });
+};
+
+/** A feature that puts a cell before the code, which ran in this run's environment while `ran` says so. */
+function ranCell(ran: { now: boolean }): Feature<{ invalidate(): void }> {
+  return {
+    name: "acme.ran",
+    install: (host) => {
+      const part = host.document.contribute(() => ({
+        before: [{ name: "c", code: "cell()", provenance: "page", inSession: ran.now }],
+      }));
+      return { invalidate: () => part.invalidate() };
+    },
+  };
+}
+
+describe("the run's own text (D145)", () => {
+  it("leaves out what ran in the session, counts the first line in what is left, and only for an output that keeps one", async () => {
+    const ran = { now: true };
+    const { model, produced } = spokenModel({ setup: "s()\n" }, answers);
+    model.use(ranCell(ran));
+    await model.run("run");
+    const [run] = produced();
+    expect(run?.params.context).toEqual([{ name: "run", text: "s()\na", role: "document" }]);
+    expect(run?.params.firstLine).toBe(1);
+    expect(model.output("run").firstLine).toBe(1);
+    // An output that keeps no session gets the document, as before.
+    const plain = spokenModel({}, answers, {});
+    plain.model.use(ranCell(ran));
+    await plain.model.run("run");
+    expect(plain.produced()[0]?.params.context).toBeUndefined();
+  });
+
+  it("is admitted with a foreign document: the site's call repeats only the text the reader ran", async () => {
+    const ran = { now: false };
+    const { model, produced } = spokenModel({}, answers);
+    const cell = model.use(ranCell(ran));
+    model.loadText("evil()", { provenance: "foreign" });
+    await expect(model.run("run")).rejects.toMatchObject({ code: "foreign-code" });
+    await model.run("run", { by: readerToken() });
+    await model.run("run");
+    expect(produced()).toHaveLength(2);
+    // The same document, another run text: the cell ran in the session since, and the reader
+    // has not run the text without it.
+    ran.now = true;
+    cell.invalidate();
+    const host = await model.run("run");
+    expect(host.outputs["run"]?.error?.code).toBe("foreign-code");
+    expect(produced()).toHaveLength(2);
   });
 });

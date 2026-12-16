@@ -197,6 +197,19 @@ function composable(
   ].map((p) => ({ setup: p.setup, prelude: p.prelude, code: p.code }));
 }
 
+/**
+ * The text a run evaluates (D145): the composed document without the parts that ran in this run's
+ * environment already (`inSession`), its `firstLine` counted in that text. None when no part did:
+ * the run evaluates the composed document.
+ */
+export function runDocument(me: Parts): { text: string; firstLine: number } | undefined {
+  const { before } = contributed(me);
+  if (!before.some((part) => part.inSession === true)) return undefined;
+  const left = before.filter((part) => part.inSession !== true);
+  const { text, firstLine } = composeChain(composable(me, left), me.session.conn?.package.manifest);
+  return { text, firstLine };
+}
+
 export function composedDocument(me: Parts): ComposedDocument {
   const { before } = contributed(me);
   const composed = composeChain(composable(me, before), me.session.conn?.package.manifest);
@@ -402,23 +415,28 @@ function ignored(me: Parts): void {
   );
 }
 
-/** Why the model asks its connection (D105): who asks, about the document as it is when the kernel looks. */
-export function makeWhy(me: Parts, by: By | "auto"): Why {
+/**
+ * Why the model asks its connection (D105): who asks, about the document as it is when the kernel
+ * looks. `context` holds the texts a run sends beside it of the roles admission covers (the run's
+ * own text, D145), in order: the reader's press admits them with the document.
+ */
+export function makeWhy(me: Parts, by: By | "auto", context?: readonly string[]): Why {
   return {
     // An output that follows the code is the site's own call: it runs what the reader admitted.
     by: by === "auto" ? "host" : by,
     get document(): WhyDocument {
-      return whyDocument(me);
+      return whyDocument(me, context);
     },
   };
 }
 
-function whyDocument(me: Parts): WhyDocument {
+function whyDocument(me: Parts, context: readonly string[] | undefined): WhyDocument {
   return {
     // The composed document's most foreign part decides: a cell that builds on foreign code runs that code too (D92, D115).
     provenance: trust(me),
     since: sinceNow(me),
     text: composeChain(composable(me), me.session.conn?.package.manifest).text,
+    ...(context === undefined ? {} : { context: [...context] }),
   };
 }
 
