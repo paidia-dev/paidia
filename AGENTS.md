@@ -101,12 +101,16 @@ public API.
      `packages/protocol`, `packages/data`, `packages/worker`, the wrappers, generated files and
      the templates copies the SPDX header of its neighbours; a GPL header outside the remote
      fails `checks.license-headers`.
-   - Dependencies of the permissive code: permissive only (MIT, BSD, Apache-2.0, ISC, Zlib,
-     0BSD, BSL-1.0, Unicode-3.0, CC0-1.0, Unlicense); fonts also OFL-1.1, data also the W3C
-     Document licence; a dev tool's data also CC-BY-4.0 if it is never shipped (`caniuse-lite`,
-     the author 2026-12-06), and a test tool also MPL-2.0 if it is never shipped (`axe-core`,
-     the author 2026-12-06). A vendored file keeps its licence, noted in `REUSE.toml`. The
-     remote may also take GPL-compatible dependencies. Anything else: ask first.
+   - Dependencies by where they go (the author, 2026-12-16):
+     - **What ships** (a published npm package's dependencies and required peers, through
+       others too): MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, Zlib, 0BSD, BSL-1.0,
+       Unicode-3.0, CC0-1.0, Unlicense, BlueOak-1.0.0, Python-2.0, PSF-2.0; fonts also OFL-1.1,
+       data also the W3C Document licence. `checks.dependency-licences` holds the npm packages'
+       code to it (fonts and data are judged by hand; optional peers are the site's choice).
+     - **What only a build or test tool takes**, never shipped: also MPL-2.0, LGPL-3.0, and
+       CC-BY-4.0 for data (`axe-core`, `caniuse-lite`).
+     - **The remote** (`packages/remote`): also GPL-compatible licences.
+   - A vendored file keeps its licence, noted in `REUSE.toml`. Anything else: ask first.
    - `LICENSES/` holds exactly the texts used; a contribution is under its directory's
      licence, with `Signed-off-by` (`CONTRIBUTING.md`).
 

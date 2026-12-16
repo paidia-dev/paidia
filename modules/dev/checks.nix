@@ -22,6 +22,10 @@
 #               docs/*.md and .claude/rules/*.md is a tracked one, or is in the
 #               list of packages/build/doc-paths.ts (D144)
 #   reuse       reuse lint: REUSE 3.3 compliance (REUSE.toml, LICENSES/)
+#   dependency-licences   every package a published npm package depends on, through
+#               the lock, is under a licence of the list for what ships, the remote's
+#               also the GPL-compatible ones, and every package their code imports is
+#               declared (packages/build/dependency-licences.ts)
 #   license-headers   the SPDX header of the protocol layer, the pure data and the
 #               worker library (MIT OR Apache-2.0) and of the 0BSD set on every
 #               source file of each, and no GPL
@@ -232,6 +236,19 @@ in
           reuse lint
           touch $out
         '';
+
+        # What the published npm packages depend on, read from the lock, is under a
+        # licence of AGENTS.md rule 7's list for what ships, and what their code
+        # imports is declared (docs/plan.md D73).
+        dependency-licences = config.npmTask {
+          name = "dependency-licences";
+          sources = lib.fileset.unions [
+            fileSets.npm
+            ../../packages/build/dependency-licences.ts
+            ../../packages/build/npm-common.ts
+          ];
+          script = "node packages/build/dependency-licences.ts ${config.packages.npm-tarballs} package-lock.json";
+        };
 
         # The protocol layer, the pure data, the worker library and the 0BSD set carry
         # their licence in a header, and no file outside the remote has a GPL one
