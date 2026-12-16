@@ -11,7 +11,7 @@ import { readerToken } from "../../kernel/node.ts";
 import { type Manifest, METHOD } from "../../protocol/index.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import { type CorePort, coreFeature } from "./core-port.ts";
-import type { Feature, FeatureHost } from "./feature.ts";
+import type { Feature, FeatureHost, RunServeContext } from "./feature.ts";
 import { lsp } from "../features/lsp.ts";
 import { remote } from "../features/remote.ts";
 import { createModel, type Model } from "./model.ts";
@@ -754,5 +754,177 @@ describe("a session's name (D145)", () => {
     await bare.model.run("run");
     await bare.model.reset();
     expect(resets(bare.heard)).toEqual([{}]);
+  });
+});
+
+/**
+ * A worker whose run asks `asks` questions for the reader before it answers with what it was told,
+ * or with the error it got.
+ */
+function asking(asks = 1, prompt = "name? ") {
+  const answers: Said[] = [];
+  const hear = (message: Said, say: (message: object) => void) => {
+    if (message.method === "playground/produce") {
+      for (let n = 0; n < asks; n++)
+        say({
+          id: `ask-${message.id}-${n}`,
+          method: "playground/input",
+          params: { request: message.id, prompt },
+        });
+      const pending = new Set(Array.from({ length: asks }, (_, n) => `ask-${message.id}-${n}`));
+      const settle = () => {
+        if (pending.size > 0) return;
+        const told = answers.map((a) =>
+          a.error ? `error ${a.error.code}` : JSON.stringify(a.result),
+        );
+        say({
+          id: message.id,
+          result: { status: "ok", items: [{ kind: "text/plain", data: told.join(" ") }] },
+        });
+      };
+      waiting.set(message.id, { pending, settle });
+    } else if (message.method === undefined && typeof message.id === "string") {
+      answers.push(message);
+      for (const run of waiting.values())
+        if (run.pending.delete(message.id as string)) run.settle();
+    } else if (message.id !== undefined && message.method !== undefined)
+      say({ id: message.id, result: null });
+  };
+  const waiting = new Map<unknown, { pending: Set<string>; settle(): void }>();
+  return { hear, answers };
+}
+
+/** A feature that answers the reader's input with `answer`, and keeps what each run's request was told. */
+function answering(answer: (context: RunServeContext) => unknown | Promise<unknown>) {
+  const told: { prompt: string | undefined; context: RunServeContext }[] = [];
+  const feature = third("acme.ask", (host) =>
+    host.run.serve(METHOD.input, async ({ prompt }, context) => {
+      told.push({ prompt, context });
+      return (await answer(context)) as { text: string };
+    }),
+  );
+  return { feature, told };
+}
+
+describe("a run's request, served by a feature (D145)", () => {
+  it("names its feature at initialize while installed, and none without it", async () => {
+    const features = (heard: Said[]) =>
+      heard.find((m) => m.method === "initialize")?.params.capabilities.experimental?.playground
+        ?.features;
+    const { model, heard } = spokenModel({}, answers);
+    model.use(answering(() => ({ text: "Ada" })).feature);
+    await model.run("run");
+    expect(features(heard)).toEqual(["input"]);
+    const bare = spokenModel({}, answers);
+    await bare.model.run("run");
+    expect(features(bare.heard) ?? []).toEqual([]);
+  });
+
+  it("gives the handler the run's output, id and kind, frozen, and the worker its answer", async () => {
+    const worker = asking();
+    const { model } = spokenModel({}, worker.hear);
+    const { feature, told } = answering(({ kind }) => ({
+      text: kind === "reader" ? "Ada" : "host",
+    }));
+    model.use(feature);
+    const pressed = model.run("run", { by: readerToken() });
+    await pressed;
+    const site = model.run("run");
+    await site;
+    expect(
+      told.map(({ prompt, context: { output, run, kind } }) => [prompt, output, run, kind]),
+    ).toEqual([
+      ["name? ", "run", pressed.id, "reader"],
+      ["name? ", "run", site.id, "host"],
+    ]);
+    const [{ context }] = told as [(typeof told)[number]];
+    expect(Object.isFrozen(context)).toBe(true);
+    expect(Reflect.ownKeys(context).sort()).toEqual(["kind", "output", "run", "signal"]);
+    expect(worker.answers.map((a) => a.result)).toEqual([{ text: "Ada" }, { text: "host" }]);
+  });
+
+  it("answers one question at a time, refuses one too long, and one outside a run of its own", async () => {
+    const two = asking(2);
+    const first = spokenModel({}, two.hear);
+    let release = () => {};
+    first.model.use(
+      answering(() => new Promise((resolve) => (release = () => resolve({ text: "a" })))).feature,
+    );
+    const run = first.model.run("run");
+    await vi.waitFor(() => expect(two.answers).toHaveLength(1));
+    // The second waits on the first: refused, InvalidRequest.
+    expect(two.answers[0]?.error?.code).toBe(-32600);
+    release();
+    await run;
+    expect(two.answers[1]?.result).toEqual({ text: "a" });
+    // An answer longer than the row lets go is no text for the worker.
+    const long = asking();
+    const second = spokenModel({}, long.hear);
+    second.model.use(answering(() => ({ text: "é".repeat(65_536) })).feature);
+    await second.model.run("run");
+    expect(long.answers[0]?.error?.code).toBe(-32603);
+    expect(long.answers[0]?.result).toBeUndefined();
+    // A request that names no run of its worker's, or a run that ended.
+    const late: Said[] = [];
+    const third_ = spokenModel({}, (message, say) => {
+      if (message.method === "playground/produce") {
+        say({ id: "early", method: "playground/input", params: { request: 999 } });
+        say({ id: message.id, result: { status: "ok" } });
+        say({ id: "after", method: "playground/input", params: { request: message.id } });
+      } else if (message.method === undefined) late.push(message);
+      else if (message.id !== undefined) say({ id: message.id, result: null });
+    });
+    const served = answering(() => ({ text: "no" }));
+    third_.model.use(served.feature);
+    await third_.model.run("run");
+    await vi.waitFor(() => expect(late).toHaveLength(2));
+    expect(late.map((m) => [m.id, m.error?.code])).toEqual([
+      ["early", -32600],
+      ["after", -32600],
+    ]);
+    expect(served.told).toEqual([]);
+  });
+
+  it("holds the run's clock for the reader up to the row's hold, then times out; the run's own ceiling is never held", async () => {
+    const worker = asking();
+    const { model } = spokenModel({}, worker.hear);
+    const { feature, told } = answering(() => new Promise(() => {}));
+    model.use(feature);
+    await model.ready;
+    await model.activate().catch(() => {});
+    vi.useFakeTimers();
+    try {
+      const run = model.run("run");
+      // The hold is ten minutes; then the output's own limit (5 s) runs on.
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(model.output("run").status).toBe("running");
+      await vi.advanceTimersByTimeAsync(6_000);
+      const done = await run;
+      expect(done.outputs["run"]?.status).toBe("timeout");
+      // A ceiling on the whole run is a wall: the reader's question does not stop it.
+      model.update({ runTimeout: 3_000 });
+      const ceiling = model.run("run");
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect((await ceiling).outputs["run"]?.status).toBe("timeout");
+      expect(told).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is one handler per row, for a run's request alone, and engine.on takes none", () => {
+    const model = modelOf();
+    let host!: FeatureHost;
+    model.use(third("acme.h", (given) => (host = given)));
+    const off = host.run.serve(METHOD.input, () => ({ eof: true as const }));
+    expect(() => host.run.serve(METHOD.input, () => ({ eof: true as const }))).toThrow(TypeError);
+    off();
+    host.run.serve(METHOD.input, () => ({ eof: true as const }))();
+    expect(() => host.run.serve(METHOD.configuration as never, () => [])).toThrow(TypeError);
+    expect(() => host.run.serve({ ...METHOD.input } as never, () => ({ eof: true }))).toThrow(
+      TypeError,
+    );
+    expect(() => host.engine.on(METHOD.input as never, () => ({ eof: true }))).toThrow(TypeError);
+    expect(() => host.engine.on(METHOD.items as never, () => {})).toThrow(TypeError);
   });
 });

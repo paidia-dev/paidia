@@ -611,6 +611,15 @@ async function produce(
         state.step = step;
         touched(me);
       }),
+      // What the features answer while this run waits (`run.serve`, D145), bound to it; an
+      // item's action asks none of them.
+      ...(extra.action
+        ? []
+        : [...me.hosts.runServed].map(([row, handler]) =>
+            serve(row, (params, { signal }) =>
+              handler(params, Object.freeze({ signal, output: id, run: info.id, kind: info.by })),
+            ),
+          )),
     ];
     const selection = me.attach.editor?.selection();
     // The session's name and the run's text as they are now, with the admission that judges

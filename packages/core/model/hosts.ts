@@ -9,7 +9,7 @@
 import { documentHash } from "../../data/prefix.ts";
 import type { AutorunFacts, By, Connection } from "../../kernel/index.ts";
 import { freeze, own } from "../../protocol/freeze.ts";
-import type { Method } from "../../protocol/index.ts";
+import { METHOD, type Method } from "../../protocol/index.ts";
 import {
   type CoreFeature,
   type CorePort,
@@ -42,6 +42,8 @@ import type {
   FeatureApis,
   FeatureHost,
   RunInputs,
+  RunRequest,
+  RunServeContext,
   Trigger,
 } from "./feature.ts";
 import { type FeatureWhen, lackedFeatures, type Placement, type Row } from "../features/table.ts";
@@ -95,6 +97,11 @@ export class HostsState {
   >();
   /** The rows the features serve (`host.engine.on`): one handler per row. */
   readonly served = new Set<Method>();
+  /** The requests the features answer during a run (`host.run.serve`), each row's handler. */
+  readonly runServed = new Map<
+    RunRequest<unknown, unknown>,
+    (params: unknown, context: RunServeContext) => unknown
+  >();
   /** The feature that asks the reader before code goes to the site's remote: the `remote` part of the state it gives (`CorePort.remote`). */
   remote: ((now: RemoteNow | undefined) => RemoteState | undefined) | undefined;
   /** The feature that holds the language server's session (`CorePort.server`). */
@@ -278,6 +285,17 @@ function documentMoved(me: Parts): void {
   touched(me, true);
 }
 
+/** The rows of METHOD, for what `run.serve()` takes. */
+const ROWS: ReadonlySet<Method> = new Set(Object.values(METHOD));
+
+/** A worker's request of the table, valid during a run, of a feature the host names (D145). */
+const runRequest = (row: Method): boolean =>
+  ROWS.has(row) &&
+  row.from === "worker" &&
+  row.kind === "request" &&
+  row.during?.includes(METHOD.produce.name) === true &&
+  row.feature?.side === "host";
+
 /** Adds a hook to its set, as an entry of its own: the disposer takes out this one alone. */
 function hook<F>(set: Set<F>, entry: F): () => void {
   set.add(entry);
@@ -339,8 +357,41 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
       beforeRun: (before) => hook(me.hosts.hooks.beforeRun, (kind) => before(kind)),
       inputs: (give) =>
         hook(me.hosts.hooks.inputs, (output, given, trigger) => give(output, given, trigger)),
-      serve: () => {
-        throw new TypeError("run.serve() is not built yet");
+      serve: (row, handler) => {
+        const its = row as RunRequest<unknown, unknown>;
+        if (!runRequest(its))
+          throw new TypeError(
+            `${String(its?.name)}: not a worker's request of METHOD valid during playground/produce, of a feature the host names`,
+          );
+        if (me.hosts.runServed.has(its))
+          throw new TypeError(`${its.name} is served already: one handler per row`);
+        me.hosts.runServed.set(
+          its,
+          handler as (params: unknown, context: RunServeContext) => unknown,
+        );
+        // Each run binds the handler (`outputs.ts`). While it is installed, the row's feature is
+        // named at `initialize` too: on each connection, a handler that refuses a request no run
+        // of this playground binds, with an error and never with text.
+        let stop: (() => void) | undefined;
+        const bind = (conn: Connection) => {
+          stop?.();
+          try {
+            stop = conn.on(its, () => {
+              throw new Error(`${its.name}: no run of this playground waits for it`);
+            });
+          } catch (error) {
+            stop = undefined;
+            globalThis.reportError?.(error);
+          }
+        };
+        const unhook = hook(me.hosts.hooks.bind, bind);
+        if (me.session.conn) bind(me.session.conn);
+        return () => {
+          unhook();
+          stop?.();
+          stop = undefined;
+          me.hosts.runServed.delete(its);
+        };
       },
       session: () => sessionName(me),
     },
@@ -388,6 +439,10 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
         if (conn) conn.tell(row, named(row, params, conn) as never);
       },
       on: (row, handler) => {
+        if ((row as Method).during)
+          throw new TypeError(
+            `${row.name} is valid only during a request: run.serve() answers it for a run`,
+          );
         if (me.hosts.served.has(row))
           throw new TypeError(`${row.name} is served already: one handler per row`);
         me.hosts.served.add(row);

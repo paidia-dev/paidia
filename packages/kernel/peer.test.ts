@@ -401,6 +401,27 @@ describe("what the peer serves", () => {
     expect(sent.at(-1)).toEqual(notification("$/cancelRequest", { id }));
   });
 
+  it("holds a run's clock for `holdMs` in all, whatever its requests: asking again holds no more", async () => {
+    const { peer, sent, asks, says } = rig({ host: ["input"] });
+    // A handler that ends when the request is cancelled, so the next one is let in.
+    const waits = (_: unknown, { signal }: { signal: AbortSignal }) =>
+      new Promise<{ text: string }>((_, fail) => signal.addEventListener("abort", fail));
+    const during = [serve(input, waits)];
+    const { id, result } = peer.call(METHOD.produce, run, { during, timeoutMs: 100 });
+    result.catch(() => {});
+    // Each request is cancelled by the worker after 400 ms, and asked again.
+    for (let n = 0; n < 5; n++) {
+      void asks("playground/input", { request: id });
+      await vi.advanceTimersByTimeAsync(400);
+      says("$/cancelRequest", { id: `w${n + 1}` });
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    // 500 ms of hold in all, then the step's 100 ms ran out.
+    expect(sent.find((m) => "method" in m && m.method === "$/cancelRequest")).toEqual(
+      notification("$/cancelRequest", { id }),
+    );
+  });
+
   it("a notification at its row's rate: the newest is kept, and the excess reported once", () => {
     const { peer, reasons, says } = rig({ host: ["checking"] });
     const lines: number[] = [];

@@ -214,6 +214,9 @@ class Clock {
   #since = 0;
   #holds = 0;
   #over = false;
+  /** How long holds may still stop it, all together: the first hold's `ms`, spent as they stand. */
+  #budget: number | undefined;
+  #still = 0;
 
   constructor(ms: number | undefined, up: () => void) {
     this.#ms = ms;
@@ -236,19 +239,30 @@ class Clock {
     this.#timer = setTimeout(this.#up, this.#left);
   }
 
-  /** Stands still until the function it returns is called, for at most `ms`. */
+  /**
+   * Stands still until the function it returns is called, for at most `ms` in all its holds: a
+   * request asked again holds only what is left (D145).
+   */
   hold(ms: number): Disposer {
-    if (this.#holds++ === 0) this.#left -= performance.now() - this.#since;
+    const now = performance.now();
+    this.#budget ??= ms;
+    const room = this.#budget - (this.#holds > 0 ? now - this.#still : 0);
+    if (room <= 0) return () => {};
+    if (this.#holds++ === 0) {
+      this.#left -= now - this.#since;
+      this.#still = now;
+    }
     this.#run();
     let held = true;
     const go = () => {
       clearTimeout(most);
       if (!held) return;
       held = false;
-      this.#holds--;
+      if (--this.#holds === 0)
+        this.#budget = (this.#budget ?? 0) - (performance.now() - this.#still);
       this.#run();
     };
-    const most = setTimeout(go, ms);
+    const most = setTimeout(go, room);
     return go;
   }
 
