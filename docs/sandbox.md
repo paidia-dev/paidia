@@ -52,7 +52,9 @@ A document is as foreign as its most foreign part: the code, the setup, a prelud
 builds on. It stays foreign until `reset()` or until the site gives it other text: `code = …`
 with the same foreign text keeps it foreign, and `load(text, { provenance })` states one. The
 reader's own typing after their first press on that document carries what they admitted. A
-custom adapter's entry is foreign unless it says it is the reader's.
+stored entry is foreign unless it says it is the reader's: the built-in storage saves foreign
+text the reader edited as foreign, so it is foreign again after a reload, and a custom adapter's
+entry says so itself.
 
 **What counts as the reader's press.** Calls take `by`: the event that caused them (`run(output,
 { by: event })`), or `"host"` for the site's own call. The strings `"reader"` and `remote: true`
@@ -64,7 +66,9 @@ Only a press on a control that names the act admits a foreign document: the tool
 Activate, the notice's buttons, a site's button with `command="--run"` or `--activate` (or
 `data-pg-act`), and the chord Mod+Enter in the editor. A control the site defined
 (`defineControl`) names no act: `control()` drops `act` from its state. A click in the editor
-admits nothing. A site's own Run button passes its handler's event:
+admits nothing. A site's feature is never handed a press: its `beforeRun` and `hold` are told
+the kind of the start (`"reader"`, `"host"`, `"auto"`), not the event. A site's own Run button
+passes its handler's event:
 
 ```ts
 button.addEventListener("click", (event) => pg.run(undefined, { by: event }));

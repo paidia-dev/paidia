@@ -70,6 +70,7 @@
 | `pg.shareLink()` | `(await pg.feature("share")).shareLink()` | none |
 | `pg.nameRemoteHost(element, options)` | `(await pg.feature("remote")).nameRemoteHost(element, options)`; the feature is there only with a remote | none |
 | `model.hasFeature(name)` | `model.installed(name) !== undefined`, which does not load it either | `s/\.hasFeature(\([^)]*\))/.installed(\1) !== undefined/g` |
+| `host.run.beforeRun((by) => …)` and `host.hold(({ by }) => …)` gave a site's feature the reader's event or autorun's token | `beforeRun((kind) => …)` and `hold(({ kind, check }) => …)`: `"reader"`, `"host"` or `"auto"`, as the kernel judged the start; the event stays with the kernel (D123, D137) | none: compare `kind` where you compared `by` |
 | `pg.diagnostics`, `pg.capabilities`, `pg.marked`, `pg.linked`, `pg.hovered`, `pg.uses` | the snapshot's keys: `pg.snapshot.diagnostics`; reading one no longer loads the `marks` feature | `s/\bpg\.(diagnostics\|capabilities\|marked\|linked\|hovered\|uses)\b/pg.snapshot.\1/g` (with `-E`) |
 
 ## The npm package in two trees (D135)
@@ -193,7 +194,9 @@ sed -i -E \
 
 By hand: the flake's `outputs = { playgrounds, … }` argument and a link directory named in
 ignore lists (`.playgrounds` in `.gitignore`, Biome, treefmt, `tsconfig.json`); re-link
-`nix build .#npm` to `.paidia` and run `npm install` (the lock only).
+`nix build .#npm` to `.paidia`, run `npm install --install-links=false`, then
+`npm install --install-links=true` (the lock only), and remove the link
+([`guide.md`](guide.md) says why).
 
 ## The licence (D73)
 
@@ -358,6 +361,7 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `define.js` (the script tag) took `data-upgrade` from any script on the page that loaded it, also a second one or one in the body | only from the one script in `<head>` that loads it; another upgrades nothing and says so in the console (D88) | none: move the tag into `<head>`, once; or call `upgrade()` from a script of yours |
 | `serve()` of `@paidia/worker` called a handler with whatever parameters came | a request whose parameters do not fit the method's schema is answered `InvalidParams` before the handler, and such a notification is dropped (D133) | none |
 | the remote's limits file (`--limits-file`, the NixOS option `limits`, `serveEngines({ limits })`): a key it did not know was ignored, a number was used as written | a key it does not know, a value that is not a whole number, or one out of its range stops the start, naming the file and the key; the NixOS option fails the evaluation (D142) | none: correct or delete what the error names |
+| a jail's `cpuSeconds`, `wallSeconds`, `idleSeconds` and `busyMs` took any whole number, and a floor of `wallSeconds` or `idleSeconds` could exceed the remote's `sessionMs` or `idleMs` | the three in seconds take at most 2147483, `busyMs` at most 2147483647; such a floor stops the start, naming both (D142) | none: lower the value the error names, or raise `sessionMs` or `idleMs` |
 | `matches` and `headersAt` of `paidia/serve`; a `headers.json` rule served by `paidia serve` matched only exactly or by a prefix before a final `*` | `headersAt` and `patternMatches` of `paidia/headers`; `paidia serve` reads `*` anywhere and `:name` as Cloudflare, Netlify and `paidia verify` do (D142) | none: import `headersAt` from `paidia/headers` |
 | `BUILT_IN` of `paidia/controls`, the eager built-in definitions | gone: every built-in control is a row of one internal table; `isBuiltIn(name)` says whether a name is one, `loadControl(name)` gives its definition, lazy or not (D116) | none: `await loadControl(name)` for each name you read |
 | `defineControl()` checked the name alone, kept the object it was given, and a site's control could name the act `run` or `activate` in its state | it throws a `TypeError` that names the member: a name without a dot or taken, no `state` function, a `press` or `view` that is no function, a `key` that is not one stroke in CodeMirror's notation, that names no key the browser gives (`Mod-ENTER`), that another control has, or that is Enter with Ctrl or Meta (the reader's chord to run), a `command` other than `true`, `messages` or `needs` that are no list of strings, a member `Control` does not have, or no plain object. It keeps a frozen copy of the definition's own members and lists, and `control()` drops a site's control's `act` (D116, D137) | correct what the error names. A control of yours that runs for the reader: `data-pg-act="run"` on its own button or in its `view`, or a button with `command="--run"`. Set every member before the call: later changes to the object are ignored |
