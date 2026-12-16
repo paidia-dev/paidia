@@ -138,9 +138,26 @@ async function startRoles(
  * variant runs here, one with none is left out. Resolves once the others run, with the refusal if
  * one was left out; rejects if none runs. `start` is the engine's first start, a role that starts
  * later (the engine is ready and stays so), or a restart. Once its generation ends, it changes
- * nothing more and rejects with the reason.
+ * nothing more and rejects with the reason. A worker it left ready and that does not run is stopped
+ * when it rejects.
  */
 async function startEach(
+  me: EngineParts,
+  mine: Generation,
+  asked: readonly number[],
+  start: "first" | "late" | "restart",
+  initialize?: unknown,
+): Promise<PlaygroundError | undefined> {
+  try {
+    return await tryEach(me, mine, asked, start, initialize);
+  } catch (error) {
+    for (const i of asked) if (!mine.running.has(i)) mine.drop(i);
+    throw error;
+  }
+}
+
+/** `startEach`'s tries: each one after a refusal starts what is left. */
+async function tryEach(
   me: EngineParts,
   mine: Generation,
   asked: readonly number[],
@@ -172,11 +189,7 @@ async function startEach(
     } catch (error) {
       mine.signal.throwIfAborted();
       const reason = error instanceof Error ? error.message : String(error);
-      if (
-        error instanceof PlaygroundError &&
-        error.code.startsWith("remote-") &&
-        wanted.some((i) => placement[i])
-      ) {
+      if (isRemoteError(error) && wanted.some((i) => placement[i])) {
         // The remote said no (maintenance, no room, a build it lacks) or went away. Of this
         // start's workers, those with a browser variant run here, for the rest of the page's life,
         // and one that has none fails alone; no worker of another start moves (D93, D113, D125).
@@ -219,6 +232,11 @@ async function startEach(
     mine.signal.throwIfAborted();
     return refused?.error;
   }
+}
+
+/** An error of the site's remote: it refused, went away, or waits for the reader's consent. */
+function isRemoteError(error: unknown): error is PlaygroundError {
+  return error instanceof PlaygroundError && error.code.startsWith("remote-");
 }
 
 /** A first start failed: the state says so, and the caller gets the error. */
@@ -275,7 +293,11 @@ async function startWorkers(
       ? "plain"
       : "wasm";
   if (wanted.some((i) => !placement[i])) {
-    if (me.workers.launcher && me.workers.launcherPolicy !== policy) closeLauncher(me);
+    if (me.workers.launcher && me.workers.launcherPolicy !== policy) {
+      // The frame goes, and a worker of this start that waits in it with it.
+      for (const i of wanted) if (!placement[i]) mine.drop(i);
+      closeLauncher(me);
+    }
     if (!me.workers.launcher)
       await opened(mine, me.options.launch(policy), (launcher) => {
         me.workers.launcher = launcher;
@@ -288,23 +310,32 @@ async function startWorkers(
       me.workers.remoteLauncher = launcher;
     });
   mine.signal.throwIfAborted();
-  const launched = wanted.map((i) => {
+  // A worker that an earlier try of this start left ready (the remote refused another) is kept.
+  for (const i of wanted) {
+    if (mine.launched[i]) continue;
     const w = me.engine.manifest.workers[i] as Manifest["workers"][number];
-    if (placement[i]) return (me.workers.remoteLauncher as Launcher).start(w.id, "", false, {});
     const v = variants[i] as Variant;
-    return (me.workers.launcher as Launcher).start(
-      w.id,
-      v.entry,
-      v.module ?? false,
-      files[i] ?? {},
-    );
-  });
-  wanted.forEach((i, k) => {
-    mine.launched[i] = launched[k];
-  });
+    mine.launched[i] = placement[i]
+      ? (me.workers.remoteLauncher as Launcher).start(w.id, "", false, {})
+      : (me.workers.launcher as Launcher).start(w.id, v.entry, v.module ?? false, files[i] ?? {});
+  }
+  const launched = wanted.map((i) => mine.launched[i] as Launched);
+  const readies = await until(mine.signal, Promise.allSettled(launched.map((l) => l.ready))).catch(
+    (error: unknown) => {
+      for (const i of wanted) mine.drop(i);
+      throw error;
+    },
+  );
+  const refused = wanted.filter((_, k) => readies[k]?.status === "rejected");
+  if (refused.length > 0) {
+    const errors = refused.map((i) => (readies[wanted.indexOf(i)] as PromiseRejectedResult).reason);
+    // The remote refused its own workers alone: those that run here are kept for the next try of
+    // this start, which starts no worker twice (D147).
+    const remoteOnly = refused.every((i, n) => placement[i] && isRemoteError(errors[n]));
+    for (const i of remoteOnly ? refused : wanted) mine.drop(i);
+    throw errors[0];
+  }
   try {
-    await until(mine.signal, Promise.all(launched.map((l) => l.ready)));
-    mine.signal.throwIfAborted();
     // One that fails while it joins fails its own start; one that runs restarts them all.
     const failed = new Promise<never>((_, reject) => {
       for (const [k, l] of launched.entries())

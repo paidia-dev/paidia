@@ -1840,7 +1840,7 @@ describe("a role placed on a remote (D125)", () => {
   it("runs what it can here when the remote refuses a restart, and asks for the rest again", async () => {
     const refusal = new PlaygroundError("remote-refused", "full");
     const over: Parameters<typeof rig>[0] = { prefer: "local", roles: undefined, native: true };
-    const { engine, state, away } = rig(over);
+    const { engine, state, away, log } = rig(over);
     state.agreed = true;
     await engine.activate(["outputs", "lsp"]);
     const textDocument = { uri: "playground:///a/main.toy" };
@@ -1853,6 +1853,9 @@ describe("a role placed on a remote (D125)", () => {
     await engine.restart("a worker failed");
     expect(engine.state).toEqual({ kind: "ready", variant: 0 });
     expect(engine.failure).toBe(refusal);
+    // Run's worker starts once for the restart, not once more after the refusal (D147).
+    const outs = log.filter((l) => l.startsWith("start out") || l === "stop out");
+    expect(outs).toEqual(["start out out.js out.js", "stop out", "start out out.js out.js"]);
     const ran = await engine.produce({ output: "run", textDocument, trigger: "run" });
     expect(ran).toMatchObject({ status: "ok" });
     expect(away).toEqual(["lsp", "lsp"]);
