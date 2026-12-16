@@ -78,7 +78,7 @@ function spec(e: ElementModel): string {
 `;
 }
 
-/** The text of a component: the call that renders it. React 19 and Preact pass \`ref\` as a prop. */
+/** The text of a component: the call that renders it. React 19 and Preact pass `ref` as a prop. */
 function component(e: ElementModel, fw: Framework): string {
   return `export function ${e.component}(
   props: ${e.component}Props & { ref?: Ref<${e.element}> },
