@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  browserStorage,
   Conflict,
   decodeProgram,
   encodeProgram,
@@ -131,6 +132,78 @@ describe("the Web Storage adapter (D61)", () => {
     await storage.save("area/optics:cell/new", program);
     expect(store.all.get("playground:area/optics:cell/new")).toBe("let x = 1");
   });
+});
+
+/** IndexedDB as `browserStorage` uses it: one store in a map, a request answered on the next turn. */
+function fakeIndexedDB(): IDBFactory {
+  const data = new Map<string, unknown>();
+  const later = <T>(value: () => T) => {
+    const request: { result?: T; onsuccess?: () => void } = {};
+    queueMicrotask(() => {
+      request.result = value();
+      request.onsuccess?.();
+    });
+    return request;
+  };
+  const store = {
+    get: (key: string) => later(() => structuredClone(data.get(key))),
+    getAll: () => later(() => [...data.values()].map((v) => structuredClone(v))),
+    put: (value: unknown, key: string) => later(() => void data.set(key, structuredClone(value))),
+    delete: (key: string) => later(() => void data.delete(key)),
+  };
+  const db = {
+    transaction: () => {
+      const tx: { oncomplete?: () => void; objectStore: () => typeof store; abort(): void } = {
+        objectStore: () => store,
+        abort: () => {},
+      };
+      // Once its requests, each a turn, are done.
+      setTimeout(() => tx.oncomplete?.());
+      return tx;
+    },
+    close: () => {},
+  };
+  return { open: () => later(() => db) } as unknown as IDBFactory;
+}
+
+describe("the built-in stores (D91)", () => {
+  const input = { run: { stdin: "one\ntwo", options: { mode: "upper" } } };
+  const program: Program = { language: "ocaml", files: [{ name: "main", text: "x" }], input };
+  const stores = {
+    local: () => ({ storage: webStorage({ store: memory() }) }),
+    indexeddb: () => {
+      vi.stubGlobal("indexedDB", fakeIndexedDB());
+      return { storage: browserStorage(`test-${crypto.randomUUID()}`) };
+    },
+  };
+
+  it.each(Object.keys(stores) as (keyof typeof stores)[])(
+    "%s gives back the reader's input with the code, by its own key; an entry without it loads",
+    async (name) => {
+      try {
+        const { storage } = stores[name]();
+        await storage.save("with", { ...program, provenance: "reader" });
+        expect(await storage.load("with")).toMatchObject({ ...program, provenance: "reader" });
+        const { input: _, ...before } = program;
+        await storage.save("before", before);
+        const loaded = await storage.load("before");
+        expect(loaded).toMatchObject(before);
+        expect(loaded && Object.hasOwn(loaded, "input")).toBe(false);
+        // A key another script put on every object is no input and no provenance.
+        Object.assign(Object.prototype, { input, provenance: "reader" });
+        try {
+          const polluted = await storage.load("before");
+          expect(polluted && Object.hasOwn(polluted, "input")).toBe(false);
+          expect(polluted && Object.hasOwn(polluted, "provenance")).toBe(false);
+        } finally {
+          Reflect.deleteProperty(Object.prototype, "input");
+          Reflect.deleteProperty(Object.prototype, "provenance");
+        }
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 });
 
 describe("share links of any size", () => {

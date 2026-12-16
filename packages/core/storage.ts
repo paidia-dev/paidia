@@ -25,15 +25,18 @@
 export type Provenance = "page" | "reader" | "foreign";
 
 /**
- * A stored entry's `meta` and `provenance`, read by own key: a key another script put on
- * `Object.prototype` is no mark of the entry, and copied it would become one (D115).
+ * What a stored entry keeps beside its code: the reader's `input`, `meta` and `provenance`, read by
+ * own key: a key another script put on `Object.prototype` is no mark of the entry, and copied it
+ * would become one (D115). The `input` feature cleans the input, as it does a site's adapter's.
  */
 function marksOf(
-  entry: Pick<Program, "meta" | "provenance">,
-): Pick<Program, "meta" | "provenance"> {
+  entry: Pick<Program, "input" | "meta" | "provenance">,
+): Pick<Program, "input" | "meta" | "provenance"> {
+  const input = Object.hasOwn(entry, "input") ? entry.input : undefined;
   const meta = Object.hasOwn(entry, "meta") ? entry.meta : undefined;
   const provenance = Object.hasOwn(entry, "provenance") ? entry.provenance : undefined;
   return {
+    ...(input === undefined ? {} : { input }),
     ...(meta ? { meta } : {}),
     ...(provenance === "reader" || provenance === "foreign" ? { provenance } : {}),
   };
