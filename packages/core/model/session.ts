@@ -236,6 +236,10 @@ function engineChanged(me: Parts, conn: Connection, s: EngineState): void {
     // The server that this playground gave up runs: to ask for it costs the remote nothing.
     me.session.serverGivenUp = false;
   }
+  // What failed works again: a restart or a start after a failure (D147). A language server that
+  // failed to start keeps its error until it starts.
+  else if (s.kind === "ready" && me.session.serverState !== "failed")
+    me.session.engineError = undefined;
   if (s.kind === "idle") {
     me.session.engineError = undefined;
     // The engine stopped: the connection is gone, a new activation makes a new one.
