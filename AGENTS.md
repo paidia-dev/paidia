@@ -171,7 +171,7 @@ them.
 |---|---|
 | `tests [file]` | Vitest unit tests |
 | `lint` | Biome lint, then `tsc --noEmit` and `tsc --noEmit -p tsconfig.angular.json` (decorators are only in the Angular wrapper, D127) |
-| `check` | every flake check: the gate before a commit |
+| `check` | every flake check, side by side (half the cores' jobs, two cores each): the gate before a commit. The browser tests are checks of their own over one preparation (`modules/dev/e2e.nix`): `e2e-chromium-<i>` (shards), `e2e-firefox`, `e2e-webkit`, `e2e-sites`, `e2e-remote`, `embed`, `configurations-<browser>`; each reruns only when a file it reads changes |
 | `up` | update `flake.lock` and `nix/inputs/flake.lock` (`nix flake update --flake ./nix/inputs` moves the second alone) and commit both with jj |
 | `nix fmt` | format everything (a hook formats each edited file) |
 | `node packages/core/locales-gen.ts --write` | regenerate `locales/en.json`, `en.notes.json`, `en.po` after a message key or note changes (a test holds them equal; `strings-gen.ts --write` does the table in `docs/styling.md`) |
@@ -183,9 +183,9 @@ them.
 | `paidia remote status\|drain\|resume [--socket <path>]` | talks to a running remote's control socket (D93): drain refuses new sessions with 4503 while running ones finish |
 | `paidia serve [<dir>] --engines <dir> --sandbox bubblewrap\|unsafe-process` | the built directory with its headers and a remote's engines on one port, or the remote alone with no `<dir>` (`--origin`, `--listen`, `--seccomp`, `--limits-file`; it prints its ticket secret once; only `unsafe-process` is loopback-only). The engine server is AGPL and not in the npm package |
 | `node packages/remote/cli.ts <engines-dir> --unsafe-process` | the same remote on its own, for harnesses |
-| `e2e [file]` | Playwright: Chromium runs every test, Firefox and WebKit the ones tagged `@cross-browser`; builds the templates' packages, the consumer site and the wrappers' site first (`PLAYGROUND_PACKAGES`, `E2E_CONSUMER`, `E2E_FRAMEWORKS` skip that); serves on ten free ports unless `E2E_PORT` is set |
+| `e2e [file]` | Playwright: Chromium runs every test, Firefox and WebKit the ones tagged `@cross-browser`, in one go (`--project <browser>` or `--shard=<i>/<n>` narrows it, as the gate's checks do); builds the templates' packages, the consumer site and the wrappers' site first (`PLAYGROUND_PACKAGES`, `E2E_CONSUMER`, `E2E_FRAMEWORKS` skip that); serves on ten free ports unless `E2E_PORT` is set |
 | `embed [file]` | Playwright on the one-script embed from two local origins (`tests/embed*.spec.ts`), in three browsers |
-| `configurations [file]` | the tested configurations in three browsers (`tests/configurations.spec.ts`): files per phase against the golden lists; prints each page's bytes; `UPDATE_GOLDEN=1 configurations --project chromium` rewrites the lists |
+| `configurations [file]` | the tested configurations in three browsers (`tests/configurations.spec.ts`, `checks.configurations-<browser>`): files per phase against the golden lists; prints each page's bytes; `UPDATE_GOLDEN=1 configurations --project chromium` rewrites the lists |
 | `node packages/build/npm-check.ts <tarballs> <node_modules> --update` | rewrite the npm packages' golden lists and size budgets after `nix build .#npm-tarballs` (D82) |
 | `nix run .#logos` | rewrite `docs/logo/*.svg` from `docs/logo/make.py` |
 | `node tests/sandbox-default.ts <dir> [--update]` | compare a built directory's frame documents and header files with the default's goldens (the `sandbox-default` check does it); `--update` rewrites them: only with the author's approval |
