@@ -152,7 +152,8 @@ element is the control and the element keeps its `disabled`, `aria-busy` and `ar
 `Edit` makes read-only code editable, and from `editor="none"` loads the editor then. `Copy` puts the
 code on the clipboard and `Download` saves a ZIP of the
 code and the package's project files, named after the element's `title`; name them in `toolbar`,
-or press them from any button with `command="--copy"` or `--download`. Download is not there for
+or press them from any button with `command="--copy"` or `--download`: every control is a
+command, `command="--<name>"`, and a site's control is one if its definition says `command: true`. Download is not there for
 a package from outside the site's sources.
 
 A page that wants fields adds `inputs` to the element (or a list of `stdin`, `argv`, `options`; a
@@ -299,7 +300,8 @@ definition in the browser, so a page need not import `paidia/element/define`. `v
 a write of the page's own does not come back as an edit, and the reader's text stays (the element
 ignores an echo of a text it reported); `defaultValue` is the uncontrolled form. Handlers are
 `onChange(value, detail)`, `onState`, `onItems`, `onDiagnostics`, `onLink`, `onBind` and `onRender`,
-typed from the element's API. A named slot (`run-icon`) is a prop (`runIcon`, a node) drawn in a
+typed from the element's API. Every other event of the model (`playground-input`, a site feature's) reaches
+the element, not a prop: listen on `element`. A named slot (`run-icon`) is a prop (`runIcon`, a node) drawn in a
 `<span slot>`. A bundled page whose playgrounds directory is not `/paidia/` calls
 `configure({ base: "/…/" })` from `paidia/element/define` before any Run: the frame documents
 come from that directory, never from an element's `base`, which names packages only.
@@ -377,9 +379,10 @@ draws the items it keeps, buttons included; `itemsToMarkdown(items)` gives a rea
 `--pg-editor-border` and `--pg-editor-gutters` make the editor sit where a static block was
 (docs/plan.md D65). `highlightRanges(language, code)` gives the same as ranges, for a page's
 own editor. An element that is never shown still answers from its language server
-(`el.diagnostics()`, `el.hover(position)`, `el.inlayHints()`, the `playground-diagnostics`
-event); `el.insertText(text)` and `el.focus({ at: "end" })` type and focus as the reader
-would, waiting for the editor (`state.editor` is `ready`); `--pg-tooltip-bg`, `-fg`, `-border`,
+(`snapshot.diagnostics` of the model `await el.ready` gives, `hover(position)` and
+`inlayHints()` of its `lsp` feature, the `playground-diagnostics` event); the model's
+`insertText(text)` and `el.focus({ at: "end" })` type and focus as the reader would, waiting for
+the editor (`state.editor` is `ready`); `--pg-tooltip-bg`, `-fg`, `-border`,
 `-font` and `-radius` style its tooltips (D66).
 
 Playgrounds of one language share an engine: one download and start of the runtime and one

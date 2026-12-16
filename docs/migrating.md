@@ -1,5 +1,46 @@
 # Migrating
 
+## The element's small surface (D139)
+
+`<paidia-playground>` keeps a form control's members, its content's, `playground`, `ready` and
+`run()`, `activate()`, `stop()`, `reset()`, `focus()`. The rest is the model's, which
+`await el.ready` gives (or `el.playground`, once it is there).
+
+| Before | Now | `sed` |
+|---|---|---|
+| `el.ready`, a promise of nothing | `el.ready` resolves with the model, once the element has made it; it loads the element's code at once. After a change of a `remake` attribute, read it again | none |
+| `el.state` | `el.playground?.state` (undefined before the model; `:state()` and `playground-state` as before) | `s/el\.state\b/el.playground?.state/g` |
+| `el.outputs` | `el.playground?.outputs` | `s/el\.outputs\b/el.playground?.outputs/g` |
+| `el.diagnostics` | `el.playground?.snapshot.diagnostics` | `s/el\.diagnostics\b/el.playground?.snapshot.diagnostics/g` |
+| `el.selection` | `el.playground?.selection` | `s/el\.selection\b/el.playground?.selection/g` |
+| `el.marked` | `el.playground?.snapshot.marked` | `s/el\.marked\b/el.playground?.snapshot.marked/g` |
+| `el.linked` | `el.playground?.snapshot.linked` | `s/el\.linked\b/el.playground?.snapshot.linked/g` |
+| `el.output(id)`, idle before the model | `el.playground?.output(id)`, or `(await el.ready).output(id)` | `s/el\.output(/el.playground?.output(/g` |
+| `el.isLive(output)`, false before the model | `(await el.ready).isLive(output)` | `s/el\.isLive(/(await el.ready).isLive(/g` |
+| `el.isStale(snapshot)`, false before the model | `(await el.ready).isStale(snapshot)` | `s/el\.isStale(/(await el.ready).isStale(/g` |
+| `el.tokens()`, empty before the model | `(await el.ready).tokens()` | `s/el\.tokens(/(await el.ready).tokens(/g` |
+| `el.progressOf(id)` | `(await el.ready).progressOf(id)` | `s/el\.progressOf(/(await el.ready).progressOf(/g` |
+| `el.act(output, item, action)` | `(await el.ready).act(output, item, action)` | `s/el\.act(/(await el.ready).act(/g` |
+| `el.insertText(text)` | `(await el.ready).insertText(text)` | `s/el\.insertText(/(await el.ready).insertText(/g` |
+| `el.seed(snapshot)`, which waited for the model | `(await el.ready).seed(snapshot)` | `s/el\.seed(/(await el.ready).seed(/g` |
+| `el.cancel(output)` | `(await el.ready).cancel(output)` | `s/el\.cancel(/(await el.ready).cancel(/g` |
+| `el.applyChanges(changes)` | `(await el.ready).applyChanges(changes)`, or `el.playground` once it is there | `s/el\.applyChanges(/(await el.ready).applyChanges(/g` |
+| `el.hover(at)` | `(await (await el.ready).feature("lsp")).hover(at)` | none |
+| `el.inlayHints(range)` | `(await (await el.ready).feature("lsp")).inlayHints(range)` | none |
+| `el.mark(ranges)` | `(await (await el.ready).feature("marks")).mark(ranges)` | none |
+| `el.link(ranges)` | `(await (await el.ready).feature("marks")).link(ranges)` | none |
+| `el.shareLink()` | `(await (await el.ready).feature("share")).shareLink()` | none |
+| `el.flush()` | `(await (await el.ready).feature("storage")).flush()` | none |
+| `el.clearStored()` | `(await (await el.ready).feature("storage")).clearStored()` | none |
+| `el.openKey(key)` | `(await (await el.ready).feature("storage")).openKey(key, fallback)`: `fallback` is the program where nothing is kept under `key` | none |
+| `el.packageExamples()` | `(await (await el.ready).feature("examples")).list()` | none |
+| `command="--stop"` stopped the runs and the engine | it presses the Stop control: the run in progress stops and the engine stays. `el.stop()` still lets the engine go | none |
+| ten commands (`--run`, `--activate`, `--stop`, `--reset`, `--edit` and five more); `--run` on a check-only package ran nothing | every built-in control is a command (`--refresh`, `--diff`, `--keymap` too), and a site's control is one if its definition says `command: true`; `--run` presses Run, which activates a check-only package | none |
+| the element dispatched four events of the model (`playground-items`, `-state`, `-diagnostics`, `-link`) | it dispatches every event of the model: `playground-input` and each event a site's feature emits too; `preventDefault()` on a cancelable one cancels it for the feature | none |
+| `:state()` held the model's states and the element's own | it also holds each state a feature holds (a site's: `:state(acme--graded)`) | none |
+| `<paidia-control>` and `<paidia-items>` named the same model again in `playground-bind` when they were made again for it | each view names a model once, as `<paidia-output>` did | none |
+| `playground(page).call(name)` and `.get(name)` of `paidia/testing` reached the element | they reach the model (`await el.ready`): `get("code")`, `get("snapshot")`, `call("output", id)`; `code()` and `setCode()` stay the element's `value` | `get("value")` to `code()` |
+
 ## The editor's extension point and a control's keys (D138)
 
 | Before | Now | `sed` |
