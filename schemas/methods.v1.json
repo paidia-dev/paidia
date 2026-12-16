@@ -318,7 +318,14 @@
       "type": "object",
       "properties": {
         "params": {
-          "not": {}
+          "type": "object",
+          "properties": {
+            "session": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][\\w.:-]{0,79}$"
+            }
+          },
+          "required": []
         },
         "result": {
           "const": null
@@ -340,6 +347,14 @@
                 "type": "string",
                 "maxLength": 256
               }
+            },
+            "sessions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][\\w.:-]{0,79}$"
+              },
+              "maxItems": 64
             }
           },
           "required": [
@@ -349,6 +364,65 @@
       },
       "required": [
         "params"
+      ]
+    },
+    "playground/input": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string",
+                  "maxLength": 256
+                }
+              ]
+            },
+            "prompt": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          },
+          "required": [
+            "request"
+          ]
+        },
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "maxLength": 65536
+                }
+              },
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eof": {
+                  "const": true
+                }
+              },
+              "required": [
+                "eof"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "params",
+        "result"
       ]
     },
     "textDocument/hover": {
@@ -1705,6 +1779,7 @@
     "textDocument/didClose",
     "playground/reset",
     "playground/release",
+    "playground/input",
     "textDocument/hover",
     "textDocument/completion",
     "completionItem/resolve",

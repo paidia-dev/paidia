@@ -89,7 +89,8 @@
                 "enum": [
                   "prelude",
                   "setup",
-                  "tests"
+                  "tests",
+                  "document"
                 ]
               }
             },
@@ -123,6 +124,10 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]{0,31}$"
           }
+        },
+        "session": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][\\w.:-]{0,79}$"
         }
       },
       "required": [

@@ -185,6 +185,9 @@
               },
               "follow": {
                 "const": "cursor"
+              },
+              "session": {
+                "const": true
               }
             },
             "required": [

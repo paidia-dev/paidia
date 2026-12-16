@@ -511,6 +511,7 @@ The methods of outputs, printed from `packages/protocol/methods.ts` (each has it
 | `playground/release` | host | notification | `outputs` | none |
 | `playground/items` | worker | notification | `outputs` | none |
 | `playground/progress` | worker | notification | `outputs` | none |
+| `playground/input` | worker | request | `outputs` | `input`, named by the host |
 <!-- output-methods:end -->
 
 **`playground/produce`** (request, host → worker)
