@@ -100,7 +100,7 @@ only; `data` is a sheet.
 ## Tested configurations
 
 Each runs in Chromium, Firefox and WebKit (`tests/configurations.spec.ts`,
-`checks.configurations`): it works, the files it fetches in each phase equal
+`checks.configurations-<browser>`): it works, the files it fetches in each phase equal
 `tests/golden/configurations/<name>.json`, and the code's box does not move. The bytes of
 its script: [`sizes.md`](sizes.md).
 
