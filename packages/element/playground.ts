@@ -21,6 +21,7 @@ import {
   type PlaygroundOptions,
   type PlaygroundUpdate,
 } from "../core/facade.ts";
+import type { PlaygroundEvents } from "../core/model/events.ts";
 import type { InputKind } from "../core/model/types.ts";
 import type { Storage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
@@ -116,6 +117,25 @@ function liveOf(list: readonly string[] = []): Live {
   const [one] = list;
   if (list.length === 1 && (one === "shown" || one === "all" || one === "none")) return one;
   return [...list];
+}
+
+/**
+ * A model's event on the host, as `model.onEvent` heard it (D137): its name, its detail and
+ * whether it may be cancelled, bubbling and composed. Gives `false` when a listener of the page
+ * cancelled it, which cancels it for the feature that emitted it. A name that is neither the
+ * framework's (`playground-…`) nor a site feature's (with a dot) is never dispatched: no platform
+ * event (`click`, `submit`, `command`) comes from a model.
+ */
+export function forward(
+  host: EventTarget,
+  name: string,
+  detail: unknown,
+  init: { readonly cancelable: boolean },
+): boolean {
+  if (!name.startsWith("playground-") && !name.includes(".")) return true;
+  return host.dispatchEvent(
+    new CustomEvent(name, { detail, bubbles: true, composed: true, cancelable: init.cancelable }),
+  );
 }
 
 /** How many texts the element reported a site may still send back: an echo of one is ignored (D118). */
@@ -406,38 +426,16 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#made = this.#identity();
     this.#pageText = this.#pageCode();
     this.#reported = [];
-    const forward = (type: string) => {
-      const listener = (event: Event) => {
-        fire(this.#host, type, (event as CustomEvent<unknown>).detail);
-      };
-      model.addEventListener(type, listener);
-      return () => model.removeEventListener(type, listener);
-    };
-    const offs = [
-      "playground-items",
-      "playground-state",
-      "playground-diagnostics",
-      "playground-link",
-    ].map(forward);
-    // `playground-change` is `{ changes, value, by }` (D118); the form has the text, `input` follows the reader.
-    const onChange = (event: Event) => {
-      const { changes, code, by } = (
-        event as CustomEvent<{ changes: unknown; code: string; by: string }>
-      ).detail;
-      this.#reported.push(code);
-      if (this.#reported.length > ECHO_WINDOW) this.#reported.shift();
-      this.#setForm(code);
-      fire(this.#host, "playground-change", { changes, value: code, by });
-      if (by === "reader") {
-        this.#dirty = true;
-        this.#host.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-      }
-    };
-    model.addEventListener("playground-change", onChange);
-    offs.push(() => model.removeEventListener("playground-change", onChange));
+    // Every event the model dispatches, the framework's and a site feature's, reaches the page
+    // from the element (D137). The change of the code is the form control's first (D118).
+    const offEvents = model.onEvent((name, detail, init) =>
+      name === "playground-change"
+        ? this.#changed(detail)
+        : forward(this.#host, name, detail, init),
+    );
     const offState = model.subscribe(() => this.#sync(model));
     this.#offModel = () => {
-      for (const off of offs) off();
+      offEvents();
       offState();
     };
     const stored = this.#host.querySelector(":scope > template[data-outputs]");
@@ -448,6 +446,21 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     for (const run of this.#queued.splice(0)) run(model);
     this.#sync(model);
     return model;
+  }
+
+  /**
+   * The code changed here (`playground-change`): the form has the text before the page hears of
+   * it, as `{ changes, value, by }` (D118), and `input` follows the reader's edit.
+   */
+  #changed({ changes, code, by }: PlaygroundEvents["playground-change"]): void {
+    this.#reported.push(code);
+    if (this.#reported.length > ECHO_WINDOW) this.#reported.shift();
+    this.#setForm(code);
+    fire(this.#host, "playground-change", { changes, value: code, by });
+    if (by === "reader") {
+      this.#dirty = true;
+      this.#host.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    }
   }
 
   /**

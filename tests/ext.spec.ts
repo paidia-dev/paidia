@@ -58,15 +58,28 @@ test("a third party's control, feature, item view and words work on a strict pag
     ).toBe("paidia-output");
   });
 
-  await test.step("the feature asks the language server a query through its host, by a row of METHOD", async () => {
+  await test.step("the feature asks the language server a query through its host, by a row of METHOD; its event reaches the page from the element", async () => {
     type Model = { feature(name: string): Promise<{ count(): Promise<string> }> };
+    await marked.evaluate((el) => {
+      const heard: unknown[] = [];
+      Object.assign(window, { heard });
+      el.addEventListener("acme.counted", (event) => {
+        const { detail, bubbles, composed } = event as CustomEvent;
+        heard.push({ detail, bubbles, composed });
+      });
+    });
     const count = () =>
       marked.evaluate(async (el) => {
-        const api = await (el as unknown as { playground: Model }).playground.feature("acme.mark");
+        const api = await (await (el as unknown as { ready: Promise<Model> }).ready).feature(
+          "acme.mark",
+        );
         return api.count().catch((error: unknown) => String(error));
       });
     // Once the server is ready: the composed document, the feature's line and the code.
-    await expect.poll(count).toBe(`echo: ${'# acme mark\necho "marked"'.length} characters`);
+    const contents = `echo: ${'# acme mark\necho "marked"'.length} characters`;
+    await expect.poll(count).toBe(contents);
+    const heard = await page.evaluate(() => (window as unknown as { heard: unknown[] }).heard);
+    expect(heard.at(-1)).toEqual({ detail: { contents }, bubbles: true, composed: true });
   });
 
   await test.step("a playground that did not ask for the feature does not get it", async () => {

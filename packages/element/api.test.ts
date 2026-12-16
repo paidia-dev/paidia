@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, expectTypeOf, test } from "vitest";
 import { EDITOR_PART_NAMES } from "../core/editor.ts";
+import type { PlaygroundEventMap } from "../core/model/events.ts";
 import { API, attributesOf, implemented, manifest, markdown } from "./api.ts";
+import type { PaidiaPlaygroundEventMap } from "./generated/elements.ts";
 
 const root = join(import.meta.dirname, "..", "..");
 const sorted = (names: string[]) => [...names].sort();
@@ -24,6 +26,16 @@ describe("the elements' documented API", () => {
     expect(() => attributesOf(table, { one: "One.", two: "Two.", three: "Three." })).toThrow(
       "three",
     );
+  });
+
+  test("a playground's listeners are typed by every event of its model, a site's too (D137)", () => {
+    // The map is the model's: an event the table above does not list, and one a site declares
+    // in `PlaygroundEvents`, are typed on the element as on the model.
+    expectTypeOf<PaidiaPlaygroundEventMap["playground-input"]>().toEqualTypeOf<
+      PlaygroundEventMap["playground-input"]
+    >();
+    // The change is the form control's: its detail names `value` (D118).
+    expectTypeOf<PaidiaPlaygroundEventMap["playground-change"]["detail"]>().toHaveProperty("value");
   });
 
   for (const element of API) {

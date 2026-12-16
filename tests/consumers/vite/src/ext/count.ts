@@ -1,9 +1,16 @@
 // A third party's feature: it adds a line to the document of the playgrounds that ask for it, and
-// asks the language server how long that document is, with a row of `METHOD` (docs/plan.md D137).
-// It is loaded by `configure({ features })` in `client.ts`, only for a playground whose `when`
-// says yes.
+// asks the language server how long that document is, with a row of `METHOD` (docs/plan.md D137);
+// it says the answer in an event of its own, which the element dispatches. It is loaded by
+// `configure({ features })` in `client.ts`, only for a playground whose `when` says yes.
 import { type Feature, METHOD } from "paidia/core";
 import { schema } from "paidia/items";
+
+// The feature's event, declared as a site declares it: `emit` and the element's listeners take it.
+declare module "paidia/core" {
+  interface PlaygroundEvents {
+    "acme.counted": { contents: string };
+  }
+}
 
 /** What `feature("acme.mark")` gives. */
 export interface MarkApi {
@@ -24,6 +31,7 @@ export const feature: Feature<MarkApi> = {
         });
         const read = answer.validate(schema.object({ contents: schema.string() }));
         if (!read.ok) throw new TypeError("echo's hover has no contents");
+        host.emit("acme.counted", { contents: read.value.contents });
         return read.value.contents;
       },
     };

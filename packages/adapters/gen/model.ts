@@ -137,6 +137,8 @@ export interface ElementModel {
   properties: PropertyProp[];
   slots: SlotProp[];
   events: EventProp[];
+  /** The element dispatches every event of its model too: its event map is the model's (D137). */
+  forwards: boolean;
   /** Every member of the element's interface, as TypeScript. */
   members: {
     name: string;
@@ -246,6 +248,7 @@ function build(api: ElementApi): ElementModel {
       description: s.description,
     })),
     events,
+    forwards: api.forwards !== undefined,
     members: unique,
     parts: api.parts,
     states: api.states,

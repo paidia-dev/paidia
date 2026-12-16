@@ -45,6 +45,11 @@ export interface ElementApi {
   properties: Member[];
   methods: Member[];
   events: Member[];
+  /**
+   * The element dispatches every other event its model dispatches too (D137): what the reference
+   * says of them, after the table. Its event map is the model's, with the events above.
+   */
+  forwards?: string;
   /** `:state()` names. */
   states: Member[];
   /** `::part()` names (docs/plan.md D76). */
@@ -337,6 +342,8 @@ export const API: ElementApi[] = [
       m("playground-diagnostics", "Diagnostic[]", "The diagnostics changed."),
       m("playground-link", "{ ranges }", "Ranges were linked or unlinked."),
     ],
+    forwards:
+      "Every other event of the model reaches the element as the model dispatched it, bubbling and composed: `playground-input` (the reader changed an output's fields, D91) and each event a site's feature emits (a name with a dot, `acme.graded`). A feature's event that may be cancelled is cancelled for it by `preventDefault()` on the element. A site declares its events in `PlaygroundEvents` of `paidia/core`, and the element's listeners are typed by them.",
     states: [
       m(
         "static",
@@ -982,8 +989,10 @@ a playground of each package loads and their sizes.
       ['Slots (`slot="…"`)', e.slots, ["Slot", "Takes"]],
       ["Commands (`commandfor`)", e.commands, ["Command", "Meaning"]],
     ];
-    for (const [title, rows, head] of sections)
+    for (const [title, rows, head] of sections) {
       if (rows.length > 0) parts.push(`\n### ${title}\n\n${table(rows, head)}`);
+      if (title === "Events" && e.forwards) parts.push(`\n${e.forwards}\n`);
+    }
   }
   return parts.join("");
 }
