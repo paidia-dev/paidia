@@ -2,7 +2,7 @@
  * The `remote` feature (docs/plan.md D93, D115, D117): an engine on a remote the site
  * operates. It asks for the reader's agreement to send code there: it gives the `remote` part of
  * the state (`unused`, `consent`, `connecting`, `connected`, ...), holds back the presses made
- * before the reader agrees (`host.hold`), and registers the elements that name the remote's host
+ * before the reader agrees (`CorePort.hold`), and registers the elements that name the remote's host
  * (a press through one, connected, visible and showing the host, is that agreement).
  *
  * The model starts no worker on a remote without it, so a bundle of `createModel()` that leaves it
@@ -49,7 +49,7 @@ function refusal(
 
 export const remote = coreFeature({
   name: "remote",
-  install: (host: FeatureHost, core: CorePort): RemoteApi => {
+  install: (_host: FeatureHost, core: CorePort): RemoteApi => {
     /** The presses held back until the reader agrees. */
     let asks = 0;
 
@@ -87,7 +87,7 @@ export const remote = coreFeature({
     // starts a remote by itself: it waits for the reader's Run. The language server's start
     // there (`check`) waits for a press that agrees; a press that would run there too is Run's
     // question, which the model refuses with `remote-consent` until it is answered.
-    host.hold(({ kind, by, check }) => {
+    core.hold(({ kind, by, check }) => {
       const now = link.now();
       if (!now || now.consented) return false;
       if (

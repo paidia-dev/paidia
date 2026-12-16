@@ -221,8 +221,8 @@ describe("a feature's host, by concern", () => {
   it("a run: what it waits for, what it is given, what holds it back, what it made", () => {
     const install = (host: FeatureHost) => {
       // A session (a later wave's): it waits before a run and adds to what a run is given.
-      host.run.beforeRun(async (by) => {
-        expectTypeOf(by).toEqualTypeOf<By | "auto">();
+      host.run.beforeRun(async (kind) => {
+        expectTypeOf(kind).toEqualTypeOf<"reader" | "host" | "auto">();
       });
       host.run.inputs((output, given, trigger) => {
         expectTypeOf(trigger).toEqualTypeOf<Trigger>();
@@ -240,6 +240,8 @@ describe("a feature's host, by concern", () => {
       options?: Readonly<Record<string, string>>;
     }>();
     expectTypeOf<StartQuestion["kind"]>().toEqualTypeOf<"reader" | "host" | "auto">();
+    // Who asks, the event or the kernel's token, is no site feature's (D123).
+    expectTypeOf<keyof StartQuestion>().toEqualTypeOf<"kind" | "check">();
   });
 
   it("the engine: a request by its row, a notification, a method the workers send", () => {
@@ -364,7 +366,7 @@ describe("the core's own features", () => {
       let current: By | undefined;
       const gate = await core.autorun("sha256-of-the-markup");
       if (!gate) return;
-      host.hold((start) => start.by === current && !gate.permits());
+      core.hold((start) => start.by === current && !gate.permits());
       const withdraw = gate.enlist(near, async (by) => {
         current = by;
         await host.model.run(undefined, { by });
@@ -376,12 +378,12 @@ describe("the core's own features", () => {
   });
 
   it("the remote's asker: the remote now, the reader's agreement, the elements that name the host", () => {
-    const install = (host: FeatureHost, core: CorePort, by: By, button: Element) => {
+    const install = (_host: FeatureHost, core: CorePort, by: By, button: Element) => {
       let asks = 0;
       const link = core.remote(
         (now) => now && { name: now.facts.name, host: now.facts.host, status: "consent", asks },
       );
-      host.hold((start) => {
+      core.hold((start) => {
         const now = link.now();
         if (!now || now.consented || !now.reaches(start.check ? "lsp" : "outputs")) return false;
         if (start.by !== "auto" && link.allow(start.by)) return false;

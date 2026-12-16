@@ -38,7 +38,7 @@ export const autorun = coreFeature({
       (gate) => {
         if (!gate || gone) return;
         // After the stored text and the share link are read, the facts are the ones that count.
-        host.hold(({ by }) => by === current && !gate.permits());
+        core.hold(({ by }) => by === current && !gate.permits());
         withdraw = gate.enlist(mark.near, async (by) => {
           current = by;
           try {

@@ -121,13 +121,12 @@ export type { Trigger };
 
 /**
  * A start about to happen, which a feature may hold back (`host.hold`): a press of the reader's
- * (`reader`), the site's call (`host`), or an output that follows the code (`auto`). `by` is the
- * event that caused it, after the kernel's admission judged it. `check`: the start is the
- * language server's on a remote, not Run's (D125).
+ * (`reader`), the site's call (`host`), or an output that follows the code (`auto`), as the
+ * kernel's admission judged it. The event or token itself stays with the kernel and the core's
+ * own features (D123). `check`: the start is the language server's on a remote, not Run's (D125).
  */
 export interface StartQuestion {
   readonly kind: "reader" | "host" | "auto";
-  readonly by: By | "auto";
   readonly check: boolean;
 }
 
@@ -220,9 +219,10 @@ export interface FeatureHost {
   readonly run: {
     /**
      * Called when a run is about to start, once the engine is ready; the run waits for what it
-     * returns, and a rejection fails it. `by` is who asked, after the kernel's admission judged it.
+     * returns, and a rejection fails it. It is told who asked, as the kernel's admission judged it:
+     * the reader's press, the site's call or an output that follows the code (D123).
      */
-    beforeRun(hook: (by: By | "auto") => void | Promise<void>): Disposer;
+    beforeRun(hook: (kind: "reader" | "host" | "auto") => void | Promise<void>): Disposer;
     /**
      * What an output's run gets up front (D91): called with what the call of `run()` named and
      * the hooks before this one gave; gives what the run sends. The call's own values should win.

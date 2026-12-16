@@ -79,7 +79,7 @@ export class HostsState {
     /** A start about to happen, which a hook may hold back (`hold`). */
     hold: new Set<(start: CoreStartQuestion) => boolean>(),
     /** A run is about to start; it waits for each (`run.beforeRun`). */
-    beforeRun: new Set<(by: By | "auto") => void | Promise<void>>(),
+    beforeRun: new Set<(kind: "reader" | "host" | "auto") => void | Promise<void>>(),
     /** What a run is given up front (`run.inputs`). */
     inputs: new Set<(output: string, given: RunInputs, trigger: Trigger) => RunInputs>(),
     /** The playground was reset (`onReset`). */
@@ -336,7 +336,7 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
       composed: () => composedDocument(me),
     },
     run: {
-      beforeRun: (before) => hook(me.hosts.hooks.beforeRun, (by) => before(by)),
+      beforeRun: (before) => hook(me.hosts.hooks.beforeRun, (kind) => before(kind)),
       inputs: (give) =>
         hook(me.hosts.hooks.inputs, (output, given, trigger) => give(output, given, trigger)),
     },
@@ -347,7 +347,10 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
       },
       invalidate: (ids) => invalidate(me, ids),
     },
-    hold: (question) => hook(me.hosts.hooks.hold, (start) => question(start)),
+    // A site's feature is told the kind of the start alone: the event or the kernel's token is no
+    // feature's to keep or pass on (D123); the core's own get it through `CorePort.hold`.
+    hold: (question) =>
+      hook(me.hosts.hooks.hold, ({ kind, check }) => question(Object.freeze({ kind, check }))),
     editor: {
       part: (part) => {
         me.hosts.editorParts.add(part);

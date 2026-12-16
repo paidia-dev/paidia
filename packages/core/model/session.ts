@@ -397,7 +397,7 @@ function startRoles(me: Parts, l: Connection): Role[] {
 /**
  * The language server's worker is on the site's remote and its start waits (D125): no feature
  * asks the reader, or a feature holds it back (the `remote` feature, until they agree; a
- * question of `host.hold` with `check` that no press asked). Nothing they type goes there, so
+ * start's question with `check` that no press asked). Nothing they type goes there, so
  * the server starts with the press that agrees, and until then the editor has none (no
  * diagnostics), while the other roles run.
  */

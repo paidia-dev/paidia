@@ -402,7 +402,7 @@ describe("the hosts, as a site's feature uses them, over a real worker (D137)", 
       },
     });
     expect((await model.run("run")).outputs).toEqual({});
-    expect(asked).toEqual([{ kind: "host", by: "host", check: false }]);
+    expect(asked).toEqual([{ kind: "host", check: false }]);
     release();
     expect((await model.run("run")).outputs["run"]).toMatchObject({ status: "ok" });
   }, 30000);
