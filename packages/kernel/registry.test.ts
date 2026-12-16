@@ -160,6 +160,13 @@ describe("the registry", () => {
     const entry = await new Catalog("https://example.test/pg/").language("toy");
     expect(entry.grammar).toBe("source.toy");
     expect("engine" in entry).toBe(false);
+    // The manifest is frozen to its leaves at load: whoever is handed a part of it writes none.
+    const { manifest } = entry;
+    expect(() => (manifest.aliases as string[]).push("t")).toThrow(TypeError);
+    expect(() => (manifest.outputs as unknown[]).push({})).toThrow(TypeError);
+    const file = manifest.workers[0]?.variants[0]?.files[0] as { bytes: number };
+    expect(() => Object.assign(file, { bytes: 2 })).toThrow(TypeError);
+    expect(manifest.aliases).toEqual([]);
   });
 });
 

@@ -29,6 +29,7 @@ import {
   PlaygroundError,
   validate,
 } from "../protocol/index.ts";
+import { freeze } from "../protocol/freeze.ts";
 import {
   configure,
   defaultBase,
@@ -417,7 +418,8 @@ export class Catalog {
       throw new PlaygroundError("package-invalid", `${found.id}: ${formatIssues(result.issues)}`, {
         url: manifestUrl.href,
       });
-    const manifest = result.value;
+    // Frozen to its leaves: the model, features and the engine's jobs are handed parts of it.
+    const manifest = freeze(result.value);
     // A foreign package's grammar is never fetched: its code shows uncoloured (D109 row 9).
     const provenance = site ? "site" : "foreign";
     let source: Promise<GrammarSource> | undefined;
