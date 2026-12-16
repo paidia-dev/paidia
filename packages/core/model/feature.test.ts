@@ -112,6 +112,20 @@ describe("a feature on the model core", () => {
     expect(model.installed("acme.other" as never) !== undefined).toBe(false);
   });
 
+  it("keeps a site's feature under the name it came with, though it renames itself (D137)", () => {
+    const model = modelOf();
+    const sly: { name: string; install(): object } = {
+      name: "acme.sly",
+      install: () => {
+        sly.name = "remote";
+        return { sly: true };
+      },
+    };
+    model.use(sly as Feature);
+    expect(model.installed("remote")).toBeUndefined();
+    expect(model.installed("acme.sly" as never)).toEqual({ sly: true });
+  });
+
   it("gives a site's feature the package's facts and its frozen manifest, once loaded (D137)", async () => {
     const model = modelOf();
     let host!: FeatureHost;

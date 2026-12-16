@@ -124,20 +124,24 @@ function stateName(feature: string, own: boolean, name: string): boolean {
 }
 
 export function use<Api>(me: Parts, feature: Feature<Api> | CoreFeature<Api>): Api {
-  if (me.hosts.features.has(feature.name)) return me.hosts.features.get(feature.name) as Api;
-  if (me.disposed) throw new Error(`use(${feature.name}): the playground was disposed`);
-  const own = isCoreFeature(feature);
-  if (!own && !feature.name.includes("."))
+  const builtIn = isCoreFeature(feature);
+  // Each member read once (a built-in feature is frozen where the core made it): a feature that
+  // renames itself in `install`, or a getter that answers twice, is kept under the name it came
+  // with, never a built-in one's (D137).
+  const { name, needs, install } = feature;
+  if (me.hosts.features.has(name)) return me.hosts.features.get(name) as Api;
+  if (me.disposed) throw new Error(`use(${name}): the playground was disposed`);
+  if (!builtIn && (typeof name !== "string" || !name.includes(".")))
     throw new TypeError(
-      `A feature of a third party has a dot in its name, like "acme.grader": "${feature.name}"`,
+      `A feature of a third party has a dot in its name, like "acme.grader": "${String(name)}"`,
     );
-  for (const need of feature.needs ?? []) me.model.use(need);
-  const host = hostFor(me, feature, own);
+  for (const need of needs ?? []) me.model.use(need);
+  const host = hostFor(me, name, builtIn);
   // A built-in feature's API is frozen: no script of the page patches what another reads (D137).
-  const api = own
-    ? Object.freeze((feature as CoreFeature<Api>).install(host, port(me)))
-    : (feature as Feature<Api>).install(host);
-  me.hosts.features.set(feature.name, api);
+  const api = builtIn
+    ? Object.freeze((install as CoreFeature<Api>["install"]).call(feature, host, port(me)))
+    : (install as Feature<Api>["install"]).call(feature, host);
+  me.hosts.features.set(name, api);
   return api;
 }
 
@@ -292,7 +296,7 @@ function named(row: Method, params: unknown, conn: Connection): unknown {
   return { ...params, textDocument: { ...textDocument, uri: conn.uri } };
 }
 
-function hostFor(me: Parts, feature: Feature | CoreFeature, own: boolean): FeatureHost {
+function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
   const off =
     <T>(set: Set<T>, value: T) =>
     () =>
@@ -312,7 +316,7 @@ function hostFor(me: Parts, feature: Feature | CoreFeature, own: boolean): Featu
         negotiated: freeze(conn.negotiated),
       });
     },
-    slice: (initial, derive) => featureSlice(me, { name: feature.name, own }, initial, derive),
+    slice: (initial, derive) => featureSlice(me, { name: featureName, own }, initial, derive),
     document: {
       contribute: (get) => {
         // A part placed after the engine may be foreign: the engine is placed again (D105).
@@ -406,7 +410,7 @@ function hostFor(me: Parts, feature: Feature | CoreFeature, own: boolean): Featu
       emit(me, own, name, detail, ownKey(init, "cancelable") === true),
     state: (name, holds) => {
       if (me.disposed) throw new Error(`state(${name}): the playground was disposed`);
-      if (!stateName(feature.name, own, name))
+      if (!stateName(featureName, own, name))
         throw new TypeError(
           own
             ? `a state is a lower-case CSS identifier: "${name}"`
