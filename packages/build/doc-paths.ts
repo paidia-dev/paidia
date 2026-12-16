@@ -1,8 +1,14 @@
 /**
- * The documents name real files (docs/plan.md D144): every path in backticks in `AGENTS.md`,
- * `README.md`, `CONTRIBUTING.md`, `docs/*.md` and `.claude/rules/*.md` is a tracked one, or is in
- * `ELSEWHERE`. Two documents are left out: `docs/plan.md` (printed from the decisions, which keep
- * the names of their day) and `docs/migrating.md` (it names what was removed).
+ * The documents name real files (docs/plan.md D144). In `AGENTS.md`, `README.md`,
+ * `CONTRIBUTING.md`, `docs/*.md` and `.claude/rules/*.md`:
+ *
+ * - every path in backticks is a tracked one, or is in `ELSEWHERE`;
+ * - every relative link (`[x](path)`, `[x](path#anchor)`, `[x](#anchor)`, an image, a reference's
+ *   definition) leads to a tracked file or directory, and its anchor, in a Markdown file, is one
+ *   that GitHub gives a heading of that file.
+ *
+ * Two documents are left out: `docs/plan.md` (printed from the decisions, which keep the names of
+ * their day) and `docs/migrating.md` (it names what was removed).
  *
  *   node packages/build/doc-paths.ts <root>
  *
@@ -19,11 +25,15 @@
  * - a word that starts with `/`: the path of a URL (`/paidia/`), of a server (`/tmp`) or of an
  *   entry of an npm package (`/types/vue`);
  * - an entry of a package by its full name (`paidia/astro`, `@paidia/worker`);
- * - a dot and letters alone: an extension (`.ts`) or a file such as `.npmrc`.
+ * - a dot and letters alone: an extension (`.ts`) or a file such as `.npmrc`;
+ * - a link with a scheme (`https:`, `mailto:`), one from the root (`/docs`), and the links of
+ *   raw HTML (`<a href>`, `<img src>`);
+ * - the anchor of a file that is not Markdown (`#L10`), and an anchor that raw HTML sets
+ *   (`<a id>`). An anchor must match the heading's, case included.
  */
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
-import type { InlineCode, Nodes } from "mdast";
+import { join, posix, relative } from "node:path";
+import type { Definition, Heading, Image, InlineCode, Link, Nodes } from "mdast";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 
@@ -117,6 +127,75 @@ export function unknownPaths(
   );
 }
 
+/** The text of a node, as a heading's anchor reads it. */
+function plain(node: Nodes): string {
+  if ("value" in node && node.type !== "html") return node.value;
+  return "children" in node ? node.children.map(plain).join("") : "";
+}
+
+/** The nodes of `node` that are of one of `types`. */
+function nodesOf<T extends Nodes>(node: Nodes, types: readonly T["type"][]): T[] {
+  const own = types.includes(node.type) ? [node as T] : [];
+  return "children" in node
+    ? [...own, ...node.children.flatMap((child) => nodesOf(child, types))]
+    : own;
+}
+
+/**
+ * The anchors GitHub gives the headings of `text`: the heading's text in lower case, without the
+ * characters that are no letter, mark, number, `_`, `-` or space, each space a `-`; a second
+ * heading with the same anchor takes `-1`, a third `-2` (as `github-slugger` does).
+ */
+export function anchors(text: string): Set<string> {
+  const seen = new Set<string>();
+  for (const heading of nodesOf<Heading>(unified().use(remarkParse).parse(text), ["heading"])) {
+    const slug = plain(heading)
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
+      .replaceAll(" ", "-");
+    let anchor = slug;
+    for (let n = 1; seen.has(anchor); n++) anchor = `${slug}-${n}`;
+    seen.add(anchor);
+  }
+  return seen;
+}
+
+/**
+ * The relative links of `text`, the document at `path`, that lead to no tracked file or
+ * directory, or to an anchor that is no heading of the Markdown file they name. `read` gives a
+ * tracked file's text.
+ */
+export function brokenLinks(
+  text: string,
+  path: string,
+  tracked: readonly string[],
+  read: (file: string) => string,
+): { line: number; link: string }[] {
+  const files = new Set(tracked);
+  const directories = new Set(
+    tracked.flatMap((file) => [...file.matchAll(/\//g)].map((slash) => file.slice(0, slash.index))),
+  );
+  const tree = unified().use(remarkParse).parse(text);
+  return nodesOf<Link | Image | Definition>(tree, ["link", "image", "definition"]).flatMap(
+    ({ url, position }) => {
+      if (/^[a-z][\w+.-]*:|^\//i.test(url)) return [];
+      const [target = "", anchor] = url.split("#", 2);
+      const file = target
+        ? posix.normalize(posix.join(posix.dirname(path), decodeURIComponent(target)))
+        : path;
+      const name = file.replace(/\/$/, "");
+      const found = files.has(name) || directories.has(name);
+      const good =
+        found &&
+        (anchor === undefined ||
+          !files.has(name) ||
+          !name.endsWith(".md") ||
+          anchors(read(name)).has(decodeURIComponent(anchor)));
+      return good ? [] : [{ line: position?.start.line ?? 0, link: url }];
+    },
+  );
+}
+
 if (import.meta.main) {
   const [root] = process.argv.slice(2);
   if (!root) {
@@ -126,15 +205,23 @@ if (import.meta.main) {
   const tracked = readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => !entry.isDirectory())
     .map((entry) => relative(root, join(entry.parentPath, entry.name)));
-  for (const document of tracked.filter((file) => DOCUMENTS.test(file)))
-    for (const { line, name } of unknownPaths(
-      readFileSync(join(root, document), "utf8"),
-      tracked,
-    )) {
+  const read = (file: string) => readFileSync(join(root, file), "utf8");
+  let names = false;
+  for (const document of tracked.filter((file) => DOCUMENTS.test(file))) {
+    const text = read(document);
+    for (const { line, name } of unknownPaths(text, tracked)) {
       console.error(`${document}:${line}: \`${name}\` is no tracked path`);
+      names = true;
       process.exitCode = 1;
     }
-  if (process.exitCode)
+    for (const { line, link } of brokenLinks(text, document, tracked, read)) {
+      console.error(
+        `${document}:${line}: the link \`${link}\` leads to no tracked file or heading`,
+      );
+      process.exitCode = 1;
+    }
+  }
+  if (names)
     console.error(
       "Correct each name, or say in ELSEWHERE (packages/build/doc-paths.ts) what it is.",
     );

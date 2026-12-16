@@ -16,7 +16,8 @@
 #               `packages'
 #   doc-paths   every path in backticks in AGENTS.md, README.md, CONTRIBUTING.md,
 #               docs/*.md and .claude/rules/*.md is a tracked one, or is in the
-#               list of packages/build/doc-paths.ts (D144)
+#               list of packages/build/doc-paths.ts, and every relative link there
+#               leads to a tracked file and to a heading of it (D144)
 #   reuse       reuse lint: REUSE 3.3 compliance (REUSE.toml, LICENSES/)
 #   dependency-licences   every package a published npm package depends on, through
 #               the lock, is under a licence of the list for what ships, the remote's
