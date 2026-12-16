@@ -15,15 +15,18 @@ import { fakeLanguage } from "../kernel-fake.ts";
 
 const fixture = join(import.meta.dirname, "..", "..", "conformance", "fixtures", "echo");
 
-/** The echo package assembled in a directory of its own. */
-export async function echoPackage(): Promise<{ dir: string; manifest: Manifest }> {
+/** A package from `from` (a directory with a `source.json`), assembled in a directory of its own. */
+async function assembledPackage(from: string): Promise<{ dir: string; manifest: Manifest }> {
   const dir = await mkdtemp(join(tmpdir(), "feature-"));
-  await cp(fixture, dir, { recursive: true });
+  await cp(from, dir, { recursive: true });
   const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
   await assemble(dir, source);
   const manifest = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8")) as Manifest;
   return { dir, manifest };
 }
+
+/** The echo package assembled in a directory of its own. */
+export const echoPackage = () => assembledPackage(fixture);
 
 /** A launcher that runs a package's workers in worker threads. */
 function launcherFor(dir: string): Launcher {
@@ -143,4 +146,17 @@ export async function echoLanguage(
   }
   driven.restart = (reason) => engine.restart(reason);
   return fakeLanguage({ manifest, engine, ...(remote ? { remoteAllowed: remote.allowed } : {}) });
+}
+
+/** The test package at `from` as the registry gives it, its workers in worker threads, every probe passed. */
+export async function languageFrom(from: string): Promise<unknown> {
+  const { dir, manifest } = await assembledPackage(from);
+  const engine = new Engine({
+    manifest,
+    base: pathToFileURL(`${dir}/`),
+    launch: async () => launcherFor(dir),
+    fetch: async (url) => new Response(await readFile(fileURLToPath(url))),
+    missing: () => [],
+  });
+  return fakeLanguage({ manifest, engine });
 }

@@ -29,6 +29,7 @@ import type {} from "./features/remote.ts";
 import type {} from "./features/autorun.ts";
 import type {} from "./features/degradations.ts";
 import type {} from "./features/input.ts";
+import type {} from "./features/input-live.ts";
 import type {} from "./features/argv.ts";
 import type {} from "./features/session.ts";
 import type {} from "./features/stored.ts";
@@ -224,6 +225,7 @@ const EMPTY = {
   degraded: [],
   input: {},
   session: undefined,
+  asking: null,
 };
 
 /**

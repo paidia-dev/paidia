@@ -93,6 +93,12 @@ export {
 } from "./features/examples.ts";
 export { splitArgv } from "./argv.ts";
 export { type InputApi, input as inputFeature } from "./features/input.ts";
+export {
+  type AskDetail,
+  type InputLiveApi,
+  inputLive as inputLiveFeature,
+} from "./features/input-live.ts";
+export type { Asking } from "./model/types.ts";
 export { type LspApi, lsp as lspFeature } from "./features/lsp.ts";
 export { type MarksApi, marks as marksFeature } from "./features/marks.ts";
 export { type RemoteApi, remote as remoteFeature } from "./features/remote.ts";

@@ -1,0 +1,126 @@
+/**
+ * The `input-live` feature over a real worker that asks (docs/plan.md D97): the degrade test
+ * package's first variant asks the reader for a line until the end of input. What the peer holds
+ * (one request at a time per run, the answer's size, the hold and its budget, a request outside a
+ * run) is tested in `model/feature.test.ts` and `kernel/peer.test.ts`.
+ */
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readerToken } from "../../kernel/node.ts";
+import { fakeRegistry } from "../kernel-fake.ts";
+import { createModel, type Model } from "../model/model.ts";
+import type { AskingKeys } from "../model/types.ts";
+import { inputLive } from "./input-live.ts";
+import { languageFrom } from "./node-rig.ts";
+import { FEATURES } from "./table.ts";
+
+const fakes = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("../../kernel/registry.ts", () => ({
+  registry: (_base: unknown, scope: string) => fakes.get(scope),
+}));
+
+const asker = join(import.meta.dirname, "..", "..", "..", "tests", "packages", "degrade");
+const models: Model[] = [];
+afterEach(() => {
+  for (const m of models.splice(0)) m.dispose();
+});
+
+let scopes = 0;
+function askingModel(code: string) {
+  const scope = `input-live-${++scopes}`;
+  const language = languageFrom(asker);
+  fakes.set(
+    scope,
+    fakeRegistry(() => language),
+  );
+  const model = createModel({ language: "degrade", scope, code });
+  models.push(model);
+  const api = model.use(inputLive);
+  return { model, api };
+}
+const asking = (model: Model) => (model.snapshot as unknown as AskingKeys).asking;
+const printed = (model: Model) => JSON.stringify(model.output("run").items);
+
+describe("the input-live feature", () => {
+  it("is loaded for a package whose variant declares `input`, and for no other", () => {
+    const when = FEATURES.find((row) => row.name === "input-live")?.when.manifest;
+    const options = Object.freeze({ language: "toy" });
+    const manifest = (features?: string[]) =>
+      ({
+        workers: [{ variants: [{}, features ? { features } : {}] }],
+      }) as never;
+    expect(when?.(manifest(["input"]), options)).toBe(true);
+    expect(when?.(manifest(["steps"]), options)).toBe(false);
+    expect(when?.(manifest(), options)).toBe(false);
+  });
+
+  it("names `input`, says the request and takes the run's answers and the end of input", async () => {
+    const { model, api } = askingModel("Name?");
+    await model.ready;
+    const events: unknown[] = [];
+    model.addEventListener("playground-ask", (e) => events.push((e as CustomEvent).detail));
+    expect(asking(model)).toBeNull();
+    const run = model.run("run");
+    await vi.waitFor(() => expect(asking(model)).not.toBeNull());
+    // The site's own call is not the reader's press: no focus. Nobody cancelled: the line is drawn.
+    expect(asking(model)).toEqual({
+      output: "run",
+      run: run.id,
+      prompt: "Name?",
+      focus: false,
+      line: true,
+      timed: false,
+    });
+    expect(model.snapshot.states).toContain("asking");
+    expect(events).toEqual([{ output: "run", prompt: "Name?", run: run.id }]);
+    // Another run's id is not this request's; a wrong shape or a long text is the caller's error.
+    expect(api.answer({ text: "x" }, "another")).toBe(false);
+    expect(() => api.answer({ text: "é".repeat(32_769) })).toThrow(RangeError);
+    expect(() => api.answer({ line: "x" } as never)).toThrow(TypeError);
+    expect(() => api.answer({ eof: false } as never)).toThrow(TypeError);
+    expect(api.answer({ text: "Ada" }, run.id)).toBe(true);
+    await vi.waitFor(() => expect(printed(model)).toContain("heard: Ada"));
+    await vi.waitFor(() => expect(asking(model)).not.toBeNull());
+    expect(api.answer({ eof: true as const })).toBe(true);
+    expect((await run).outputs["run"]?.status).toBe("ok");
+    expect(printed(model)).toContain("end of input");
+    expect(asking(model)).toBeNull();
+    expect(model.snapshot.states).not.toContain("asking");
+    expect(api.answer({ text: "late" })).toBe(false);
+  });
+
+  it("focuses the line for the reader's press; a page that cancels the event draws none; Stop ends the request", async () => {
+    const { model, api } = askingModel("Say?");
+    await model.ready;
+    const pressed = model.run("run", { by: readerToken() });
+    await vi.waitFor(() => expect(asking(model)).toMatchObject({ focus: true, line: true }));
+    api.answer({ eof: true });
+    await pressed;
+    model.addEventListener("playground-ask", (e) => e.preventDefault());
+    const run = model.run("run");
+    await vi.waitFor(() => expect(asking(model)).toMatchObject({ prompt: "Say?", line: false }));
+    run.cancel();
+    expect((await run).outputs["run"]?.status).toBe("cancelled");
+    expect(asking(model)).toBeNull();
+  });
+
+  it("says when the run's hold is spent: its time limit runs while it waits", async () => {
+    const { model, api } = askingModel("Late?");
+    await model.ready;
+    await model.activate();
+    vi.useFakeTimers();
+    try {
+      const run = model.run("run");
+      await vi.waitFor(() => expect(asking(model)).toMatchObject({ timed: false }));
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(asking(model)).toMatchObject({ timed: true });
+      api.answer({ text: "now" });
+      // The next request of the same run holds nothing: it says so at once.
+      await vi.waitFor(() => expect(asking(model)).toMatchObject({ timed: true }));
+      api.answer({ eof: true });
+      expect((await run).outputs["run"]?.status).toBe("ok");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

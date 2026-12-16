@@ -110,6 +110,15 @@ export const FEATURES: readonly AnyFeatureRow[] = [
     when: { manifest: (m, o) => Boolean(o.inputs) && asksInput(m) },
     load: () => import("./input.ts").then((m) => m.input),
   },
+  {
+    name: "input-live",
+    // A variant of the package's workers asks the reader while it runs (D97). In before the first
+    // start, so the host names `input` at `initialize`.
+    when: {
+      manifest: (m) => m.workers.some((w) => w.variants.some((v) => v.features?.includes("input"))),
+    },
+    load: () => import("./input-live.ts").then((m) => m.inputLive),
+  },
   // Loaded by the session when the engine is ready and a server is wanted (D113).
   { name: "lsp", when: {}, load: () => import("./lsp.ts").then((m) => m.lsp) },
   {

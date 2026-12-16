@@ -23,6 +23,7 @@ const CORE_EXPORTS = [
   "examplesFeature",
   "httpStorage",
   "inputFeature",
+  "inputLiveFeature",
   "lspFeature",
   "marksFeature",
   "noStorage",

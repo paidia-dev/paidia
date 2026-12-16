@@ -346,6 +346,30 @@ export interface SessionKeys {
 }
 
 /**
+ * A running program's request for a line (`playground/input`, D97): what the reader is asked and
+ * where. A page with its own interface reads it and answers with `feature("input-live").answer()`.
+ */
+export interface Asking {
+  /** The output whose run asks. */
+  readonly output: string;
+  /** The run that asks (`Run.id`). */
+  readonly run: string;
+  /** What the program said before it asked; empty if nothing. */
+  readonly prompt: string;
+  /** The reader's own press started the run: the line takes the focus when it opens. */
+  readonly focus: boolean;
+  /** The playground's own line is drawn: no listener cancelled `playground-ask`. */
+  readonly line: boolean;
+  /** The run's hold is spent (D145): its time limit runs while it waits, and may end it. */
+  readonly timed: boolean;
+}
+
+/** The key of the `input-live` feature (D97): the request a run waits on, or `null`. */
+export interface AskingKeys {
+  readonly asking: Asking | null;
+}
+
+/**
  * Everything a view draws, immutable: the same object until something changes
  * (`Object.is`), and every part that did not change keeps its identity. The facade has every
  * key from the start, a feature's empty until it is installed (D117).
@@ -357,7 +381,8 @@ export type PlaygroundSnapshot = ModelSnapshot &
   DiffKeys &
   DegradationsKeys &
   InputKeys &
-  SessionKeys;
+  SessionKeys &
+  AskingKeys;
 
 /**
  * A run: awaitable (it settles with the `RunResult`, as `run()` always did),

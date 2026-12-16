@@ -162,6 +162,7 @@ describe("what a view and the element read of a playground", () => {
       | "playground-diagnostics"
       | "playground-link"
       | "playground-input"
+      | "playground-ask"
       | "acme.counted"
     >();
     expectTypeOf<PlaygroundEventMap["playground-state"]>().toEqualTypeOf<
