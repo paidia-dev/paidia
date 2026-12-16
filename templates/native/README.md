@@ -6,7 +6,7 @@ main.lam` the runner, built from the Rust template's crate (`templates/rust/src/
 prints errors as `file:line:col: error: message`, as a compiler does. Copy this directory and
 `modules/templates/native-template.nix` to wrap a tool of your own (`docs/guide.md` §7).
 
-To use your own compiler, replace the two commands (`build`, `run`) and the `closure` in
+To use your own compiler, replace the commands of the two steps (`build`, `run`) and the `closure` in
 `modules/templates/native-template.nix`; keep the manifest's worker and outputs.
 
 Licence: 0BSD. A copy owes nothing, not even a notice; set `license` in `source.json` to your own.
