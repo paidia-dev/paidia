@@ -59,6 +59,8 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     });
     await page.goto(`${FULL}/input-off.html`);
     const off = page.locator("#off");
+    // The stored program is foreign: a press admits it only once it is there to see (D115).
+    await expect(off.locator(".cm-content")).toContainText("stored");
     await off.locator(".pg-run").click();
     await expect(off.locator(".pg-output")).toContainText("stored--page");
     await expect(off.locator(".pg-output")).not.toContainText(/SECRET|STORED/);
