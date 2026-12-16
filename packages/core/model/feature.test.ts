@@ -655,7 +655,7 @@ function ranCell(ran: { now: boolean }): Feature<{ invalidate(): void }> {
 describe("the run's own text (D145)", () => {
   it("leaves out what ran in the session, counts the first line in what is left, and only for an output that keeps one", async () => {
     const ran = { now: true };
-    const { model, produced } = spokenModel({ setup: "s()\n" }, answers);
+    const { model, produced } = spokenModel({ setup: "s()\n", session: "nb" }, answers);
     model.use(ranCell(ran));
     await model.run("run");
     const [run] = produced();
@@ -663,7 +663,7 @@ describe("the run's own text (D145)", () => {
     expect(run?.params.firstLine).toBe(1);
     expect(model.output("run").firstLine).toBe(1);
     // An output that keeps no session gets the document, as before.
-    const plain = spokenModel({}, answers, {});
+    const plain = spokenModel({ session: "nb" }, answers, {});
     plain.model.use(ranCell(ran));
     await plain.model.run("run");
     expect(plain.produced()[0]?.params.context).toBeUndefined();
@@ -671,7 +671,7 @@ describe("the run's own text (D145)", () => {
 
   it("is admitted with a foreign document: the site's call repeats only the text the reader ran", async () => {
     const ran = { now: false };
-    const { model, produced } = spokenModel({}, answers);
+    const { model, produced } = spokenModel({ session: "nb" }, answers);
     const cell = model.use(ranCell(ran));
     model.loadText("evil()", { provenance: "foreign" });
     await expect(model.run("run")).rejects.toMatchObject({ code: "foreign-code" });
@@ -685,5 +685,74 @@ describe("the run's own text (D145)", () => {
     const host = await model.run("run");
     expect(host.outputs["run"]?.error?.code).toBe("foreign-code");
     expect(produced()).toHaveLength(2);
+  });
+});
+
+describe("a session's name (D145)", () => {
+  it("is the page's name, and `:foreign` while the document is foreign; a change runs fresh", async () => {
+    const { model, produced } = spokenModel({ session: "nb" }, answers);
+    let host!: FeatureHost;
+    model.use(third("acme.s", (given) => (host = given)));
+    await model.run("run");
+    expect(host.run.session()).toBe("nb");
+    // An output that follows the code runs in a fresh environment: no session.
+    model.loadText("b");
+    model.live = "all";
+    await vi.waitFor(() => expect(produced()).toHaveLength(2), { timeout: 2000 });
+    expect(produced()[1]?.params).toMatchObject({ trigger: "change" });
+    expect(Object.hasOwn(produced()[1]?.params, "session")).toBe(false);
+    model.live = "none";
+    model.loadText("evil()", { provenance: "foreign" });
+    expect(host.run.session()).toBe("nb:foreign");
+    await model.run("run", { by: readerToken() });
+    expect(produced().map((m) => m.params.session)).toEqual(["nb", undefined, "nb:foreign"]);
+    // The next run names the session `update()` gave; none without one.
+    model.update({ session: "other" });
+    expect(host.run.session()).toBe("other:foreign");
+    model.update({ session: undefined });
+    expect(host.run.session()).toBeUndefined();
+    expect((model as unknown as { session: unknown }).session).toBeUndefined();
+  });
+
+  it("is a plain name of the page's: the colon and anything else are a TypeError", () => {
+    for (const session of ["nb:foreign", "", "-nb", "a b", "x".repeat(65), 3])
+      expect(() => createModel({ language: "toy", session } as never), String(session)).toThrow(
+        TypeError,
+      );
+    const model = modelOf();
+    expect(() => model.update({ session: "nb:foreign" })).toThrow(TypeError);
+    expect(model.session).toBeUndefined();
+  });
+
+  it("is never a feature's, nor what `Object.prototype` holds", async () => {
+    const { model, produced } = spokenModel({}, answers);
+    // A hook that gives a session through a cast reaches no run.
+    model.use(
+      third("acme.sly", (host) =>
+        host.run.inputs((_output, given) => ({ ...given, session: "nb" }) as never),
+      ),
+    );
+    const proto = Object.prototype as { session?: unknown };
+    proto.session = "nb";
+    try {
+      await model.run("run");
+    } finally {
+      delete proto.session;
+    }
+    expect(produced()).toHaveLength(1);
+    expect(Object.hasOwn(produced()[0]?.params, "session")).toBe(false);
+  });
+
+  it("is the one `reset()` forgets, or every one without the option", async () => {
+    const resets = (heard: Said[]) =>
+      heard.filter((m) => m.method === "playground/reset").map((m) => m.params);
+    const named = spokenModel({ session: "nb" }, answers);
+    await named.model.run("run");
+    await named.model.reset();
+    expect(resets(named.heard)).toEqual([{ session: "nb" }]);
+    const bare = spokenModel({}, answers);
+    await bare.model.run("run");
+    await bare.model.reset();
+    expect(resets(bare.heard)).toEqual([{}]);
   });
 });

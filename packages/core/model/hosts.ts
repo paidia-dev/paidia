@@ -45,7 +45,7 @@ import type {
   Trigger,
 } from "./feature.ts";
 import { type FeatureWhen, lackedFeatures, type Placement, type Row } from "../features/table.ts";
-import { invalidate, scheduleLive } from "./outputs.ts";
+import { invalidate, scheduleLive, sessionName } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import {
   asksServer,
@@ -342,7 +342,7 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
       serve: () => {
         throw new TypeError("run.serve() is not built yet");
       },
-      session: () => undefined,
+      session: () => sessionName(me),
     },
     outputs: {
       produce: (id, options = {}) => {

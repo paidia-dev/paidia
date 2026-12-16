@@ -550,9 +550,9 @@ async function produce(
   );
   const fresh = !extra.action;
   const doc = composedDocument(me);
-  // The text a run of an output that keeps a session evaluates, without what ran in it (D145).
-  // Only that output gets it, as the context `document`: it is the one that knows the role.
-  const sent = fresh && keepsSession(decl) && kind !== "change" ? runDocument(me) : undefined;
+  // A run of an output that keeps a session names it on any trigger but `change`, which runs in
+  // a fresh environment (D145).
+  const keeps = fresh && keepsSession(decl) && kind !== "change";
   const state: OutState = me.outputs.outs.get(id) ?? { items: [], status: "idle", seeded: false };
   me.outputs.outs.set(id, state);
   state.run = info;
@@ -561,7 +561,7 @@ async function produce(
   delete state.step;
   state.startedAt = Date.now();
   state.code = me.model.code;
-  state.firstLine = (sent ?? doc).firstLine;
+  state.firstLine = doc.firstLine;
   state.documentHash = doc.hash;
   if (fresh && kind !== "change") {
     show(me, id, [], true);
@@ -613,7 +613,14 @@ async function produce(
       }),
     ];
     const selection = me.attach.editor?.selection();
+    // The session's name and the run's text as they are now, with the admission that judges
+    // them: foreign code that came during the waits above runs under `:foreign`. The text leaves
+    // out what ran in the session; only an output that keeps one gets it, as the context
+    // `document`.
+    const session = keeps ? sessionName(me) : undefined;
+    const sent = session === undefined ? undefined : runDocument(me);
     const firstLine = (sent ?? doc).firstLine;
+    state.firstLine = firstLine;
     const range = decl.needs ? needsRange(me, options.range, selection, decl) : undefined;
     // The kernel admits the produce (D105), the run's own text with it, and makes a worker's
     // timeout the error `timeout`.
@@ -655,6 +662,8 @@ async function produce(
             ...(options.args === undefined ? {} : { args: options.args }),
             ...(firstLine > 0 ? { firstLine } : {}),
             ...inputsOf(decl, runInputs(me, id, options, kind)),
+            // The model's name, never a feature's (D145).
+            ...(session === undefined ? {} : { session }),
           },
           asking,
         );
@@ -674,6 +683,17 @@ async function produce(
       return finish("timeout", error);
     return finish("failed", error);
   }
+}
+
+/**
+ * The session a run names now (D145): the `session` option, with `:foreign` appended while the
+ * composed document is foreign, so foreign code never runs in the environment the page's code
+ * built. The page's text and the reader's own share one name.
+ */
+export function sessionName(me: Parts): string | undefined {
+  const name = me.options.session;
+  if (name === undefined) return undefined;
+  return composedDocument(me).provenance === "foreign" ? `${name}:foreign` : name;
 }
 
 /** Whether the output keeps a session (D145), by its own key: one on `Object.prototype` is none. */

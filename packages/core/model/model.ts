@@ -89,6 +89,7 @@ import {
   produceDue,
   run,
   seed,
+  sessionName,
   snapshotOf,
 } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
@@ -118,6 +119,17 @@ import type {
 
 let nextId = 0;
 
+/** A `session` option (D145): the page's own name. The colon is the model's, for `:foreign`. */
+const SESSION = /^[A-Za-z0-9][\w.-]{0,63}$/;
+
+/** Throws for a `session` option that is not a plain name. */
+function checkSession(value: unknown): void {
+  if (value !== undefined && (typeof value !== "string" || !SESSION.test(value)))
+    throw new TypeError(
+      `session: a name of letters, digits, ".", "_" and "-", at most 64 characters, starting with a letter or digit, not ${JSON.stringify(value)}`,
+    );
+}
+
 /**
  * The playground's options as they are now (`FeatureHost.options()`), for the facade: a function,
  * not a member, so no script of the page reads them from the model.
@@ -131,6 +143,7 @@ export class Model extends EventTarget {
     super();
     // Its own keys, read once, as they come in: nothing on `Object.prototype` is an option.
     const options = own(given);
+    checkSession(options.session);
     const me: Parts = {
       model: this,
       options,
@@ -173,7 +186,8 @@ export class Model extends EventTarget {
   /**
    * Changes what a page may change on a live playground (`PlaygroundUpdate`): where edits are
    * kept (a new `storageKey` loads that key's program at once), `share`, `start`, `label`,
-   * `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `argv`, `inputs`.
+   * `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `argv`, `inputs`, `session`
+   * (the next run names it).
    * `readOnly` and `editor` change the editor in place (D114: the selection, scroll and history
    * stay; a higher rung loads its chunk now, a lower one keeps the text); the editor is made
    * again for `label` and `disable`.
@@ -181,6 +195,7 @@ export class Model extends EventTarget {
   update(given: PlaygroundUpdate): void {
     // Its own keys, read once: nothing on `Object.prototype` is a change.
     const changes = own(given);
+    checkSession(changes.session);
     const options = this.#m.options as unknown as Record<string, unknown>;
     const editorOnes = ["label", "disable"];
     let rebuild = false;
@@ -423,7 +438,10 @@ export class Model extends EventTarget {
   async reset(): Promise<void> {
     const l = this.#m.session.conn;
     this.cancel();
-    if (l && l.state.kind === "ready") await l.call(METHOD.reset, {}).catch(() => {});
+    // This playground's session, or every one (D145).
+    const session = sessionName(this.#m);
+    if (l && l.state.kind === "ready")
+      await l.call(METHOD.reset, session === undefined ? {} : { session }).catch(() => {});
     clearOutputs(this.#m);
     if (this.#m.attach.editor) this.#m.attach.editor.setText(this.#m.document.original);
     else {
