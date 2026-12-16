@@ -129,16 +129,27 @@ function checks(): Map<string, () => Promise<void>> {
 /**
  * `url` as the type a script element's `src` takes: a `TrustedScriptURL` of the `paidia-loader`
  * policy where the browser has Trusted Types, else the text. Only a URL some table lists passes.
+ * Where the page's `trusted-types` refuses the policy, the error says what the directive must
+ * list, for the site's developer (D122, D143).
  */
 function scriptUrl(url: string): string {
   const slot = globalThis as Slot;
-  if (slot.trustedTypes === undefined) return url;
-  slot[SCRIPT_URLS] ??= slot.trustedTypes.createPolicy("paidia-loader", {
-    createScriptURL: (input) => {
-      if (checks().has(input)) return input;
-      throw new TypeError("not in a chunk table");
-    },
-  });
+  const types = slot.trustedTypes;
+  if (types === undefined) return url;
+  try {
+    slot[SCRIPT_URLS] ??= types.createPolicy("paidia-loader", {
+      createScriptURL: (input) => {
+        if (checks().has(input)) return input;
+        throw new TypeError("not in a chunk table");
+      },
+    });
+  } catch (cause) {
+    const why = cause instanceof Error ? cause.message : String(cause);
+    throw new Error(
+      `Trusted Types refused the policy "paidia-loader" (${why}): the page's \`trusted-types\` directive must list \`paidia-loader\` (\`paidia headers --trusted-types\` prints it)`,
+      { cause },
+    );
+  }
   return slot[SCRIPT_URLS].createScriptURL(url);
 }
 

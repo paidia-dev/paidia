@@ -6,10 +6,14 @@
  *
  * The browser decides what a sink accepts, so these run in three browsers; a browser without
  * Trusted Types skips the enforcement with its reason (Chromium 83, Firefox 148, Safari 26).
+ * A page whose `trusted-types` leaves out `paidia-loader` gets the loader's error that says so
+ * (D143).
  * The pages are the default build served with the policy added to its header: the elements
  * with a server's diagnostics, hover, a graph (dagre), Vim's keymap and a Markdown hover
  * (`marked`).
  */
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import fc from "fast-check";
@@ -260,4 +264,49 @@ test("the session chip draws with no Trusted Types violation", {
   await expect(a.locator(".pg-session")).toContainText("Session nb · 0 runs");
   expect(await reported(page), "violations").toEqual([]);
   expect(found, found.join("\n")).toEqual([]);
+});
+
+test("a page whose trusted-types leaves out paidia-loader gets the error that names it", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // The loader's own error (D143): what the directive must list, with the browser's reason as cause.
+  const table = readFileSync(join(dir, "element", "chunks.json"));
+  const integrity = `sha384-${createHash("sha384").update(table).digest("base64")}`;
+  await page.route(`${server.url}/tt-loader.html`, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      headers: {
+        "Content-Security-Policy":
+          "default-src 'none'; script-src 'self'; connect-src 'self'; require-trusted-types-for 'script'; trusted-types paidia",
+      },
+      body: '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>loader</title><script type="module" src="/tt-loader.js"></script></head><body></body></html>',
+    }),
+  );
+  await page.route(`${server.url}/tt-loader.js`, (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: [
+        'import { defineFrom } from "/element/loader.js";',
+        `defineFrom("/element/", { integrity: ${JSON.stringify(integrity)} }).then(`,
+        '  () => { document.body.dataset.outcome = "loaded"; },',
+        "  (error) => {",
+        '    document.body.dataset.outcome = error.constructor.name + ": " + error.message;',
+        '    document.body.dataset.cause = String(error.cause?.name ?? "");',
+        "  },",
+        ");",
+      ].join("\n"),
+    }),
+  );
+  await page.goto(`${server.url}/tt-loader.html`);
+  test.skip(
+    !(await page.evaluate(() => "trustedTypes" in window)),
+    "this browser has no Trusted Types",
+  );
+  const body = page.locator("body");
+  await expect(body).toHaveAttribute("data-outcome", /^Error: /);
+  await expect(body).toHaveAttribute(
+    "data-outcome",
+    /"paidia-loader".*`trusted-types` directive must list `paidia-loader`.*`paidia headers --trusted-types`/,
+  );
+  await expect(body).toHaveAttribute("data-cause", "TypeError");
 });

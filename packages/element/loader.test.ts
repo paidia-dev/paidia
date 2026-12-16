@@ -217,3 +217,27 @@ describe("a second load of the same define.js (D111)", () => {
     delete (globalThis as unknown as { __configured?: unknown }).__configured;
   });
 });
+
+describe("Trusted Types (D122, D143)", () => {
+  it("says what the page's trusted-types must list when the browser refuses the policy", async () => {
+    page(true);
+    const refusal = new TypeError('Policy "paidia-loader" disallowed.');
+    vi.stubGlobal("trustedTypes", {
+      createPolicy() {
+        throw refusal;
+      },
+    });
+    const { defineWith } = await loader();
+    const error = await defineWith("https://cdn.example/a/", table("define.js")).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(TypeError);
+    expect(error).toMatchObject({
+      message: expect.stringMatching(
+        /"paidia-loader".*disallowed.*`trusted-types` directive must list `paidia-loader`.*`paidia headers --trusted-types`/,
+      ),
+      cause: refusal,
+    });
+  });
+});
