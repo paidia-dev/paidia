@@ -92,6 +92,8 @@ const manifest = {
     ...frameworks,
     // The Markdown and Vite entries take their host's objects structurally; the host is the site's.
     astro: ">=5",
+    // The plugin uses `core.ruler.push`, `renderer.rules.fence` and `utils.unescapeAll`, the same
+    // from 13 to 15.
     "markdown-it": ">=13",
     vite: ">=5",
   },
