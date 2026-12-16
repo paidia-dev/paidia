@@ -195,6 +195,11 @@ describe("manifest", () => {
     ["outputs nobody serves", (m: Loose) => (m.workers[0].serves = ["lsp"]), "no worker serves"],
     ["two outputs alike", (m: Loose) => m.outputs.push(m.outputs[0]), "share an id"],
     ["a kind it does not know", (m: Loose) => (m.outputs[0].kinds = ["text/rtf"]), "kinds"],
+    [
+      "a renderer of a kind in the framework's namespace",
+      (m: Loose) => (m.renderers = [{ kind: "application/vnd.playground.x+json", module: "r.js" }]),
+      "framework's namespace",
+    ],
     ["a trigger it does not know", (m: Loose) => (m.outputs[0].triggers = ["save"]), "triggers"],
     ["a timeout of none", (m: Loose) => (m.outputs[0].timeoutMs = 0), "timeoutMs"],
     ["a trigger-less output", (m: Loose) => (m.outputs[0].triggers = []), "at least one"],

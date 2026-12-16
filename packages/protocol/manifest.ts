@@ -23,7 +23,7 @@ import {
   tuple,
 } from "./schema.ts";
 import { featureList, isLocaleTag } from "./features.ts";
-import { customKind, outputDecl } from "./outputs.ts";
+import { outputDecl, ownKind } from "./outputs.ts";
 
 /** A package's id, and every alias: what a code fence names. */
 export const identifier = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
@@ -366,11 +366,11 @@ export const manifestSchema = refine(
     ),
     /** Output ids that are gone: a host drops snapshots stored under them. */
     retired: optional(array(string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ }), { maxItems: 64 })),
-    /** Custom renderers (D13): an item kind, and the module that draws it. */
+    /** Custom renderers (D13): an item kind of the package's own, and the module that draws it. */
     renderers: optional(
       array(
         object({
-          kind: customKind,
+          kind: ownKind,
           module: packagePath,
           /** sha256 of the module, hex: the host checks it before use (D51). */
           hash: optional(string({ pattern: /^[0-9a-f]{64}$/ })),

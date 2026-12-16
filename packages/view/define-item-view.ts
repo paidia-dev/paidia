@@ -15,9 +15,10 @@
  *
  * What the site's view gets, and what it never gets:
  *
- * - Its own kinds only: `application/vnd.<package>.<name>+json`. A kind the framework draws,
- *   `text/html` and a name without a package are refused at the call, as is a second view of one
- *   kind, a missing schema or a view that is no function: a `TypeError` names the member.
+ * - Its own kinds only: `application/vnd.<package>.<name>+json`. A kind the framework draws
+ *   (`application/vnd.playground.…`), any other name (`text/html`, a name without a package) are
+ *   refused at the call, as is a second view of one kind, a missing schema or a view that is no
+ *   function: a `TypeError` names the member.
  * - A schema is required. The framework checks every item's data against it and gives the view a
  *   frozen copy; an item that does not fit is drawn the built-in way, never by the view.
  * - Items from foreign code (a share link, another user's program) or from a foreign package
@@ -29,7 +30,8 @@
  * - `ctx` has the language id, the translator, the links to the document and the item's actions;
  *   not the catalogue, a renderer, a port or a setting, and no way to lower a sandbox switch.
  */
-import { customKind, type Item, KINDS, type Schema } from "../protocol/index.ts";
+import type { Item, Schema } from "../protocol/index.ts";
+import { FRAMEWORK_KIND_PREFIX, VENDOR_KIND, VENDOR_KIND_MAX } from "../protocol/kinds.ts";
 import { freeze, own } from "../protocol/freeze.ts";
 import { formatIssues, type Issue, object, refine, string, unknown } from "../protocol/schema.ts";
 import type { ItemView, SiteItemCtx } from "./items/types.ts";
@@ -60,9 +62,9 @@ const func = (what: string) =>
 const specSchema = object(
   {
     kind: refine(string(), (kind) =>
-      Object.hasOwn(KINDS, kind) || kind.startsWith("application/vnd.playground.")
+      kind.startsWith(FRAMEWORK_KIND_PREFIX)
         ? `${JSON.stringify(kind)} is drawn by the framework: a site's view draws a kind of its own, like application/vnd.acme.chart+json`
-        : !customKind.check(kind, "", [])
+        : !VENDOR_KIND.test(kind) || kind.length > VENDOR_KIND_MAX
           ? `${JSON.stringify(kind)} is not a kind of your own: it looks like application/vnd.acme.chart+json`
           : views.has(kind)
             ? `${JSON.stringify(kind)} has a view already`

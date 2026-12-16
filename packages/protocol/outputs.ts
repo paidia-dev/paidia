@@ -18,6 +18,7 @@
  */
 import { featureList, isLocaleTag, localeTag, MAX_FEATURES, RUN_INPUT_LIMITS } from "./features.ts";
 import { member } from "./freeze.ts";
+import { FRAMEWORK_KIND_PREFIX, VENDOR_KIND, VENDOR_KIND_MAX } from "./kinds.ts";
 import {
   array,
   boolean,
@@ -59,14 +60,21 @@ export type Diagnostic = Infer<typeof diagnostic>;
 
 const outputId = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
 
+/**
+ * A vendor's kind: `application/vnd.<vendor>.<name>+json`. An item or an output may name one in
+ * the framework's namespace too, a kind a newer host draws.
+ */
+export const customKind = string({ pattern: VENDOR_KIND, maxLength: VENDOR_KIND_MAX });
+
+/** A kind that a package's renderer draws: a vendor's own, never one in the framework's namespace. */
+export const ownKind = refine(customKind, (kind) =>
+  kind.startsWith(FRAMEWORK_KIND_PREFIX)
+    ? `${kind} is in the framework's namespace, ${FRAMEWORK_KIND_PREFIX}: name a kind of your own`
+    : undefined,
+);
+
 export const TRIGGERS = ["run", "change", "demand"] as const;
 export type Trigger = (typeof TRIGGERS)[number];
-
-/** A package's own kind: `application/vnd.<package>.<name>+json`, drawn by its renderer. */
-export const customKind = string({
-  pattern: /^application\/vnd\.[a-z][a-z0-9-]*\.[a-z][a-z0-9.-]*\+json$/,
-  maxLength: 128,
-});
 
 /** A tree item's node; its children are nodes again. */
 const treeNode = (): Schema<Tree> =>

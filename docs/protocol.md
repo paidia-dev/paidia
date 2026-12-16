@@ -672,7 +672,9 @@ the same package. `itemsToMarkdown` (Markdown for a host's own document), `valid
 
 ### 5.4 Renderers of your own
 
-For a kind the host does not know, declare `renderers: [{ kind, module }]`.
+For a kind the host does not know, declare `renderers: [{ kind, module }]`. The `kind` is your own:
+a manifest whose renderer names one under `application/vnd.playground.`, the framework's namespace,
+is refused.
 
 The host runs `module` in a sandboxed frame of its own, separate from your workers. That
 frame has no network, no eval and no WebAssembly, and allows inline styles. The module

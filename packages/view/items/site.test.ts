@@ -15,22 +15,23 @@ describe("the site's item views (D124)", () => {
     const first = siteViews.get("application/vnd.acme.chart+json");
     const before = siteViews.size;
     const refused: [unknown, RegExp][] = [
+      ...["application/vnd.playground.table+json", "application/vnd.playground.mine+json"].map(
+        (kind): [unknown, RegExp] => [
+          { kind, schema: points, view },
+          /^defineItemView\(\): kind: .* is drawn by the framework/,
+        ],
+      ),
       ...[
         "text/plain",
         "text/html",
         "image/svg+xml",
-        "application/vnd.playground.table+json",
-        "application/vnd.playground.mine+json",
+        "chart",
+        "application/vnd.acme+json",
+        "application/vnd.Acme.chart+json",
       ].map((kind): [unknown, RegExp] => [
         { kind, schema: points, view },
-        /^defineItemView\(\): kind: .* is drawn by the framework/,
+        /^defineItemView\(\): kind: .* is not a kind of your own/,
       ]),
-      ...["chart", "application/vnd.acme+json", "application/vnd.Acme.chart+json"].map(
-        (kind): [unknown, RegExp] => [
-          { kind, schema: points, view },
-          /^defineItemView\(\): kind: .* is not a kind of your own/,
-        ],
-      ),
       [
         { kind: "application/vnd.acme.chart+json", schema: points, view },
         /kind: .* has a view already/,
