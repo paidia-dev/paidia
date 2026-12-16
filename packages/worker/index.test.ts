@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import { describe, expect, it } from "vitest";
-import { serve } from "./index.ts";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { type ProduceContext, serve } from "./index.ts";
 
 /** A worker on an in-memory endpoint: what the host sends, and what comes back. */
 function start() {
@@ -370,6 +370,12 @@ describe("sessions (D98)", () => {
       document: { uri, text: "use a" },
       context: [tests],
     });
+    // The type says it too: a context file is never the role `document`.
+    type Hidden = { name: string; text: string; role: "prelude" | "setup" | "tests" };
+    expectTypeOf<ProduceContext["context"][number]>().toExtend<Hidden>();
+    // @ts-expect-error: the role `document` is the run's document, not a context file.
+    const own: ProduceContext["context"][number] = { name: "run", text: "", role: "document" };
+    void own;
     expect(seen[1]).not.toHaveProperty("session");
     expect(seen[1]).toMatchObject({ document: { text: "def a\nuse a" }, context: [] });
     for (const id of [4, 7])

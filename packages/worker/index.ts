@@ -21,6 +21,7 @@ import {
   failure,
   formatIssues,
   hostNegotiation,
+  type ContextFile as WireContextFile,
   type Id,
   INPUT_PROMPT_MAX,
   isNotification,
@@ -34,7 +35,6 @@ import {
   optionValues,
   PROTOCOL_VERSION,
   parseMessage,
-  type ProduceParams,
   type Position,
   type Range,
   type ResponseMessage,
@@ -83,11 +83,19 @@ export interface HostInfo {
   locale?: string;
 }
 
+/**
+ * A hidden file that goes with a run: the page author's `prelude`, `setup` or `tests`. The host's
+ * text of the role `document` is not one: it is the run's `document` (D98).
+ */
+export interface ContextFile extends WireContextFile {
+  role: Exclude<WireContextFile["role"], "document">;
+}
+
 export interface ProduceContext {
   document: Document;
   trigger: Trigger;
   range?: Range;
-  context: NonNullable<ProduceParams["context"]>;
+  context: ContextFile[];
   /** The page's parameters for this run, if it gave any (D52). */
   args?: unknown;
   /**
@@ -413,7 +421,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
       document: own ? { ...open, text: own.text } : open,
       trigger: p.trigger,
       ...(p.range ? { range: p.range } : {}),
-      context: (p.context ?? []).filter((c) => c.role !== "document"),
+      context: (p.context ?? []).filter((c): c is ContextFile => c.role !== "document"),
       ...(p.args === undefined ? {} : { args: p.args }),
       firstLine: p.firstLine ?? 0,
       ...(p.stdin === undefined ? {} : { stdin: p.stdin }),
