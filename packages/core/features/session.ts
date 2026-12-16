@@ -81,11 +81,11 @@ interface Environment {
 /** The environments of the page, by scope, language and wire name: what an engine shares is one scope. */
 const environments = new Map<string, Environment>();
 
-/** The outputs of a model that join its session: those that declare it and are not only `change`. */
 /** Whether an output keeps a session, by its own key: one on `Object.prototype` is none (D145). */
 const keeps = (o: { session?: boolean } | undefined): boolean =>
   o !== undefined && Object.hasOwn(o, "session") && o.session === true;
 
+/** The outputs of a model that join its session: those that declare it and are not only `change`. */
 function sessionOutputs(model: Model): string[] {
   const own = model.outputs.filter((o) => keeps(o) && o.triggers.some((t) => t !== "change"));
   const runs = own.filter((o) => o.triggers.includes("run"));
