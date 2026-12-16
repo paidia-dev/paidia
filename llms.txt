@@ -12,13 +12,18 @@ on this repository, read AGENTS.md.
 
 ## Using it on a site
 
-- [docs/elements.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/elements.md): the three elements, their attributes, properties, methods and events
+- [docs/elements.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/elements.md): the four elements, their attributes, properties, methods and events
 - [docs/styling.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/styling.md): the default look, its design tokens, parts, theme presets (`themes/<name>.css`, `paidia theme`), adding a stylesheet (`addStyleSheet`), starting from nothing (`unstyled`), and languages (message catalogues, `registerLocale`, a site's own words with `registerMessages`, right to left)
 - [docs/fences.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/fences.md): the notation of a Markdown code fence (marked lines and words, ids, titles) that the Markdown plugins and `renderStatic` read
 - [docs/sandbox.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sandbox.md): what the sandbox holds, programs from links and other users (the site's `run()` waits for the reader), the `sandbox` setting of `configure` (`network`, `renderers`, `consent`, `autorun`, `markup`), enforcing Trusted Types, what is planned (frames on another site; not built)
-- [docs/sites.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sites.md): any site that produces HTML: static generators' code blocks (`upgrade()`, `observe`), morphing and swapping frameworks, server frameworks' headers (`paidia headers --for json`), front ends in other languages
+- [docs/sites.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sites.md): start here: installing (a script tag, a CDN, npm), the four elements, buttons, controls and commands, features, the look, wrappers and Astro, the security settings; then recipes for any site that produces HTML (static generators' code blocks with `upgrade()`, morphing and swapping frameworks, server frameworks' headers, front ends in other languages)
+- [docs/playgrounds.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/playgrounds.md): what a playground can do: the static view, the editor, hidden code, cells and sessions, exercises, input, outputs and marks
+- [docs/model.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/model.md): playgrounds from a script: the model, features, queries without a view, a site's own item views, controls and features
+- [docs/frameworks.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/frameworks.md): the wrappers (React, Preact, Vue, Svelte, Solid, Angular), the npm package and its exports, installing from the Nix store, Astro and the Markdown plugins
+- [docs/building.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/building.md): building the playgrounds directory with Nix or `paidia site`, its headers, outputs computed at build time
 - [docs/hosts.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/hosts.md): serving a built directory with its headers, per host, and for a host that sends no headers (GitHub Pages)
 - [docs/remote.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/remote.md): running engines on a server of the site's own, and what a page may ask of it (`configure({ remotes })`, the `remote` attribute, consent, limits, maintenance)
+- [docs/browsers.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/browsers.md): what degrades in which browser, and how the host chooses a worker's variant
 - [docs/migrating.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/migrating.md): the old names and what replaces them
 
 ## Protocol
@@ -33,6 +38,8 @@ on this repository, read AGENTS.md.
 ## Agents
 
 - [AGENTS.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/AGENTS.md): what the repository is, hard rules, layout, commands
+- [CONTRIBUTING.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/CONTRIBUTING.md): a contributor's start: the dev shell, checks, the commit form, licences, sign-off
+- [docs/architecture.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/architecture.md): the layers and their walls, the tables a feature adds rows to, how a page loads
 
 ## Licences
 
