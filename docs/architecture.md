@@ -1,0 +1,204 @@
+# Architecture
+
+For a contributor or a coding agent: how the framework is built today, layer by layer, what each
+layer may import and why, the tables a feature adds rows to, and how a page loads. It states what
+holds; the decisions (`docs/decisions/`, listed in [plan.md](plan.md)) keep the history and the
+reasons at length, and each section names the ones it rests on. A file's header comment says
+what that file holds.
+
+## The picture
+
+A page holds playgrounds. Each is an element (`<paidia-playground>`) over a **model** (the code,
+its hidden parts, its outputs, its state). The model reaches a language's **engine** through a
+**connection** that the **kernel** hands out. The engine runs the package's **workers** in a
+**sandbox frame**: an `<iframe sandbox="allow-scripts">` on an opaque origin, with no network
+(D5, D109). The workers speak the Language Server Protocol and the `playground/*` methods
+([protocol.md](protocol.md)). One engine serves every playground of a language on the page, per
+base, scope, remote and provenance (D63, D105, D111). A site may run some workers on a remote it
+operates instead (D71, D93).
+
+```
+page script ─ element ─ view ─ model (core) + features
+                                  │  connection (kernel/index.ts)
+                                  ▼
+                               kernel ── frame (sandboxed) ── workers
+                                  └── remote (wire) ── jailed workers
+```
+
+## The layers
+
+Each is a directory of `packages/`. "Imports" is what it may import from this repository;
+`biome.json` enforces it with `noRestrictedImports` (an error, no exemption), and the next
+section lists the narrower walls. A layer with no rule of its own keeps only the walls.
+
+| Layer | What it is | Imports | Decision |
+|---|---|---|---|
+| `protocol` | the manifest, JSON-RPC, the table of methods, item kinds, the schema library; published as `@paidia/protocol` | nothing | D77, D132, D133 |
+| `worker` | `serve()` and `stdioEndpoint()`, for a worker written in TypeScript; `@paidia/worker` | `protocol` | D77 |
+| `data` | pure data over the protocol, no DOM: fences, snapshots, items as Markdown and HTML, the catalogue, the attribute table; `@paidia/data` | `protocol` | D132, D139 |
+| `sandbox` | the security switches, a directory each, with their rules, page sides and Node sides | `protocol` (`switch.ts` also the types the kernel lends a switch) | D119, D134 |
+| `frame` | the sandbox frame's script, the worker's world, the renderer frame | `protocol`, `sandbox/frame/policy.ts`, `sandbox/network/policy.ts` | D5, D6, D13 |
+| `kernel` | the page's side of the sandbox: settings, the catalogue, engines, frames, admission, connections, the one HTML sink | `protocol`, `data`, `frame`, `sandbox`; never the model, the editor, the highlighter or the view | D108, D111 |
+| `core` | the model, its features, the editor, the highlighter, the controls as data, translations | `protocol`, `data`, the kernel's entry | D108, D117, D137 |
+| `view` | the plain-DOM views: toolbar, panes, items, regions | `protocol`, `data`, the kernel's entry, `core` | D118, D126, D140 |
+| `element` | the four custom elements (shells and implementations), `upgrade()`, the builds, the loader | `protocol`, `data`, the kernel's entry, `core`, `view` | D69, D110, D135 |
+| `adapters/<framework>` | the wrappers for React, Preact, Vue, Svelte, Solid and Angular | its framework, `element/generated/`, `paidia/element/define`, `paidia/loader` | D87, D89, D127 |
+| `remote` | the supervisor that runs a site's engines in jails; AGPL-3.0-or-later | no rule of its own (today `protocol`, `worker` and `build`) | D71, D73 |
+| `build` | the Node-side tools and the `paidia` command | no rule of its own | D68, D82 |
+
+The other directories are tools and integrations on top: `astro`, `markdown` (the remark,
+rehype, markdown-it and Vite plugins), `static` (HTML without a DOM, on `data`), `headers`,
+`serve`, `themes`, `testing`, `conformance`. Framework code (React, Vue, …) is only in
+`packages/adapters/<name>` (D78, D118, D127): no other layer imports a framework.
+
+Why the order: a language package depends on `protocol` and `worker` alone, so a change to the
+UI leaves its build and its cache entry as they were (D77); a lower layer never takes a DOM node
+or the element.
+
+## The walls
+
+Narrower rules inside the layers, each an error of `biome.json` or of a GritQL rule in
+`biome-plugins/`:
+
+- **The kernel's entry.** Code outside `packages/kernel` imports only `kernel/index.ts`; the
+  conformance kit and `paidia/testing` also `kernel/node.ts`, which no browser chunk holds (D111).
+- **The model's record.** Outside `packages/core/model`, code imports only its `model.ts`,
+  `feature.ts`, `events.ts` and `types.ts`; a feature (`core/features/`) also `core-port.ts`
+  (and `cells.ts` also `since.ts`). A feature reaches the model through `FeatureHost` and
+  `CorePort`, never its internals (D137).
+- **Methods by row.** No `case`, `===` or `switch` on a method's name in `kernel`, `core` or
+  `worker`: code compares the row object (`no-method-compare.grit`, D133).
+- **One parse.** The kernel parses a worker's message once, in the router
+  (`no-message-parse.grit`, D133).
+- **Commands by table.** `element` and `view` compare no command string; the control table
+  decides what a command presses (`no-command-compare.grit`, D137).
+- **One HTML sink.** No `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` or
+  `srcdoc` outside `kernel/html.ts` and the frame (`no-html-sink.grit`, D111, D122).
+- **No literal text in the view.** A text a reader meets is a key of the catalogue, never a
+  literal or a key built from strings (`no-literal-text.grit`, `no-built-key.grit`, D136).
+- **Chunks only from a `load`.** An `import()` is the value of a `load` property with a literal
+  path (`import-in-load.grit`, `no-computed-import.grit`, D135).
+- **A `Why` in one place.** Only `makeWhy` of `core/model/document.ts` makes one
+  (`no-why.grit`, D137).
+- **One copy helper.** An object that inherits nothing comes from `own` of
+  `protocol/freeze.ts` (`no-second-copy.grit`, D134).
+- **Plain imports.** A path climbs only at its start and names its extension
+  (`no-crooked-import.grit`); code imports no test (`no-test-import.grit`); an editor part
+  changes its own compartment, never the whole configuration (`no-full-reconfigure.grit`, D138).
+
+## The kernel's wall
+
+The kernel decides what reaches a worker. Seven rules hold, each with its test:
+
+1. **A method is its row.** The kernel looks a row up by identity in its own table
+   (`protocol/methods.ts`) and refuses anything else, a row made by page code too.
+2. **Some rows are the kernel's.** Document sync and `initialize` are refused from `call` and
+   `tell`; text reaches a worker only through `sync()`, which admits what it sends.
+3. **Admission is inside the call.** It runs in the connection, synchronously, before the first
+   `await` (`kernel/admit.ts`). For a foreign document (a share link, another user's text), a
+   row that admits a check or a run needs the reader's event (`kernel/reader.ts`) or a recorded
+   hash. The admitted hash covers the text a run evaluates: the document and the context texts
+   of the roles `document`, `file` and `after`.
+4. **A connection speaks only of its own document.**
+5. **A worker's message is checked first.** The peer validates it against its row's schema
+   before any handler runs; a host feature is named at `initialize` only if a handler serves it.
+6. **Facts are eager.** Direction, role, sender, admission class, limits and schemas are in
+   `protocol`, imported by the kernel; a lazy chunk brings handlers only. A row's schema is
+   real, or its result is `deferred` (read only through `validate(schema)`). Rows and schemas
+   are deep-frozen. `tell` refuses a row whose `admits` is not `"none"`.
+7. **One bound, one parse.** A message is bounded and parsed once, in the router
+   (`kernel/router.ts`); strings stay at the frame and the socket.
+
+**What the kernel reserves.** A site's feature can do what a built-in one does, except: start
+an engine, sync a document, `initialize`, admission, the remote's consent (`allowRemote`) and
+`autorun()`. These stay in the model's core modules. A feature of the core's own table gets
+them as `CorePort`, the second argument of its `install` (`core/model/core-port.ts`); no package
+entry exports its type, and a new member is read a second time for security. A feature's
+`host.engine.call` makes the `Why` itself and refuses a row that admits a run: a feature runs an
+output through `host.outputs.produce()` (D115, D137).
+
+`configure()` takes a closed list of keys (`kernel/config.ts`) and throws a `TypeError` for
+another. What decides where code runs (`sandbox`, `remotes`, `sources`, `base`, `frames`,
+`frameDocument`, `integrity`) freezes when the first engine starts (D105). The default sandbox
+is D109's table; a site lowers it only through `configure({ sandbox })` and the matching build
+flag ([sandbox.md](sandbox.md), `.claude/rules/sandbox.md`).
+
+## The tables
+
+A feature adds rows; it never adds a branch to the code that reads a table. Read a table's row
+type and two of its rows before adding one; add yours where the table's order says.
+
+| A feature adds | Table | File | Decision |
+|---|---|---|---|
+| a method between worker and host | `METHOD`, a row with its schemas | `packages/protocol/methods.ts` | D133 |
+| a handler for a worker's method | `host.engine.on(row, handler)`, installed before the first start | the feature | D137 |
+| an item kind | its schema in `KINDS` | `packages/protocol/outputs.ts` | D126 |
+| a feature of the model | a row of `FEATURES`, with `when` and `load` | `packages/core/features/table.ts` | D117, D137 |
+| a button or a command | a control in `CONTROLS` (`name`, `key`, `load`); pressed by `command="--<name>"` | `packages/core/controls/builtin.ts` | D116, D137 |
+| an attribute | a row of `ATTRIBUTES`, with `content` for what page content may set | `packages/data/attributes.ts` | D139 |
+| something drawn beside the code | a row of `REGIONS` | `packages/view/regions.ts` | D140 |
+| a view of an item kind | a row of `ITEM_VIEWS` | `packages/view/items/table.ts` | D126, D140 |
+| something in the editor | `host.editor.part({ codemirror, lines })` | `packages/core/model/feature.ts` | D138 |
+| text in the document a worker sees | `host.document.contribute()` | `packages/core/model/feature.ts` | D137 |
+| an event or a state | `host.emit(name, detail)`, `host.state(name, holds)` | `packages/core/model/feature.ts` | D137 |
+| a text a reader meets | a key of the English catalogue, with its note | `packages/data/messages.ts`, `messages-base.ts` | D103, D136 |
+| a security setting | a switch directory, in `RULES` and `SWITCHES` (the author's approval first) | `packages/sandbox/rules.ts`, `index.ts` | D119, D134 |
+| a lazy module | the `load` of its row, and a row of `MODULES` | `packages/element/modules.ts` | D108, D135 |
+
+A site adds the same kinds of things from its own script, through public functions:
+`configure({ features, editorExtensions })`, `defineControl()` and `defineItemView()` (D124).
+
+## How a page loads
+
+1. **The first script.** A page loads `define.js`: by a script tag from its built directory, from
+   a bundle (`paidia/element/define`), or from a CDN through `embed.js` or `defineFrom()` of
+   `paidia/loader`. It defines the four elements as small **shells** (`element/shell.ts`) and
+   holds `configure()`, the switches' rules and the attribute table. Two copies on one page
+   refuse to start (D135).
+2. **Phases.** Every module a page can download is a row of `MODULES` with its phase: `parse`
+   (with the first script), `near` (its element comes within one viewport of the visible area),
+   `mount` (the view draws), `edit` (the editor is made), `active` (Run or Activate), `item` (the
+   first item of its kind), `use` (the first call or press that needs it). `load="idle"`,
+   `"click"` or `"eager"` move `near` (D110). A page that uses a feature pays for it; one that
+   does not loads none of it (D107).
+3. **Chunks.** The bundler makes the chunks from the `import()`s of the `load` properties. The
+   build runs it twice: the second run puts together the modules that the same rows load, by
+   `needs` (`element/groups.ts`, D135). `docs/modules.md` prints the table; `docs/sizes.md` the
+   bytes (D131).
+4. **The loader's guard.** A built directory's `chunks.json` holds the SHA-384 of every file. The
+   build puts every `import()` behind a guard that the loader installs, so from a CDN each chunk
+   is checked before it runs, and the build fails for an `import()` that is not guarded
+   (`element/pinned.ts`, `element/loader.ts`, D88).
+5. **The engine.** The catalogue (the index, a package's manifest, its grammar as data) loads
+   when a playground needs its language (`kernel/catalog.ts`). On the reader's Run or Activate
+   the kernel opens the frame document of the elements' own release (never a package's), and
+   starts the workers by role: `outputs` for a run, `lsp` for the language server (D113). Nothing
+   runs without the reader's action unless the page marks a playground `autorun` (D123).
+
+## A language package
+
+A package is a directory: a manifest, a TextMate grammar and one or more workers with their
+files. The build assembles it (`packages/build/assemble.ts`), checks
+it with the conformance kit (`packages/conformance`), and puts every package of a site in one
+directory with an `index.json`, the frame documents and the files by hash
+(`packages/build/site.ts`, D68). [guide.md](guide.md) is the route for a language's author;
+[protocol.md](protocol.md) the contract.
+
+## The build and the checks
+
+- **Nix.** The flake (`flake.nix`, `modules/`) builds every package, the npm packages, the
+  templates and the checks. The files directly in `modules/` need only nixpkgs and flake-parts;
+  `modules/dev/` and `modules/templates/` are the partition with inputs of its own
+  (`nix/inputs/`, D70).
+- **`check`** runs every flake check: lint and types, the unit tests, the browser tests in
+  three browsers side by side (D146), the sandbox's goldens, the licences, the sizes report, and
+  `doc-paths`, which fails for a path or a link in the documents that leads nowhere (D144).
+- **Printed files** come from the code by a command and are never edited by hand
+  (`.claude/rules/writing.md`, "Printed files").
+
+## Where to go next
+
+- `AGENTS.md`: the hard rules, the layout, the commands.
+- `.claude/rules/`: the conventions of an area, for TypeScript, Nix, tests, the protocol and the
+  sandbox.
+- `CONTRIBUTING.md`: the licences by part and the sign-off.
