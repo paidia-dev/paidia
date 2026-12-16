@@ -13,6 +13,7 @@ import type { Channel } from "../kernel/channel.ts";
 import type { Asking, EngineState } from "../kernel/engine.ts";
 import type { Grammar } from "../kernel/grammar.ts";
 import { type Disposer, type Handler, type Owner, Peer } from "../kernel/peer.ts";
+import { freeze } from "../protocol/freeze.ts";
 import {
   type Infer,
   type Item,
@@ -131,7 +132,8 @@ export function fakeLanguage(options: {
     for (const { value, close } of kept) close?.(value as never);
   });
   const entry = {
-    manifest: options.manifest,
+    // Frozen to its leaves, as the catalog freezes what it validated.
+    manifest: freeze(structuredClone(options.manifest)),
     base: new URL("https://example.test/pg/toy/"),
     root: new URL("https://example.test/pg/index.json"),
     index: {},

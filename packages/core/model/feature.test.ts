@@ -112,7 +112,7 @@ describe("a feature on the model core", () => {
     expect(model.installed("acme.other" as never) !== undefined).toBe(false);
   });
 
-  it("gives a site's feature the package's facts and a copy of its directory, once loaded (D137)", async () => {
+  it("gives a site's feature the package's facts and its frozen manifest, once loaded (D137)", async () => {
     const model = modelOf();
     let host!: FeatureHost;
     model.use(third("acme.p", (given) => (host = given)));
@@ -125,9 +125,8 @@ describe("a feature on the model core", () => {
     // A copy: what the feature does to it is not the package's.
     if (facts) facts.base.pathname = "/elsewhere/";
     expect(host.package()?.base.href).toBe("https://example.test/pg/toy/");
-    // The manifest is a deep-frozen copy, never the kernel's: a write throws in strict mode.
+    // The manifest is the package's own, frozen to its leaves at load: a write throws in strict mode.
     const given = facts?.manifest as Manifest;
-    expect(given).not.toBe(manifest);
     expect(host.package()?.manifest).toBe(given);
     for (const part of [given, given.workers, given.workers[0], facts?.negotiated])
       expect(Object.isFrozen(part)).toBe(true);

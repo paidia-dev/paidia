@@ -274,22 +274,6 @@ function documentMoved(me: Parts): void {
   touched(me, true);
 }
 
-/** The frozen copies of each loaded package's manifest that features are given, one per package. */
-const manifests = new WeakMap<Connection["package"], Connection["package"]["manifest"]>();
-
-/**
- * A deep-frozen copy of a package's manifest, made once: the kernel reads its own object at each
- * start (placement, files, workers), so a feature never holds it.
- */
-function manifestCopy(facts: Connection["package"]): Connection["package"]["manifest"] {
-  let copy = manifests.get(facts);
-  if (!copy) {
-    copy = freeze(structuredClone(facts.manifest));
-    manifests.set(facts, copy);
-  }
-  return copy;
-}
-
 /** Adds a hook to its set, as an entry of its own: the disposer takes out this one alone. */
 function hook<F>(set: Set<F>, entry: F): () => void {
   set.add(entry);
@@ -321,7 +305,8 @@ function hostFor(me: Parts, feature: Feature | CoreFeature, own: boolean): Featu
       if (!conn) return undefined;
       const facts = conn.package;
       return Object.freeze({
-        manifest: manifestCopy(facts),
+        // Frozen to its leaves at load (D141): the kernel's own, which no feature can change.
+        manifest: facts.manifest,
         base: new URL(facts.base),
         variant: facts.download.variant,
         negotiated: freeze(conn.negotiated),
