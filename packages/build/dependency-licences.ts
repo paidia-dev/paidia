@@ -66,7 +66,7 @@ export const REMOTE: ReadonlySet<string> = new Set([
 ]);
 
 /** The exceptions that only add permissions: `X WITH` one of them is judged by `X`. */
-export const EXCEPTIONS: ReadonlySet<string> = new Set([
+const EXCEPTIONS: ReadonlySet<string> = new Set([
   "Classpath-exception-2.0",
   "GCC-exception-3.1",
   "LLVM-exception",
@@ -227,7 +227,7 @@ function packageOf(specifier: string): string | undefined {
 }
 
 /** The literal specifiers a module imports or re-exports, statically or with `import()`. */
-export function specifiers(code: string): string[] {
+function specifiers(code: string): string[] {
   const found: string[] = [];
   const walk = (node: unknown): void => {
     if (Array.isArray(node)) for (const child of node) walk(child);
