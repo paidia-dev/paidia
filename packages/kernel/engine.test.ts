@@ -2075,4 +2075,21 @@ describe("a worker's faults and the restarts (D147)", () => {
     expect(state.starts).toBe(starts + 1);
     conn.close();
   });
+
+  it("ends a restart that a state listener closes the engine at: no worker starts, and no old one is written to", async () => {
+    const { engine, log, heard } = answering();
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    engine.onState(({ kind }) => kind === "restarting" && engine.close());
+    const before = heard.length;
+    await engine.restart("a worker failed");
+    engine.sync(METHOD.didOpen, {
+      textDocument: { uri, languageId: "toy", version: 1, text: "x" },
+    });
+    await expect(engine.call(METHOD.hover, start)).rejects.toMatchObject({ code: -32002 });
+    await settled();
+    expect(engine.state.kind).toBe("idle");
+    expect(log).toEqual(["start"]);
+    expect(heard).toHaveLength(before);
+  });
 });

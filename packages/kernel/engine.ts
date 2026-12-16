@@ -55,7 +55,7 @@ import {
   closeEngine,
   initializeWorkers,
   NOT_RUNNING,
-  restartWorkers,
+  restartEngine,
   serves,
   WorkersState,
 } from "./engine/workers.ts";
@@ -337,11 +337,7 @@ export class Engine {
   async restart(reason: string): Promise<void> {
     const retry = this.#m.state.kind === "failed" && this.#m.workers.started;
     if (this.#m.state.kind !== "ready" && !retry) return;
-    setState(this.#m, { kind: "restarting", reason });
-    const done = restartWorkers(this.#m, reason);
-    this.#m.workers.restarting = done;
-    await done;
-    if (this.#m.workers.restarting === done) this.#m.workers.restarting = undefined;
+    await restartEngine(this.#m, reason);
   }
 
   /**

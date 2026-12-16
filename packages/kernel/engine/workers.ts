@@ -450,6 +450,21 @@ function receive(me: EngineParts, message: Message, from?: Speaker): void {
 }
 
 /**
+ * Restarts the workers, whatever the state: `Engine.restart` says when one may begin. A state
+ * listener that closes the engine, or starts it anew, at `restarting` ends this restart there.
+ * Never rejects: a failure is the state `failed`.
+ */
+export async function restartEngine(me: EngineParts, reason: string): Promise<void> {
+  const before = me.workers.generation;
+  setState(me, { kind: "restarting", reason });
+  if (me.workers.generation !== before) return;
+  const done = restartWorkers(me, reason);
+  me.workers.restarting = done;
+  await done;
+  if (me.workers.restarting === done) me.workers.restarting = undefined;
+}
+
+/**
  * A worker of `mine` that ran failed (D147). The workers restart at once, unless running workers
  * failed `FAILURES_BEFORE_PAUSE` times within `FAILURE_WINDOW_MS`: then they stop, the engine is
  * `failed` with the reason, and the next run or activation starts them again with the count at
@@ -496,7 +511,7 @@ function stopWorkers(me: EngineParts, reason: Error): Generation {
  * Starts the workers that ran again, then replays `initialize` and the open documents. Never
  * rejects: a failure is the state `failed`.
  */
-export async function restartWorkers(me: EngineParts, reason: string): Promise<void> {
+async function restartWorkers(me: EngineParts, reason: string): Promise<void> {
   // The workers that ran start again; roles that never started stay so.
   const running = [...me.workers.ran].sort((a, b) => a - b);
   const mine = stopWorkers(me, new Restarted(reason));
