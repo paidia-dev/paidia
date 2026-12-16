@@ -472,6 +472,12 @@ describe.concurrent("the kit's checks of D67", () => {
         "server:js: run option mode=upper",
         "server:js: graph follows the cursor (start)",
         "server:js: graph follows the cursor (end)",
+        "server:js: session runs in a session",
+        "server:js: session runs again in it",
+        "server:js: session runs in another session",
+        "server:js: session runs in a session named constructor",
+        "server:js: session forgets a session",
+        "server:js: session runs again after the reset",
         "l10n de",
       ])
         expect(checks).toContain(name);
@@ -489,7 +495,10 @@ describe.concurrent("the kit's checks of D67", () => {
       );
     });
 
-    it("fails a value of an option that the worker cannot produce", async () => {
+    // The worker never answers the value it throws on: the kit waits for it, then goes on.
+    it("fails a value of an option that the worker cannot produce", {
+      timeout: 90_000,
+    }, async () => {
       const dir = await echo((s) =>
         s.replace(
           'm.params.options.mode === "upper"',

@@ -78,7 +78,7 @@ test("outputs lists the tabs a playground shows", async ({ page }) => {
   await q.locator(".pg-run").click();
   await expect(q.locator(".pg-output")).toContainText('echo "q"');
   await q.evaluate((e) => e.setAttribute("tabs", "all"));
-  await expect(q.locator(".pg-tab")).toHaveText(["Output", "Lines", "Graph", "Rich"]);
+  await expect(q.locator(".pg-tab")).toHaveText(["Output", "Lines", "Graph", "Rich", "Session"]);
 });
 
 test("tabs follow the tabs pattern: one tab stop, arrow keys, panel named by its tab", {
@@ -88,7 +88,7 @@ test("tabs follow the tabs pattern: one tab stop, arrow keys, panel named by its
   const q = page.locator("#q");
   await q.evaluate((e) => e.setAttribute("tabs", "all"));
   const tabs = q.locator(".pg-tab");
-  await expect(tabs).toHaveCount(4);
+  await expect(tabs).toHaveCount(5);
   await expect(tabs.nth(0)).toHaveAttribute("tabindex", "0");
   await expect(tabs.nth(1)).toHaveAttribute("tabindex", "-1");
   const panel = q.locator('[role="tabpanel"]');
@@ -108,11 +108,11 @@ test("tabs follow the tabs pattern: one tab stop, arrow keys, panel named by its
     (await tabs.nth(1).getAttribute("id")) ?? "",
   );
   await page.keyboard.press("End");
-  await expect(tabs.nth(3)).toBeFocused();
+  await expect(tabs.nth(4)).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press("ArrowLeft");
-  await expect(tabs.nth(3)).toBeFocused();
+  await expect(tabs.nth(4)).toBeFocused();
 });
 
 test("a renderer frame gets the page's tokens where its item is shown, each at most 200 characters", {

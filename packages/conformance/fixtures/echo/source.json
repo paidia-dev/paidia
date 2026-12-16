@@ -99,6 +99,18 @@
         "text/html",
         "application/vnd.echo.shout+json"
       ]
+    },
+    {
+      "id": "session",
+      "title": "Session",
+      "triggers": [
+        "demand"
+      ],
+      "kinds": [
+        "text/plain"
+      ],
+      "timeoutMs": 1000,
+      "session": true
     }
   ],
   "examples": [

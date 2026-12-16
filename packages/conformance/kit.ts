@@ -849,7 +849,12 @@ async function checkVariant(
         firstLine?: number;
         context?: { name: string; text: string; role: "tests" }[];
         /** The run's inputs (D84), as the host sends them. */
-        inputs?: { stdin?: string; argv?: string[]; options?: Record<string, string> };
+        inputs?: {
+          stdin?: string;
+          argv?: string[];
+          options?: Record<string, string>;
+          session?: string;
+        };
         /** Where the caret is, for an output that needs a position: the start by default. */
         caret?: "start" | "end";
       } = {},
@@ -1066,6 +1071,39 @@ async function checkVariant(
             await answer(`${output.id} option ${option.id}=${value.id}`, output, trigger, {
               inputs: { options: { [option.id]: value.id } },
             });
+        // session (D98): runs in one environment, in another, then that environment forgotten
+        // and both released, as a host does when the reader resets and the playgrounds go. A
+        // name is the page's: one that names a property of every object is a name like another.
+        if (output.session) {
+          const named = (session: string) => ({ inputs: { session } });
+          await answer(`${output.id} runs in a session`, output, trigger, named("conformance"));
+          await answer(`${output.id} runs again in it`, output, trigger, named("conformance"));
+          await answer(`${output.id} runs in another session`, output, trigger, named("other"));
+          await answer(
+            `${output.id} runs in a session named constructor`,
+            output,
+            trigger,
+            named("constructor"),
+          );
+          const check = at(`${output.id} forgets a session`);
+          await client
+            .request(METHODS.reset, { session: "conformance" }, { timeoutMs: patience })
+            .result.then(
+              (result) =>
+                note(check, result === null, result === null ? undefined : "answered a result"),
+              (e: unknown) => note(check, false, String(e)),
+            );
+          await answer(
+            `${output.id} runs again after the reset`,
+            output,
+            trigger,
+            named("conformance"),
+          );
+          client.notify(METHODS.release, {
+            refs: [],
+            sessions: ["conformance", "other", "constructor"],
+          });
+        }
         // follow: asked again at another caret, as a host does when the cursor moves.
         if (output.follow) {
           await answer(`${output.id} follows the cursor (start)`, output, "demand", {

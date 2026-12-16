@@ -22,11 +22,15 @@ function diagnostics(uri) {
       });
   send({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: { uri: uri, diagnostics: out } });
 }
+// Sessions (docs/plan.md D98): one environment per name, counting its runs and the words its
+// runs defined (a line "def w"); gone with the worker, or when the host resets or releases it.
+var sessions = new Map();
 var OUTPUTS = [
   { id: "run", title: "Output", triggers: ["run"], takes: ["stdin", "argv"], options: [{ id: "mode", title: "Mode", values: [{ id: "as-is", title: "As is" }, { id: "upper", title: "Upper case" }] }], kinds: ["text/plain", "text/x-ansi"] },
   { id: "lines", title: "Lines", triggers: ["change"], kinds: ["application/vnd.playground.table+json", "application/vnd.playground.diagnostics+json"] },
   { id: "graph", title: "Graph", triggers: ["demand"], needs: "position", follow: "cursor", kinds: ["application/vnd.playground.graph+json"] },
   { id: "rich", title: "Rich", triggers: ["demand"], kinds: ["text/html", "application/vnd.echo.shout+json"] },
+  { id: "session", title: "Session", triggers: ["demand"], session: true, timeoutMs: 1000, kinds: ["text/plain"] },
 ];
 addEventListener("message", function (event) {
   var m = JSON.parse(event.data);
@@ -40,7 +44,18 @@ addEventListener("message", function (event) {
     diagnostics(m.params.textDocument.uri);
     return;
   }
+  if (m.method === "playground/release") {
+    (m.params.sessions || []).forEach(function (name) {
+      sessions.delete(name);
+    });
+    return;
+  }
   if (m.id === undefined) return;
+  if (m.method === "playground/reset") {
+    if (m.params && m.params.session !== undefined) sessions.delete(m.params.session);
+    else sessions.clear();
+    return send({ jsonrpc: "2.0", id: m.id, result: null });
+  }
   if (m.method === "initialize")
     return send({
       jsonrpc: "2.0",
@@ -89,12 +104,38 @@ addEventListener("message", function (event) {
     if (m.params.output === "run") {
       // Input up front (docs/protocol.md §5.2): the mode is the reader's choice; stdin and argv follow the text.
       if (m.params.options && m.params.options.mode === "upper") text = text.toUpperCase();
+      // The context role document is for an output that keeps a session (D98): say if one came.
+      (m.params.context || []).forEach(function (c) {
+        if (c.role === "document") text += " [document context]";
+      });
       if (m.params.stdin !== undefined) text += m.params.stdin;
       if (m.params.argv !== undefined) text += m.params.argv.join(" ");
       return started.then(function (greeting) {
         send({ jsonrpc: "2.0", method: "playground/items", params: { request: m.id, items: [{ kind: "text/plain", data: greeting }] } });
         send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: text } }] } });
       });
+    }
+    if (m.params.output === "session") {
+      // A run that sends its own text (the role document) evaluates that, not the open document.
+      (m.params.context || []).forEach(function (c) {
+        if (c.role === "document") text = c.text;
+      });
+      // A document that starts with "hang" never answers: the host's limit restarts the worker.
+      if (text.indexOf("hang") === 0) return;
+      var name = m.params.session;
+      var env = name === undefined ? undefined : sessions.get(name);
+      if (!env) env = { runs: 0, words: new Map() };
+      if (name !== undefined) sessions.set(name, env);
+      env.runs++;
+      var said = ["session " + (name === undefined ? "none" : name) + ": run " + env.runs];
+      text.split("\n").forEach(function (l) {
+        var def = /^def (\S+)/.exec(l);
+        var use = /^use (\S+)/.exec(l);
+        if (l === "size") said.push("size: " + text.split("\n").length);
+        if (def) env.words.set(def[1], true);
+        if (use) said.push(use[1] + ": " + (env.words.has(use[1]) ? "defined" : "undefined"));
+      });
+      return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: [{ kind: "text/plain", data: said.join("\n") }] } });
     }
     if (m.params.output === "rich")
       return send({
