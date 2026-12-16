@@ -387,7 +387,11 @@ export const API: ElementApi[] = [
       m("code-actions-label", "", "Code actions' label."),
       m("activate", "", "The Activate button, where the page names `activate` in `toolbar`."),
       m("activate-label", "", "Activate's label."),
-      m("copy", "", "The Copy button, where the page names `copy` in `toolbar`."),
+      m(
+        "copy",
+        "",
+        'The Copy button, where the page names `copy` in `toolbar`. After a press it says "Copied" for about 2 s, in the room its label keeps.',
+      ),
       m("copy-label", "", "Copy's label."),
       m(
         "download",
@@ -531,7 +535,11 @@ export const API: ElementApi[] = [
       m("--format", "", "Formats the code with the language server (D94)."),
       m("--rename", "", "Opens the box for the new name of the name at the cursor."),
       m("--code-actions", "", "Lists the language server's code actions at the cursor."),
-      m("--copy", "", "Copies the code to the clipboard."),
+      m(
+        "--copy",
+        "",
+        'Copies the code to the clipboard; the playground\'s live region then says "Copied" once, and its Copy button, if it draws one, says it for about 2 s.',
+      ),
       m("--download", "", "Saves the program as a ZIP file: the code and the project's files."),
       m(
         "--diff",
@@ -564,7 +572,8 @@ export const API: ElementApi[] = [
     attributes: attributesOf(CONTROL_ATTRIBUTES, {
       for: "The id of the `paidia-playground` to control.",
       name: "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`, `format`, `rename`, `code-actions`, `copy`, `download`) or one the site defined with `defineControl`.",
-      output: "The output a control such as Run or Refresh is for; every output by default.",
+      output:
+        "The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none.",
       unstyled: "Leaves out the default look; what function needs stays.",
       load: LOAD_DOC,
     }),

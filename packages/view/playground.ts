@@ -17,10 +17,12 @@
  * `::part()`.
  */
 import {
+  acknowledgement,
   type Activity,
   controlNamed,
   isBuiltIn,
   loadControl,
+  onAcknowledgement,
   playgroundActivity,
   playgroundFailure,
 } from "../core/controls/index.ts";
@@ -291,6 +293,34 @@ export function mountPlayground(
     return "";
   }
 
+  /** The status the live region last said, and the acknowledgement it says now (D143). */
+  let spoken = "";
+  let acknowledged = "";
+
+  /** Says the status when it changed: a polite region says each change of its text. */
+  function sayStatus(): void {
+    const text = said();
+    if (text === spoken) return;
+    spoken = text;
+    acknowledged = "";
+    setText(sr, text);
+  }
+
+  /**
+   * Says a press's acknowledgement ("Copied", D143) once when it begins, whichever view drew the
+   * control; when it ends the region empties, so the status it held before is not said again.
+   */
+  function sayAcknowledgement(): void {
+    const now = acknowledgement(pg);
+    if (now) {
+      acknowledged = t()(now.said);
+      setText(sr, acknowledged);
+    } else if (acknowledged !== "") {
+      acknowledged = "";
+      setText(sr, "");
+    }
+  }
+
   /** Arrow keys, Home and End move between the tabs, as the tabs pattern asks. */
   function moveTab(event: KeyboardEvent, from: string): void {
     const ids = shown.tabs.map((o) => o.id);
@@ -394,7 +424,7 @@ export function mountPlayground(
   function drawStatus(): void {
     const tr = t();
     set(root, "data-language", pg.language?.id);
-    setText(sr, said());
+    sayStatus();
     indicator.set(playgroundActivity(pg, now, tr));
     const running = pg.state.running.length > 0;
     if (running && !clock) {
@@ -590,6 +620,7 @@ export function mountPlayground(
     for (const p of Object.values(parts)) p.draw();
   };
   const offMessages = messages.subscribe(drawAll);
+  const offSaid = onAcknowledgement(pg, sayAcknowledgement);
 
   return {
     update(next) {
@@ -600,6 +631,7 @@ export function mountPlayground(
       destroyed = true;
       for (const p of Object.values(parts)) p.off();
       offMessages();
+      offSaid();
       seen?.disconnect();
       if (clock) clearInterval(clock);
       indicator.destroy();

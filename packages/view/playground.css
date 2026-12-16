@@ -418,6 +418,18 @@
     justify-content: center;
     gap: var(--pg-space-1, var(--pgd-space-1));
   }
+  /* A control that may say something (D143) stacks its label and the texts it may say in one
+     cell, the hidden ones invisible: it is as wide as the widest in every language (D106). */
+  .pg-says {
+    display: inline-grid;
+    justify-items: center;
+  }
+  .pg-says > * {
+    grid-area: 1 / 1;
+  }
+  .pg-ghost {
+    visibility: hidden;
+  }
   .pg-examples {
     padding-inline: var(--pg-space-2, var(--pgd-space-2));
   }

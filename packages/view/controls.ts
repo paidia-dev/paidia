@@ -9,9 +9,16 @@
  * (`<svg slot="run-icon">`, `<span slot="run-label">`); the button's name and tooltip stay the
  * words, so an icon-only button is still named. Every drawn control passes the reader's event
  * to the model and names its act (`data-pg-act`, D115); a control with a key says it
- * (`aria-keyshortcuts`, `keys.ts`).
+ * (`aria-keyshortcuts`, `keys.ts`). A button draws itself again when a press's acknowledgement
+ * ("Copied", D143) begins or ends, which is the controls' and not the model's.
  */
-import { type BoundControl, control, type ViewFacts } from "../core/controls/index.ts";
+import {
+  type BoundControl,
+  control,
+  controlNamed,
+  onAcknowledgement,
+  type ViewFacts,
+} from "../core/controls/index.ts";
 import type { Playground } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
 import { h, set, setText } from "./dom.ts";
@@ -99,11 +106,23 @@ function drawButton(
   env: ControlEnv,
 ): DrawnControl {
   const labelText = document.createTextNode("");
-  const label = h(
-    "span",
-    { class: "pg-label", part: `${part}-label` },
-    h("slot", { name: `${part}-label` }, labelText),
-  );
+  const slot = h("slot", { name: `${part}-label` }, labelText);
+  // A control that may say something (`says`, D143) stacks its label and each of those texts,
+  // hidden, in one grid cell: the button is as wide as the widest, so saying one moves nothing.
+  const says = controlNamed(name)?.says ?? [];
+  const ghost = () => h("span", { class: "pg-ghost", "aria-hidden": "true" });
+  const rest = ghost();
+  const ghosts = says.map(ghost);
+  const label =
+    says.length === 0
+      ? h("span", { class: "pg-label", part: `${part}-label` }, slot)
+      : h(
+          "span",
+          { class: "pg-label pg-says", part: `${part}-label` },
+          h("span", {}, slot),
+          rest,
+          ...ghosts,
+        );
   const size = h("span", { class: "pg-size", part: `${part}-size` });
   const gap = document.createTextNode(" ");
   const button = h(
@@ -132,6 +151,13 @@ function drawButton(
       if (hidden) return;
       const words = s.words ?? (s.detail ? `${s.label} ${s.detail}` : s.label);
       setText(labelText, s.label);
+      if (says.length > 0) {
+        const t = env.translator();
+        const said = says.map((key) => t(key));
+        // The label at rest: the one shown while the control says nothing.
+        if (!said.includes(s.label)) setText(rest, s.label);
+        for (const [i, text] of said.entries()) setText(ghosts[i] as HTMLElement, text);
+      }
       set(button, "aria-label", words);
       set(button, "title", words);
       set(button, "disabled", s.disabled ?? false);
@@ -148,13 +174,17 @@ function drawButton(
     },
   };
   state.update();
+  const offSaid = onAcknowledgement(env.pg, state.update);
   return {
     node: button,
     get hidden() {
       return hidden;
     },
     update: state.update,
-    destroy: () => named?.(),
+    destroy() {
+      named?.();
+      offSaid();
+    },
   };
 }
 

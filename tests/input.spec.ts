@@ -2,24 +2,53 @@
  * Input up front, copy and download (docs/plan.md D91): the fields an output asks for sit
  * below the code and their values reach the run of `echo-input`, the echo fixture with its input declared; Copy and Download act on the
  * reader's press (the browser's own input) and Download is not there for a package from
- * outside the site's sources. One page, one scenario, with a step for each behaviour.
+ * outside the site's sources. Copy of an output copies its text, and a press that copied says
+ * "Copied" for 2 s, in the button and once in the live region, moving nothing; a site's control
+ * says its own the same way (D143). One page, one scenario, with a step for each behaviour.
  */
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
 
 const PAGE = [
   "<!doctype html>",
   '<html lang="en"><head><meta charset="utf-8"><title>input</title>',
   '<link rel="stylesheet" href="/element/static.css">',
+  '<script type="module" src="/input-site.js"></script>',
   '<script type="module" src="/element/define.js"></script></head>',
   "<body><main>",
   '<paidia-playground id="p" language="echo" base="/" title="My demo" argv="--page" inputs toolbar="run copy download"><pre><code>hello</code></pre></paidia-playground>',
   '<button id="cmd" type="button" commandfor="p" command="--copy">Copy by command</button>',
+  '<paidia-control id="co" for="p" name="copy" output="run"></paidia-control>',
+  '<paidia-control id="sv" for="p" name="acme.copied"></paidia-control>',
+  '<div lang="en-XA"><paidia-playground id="xa" language="echo" base="/" toolbar="run copy"><pre><code>xa</code></pre></paidia-playground></div>',
   '<paidia-playground id="alien" language="echo" base="/chat/paidia/" toolbar="run copy download"><pre><code>alien</code></pre></paidia-playground>',
   '<paidia-playground id="only" language="echo" base="/" inputs="stdin"><pre><code>only</code></pre></paidia-playground>',
   "</main></body></html>",
 ].join("\n");
+
+/**
+ * A site's control with a view of its own (D124) whose trusted press says "Copied" (D143), defined
+ * before the elements are.
+ */
+const SITE = `import { defineControl } from "/element/controls.js";
+defineControl({
+  name: "acme.copied",
+  says: ["copied"],
+  state: (s, t) => ({ label: t(s.acknowledged ?? "copy") }),
+  press: (pg, event) => (event?.isTrusted ? { said: "copied" } : undefined),
+  view(host, control, context) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "acme-copied";
+    button.addEventListener("click", (event) => void control.press(event));
+    host.append(button);
+    const draw = () => { button.textContent = control.state(context.translator()).label; };
+    draw();
+    return { update: draw, destroy: () => button.remove() };
+  },
+});
+`;
 
 /** The same language without `inputs`, over a program in the store that carries input. */
 const OFF = [
@@ -41,6 +70,11 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
   await page.route(`${FULL}/input-off.html`, (route) =>
     route.fulfill({ contentType: "text/html", body: OFF }),
   );
+  await page.route(`${FULL}/input-site.js`, (route) =>
+    route.fulfill({ contentType: "text/javascript", body: SITE }),
+  );
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
   if (browserName === "chromium")
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await test.step("without `inputs` no field is drawn, no chunk of them or of input during a run loads (D97), and a run sends no stored input", async () => {
@@ -91,6 +125,8 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
   await page.goto(`${FULL}/input-test.html`);
   const own = page.locator("#p");
   await expect(own.locator(".pg-toolbar")).toBeVisible();
+  // Copy of an output that has no text yet cannot be pressed (D143).
+  await expect(page.locator("#co button")).toBeDisabled();
 
   await test.step("the fields are below the code, argv starts as the page's text", async () => {
     const fields = own.locator(".pg-input");
@@ -123,14 +159,74 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     await expect(own.locator(".pg-output")).toContainText("HELLO|INtwo words three");
   });
 
-  // The clipboard permission is Chromium's to grant: the other browsers skip this step.
-  await test.step("Copy puts the code on the clipboard", async () => {
+  // The clipboard permission is Chromium's to grant, and only there does the test read it.
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  const live = own.locator('.pg-sr[role="status"]');
+  /** The label a button shows: the first of the texts its label stacks (D143). */
+  const shown = (button: Locator) => button.locator(".pg-says > span").first();
+  const boxesOf = (nodes: Locator) => () =>
+    nodes.evaluateAll((all) => all.map((n) => n.getBoundingClientRect().toJSON()));
+  await test.step("Copy puts the code on the clipboard, says Copied for 2 s and moves nothing", async () => {
+    const copy = own.locator("[part=copy]");
+    const boxes = boxesOf(own.locator("[part=run], [part=copy], [part=download], .pg-language"));
+    const before = await boxes();
+    if (browserName === "chromium") {
+      await page.evaluate(() => navigator.clipboard.writeText("old"));
+      // A script's click is no press: nothing is copied and nothing said.
+      await copy.dispatchEvent("click");
+      await expect(shown(copy)).toHaveText("Copy");
+      expect(await clipboard()).toBe("old");
+    }
+    await copy.click();
+    await expect(shown(copy)).toHaveText("Copied");
+    await expect(live).toHaveText("Copied");
+    expect(await boxes()).toEqual(before);
+    if (browserName === "chromium") expect(await clipboard()).toBe("hello");
+    await expect(shown(copy)).toHaveText("Copy", { timeout: 4000 });
+    // When it ends, the region empties: the status it held before is not said again.
+    await expect(live).toHaveText("");
+    expect(await boxes()).toEqual(before);
     if (browserName !== "chromium") return;
-    await own.getByRole("button", { name: "Copy", exact: true }).click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("hello");
     await page.evaluate(() => navigator.clipboard.writeText("old"));
     await page.locator("#cmd").click();
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("hello");
+    await expect.poll(clipboard).toBe("hello");
+  });
+
+  await test.step("Copy of an output copies its text, and a site's control says Copied the same way", async () => {
+    const co = page.locator("#co button");
+    await expect(shown(co)).toHaveText("Copy output");
+    await expect(co).toBeEnabled();
+    const width = boxesOf(co);
+    const before = await width();
+    await co.click();
+    await expect(shown(co)).toHaveText("Copied");
+    expect(await width()).toEqual(before);
+    await expect(live).toHaveText("Copied");
+    if (browserName === "chromium") expect(await clipboard()).toContain("HELLO|INtwo words three");
+    await expect(shown(co)).toHaveText("Copy output", { timeout: 4000 });
+    expect(await width()).toEqual(before);
+    await expect(live).toHaveText("");
+    const sv = page.locator("#sv .acme-copied");
+    await expect(sv).toHaveText("Copy");
+    await sv.click();
+    await expect(sv).toHaveText("Copied");
+    await expect(live).toHaveText("Copied");
+    await expect(sv).toHaveText("Copy", { timeout: 4000 });
+    await expect(live).toHaveText("");
+    expect(errors).toEqual([]);
+  });
+
+  await test.step("under the pseudo-locale en-XA, 40 % longer, Copied moves nothing either", async () => {
+    const xa = page.locator("#xa");
+    const copy = xa.locator("[part=copy]");
+    const boxes = boxesOf(xa.locator("[part=run], [part=copy], .pg-language"));
+    const resting = await shown(copy).textContent();
+    const before = await boxes();
+    await copy.click();
+    await expect(shown(copy)).not.toHaveText(resting ?? "");
+    expect(await boxes()).toEqual(before);
+    await expect(shown(copy)).toHaveText(resting ?? "", { timeout: 4000 });
+    expect(await boxes()).toEqual(before);
   });
 
   await test.step("Download saves a ZIP named after the title, with the code and the project's files", async () => {

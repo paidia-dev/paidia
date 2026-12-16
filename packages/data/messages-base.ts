@@ -28,6 +28,8 @@ export const english: Readonly<Messages> = Object.freeze({
   rename: "Rename",
   codeActions: "Code actions",
   copy: "Copy",
+  copyOutput: "Copy output",
+  copied: "Copied",
   download: "Download",
   inputStdin: "Input",
   inputArgv: "Arguments",

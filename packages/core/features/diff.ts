@@ -3,7 +3,7 @@
  * reader pinned to compare against. A pane with `compare`, the `diff` control and `diff()` load
  * it with their first use; a page that compares nothing never downloads it, nor the line diff.
  */
-import { itemsToText } from "../../protocol/items.ts";
+import { itemsToText } from "../../protocol/items-text.ts";
 import { type LineDiff, diffText } from "../diff.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";

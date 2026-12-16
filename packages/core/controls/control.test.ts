@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { createTranslator, type MessageKey } from "../i18n.ts";
 import type { PlaygroundCore } from "../facade.ts";
 import { english } from "../../data/messages.ts";
@@ -7,6 +7,8 @@ import { CONTROLS } from "./builtin.ts";
 import { createModel } from "../model/model.ts";
 import { pressControl, strokeOf } from "./control.ts";
 import {
+  ACKNOWLEDGED_MS,
+  acknowledgement,
   type ControlSnapshot,
   control,
   controlNamed,
@@ -17,6 +19,7 @@ import {
   keyed,
   keyOf,
   loadControl,
+  onAcknowledgement,
   onKeyed,
 } from "./index.ts";
 
@@ -550,6 +553,7 @@ describe("keys", () => {
 
   test("a listener that throws is reported, and the others still hear", () => {
     const error = new Error("listener");
+    vi.useFakeTimers();
     const reported = vi.fn();
     vi.stubGlobal("reportError", reported);
     const heard = vi.fn();
@@ -608,9 +612,49 @@ describe("Copy and Download, which load on demand", () => {
       for (const key of c?.messages ?? []) expect(english).toHaveProperty(key as MessageKey);
   });
 
-  test("Copy is named for the code", async () => {
+  test("Copy is named for the code, or for an output, which it cannot copy while it has no text", async () => {
     const copy = await loadControl("copy");
     expect(copy?.state(snap(), t)).toEqual({ label: "Copy" });
+    expect(copy?.state(snap({ output: "run" }), t)).toEqual({
+      label: "Copy output",
+      disabled: true,
+    });
+    const blank = { snapshot: 1, output: "run", language: "echo", status: "ok" } as const;
+    const outputs = (data: string) => ({
+      run: { ...blank, items: [{ kind: "text/plain" as const, data }] },
+    });
+    expect(copy?.state(snap({ output: "run", outputs: outputs("") }), t)?.disabled).toBe(true);
+    expect(copy?.state(snap({ output: "run", outputs: outputs("hi") }), t)).toEqual({
+      label: "Copy output",
+    });
+    expect(copy?.state(snap({ acknowledged: "copied" }), t)).toEqual({ label: "Copied" });
+  });
+
+  test("Copy of an output writes its text form, plain text only, and says the key, not the text", async () => {
+    const writeText = vi.fn(async () => {});
+    const write = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText, write } });
+    await loadControl("copy");
+    const items = [
+      { kind: "text/plain", data: "a<b>\n" },
+      { kind: "text/html", data: "<b>bold</b>" },
+      { kind: "text/markdown", data: "**strong**" },
+    ];
+    const outputs = {
+      run: { snapshot: 1, output: "run", language: "echo", status: "ok", items },
+    };
+    const { pg } = fakePlayground({ code: "code", snapshot: snap({ outputs: outputs as never }) });
+    const press = { isTrusted: true, type: "click", timeStamp: performance.now() } as Event;
+    await control(pg, "copy", () => ({ output: "run" })).press(press);
+    expect(writeText).toHaveBeenCalledWith("a<b>\n");
+    expect(write).not.toHaveBeenCalled();
+    expect(acknowledgement(pg)).toEqual({ control: "copy", output: "run", said: "copied" });
+    expect(control(pg, "copy", () => ({ output: "run" })).state(t).label).toBe("Copied");
+    // The playground's own Copy did not say it: its label stays.
+    expect(control(pg, "copy").state(t).label).toBe("Copy");
+    await control(pg, "copy").press(press);
+    expect(writeText).toHaveBeenLastCalledWith("code");
+    vi.unstubAllGlobals();
   });
 
   test("Download is not there for a package from outside the site, nor for one output", async () => {
@@ -622,6 +666,25 @@ describe("Copy and Download, which load on demand", () => {
     expect(download?.state(snap({ output: "run" }), t)?.hidden).toBe(true);
   });
 
+  test("Copy of an output puts no terminal control on the clipboard", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    await loadControl("copy");
+    const items = [
+      { kind: "text/plain", data: "a\u001b[201~b\r\nc\u0000\u009b" },
+      { kind: "text/x-ansi", data: { stream: "stdout", text: "\u001b[201~x\rz\t\u200f" } },
+    ];
+    const outputs = {
+      run: { snapshot: 1, output: "run", language: "echo", status: "ok", items },
+    };
+    const { pg } = fakePlayground({ snapshot: snap({ outputs: outputs as never }) });
+    const press = { isTrusted: true, type: "click", timeStamp: performance.now() } as Event;
+    await control(pg, "copy", () => ({ output: "run" })).press(press);
+    // CR and CRLF become a line break; C0 but tab and line break, DEL and C1 go; bidi marks stay.
+    expect(writeText).toHaveBeenCalledWith("a[201~b\nc[201~x\nz\t\u200f");
+    vi.unstubAllGlobals();
+  });
+
   test("neither acts on a call that is not a trusted press", async () => {
     const write = vi.fn();
     vi.stubGlobal("navigator", { clipboard: { writeText: write } });
@@ -629,7 +692,157 @@ describe("Copy and Download, which load on demand", () => {
     const pg = { code: "secret" } as unknown as PlaygroundCore;
     await copy?.press?.(pg, undefined, snap());
     await copy?.press?.(pg, new Event("click"), snap());
+    const items = [{ kind: "text/plain" as const, data: "out" }];
+    const outputs = {
+      run: { snapshot: 1 as const, output: "run", language: "e", status: "ok" as const, items },
+    };
+    expect(
+      await copy?.press?.(pg, new Event("click"), snap({ output: "run", outputs })),
+    ).toBeUndefined();
+    const bound = fakePlayground({ code: "secret" }).pg;
+    await control(bound, "copy").press(new Event("click"));
     expect(write).not.toHaveBeenCalled();
+    expect(acknowledgement(bound)).toBeUndefined();
     vi.unstubAllGlobals();
+  });
+});
+
+describe("a press's acknowledgement (D143)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  /** A site's control whose press gives back what `said` returns. */
+  let n = 0;
+  const saying = (result: () => unknown) => {
+    const name = `acme.says${++n}`;
+    defineControl({
+      name,
+      says: ["copied", "copy"],
+      state: (s, tr) => ({ label: s.acknowledged ? tr(s.acknowledged) : "Say" }),
+      press: () => result() as never,
+    });
+    return name;
+  };
+
+  test("state reads it only for the same name and output; the end notifies once and clears it", async () => {
+    vi.useFakeTimers();
+    const { pg } = fakePlayground();
+    const name = saying(() => ({ said: "copied" }));
+    const forX = control(pg, name, () => ({ output: "x" }));
+    const own = control(pg, name);
+    const heard = vi.fn();
+    onAcknowledgement(pg, heard);
+    const viaBound = vi.fn();
+    forX.subscribe(viaBound);
+    await forX.press();
+    expect(acknowledgement(pg)).toEqual({ control: name, output: "x", said: "copied" });
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(viaBound).toHaveBeenCalledTimes(1);
+    expect(forX.state(t).label).toBe("Copied");
+    expect(own.state(t).label).toBe("Say");
+    expect(control(pg, name, () => ({ output: "y" })).state(t).label).toBe("Say");
+    vi.advanceTimersByTime(ACKNOWLEDGED_MS - 1);
+    expect(acknowledgement(pg)).toBeDefined();
+    vi.advanceTimersByTime(1);
+    expect(acknowledgement(pg)).toBeUndefined();
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect(forX.state(t).label).toBe("Say");
+    vi.advanceTimersByTime(ACKNOWLEDGED_MS * 2);
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  test("a second press within the time starts it again, with a new record", async () => {
+    vi.useFakeTimers();
+    const { pg } = fakePlayground();
+    const bound = control(
+      pg,
+      saying(() => ({ said: "copied" })),
+    );
+    await bound.press();
+    const first = acknowledgement(pg);
+    vi.advanceTimersByTime(ACKNOWLEDGED_MS - 500);
+    await bound.press();
+    const second = acknowledgement(pg);
+    expect(second).toEqual(first);
+    expect(second).not.toBe(first);
+    vi.advanceTimersByTime(ACKNOWLEDGED_MS - 1);
+    expect(acknowledgement(pg)).toBe(second);
+    vi.advanceTimersByTime(1);
+    expect(acknowledgement(pg)).toBeUndefined();
+  });
+
+  test("another control's press replaces it", async () => {
+    vi.useFakeTimers();
+    const { pg } = fakePlayground();
+    const one = control(
+      pg,
+      saying(() => ({ said: "copied" })),
+    );
+    const other = control(
+      pg,
+      saying(() => ({ said: "copy" })),
+    );
+    await one.press();
+    await other.press();
+    expect(acknowledgement(pg)).toMatchObject({ control: other.name, said: "copy" });
+    expect(one.state(t).label).toBe("Say");
+    expect(other.state(t).label).toBe("Copy");
+  });
+
+  test("a press that throws, or gives no key the translator has, says nothing", async () => {
+    const { pg } = fakePlayground();
+    const heard = vi.fn();
+    onAcknowledgement(pg, heard);
+    const results: (() => unknown)[] = [
+      () => {
+        throw new Error("no");
+      },
+      () => 42,
+      () => "copied",
+      () => ({ said: "acme.unknown" }),
+      () => ({ said: "Copied!" }),
+      () => ({ said: 1 }),
+      () => Object.create({ said: "copied" }),
+    ];
+    for (const result of results) await control(pg, saying(result)).press();
+    expect(acknowledgement(pg)).toBeUndefined();
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  test("a key the control's says leaves out says nothing, with one warning", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { pg } = fakePlayground();
+    const name = `acme.unlisted${++n}`;
+    defineControl({
+      name,
+      says: ["copy"],
+      state: () => ({ label: "Say" }),
+      press: () => ({ said: "copied" }),
+    });
+    await control(pg, name).press();
+    await control(pg, name).press();
+    expect(acknowledgement(pg)).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toContain(name);
+    warn.mockRestore();
+  });
+
+  test("a listener that throws is reported, and the others still hear", async () => {
+    vi.useFakeTimers();
+    const reported = vi.fn();
+    vi.stubGlobal("reportError", reported);
+    const { pg } = fakePlayground();
+    const after = vi.fn();
+    onAcknowledgement(pg, () => {
+      throw new Error("listener");
+    });
+    onAcknowledgement(pg, after);
+    await control(
+      pg,
+      saying(() => ({ said: "copied" })),
+    ).press();
+    expect(reported).toHaveBeenCalledTimes(1);
+    expect(after).toHaveBeenCalledTimes(1);
   });
 });

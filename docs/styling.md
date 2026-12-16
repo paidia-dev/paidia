@@ -624,6 +624,8 @@ The keys:
 | `rename` | `Rename` | Button that renames the name at the cursor. |
 | `codeActions` | `Code actions` | Button that lists the language server's fixes and refactorings at the cursor. |
 | `copy` | `Copy` | Button that copies the code to the clipboard, for a site that offers it. |
+| `copyOutput` | `Copy output` | Button that copies an output's text to the clipboard, for a site that offers it. |
+| `copied` | `Copied` | What a copy button says for about two seconds after it copied, and a screen reader hears. |
 | `download` | `Download` | Button that saves the program as a ZIP file with the files of its project. |
 | `inputStdin` | `Input` | Label of the text field that holds what the program reads from its standard input. |
 | `inputArgv` | `Arguments` | Label of the field for the program's command-line arguments. |

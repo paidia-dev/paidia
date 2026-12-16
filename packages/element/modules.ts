@@ -101,7 +101,7 @@ export const MODULES = {
     reach: "page",
   },
   snapshot: {
-    holds: "what an output holds: the snapshot's and the items' validators, the ANSI parser",
+    holds: "what an output holds: the snapshot's and the items' validators",
     by: [
       "`<paidia-playground>`",
       "`<paidia-output>`",
@@ -118,7 +118,7 @@ export const MODULES = {
       "the pane's base: text and ANSI items, the item frame and its links, the status indicator; what `<paidia-output>` and `<paidia-items>` draw with and `playground` shares, so neither carries the kernel (D126)",
     by: ["`<paidia-playground>`", "`<paidia-output>`", "`<paidia-items>`"],
     loads: "near",
-    needs: ["define", "controls", "snapshot"],
+    needs: ["define", "controls"],
     entry: "view/pane.ts",
     reach: "page",
   },
@@ -557,8 +557,12 @@ export const MODULES = {
     reach: "page",
   },
   "control-copy": {
-    holds: "the Copy control (D91): the code on the clipboard",
-    by: ['`copy` in a toolbar, `<paidia-control name="copy">`, `command="--copy"`'],
+    holds:
+      "the Copy control (D91, D143): the code, or an output's text (`itemsToText`), on the clipboard",
+    by: [
+      '`copy` in a toolbar, `<paidia-control name="copy">`, `command="--copy"`',
+      '`<paidia-control name="copy" output="…">`: the output\'s text',
+    ],
     loads: "use",
     needs: ["playground"],
     entry: "core/controls/copy.ts",

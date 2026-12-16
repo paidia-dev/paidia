@@ -162,7 +162,9 @@ class ControlImpl extends BoundView implements Implementation<Table>, ControlMem
       if (!this.#custom && this.#wrapped() !== wrapping) this.#rebindNow();
     });
     this.#watcher.observe(this.host, { childList: true });
-    this.#off = wanted.subscribe(() => this.#sync());
+    // Through the bound control: it hears a press's acknowledgement too (D143), which a site's view
+    // and the element's `:state()` follow.
+    this.#off = this.#control.subscribe(() => this.#sync());
     this.#sync();
     const early = this.#early;
     this.#early = undefined;

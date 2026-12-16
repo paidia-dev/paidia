@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, it } from "vitest";
-import { itemsToText, validateItems } from "../protocol/items.ts";
+import { validateItems } from "../protocol/items.ts";
+import { itemsToText } from "../protocol/items-text.ts";
 import { type ItemsDetail, type OutputSnapshot, toStorable, validateSnapshot } from "./snapshot.ts";
 
 const KIND = "application/vnd.playground.";

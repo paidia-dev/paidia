@@ -12,7 +12,8 @@
  * The result is for an element's light DOM, and for a `<div>` of a page.
  */
 import { parseAnsi } from "../protocol/ansi.ts";
-import { applyItems, itemsToText } from "../protocol/items.ts";
+import { applyItems } from "../protocol/items.ts";
+import { itemsToText } from "../protocol/items-text.ts";
 import {
   checkItem,
   type Diagnostic,

@@ -14,6 +14,7 @@ export * from "./error.ts";
 export * from "./features.ts";
 export * from "./framing.ts";
 export * from "./items.ts";
+export * from "./items-text.ts";
 export * from "./jsonrpc.ts";
 export * from "./manifest.ts";
 export {

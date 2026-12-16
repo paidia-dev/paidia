@@ -58,6 +58,10 @@ export interface Messages {
   codeActions: string;
   /** Button that copies the code to the clipboard, for a site that offers it. @max 14 */
   copy: string;
+  /** Button that copies an output's text to the clipboard, for a site that offers it. @max 20 */
+  copyOutput: string;
+  /** What a copy button says for about two seconds after it copied, and a screen reader hears. @max 14 */
+  copied: string;
   /** Button that saves the program as a ZIP file with the files of its project. @max 16 */
   download: string;
   /** Label of the text field that holds what the program reads from its standard input. @max 18 */
