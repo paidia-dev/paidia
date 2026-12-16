@@ -33,6 +33,12 @@ and not built:
 
 - `frameSite`, the frames on another site (D105, D109);
 - lazy files: a worker's file fetched when it is first read (D69);
+- sessions and input during a run: the features that draw input and run cells in a session, and
+  `@paidia/worker`'s side of both. Their seams are built (D145): `outputs[].session`,
+  `produce.session`, the context role `document` (admitted with the document),
+  `reset { session? }`, `release { sessions? }`, `playground/input` and the router's mapping of a
+  worker's request during a run; the option `session` (the model's name, `:foreign` for foreign
+  code), `host.run.serve()`, `host.run.session()`;
 - the rare item views (table, tree, verdicts) behind one shared chunk (D140);
 - for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image,
   `verify --online` (D71); the jail's check of a native language server (D99);
