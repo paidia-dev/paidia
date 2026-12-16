@@ -19,7 +19,8 @@ import {
   serverCapability,
 } from "./outputs.ts";
 import { beforeSchema, helloSchema, infoSchema, remoteSpecSchema } from "./remote.ts";
-import { document, type JsonSchema, object } from "./schema.ts";
+import { type JsonSchema, object } from "./schema.ts";
+import { document } from "./schema-json.ts";
 
 const BASE = "https://paidia.invalid/schemas/";
 

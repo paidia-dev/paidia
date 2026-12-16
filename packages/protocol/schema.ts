@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * A small schema library: each schema validates untrusted data, gives its
- * TypeScript type by inference, and writes itself as JSON Schema (draft
- * 2020-12) for implementers in other languages.
+ * TypeScript type by inference, and keeps what it was made from, which
+ * `schema-json.ts` prints as JSON Schema (draft 2020-12) for implementers in
+ * other languages. Printing is no page's work, so the printer is not here.
  *
  * Why not zod or valibot (decided 2026-11-30, docs/plan.md D2): zod 4 probes
  * `new Function` to decide whether to compile its validators, which a page
@@ -25,7 +26,8 @@ export interface Schema<T> {
   readonly kind: string;
   /** Appends to `issues` what is wrong with `value` at `path`; true if nothing. */
   check(value: unknown, path: string, issues: Issue[]): boolean;
-  json(): JsonSchema;
+  /** What the schema was made from (its constructor's arguments), for `schema-json.ts`. */
+  readonly args: readonly unknown[];
   /** Phantom: carries T for `Infer`. */
   readonly _type?: T;
 }
@@ -40,12 +42,12 @@ const kindOf = (value: unknown): string =>
   value === null ? "null" : Array.isArray(value) ? "an array" : `a ${typeof value}`;
 
 /** A schema, frozen: nothing changes what it accepts after it is made. */
-function make<T>(
+export function make<T>(
   kind: string,
   check: (value: unknown, path: string, issues: Issue[]) => boolean,
-  json: () => JsonSchema,
+  ...args: unknown[]
 ): Schema<T> {
-  return Object.freeze({ kind, check, json });
+  return Object.freeze({ kind, check, args: Object.freeze(args) });
 }
 
 /** Validates `value`; the value is returned as is, typed, never copied. */
@@ -88,12 +90,7 @@ export function string(
       }
       return true;
     },
-    () => ({
-      type: "string",
-      ...(options.pattern ? { pattern: options.pattern.source } : {}),
-      ...(options.minLength !== undefined ? { minLength: options.minLength } : {}),
-      ...(options.maxLength !== undefined ? { maxLength: options.maxLength } : {}),
-    }),
+    options,
   );
 }
 
@@ -121,36 +118,16 @@ export function number(
       }
       return true;
     },
-    () => ({
-      type: options.integer ? "integer" : "number",
-      ...(options.minimum !== undefined ? { minimum: options.minimum } : {}),
-      ...(options.maximum !== undefined ? { maximum: options.maximum } : {}),
-    }),
+    options,
   );
 }
 
 export function boolean(): Schema<boolean> {
-  return make(
-    "boolean",
-    (value, path, issues) => {
-      if (typeof value === "boolean") return true;
-      issues.push({ path, message: `expected a boolean, got ${kindOf(value)}` });
-      return false;
-    },
-    () => ({ type: "boolean" }),
-  );
-}
-
-export function literal<const T extends string | number | boolean | null>(expected: T): Schema<T> {
-  return make(
-    "literal",
-    (value, path, issues) => {
-      if (value === expected) return true;
-      issues.push({ path, message: `expected ${JSON.stringify(expected)}` });
-      return false;
-    },
-    () => ({ const: expected }),
-  );
+  return make("boolean", (value, path, issues) => {
+    if (typeof value === "boolean") return true;
+    issues.push({ path, message: `expected a boolean, got ${kindOf(value)}` });
+    return false;
+  });
 }
 
 export function oneOf<const T extends readonly string[]>(values: T): Schema<T[number]> {
@@ -161,30 +138,13 @@ export function oneOf<const T extends readonly string[]>(values: T): Schema<T[nu
       issues.push({ path, message: `expected one of ${values.join(", ")}` });
       return false;
     },
-    () => ({ enum: [...values] }),
-  );
-}
-
-/** An instance of a class that structured clone carries, such as `Blob` or `MessagePort`. */
-export function instance<T>(ctor: abstract new (...args: never[]) => T, name: string): Schema<T> {
-  return make(
-    "instance",
-    (value, path, issues) => {
-      if (value instanceof ctor) return true;
-      issues.push({ path, message: `expected a ${name}, got ${kindOf(value)}` });
-      return false;
-    },
-    () => ({ description: `a ${name} (not JSON: structured clone only)` }),
+    values,
   );
 }
 
 /** Anything at all: its own kind decides later (an item's `data`). */
 export function unknown(): Schema<unknown> {
-  return make(
-    "unknown",
-    () => true,
-    () => ({}),
-  );
+  return make("unknown", () => true);
 }
 
 export function array<T>(item: Schema<T>, options: { maxItems?: number } = {}): Schema<T[]> {
@@ -205,42 +165,17 @@ export function array<T>(item: Schema<T>, options: { maxItems?: number } = {}): 
       });
       return ok;
     },
-    () => ({
-      type: "array",
-      items: item.json(),
-      ...(options.maxItems !== undefined ? { maxItems: options.maxItems } : {}),
-    }),
-  );
-}
-
-export function tuple<const T extends readonly Schema<unknown>[]>(
-  items: T,
-): Schema<{ [K in keyof T]: Infer<T[K]> }> {
-  return make(
-    "tuple",
-    (value, path, issues) => {
-      if (!Array.isArray(value) || value.length !== items.length) {
-        issues.push({ path, message: `expected an array of ${items.length}` });
-        return false;
-      }
-      let ok = true;
-      items.forEach((schema, i) => {
-        if (!schema.check(value[i], `${path}[${i}]`, issues)) ok = false;
-      });
-      return ok;
-    },
-    () => ({
-      type: "array",
-      prefixItems: items.map((s) => s.json()),
-      minItems: items.length,
-      maxItems: items.length,
-    }),
+    item,
+    options,
   );
 }
 
 export function optional<T>(schema: Schema<T>): Optional<T> {
   return Object.freeze({ ...schema, optional: true });
 }
+
+/** Whether an object may leave out the key this schema checks: its own mark, never an inherited one. */
+export const isOptional = (schema: Schema<unknown>): boolean => Object.hasOwn(schema, "optional");
 
 type Shape = { readonly [key: string]: Schema<unknown> };
 type OptionalKeys<S extends Shape> = {
@@ -279,7 +214,7 @@ export function object<const S extends Shape>(
       for (const [key, schema] of Object.entries(shape)) {
         const at = path ? `${path}.${key}` : key;
         if (!Object.hasOwn(value, key) || value[key] === undefined) {
-          if (!Object.hasOwn(schema, "optional")) {
+          if (!isOptional(schema)) {
             issues.push({ path: at, message: "missing" });
             ok = false;
           }
@@ -297,14 +232,8 @@ export function object<const S extends Shape>(
       }
       return ok;
     },
-    () => ({
-      type: "object",
-      properties: Object.fromEntries(Object.entries(shape).map(([k, s]) => [k, s.json()])),
-      required: Object.entries(shape)
-        .filter(([, s]) => !Object.hasOwn(s, "optional"))
-        .map(([k]) => k),
-      ...(options.strict ? { additionalProperties: false } : {}),
-    }),
+    shape,
+    options,
   );
 }
 
@@ -323,7 +252,67 @@ export function record<T>(item: Schema<T>): Schema<Record<string, T>> {
       }
       return ok;
     },
-    () => ({ type: "object", additionalProperties: item.json() }),
+    item,
+  );
+}
+
+/** A schema checked by a predicate besides its base; for cross-field rules. It prints as its base. */
+export function refine<T>(base: Schema<T>, predicate: (value: T) => string | undefined): Schema<T> {
+  return make(
+    base.kind,
+    (value, path, issues) => {
+      if (!base.check(value, path, issues)) return false;
+      const problem = predicate(value as T);
+      if (problem === undefined) return true;
+      issues.push({ path, message: problem });
+      return false;
+    },
+    ...base.args,
+  );
+}
+
+export function literal<const T extends string | number | boolean | null>(expected: T): Schema<T> {
+  return make(
+    "literal",
+    (value, path, issues) => {
+      if (value === expected) return true;
+      issues.push({ path, message: `expected ${JSON.stringify(expected)}` });
+      return false;
+    },
+    expected,
+  );
+}
+
+/** An instance of a class that structured clone carries, such as `Blob` or `MessagePort`. */
+export function instance<T>(ctor: abstract new (...args: never[]) => T, name: string): Schema<T> {
+  return make(
+    "instance",
+    (value, path, issues) => {
+      if (value instanceof ctor) return true;
+      issues.push({ path, message: `expected a ${name}, got ${kindOf(value)}` });
+      return false;
+    },
+    name,
+  );
+}
+
+export function tuple<const T extends readonly Schema<unknown>[]>(
+  items: T,
+): Schema<{ [K in keyof T]: Infer<T[K]> }> {
+  return make(
+    "tuple",
+    (value, path, issues) => {
+      if (!Array.isArray(value) || value.length !== items.length) {
+        issues.push({ path, message: `expected an array of ${items.length}` });
+        return false;
+      }
+      let ok = true;
+      items.forEach((schema, i) => {
+        if (!schema.check(value[i], `${path}[${i}]`, issues)) ok = false;
+      });
+      return ok;
+    },
+    items,
   );
 }
 
@@ -346,61 +335,16 @@ export function union<const T extends readonly Schema<unknown>[]>(
       });
       return false;
     },
-    () => ({ anyOf: alternatives.map((s) => s.json()) }),
+    alternatives,
   );
-}
-
-/** A schema checked by a predicate besides its base; for cross-field rules. */
-export function refine<T>(base: Schema<T>, predicate: (value: T) => string | undefined): Schema<T> {
-  return make(
-    base.kind,
-    (value, path, issues) => {
-      if (!base.check(value, path, issues)) return false;
-      const problem = predicate(value as T);
-      if (problem === undefined) return true;
-      issues.push({ path, message: problem });
-      return false;
-    },
-    base.json,
-  );
-}
-
-/** A named schema: written once under `$defs` and referenced elsewhere. */
-export function named<T>(name: string, schema: Schema<T>, description?: string): Schema<T> {
-  return Object.freeze({
-    ...schema,
-    kind: `named:${name}`,
-    json: () => ({ ...schema.json(), title: name, ...(description ? { description } : {}) }),
-  });
 }
 
 /**
- * A recursive schema (a tree's children are trees). It writes itself as a
- * reference to `$defs/<name>`, which `document` fills in from `defs`.
+ * A recursive schema (a tree's children are trees). It prints as a reference to `$defs/<name>`,
+ * which `document` of `schema-json.ts` fills in from its `defs`.
  */
 export function lazy<T>(name: string, thunk: () => Schema<T>): Schema<T> {
-  return make(
-    `lazy:${name}`,
-    (value, path, issues) => thunk().check(value, path, issues),
-    () => ({ $ref: `#/$defs/${name}` }),
-  );
-}
-
-/** A complete JSON Schema document for `schema`, with the definitions `lazy` refers to. */
-export function document(
-  id: string,
-  schema: Schema<unknown>,
-  defs: Record<string, Schema<unknown>> = {},
-): JsonSchema {
-  const definitions = Object.entries(defs);
-  return {
-    $schema: "https://json-schema.org/draft/2020-12/schema",
-    $id: id,
-    ...schema.json(),
-    ...(definitions.length > 0
-      ? { $defs: Object.fromEntries(definitions.map(([k, s]) => [k, s.json()])) }
-      : {}),
-  };
+  return make("lazy", (value, path, issues) => thunk().check(value, path, issues), name);
 }
 
 /** A schema and a function over what passes it: how untrusted data becomes a program's own value. */

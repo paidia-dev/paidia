@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkSandboxRecord } from "../build/sandbox-record.ts";
 import { directoryIndex, validateIndex } from "../protocol/directory.ts";
+import { json } from "../protocol/schema-json.ts";
 import { SWITCHES } from "../sandbox/index.ts";
 import {
   buildSwitches,
@@ -148,7 +149,7 @@ describe("the switches there are", () => {
     };
     expect(Object.keys(lowered)).toEqual(RULES.map((s) => s.id));
     type Schema = { properties: Record<string, Schema> };
-    const { properties } = (directoryIndex.json() as Schema).properties["sandbox"] as Schema;
+    const { properties } = (json(directoryIndex) as Schema).properties["sandbox"] as Schema;
     expect(Object.keys(properties)).toEqual([...RULES.map((s) => s.id), "frames"]);
 
     const sandbox = recordOf(checkSwitches(lowered));

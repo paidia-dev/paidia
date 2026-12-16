@@ -18,6 +18,7 @@ import {
   union,
   validate,
 } from "./schema.ts";
+import { json } from "./schema-json.ts";
 
 describe("schema", () => {
   const point = object({ x: number(), y: optional(number()) });
@@ -84,7 +85,7 @@ describe("schema", () => {
   });
 
   it("writes JSON Schema", () => {
-    expect(point.json()).toEqual({
+    expect(json(point)).toEqual({
       type: "object",
       properties: { x: { type: "number" }, y: { type: "number" } },
       required: ["x"],

@@ -35,6 +35,7 @@ import {
   boolean,
   type Infer,
   literal,
+  make,
   number,
   object,
   type Optional,
@@ -219,44 +220,41 @@ export interface Deferred {
 }
 
 /** The `result` of a row whose answer is a `Deferred`. As a schema it refuses everything. */
-export const deferred: Schema<Deferred> = {
-  kind: "deferred",
-  check: (_, path, issues) => {
-    issues.push({ path, message: "deferred: the answer is read through validate() or read()" });
-    return false;
-  },
-  json: () => ({}),
-};
-
-/** Parameters a message may leave out; `schema` judges them when they are there. */
-const omissible = <T>(schema: Schema<T>): Optional<T | undefined> => ({
-  ...optional(schema),
-  check: (value, path, issues) => value === undefined || schema.check(value, path, issues),
+export const deferred: Schema<Deferred> = make("deferred", (_, path, issues) => {
+  issues.push({ path, message: "deferred: the answer is read through validate() or read()" });
+  return false;
 });
 
+/** Parameters a message may leave out; `schema` judges them when they are there. */
+const omissible = <T>(schema: Schema<T>): Optional<T | undefined> =>
+  optional(
+    make(
+      schema.kind,
+      (value, path, issues) => value === undefined || schema.check(value, path, issues),
+      ...schema.args,
+    ),
+  );
+
 /** The parameters of a method that has none. */
-const none: Optional<undefined> = {
-  kind: "none",
-  optional: true,
-  check: (value, path, issues) => {
+const none: Optional<undefined> = optional(
+  make("none", (value, path, issues) => {
     if (value === undefined) return true;
     issues.push({ path, message: "expected no parameters" });
     return false;
-  },
-  json: () => ({ not: {} }),
-};
+  }),
+);
 
-/** An item whose data fits its kind. */
-const checkedItem: Schema<Item> = {
-  kind: "item",
-  check: (value, path, issues) => {
+/** An item whose data fits its kind; it prints as `item`. */
+const checkedItem: Schema<Item> = make(
+  item.kind,
+  (value, path, issues) => {
     const found = checkItem(value);
     if (typeof found !== "string") return true;
     issues.push({ path, message: found });
     return false;
   },
-  json: item.json,
-};
+  ...item.args,
+);
 
 const uri = string({ maxLength: 2048 });
 const textDocument = object({ uri });
