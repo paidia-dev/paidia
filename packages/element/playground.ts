@@ -461,7 +461,12 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#reported.push(code);
     if (this.#reported.length > ECHO_WINDOW) this.#reported.shift();
     this.#setForm(code);
-    fire(this.#host, "playground-change", { changes, value: code, by });
+    // The page gets its own copy: the model's detail is frozen (D137).
+    fire(this.#host, "playground-change", {
+      changes: changes.map((c) => ({ ...c })),
+      value: code,
+      by,
+    });
     if (by === "reader") {
       this.#dirty = true;
       this.#host.dispatchEvent(new Event("input", { bubbles: true, composed: true }));

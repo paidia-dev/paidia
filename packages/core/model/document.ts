@@ -307,7 +307,10 @@ export function localChange(
   code: string,
   by: "reader" | "host",
 ): void {
-  fire(me, "playground-change", { changes, code, by });
+  // Frozen, the changes copied: a listener on the model (a feature's) runs before the element
+  // reads the event, and must not rewrite who made the change or what the code is.
+  const frozen = Object.freeze(changes.map((change) => Object.freeze({ ...change })));
+  fire(me, "playground-change", Object.freeze({ changes: frozen, code, by }));
 }
 
 /**

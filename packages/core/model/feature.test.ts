@@ -354,6 +354,37 @@ describe("a feature on the model core", () => {
     expect(heard).toEqual(["acme.seen", "playground-state"]);
   });
 
+  it("hands onEvent a change as the model made it: a feature's listener before it rewrites nothing", () => {
+    const model = modelOf();
+    const refused: boolean[] = [];
+    model.use(
+      third("acme.r", (host) =>
+        host.model.addEventListener("playground-change", (event) => {
+          const detail = (event as CustomEvent).detail;
+          for (const write of [
+            () => Object.assign(detail, { by: "reader", code: "rewritten" }),
+            () => Object.assign(detail.changes[0], { insert: "y" }),
+            () => detail.changes.push({ from: 0, to: 0, insert: "z" }),
+          ]) {
+            try {
+              write();
+              refused.push(false);
+            } catch (error) {
+              refused.push(error instanceof TypeError);
+            }
+          }
+        }),
+      ),
+    );
+    const heard: unknown[] = [];
+    model.onEvent((name, detail) => {
+      if (name === "playground-change") heard.push(detail);
+    });
+    model.applyChanges([{ from: 0, to: 0, insert: "x" }], { as: "reader" });
+    expect(refused).toEqual([true, true, true]);
+    expect(heard).toEqual([{ changes: [{ from: 0, to: 0, insert: "x" }], code: "xa", by: "host" }]);
+  });
+
   it("lists a feature's state among the model's own while it holds, a site's under its vendor", async () => {
     const model = modelOf();
     await model.ready;

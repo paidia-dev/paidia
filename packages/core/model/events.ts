@@ -22,7 +22,11 @@ export interface PlaygroundEvents {
   /** The package, the engine, the server or the editor changed state. */
   "playground-state": PlaygroundState;
   /** The code changed here: the reader's edit, `insertText()` or a fix. Not the site's own write. */
-  "playground-change": { changes: TextChange[]; code: string; by: "reader" | "host" };
+  "playground-change": Readonly<{
+    changes: readonly Readonly<TextChange>[];
+    code: string;
+    by: "reader" | "host";
+  }>;
   /** An output's items changed. */
   "playground-items": ItemsDetail;
   /** The language server's diagnostics changed. */
