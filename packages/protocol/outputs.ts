@@ -347,6 +347,10 @@ export const produceParams = refine(
 );
 export type ProduceParams = Infer<typeof produceParams>;
 
+/** Whether an output keeps a session (D145), by its own key: one on `Object.prototype` is none. */
+export const keepsSession = (decl: OutputDecl | undefined): boolean =>
+  member(decl, "session") === true;
+
 /**
  * What the output declares against what a run sends (D84, D145): `stdin` and `argv`
  * only to an output that takes them, `options` only its own ids and values, `session`
@@ -357,7 +361,7 @@ export function checkRunInputs(
   decl: OutputDecl,
   params: { stdin?: unknown; argv?: unknown; options?: unknown; session?: unknown },
 ): string | undefined {
-  if (params.session !== undefined && member(decl, "session") !== true)
+  if (params.session !== undefined && !keepsSession(decl))
     return `output ${decl.id} keeps no session`;
   if (params.stdin !== undefined && !decl.takes?.includes("stdin"))
     return `output ${decl.id} does not take stdin`;

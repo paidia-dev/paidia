@@ -20,7 +20,7 @@
  */
 import type { ItemsDetail } from "../../data/snapshot.ts";
 import type { By } from "../../kernel/index.ts";
-import { METHOD, PlaygroundError } from "../../protocol/index.ts";
+import { keepsSession, METHOD, PlaygroundError } from "../../protocol/index.ts";
 import { type Cell, CELL, cellsOf, chainOf } from "../cells.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { Feature, FeatureHost } from "../model/feature.ts";
@@ -81,13 +81,11 @@ interface Environment {
 /** The environments of the page, by scope, language and wire name: what an engine shares is one scope. */
 const environments = new Map<string, Environment>();
 
-/** Whether an output keeps a session, by its own key: one on `Object.prototype` is none (D145). */
-const keeps = (o: { session?: boolean } | undefined): boolean =>
-  o !== undefined && Object.hasOwn(o, "session") && o.session === true;
-
 /** The outputs of a model that join its session: those that declare it and are not only `change`. */
 function sessionOutputs(model: Model): string[] {
-  const own = model.outputs.filter((o) => keeps(o) && o.triggers.some((t) => t !== "change"));
+  const own = model.outputs.filter(
+    (o) => keepsSession(o) && o.triggers.some((t) => t !== "change"),
+  );
   const runs = own.filter((o) => o.triggers.includes("run"));
   return (runs.length > 0 ? runs : own).map((o) => o.id);
 }
@@ -253,7 +251,7 @@ export const session = coreFeature<Feature<SessionApi>>({
     // only watches, at the send, that the environment is named to the worker.
     host.run.inputs((output, given, trigger) => {
       join();
-      if (!env || !keeps(model.outputs.find((o) => o.id === output)) || trigger === "change")
+      if (!env || !keepsSession(model.outputs.find((o) => o.id === output)) || trigger === "change")
         return given;
       // The worker restarted since: this run is the first of a new environment.
       if (env.lost) {

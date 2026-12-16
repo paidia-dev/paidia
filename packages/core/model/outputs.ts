@@ -16,6 +16,7 @@ import { type By, type Connection, serve } from "../../kernel/index.ts";
 import {
   applyItems,
   type Item,
+  keepsSession,
   METHOD,
   type OutputDecl,
   PlaygroundError,
@@ -745,10 +746,6 @@ export function sessionName(me: Parts): string | undefined {
   if (name === undefined) return undefined;
   return composedDocument(me).provenance === "foreign" ? `${name}:foreign` : name;
 }
-
-/** Whether the output keeps a session (D145), by its own key: one on `Object.prototype` is none. */
-const keepsSession = (decl: OutputDecl): boolean =>
-  Object.hasOwn(decl, "session") && decl.session === true;
 
 /** What the run of `id` asks for up front: the call's own, over what the features supply (D91). */
 function runInputs(me: Parts, id: string, given: RunOptions, trigger: Trigger): RunInputs {
