@@ -368,6 +368,9 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     me.attach.editorMaking = undefined;
     return;
   }
+  // The rung went between the browser's field and CodeMirror while the chunks loaded: the editor
+  // made is the other one, with the chunks of the rung as it is now.
+  if (!me.attach.adapter && plain !== (editorRung(me) === "plain")) return makeEditor(me, host);
   const conn = me.session.conn as Connection;
   const l = conn.package;
   const options = me.options;

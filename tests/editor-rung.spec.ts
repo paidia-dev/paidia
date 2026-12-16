@@ -147,6 +147,39 @@ test("the features' parts draw again after each change of rung and in a remade e
   await drawn(1);
 });
 
+test("a change back to full while the plain field's chunk loads gives CodeMirror and the session's parts", async ({
+  page,
+}) => {
+  await open(page, 'editor="full"');
+  const p = page.locator("#p");
+  await p.evaluate((el) => (el as unknown as { activate(): Promise<void> }).activate());
+  await expect(p.locator(".cm-lintRange-error")).toHaveCount(1);
+  // The plain field's chunk is held until the rung is full again.
+  const plain = requestsOf(join(process.env["E2E_DIR"] ?? ".cache/e2e", "element"), "editor-plain");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let asked = () => {};
+  const requested = new Promise<void>((resolve) => {
+    asked = resolve;
+  });
+  await page.route(
+    (url) => plain.includes(url.pathname),
+    async (route) => {
+      asked();
+      await held;
+      await route.continue();
+    },
+  );
+  await p.evaluate((el) => el.setAttribute("editor", "plain"));
+  await requested;
+  await p.evaluate((el) => el.setAttribute("editor", "full"));
+  release();
+  await expect(p.locator(".cm-editor")).toHaveCount(1);
+  await expect(p.locator(".cm-lintRange-error")).toHaveCount(1);
+});
+
 test("readonly changes the editor in place and refuses edits, format and rename", async ({
   page,
 }) => {
