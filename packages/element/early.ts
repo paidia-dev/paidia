@@ -123,18 +123,6 @@ export function languageOf(host: Element): string | undefined {
   return host.getAttribute("language") ?? languageClass(preOf(host));
 }
 
-/** `state` before there is a model. */
-export function initialState() {
-  return {
-    package: "loading",
-    editor: "none",
-    engine: "idle",
-    server: "off",
-    running: [],
-    stale: [],
-  } as const;
-}
-
 /** An output that has shown nothing. */
 export function idleSnapshot(output: string): OutputSnapshot {
   return { snapshot: 1, output, language: "", items: [], status: "idle" };
