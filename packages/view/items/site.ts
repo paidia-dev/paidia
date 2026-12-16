@@ -8,8 +8,8 @@
  * throws is said in the console and never breaks the pane: a view that cannot be made is drawn
  * the built-in way.
  */
-import { siteSettings } from "../../kernel/index.ts";
-import type { Item, Schema } from "../../protocol/index.ts";
+import type { Item } from "../../protocol/index.ts";
+import { siteViews } from "../site-views.ts";
 import { h } from "../dom.ts";
 import type { ItemEnv } from "../item.ts";
 import { FRAME_VIEW } from "./table.ts";
@@ -18,23 +18,6 @@ import type { ItemCtx, ItemView, SiteItemCtx } from "./types.ts";
 let counter = 0;
 
 type SiteView = (host: HTMLElement, item: Item, ctx: SiteItemCtx) => ItemView;
-
-interface Registered {
-  readonly schema: Schema<unknown>;
-  readonly view: SiteView;
-}
-
-const registry = new Map<string, Registered>();
-let taken = 0;
-
-/** The views `defineItemView` checked and kept, by kind (one each: it refuses a second). */
-function register(): void {
-  const specs = siteSettings.views as readonly (Registered & { readonly kind: string })[];
-  for (; taken < specs.length; taken++) {
-    const spec = specs[taken];
-    if (spec) registry.set(spec.kind, spec);
-  }
-}
 
 const deepFreeze = <T>(value: T): T => {
   if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
@@ -52,8 +35,7 @@ const warned = new Set<string>();
  * once in the console per kind). The item is a frozen copy (D109 row 8, D115).
  */
 export function gate(item: Item, owned: boolean): { view: SiteView; item: Item } | undefined {
-  register();
-  const found = registry.get(item.kind);
+  const found = siteViews.get(item.kind);
   if (!found || !owned || item.op === "clear") return undefined;
   const issues: { path: string; message: string }[] = [];
   try {

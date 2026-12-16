@@ -29,11 +29,11 @@
  * - `ctx` has the language id, the translator, the links to the document and the item's actions;
  *   not the catalogue, a renderer, a port or a setting, and no way to lower a sandbox switch.
  */
-import { siteSettings } from "../kernel/index.ts";
 import { customKind, type Item, KINDS, type Schema } from "../protocol/index.ts";
 import { freeze, own } from "../protocol/freeze.ts";
 import { formatIssues, type Issue, object, refine, string, unknown } from "../protocol/schema.ts";
 import type { ItemView, SiteItemCtx } from "./items/types.ts";
+import { type SiteViewSpec, views } from "./site-views.ts";
 
 /** An item the view is given: frozen, its `data` as the schema says. */
 export type SiteItem<T> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<T> };
@@ -53,9 +53,6 @@ export interface ItemViewSpec<T> {
   view(host: HTMLElement, item: SiteItem<T>, ctx: SiteItemCtx): SiteItemViewHandle<T>;
 }
 
-/** The kinds that have a view: the framework's own (`text/html` too) and each one defined here. */
-const defined = new Set<string>(Object.keys(KINDS));
-
 const func = (what: string) =>
   refine(unknown(), (value) => (typeof value === "function" ? undefined : `expected ${what}`));
 
@@ -67,7 +64,7 @@ const specSchema = object(
         ? `${JSON.stringify(kind)} is drawn by the framework: a site's view draws a kind of its own, like application/vnd.acme.chart+json`
         : !customKind.check(kind, "", [])
           ? `${JSON.stringify(kind)} is not a kind of your own: it looks like application/vnd.acme.chart+json`
-          : defined.has(kind)
+          : views.has(kind)
             ? `${JSON.stringify(kind)} has a view already`
             : undefined,
     ),
@@ -96,8 +93,7 @@ export const defineItemView = <T>(spec: ItemViewSpec<T>): void => {
   const issues: Issue[] = [];
   if (!specSchema.check(copy, "", issues))
     throw new TypeError(`defineItemView(): ${formatIssues(issues)}`);
-  defined.add(copy.kind);
-  siteSettings.views.push(freeze(copy));
+  views.set(copy.kind, freeze(copy) as SiteViewSpec);
 };
 
 export type { ItemView, SiteItemCtx };

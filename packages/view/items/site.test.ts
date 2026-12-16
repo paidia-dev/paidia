@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { configure, siteSettings } from "../../kernel/index.ts";
 import { array, number, object } from "../../protocol/schema.ts";
 import { defineItemView } from "../define-item-view.ts";
+import { siteViews } from "../site-views.ts";
 import { gate } from "./site.ts";
 
 const points = object({ points: array(number()) });
@@ -11,7 +12,8 @@ const view = () => ({ update() {}, destroy() {} });
 describe("the site's item views (D124)", () => {
   it("refuse at the call what the framework draws, a name with no package, a second view and a wrong member", () => {
     defineItemView({ kind: "application/vnd.acme.chart+json", schema: points, view });
-    const before = siteSettings.views.length;
+    const first = siteViews.get("application/vnd.acme.chart+json");
+    const before = siteViews.size;
     const refused: [unknown, RegExp][] = [
       ...[
         "text/plain",
@@ -54,9 +56,10 @@ describe("the site's item views (D124)", () => {
       expect(() => defineItemView(spec as never), JSON.stringify(spec)).toThrow(
         expect.objectContaining({ name: "TypeError", message: expect.stringMatching(message) }),
       );
-    // What is refused is not kept, and what is kept is frozen.
-    expect(siteSettings.views).toHaveLength(before);
-    expect(Object.isFrozen(siteSettings.views.at(-1))).toBe(true);
+    // What is refused is not kept, the first view of a kind stays, and what is kept is frozen.
+    expect(siteViews.size).toBe(before);
+    expect(siteViews.get("application/vnd.acme.chart+json")).toBe(first);
+    expect(Object.isFrozen(first)).toBe(true);
   });
 
   it("give the view a frozen copy, and only of an item that fits and is owned", () => {

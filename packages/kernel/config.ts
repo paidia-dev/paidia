@@ -78,17 +78,12 @@ export interface SiteFeature extends Readonly<SiteFeatureOptions> {
   readonly id: string;
 }
 
-/**
- * What a site adds besides settings (D124). `configure` has checked the features and the
- * extensions; `defineItemView` has checked each item view's spec and frozen it.
- */
+/** What a site adds besides settings (D124), checked by `configure`. */
 export interface SiteSettings {
   /** The features of every `configure({ features })`, in order; no id is there twice. */
   readonly features: readonly SiteFeature[];
   /** Each `configure({ editorExtensions })` value, in order. What a list holds is CodeMirror's to check. */
   readonly editorExtensions: readonly EditorExtensionsSource[];
-  /** Each `defineItemView` spec, in order. */
-  readonly views: unknown[];
 }
 export const siteSettings: SiteSettings = {
   get features() {
@@ -97,7 +92,6 @@ export const siteSettings: SiteSettings = {
   get editorExtensions() {
     return now.editorExtensions;
   },
-  views: [],
 };
 
 /** The frame documents a page may ask for: the worker policies, and the renderer frame (D13). */

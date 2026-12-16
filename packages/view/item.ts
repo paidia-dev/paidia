@@ -8,9 +8,10 @@
  */
 import { parseAnsi } from "../protocol/ansi.ts";
 import type { Translator } from "../core/i18n.ts";
-import { type CatalogView, siteSettings } from "../kernel/index.ts";
+import type { CatalogView } from "../kernel/index.ts";
 import type { Item, Range } from "../protocol/index.ts";
 import { type Entry, h, outputSink, set } from "./dom.ts";
+import { siteViews } from "./site-views.ts";
 import { type Linker, linkState, paintBand } from "./linker.ts";
 import type { ItemView } from "./items/types.ts";
 
@@ -141,7 +142,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
           body,
           current,
           { env, current: () => current, outer, setPart },
-          siteSettings.views.length > 0,
+          siteViews.size > 0,
         ),
       )
       .then(
