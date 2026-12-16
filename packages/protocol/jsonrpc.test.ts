@@ -29,6 +29,9 @@ describe("parseMessage", () => {
       JSON.stringify({ jsonrpc: "2.0", id: 1 }),
       JSON.stringify({ jsonrpc: "2.0", id: 1, result: 1, error: { code: 1, message: "" } }),
       JSON.stringify({ jsonrpc: "2.0", id: {}, method: "a" }),
+      // Beyond 2^53 the number is rounded: an answer would name another request.
+      '{"jsonrpc":"2.0","id":9007199254740993,"method":"a"}',
+      '{"jsonrpc":"2.0","id":-9007199254740993,"result":1}',
       JSON.stringify({ jsonrpc: "2.0", method: "" }),
     ]) {
       expect(parseMessage(text)).toBeInstanceOf(Error);

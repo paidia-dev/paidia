@@ -15,7 +15,7 @@
  * The schemas written here are LSP's: the members this host sends or reads. Other members pass.
  */
 import { freeze, own } from "./freeze.ts";
-import { MAX_MESSAGE_LENGTH } from "./jsonrpc.ts";
+import { MAX_MESSAGE_LENGTH, requestId } from "./jsonrpc.ts";
 import {
   actionParams,
   checkItem,
@@ -265,7 +265,6 @@ const itsDocument = (params: { readonly textDocument: { readonly uri: string } }
   params.textDocument.uri;
 const atPosition = object({ textDocument, position });
 const version = number({ integer: true });
-const requestId = union([number({ integer: true }), string({ maxLength: 256 })]);
 const triggerKind = number({ integer: true, minimum: 1, maximum: 3 });
 /** A list whose entries the session reads one by one; some servers write `null` for an empty one. */
 const list = union([array(unknown()), literal(null)]);

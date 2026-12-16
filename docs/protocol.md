@@ -440,7 +440,7 @@ and judges each message a worker sends before it uses it.
 | more than 16 of its own requests waiting at once (4 `workspace/applyEdit`) | answers `InvalidRequest` (-32600) |
 | an answer to `initialize`, `produce`, `action` or `reset` that does not fit | fails the request, with the reason; of several workers' answers to `initialize`, each is judged |
 | an item that does not fit its kind (§5.3) | leaves out that item and keeps the others |
-| a message longer than 16 MiB, or that is no JSON-RPC message | drops it |
+| a message longer than 16 MiB, or that is no JSON-RPC message (an `id` is a string or a safe integer, at most 2^53 − 1 either way) | drops it |
 
 A request gets one answer. Members the schemas do not name are ignored, as everywhere in version 1.
 

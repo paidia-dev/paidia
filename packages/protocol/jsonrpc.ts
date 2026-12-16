@@ -67,12 +67,16 @@ export const ErrorCodes = Object.freeze({
   RequestFailed: -32803,
 } as const);
 
-const id = union([number({ integer: true }), string({ maxLength: 256 })]);
+/** A request's id: a safe integer or a string. An id beyond 2^53 would be answered under a rounded number. */
+export const requestId = union([
+  number({ integer: true, minimum: -Number.MAX_SAFE_INTEGER, maximum: Number.MAX_SAFE_INTEGER }),
+  string({ maxLength: 256 }),
+]);
 const method = string({ minLength: 1, maxLength: 256 });
 
 const requestSchema: Schema<RequestMessage> = object({
   jsonrpc: literal("2.0"),
-  id,
+  id: requestId,
   method,
   params: optional(unknown()),
 });
@@ -91,7 +95,7 @@ const errorSchema = object({
 
 const responseSchema = object({
   jsonrpc: literal("2.0"),
-  id: union([id, literal(null)]),
+  id: union([requestId, literal(null)]),
   result: optional(unknown()),
   error: optional(errorSchema),
 }) as Schema<ResponseMessage>;
