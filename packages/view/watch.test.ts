@@ -109,7 +109,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 function parts(pg: Playground) {
   const drawn = { toolbar: 0, code: 0, tabs: 0, status: 0, pane: 0, regions: 0 };
   const regions = createRegions(
-    ["toolbar-end", "above-code", "below-code", "output-start", "below-output"],
+    ["toolbar-end", "below-code", "output-start", "below-output"],
     {} as ViewContext,
     () => {},
   );

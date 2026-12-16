@@ -24,7 +24,7 @@ const snapshot = (over: Partial<Record<string, unknown>> = {}) =>
   }) as unknown as PlaygroundSnapshot;
 
 const regions = createRegions(
-  ["toolbar-end", "above-code", "below-code", "output-start", "below-output"],
+  ["toolbar-end", "below-code", "output-start", "below-output"],
   {} as ViewContext,
   () => {},
 );
@@ -119,7 +119,7 @@ beforeAll(() => {
 
 describe("the regions' loop", () => {
   /** A row of `below-code` whose value is the snapshot's `v`, and what its view was told. */
-  function rig(reserve?: string) {
+  function rig() {
     const told: unknown[] = [];
     let loads = 0;
     let destroyed = 0;
@@ -135,7 +135,6 @@ describe("the regions' loop", () => {
           destroy: () => void destroyed++,
         });
       },
-      ...(reserve ? { reserve } : {}),
     };
     const regions = createRegions(["below-code"], {} as ViewContext, () => placed++, [row]);
     const draw = (v?: unknown) =>
@@ -181,17 +180,6 @@ describe("the regions' loop", () => {
     expect(r.counts()).toMatchObject({ loads: 1, destroyed: 0 });
     r.regions.destroy();
     expect(r.counts().destroyed).toBe(1);
-  });
-
-  it("holds a reserved place from the first value until the view is there", async () => {
-    const r = rig("pg-held");
-    r.draw({ n: 1 });
-    expect(r.host()?.getAttribute("class")).toBe("pg-region pg-held");
-    await settle();
-    expect(r.host()?.getAttribute("class")).toBe("pg-region");
-    const plain = rig();
-    plain.draw({ n: 1 });
-    expect(plain.host()).toBeUndefined();
   });
 
   it("makes no view once destroyed", async () => {

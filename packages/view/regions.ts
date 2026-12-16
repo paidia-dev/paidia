@@ -18,18 +18,10 @@ import type { Asking, InputValues, SessionState } from "../core/model/types.ts";
 import { share } from "../core/store.ts";
 import type { CatalogView } from "../kernel/index.ts";
 import type { OutputDecl } from "../protocol/index.ts";
-import { h, set } from "./dom.ts";
+import { h } from "./dom.ts";
 
-/**
- * Where a region goes: at the end of the toolbar, above or below the code, at the start of an
- * output's pane, below the output.
- */
-export type RegionPlace =
-  | "toolbar-end"
-  | "above-code"
-  | "below-code"
-  | "output-start"
-  | "below-output";
+/** Where a region goes: at the end of the toolbar, below the code, at the start of an output's pane, below the output. */
+export type RegionPlace = "toolbar-end" | "below-code" | "output-start" | "below-output";
 
 /** What the place knows that the snapshot does not: the output it shows. */
 export interface RegionAt {
@@ -68,12 +60,6 @@ export interface RegionRow<T> {
   /** What the region draws now, or `undefined`: nothing, and its chunk is not fetched. */
   readonly when: (s: PlaygroundSnapshot, at: RegionAt) => T | undefined;
   readonly load: () => Promise<RegionView<T>>;
-  /**
-   * A class of the base sheet that holds the region's place from its first value until its view
-   * is there, for a region whose size is known before it draws: nothing after it moves when the
-   * chunk arrives.
-   */
-  readonly reserve?: string;
 }
 
 /** The fields of an output that asks the reader for input up front (D91). */
@@ -127,7 +113,7 @@ const sessionChip: RegionRow<SessionState> = {
   name: "session-chip",
   place: "toolbar-end",
   // The playground is in a session (D98). The base sheet holds the chip's place from the first
-  // paint on the element's `session` attribute: the host adds no box, so it reserves none.
+  // paint on the element's `session` attribute: the host adds no box.
   when: (s) => s.session,
   load: () => import("./session-chip.ts").then((m) => m.view),
 };
@@ -205,12 +191,10 @@ export function createRegions(
         else if (next !== undefined && !d.loading) {
           const at = d;
           at.loading = true;
-          if (row.reserve) set(at.host, "class", `pg-region ${row.reserve}`);
           row.load().then(
             (view) => {
               at.loading = false;
               if (destroyed) return;
-              set(at.host, "class", "pg-region");
               at.view = view(at.host, ctx);
               at.view.update(at.value);
               placed();
@@ -223,13 +207,13 @@ export function createRegions(
       });
       if (moved) placed();
     },
-    // A region shows once its view is there; one that reserves its place, from its first value.
+    // A region shows once its view is there.
     hosts: (place) =>
       rows
         .filter((row) => row.place === place)
         .flatMap((row) => {
           const d = drawn.get(row);
-          return d && showing(d) && (d.view || row.reserve) ? [d.host] : [];
+          return d && showing(d) && d.view ? [d.host] : [];
         }),
     destroy() {
       destroyed = true;

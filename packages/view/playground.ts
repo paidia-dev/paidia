@@ -85,7 +85,7 @@ export interface PlaygroundView {
 const DEFAULT_TOOLBAR = ["run", "stop", "reset"] as const;
 
 /** The places of the regions the playground draws; the pane draws those of its start. */
-const PLACES: readonly RegionPlace[] = ["toolbar-end", "above-code", "below-code", "below-output"];
+const PLACES: readonly RegionPlace[] = ["toolbar-end", "below-code", "below-output"];
 
 let nextId = 0;
 
@@ -482,7 +482,6 @@ export function mountPlayground(
     const nodes = [
       sr,
       bare() ? undefined : toolbar,
-      ...regions.hosts("above-code"),
       editor,
       shown.chain ? usesError : undefined,
       shown.failure ? failure : undefined,
