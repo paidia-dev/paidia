@@ -6,6 +6,13 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  ATTRIBUTES,
+  type AttributeRow,
+  CONTROL_ATTRIBUTES,
+  ITEMS_ATTRIBUTES,
+  OUTPUT_ATTRIBUTES,
+} from "../../data/attributes.ts";
 import { API } from "../../element/api.ts";
 
 const version = (): string => {
@@ -17,19 +24,23 @@ const version = (): string => {
 
 const markdown = (value: string) => ({ kind: "markdown", value });
 
-/** The values of an attribute that a list of words documents, for completion. */
-const VALUES: Record<string, Record<string, string[]>> = {
-  "paidia-playground": {
-    keymap: ["vim"],
-    start: ["edit", "focus"],
-    storage: ["none", "local", "session", "indexeddb"],
-    chrome: ["none"],
-    live: ["shown", "all", "none"],
-    tabs: ["all", "none"],
-  },
-  "paidia-output": { chrome: ["full", "none"] },
-  "paidia-items": { chrome: ["full", "none"] },
+/**
+ * The words an editor offers for an attribute: its row's `values` (`packages/data/attributes.ts`),
+ * or for a row that takes ids besides its words, which `values` would refuse, those words here.
+ */
+const OPEN_WORDS: Record<string, Record<string, readonly string[]>> = {
+  "paidia-playground": { live: ["shown", "all", "none"], tabs: ["all", "none"] },
 };
+
+const TABLES: Record<string, Readonly<Record<string, AttributeRow>>> = {
+  "paidia-playground": ATTRIBUTES,
+  "paidia-output": OUTPUT_ATTRIBUTES,
+  "paidia-items": ITEMS_ATTRIBUTES,
+  "paidia-control": CONTROL_ATTRIBUTES,
+};
+
+const wordsOf = (tag: string, name: string): readonly string[] | undefined =>
+  TABLES[tag]?.[name]?.values ?? OPEN_WORDS[tag]?.[name];
 
 const attributesOf = (tag: string) =>
   (API.find((e) => e.tag === tag)?.attributes ?? []).filter(
@@ -45,7 +56,7 @@ export function htmlCustomData(): string {
         name: e.tag,
         description: markdown(e.summary),
         attributes: attributesOf(e.tag).map((a) => {
-          const values = VALUES[e.tag]?.[a.name];
+          const values = wordsOf(e.tag, a.name);
           return {
             name: a.name,
             description: markdown(a.description),

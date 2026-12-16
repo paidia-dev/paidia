@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { ATTRIBUTES, type AttributeRow } from "../../data/attributes.ts";
 import { readHeading } from "./decisions.ts";
 import { attributeType, liveSentence } from "../../element/api.ts";
 import { elements, newImports, tsType } from "./model.ts";
@@ -41,11 +42,18 @@ describe("files printed from the elements' API (docs/plan.md D87)", () => {
     expect(() => tsType("Playground | Widget", newImports())).toThrow("Widget");
   });
 
-  test("editor data names every element and attribute", () => {
+  test("editor data names every element and attribute, and offers a row's words", () => {
     const files = Object.fromEntries(generatedFiles());
     const html = JSON.parse(files["packages/element/html-custom-data.json"] ?? "") as {
-      tags: { name: string; attributes: { name: string }[] }[];
+      tags: { name: string; attributes: { name: string; values?: { name: string }[] }[] }[];
     };
+    const offered = (tag: string, name: string) =>
+      html.tags
+        .find((t) => t.name === tag)
+        ?.attributes.find((a) => a.name === name)
+        ?.values?.map((v) => v.name);
+    for (const [name, row] of Object.entries(ATTRIBUTES) as [string, AttributeRow][])
+      if (row.values) expect(offered("paidia-playground", name), name).toEqual(row.values);
     const web = JSON.parse(files["packages/element/web-types.json"] ?? "") as {
       contributions: { html: { elements: { name: string; attributes: { name: string }[] }[] } };
     };
