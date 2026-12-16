@@ -61,7 +61,9 @@
       sources = lib.fileset.unions (
         [
           config.fileSets.npm
-          config.fileSets.packages
+          # Not the remote (packages.npm-remote): `paidia' holds none of it, so a change there
+          # rebuilds no site that installs `paidia'.
+          (lib.fileset.difference config.fileSets.packages ../packages/remote)
           ../locales
           ../tsconfig.npm.json
           ../tsconfig.angular.json
