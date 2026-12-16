@@ -38,7 +38,8 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
 - **Strings are text.** Output never becomes markup on the page. `text/html` and custom kinds
   render only in a renderer frame of their own.
 - **Trusted Types (D122).** The framework makes two policies and never a default one: `paidia`
-  (`kernel/html.ts`, whose `createHTML` answers only inside `toNodes` and `setFrameDocument`) and
+  (`kernel/html.ts`: the policy is private to that module, so only its `toNodes` and
+  `setFrameDocument` can call it) and
   `paidia-loader` (`element/loader.ts`, whose `createScriptURL` passes only a URL a loaded chunk
   table lists). A new sink or policy needs the author's approval. `paidia headers
   --trusted-types` names both; `checks.trusted-types` holds a page that enforces them.
