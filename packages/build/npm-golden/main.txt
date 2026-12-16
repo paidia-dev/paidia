@@ -78,6 +78,9 @@ cdn/element/sandbox-markup-HASH.js
 cdn/element/sandbox-network-HASH.js
 cdn/element/sandbox-renderers-HASH.js
 cdn/element/server-HASH.js
+cdn/element/session-HASH.js
+cdn/element/session-chip-HASH.js
+cdn/element/session-reset-HASH.js
 cdn/element/share-HASH.js
 cdn/element/site-HASH.js
 cdn/element/site-features-HASH.js
@@ -180,6 +183,7 @@ dist/core/controls/hold.js
 dist/core/controls/pin.js
 dist/core/controls/press.js
 dist/core/controls/server.js
+dist/core/controls/session-reset.js
 dist/core/controls/status.js
 dist/core/dedent.js
 dist/core/diff.js
@@ -221,6 +225,7 @@ dist/core/features/lsp.js
 dist/core/features/marks.editor.js
 dist/core/features/marks.js
 dist/core/features/remote.js
+dist/core/features/session.js
 dist/core/features/share.js
 dist/core/features/stored.js
 dist/core/features/table.js
@@ -405,6 +410,7 @@ dist/view/playground.js
 dist/view/regions.js
 dist/view/remote-notice.css.js
 dist/view/remote-notice.js
+dist/view/session-chip.js
 dist/view/site-views.js
 dist/view/slices.js
 dist/view/tokens.js

@@ -112,6 +112,7 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D92](decisions/D92.md). Cells that build on earlier cells (2026-12-05)
 - [D93](decisions/D93.md). The remote's page side (2026-12-05)
 - [D94](decisions/D94.md). The server's requests as keys and controls; degradations (2026-12-06)
+- [D98](decisions/D98.md). Sessions kept between runs (2026-12-16)
 - [D99](decisions/D99.md). Engines that run steps natively on a remote (W23, 2026-12-07)
 - [D103](decisions/D103.md). The translation rework (2026-12-05)
 - [D104](decisions/D104.md). The name Paidia (2026-12-05) *(the author's)*

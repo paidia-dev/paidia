@@ -593,6 +593,54 @@
     "placeholders": [],
     "flags": "max-length:40"
   },
+  "sessionLabel_one": {
+    "note": "The session chip's name for the session: one run so far; {name} is the session's name chosen by the page.",
+    "max": 40,
+    "placeholders": ["name"],
+    "flags": "max-length:40, placeholders:\"{name}\""
+  },
+  "sessionLabel_other": {
+    "note": "The same, {count} runs.",
+    "max": 40,
+    "placeholders": ["name"],
+    "flags": "max-length:40, placeholders:\"{name}\""
+  },
+  "sessionRun": {
+    "note": "The chip's note on this playground's own latest run in the session: {n} is the run's number, counted over all the session's playgrounds.",
+    "max": 20,
+    "placeholders": ["n"],
+    "flags": "max-length:20, placeholders:\"{n}\""
+  },
+  "sessionRunEdited": {
+    "note": "The same when the code was changed after that run.",
+    "max": 36,
+    "placeholders": ["n"],
+    "flags": "max-length:36, placeholders:\"{n}\""
+  },
+  "sessionReset": {
+    "note": "Button that forgets everything the session's runs left behind; the next run starts afresh.",
+    "max": 22,
+    "placeholders": [],
+    "flags": "max-length:22"
+  },
+  "sessionLostTimeout": {
+    "note": "The session ended because a run took too long and the engine was restarted: {time} is how long a run may take (\"5 s\").",
+    "max": 70,
+    "placeholders": ["time"],
+    "flags": "max-length:70, placeholders:\"{time}\""
+  },
+  "sessionLostCrash": {
+    "note": "The session ended because the engine stopped.",
+    "max": 70,
+    "placeholders": [],
+    "flags": "max-length:70"
+  },
+  "sessionRerun": {
+    "note": "Button that runs again, in order, the playgrounds that had run in the session that ended.",
+    "max": 22,
+    "placeholders": [],
+    "flags": "max-length:22"
+  },
   "sizeB": {
     "note": "A size in bytes: {n} is a number.",
     "max": 40,

@@ -500,6 +500,43 @@ msgstr "Code actions"
 msgid "phraseNoCodeActions"
 msgstr "No code actions here"
 
+#. The same, {count} runs.
+#, max-length:40, placeholders:"{name}", python-brace-format
+msgid "sessionLabel"
+msgid_plural "sessionLabel"
+msgstr[0] "Session {name} · {count} run"
+msgstr[1] "Session {name} · {count} runs"
+
+#. The chip's note on this playground's own latest run in the session: {n} is the run's number, counted over all the session's playgrounds.
+#, max-length:20, placeholders:"{n}", python-brace-format
+msgid "sessionRun"
+msgstr "Run {n}"
+
+#. The same when the code was changed after that run.
+#, max-length:36, placeholders:"{n}", python-brace-format
+msgid "sessionRunEdited"
+msgstr "Run {n} (edited since run)"
+
+#. Button that forgets everything the session's runs left behind; the next run starts afresh.
+#, max-length:22
+msgid "sessionReset"
+msgstr "Reset session"
+
+#. The session ended because a run took too long and the engine was restarted: {time} is how long a run may take ("5 s").
+#, max-length:70, placeholders:"{time}", python-brace-format
+msgid "sessionLostTimeout"
+msgstr "The session was reset: a run took longer than {time}."
+
+#. The session ended because the engine stopped.
+#, max-length:70
+msgid "sessionLostCrash"
+msgstr "The session was reset: the engine stopped."
+
+#. Button that runs again, in order, the playgrounds that had run in the session that ended.
+#, max-length:22
+msgid "sessionRerun"
+msgstr "Run all again"
+
 #. A size in bytes: {n} is a number.
 #, max-length:40, placeholders:"{n}", python-brace-format
 msgid "sizeB"

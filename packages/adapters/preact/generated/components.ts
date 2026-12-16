@@ -229,6 +229,8 @@ export interface PlaygroundProps extends HostProps {
   dependsOn?: string;
   /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`. */
   disable?: string;
+  /** The name of a session (docs/plan.md D98): playgrounds of one scope and language with the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout or a crash ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit; any other name is a `TypeError`. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic, survives a restart and matches the build. */
+  session?: string;
   /** A name under which `#<name>=…` in the address pre-fills this playground. */
   share?: string;
   /** Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. */
@@ -350,6 +352,7 @@ const playgroundSpec = {
     inputs: "inputs",
     dependsOn: "depends-on",
     disable: "disable",
+    session: "session",
     share: "share",
     storage: "storage",
     storageKey: "storage-key",
