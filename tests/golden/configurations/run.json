@@ -11,6 +11,7 @@
       "/element/kernel.diagnosis-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
+      "/element/protocol.kinds-*.js",
       "/element/protocol.outputs-*.js",
       "/element/protocol.text-*.js",
       "/element/rolldown.runtime-*.js",
@@ -18,6 +19,7 @@
       "/element/static.css",
       "/element/view.controls-*.js",
       "/element/view.indicator-*.js",
+      "/element/view.site-views-*.js",
       "/index.json",
       "/packages/echo.*/manifest.json",
       "/run-echo.html"
@@ -40,6 +42,7 @@
       "/element/kernel.diagnosis-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
+      "/element/protocol.kinds-*.js",
       "/element/protocol.outputs-*.js",
       "/element/protocol.text-*.js",
       "/element/rolldown.runtime-*.js",
@@ -47,6 +50,7 @@
       "/element/static.css",
       "/element/view.controls-*.js",
       "/element/view.indicator-*.js",
+      "/element/view.site-views-*.js",
       "/index.json",
       "/packages/roles.*/manifest.json",
       "/run-roles.html"
@@ -69,6 +73,7 @@
       "/element/kernel.diagnosis-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
+      "/element/protocol.kinds-*.js",
       "/element/protocol.outputs-*.js",
       "/element/protocol.text-*.js",
       "/element/rolldown.runtime-*.js",
@@ -76,6 +81,7 @@
       "/element/static.css",
       "/element/view.controls-*.js",
       "/element/view.indicator-*.js",
+      "/element/view.site-views-*.js",
       "/index.json",
       "/packages/lambda-template.*/manifest.json",
       "/run-lambda-template.html"
@@ -101,6 +107,7 @@
       "/element/kernel.diagnosis-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
+      "/element/protocol.kinds-*.js",
       "/element/protocol.outputs-*.js",
       "/element/protocol.text-*.js",
       "/element/rolldown.runtime-*.js",
@@ -108,6 +115,7 @@
       "/element/static.css",
       "/element/view.controls-*.js",
       "/element/view.indicator-*.js",
+      "/element/view.site-views-*.js",
       "/index.json",
       "/packages/lambda-template-rust.*/manifest.json",
       "/run-lambda-template-rust.html"

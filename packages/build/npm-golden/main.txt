@@ -66,6 +66,7 @@ cdn/element/pin-HASH.js
 cdn/element/plain-HASH.js
 cdn/element/playground-HASH.js
 cdn/element/playground.css
+cdn/element/protocol.kinds-HASH.js
 cdn/element/protocol.outputs-HASH.js
 cdn/element/protocol.text-HASH.js
 cdn/element/refactor-HASH.js
@@ -96,6 +97,7 @@ cdn/element/view-verdicts-HASH.js
 cdn/element/view.controls-HASH.js
 cdn/element/view.indicator-HASH.js
 cdn/element/view.items.links-HASH.js
+cdn/element/view.site-views-HASH.js
 cdn/element/view.tokens-HASH.js
 cdn/embed.js
 cdn/frames/eval/HASH.html
@@ -234,6 +236,7 @@ dist/core/model/core-port.js
 dist/core/model/document.js
 dist/core/model/editor-attach.js
 dist/core/model/errors.js
+dist/core/model/events.js
 dist/core/model/hosts.js
 dist/core/model/model.js
 dist/core/model/outputs.js
@@ -317,7 +320,6 @@ dist/kernel/engine/placement.js
 dist/kernel/engine/runs.js
 dist/kernel/engine/workers.js
 dist/kernel/frames.js
-dist/kernel/frozen.js
 dist/kernel/grammar.js
 dist/kernel/hash.js
 dist/kernel/html.js
@@ -402,6 +404,7 @@ dist/view/playground.js
 dist/view/regions.js
 dist/view/remote-notice.css.js
 dist/view/remote-notice.js
+dist/view/site-views.js
 dist/view/slices.js
 dist/view/tokens.js
 dist/view/watch.js

@@ -15,6 +15,7 @@ index.js
 items.js
 json-schemas.js
 jsonrpc.js
+kinds.js
 manifest.js
 methods.js
 outputs.js
@@ -22,6 +23,7 @@ package.json
 remote.js
 renderers.js
 roles.js
+schema-json.js
 schema.js
 schemas/action.v1.json
 schemas/capabilities.v1.json

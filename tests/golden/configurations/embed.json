@@ -16,12 +16,14 @@
       "/paidia/cdn/element/keys-*.js",
       "/paidia/cdn/element/pane-*.js",
       "/paidia/cdn/element/playground-*.js",
+      "/paidia/cdn/element/protocol.kinds-*.js",
       "/paidia/cdn/element/protocol.outputs-*.js",
       "/paidia/cdn/element/protocol.text-*.js",
       "/paidia/cdn/element/rolldown.runtime-*.js",
       "/paidia/cdn/element/snapshot-*.js",
       "/paidia/cdn/element/view.controls-*.js",
       "/paidia/cdn/element/view.indicator-*.js",
+      "/paidia/cdn/element/view.site-views-*.js",
       "/paidia/cdn/embed.js"
     ],
     "active": [

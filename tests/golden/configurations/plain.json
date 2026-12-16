@@ -13,6 +13,7 @@
       "/element/pane-*.js",
       "/element/plain-*.js",
       "/element/playground-*.js",
+      "/element/protocol.kinds-*.js",
       "/element/protocol.outputs-*.js",
       "/element/protocol.text-*.js",
       "/element/rolldown.runtime-*.js",
@@ -20,6 +21,7 @@
       "/element/static.css",
       "/element/view.controls-*.js",
       "/element/view.indicator-*.js",
+      "/element/view.site-views-*.js",
       "/index.json",
       "/packages/echo.*/manifest.json",
       "/plain-echo.html"
@@ -44,6 +46,7 @@
       "/element/pane-*.js",
       "/element/plain-*.js",
       "/element/playground-*.js",
+      "/element/protocol.kinds-*.js",
       "/element/protocol.outputs-*.js",
       "/element/protocol.text-*.js",
       "/element/rolldown.runtime-*.js",
@@ -51,6 +54,7 @@
       "/element/static.css",
       "/element/view.controls-*.js",
       "/element/view.indicator-*.js",
+      "/element/view.site-views-*.js",
       "/index.json",
       "/packages/roles.*/manifest.json",
       "/plain-roles.html"
@@ -75,6 +79,7 @@
       "/element/pane-*.js",
       "/element/plain-*.js",
       "/element/playground-*.js",
+      "/element/protocol.kinds-*.js",
       "/element/protocol.outputs-*.js",
       "/element/protocol.text-*.js",
       "/element/rolldown.runtime-*.js",
@@ -82,6 +87,7 @@
       "/element/static.css",
       "/element/view.controls-*.js",
       "/element/view.indicator-*.js",
+      "/element/view.site-views-*.js",
       "/index.json",
       "/packages/lambda-template.*/manifest.json",
       "/plain-lambda-template.html"
@@ -109,6 +115,7 @@
       "/element/pane-*.js",
       "/element/plain-*.js",
       "/element/playground-*.js",
+      "/element/protocol.kinds-*.js",
       "/element/protocol.outputs-*.js",
       "/element/protocol.text-*.js",
       "/element/rolldown.runtime-*.js",
@@ -116,6 +123,7 @@
       "/element/static.css",
       "/element/view.controls-*.js",
       "/element/view.indicator-*.js",
+      "/element/view.site-views-*.js",
       "/index.json",
       "/packages/lambda-template-rust.*/manifest.json",
       "/plain-lambda-template-rust.html"

@@ -51,6 +51,9 @@
           },
           "values": [
             {
+              "name": "full"
+            },
+            {
               "name": "none"
             }
           ]
@@ -107,7 +110,21 @@
           "description": {
             "kind": "markdown",
             "value": "How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114)."
-          }
+          },
+          "values": [
+            {
+              "name": "none"
+            },
+            {
+              "name": "plain"
+            },
+            {
+              "name": "basic"
+            },
+            {
+              "name": "full"
+            }
+          ]
         },
         {
           "name": "keymap",
@@ -116,6 +133,9 @@
             "value": "`vim` for Vim's key bindings; otherwise the default."
           },
           "values": [
+            {
+              "name": "default"
+            },
             {
               "name": "vim"
             }
@@ -128,6 +148,9 @@
             "value": "`edit` or `focus` starts the language server on the reader's first edit or focus, not only on Run."
           },
           "values": [
+            {
+              "name": "run"
+            },
             {
               "name": "edit"
             },
@@ -155,7 +178,18 @@
           "description": {
             "kind": "markdown",
             "value": "Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, like the tabs row; `<paidia-output>` has none. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
-          }
+          },
+          "values": [
+            {
+              "name": "stdin"
+            },
+            {
+              "name": "argv"
+            },
+            {
+              "name": "options"
+            }
+          ]
         },
         {
           "name": "depends-on",
@@ -169,7 +203,24 @@
           "description": {
             "kind": "markdown",
             "value": "Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`."
-          }
+          },
+          "values": [
+            {
+              "name": "semantic-tokens"
+            },
+            {
+              "name": "signature-help"
+            },
+            {
+              "name": "inlay-hints"
+            },
+            {
+              "name": "completion"
+            },
+            {
+              "name": "hover"
+            }
+          ]
         },
         {
           "name": "share",
@@ -267,7 +318,21 @@
           "description": {
             "kind": "markdown",
             "value": "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once."
-          }
+          },
+          "values": [
+            {
+              "name": "visible"
+            },
+            {
+              "name": "idle"
+            },
+            {
+              "name": "click"
+            },
+            {
+              "name": "eager"
+            }
+          ]
         }
       ]
     },
@@ -311,7 +376,21 @@
           "description": {
             "kind": "markdown",
             "value": "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once."
-          }
+          },
+          "values": [
+            {
+              "name": "visible"
+            },
+            {
+              "name": "idle"
+            },
+            {
+              "name": "click"
+            },
+            {
+              "name": "eager"
+            }
+          ]
         }
       ]
     },
@@ -348,7 +427,15 @@
           "description": {
             "kind": "markdown",
             "value": "How `compare` draws the diff: `unified` (default) or `split`, side by side."
-          }
+          },
+          "values": [
+            {
+              "name": "unified"
+            },
+            {
+              "name": "split"
+            }
+          ]
         },
         {
           "name": "controls",
@@ -384,7 +471,21 @@
           "description": {
             "kind": "markdown",
             "value": "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once."
-          }
+          },
+          "values": [
+            {
+              "name": "visible"
+            },
+            {
+              "name": "idle"
+            },
+            {
+              "name": "click"
+            },
+            {
+              "name": "eager"
+            }
+          ]
         }
       ]
     },
@@ -457,7 +558,21 @@
           "description": {
             "kind": "markdown",
             "value": "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once."
-          }
+          },
+          "values": [
+            {
+              "name": "visible"
+            },
+            {
+              "name": "idle"
+            },
+            {
+              "name": "click"
+            },
+            {
+              "name": "eager"
+            }
+          ]
         }
       ]
     }

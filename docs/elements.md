@@ -390,7 +390,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `--run` | Runs, as the Run button: a check-only package activates. |
 | `--activate` | Activates. |
 | `--stop` | Stops the run in progress; the engine stays. |
-| `--refresh` | Runs again. |
+| `--refresh` | Runs again. Only `--run` and `--activate` name the reader's act: another command admits no foreign document unless `data-pg-act` is on the click's path. |
 | `--reset` | Resets. |
 | `--edit` | Makes the code editable; with `editor="none"`, loads the editor then. |
 | `--format` | Formats the code with the language server (D94). |
