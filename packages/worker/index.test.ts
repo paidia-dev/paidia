@@ -304,3 +304,81 @@ describe("negotiation and run inputs (D84)", () => {
       expect(out.find((m) => m["id"] === id)).toMatchObject({ error: { code: -32602 } });
   });
 });
+
+describe("sessions (D98)", () => {
+  it("hands a run its session and its own text, refuses a session to an output that keeps none, and relays reset and release", async () => {
+    const out: Record<string, unknown>[] = [];
+    const seen: Record<string, unknown>[] = [];
+    const calls: unknown[] = [];
+    let receive: (text: string) => void = () => {};
+    const uri = "playground:///s/main.toy";
+    serve(
+      {
+        name: "toy",
+        outputs: [
+          { id: "kept", title: "Kept", triggers: ["run"], kinds: ["text/plain"], session: true },
+          { id: "fresh", title: "Fresh", triggers: ["run"], kinds: ["text/plain"] },
+        ],
+        produce: {
+          kept: (ctx) => {
+            seen.push(ctx as unknown as Record<string, unknown>);
+            return "ok";
+          },
+          fresh: () => "ok",
+        },
+        reset: (session) => void calls.push(["reset", session]),
+        release: (refs, sessions) => void calls.push(["release", refs, sessions]),
+      },
+      {
+        post: (m) => out.push(JSON.parse(m) as Record<string, unknown>),
+        listen: (h) => {
+          receive = h;
+        },
+      },
+    );
+    const send = (message: object) => receive(JSON.stringify(message));
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    send({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
+    send({
+      jsonrpc: "2.0",
+      method: "textDocument/didOpen",
+      params: { textDocument: { uri, languageId: "toy", version: 1, text: "def a\nuse a" } },
+    });
+    const produce = (id: number, output: string, extra: object) =>
+      send({
+        jsonrpc: "2.0",
+        id,
+        method: "playground/produce",
+        params: { output, textDocument: { uri }, trigger: "run", ...extra },
+      });
+    const tests = { name: "tests", text: "check", role: "tests" };
+    produce(2, "kept", {
+      session: "nb",
+      context: [tests, { name: "run", text: "use a", role: "document" }],
+    });
+    produce(3, "kept", {});
+    produce(4, "fresh", { session: "nb" });
+    send({ jsonrpc: "2.0", id: 5, method: "playground/reset", params: { session: "nb:foreign" } });
+    send({ jsonrpc: "2.0", id: 6, method: "playground/reset" });
+    send({ jsonrpc: "2.0", id: 7, method: "playground/reset", params: { session: "not a name" } });
+    send({ jsonrpc: "2.0", method: "playground/release", params: { refs: [], sessions: ["nb"] } });
+    send({ jsonrpc: "2.0", method: "playground/release", params: { refs: ["r"] } });
+    await tick();
+    // The run's own text is its document; the other context stays, without it.
+    expect(seen[0]).toMatchObject({
+      session: "nb",
+      document: { uri, text: "use a" },
+      context: [tests],
+    });
+    expect(seen[1]).not.toHaveProperty("session");
+    expect(seen[1]).toMatchObject({ document: { text: "def a\nuse a" }, context: [] });
+    for (const id of [4, 7])
+      expect(out.find((m) => m["id"] === id)).toMatchObject({ error: { code: -32602 } });
+    expect(calls).toEqual([
+      ["reset", "nb:foreign"],
+      ["reset", undefined],
+      ["release", [], ["nb"]],
+      ["release", ["r"], []],
+    ]);
+  });
+});

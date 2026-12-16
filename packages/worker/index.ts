@@ -103,6 +103,14 @@ export interface ProduceContext {
    * default where the host sent none (D84). Empty for an output without options.
    */
   options: Record<string, string>;
+  /**
+   * The environment this run belongs to (D98), for an output that declares `session`: keep one
+   * environment per name (a `Map`), and a run with the same name sees what earlier runs left;
+   * absent, the run is fresh. The name is opaque: the host gives foreign code a name of its own.
+   * Gone with a restart. Such a run's `document` is what the session has not run yet: the host's
+   * text of the role `document`, in place of the open document's.
+   */
+  session?: string;
   /** What the host named at `initialize`. */
   host: HostInfo;
   /** Stream items now, as `playground/items`. */
@@ -120,7 +128,7 @@ export interface ProduceContext {
 export interface ActionContext
   extends Omit<
     ProduceContext,
-    "trigger" | "range" | "context" | "firstLine" | "stdin" | "argv" | "options"
+    "trigger" | "range" | "context" | "firstLine" | "stdin" | "argv" | "options" | "session"
   > {
   item: string;
   action: string;
@@ -150,8 +158,10 @@ export interface Server {
   /** One function per output id. */
   produce?: Record<string, (ctx: ProduceContext) => Produced | Promise<Produced>>;
   action?(ctx: ActionContext): Produced | Promise<Produced>;
-  release?(refs: string[]): void;
-  reset?(): void | Promise<void>;
+  /** The page no longer shows items holding `refs`, nor holds the `sessions` (D98). */
+  release?(refs: string[], sessions: string[]): void;
+  /** Forget the session named, or every one when none is (D98). */
+  reset?(session?: string): void | Promise<void>;
   /** Any other request, by method. */
   requests?: Record<string, (params: unknown, signal: AbortSignal) => unknown>;
 }
@@ -224,8 +234,8 @@ interface Run {
 /**
  * A method the library handles itself, and whether its parameters are checked by the row first:
  * a request that does not fit is answered with `InvalidParams`, a notification dropped.
- * `initialize`, `shutdown`, `playground/reset` and `exit` read nothing of theirs, and a client may
- * send `null` where LSP says none.
+ * `initialize`, `shutdown` and `exit` read nothing of theirs, and a client may send `null` where
+ * LSP says none.
  */
 interface Handling {
   readonly checked: boolean;
@@ -320,16 +330,20 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
     const decl = server.outputs?.find((o) => o.id === p.output);
     const refused = decl ? checkRunInputs(decl, p) : undefined;
     if (refused) throw new RpcError(ErrorCodes.InvalidParams, refused);
+    // A run in a session sends what it evaluates (D98): that text is its document.
+    const open = doc(p);
+    const own = p.context?.find((c) => c.role === "document");
     const produced = await run({
-      document: doc(p),
+      document: own ? { ...open, text: own.text } : open,
       trigger: p.trigger,
       ...(p.range ? { range: p.range } : {}),
-      context: p.context ?? [],
+      context: (p.context ?? []).filter((c) => c.role !== "document"),
       ...(p.args === undefined ? {} : { args: p.args }),
       firstLine: p.firstLine ?? 0,
       ...(p.stdin === undefined ? {} : { stdin: p.stdin }),
       ...(p.argv === undefined ? {} : { argv: p.argv }),
       options: decl ? optionValues(decl, p.options) : { ...p.options },
+      ...(p.session === undefined ? {} : { session: p.session }),
       host,
       emit,
       step,
@@ -351,8 +365,9 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
       });
       return settle(produced);
     });
-  on(METHOD.reset, false, async () => {
-    await server.reset?.();
+  // Checked by the row: absent parameters forget every session, as an older host sends them.
+  on(METHOD.reset, true, async (params) => {
+    await server.reset?.(params?.session);
     return null;
   });
 
@@ -374,7 +389,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
   });
   on(METHOD.didClose, true, ({ textDocument }) => void documents.delete(textDocument.uri));
   on(METHOD.cancelRequest, true, ({ id }) => running.get(id)?.abort());
-  on(METHOD.release, true, ({ refs }) => server.release?.(refs));
+  on(METHOD.release, true, ({ refs, sessions }) => server.release?.(refs, sessions ?? []));
   on(METHOD.exit, false, () => (globalThis as { close?: () => void }).close?.());
 
   /** The parameters, if the row does not check them or they fit; else why not. */
