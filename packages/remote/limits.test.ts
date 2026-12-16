@@ -6,7 +6,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { type LimitSettings, readSettings } from "./limits.ts";
 import type { JailLimits } from "./sandbox.ts";
 import { readLimits } from "./sandboxes.ts";
-import { defaultLimits, type RemoteLimits } from "./server.ts";
+import { checkFloors, defaultLimits, type RemoteLimits } from "./server.ts";
 
 /** A limits file holding `value`, as `--limits-file` names it. */
 async function limitsFile(value: unknown, text = JSON.stringify(value)): Promise<string> {
@@ -30,6 +30,21 @@ describe("the limits file", () => {
       "more memory than a cgroup takes",
       { caps: { memoryMiB: 1e308 } },
       "caps.memoryMiB: more than 8589934592",
+    ],
+    [
+      "a CPU budget no session lasts",
+      { caps: { cpuSeconds: 1e308 } },
+      "caps.cpuSeconds: more than 2147483",
+    ],
+    [
+      "a wall clock no timer keeps",
+      { floors: { wallSeconds: 2 ** 31 } },
+      "floors.wallSeconds: more than 2147483",
+    ],
+    [
+      "a busy time no timer keeps",
+      { defaults: { busyMs: 2 ** 31 } },
+      "defaults.busyMs: more than 2147483647",
     ],
     ["what is no object", [16], "(root): expected an object, got an array"],
   ])("is refused with %s, naming the file and the key", async (_, value, message) => {
@@ -59,6 +74,26 @@ describe("the limits file", () => {
     };
     for (const value of [defaults, example, {}])
       expect(await readLimits(await limitsFile(value))).toEqual(value);
+  });
+});
+
+describe("the floors", () => {
+  it("are refused above the remote's own session and idle clocks, which end a session first", () => {
+    const base = defaultLimits(8, 16 * 1024 ** 3);
+    // The default session is 30 min and the default idle time 10 min: both below their caps.
+    expect(() => checkFloors({ ...base, floors: { wallSeconds: 3600 } })).toThrow(
+      "limits.floors.wallSeconds (3600 s) is above limits.sessionMs (1800000 ms)",
+    );
+    expect(() => checkFloors({ ...base, floors: { idleSeconds: 1200 } })).toThrow(
+      "limits.floors.idleSeconds (1200 s) is above limits.idleMs (600000 ms)",
+    );
+    expect(() =>
+      checkFloors({
+        ...base,
+        sessionMs: 3_600_000,
+        floors: { wallSeconds: 3600, idleSeconds: 600 },
+      }),
+    ).not.toThrow();
   });
 });
 

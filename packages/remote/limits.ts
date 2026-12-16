@@ -18,6 +18,9 @@
  *   would act as 1.
  * - `outputSeconds` at least 1: 0 acts as 1.
  * - A duration that sets a timer at most 2^31 - 1 ms: Node fires a longer timer after 1 ms.
+ * - A jail's `cpuSeconds`, `wallSeconds` and `idleSeconds` at most 2147483 (2^31 - 1 ms in whole
+ *   seconds), its `busyMs` at most 2^31 - 1: no session outlasts its timer, and a jail runs on
+ *   one CPU, so a larger budget is no limit at all.
  * - `pingMs` at least 1000: two pings missed end a session, so a pong has two of them to come
  *   back; and 0 would ping every millisecond.
  * - `monitorMs` from 10 to 250: CPU time and `busyMs` are read at each tick, and a jail runs on
@@ -35,15 +38,17 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 const integer = (minimum: number, maximum?: number) =>
   optional(number({ integer: true, minimum, ...(maximum === undefined ? {} : { maximum }) }));
 const timer = integer(0, MAX_TIMER_MS);
+/** A jail's budget in seconds: no session lasts longer than a timer keeps. */
+const MAX_SECONDS = Math.floor(MAX_TIMER_MS / 1000);
 
 /** Some of a jail's limits (`JailLimits`): what `caps`, `defaults` and `floors` hold. */
 const jailSettings = object(
   {
     memoryMiB: integer(1, 2 ** 33),
-    cpuSeconds: integer(1),
-    wallSeconds: integer(0),
-    idleSeconds: integer(0),
-    busyMs: integer(0),
+    cpuSeconds: integer(1, MAX_SECONDS),
+    wallSeconds: integer(0, MAX_SECONDS),
+    idleSeconds: integer(0, MAX_SECONDS),
+    busyMs: timer,
   },
   { strict: true },
 );

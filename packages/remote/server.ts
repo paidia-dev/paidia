@@ -129,15 +129,28 @@ export function defaultLimits(cpus: number, memoryBytes: number): RemoteLimits {
 }
 
 /**
- * Fails, naming the limit, when a floor is above its cap: a configuration that could never be
- * met. The schema (./limits.ts) has checked each value before.
+ * Fails, naming the limit, when a floor could never be met: above its cap, or a jail's wall clock
+ * or idle time above the remote's `sessionMs` or `idleMs`, which end a session first (the welcome
+ * takes the shorter). The schema (./limits.ts) has checked each value before.
  */
-export function checkFloors(limits: Pick<RemoteLimits, "caps" | "floors">): void {
+export function checkFloors(
+  limits: Pick<RemoteLimits, "caps" | "floors" | "sessionMs" | "idleMs">,
+): void {
   for (const [key, floor] of Object.entries(limits.floors) as [keyof JailLimits, number][]) {
     const cap = limits.caps[key];
     if (floor > cap)
       throw new Error(
         `limits.floors.${key} (${floor}) is above its cap limits.caps.${key} (${cap})`,
+      );
+  }
+  for (const [key, field] of [
+    ["wallSeconds", "sessionMs"],
+    ["idleSeconds", "idleMs"],
+  ] as const) {
+    const floor = limits.floors[key];
+    if (floor !== undefined && floor * 1000 > limits[field])
+      throw new Error(
+        `limits.floors.${key} (${floor} s) is above limits.${field} (${limits[field]} ms)`,
       );
   }
 }

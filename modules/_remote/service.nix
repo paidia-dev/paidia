@@ -53,14 +53,15 @@ let
   count = limit types.ints.unsigned;
   positive = limit types.ints.positive;
   timer = limit (types.ints.between 0 2147483647);
+  seconds = minimum: limit (types.ints.between minimum 2147483);
   jail = mkOption {
     type = types.submodule {
       options = {
         memoryMiB = limit (types.ints.between 1 8589934592);
-        cpuSeconds = positive;
-        wallSeconds = count;
-        idleSeconds = count;
-        busyMs = count;
+        cpuSeconds = seconds 1;
+        wallSeconds = seconds 0;
+        idleSeconds = seconds 0;
+        busyMs = timer;
       };
     };
     default = { };

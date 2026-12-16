@@ -204,7 +204,9 @@ services.paidia-remote.limits = {
 };
 ```
 
-A floor above its cap fails the start, naming it. The welcome tells the page what applies
+A floor above its cap fails the start, naming it, and so does a floor of `wallSeconds` or
+`idleSeconds` above the remote's `sessionMs` or `idleMs`, which end a session first. The
+welcome tells the page what applies
 (`memoryMiB`, `cpuSeconds`, `sessionMs`, `idleMs`). A page on wire `.1` asks for nothing and
 gets what the engine does.
 
@@ -215,7 +217,8 @@ and sockets before their hello capped per address and in all. Set any of them in
 (NixOS) or `--limits-file`: the fields of `RemoteLimits` in `packages/remote/server.ts`, with
 `caps`, `defaults` and `floors` as partial objects. Each is a whole number, 0 or more; the
 bounds of each, with their reasons, are in `packages/remote/limits.ts` (the durations a timer
-holds up to 2^31 - 1 ms, `pingMs` 1000 or more, `monitorMs` 10 to 250, `memoryMiB` 1 to 2^33).
+holds up to 2^31 - 1 ms, a jail's `cpuSeconds`, `wallSeconds` and `idleSeconds` up to 2147483,
+`pingMs` 1000 or more, `monitorMs` 10 to 250, `memoryMiB` 1 to 2^33).
 A key the remote does not know, or a number out of its range, stops the start before a socket
 opens, naming the file and the key (`limits.json: perCleint: unexpected key`); a file that is
 not JSON is named and not quoted. The NixOS option refuses the same when the system is
