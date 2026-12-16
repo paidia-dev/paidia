@@ -16,8 +16,8 @@ The dendritic pattern: flake-parts, one module per concern, in two parts.
   ./nix/inputs` moves them; `checks.partition-pins` keeps the partition's nixpkgs and
   flake-parts at the root's revisions.
 - **Where a module goes.** A file directly in `modules/` is evaluated by the root and by the
-  partition, so it may use nixpkgs and flake-parts only (`lib`, `flakeModules.default`, the
-  frame, the element, the npm package, `node-modules.nix`). A module that names another
+  partition, so it may use nixpkgs and flake-parts only (`lib`, `flakeModules.default`,
+  `nixosModules.default`, the frame, the element, the npm package, `node-modules.nix`). A module that names another
   input goes in `modules/templates/` (the templates' packages) or `modules/dev/` (dev shell,
   formatter, checks). `packages`, `checks`, `devShells`, `apps` and `formatter` come from the
   partition; `lib` and `flakeModules` from the root. The root module `playgrounds.nix` reads

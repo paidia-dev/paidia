@@ -19,9 +19,12 @@ A change adds no new case.
   uses it: the types, a type-level test (`expectTypeOf`), and only the implementation the types
   need.
 - **A shared table takes rows.** Add a row to the list the code loops over, never a branch to the
-  code that reads it: `METHOD` (`protocol/methods.ts`), `KINDS` (`protocol/outputs.ts`), `CONTROLS` (`core/controls/builtin.ts`),
-  `RULES`, `SWITCHES` and `TOOLS` (`sandbox/{rules,index,node}.ts`), `MODULES` and `CONFIGURATIONS` (`element/modules.ts`),
-  `generatedFiles()` (`adapters/gen/index.ts`).
+  code that reads it: `METHOD` (`protocol/methods.ts`), `KINDS` (`protocol/outputs.ts`),
+  `ATTRIBUTES` and its siblings (`data/attributes.ts`), `FEATURES` (`core/features/table.ts`),
+  `CONTROLS` (`core/controls/builtin.ts`), `REGIONS` (`view/regions.ts`), `ITEM_VIEWS`
+  (`view/items/table.ts`), `RULES`, `SWITCHES` and `TOOLS` (`sandbox/{rules,index,node}.ts`),
+  `MODULES` and `CONFIGURATIONS` (`element/modules.ts`), `generatedFiles()`
+  (`adapters/gen/index.ts`).
 - **A rule becomes a check that fails**, in the series that builds its seam. In order of
   preference: the type checker, Biome's `noRestrictedImports`, a GritQL rule in `biome-plugins/`
   with a test that lints a bad and a good sample, a unit test that reads the sources. It is an
@@ -77,8 +80,8 @@ A change adds no new case.
   `conformance`, `build`, `view`, `element`: all plain DOM and plain TypeScript). A site's framework
   (React, Preact, Vue, Svelte, Solid, Angular) lives only in `packages/adapters/<name>` (the Solid
   wrapper is `packages/adapters/solid`, `paidia/solid`), and each adapter has a Biome
-  `noRestrictedImports` rule: it may import its framework, `paidia/loader` and the generated
-  types, nothing else (`docs/plan.md` D78, D127). A build fails a chunk that holds Solid or
+  `noRestrictedImports` rule: it may import its framework, `paidia/element/define`,
+  `paidia/loader` and the generated types, nothing else (`docs/plan.md` D78, D127). A build fails a chunk that holds Solid or
   `axe-core` (`packages/element/no-framework.ts`; `npm-check.ts` for the npm package).
   **No HTML sink in a wrapper:** no `dangerouslySetInnerHTML`, `{@html}`, `innerHTML`, `v-html`
   or `createStaticVNode`; it builds nodes, and `StaticCode` takes tokens.
@@ -109,6 +112,10 @@ A change adds no new case.
   only `node.ts` and tests import `rpc.ts`, the raw JSON-RPC driver for code under Node. A new export of
   `index.ts` changes the list in `kernel/index.test.ts`: never a port, a frame, a launcher, an
   engine or a writable setting.
+- **The model's wall** (D137). Outside `packages/core/model/`, import only its `model.ts`,
+  `feature.ts`, `events.ts` and `types.ts`; a feature (`core/features/`) also `core-port.ts`, and
+  `features/cells.ts` also `since.ts`. A `Why` or a `provenance:` is written only in
+  `core/model/document.ts` (`no-why.grit`).
 - **A method is a row** (`docs/plan.md` D133). Between the page and a worker, send and serve by
   the rows of `METHOD`, through `call`, `tell` and `on` of a connection. Its sender, admission,
   limits and schemas are read from the row. Two Biome plugins fail a comparison with a method's
@@ -119,8 +126,8 @@ A change adds no new case.
   (`biome-plugins/no-html-sink.grit`) fails `innerHTML`, `outerHTML`, `srcdoc`,
   `insertAdjacentHTML`, `DOMParser`, `createContextualFragment`, `setHTMLUnsafe`,
   `document.write`, `dangerouslySetInnerHTML`, `v-html`, `{@html}` and `[innerHTML]` elsewhere;
-  the plugin lists the files it exempts, each with a reason. Add an exemption only with a reason
-  there.
+  the plugin's header lists the files `biome.json` exempts, each with a reason. Add an exemption
+  only with a reason there.
 - **Untrusted data is validated before use** with `packages/protocol/schema.ts`: every
   message from a frame or worker, every output item, every manifest. Never zod (it probes
   `new Function`, which the CSP reports).

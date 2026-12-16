@@ -25,7 +25,11 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
    answers `error` with its reason when the text cannot be produced from (protocol §5.2).
    Declare the optional additions the language needs (protocol §7.1): `takes` for an output
    that reads stdin or arguments, `options` for a choice, `follow: "cursor"`, `session: true` for
-   an output that keeps its environment between runs, manifest `project` and `l10n`; `serve()` hands them to the handler as `ctx.stdin`, `ctx.argv`, `ctx.options`.
+   an output that keeps its environment between runs (D98), manifest `project` and `l10n`.
+   `serve()` hands them to the handler as `ctx.stdin`, `ctx.argv`, `ctx.options` and
+   `ctx.session` (and calls `reset` and `release`). A program that reads standard input while it
+   runs asks the reader with `ctx.input()` (D97; JSPI around the runtime's blocking read); a
+   host without the feature `input` gets the lines of `stdin` instead.
 5. Check every file's licence; the package's `license` in `source.json` names each. Say plainly if a part is missing or blocked, and ask before
    choosing a route that drops a promised feature.
 

@@ -9,8 +9,8 @@ paths:
 # The agent setup of this repo
 
 Checked against code.claude.com/docs (memory, skills, settings, hooks, sub-agents) on
-2026-11-30. Recheck a mechanism against the current docs before changing it, and update the
-date.
+2026-11-30; memory, rules and skills again on 2026-12-16. Recheck a mechanism against the
+current docs before changing it, and update the date.
 
 ## What goes where
 
@@ -28,7 +28,7 @@ Put each thing in the cheapest place that can carry it.
 
 - A rule broken once belongs in a hook or a permission rule, not more prose.
 - Several rules may match one path; all load. Keep each to one area.
-- `paths:` is the only frontmatter a rule has.
+- `paths:` is the only frontmatter a rule has. A rule without it loads in every session.
 
 ## Hooks
 

@@ -3,6 +3,11 @@ paths:
   - "packages/frame/**"
   - "packages/sandbox/**"
   - "packages/core/**"
+  - "packages/kernel/**"
+  - "packages/element/loader.ts"
+  - "packages/element/pinned.ts"
+  - "packages/element/embed*.ts"
+  - "packages/data/attributes.ts"
   - "packages/conformance/node-*.ts"
   - "packages/remote/**"
   - "packages/headers/**"
@@ -42,12 +47,13 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   `setFrameDocument` can call it) and
   `paidia-loader` (`element/loader.ts`, whose `createScriptURL` passes only a URL a loaded chunk
   table lists). A new sink or policy needs the author's approval. `paidia headers
-  --trusted-types` names both; `checks.trusted-types` holds a page that enforces them.
+  --trusted-types` names both; `tests/trusted-types.spec.ts` (in the e2e checks, three browsers)
+  holds a page that enforces them.
 - **Nothing runs by itself.** Not on load, not from a URL, not from a shared or loaded
   program. Running needs the reader's action.
 - **No cross-origin isolation.** No package may need SharedArrayBuffer (D7).
-- **A remote is opened by the page's core, on the reader's action.** Never from a frame or a
-  worker; never before `activate()` or `run()`.
+- **A remote is opened by the page's kernel (`kernel/launch-remote.ts`), on the reader's
+  action.** Never from a frame or a worker; never before `activate()` or `run()`.
 - **The site names the remote.** Its URL comes from `configure({ remotes })` (D93); never from a
   manifest, an element or a message.
 - **The reader consents first.** Code goes to a remote only through a press (`by: event`) on a
@@ -62,12 +68,12 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
 - **A remote worker has no network** and sees only its own closure and its session's directory.
 - **No page, element or manifest names a remote** (`docs/plan.md` D78). `remote` is `"off"` or
   a key of `configure({ remotes })`; a URL there is the error `remote-unknown`. The consent
-  value is `sandbox.consent: "site"`, the default `"ask"`.
+  values are `sandbox.consent: "notice"` (the default, D109 row 22), `"ask"` and `"site"`.
 - **Two frame forms, both `sandbox="allow-scripts"`.** The served frame, and an inline `srcdoc`
-  frame made only when `frames: "auto"` finds the files cross-origin. The documents are only the
-  elements' own (the default base's `frame/` on the page's origin, `configure({ frames })`, or
+  frame made only for `frames: "inline"`, or when `frames: "auto"` finds the files
+  cross-origin. The documents are only the elements' own (the default base's `frame/` on the page's origin, `configure({ frames })`, or
   the text the loader pins), never those a package's `index.json` names. The inline frame must say
-  `hello` within 2 s, else it is removed and `frame-policy` is raised: never assume a page's
+  `listening` within 2 s, else it is removed and `frame-policy` is raised: never assume a page's
   policy allows it. Both refuse to run unless `self.origin` is `"null"`. The escape tests run
   for each form.
 - **The hash chain.** Files from a CDN are checked by hash before anything runs, but for one
@@ -85,8 +91,8 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   (the module map would answer the checked load with it). An inline frame's document is fetched with
   `integrity`. Data (index, manifest, grammar, workers' files) is checked by the hashes each
   file above it holds. `embed.js` names no language.
-- **The framed embed.** `embed.html` ignores any remote and runs local variants only; it runs
-  nothing until its reader acts or the parent calls `run()`. The inner page takes messages only
+- **The framed embed** (D78; decided, not built). `embed.html` ignores any remote and runs
+  local variants only; it runs nothing until its reader acts or the parent calls `run()`. The inner page takes messages only
   from `window.parent`, the client only from its iframe's `contentWindow` (then from that
   origin); a closed set of message types, strict shapes, ten-second timeouts, no `eval`,
   `Function` or dynamic import from a message. The client's outer iframe has no `sandbox`
@@ -104,7 +110,8 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   and WebKit. They are tables: `packages/sandbox/<switch>/expected.json` (the default's is
   `frame/`) says what each attempt of the hostile package comes to on a build with that one
   switch lowered, and `tests/sandbox.spec.ts` runs every table with full headers, none, and the
-  served and inline frame (`tests/embed.spec.ts`).
+  served and inline frame (`tests/embed.spec.ts`). `autorun/` and `markup/` hold no escape table
+  but what a mark or a server's Markdown comes to (`tests/autorun.spec.ts`, `tests/markup.spec.ts`).
   **`packages/sandbox/frame/expected.json` is the default's table: it changes only with the author's
   approval**, as do the goldens `checks.sandbox-default` holds
   (`tests/golden/sandbox-default/`: the default build's frame documents and header files).
@@ -143,7 +150,8 @@ of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key a
   manifest, a message, the URL or storage (unit tests in `packages/kernel/config.test.ts` hold each). It
   is validated at the call and frozen when the first engine starts (`sandbox-frozen`), with
   `remotes`, `sources`, `base`, `frames`, `frameDocument` and `integrity`; after that a call may
-  only make a switch stricter, and every stricter value has a build flag and a record.
+  only make a switch stricter (or `consent` toward `"ask"`), and every stricter value of a switch
+  has a build flag and a record.
 - A switch is a directory of `packages/sandbox/` (D119, D134): `validate.ts`, its rules (in the
   page's first script; synchronous, a `TypeError` at the call); `page.ts`, a guarded chunk loaded
   for the values `loads` names, before each engine (`at: "engine"`) or at the first use (a chunk
@@ -161,12 +169,13 @@ of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key a
   build tools and `headers` the Node files); `checks.sandbox-default` fails a default page whose
   chunk graph reaches a switch.
 - Foreign code (a share link, another user's program, a collaborator's `applyChanges`,
-  `embed.html`, a package from outside `sources` or without a required `integrity`) runs at the
+  `embed.html`, a package from neither `sources` nor the elements' own directory) runs at the
   default, with no network, in an engine of its own on every page (D115). The model records each
   playground's provenance (`page`, `reader`, `foreign`), the composed document's most foreign
   part deciding; foreign is sticky until `reset()` or other text from the site (`code = <same
   text>` keeps it). The site's `run()` of foreign code, and any worker's receipt of it, the
   language server included, wait for a press that names the act (`foreign-code`), with every
   switch, the default included. A foreign package has no grammar or renderer and is never remote.
+  A package without a required `integrity` is not read at all (`integrity-required`).
 - Examples, templates, the test harness's default page and docs snippets use the default; a
   lowered sandbox appears only in its own tests and in `docs/sandbox.md`.

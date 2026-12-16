@@ -1,7 +1,7 @@
 @AGENTS.md
 
 <!-- Claude Code reads CLAUDE.md, and AGENTS.md only when no CLAUDE.md exists; importing it
-here is the documented pattern (code.claude.com/docs/en/memory, checked 2026-11-30). Below:
+here is the documented pattern (code.claude.com/docs/en/memory, checked 2026-12-16). Below:
 what only Claude Code uses. -->
 
 ## Claude Code

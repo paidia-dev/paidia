@@ -10,7 +10,7 @@ paths:
 # The language-package protocol
 
 The protocol is the contract with every language package, including ones written in other
-repositories. The author approved version 1 on 2026-11-30 (`docs/plan.md` D2–D4).
+repositories. The author approved version 1 on 2026-11-30 (D2–D4, `docs/decisions/`).
 
 - **Additive changes are yours; breaking ones are the author's.** A new optional field,
   kind, probe or method within version 1: make it, and record it in a decision
@@ -19,13 +19,15 @@ repositories. The author approved version 1 on 2026-11-30 (`docs/plan.md` D2–D
   nothing else sends or serves one.
 - **Three places, one change.** The types and validators (`packages/protocol`), the prose
   (`docs/protocol.md`) and the JSON Schemas (`schemas/`, regenerated with
-  `node packages/protocol/write-schemas.ts`) change in the same commit.
+  `node packages/protocol/write-schemas.ts`) change in the same commit. The tables of methods
+  in `docs/protocol.md` are printed from `methods.ts`, in the commit of printed files:
+  `node packages/adapters/gen/write.ts --write`.
 - **Additive within version 1.** New optional fields, kinds or probes only. A host ignores
   what it does not know, so never make a new field required. Anything breaking is version 2
   (`docs/protocol.md` §7).
-- **Additions are negotiated** (`docs/plan.md` D78). Each side lists its `features` in
+- **Additions are negotiated** (D78). Each side lists its `features` in
   `experimental.playground`; a host sends nothing the worker did not name, and a worker asks
-  nothing the host did not name. Use the names of D78's table. `docs/protocol.md` has one table
+  nothing the host did not name. Use the names of D78's table. `docs/protocol.md` §7.1 has one table
   of all additions (shape, negotiated by, what an old host does, what an old package does):
   a new addition adds its row. One that cannot be optional is version 2.
 - **The kit follows the protocol.** A new rule gets a check in `packages/conformance/kit.ts`,
