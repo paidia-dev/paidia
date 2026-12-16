@@ -14,7 +14,7 @@ import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "./model.ts";
 import { snapshotOf } from "./outputs.ts";
 import { textSince } from "./since.ts";
-import type { LspKeys, PlaygroundOptions } from "./types.ts";
+import type { CellsKeys, LspKeys, PlaygroundOptions } from "./types.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../../kernel/registry.ts", () => ({
@@ -162,6 +162,19 @@ describe("a run's signal", () => {
     // The caller's own, and none of the hundred runs'.
     expect(aborts).toHaveBeenCalledOnce();
     aborts.mockRestore();
+  });
+});
+
+describe("cells of bare models", () => {
+  it("builds on a model that `createModel` made, as on an id", async () => {
+    const shared = new Cells();
+    const a = rig({ id: "a", cells: shared, code: "one\ntwo" });
+    const b = rig({ id: "b", cells: shared, code: "three", dependsOn: [a.model] });
+    b.model.use(cells);
+    await b.model.run("run");
+    expect((b.model.snapshot as unknown as CellsKeys).uses).toEqual([{ id: "a", label: "a" }]);
+    // The two lines of `a` come before `b`'s code.
+    expect(b.model.firstLine).toBe(2);
   });
 });
 

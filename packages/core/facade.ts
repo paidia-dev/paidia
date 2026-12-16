@@ -111,7 +111,7 @@ export interface PlaygroundCore extends EventTarget {
    * this one's outputs stale. A cycle, a dependency in another language or an id with no cell
    * fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing`.
    */
-  dependsOn: readonly (Playground | string)[];
+  dependsOn: readonly (PlaygroundCore | string)[];
   /** Whether the reader cannot edit: `readOnly`, or the `none` rung, which implies it (D114). */
   readonly readOnly: boolean;
   /**
@@ -269,10 +269,10 @@ class PlaygroundFacade extends Model implements Playground {
   }
 
   // ---- cells
-  override get dependsOn(): readonly (Playground | string)[] {
+  override get dependsOn(): readonly (PlaygroundCore | string)[] {
     return super.dependsOn;
   }
-  override set dependsOn(value: readonly (Playground | string)[]) {
+  override set dependsOn(value: readonly (PlaygroundCore | string)[]) {
     super.dependsOn = value;
     if (value.length > 0) void this.feature("cells").catch(() => {});
   }

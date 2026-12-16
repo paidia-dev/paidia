@@ -11,7 +11,7 @@ import type { By, Why, WhyDocument } from "../../kernel/index.ts";
 import type { PlaygroundError } from "../../protocol/index.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import { type DocumentLayout, layoutFrom } from "../code-range.ts";
-import type { Playground } from "../facade.ts";
+import type { PlaygroundCore } from "../facade.ts";
 import type { Provenance } from "../storage.ts";
 import { needEditor, readOnly, remakeEditor } from "./editor-attach.ts";
 import type { StoredSource } from "./core-port.ts";
@@ -36,7 +36,7 @@ export class DocumentState {
   tests: string | undefined;
   // The page's cells: this one is found by its id, and what it builds on is the `cells` feature's (D92, D117).
   offCell: (() => void) | undefined;
-  declared: (Playground | string)[];
+  declared: (PlaygroundCore | string)[];
   /** The host wrote the code: a stored or shared program never replaces it. */
   hostOwned = false;
   /** Who wrote the code (D105). */

@@ -42,7 +42,7 @@ import { CELL, type Cell, cellsOf } from "../cells.ts";
 import type { TextChange } from "../changes.ts";
 import { codeRangeOf, firstLineOf, toCodeRange as toCode } from "../code-range.ts";
 import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
-import type { Playground } from "../facade.ts";
+import type { PlaygroundCore } from "../facade.ts";
 import type {} from "../features/input.ts";
 import type { Token } from "../highlight.ts";
 import type { Provenance } from "../storage.ts";
@@ -321,11 +321,11 @@ export class Model extends EventTarget {
     return this.#m.session.conn?.package.manifest.id;
   }
 
-  get dependsOn(): readonly (Playground | string)[] {
+  get dependsOn(): readonly (PlaygroundCore | string)[] {
     return this.#m.document.declared;
   }
 
-  set dependsOn(value: readonly (Playground | string)[]) {
+  set dependsOn(value: readonly (PlaygroundCore | string)[]) {
     this.#m.document.declared = [...value];
     // The cells it builds on are what the `cells` feature follows.
     touched(this.#m);

@@ -26,7 +26,7 @@ import {
 import type { Cells, Use } from "../cells.ts";
 import type { TextChange } from "../changes.ts";
 import type { EditorFeature, Keymap } from "../editor.ts";
-import type { Playground } from "../facade.ts";
+import type { PlaygroundCore } from "../facade.ts";
 import type { Capabilities } from "../queries/capabilities.ts";
 import type { Provenance, Storage } from "../storage.ts";
 import type { Selection } from "../store.ts";
@@ -395,7 +395,7 @@ export interface PlaygroundOptions {
    * The cells whose documents come before this one's (D92): models, or ids looked up in `cells`.
    * Running this cell runs their code first, in dependency order, each once, in the one document.
    */
-  dependsOn?: readonly (Playground | string)[];
+  dependsOn?: readonly (PlaygroundCore | string)[];
   /** The cells that `id` and `dependsOn` ids belong to (default: the page's; the element passes its root's). */
   cells?: Cells;
   /** Where the built directory is (default: `defaultBase()`). */

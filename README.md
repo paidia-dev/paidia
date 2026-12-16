@@ -417,7 +417,7 @@ prelude and what it depends on, in order, each once), then its own. Run runs tha
 the editor shows theirs folded and read-only with the prelude, the toolbar links to them
 ("Uses:" and each one's `label`, else its `id`), and a change in one marks this one's outputs stale. A cycle, another
 language or an id with no playground fails a run with `dependency-cycle`, `dependency-language`
-or `dependency-missing`. In the model, `createPlayground({ id, dependsOn })` takes ids or models;
+or `dependency-missing`. In the model, `createPlayground({ id, dependsOn })` and `createModel` take ids or models;
 `precompute` follows the same chain, and a Markdown fence takes `depends-on=defs`
 (docs/fences.md, docs/plan.md D92).
 
