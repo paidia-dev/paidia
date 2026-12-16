@@ -77,9 +77,12 @@ keeps its environment from one run to the next (`produce.session`, `reset { sess
 reader for input during a run with `playground/input` once the host names `input`. The `initialize` params may name the
 host's `features` and carry the page's `locale`; list your own in `features` of your capability
 once you implement one. `serve()` does the bookkeeping: `ctx.stdin`, `ctx.argv`,
-`ctx.options` (defaults filled in), `ctx.host.features` and `ctx.host.locale`; it does not
-hand on a session or ask for input yet. The kit checks
-each addition you declare.
+`ctx.options` (defaults filled in), `ctx.session` with the run's text in it as the document,
+`reset(session?)` and `release(refs, sessions)`, `ctx.host.features` and `ctx.host.locale`; it
+does not ask for input yet. Keep a session's environment in a `Map` by its name and run its runs
+one after another. A result that must not depend on what the reader ran before belongs in
+`depends-on` cells, which are deterministic, survive a restart and match the build; sessions are
+for exploration (D98). The kit checks each addition you declare.
 
 **Items** are typed: `text/plain`, `text/x-ansi` (stdout and stderr), `code` (highlighted
 by a grammar), `tree`, `graph`, `table`, `diagnostics`, `verdicts`, `image/svg+xml`. The
