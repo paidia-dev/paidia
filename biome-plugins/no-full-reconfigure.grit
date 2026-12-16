@@ -4,10 +4,11 @@ language js
 // sits in a compartment appended after the editor's own. A full reconfigure (CodeMirror's
 // `StateEffect.reconfigure`) or a new state (`view.setState()`) replaces the whole configuration
 // and drops every appended compartment, the site's extensions and the features' editor parts with
-// them. A compartment's own `reconfigure` changes only that compartment.
+// them. A compartment's own `reconfigure` changes only that compartment. `this.setState()` is a
+// component's own state (React's class components), never an editor view's.
 or {
   `StateEffect.reconfigure`,
-  `$_.setState($_)`
+  `$view.setState($_)` where { $view <: not `this` }
 } as $full where {
   register_diagnostic(span = $full, message = "A full reconfigure drops what extend() added: change a compartment of your own (docs/plan.md D138).", severity = "error")
 }

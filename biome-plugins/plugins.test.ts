@@ -93,11 +93,13 @@ const rules: Record<string, Rule> = {
       "view.dispatch({ effects: slot.reconfigure(next) });",
       "view.dispatch({ effects: StateEffect.appendConfig.of(slot.of(first)) });",
       "view.dispatch({ changes: { from: 0, insert: text } });",
+      "this.setState({ open: true });",
     ],
     refused: [
       "view.dispatch({ effects: StateEffect.reconfigure.of(all) });",
       "const full = StateEffect.reconfigure;",
       "view.setState(EditorState.create({ doc }));",
+      "this.editor.view.setState(EditorState.create({ doc }));",
     ],
   },
   "no-html-sink": {
