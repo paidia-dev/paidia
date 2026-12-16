@@ -38,9 +38,9 @@ default build's frame documents and header files to stored copies).
 ## Programs from elsewhere
 
 A program can reach a page from a share link (`share`), from another user's stored entry
-(`openKey`), from a collaborator's change (`applyChanges`), from `embed.html` and from a language
-package the site did not list. Each playground records where its code came from, and the snapshot
-says it (`provenance`):
+(`openKey`), from a collaborator's change (`applyChanges`), from the framed embed `embed.html`
+(not built yet) and from a language package the site did not list. Each playground records
+where its code came from, and the snapshot says it (`provenance`):
 
 | `provenance` | The code is |
 |---|---|
@@ -50,7 +50,7 @@ says it (`provenance`):
 
 A document is as foreign as its most foreign part: the code, the setup, a prelude, or a cell it
 builds on. It stays foreign until `reset()` or until the site gives it other text: `code = …`
-with the same foreign text keeps it foreign, and `load(text, { provenance })` states one. The
+with the same foreign text keeps it foreign, and `loadText(text, { provenance })` states one. The
 reader's own typing after their first press on that document carries what they admitted. A
 stored entry is foreign unless it says it is the reader's: the built-in storage saves foreign
 text the reader edited as foreign, so it is foreign again after a reload, and a custom adapter's
@@ -83,10 +83,10 @@ same text. Code you set yourself, and code the reader typed, runs from your scri
 document gets no diagnostics, hover or completion until the reader presses Run or Activate.
 
 **Foreign code and foreign packages run in an engine of their own**, at the default, on every
-page, whatever `sandbox` says. A package is foreign when it comes from a source that
-`configure({ sources })` does not list, or when the site requires `integrity` and the package has
-none (error `integrity-required`). A foreign package has an empty grammar, no renderer and never
-runs on a remote.
+page, whatever `sandbox` says. A package is foreign when its directory is neither the elements'
+own nor one that `configure({ sources })` lists. A package that needs an `integrity` pin and has
+none is not read at all (error `integrity-required`). A foreign package has an empty grammar, no
+renderer and never runs on a remote.
 
 **Markup from a server or a package** becomes nodes in one place. A link shows its host after its
 words, `(host)`; a link whose query and fragment together are over 64 characters is its text
@@ -105,11 +105,11 @@ script only. A fence, a `data-pg-*` attribute, an element attribute, `upgrade()`
 `data-*`, `index.json`, a package's manifest, a message, the URL and stored data cannot set or
 change it: a page that shows other people's Markdown or merges third parties' indexes could
 otherwise lower its own sandbox. The call is validated (a bad value or an unknown key is a `TypeError` naming it)
-and frozen when the first engine starts: a later call may only make a switch stricter (a
-shorter `network` list, fewer `renderers`, `consent: "ask"`, `autorun: "off"`, `markup: "text"`; the build must have been given
-the stricter value too, else the next engine is a `sandbox-mismatch`), and any other change
-throws `sandbox-frozen`. A shorter `network` applies from the next engine (one that runs keeps its
-frame's list until it stops); the others from the next time they are asked. Where packages and frames come from freezes with it: `sources`, `base`, `frames`,
+and frozen when the first engine starts: a later call may only make a setting stricter (a
+shorter `network` list, fewer `renderers`, `autorun: "off"`, `markup: "text"`, which the build
+must have been given too, else the next engine is a `sandbox-mismatch`; `consent` toward `"ask"`,
+which no build records), and any other change throws `sandbox-frozen`. A shorter `network`
+applies from the next engine (one that runs keeps its frame's list until it stops); the others from the next time they are asked. Where packages and frames come from freezes with it: `sources`, `base`, `frames`,
 `frameDocument` and `integrity` (repeating a value passes). `configure` copies its argument,
 and the settings the page reads back are frozen snapshots, never the live values. A directory
 `sources` lists is matched by its resolved URL, never by prefix, and fetched with that source's
@@ -336,9 +336,9 @@ roles go to the remote first, so `prefer` defaults to `"remote"`). A worker that
 did not list stays where it was, so a package whose one worker serves both cannot be split.
 Consent comes first for every role, and it names what it does. With only the language server on
 the remote, Run is the plain Run of the browser and asks nothing; the output pane shows its own
-question, "Checking your code as you type sends it to *host*", with the buttons "Check code on
-*host*" and "Not now". Until the reader presses the first, the language server is not started,
-nothing they typed leaves the page, and the editor has no diagnostics or hover; "Not now" keeps it
+question, "Checking your code as you type sends it to *host*, which does the checking for this
+site. Send it there?", with the buttons "Check code on *host*" and "Not now". Until the reader
+presses the first, the language server is not started, nothing they typed leaves the page, and the editor has no diagnostics or hover; "Not now" keeps it
 so. Where a worker that runs the outputs is on the remote too, the notice above applies. A remote that goes away moves only the roles it served
 to the browser's variants.
 
@@ -350,16 +350,22 @@ The design is in docs/plan.md D105, amended by D109.
 another registrable domain): designed, built when a site asks. That frame host is trusted like
 the page's own origin.
 
+**The framed embed** (`embed.html`, D78): a page of the built directory that another site frames,
+which ignores any remote and runs nothing until its reader acts or the parent calls `run()`.
+Decided, not built; its code will be foreign.
+
 **Left the plan:** the `level` key and `page-origin` (programs in workers on the page's own
 origin, no frame). The default forbids running a package on the page's origin, and no package
 needs the origin's storage. `configure({ sandbox: { level } })` is an unknown key.
 
-**How a switch is built (D119, D134).** Each switch is a directory of `packages/sandbox/`: its
-rules (in `define.js`, so `configure()` throws at the call), its page side, what the build writes
-and `paidia verify` checks, and its escape table `expected.json`, run in three browsers with full
-headers and none. The page side is a chunk loaded through the loader's guard, only for a value that
-needs it: `network` and `renderers` before an engine, which does not start if the chunk fails to
-load; `markup` at the first Markdown answer; `autorun`, whose default `"marked"` needs it, at the
+## How a switch is built
+
+Each switch is a directory of `packages/sandbox/` (D119, D134): its rules (in `define.js`, so
+`configure()` throws at the call), its page side, what the build writes and `paidia verify`
+checks, and its table `expected.json`, run in three browsers (the escape tables of `network` and
+`renderers` with full headers and none). The page side is a chunk loaded through the loader's
+guard, only for a value that needs it: `network` and `renderers` before an engine, which does
+not start if the chunk fails to load; `markup` at the first Markdown answer; `autorun`, whose default `"marked"` needs it, at the
 first playground that carries the mark. A page that sets nothing and marks nothing downloads none.
 
 Whatever the switches, code from a link or another user runs at the default, with no network,
@@ -368,8 +374,19 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
 ## What the default does not close
 
 - **Programs read each other's text.** One engine serves every playground of a language and
-  scope on a page, so a program can read the other playgrounds' text in that engine. It cannot
-  send it anywhere.
+  scope on a page, so a program can read the other playgrounds' text in that engine; foreign
+  documents share the foreign engine. It cannot send it anywhere. A site that shows many users'
+  programs gives each user's entry a `scope` of its own.
+- **A site package's grammar runs on the page's thread.** Tokenizing a line stops after 500 ms. A
+  foreign package has no grammar.
+- **Processor and memory.** The watchdog and the limits end a run; until then a program uses the
+  reader's processor and memory.
+- **The page's process.** In Firefox, and possibly WebKit, the frame shares the page's process,
+  with no shared memory and coarse timers (`frameSite`, above, is the plan for a site that asks).
+- **What a link carries.** A site package's Markdown can put in a link what its server saw, in a
+  query and fragment of up to 64 characters.
+- **Words around a control.** A content author can place a control among misleading words; a
+  press of it still runs only a contained program.
 - **Your policy.** The page's own policy is yours: never add `'unsafe-eval'` or
   `'wasm-unsafe-eval'` to it; the frame's alone has them.
 

@@ -8,13 +8,15 @@ loses, and what was measured. Every measurement is dated; a claim is as old as i
 
 - **Variants.** A worker lists its variants in order (`docs/protocol.md`); each names the
   WebAssembly features it needs (`probes`). The host takes the first variant whose probes this
-  browser passes. A browser that skips the first one runs the next.
+  browser passes, or the last when none does (`chooseVariant`, `packages/kernel/engine/files.ts`).
+  A browser that skips the first one runs the next. A variant whose worker fails to start gives
+  way to the next one for the rest of the page's life.
 - **What the fallback lacks.** A variant also lists the host features it uses (`features`:
   `input`, `fileProgress`). When the variant that runs lacks one the first variant declares, the
   output's pane says it once, below the code: "In this browser Lang runs without input." The code
   does not move. The snapshot's `degraded` lists the same names.
-- **No WebAssembly at all** (a browser mode that turns it off): every probe fails, so every
-  variant that names one is skipped.
+- **No WebAssembly at all** (a browser mode that turns it off): every probe fails, so the host
+  takes the first variant that names none, or the last.
 - **The language server.** The editor and the toolbar's `format`, `rename` and `code-actions`
   ask only what the server offers. A server without a request has no control for it, no key and
   no panel; a package without a server has none of them.
@@ -45,5 +47,6 @@ what the repository knows of them.
 
 ## Adding a row
 
-Measure it in the three browsers (`e2e` runs them), date it, and name the test or the page that
-shows it. A claim from memory or from a changelog does not go here.
+Measure it in the three browsers (`e2e` runs a test tagged `@cross-browser` in all three), date
+it, and name the test or the page that shows it. A claim from memory or from a changelog does
+not go here.
