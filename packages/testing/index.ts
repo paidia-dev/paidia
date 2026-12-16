@@ -14,8 +14,9 @@
  *   const run = await p.run("run");
  *   expect(run.status).toBe("ok");
  *
- * It drives the elements only through their public API (`docs/elements.md`),
- * and reads nothing but the directory the server serves. `page` is a
+ * It drives the elements only through their public API (`docs/elements.md`):
+ * the element's `value` and `ready`, and the model `ready` resolves with
+ * (D137); it reads nothing but the directory the server serves. `page` is a
  * Playwright `Page`, or anything with `evaluate` and `waitForFunction`.
  */
 import type { OutputSnapshot, PlaygroundState } from "../core/facade.ts";
@@ -53,11 +54,13 @@ export interface PlaygroundHandle {
   output(id: string): Promise<OutputSnapshot>;
   /** Waits until an output has a status other than `idle` and `running`. */
   settled(id: string, options?: { timeout?: number }): Promise<OutputSnapshot>;
+  /** The model's `state`. */
   state(): Promise<PlaygroundState>;
+  /** The language server's diagnostics: the model's `snapshot.diagnostics`. */
   diagnostics(): Promise<unknown[]>;
-  /** Any method of the element, by name. */
+  /** Any method of the model (`await element.ready`), by name; what it returns crosses to the test as data. */
   call(method: string, ...args: unknown[]): Promise<unknown>;
-  /** Any property of the element. */
+  /** Any property of the model (`await element.ready`), as data: `get("code")`, `get("snapshot")`. */
   get(property: string): Promise<unknown>;
   /** Events of one type fired on the element so far, from `listen()` on. */
   listen(type: string): Promise<void>;
@@ -73,16 +76,17 @@ export function playground(page: BrowserPage, selector = "paidia-playground"): P
       async ([sel, name, rest]: [string, string, unknown[]]) => {
         const el = document.querySelector(sel) as Host | null;
         if (!el) throw new Error(`no element matches ${sel}`);
-        return await (el[name] as (...a: unknown[]) => unknown)(...rest);
+        const model = (await el["ready"]) as Record<string, unknown>;
+        return await (model[name] as (...a: unknown[]) => unknown).apply(model, rest);
       },
       [selector, method, args] as [string, string, unknown[]],
     );
   const get = (property: string) =>
     page.evaluate(
-      ([sel, name]: [string, string]) => {
+      async ([sel, name]: [string, string]) => {
         const el = document.querySelector(sel) as Host | null;
         if (!el) throw new Error(`no element matches ${sel}`);
-        return el[name];
+        return ((await el["ready"]) as Record<string, unknown>)[name];
       },
       [selector, property] as [string, string],
     );
@@ -90,8 +94,8 @@ export function playground(page: BrowserPage, selector = "paidia-playground"): P
     await page.waitForFunction(
       (sel: string) => {
         const el = document.querySelector(sel) as Host | null;
-        const state = el?.["state"] as { editor?: string } | undefined;
-        return state?.editor === "ready";
+        const model = el?.["playground"] as { state: { editor?: string } } | undefined;
+        return model?.state.editor === "ready";
       },
       selector,
       { timeout: options?.timeout ?? DEFAULT_TIMEOUT },
@@ -101,10 +105,8 @@ export function playground(page: BrowserPage, selector = "paidia-playground"): P
     await page.waitForFunction(
       ([sel, output]: [string, string]) => {
         const el = document.querySelector(sel) as Host | null;
-        const snapshot = (el?.["output"] as ((id: string) => { status: string }) | undefined)?.call(
-          el,
-          output,
-        );
+        const model = el?.["playground"] as { output(id: string): { status: string } } | undefined;
+        const snapshot = model?.output(output);
         return (
           snapshot !== undefined && snapshot.status !== "idle" && snapshot.status !== "running"
         );
@@ -116,7 +118,12 @@ export function playground(page: BrowserPage, selector = "paidia-playground"): P
   };
   return {
     ready,
-    code: async () => (await get("value")) as string,
+    code: () =>
+      page.evaluate((sel: string) => {
+        const el = document.querySelector(sel) as Host | null;
+        if (!el) throw new Error(`no element matches ${sel}`);
+        return el["value"] as string;
+      }, selector),
     setCode: async (code) => {
       await page.evaluate(
         ([sel, text]: [string, string]) => {
@@ -132,7 +139,7 @@ export function playground(page: BrowserPage, selector = "paidia-playground"): P
     output: async (id) => (await call("output", id)) as OutputSnapshot,
     settled,
     state: async () => (await get("state")) as PlaygroundState,
-    diagnostics: async () => (await get("diagnostics")) as unknown[],
+    diagnostics: async () => ((await get("snapshot")) as { diagnostics: unknown[] }).diagnostics,
     call,
     get,
     listen: (type) =>

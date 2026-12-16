@@ -148,8 +148,8 @@ interface Spec<P = Record<string, unknown>> {
 
 /** What an event would have told, for a state reached before the listener was there. */
 const REPLAY: Readonly<Record<string, (el: any) => unknown>> = {
-  state: (el) => el.state,
-  diagnostics: (el) => ({ diagnostics: el.diagnostics }),
+  state: (el) => el.playground.state,
+  diagnostics: (el) => ({ diagnostics: el.playground.snapshot.diagnostics }),
 };
 
 let defined: Promise<unknown> | undefined;

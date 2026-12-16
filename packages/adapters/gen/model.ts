@@ -337,7 +337,7 @@ interface Spec<P = Record<string, unknown>> {
 
 /** What an event would have told, for a state reached before the listener was there. */
 const REPLAY: Readonly<Record<string, (el: any) => unknown>> = {
-  onState: (el) => el.state,
-  onDiagnostics: (el) => ({ diagnostics: el.diagnostics }),
+  onState: (el) => el.playground.state,
+  onDiagnostics: (el) => ({ diagnostics: el.playground.snapshot.diagnostics }),
 };
 `;

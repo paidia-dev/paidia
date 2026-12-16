@@ -4,6 +4,7 @@ import {
   CONTROL_ATTRIBUTES,
   ITEMS_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
+  propertyOf,
 } from "../data/attributes.ts";
 import type { AttributeHandlers, TypedSpec } from "./shell.ts";
 import {
@@ -46,6 +47,37 @@ it("is typed against its implementation: a function per row, the spec's names it
   // @ts-expect-error: a spec names only members the implementation has
   const unknown: TypedSpec<ControlMembers, typeof CONTROL_ATTRIBUTES>["writable"] = ["value"];
   expect([missing, unknown]).toHaveLength(2);
+});
+
+it("gives <paidia-playground> the small surface: a form control's, its content's, the model and five actions, and a property per attribute (D137)", async () => {
+  vi.stubGlobal("HTMLElement", class {});
+  const { makeShell } = await import("./shell.ts");
+  const element = makeShell(paidiaPlayground);
+  const callbacks = [
+    "constructor",
+    "connectedCallback",
+    "disconnectedCallback",
+    "connectedMoveCallback",
+    "attributeChangedCallback",
+    "formDisabledCallback",
+    "formResetCallback",
+    "formStateRestoreCallback",
+  ];
+  const members = Object.getOwnPropertyNames(element.prototype).filter(
+    (name) => !callbacks.includes(name),
+  );
+  // `argv` and `inputs` are attributes with no property (D91).
+  const perRow = Object.entries(ATTRIBUTES)
+    .filter(([name]) => name !== "argv" && name !== "inputs")
+    .map(([name, row]) => propertyOf(name, row));
+  const surface = [
+    ...["value", "defaultValue", "form", "labels"],
+    ...["setup", "prelude", "tests", "examples", "messages", "markers", "editorExtensions"],
+    ...["storage", "live", "playground", "ready"],
+    ...["run", "activate", "stop", "reset", "focus"],
+  ];
+  expect(members.sort()).toEqual([...new Set([...surface, ...perRow])].sort());
+  vi.unstubAllGlobals();
 });
 
 it("leaves a tag that another copy defined, and says so once for the page (D135)", async () => {

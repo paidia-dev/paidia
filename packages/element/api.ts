@@ -216,7 +216,11 @@ export const API: ElementApi[] = [
       m("setup", "string", "Code run before the program, not shown."),
       m("prelude", "string", "Code shown before the program."),
       m("tests", "string", "Checks run with the program."),
-      m("examples", "Example[]", "The page's own examples; the package's are `packageExamples()`."),
+      m(
+        "examples",
+        "Example[]",
+        "The page's own examples; the package's are the model's: `(await element.ready).feature(\"examples\")`.",
+      ),
       m("live", "Live", "As the attribute."),
       m("storage", "StorageOption", "As the attribute."),
       m("messages", "MessageOverrides | undefined", MESSAGES_DOC),
@@ -228,14 +232,8 @@ export const API: ElementApi[] = [
       m(
         "playground",
         "Playground | undefined",
-        "The model; undefined until the element has made it.",
+        'The model; undefined until the element has made it. Everything the element does not name is the model\'s: its `state`, `snapshot` (outputs, diagnostics, marks), `output(id)`, `applyChanges`, and its features (`feature("marks")`, `"lsp"`, `"share"`, `"storage"`, `"examples"`).',
       ),
-      m("state", "PlaygroundState", "`engine`, `server`, `editor`: `loading` before the chunk."),
-      m("outputs", "OutputInfo[]", "The package's outputs."),
-      m("diagnostics", "Diagnostic[]", "The language server's current diagnostics."),
-      m("selection", "Range | undefined", "The editor's selection."),
-      m("marked", "Range[]", "Ranges marked with `mark()`."),
-      m("linked", "Range[]", "Ranges linked to a hovered item."),
       m(
         "ready",
         "Promise<Playground>",
@@ -277,57 +275,14 @@ export const API: ElementApi[] = [
         "(output?: string | string[], options?: RunOptions) => Promise<RunInfo>",
         "Runs, and resolves with the run's result.",
       ),
-      m(
-        "act",
-        "(output: string, item: number, action: string) => Promise<void>",
-        "An item's action (a proof step, for example).",
-      ),
       m("activate", "() => Promise<void>", "Starts the engine and the editor now."),
-      m("insertText", "(text: string) => Promise<boolean>", "Inserts at the cursor."),
-      m("hover", "(offset: number) => Promise<Hover | null>", "The language server's hover."),
-      m(
-        "inlayHints",
-        "(range?: RangeInput) => Promise<InlayHint[]>",
-        "The language server's inlay hints.",
-      ),
       m("reset", "() => Promise<void>", "Restores the original code."),
       m(
-        "shareLink",
-        "() => Promise<string>",
-        "An address that pre-fills the playground with the code.",
+        "stop",
+        "() => void",
+        "Stops the runs and lets the engine go, unless another playground holds it.",
       ),
-      m("flush", "() => Promise<void>", "Writes the code to storage now."),
-      m("clearStored", "() => Promise<void>", "Forgets the stored code."),
-      m(
-        "openKey",
-        "(key: string) => Promise<void>",
-        "Switches to the code stored under another key.",
-      ),
-      m("packageExamples", "() => Promise<Example[]>", "The package's examples."),
-      m("mark", "(ranges: RangeInput[]) => void", "Marks ranges of the code."),
-      m("link", "(ranges: RangeInput[]) => void", "Links ranges as an item does."),
-      m(
-        "seed",
-        "(snapshot: RunSnapshot) => void",
-        "Shows an output from outside: one a build computed.",
-      ),
-      m("stop", "() => void", "Stops a run."),
-      m("cancel", "() => void", "Cancels pending work."),
-      m("applyChanges", "(changes: Change[]) => void", "Applies remote changes to the code."),
       m("focus", "(options?: FocusOptions) => void", "Focuses the editor."),
-      m("output", "(id: string) => RunInfo", "An output's last result: idle until it ran."),
-      m("isLive", "(id: string) => boolean", "Whether the output follows the code."),
-      m(
-        "isStale",
-        "(id: string) => boolean",
-        "Whether the output shows an earlier version of the code.",
-      ),
-      m(
-        "tokens",
-        "() => readonly Token[]",
-        "The grammar's tokens of the code, the same array until they change: empty until the highlighter has loaded; the first call starts it and `playground-state` listeners hear when it is there.",
-      ),
-      m("progressOf", "(id: string) => Progress", "An output's progress."),
     ],
     events: [
       m("playground-change", "{ changes, value, by }", "The code changed; `by` is who changed it."),
@@ -753,7 +708,7 @@ export function implemented(tag: string) {
         ...(spec.form ? ["form", "labels"] : []),
       ]),
     ],
-    methods: [...spec.waits, ...spec.queued, ...Object.keys(spec.answers)],
+    methods: [...spec.methods],
   };
 }
 
@@ -872,9 +827,8 @@ the signal aborts; \`data-upgrade\` observes.
 An element loads its code when it comes within one viewport of the visible area, or when its
 \`load\` attribute says (\`idle\`, \`click\`, \`eager\`); a page below the fold downloads only
 \`define.js\` until the reader scrolls near. Every element answers before its code has loaded:
-attributes and their properties work at once, \`queued\` methods (\`mark\`, \`seed\`, \`stop\`, …)
-run when the implementation arrives, and the others return a promise that waits for it; either
-loads the code at once.
+attributes and their properties work at once, and a method (\`run\`, \`stop\`, …) or \`ready\` loads
+the code at once and returns a promise that waits for it.
 
 ## For a page that produces HTML
 

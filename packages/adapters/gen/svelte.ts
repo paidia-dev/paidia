@@ -156,8 +156,8 @@ export function svelteComponent(e: ElementModel): string {
   const replay = replayable
     .map((v) =>
       v.event === "playground-state"
-        ? `      onstate?.(element.state, new CustomEvent("playground-state", { detail: element.state }));`
-        : `      ondiagnostics?.({ diagnostics: element.diagnostics }, new CustomEvent("playground-diagnostics", { detail: { diagnostics: element.diagnostics } }));`,
+        ? `      onstate?.(element.playground.state, new CustomEvent("playground-state", { detail: element.playground.state }));`
+        : `      ondiagnostics?.({ diagnostics: element.playground.snapshot.diagnostics }, new CustomEvent("playground-diagnostics", { detail: { diagnostics: element.playground.snapshot.diagnostics } }));`,
     )
     .join("\n");
   const replayBlock = replay

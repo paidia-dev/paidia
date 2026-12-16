@@ -48,8 +48,6 @@ import {
   parsedOf,
   colouredOf,
   exampleTemplates,
-  idleSnapshot,
-  initialState,
   languageClass,
   languageOf,
   preOf,
@@ -678,7 +676,10 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #chosen(model: Model, example: { id: string; code: string }): void {
     if (this.#give("storage") !== undefined) {
       const key = this.#give("storageKey");
-      void model.openKey(`${key}:${example.id}`, example.code).catch(() => {});
+      void model
+        .feature("storage")
+        .then((storage) => storage.openKey(`${key}:${example.id}`, example.code))
+        .catch(() => {});
       return;
     }
     model.applyChanges([{ from: 0, to: model.code.length, insert: example.code }], {
@@ -886,30 +887,6 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#editorExtensions = value as PlaygroundOptions["editorExtensions"];
   }
 
-  get state(): Model["state"] | ReturnType<typeof initialState> {
-    return this.#model?.state ?? initialState();
-  }
-
-  get outputs(): Model["outputs"] {
-    return this.#model?.outputs ?? [];
-  }
-
-  get diagnostics(): Model["diagnostics"] {
-    return this.#model?.diagnostics ?? [];
-  }
-
-  get selection(): Model["selection"] | undefined {
-    return this.#model?.selection;
-  }
-
-  get marked(): Model["marked"] {
-    return this.#model?.marked ?? [];
-  }
-
-  get linked(): Model["linked"] {
-    return this.#model?.linked ?? [];
-  }
-
   /** The `markers` property's value, until the attribute changes; then the property is gone. */
   #ownMarkers(): string | readonly Marker[] | undefined {
     if (this.#markers && this.#markers.over !== this.#host.getAttribute("markers"))
@@ -942,96 +919,20 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     return this.#whenModel().then((m) => m.run(output, options ?? {}));
   }
 
-  act(...args: Parameters<Model["act"]>): ReturnType<Model["act"]> {
-    return this.#whenModel().then((m) => m.act(...args));
-  }
-
   activate(...args: Parameters<Model["activate"]>): ReturnType<Model["activate"]> {
     return this.#whenModel().then((m) => m.activate(...args));
-  }
-
-  insertText(...args: Parameters<Model["insertText"]>): ReturnType<Model["insertText"]> {
-    return this.#whenModel().then((m) => m.insertText(...args));
-  }
-
-  hover(...args: Parameters<Model["hover"]>): ReturnType<Model["hover"]> {
-    return this.#whenModel().then((m) => m.hover(...args));
-  }
-
-  inlayHints(...args: Parameters<Model["inlayHints"]>): ReturnType<Model["inlayHints"]> {
-    return this.#whenModel().then((m) => m.inlayHints(...args));
   }
 
   reset(): ReturnType<Model["reset"]> {
     return this.#whenModel().then((m) => m.reset());
   }
 
-  shareLink(): ReturnType<Model["shareLink"]> {
-    return this.#whenModel().then((m) => m.shareLink());
-  }
-
-  flush(): ReturnType<Model["flush"]> {
-    return this.#whenModel().then((m) => m.flush());
-  }
-
-  clearStored(): ReturnType<Model["clearStored"]> {
-    return this.#whenModel().then((m) => m.clearStored());
-  }
-
-  openKey(...args: Parameters<Model["openKey"]>): ReturnType<Model["openKey"]> {
-    return this.#whenModel().then((m) => m.openKey(...args));
-  }
-
-  packageExamples(): ReturnType<Model["examples"]> {
-    return this.#whenModel().then((m) => m.examples());
-  }
-
-  mark(...args: Parameters<Model["mark"]>): void {
-    this.#later((m) => m.mark(...args));
-  }
-
-  link(...args: Parameters<Model["link"]>): void {
-    this.#later((m) => m.link(...args));
-  }
-
-  seed(snapshots: Parameters<Model["seed"]>[0]): void {
-    this.#later((m) => m.seed(snapshots));
-  }
-
   stop(): void {
     this.#later((m) => m.stop());
   }
 
-  cancel(output?: string): void {
-    this.#later((m) => m.cancel(output));
-  }
-
-  applyChanges(...args: Parameters<Model["applyChanges"]>): void {
-    this.#later((m) => m.applyChanges(...args));
-  }
-
   focus(options?: Parameters<Model["focus"]>[0]): void {
     this.#later((m) => m.focus(options));
-  }
-
-  output(id: string): ReturnType<Model["output"]> {
-    return this.#model ? this.#model.output(String(id)) : idleSnapshot(String(id));
-  }
-
-  isLive(...args: Parameters<Model["isLive"]>): boolean {
-    return this.#model ? this.#model.isLive(...args) : false;
-  }
-
-  isStale(...args: Parameters<Model["isStale"]>): boolean {
-    return this.#model ? this.#model.isStale(...args) : false;
-  }
-
-  tokens(): ReturnType<Model["tokens"]> {
-    return this.#model ? this.#model.tokens() : [];
-  }
-
-  progressOf(output: string): ReturnType<Model["progressOf"]> {
-    return this.#model ? this.#model.progressOf(String(output)) : {};
   }
 }
 

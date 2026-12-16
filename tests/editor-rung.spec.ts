@@ -69,7 +69,9 @@ test("editor=none keeps the page's code and downloads no editor, and the rung is
   // Read-only is implied: nothing the reader does changes the code.
   expect(
     await page.evaluate(
-      () => (document.getElementById("p") as never as { state: { editor: string } }).state.editor,
+      () =>
+        (document.getElementById("p") as never as { playground: { state: { editor: string } } })
+          .playground.state.editor,
     ),
   ).toBe("none");
 

@@ -7,7 +7,9 @@ import { expect, test } from "@playwright/test";
 import { playground } from "../packages/testing/index.ts";
 import { FULL } from "./sites.ts";
 
-test("the handle waits for the editor, runs, reads the output and the events", async ({ page }) => {
+test("the handle waits for the editor, runs, reads the output, the model and the events", async ({
+  page,
+}) => {
   await page.goto(`${FULL}/element.html`);
   const first = playground(page, "#first");
   await first.listen("playground-state");
@@ -24,6 +26,10 @@ test("the handle waits for the editor, runs, reads the output and the events", a
 
   await first.setCode('echo "three"');
   expect(await first.code()).toBe('echo "three"');
+  // `get` and `call` reach the model the element's `ready` resolves with.
+  expect(await first.get("code")).toBe('echo "three"');
+  expect((await first.call("output", "run")) as { status: string }).toMatchObject({ status: "ok" });
+  expect(await first.diagnostics()).toEqual([]);
   const again = await first.run("run");
   expect(JSON.stringify(again.items)).toContain("three");
   expect((await first.events("playground-state")).length).toBeGreaterThan(0);

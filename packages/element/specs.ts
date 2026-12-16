@@ -23,19 +23,18 @@ import {
   type ExampleItem,
   exampleTemplates,
   idleSnapshot,
-  initialState,
   noteParsed,
   templateText,
 } from "./early.ts";
 import type { ShellSpec, TypedSpec } from "./shell.ts";
 
-/** A method of the model the element forwards once its model is there: it waits for it. */
+/** A method of the model the element forwards once its model is there, as a promise of its result. */
 type Later<K extends keyof Model> = Model[K] extends (...args: infer A) => infer R
   ? (...args: A) => Promise<Awaited<R>>
   : never;
-/** A method of the model the element forwards as it is. */
-type Now<K extends keyof Model> = Model[K] extends (...args: infer A) => infer R
-  ? (...args: A) => R
+/** A method of the model the element forwards with nothing to return: it runs once the model is there. */
+type Queued<K extends keyof Model> = Model[K] extends (...args: infer A) => unknown
+  ? (...args: A) => void
   : never;
 
 /** The members every view element has: the playground it shows, and its own words. */
@@ -46,7 +45,11 @@ export interface BoundMembers {
   set messages(value: unknown);
 }
 
-/** What `<paidia-playground>`'s chunk implements of the element's members (`api.ts` documents them). */
+/**
+ * What `<paidia-playground>`'s chunk implements of the element's members (`api.ts` documents them):
+ * a form control's, its content's, the model (`playground`, `ready`) and the reader's five actions.
+ * Everything else is the model's: `(await element.ready).feature("marks")` (D137).
+ */
 export interface PlaygroundMembers {
   get value(): string;
   set value(value: unknown);
@@ -69,39 +72,14 @@ export interface PlaygroundMembers {
   set messages(value: unknown);
   get editorExtensions(): PlaygroundOptions["editorExtensions"];
   set editorExtensions(value: unknown);
-  readonly state: Model["state"] | ReturnType<typeof initialState>;
-  readonly outputs: Model["outputs"];
-  readonly diagnostics: Model["diagnostics"];
-  readonly selection: Model["selection"] | undefined;
-  readonly marked: Model["marked"];
-  readonly linked: Model["linked"];
   get markers(): string | readonly Marker[];
   set markers(value: unknown);
   readonly ready: Promise<Model>;
   run: (...args: Parameters<Model["run"]>) => Promise<RunResult>;
-  act: Later<"act">;
   activate: Later<"activate">;
-  insertText: Later<"insertText">;
-  hover: Later<"hover">;
-  inlayHints: Later<"inlayHints">;
   reset: Later<"reset">;
-  shareLink: Later<"shareLink">;
-  flush: Later<"flush">;
-  clearStored: Later<"clearStored">;
-  openKey: Later<"openKey">;
-  packageExamples: Later<"examples">;
-  mark: Now<"mark">;
-  link: Now<"link">;
-  seed: Now<"seed">;
-  stop: Now<"stop">;
-  cancel: Now<"cancel">;
-  applyChanges: Now<"applyChanges">;
-  focus: Now<"focus">;
-  output: Now<"output">;
-  isLive: Now<"isLive">;
-  isStale: Now<"isStale">;
-  tokens: Now<"tokens">;
-  progressOf: Now<"progressOf">;
+  stop: Queued<"stop">;
+  focus: Queued<"focus">;
 }
 
 /** What `<paidia-output>`'s chunk implements. */
@@ -170,12 +148,6 @@ const playgroundEarly = {
   playground: none,
   messages: none,
   editorExtensions: none,
-  state: initialState,
-  outputs: empty,
-  diagnostics: empty,
-  selection: none,
-  marked: empty,
-  linked: empty,
   markers: (host) => host.getAttribute("markers") ?? "",
 } satisfies TypedSpec<PlaygroundMembers, typeof ATTRIBUTES>["early"];
 
@@ -197,28 +169,7 @@ export const paidiaPlayground: ShellSpec = {
     "editorExtensions",
   ],
   lazy: ["ready"],
-  waits: [
-    "run",
-    "act",
-    "activate",
-    "insertText",
-    "hover",
-    "inlayHints",
-    "reset",
-    "shareLink",
-    "flush",
-    "clearStored",
-    "openKey",
-    "packageExamples",
-  ],
-  queued: ["mark", "link", "seed", "stop", "cancel", "applyChanges", "focus"],
-  answers: {
-    output: (_host, [id]) => idleSnapshot(String(id)),
-    isLive: () => false,
-    isStale: () => false,
-    tokens: empty,
-    progressOf: () => ({}),
-  },
+  methods: ["run", "activate", "stop", "reset", "focus"],
   form: { value: codeOf },
   seen: noteParsed,
   load: () => import("./playground.ts").then((m) => m.create),
@@ -239,9 +190,7 @@ export const paidiaOutput: ShellSpec = {
   ...observe(OUTPUT_ATTRIBUTES, outputEarly),
   early: outputEarly,
   writable: ["playground", "messages"],
-  waits: [],
-  queued: [],
-  answers: {},
+  methods: [],
   load: () => import("./output.ts").then((m) => m.create),
   needs: named("for"),
 } satisfies TypedSpec<OutputMembers, typeof OUTPUT_ATTRIBUTES>;
@@ -258,9 +207,7 @@ export const paidiaItems: ShellSpec = {
   ...observe(ITEMS_ATTRIBUTES, itemsEarly),
   early: itemsEarly,
   writable: ["playground", "snapshot", "items", "messages"],
-  waits: [],
-  queued: [],
-  answers: {},
+  methods: [],
   load: () => import("./items.ts").then((m) => m.create),
   needs: named("for"),
 } satisfies TypedSpec<ItemsMembers, typeof ITEMS_ATTRIBUTES>;
@@ -275,9 +222,7 @@ export const paidiaControl: ShellSpec = {
   ...observe(CONTROL_ATTRIBUTES, controlEarly),
   early: controlEarly,
   writable: ["playground", "messages"],
-  waits: [],
-  queued: [],
-  answers: {},
+  methods: [],
   keepsPress: true,
   load: () => import("./control.ts").then((m) => m.create),
   needs: named("for"),

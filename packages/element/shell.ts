@@ -11,10 +11,9 @@
  * A shell keeps everything a page may do before then:
  *
  * - attributes and their properties work at once (a property is its attribute);
- * - `queued` members (`mark`, `seed`, `stop`, …) run once the implementation
- *   is there; `waits` members (`run`, `activate`, `hover`, …) return a promise
- *   that waits for it; `early` members answer from what is known (`state` is
- *   `loading`, `outputs` is empty);
+ * - a method (`run`, `stop`, …) loads the implementation and runs once it is
+ *   there, returning a promise of what it returns; `early` properties answer
+ *   from what is known (`value` is the page's code);
  * - a property set before the element was upgraded is taken over by its accessor;
  * - states for CSS go to `ElementInternals.states` (`:state(name)`);
  * - an element whose spec has a `form` value (`<paidia-playground>`: its code) is a form control.
@@ -85,13 +84,7 @@ export interface TypedSpec<M, T extends AttributeTable> extends ShellSpec {
   early: { readonly [K in PropertiesOf<M>]?: (host: HTMLElement) => M[K] };
   writable: readonly PropertiesOf<M>[];
   lazy?: readonly PropertiesOf<M>[];
-  waits: readonly MethodsOf<M>[];
-  queued: readonly MethodsOf<M>[];
-  answers: {
-    readonly [K in MethodsOf<M>]?: M[K] extends (...args: infer A) => infer R
-      ? (host: HTMLElement, args: A) => R
-      : never;
-  };
+  methods: readonly MethodsOf<M>[];
   load: () => Promise<Factory<M, T>>;
 }
 
@@ -115,12 +108,11 @@ export interface ShellSpec {
   writable: readonly string[];
   /** Properties whose value is a promise that waits for the implementation (`ready`). */
   lazy?: readonly string[] | undefined;
-  /** Methods that return a promise which waits for the implementation. */
-  waits: readonly string[];
-  /** Methods with nothing to return: they run when the implementation is there. */
-  queued: readonly string[];
-  /** Methods that answer at once: from `early` before the implementation, else its own. */
-  answers: { readonly [name: string]: ((host: HTMLElement, args: never) => unknown) | undefined };
+  /**
+   * Methods: the implementation's, called as they are once it is there; before then the call loads
+   * it and returns a promise of what the method returns.
+   */
+  methods: readonly string[];
   /**
    * A form-associated element (D118): `value` is what the form submits under its `name` before the
    * implementation is there; `form` and `labels` are the element's own.
@@ -302,13 +294,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       // A property set before the element was upgraded sits on the instance and would shadow its accessor.
       const own = (name: string) => Object.hasOwn(this, name);
       const taken: [string, unknown][] = [];
-      for (const name of [
-        ...spec.reflected.map((r) => r.name),
-        ...spec.writable,
-        ...spec.waits,
-        ...spec.queued,
-        ...Object.keys(spec.answers),
-      ])
+      for (const name of [...spec.reflected.map((r) => r.name), ...spec.writable, ...spec.methods])
         if (own(name)) {
           taken.push([name, (this as never)[name]]);
           delete (this as unknown as Record<string, unknown>)[name];
@@ -471,34 +457,15 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
             return this.#soon((impl) => Reflect.get(impl, name));
           },
         });
-      for (const name of spec.waits)
+      for (const name of spec.methods)
         Object.defineProperty(proto, name, {
           configurable: true,
           writable: true,
           value(this: InstanceType<typeof shell>, ...args: unknown[]) {
-            return this.#soon((impl) => call(impl, name, args));
-          },
-        });
-      for (const name of spec.queued)
-        Object.defineProperty(proto, name, {
-          configurable: true,
-          writable: true,
-          value(this: InstanceType<typeof shell>, ...args: unknown[]) {
-            if (this.#impl) call(this.#impl, name, args);
-            else {
-              this.#queue.push((impl) => call(impl, name, args));
-              void this.#load();
-            }
-          },
-        });
-      for (const [name, early] of Object.entries(spec.answers))
-        Object.defineProperty(proto, name, {
-          configurable: true,
-          writable: true,
-          value(this: InstanceType<typeof shell>, ...args: unknown[]) {
-            if (this.#impl) return call(this.#impl, name, args);
-            void this.#load();
-            return early?.(this, args as never);
+            const impl = this.#impl;
+            return impl
+              ? call(impl, name, args)
+              : this.#load().then((made) => call(made, name, args));
           },
         });
     }
