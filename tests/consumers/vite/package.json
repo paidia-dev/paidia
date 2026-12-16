@@ -12,7 +12,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "solid-js": "2.0.4",
-    "svelte": "5.60.2",
+    "svelte": "5.61.1",
     "vue": "3.5.47"
   },
   "devDependencies": {
@@ -21,7 +21,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-vue": "6.1.1",
-    "svelte-check": "4.7.9",
+    "svelte-check": "4.8.1",
     "typescript": "6.0.3",
     "vite": "8.4.4",
     "vue-tsc": "3.4.2"
