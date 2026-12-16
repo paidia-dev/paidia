@@ -382,3 +382,105 @@ describe("sessions (D98)", () => {
     ]);
   });
 });
+
+describe("input during a run (D97)", () => {
+  /** A worker whose run reads lines with `ctx.input` until the end, then prints what it heard. */
+  function reader(features: string[]) {
+    const out: Record<string, unknown>[] = [];
+    let receive: (text: string) => void = () => {};
+    serve(
+      {
+        name: "toy",
+        outputs: [
+          { id: "run", title: "Run", triggers: ["run"], kinds: ["text/plain"], takes: ["stdin"] },
+        ],
+        produce: {
+          run: async ({ input }) => {
+            const heard: string[] = [];
+            for (let line = await input("Name?"); line !== null; line = await input("Name?"))
+              heard.push(line);
+            // A second request while one waits is refused here, before the host hears it.
+            const first = input("again");
+            const second = await input("twice").catch((e: Error) => e.message);
+            void first.catch(() => {});
+            return { status: "ok", items: [{ kind: "text/plain", data: `${heard} | ${second}` }] };
+          },
+        },
+      },
+      {
+        post: (m) => out.push(JSON.parse(m) as Record<string, unknown>),
+        listen: (h) => {
+          receive = h;
+        },
+      },
+    );
+    const send = (message: object) => receive(JSON.stringify({ jsonrpc: "2.0", ...message }));
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    send({
+      id: 1,
+      method: "initialize",
+      params: { capabilities: { experimental: { playground: { version: 1, features } } } },
+    });
+    send({
+      method: "textDocument/didOpen",
+      params: { textDocument: { uri, languageId: "toy", version: 1, text: "" } },
+    });
+    const asks = () => out.filter((m) => m["method"] === "playground/input");
+    return { out, send, tick, asks };
+  }
+
+  it("asks the host for each line where it named `input`, by the produce's id, and takes the end", async () => {
+    const { out, send, tick, asks } = reader(["input"]);
+    send({
+      id: 2,
+      method: "playground/produce",
+      params: { output: "run", textDocument: { uri }, trigger: "run", stdin: "unread\n" },
+    });
+    await tick();
+    expect(asks()).toMatchObject([{ params: { request: 2, prompt: "Name?" } }]);
+    send({ id: asks()[0]?.["id"], result: { text: "Ada" } });
+    await tick();
+    // An answer the row does not take is no line.
+    send({ id: asks()[1]?.["id"], result: { text: 5 } });
+    await tick();
+    expect(out.find((m) => m["id"] === 2)).toMatchObject({ error: { code: -32603 } });
+    const again = reader(["input"]);
+    again.send({
+      id: 2,
+      method: "playground/produce",
+      params: { output: "run", textDocument: { uri }, trigger: "run" },
+    });
+    await again.tick();
+    again.send({ id: again.asks()[0]?.["id"], result: { text: "Ada" } });
+    await again.tick();
+    again.send({ id: again.asks()[1]?.["id"], result: { eof: true } });
+    await again.tick();
+    expect(again.out.find((m) => m["id"] === 2)).toMatchObject({
+      result: { items: [{ data: "Ada | input: one request at a time" }] },
+    });
+  });
+
+  it("reads `stdin` where the host did not name `input`, and Stop ends a wait", async () => {
+    const plain = reader([]);
+    plain.send({
+      id: 2,
+      method: "playground/produce",
+      params: { output: "run", textDocument: { uri }, trigger: "run", stdin: "a\r\nb\n" },
+    });
+    await plain.tick();
+    expect(plain.asks()).toEqual([]);
+    expect(plain.out.find((m) => m["id"] === 2)).toMatchObject({
+      result: { items: [{ data: "a,b | null" }] },
+    });
+    const stopped = reader(["input"]);
+    stopped.send({
+      id: 2,
+      method: "playground/produce",
+      params: { output: "run", textDocument: { uri }, trigger: "run" },
+    });
+    await stopped.tick();
+    stopped.send({ method: "$/cancelRequest", params: { id: 2 } });
+    await stopped.tick();
+    expect(stopped.out.find((m) => m["id"] === 2)).toMatchObject({ error: { code: -32800 } });
+  });
+});

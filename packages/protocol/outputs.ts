@@ -434,13 +434,16 @@ export const resetParams = object({ session: optional(sessionName) });
 /** The most a reader's answer to `playground/input` holds, in characters. */
 export const INPUT_TEXT_MAX = 65_536;
 
+/** The most a prompt of `playground/input` holds, in characters. */
+export const INPUT_PROMPT_MAX = 1000;
+
 /**
  * A running produce asks the reader for text (D145): `request` is that produce's id, `prompt`
  * what the program printed before it asked.
  */
 export const inputParams = object({
   request: union([number({ integer: true }), string({ maxLength: 256 })]),
-  prompt: optional(string({ maxLength: 1000 })),
+  prompt: optional(string({ maxLength: INPUT_PROMPT_MAX })),
 });
 
 /** The reader's answer: a line of text, or the end of their input. */

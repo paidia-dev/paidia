@@ -22,8 +22,10 @@ import {
   formatIssues,
   hostNegotiation,
   type Id,
+  INPUT_PROMPT_MAX,
   isNotification,
   isRequest,
+  isResponse,
   type Item,
   METHOD,
   type Method,
@@ -35,6 +37,8 @@ import {
   type ProduceParams,
   type Position,
   type Range,
+  type ResponseMessage,
+  request,
   success,
   type Trigger,
   validate,
@@ -123,12 +127,30 @@ export interface ProduceContext {
   step(name: string): void;
   /** Aborted when the host cancels the request. */
   signal: AbortSignal;
+  /**
+   * Asks the reader for a line while the run waits (`playground/input`, D97): the line without its
+   * line feed, or `null` at the end of input. A runtime wraps its blocking read of standard input
+   * in it: `new WebAssembly.Suspending(() => ctx.input())` (JSPI; Emscripten's `-sJSPI`), its entry
+   * in `WebAssembly.promising`. A host that did not name the feature `input` is not asked: the
+   * lines come from `stdin` instead, then `null`, so one worker serves both. One request at a
+   * time; a second while one waits rejects. The host stops the run's clock while the reader types,
+   * for at most its hold in all across the run. Stop rejects it, as the run's signal aborts.
+   */
+  input(prompt?: string): Promise<string | null>;
 }
 
 export interface ActionContext
   extends Omit<
     ProduceContext,
-    "trigger" | "range" | "context" | "firstLine" | "stdin" | "argv" | "options" | "session"
+    | "trigger"
+    | "range"
+    | "context"
+    | "firstLine"
+    | "stdin"
+    | "argv"
+    | "options"
+    | "session"
+    | "input"
   > {
   item: string;
   action: string;
@@ -226,6 +248,8 @@ const ROWS: ReadonlyMap<string, Method> = /* @__PURE__ */ new Map(
 
 /** What a request's handler has beside its parameters. */
 interface Run {
+  /** The request's id, as the host gave it. */
+  readonly id: Id;
   readonly signal: AbortSignal;
   emit(items: Item[]): void;
   step(name: string): void;
@@ -249,6 +273,58 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
   const send = (message: object) => endpoint.post(JSON.stringify(message));
   let initialized = false;
   let host: HostInfo = { features: [] };
+  /** The worker's own requests of the host, each waiting for its answer (D97). */
+  const asked = new Map<Id, (answer: ResponseMessage) => void>();
+  let asks = 0;
+
+  /**
+   * `ctx.input` of one produce (D97): the reader through the host where it named `input`, else
+   * the lines of `stdin`.
+   */
+  const inputOf = (produce: Id, signal: AbortSignal, stdin: string | undefined) => {
+    const lines = stdin === undefined ? [] : stdin.split(/\r?\n/);
+    if (lines.at(-1) === "") lines.pop();
+    let waiting = false;
+    return (prompt?: string): Promise<string | null> => {
+      if (signal.aborted) return Promise.reject(new Cancelled());
+      if (!host.features.includes("input")) return Promise.resolve(lines.shift() ?? null);
+      if (waiting) return Promise.reject(new Error("input: one request at a time"));
+      waiting = true;
+      const id = `input-${++asks}`;
+      return new Promise<string | null>((resolve, reject) => {
+        const cancelled = () => {
+          done();
+          reject(new Cancelled());
+        };
+        const done = () => {
+          waiting = false;
+          asked.delete(id);
+          signal.removeEventListener("abort", cancelled);
+        };
+        asked.set(id, ({ result, error }) => {
+          done();
+          const answer = validate(METHOD.input.result, result);
+          if (error)
+            reject(
+              error.code === ErrorCodes.RequestCancelled
+                ? new Cancelled()
+                : new Error(error.message),
+            );
+          else if (!answer.ok)
+            reject(new Error(`${METHOD.input.name}: ${formatIssues(answer.issues)}`));
+          else resolve("text" in answer.value ? answer.value.text : null);
+        });
+        signal.addEventListener("abort", cancelled, { once: true });
+        send(
+          request(id, METHOD.input.name, {
+            request: produce,
+            // The end of a longer prompt: what the program printed last, next to where it asks.
+            ...(prompt === undefined ? {} : { prompt: prompt.slice(-INPUT_PROMPT_MAX) }),
+          }),
+        );
+      });
+    };
+  };
 
   const publish = async (document: Document) => {
     if (!server.diagnose) return;
@@ -321,7 +397,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
       return value === null ? null : { contents: { kind: "markdown", value } };
     });
   if (completion) on(METHOD.completion, true, (params) => completion(doc(params), params.position));
-  on(METHOD.produce, true, async (p, { emit, step, signal }) => {
+  on(METHOD.produce, true, async (p, { id, emit, step, signal }) => {
     // The server's own output: not `constructor` or `toString` from Object.prototype.
     const outputs = server.produce;
     const run = outputs && Object.hasOwn(outputs, p.output) ? outputs[p.output] : undefined;
@@ -348,6 +424,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
       emit,
       step,
       signal,
+      input: inputOf(id, signal, p.stdin),
     });
     return settle(produced);
   });
@@ -408,6 +485,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
       const misfit = fits(row, handling, params);
       if (misfit !== undefined) throw new RpcError(ErrorCodes.InvalidParams, misfit);
       const run: Run = {
+        id,
         signal,
         emit: (items) => {
           if (signal.aborted) throw new Cancelled();
@@ -440,7 +518,13 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
       onNotification(message.method, message.params);
       return;
     }
-    if (!isRequest(message)) return;
+    if (!isRequest(message)) {
+      // The host's answer to one of the worker's own requests (`ctx.input`, D97).
+      const waiting =
+        isResponse(message) && message.id !== null ? asked.get(message.id) : undefined;
+      if (waiting && isResponse(message)) waiting(message);
+      return;
+    }
     const controller = new AbortController();
     running.set(message.id, controller);
     void handle(message.method, message.params, message.id, controller.signal)
