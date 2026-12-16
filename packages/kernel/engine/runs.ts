@@ -18,6 +18,7 @@ import { own } from "../../protocol/freeze.ts";
 import {
   checkRunInputs,
   defaultTimeout,
+  ErrorCodes,
   type Id,
   type Infer,
   METHOD,
@@ -70,17 +71,72 @@ export async function callWorkers<P, R>(
   const options = own(asking);
   if (row.admits === "run")
     return runRequest(me, row as never, params as never, options) as Promise<never>;
-  const send = () => me.peer.call(row, params, options);
   let sent: Sent<R>;
-  if (row.admits === "check") sent = await onceRunning(me, row as Method, options.signal, send);
-  else if (serves(me, row as Method)) sent = send();
+  if (row.admits === "check")
+    sent = await onceRunning(me, row as Method, options.signal, () =>
+      me.peer.call(row, params, options),
+    );
   else {
-    if (row.idle === "skip") return null as R;
-    throw new RpcError({ code: NOT_RUNNING, message: `${row.name}: no worker of its role runs` });
+    // A restart replays `initialize` and the documents first: a query waits for it (D147).
+    const left = me.workers.restarting ? await held(me, row as Method, params, options) : undefined;
+    const timed = left === undefined ? options : { ...options, timeoutMs: left };
+    if (serves(me, row as Method)) sent = me.peer.call(row, params, timed);
+    else if (row.idle === "skip") return null as R;
+    else {
+      const why = me.state.kind === "failed" ? `: ${me.state.reason}` : "";
+      throw new RpcError({
+        code: NOT_RUNNING,
+        message: `${row.name}: no worker of its role runs${why}`,
+      });
+    }
   }
   const { id, result } = sent;
   if (row.role === "lsp") watchRequest(me, id, row.name);
   return result;
+}
+
+/**
+ * Holds a query asked while the workers restart until the restart is over (D147), and gives what
+ * is left of its limit. The limit counts from when it was asked: a restart whose workers never get
+ * ready holds it no longer. A change of its document meanwhile fails it with `ContentModified`, as
+ * LSP has a server fail a request that a newer text overtook.
+ */
+async function held(
+  me: EngineParts,
+  row: Method,
+  params: unknown,
+  options: Sending,
+): Promise<number | undefined> {
+  const ms = options.timeoutMs ?? row.limits?.timeoutMs;
+  const asked = performance.now();
+  const uri = row.document?.(params as never);
+  const doc = uri === undefined ? undefined : me.documents.open.get(uri);
+  const version = doc?.version;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late =
+    ms === undefined
+      ? undefined
+      : new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Timeout(`${row.name} took longer than ${ms} ms`, undefined, ms)),
+            ms,
+          );
+        });
+  try {
+    while (me.workers.restarting) {
+      const restart = until(options.signal, me.workers.restarting);
+      restart.catch(() => {});
+      await (late ? Promise.race([restart, late]) : restart);
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+  if (uri !== undefined && (me.documents.open.get(uri) !== doc || doc?.version !== version))
+    throw new RpcError({
+      code: ErrorCodes.ContentModified,
+      message: `${row.name}: its document changed while the workers restarted`,
+    });
+  return ms === undefined ? undefined : Math.max(1, ms - (performance.now() - asked));
 }
 
 /**

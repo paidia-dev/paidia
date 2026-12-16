@@ -10,9 +10,10 @@
  *   `initialize` and sent the open documents, and the engine's state stays `ready`.
  * - **A start ends with its generation** (`generation.ts`): a restart or `close()` stops its workers
  *   and ends each of its waits. A role that was starting begins again after the restart.
- * - **A worker that fails is restarted at once** (D147), unless one failed `FAILURES_BEFORE_PAUSE`
- *   times within `FAILURE_WINDOW_MS`: then the engine is `failed`, and the next run or activation
- *   starts it again.
+ * - **A worker that fails is restarted at once** (D147), and the restart replays `initialize` and
+ *   the documents before anything else reaches the new workers. A worker that failed
+ *   `FAILURES_BEFORE_PAUSE` times within `FAILURE_WINDOW_MS` is not: the engine is `failed`, and
+ *   the next run or activation starts it again.
  * - **What a start holds to.** `startWorkers` freezes the page's sandbox settings (D105), and
  *   places no worker on a remote unless `allowed()` says so, whoever asks (D93).
  */
@@ -511,12 +512,15 @@ function stopWorkers(me: EngineParts, reason: Error): Generation {
 
 /**
  * Starts the workers that ran again, then replays `initialize` (under the limit the page gave its
- * own) and the open documents. Never rejects: a failure is the state `failed`.
+ * own) and the open documents. Until the replay is done nothing else reaches the new workers
+ * (`Generation.replaying`): a query waits for it, and a document's change is in the replay.
+ * Never rejects: a failure is the state `failed`.
  */
 async function restartWorkers(me: EngineParts, reason: string): Promise<void> {
   // The workers that ran start again; roles that never started stay so.
   const running = [...me.workers.ran].sort((a, b) => a - b);
   const mine = stopWorkers(me, new Restarted(reason));
+  mine.replaying = true;
   try {
     // Each where its start placed it, or here: a restart moves none to the remote. One that the
     // remote refuses now is asked for again by the next restart, and by an activation of its role.
@@ -532,6 +536,7 @@ async function restartWorkers(me: EngineParts, reason: string): Promise<void> {
       me.peer.tell(METHOD.initialized, {});
     }
     for (const opened of openDocuments(me)) me.peer.tell(METHOD.didOpen, opened);
+    mine.replaying = false;
     setState(me, {
       kind: "ready",
       variant: me.files.variant,
@@ -540,6 +545,7 @@ async function restartWorkers(me: EngineParts, reason: string): Promise<void> {
   } catch (error) {
     // Its generation ended meanwhile (a close, a stop, another restart): nothing of it is left.
     if (mine.signal.aborted) return;
+    mine.replaying = false;
     me.failure = error;
     const why = error instanceof Error ? error : new Error(String(error));
     mine.end(why);
@@ -572,9 +578,8 @@ export async function initializeWorkers(
 
 /** Whether the workers a message of `row` goes to run. */
 export function serves(me: EngineParts, row: Method): boolean {
-  return (
-    me.workers.generation.router !== undefined && (row.role === "every" || runsRole(me, row.role))
-  );
+  const { router, replaying } = me.workers.generation;
+  return router !== undefined && !replaying && (row.role === "every" || runsRole(me, row.role));
 }
 
 export function closeEngine(me: EngineParts): void {

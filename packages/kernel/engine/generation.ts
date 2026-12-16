@@ -31,6 +31,11 @@ export class Generation {
   /** Those that run: ready, and joined to the router. */
   readonly running = new Set<number>();
   router: Router | undefined;
+  /**
+   * A restart replays `initialize` and the open documents to these workers: until it is done,
+   * nothing else is sent to them (D147).
+   */
+  replaying = false;
   readonly #over = new AbortController();
   /** Aborted when the generation ends, with the reason. */
   readonly signal = this.#over.signal;

@@ -109,7 +109,13 @@ function launcher(server: () => Server, unavailable: string[] = [], failStarts: 
   return { log, launch: async (policy: Policy) => make(policy) };
 }
 
-type Heard = { id?: number | string; method?: string; result?: unknown; error?: { code: number } };
+type Heard = {
+  id?: number | string;
+  method?: string;
+  params?: unknown;
+  result?: unknown;
+  error?: { code: number };
+};
 
 /** An engine over a worker the test speaks for: `hear` gets each message, and `say` answers. */
 function spoken(hear: (message: Heard, say: (message: object) => void) => void) {
@@ -117,6 +123,8 @@ function spoken(hear: (message: Heard, say: (message: object) => void) => void) 
   const heard: Heard[] = [];
   let say: (message: object) => void = () => {};
   let fail: (message: string) => void = () => {};
+  /** What each start's `ready` is: at once, unless a test sets it. */
+  const starting = { ready: (): Promise<void> => Promise.resolve() };
   const launch = async (): Promise<Launcher> => ({
     start: () => {
       log.push("start");
@@ -133,7 +141,7 @@ function spoken(hear: (message: Heard, say: (message: object) => void) => void) 
       });
       return {
         channel: host,
-        ready: Promise.resolve(),
+        ready: starting.ready(),
         onFailed: (handler) => {
           fail = (message) => stopped || handler(message);
         },
@@ -159,6 +167,7 @@ function spoken(hear: (message: Heard, say: (message: object) => void) => void) 
     say: (message: object) => say(message),
     /** The last worker started fails, as a crash in it says. */
     fail: (message: string) => fail(message),
+    starting,
   };
 }
 
@@ -2130,5 +2139,131 @@ describe("a worker's faults and the restarts (D147)", () => {
     fail("out of memory");
     await vi.waitFor(() => expect(engine.state.kind).toBe("ready"));
     expect(log).toEqual(["start", "start", "start"]);
+  });
+
+  it("holds a query asked during a restart until the replay, then sends it to the new worker, or fails it with the restart's failure", async () => {
+    const { engine, heard, say, rig } = answering();
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    engine.sync(METHOD.didOpen, {
+      textDocument: { uri, languageId: "toy", version: 1, text: "x" },
+    });
+    const replay = async (answer: object) => {
+      rig.answers = false;
+      const restarted = engine.restart("a worker failed");
+      const hover = engine.call(METHOD.hover, start);
+      hover.catch(() => {});
+      await settled();
+      const at = heard.findLastIndex((m) => m.method === "initialize");
+      expect(heard.slice(at).map((m) => m.method)).toEqual(["initialize"]);
+      say({ id: heard[at]?.id, ...answer });
+      await restarted;
+      await settled();
+      return { hover, after: heard.slice(at).map((m) => m.method) };
+    };
+    const ok = await replay({ result: { capabilities: {} } });
+    expect(ok.after).toEqual([
+      "initialize",
+      "initialized",
+      "textDocument/didOpen",
+      "textDocument/hover",
+    ]);
+    say({ id: heard.at(-1)?.id, result: null });
+    expect((await ok.hover).validate(unknown())).toMatchObject({ value: null });
+    const refused = await replay({ error: { code: -32603, message: "no memory left" } });
+    expect(refused.after).toEqual(["initialize"]);
+    await expect(refused.hover).rejects.toThrow(/no memory left/);
+  });
+
+  it("fails a held query whose document changes before the replay ends, as LSP says: ContentModified", async () => {
+    const { engine, heard, say, rig } = answering();
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    engine.sync(METHOD.didOpen, {
+      textDocument: { uri, languageId: "toy", version: 1, text: "x" },
+    });
+    rig.answers = false;
+    const restarted = engine.restart("a worker failed");
+    const hover = engine.call(METHOD.hover, start);
+    hover.catch(() => {});
+    await settled();
+    engine.sync(METHOD.didChange, {
+      textDocument: { uri, version: 2 },
+      contentChanges: [{ text: "x2" }],
+    });
+    const at = heard.findLastIndex((m) => m.method === "initialize");
+    say({ id: heard[at]?.id, result: { capabilities: {} } });
+    await restarted;
+    await expect(hover).rejects.toMatchObject({ code: -32801 });
+    await settled();
+    // The replay told the newer text, and the query never went.
+    expect(heard.slice(at).map((m) => m.method)).toEqual([
+      "initialize",
+      "initialized",
+      "textDocument/didOpen",
+    ]);
+    expect(heard.at(-1)?.params).toMatchObject({ textDocument: { text: "x2", version: 2 } });
+  });
+
+  it("fails a held query by its own limit, or its signal, when the new workers never get ready", async () => {
+    const { engine, starting } = answering();
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    starting.ready = () => new Promise<void>(() => {});
+    void engine.restart("a worker failed");
+    const asked = performance.now();
+    await expect(engine.call(METHOD.hover, start, { timeoutMs: 300 })).rejects.toBeInstanceOf(
+      Timeout,
+    );
+    expect(performance.now() - asked).toBeLessThan(1000);
+    const stop = new AbortController();
+    const given = engine.call(METHOD.hover, start, { signal: stop.signal });
+    stop.abort();
+    await expect(given).rejects.toThrow();
+    expect(engine.state.kind).toBe("restarting");
+    engine.close();
+  });
+
+  it("refuses a channel client's request during a restart, and holds its changes for the replay: nothing reaches the new worker before initialize", async () => {
+    const { engine, heard, say, rig } = answering();
+    const got: { id?: unknown; error?: { code: number; message: string } }[] = [];
+    engine.channel.subscribe((text) => got.push(JSON.parse(text)));
+    const client = (message: object) =>
+      engine.channel.send(JSON.stringify({ jsonrpc: "2.0", ...message }));
+    await engine.activate();
+    client({ id: 1, method: "initialize", params: { capabilities: {} } });
+    await settled();
+    client({ method: "initialized", params: {} });
+    client({
+      method: "textDocument/didOpen",
+      params: { textDocument: { uri, languageId: "toy", version: 1, text: "x" } },
+    });
+    rig.answers = false;
+    const restarted = engine.restart("a worker failed");
+    // Before the new workers run, and once they wait for the replayed initialize.
+    client({ id: 2, method: "textDocument/hover", params: start });
+    await settled();
+    client({ id: 3, method: "textDocument/hover", params: start });
+    client({
+      method: "textDocument/didChange",
+      params: { textDocument: { uri, version: 2 }, contentChanges: [{ text: "x2" }] },
+    });
+    await settled();
+    const at = heard.findLastIndex((m) => m.method === "initialize");
+    expect(heard.slice(at).map((m) => m.method)).toEqual(["initialize"]);
+    say({ id: heard[at]?.id, result: { capabilities: {} } });
+    await restarted;
+    await settled();
+    expect(heard.slice(at).map((m) => m.method)).toEqual([
+      "initialize",
+      "initialized",
+      "textDocument/didOpen",
+    ]);
+    expect(heard.at(-1)?.params).toMatchObject({ textDocument: { text: "x2" } });
+    for (const id of [2, 3])
+      expect(got.find((m) => m.id === id)?.error).toEqual({
+        code: -32801,
+        message: "the workers restart",
+      });
   });
 });

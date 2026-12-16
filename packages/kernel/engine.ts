@@ -23,6 +23,7 @@ import type { Fallback } from "../data/snapshot.ts";
 import { own } from "../protocol/freeze.ts";
 import {
   type ActionParams,
+  ErrorCodes,
   failure,
   formatIssues,
   hostNegotiation,
@@ -300,15 +301,21 @@ export class Engine {
           this.#m.workers.initializeTimeoutMs = undefined;
           this.#m.workers.workerFeatures = [];
         }
-        // Answered here, so it neither waits nor is watched.
-        if (!this.#m.workers.generation.router)
-          return this.#m.workers.listeners.emit(
-            JSON.stringify(failure(message.id, NOT_RUNNING, "not activated")),
-          );
+        // Answered here, so it neither waits nor is watched; a restart's replay comes first (D147).
+        const { router, replaying } = this.#m.workers.generation;
+        const refused = replaying
+          ? failure(message.id, ErrorCodes.ContentModified, "the workers restart")
+          : router
+            ? undefined
+            : failure(message.id, NOT_RUNNING, "not activated");
+        if (refused) return this.#m.workers.listeners.emit(JSON.stringify(refused));
         this.#m.runs.pending.add(message.id);
         if (row?.role !== "every") watchRequest(this.#m, message.id, message.method);
-      } else if (isNotification(message))
+      } else if (isNotification(message)) {
         trackDocument(this.#m, rowOf(message.method), message.params);
+        // A restart's replay tells the documents as they are now.
+        if (this.#m.workers.generation.replaying) return;
+      }
       this.#m.workers.generation.router?.post(message);
     },
     subscribe: (h) => this.#m.workers.listeners.add(h),
@@ -390,7 +397,9 @@ export class Engine {
    * Sends a connection's request, whose parameters passed its row, and resolves with the checked
    * answer. A row that admits a run or a check starts its role's worker; one that admits nothing
    * does what it says it does while none runs. That one is sent before this returns, so it
-   * follows the text told before it.
+   * follows the text told before it; during a restart it waits until the new workers have had
+   * `initialize` and the documents, within its own limit, and fails with `ContentModified` if its
+   * document changed meanwhile (D147).
    */
   call<P, R>(row: Method<P, R>, params: P, asking: Asking = {}): Promise<R> {
     return callWorkers(this.#m, row, params, asking);
