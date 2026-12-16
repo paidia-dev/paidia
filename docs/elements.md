@@ -258,6 +258,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `playground-items` : `ItemsDetail` | An output's items changed. |
 | `playground-diagnostics` : `Diagnostic[]` | The diagnostics changed. |
 | `playground-link` : `{ ranges }` | Ranges were linked or unlinked. |
+| `playground-ask` : `{ output, prompt, run }` | A running program asks the reader for a line (docs/plan.md D97). Cancelable: `preventDefault()` keeps the playground's own line away, and the page answers with `playground.feature("input-live")`'s `answer({ text })` or `answer({ eof: true })`. |
 
 Every other event of the model reaches the element as the model dispatched it, bubbling and composed: `playground-input` (the reader changed an output's fields, D91) and each event a site's feature emits (a name with a dot, `acme.graded`). A feature's event that may be cancelled is cancelled for it by `preventDefault()` on the element. A site declares its events in `PlaygroundEvents` of `paidia/core`, and the element's listeners are typed by them.
 
@@ -274,6 +275,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `ready` | The engine is ready. |
 | `restarting` | The engine is restarting. |
 | `running` | A run is in progress. |
+| `asking` | A running program waits for the reader to type a line (`snapshot.asking`). |
 | `busy` | The status indicator is showing activity: a download, a start or a run that has lasted past its short delay (a quick one never sets it). |
 | `problem` | The status indicator shows a failure: the package, the engine or the language server failed, or a run failed or timed out. |
 | `stale` | An output shows an earlier version of the code. |
@@ -318,6 +320,12 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `stdin` | The standard input's text area. |
 | `argv` | The command-line arguments' field. |
 | `option` | The group of choices for one of the output's options. |
+| `stdin-note` | A note under the standard input's text area: this browser cannot pause a program for input, so the reader types it before Run (docs/plan.md D97). |
+| `ask` | The line below the output while a running program waits for the reader to type: the prompt, the field and the end-of-input button. Drawn unless a listener of `playground-ask` cancelled it, or `chrome="none"` (docs/plan.md D97). |
+| `ask-prompt` | The prompt the program gave, the field's label. |
+| `ask-line` | The text field the reader types the line in: Enter sends it, Ctrl+D ends the input. |
+| `ask-end` | The button that sends the end of input. |
+| `ask-note` | A note under the line once the run's hold is spent: its time limit counts while it waits. |
 | `examples` | The examples menu. |
 | `keymap` | The Vim keys checkbox and its label. |
 | `note` | A note in the toolbar (`JavaScript fallback`). |

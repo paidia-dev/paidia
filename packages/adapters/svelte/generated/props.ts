@@ -142,6 +142,8 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   ondiagnostics?: (detail: PlaygroundEventMap["playground-diagnostics"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-diagnostics"]["detail"]>) => void;
   /** Ranges were linked or unlinked. */
   onlink?: (detail: PlaygroundEventMap["playground-link"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-link"]["detail"]>) => void;
+  /** A running program asks the reader for a line (docs/plan.md D97). Cancelable: `preventDefault()` keeps the playground's own line away, and the page answers with `playground.feature("input-live")`'s `answer({ text })` or `answer({ eof: true })`. */
+  onask?: (detail: PlaygroundEventMap["playground-ask"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-ask"]["detail"]>) => void;
   /** The custom element, once rendered: `bind:element`. */
   element?: PaidiaPlaygroundElement | null;
   /** The static view: a snippet that renders a `<pre><code>`. Replaces the one `value` renders. */

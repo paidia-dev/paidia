@@ -354,6 +354,8 @@ export interface PlaygroundProps extends HostProps {
   onDiagnostics?: (detail: PlaygroundEventMap["playground-diagnostics"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-diagnostics"]["detail"]>) => void;
   /** Ranges were linked or unlinked. */
   onLink?: (detail: PlaygroundEventMap["playground-link"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-link"]["detail"]>) => void;
+  /** A running program asks the reader for a line (docs/plan.md D97). Cancelable: `preventDefault()` keeps the playground's own line away, and the page answers with `playground.feature("input-live")`'s `answer({ text })` or `answer({ eof: true })`. */
+  onAsk?: (detail: PlaygroundEventMap["playground-ask"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-ask"]["detail"]>) => void;
   /** The element, once rendered. */
   ref?: (element: PaidiaPlaygroundElement) => void;
   /** The static view: a `<pre><code>`. Replaces the one `value` renders. */
@@ -428,6 +430,7 @@ const playgroundSpec = {
     onItems: "playground-items",
     onDiagnostics: "playground-diagnostics",
     onLink: "playground-link",
+    onAsk: "playground-ask",
   },
   value: true,
 } satisfies Spec<PlaygroundProps>;

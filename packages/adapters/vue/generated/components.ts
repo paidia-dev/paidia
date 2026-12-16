@@ -287,6 +287,7 @@ const playgroundSpec = {
     items: "playground-items",
     diagnostics: "playground-diagnostics",
     link: "playground-link",
+    ask: "playground-ask",
   },
   value: true,
 } satisfies Spec<typeof playgroundProps>;
@@ -303,6 +304,7 @@ export const Playground = defineComponent({
     "items": (_detail: PlaygroundEventMap["playground-items"]["detail"], _event: CustomEvent<PlaygroundEventMap["playground-items"]["detail"]>) => true,
     "diagnostics": (_detail: PlaygroundEventMap["playground-diagnostics"]["detail"], _event: CustomEvent<PlaygroundEventMap["playground-diagnostics"]["detail"]>) => true,
     "link": (_detail: PlaygroundEventMap["playground-link"]["detail"], _event: CustomEvent<PlaygroundEventMap["playground-link"]["detail"]>) => true,
+    "ask": (_detail: PlaygroundEventMap["playground-ask"]["detail"], _event: CustomEvent<PlaygroundEventMap["playground-ask"]["detail"]>) => true,
   },
   slots: Object as SlotsType<{
     /** The static view, for a server's markup with colours: a `<pre><code>`. Replaces the one `modelValue` renders. */

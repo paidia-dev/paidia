@@ -85,7 +85,7 @@ export interface PaidiaPlaygroundAttributes {
   "load"?: string;
 }
 
-export interface PaidiaPlaygroundEventMap extends Omit<PlaygroundEventMap, "playground-change" | "playground-state" | "playground-items" | "playground-diagnostics" | "playground-link"> {
+export interface PaidiaPlaygroundEventMap extends Omit<PlaygroundEventMap, "playground-change" | "playground-state" | "playground-items" | "playground-diagnostics" | "playground-link" | "playground-ask"> {
   /** The code changed; `by` is who changed it. */
   "playground-change": CustomEvent<{ changes: TextChange[]; value: string; by: "reader" | "host" }>;
   /** The engine, server or editor changed state. */
@@ -96,6 +96,8 @@ export interface PaidiaPlaygroundEventMap extends Omit<PlaygroundEventMap, "play
   "playground-diagnostics": CustomEvent<PlaygroundEventMap["playground-diagnostics"]["detail"]>;
   /** Ranges were linked or unlinked. */
   "playground-link": CustomEvent<PlaygroundEventMap["playground-link"]["detail"]>;
+  /** A running program asks the reader for a line (docs/plan.md D97). Cancelable: `preventDefault()` keeps the playground's own line away, and the page answers with `playground.feature("input-live")`'s `answer({ text })` or `answer({ eof: true })`. */
+  "playground-ask": CustomEvent<PlaygroundEventMap["playground-ask"]["detail"]>;
 }
 
 /** The properties of `<paidia-playground>` a page may set. */

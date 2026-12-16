@@ -663,6 +663,13 @@
                 "text": "{ ranges }"
               },
               "description": "Ranges were linked or unlinked."
+            },
+            {
+              "name": "playground-ask",
+              "type": {
+                "text": "{ output, prompt, run }"
+              },
+              "description": "A running program asks the reader for a line (docs/plan.md D97). Cancelable: `preventDefault()` keeps the playground's own line away, and the page answers with `playground.feature(\"input-live\")`'s `answer({ text })` or `answer({ eof: true })`."
             }
           ],
           "cssStates": [
@@ -701,6 +708,10 @@
             {
               "name": "running",
               "description": "A run is in progress."
+            },
+            {
+              "name": "asking",
+              "description": "A running program waits for the reader to type a line (`snapshot.asking`)."
             },
             {
               "name": "busy",
@@ -859,6 +870,30 @@
             {
               "name": "option",
               "description": "The group of choices for one of the output's options."
+            },
+            {
+              "name": "stdin-note",
+              "description": "A note under the standard input's text area: this browser cannot pause a program for input, so the reader types it before Run (docs/plan.md D97)."
+            },
+            {
+              "name": "ask",
+              "description": "The line below the output while a running program waits for the reader to type: the prompt, the field and the end-of-input button. Drawn unless a listener of `playground-ask` cancelled it, or `chrome=\"none\"` (docs/plan.md D97)."
+            },
+            {
+              "name": "ask-prompt",
+              "description": "The prompt the program gave, the field's label."
+            },
+            {
+              "name": "ask-line",
+              "description": "The text field the reader types the line in: Enter sends it, Ctrl+D ends the input."
+            },
+            {
+              "name": "ask-end",
+              "description": "The button that sends the end of input."
+            },
+            {
+              "name": "ask-note",
+              "description": "A note under the line once the run's hold is spent: its time limit counts while it waits."
             },
             {
               "name": "examples",

@@ -131,6 +131,30 @@
     "placeholders": [],
     "flags": "max-length:18"
   },
+  "inputWaiting": {
+    "note": "Name of the line a running program waits on while the reader types it, for a screen reader.",
+    "max": 30,
+    "placeholders": [],
+    "flags": "max-length:30"
+  },
+  "inputEnd": {
+    "note": "Button that tells a program waiting for a line that the reader has no more input.",
+    "max": 18,
+    "placeholders": [],
+    "flags": "max-length:18"
+  },
+  "inputTimed": {
+    "note": "Note under that line once the program has waited long: from now on the run's time limit counts while it waits, and may stop it.",
+    "max": 80,
+    "placeholders": [],
+    "flags": "max-length:80"
+  },
+  "inputCannotPause": {
+    "note": "Note under the standard-input field: this browser cannot pause a program to ask for input, so the reader types it before Run.",
+    "max": 135,
+    "placeholders": [],
+    "flags": "max-length:135"
+  },
   "jsFallback": {
     "note": "Note: the engine runs as plain JavaScript because this browser lacks something.",
     "max": 36,

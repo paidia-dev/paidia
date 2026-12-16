@@ -121,6 +121,26 @@ msgstr "Input"
 msgid "inputArgv"
 msgstr "Arguments"
 
+#. Name of the line a running program waits on while the reader types it, for a screen reader.
+#, max-length:30
+msgid "inputWaiting"
+msgstr "Waiting for input"
+
+#. Button that tells a program waiting for a line that the reader has no more input.
+#, max-length:18
+msgid "inputEnd"
+msgstr "End of input"
+
+#. Note under that line once the program has waited long: from now on the run's time limit counts while it waits, and may stop it.
+#, max-length:80
+msgid "inputTimed"
+msgstr "The run's time limit counts again while it waits."
+
+#. Note under the standard-input field: this browser cannot pause a program to ask for input, so the reader types it before Run.
+#, max-length:135
+msgid "inputCannotPause"
+msgstr "This browser cannot pause a program for input: type it before Run."
+
 #. Note: the engine runs as plain JavaScript because this browser lacks something.
 #, max-length:36
 msgid "jsFallback"

@@ -78,6 +78,7 @@ const numeric = (value: unknown): number | undefined =>
     "(playground-items)": "items.emit($any($event).detail)",
     "(playground-diagnostics)": "diagnostics.emit($any($event).detail)",
     "(playground-link)": "link.emit($any($event).detail)",
+    "(playground-ask)": "ask.emit($any($event).detail)",
     "(focusout)": "left($event)",
   },
 })
@@ -216,6 +217,9 @@ export class Playground implements FormValueControl<string> {
 
   /** Ranges were linked or unlinked. */
   readonly link = output<PlaygroundEventMap["playground-link"]["detail"]>();
+
+  /** A running program asks the reader for a line (docs/plan.md D97). Cancelable: `preventDefault()` keeps the playground's own line away, and the page answers with `playground.feature("input-live")`'s `answer({ text })` or `answer({ eof: true })`. */
+  readonly ask = output<PlaygroundEventMap["playground-ask"]["detail"]>();
 
   /** The reader left the editor: for signal forms, which mark the field touched. */
   readonly touch = output<void>();

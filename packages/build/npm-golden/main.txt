@@ -44,6 +44,8 @@ cdn/element/html-HASH.js
 cdn/element/index.js
 cdn/element/input-HASH.js
 cdn/element/input-fields-HASH.js
+cdn/element/input-line-HASH.js
+cdn/element/input-live-HASH.js
 cdn/element/items-HASH.js
 cdn/element/items.js
 cdn/element/kernel.catalog-HASH.js
@@ -219,6 +221,7 @@ dist/core/features/cells.js
 dist/core/features/degradations.js
 dist/core/features/diff.js
 dist/core/features/examples.js
+dist/core/features/input-live.js
 dist/core/features/input.js
 dist/core/features/lsp.editor.js
 dist/core/features/lsp.js
@@ -381,6 +384,8 @@ dist/view/dom.js
 dist/view/indicator.js
 dist/view/input-fields.css.js
 dist/view/input-fields.js
+dist/view/input-line.css.js
+dist/view/input-line.js
 dist/view/item.js
 dist/view/items-view.js
 dist/view/items/host.js

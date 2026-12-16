@@ -75,6 +75,7 @@
     onitems,
     ondiagnostics,
     onlink,
+    onask,
     element = $bindable(null),
     children,
     ...rest
@@ -120,6 +121,7 @@
       "playground-items": (event) => onitems?.(event.detail, event),
       "playground-diagnostics": (event) => ondiagnostics?.(event.detail, event),
       "playground-link": (event) => onlink?.(event.detail, event),
+      "playground-ask": (event) => onask?.(event.detail, event),
     });
     // A model that made its state before the listeners were there: say it once.
     untrack(() => {
