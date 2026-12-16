@@ -13,8 +13,9 @@ paidia verify dist --base /paidia/ --host cloudflare
 `headers --for` is `cloudflare`, `netlify`, `nginx`, `caddy` or `json` (path, name and value of each header, for a server framework's own settings: [sites.md](sites.md)); `verify --host` also takes
 `none`, a host that sends no headers (below). `verify` reads the site as the host would serve
 it and fails on a frame with no policy or two, a frame document that is not the framework's (not
-named by its content, another script or element, another kind's policy), a page policy that lacks
-`frame-src 'self'` or `connect-src 'self'`, a missing blob, an `index.json` path that leaves its
+named by its content, another script or element, another kind's policy), a page policy that does
+not allow the page sources `headers.json` lists (`frame-src 'self'`, `connect-src 'self'`,
+`script-src 'self'`, `img-src blob:`), a missing blob, an `index.json` path that leaves its
 directory, and a rule the host would refuse (too many, too long, or the reserved header name). The Astro integration and `checks.playgrounds-site` run it for you.
 `verify` and `paidia serve` read a rule's path pattern with one matcher, as Cloudflare and
 Netlify do: `*` stands for any characters, `/` too, and `:name` for one path segment.
@@ -28,7 +29,7 @@ Two options change what the frames' headers say:
 
 ## Files from a CDN
 
-A page with no build adds one script (README, "A page with no build"). The files come from a
+A page with no build adds one script ([sites.md](sites.md#from-a-cdn-with-no-build)). The files come from a
 CDN that mirrors npm; each is checked by hash.
 
 **Never preload or import a chunk URL yourself.** The browser keeps one module per URL and
@@ -101,14 +102,14 @@ document loads it and that script is in `<head>`. A second tag with its `src`, o
 a tag to the body, never to the head. `data-sources` resolve against the page's address, never a
 `<base>` element's.
 
-A frame is never assumed to work inline: it must say `hello` within two seconds, else it is
+A frame is never assumed to work inline: it must say `listening` within two seconds, else it is
 removed and the error `frame-policy` names the two fixes and prints this command. `about:srcdoc`
 is not blocked by `frame-src`. A frame document opened as a page does nothing: it runs only with
 an opaque origin and a parent.
 
-Frame documents are also sent with a `Permissions-Policy` that denies every browser feature
-(docs/sandbox.md, docs/plan.md D105); a host with no headers does without it. The frame reports
-its own policy in `listening`, and a frame whose policy is not the page's expectation is refused
+Frame documents are also sent with a `Permissions-Policy` that denies each browser feature it
+names (`DENY_ALL_FEATURES` in `packages/headers/index.ts`; docs/sandbox.md, docs/plan.md D105);
+a host with no headers does without it. The frame reports its own policy in `listening`, and a frame whose policy is not the page's expectation is refused
 (`sandbox-mismatch`). What the sandbox holds, and the setting, is in [sandbox.md](sandbox.md).
 
 `paidia site <out> node_modules/@scope/language …` builds a playgrounds directory from npm
@@ -131,8 +132,8 @@ help; Cloudflare reads only the header.
 
 ## nginx
 
-`headers/nginx.conf` has one `location` per frame policy; include it in the `server` block that
-serves the directory. With `precompress = true` it serves `<file>.br` (ngx_brotli).
+`headers/nginx.conf` has one `location` per rule (each frame policy, `blobs/`, `packages/`,
+`index.json`, `element/`); include it in the `server` block that serves the directory. With `precompress = true` it serves `<file>.br` (ngx_brotli).
 
 ## Caddy
 
@@ -153,7 +154,8 @@ frames):
 - **Each page that holds a playground carries its policy as a `<meta
   http-equiv="Content-Security-Policy">`** that is the first element of its `<head>` (a
   `<meta charset>` may come before it). A meta policy governs only what follows it. It allows
-  `frame-src 'self'` and `connect-src 'self'` like a header policy. It may not carry
+  the same page sources as a header policy (`frame-src 'self'`, `connect-src 'self'`,
+  `script-src 'self'`, `img-src blob:`). It may not carry
   `frame-ancestors`, `report-uri`, `report-to` or `sandbox`: a meta policy ignores them, so
   `verify` fails a page that lists one.
 - **Each frame document has its own meta policy** as the first element of its `<head>`, with
@@ -190,12 +192,15 @@ integrations: [paidia({ dir: process.env.PLAYGROUNDS, host: "none" })],
 ```
 
 For a site on Astro with `security.csp`, the policy is already a meta element at the start of
-the head; add `frame-src 'self'` and `connect-src 'self'` to its directives.
+the head; add `frame-src 'self'`, `connect-src 'self'` and `img-src blob:` to its `directives`
+and `'self'` to `scriptDirective.resources`.
 
 ## A remote behind the proxy
 
-The page's policy needs the remote's address in `connect-src` (`paidia headers --connect wss://run.example.org`);
-under host mode `none` the same goes in the `<meta>` policy. Only the page connects: the frame's
+The page's policy needs the remote's address in `connect-src` (`connect-src 'self'
+wss://run.example.org`; a page on a CDN gives it with `paidia headers --cdn <url>… --connect <url>…
+--connect wss://run.example.org`, as `--connect` replaces the CDN's prefixes); under host mode
+`none` the same goes in the `<meta>` policy. Only the page connects: the frame's
 and the workers' policies never list it.
 
 A site that runs engines on a remote (`docs/remote.md`) proxies one path to it. The rules

@@ -8,7 +8,7 @@ own, a directory built by `paidia engines`. Nothing here names a language.
 The page's side (the site names the remote in `configure({ remotes })`, a playground picks it with
 `remote="name"`, the reader agrees before code is sent) is in `docs/sandbox.md`, "Running on a
 remote"; below, what a page may ask for. The page needs the remote's address in its `connect-src`
-(`docs/hosts.md`: `paidia headers --connect wss://…`) and a `ticket` function that returns a fresh
+(`docs/hosts.md`, "A remote behind the proxy") and a `ticket` function that returns a fresh
 ticket from the site's own server for each worker.
 
 ## What you are taking on
@@ -57,7 +57,7 @@ So:
             enable = true;
             engines = [
               (paidia.lib.mkRemoteEngines pkgs [
-                my-language.packages.${pkgs.system}.default
+                my-language.packages.${pkgs.stdenv.hostPlatform.system}.default
               ])
             ];
             origins = [ "https://example.org" ];
@@ -73,9 +73,10 @@ So:
 ```
 
 `engines` takes directories of `<id>.<build>/` from anywhere. `mkRemoteEngines` writes one
-from built packages (hosted: the package's own browser build runs under Node). A package that
-brings a native program writes its own with `paidia engines` and lists its closure
-(`--closure`). Several directories may be listed, so the old build stays while a site switches.
+from built packages: a hosted worker runs the package's own browser build under Node, a native
+one (`remote` of `lib.mkLanguage`, below) its own command. A package built otherwise writes its
+own with `paidia engines` and lists its closure (`--closure`). Several directories may be
+listed, so the old build stays while a site switches.
 
 The module runs the service as a `DynamicUser` with no capabilities, a read-only system and a
 private `/tmp`, `IPAddressDeny=any` (only `allowFrom` is reachable), `Delegate=` with
@@ -105,8 +106,8 @@ built from `packages/remote/jail/seccomp-gen.c` with libseccomp). Run it as an u
 user whose cgroup it may divide: under systemd, a unit with `Delegate=memory pids cpu`,
 `DelegateSubgroup=supervisor`, and no hardening that blocks namespaces (the list in
 `modules/_remote/service.nix`). The command works out which cgroup is its own, moves itself
-into a `supervisor` leaf, and makes `jail-<id>` siblings for the jails; at start it removes
-any `jail-*` left by a crashed predecessor.
+into a `supervisor` leaf, and makes `jail-<id>` siblings for the jails; before its first jail it
+removes any `jail-*` left by a crashed predecessor.
 
 `--sandbox unsafe-process` runs a plain process: it contains nothing, so it listens on
 loopback only and is for developing against the wire.
@@ -168,9 +169,11 @@ flags, `clone3`), `mount` and its relatives, `ptrace`, `bpf`, `perf_event_open`,
 ## Limits
 
 An engine may ask for less than the operator's caps (`remote.json`); what it does not ask
-gets the defaults. All are enforced from outside the jail. A jail that crosses one is ended,
-and the page is told which: close code 4507 with the word `memory`, `cpu`, `processes`,
-`disk`, `output`, `time` or `idle` (`busyMs` and the wall clock are both `time`).
+gets the defaults. All are enforced from outside the jail. A jail that crosses one, other
+than disk and open files, is ended, and the page is told which: close code 4507 with the word
+`memory`, `cpu`, `processes`, `output`, `time` or `idle` (`busyMs` and the wall clock are both
+`time`). Disk and open files end nothing: a write or an open past them fails inside the jail,
+and the session goes on.
 
 | Limit | Default | Cap | How |
 |---|---|---|---|
