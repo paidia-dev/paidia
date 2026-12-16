@@ -177,6 +177,33 @@ test.describe("a document from a link", () => {
     await expect(page.locator("#b .pg-output")).not.toContainText("from b");
   });
 
+  test("that came after the press is refused, and the output says so", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    // The directory's index is held: the press waits for the package while the link's text arrives.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(`${SITE}/index.json`, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`${SITE}/reader.html`);
+    await page.locator("#a .pg-run").click();
+    await page.evaluate(() =>
+      (
+        document.getElementById("a") as El & {
+          playground?: { loadText(text: string, options: object): void };
+        }
+      ).playground?.loadText('echo "late"', { provenance: "foreign" }),
+    );
+    release();
+    await expect(page.locator("#a .pg-output")).toContainText("Could not run: run() was refused");
+    await expect(page.locator('#a span.pg-sr[role="status"]')).toHaveText("Could not run.");
+    expect(await page.locator("iframe").count()).toBe(0);
+  });
+
   test("is admitted by Mod+Enter in the editor", { tag: "@cross-browser" }, async ({ page }) => {
     await open(page);
     await page.locator("#a .cm-content").click();
@@ -262,6 +289,8 @@ test.describe("a document from a link, at every rung of the editor (D105, D114)"
         ];
       }, id);
       expect(outcomes).not.toContain("ran");
+      // A site's own call that is refused says nothing in the output: the caller has the rejection.
+      await expect(page.locator(`#${id} .pg-output`)).toHaveAttribute("data-status", "idle");
       // The reader's typing before a press lifts nothing.
       if (rung !== "none") {
         await page.locator(`#${id} .cm-content`).click();

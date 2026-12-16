@@ -446,7 +446,12 @@ async function runMany(
   const conn = me.session.placing ? await placed(me) : (me.session.conn as Connection);
   // Foreign code waits for the reader's own Run (D105): the kernel refuses, before anything starts.
   const by = options.by ?? "host";
-  conn.admission.admit(makeWhy(me, by));
+  try {
+    conn.admission.admit(makeWhy(me, by));
+  } catch (error) {
+    refused(me, conn, run, wanted, by, error);
+    throw error;
+  }
   run.by = conn.admission.reader(by) ? "reader" : "host";
   // The reader's agreement to send the code to the site's remote (D93, D115): only a press through
   // an element that names its host carries it. A press without it is held back, and the view asks.
@@ -497,6 +502,42 @@ async function runMany(
     clearTimeout(timer);
   }
   return result;
+}
+
+/**
+ * A reader's press the kernel refused before the run started (foreign text came after it, D115):
+ * the outputs it would have run say why, as a refusal during a run does. A site's own call gets
+ * the rejection alone.
+ */
+function refused(
+  me: Parts,
+  conn: Connection,
+  run: RunInfo,
+  wanted: string | readonly string[] | undefined,
+  by: By,
+  error: unknown,
+): void {
+  if (!(error instanceof PlaygroundError && error.code === "foreign-code")) return;
+  if (!conn.admission.reader(by)) return;
+  run.by = "reader";
+  const named = typeof wanted === "string" ? [wanted] : wanted;
+  for (const o of conn.package.manifest.outputs) {
+    const id = o.id;
+    if (!(named ? named.includes(id) : o.triggers.includes("run"))) continue;
+    // A run in progress keeps its own status.
+    if (me.outputs.running.has(id)) continue;
+    const state: OutState = me.outputs.outs.get(id) ?? { items: [], status: "idle", seeded: false };
+    me.outputs.outs.set(id, state);
+    state.run = run;
+    state.status = "failed";
+    state.error = errorOf(error);
+    delete state.step;
+    // As a run that fails: what an earlier run showed goes.
+    show(me, id, [], true);
+    state.seeded = false;
+    outputMoved(me, id);
+    emit(me, id, true);
+  }
 }
 
 function ownTrigger(o: OutputDecl): "run" | "change" | "demand" {
