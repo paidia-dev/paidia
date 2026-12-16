@@ -1,0 +1,118 @@
+# Playgrounds from a script
+
+For a site's author whose page drives playgrounds from its own script: the model with no element,
+its features, queries to the language server without a view, a page that draws its own
+interface, and a site's own item views, controls and features. The element itself is in
+[sites.md](sites.md); every member is in [elements.md](elements.md).
+
+## The model
+
+The model alone is enough for a chat, a REPL or a Markdown preview, and any framework can bind
+it (D79):
+
+```ts
+import { configure, createPlayground } from "paidia/core";
+
+configure({ sources: ["/paidia/"] });
+const pg = createPlayground({ language: "python", code });
+button.onclick = async () => {                       // the reader's action
+  const run = pg.run("run");
+  for await (const batch of run) draw(batch.items);  // streamed; `run.cancel()` ends it
+  const { outputs } = await run;                     // as before
+};
+const errors = pg.select((s) => s.diagnostics);      // one part, identical until it changes
+errors.subscribe(() => show(errors.get()));
+```
+
+`pg.snapshot` (also `pg.getSnapshot()`) is immutable and the same object until something changes
+(`Object.is`; parts that did not change keep their identity). `pg.subscribe(listener)` is one
+stable function; the listener gets no argument and runs at most once per microtask, so
+`useSyncExternalStore(pg.subscribe, pg.getSnapshot)` works as it is. `snapshot.phase` is
+`static`, `mounted`, `active`, `running` or `ended`. `createPlayground({ load })` says when
+`attach()` makes the editor: `eager` (default), `visible`, `idle` or `click`.
+
+## Features
+
+`createModel()` is the same model with no feature in the bundle: the language server's
+queries, storage, share links, marks, examples, the remote's consent and cells that build on
+cells are features. `createPlayground()` loads each when a page needs it; a bundle of
+`createModel()` names the ones it wants, and a bundler drops the rest:
+
+```ts
+import { createModel, lspFeature, storageFeature } from "paidia/core";
+
+const pg = createModel({ language: "ocaml", code });
+pg.use(lspFeature).hover(0);
+pg.use(storageFeature);
+```
+
+The names `paidia/core` exports are `lspFeature`, `storageFeature`, `shareFeature`,
+`examplesFeature`, `marksFeature`, `remoteFeature`, `cellsFeature`, `inputFeature` and
+`inputLiveFeature`. The feature interface is unstable until 1.0.0 (D117).
+
+## Queries without a view
+
+The model keeps the document open on the language server itself (the `editor` option's default
+rung, `full`), so no editor or element is needed: `await pg.activate()`
+and `const lsp = await pg.feature("lsp")`, then `lsp.hover(at)`, `lsp.complete(at)`,
+`lsp.signatureHelp(at)`, `lsp.definition(at)`, `lsp.references(at)`, `lsp.highlights(at)`,
+`lsp.foldingRanges()`, `lsp.inlayHints()`, `lsp.codeActions(range)`, `lsp.format()`, `lsp.rename(at, name)`
+and `await lsp.diagnosticsSettled()` (the server's diagnostics for the document as it is now).
+Positions are in the reader's code; an edit that reaches hidden code is refused. A query asks only
+what the server offers (`snapshot.capabilities`, all false until it is ready) and
+answers nothing before the engine runs. The editor is a client of the same session
+(D85, D114); with `editor: "plain"`, `"basic"` or `"none"` there is no session and the queries answer nothing.
+
+An element that is never shown still answers from its language server
+(`snapshot.diagnostics` of the model `await el.ready` gives, `hover(position)` and
+`inlayHints()` of its `lsp` feature, the `playground-diagnostics` event); the model's
+`insertText(text)` and `el.focus({ at: "end" })` type and focus as the reader would, waiting for
+the editor (`state.editor` is `ready`); `--pg-tooltip-bg`, `-fg`, `-border`,
+`-font` and `-radius` style its tooltips (D66).
+
+## A page with its own interface
+
+A page that draws its own controls and outputs (a chat, say) uses `chrome="none"`, the editor
+alone, with `run()`, `stop()` and the events; `<paidia-items for="p1" output="run">`
+draws the items it keeps, buttons included; `itemsToMarkdown(items)` gives a readable copy.
+Its buttons read the toolbar's logic from `paidia/controls` ([sites.md](sites.md#buttons-controls-and-commands)).
+
+`highlight(language, code)` from `paidia/highlight` colours static code as the editor does
+(link `element/playground.css` and put it in a `.pg-code` element), and `--pg-line-height`,
+`--pg-editor-padding-block`, `--pg-editor-padding-inline`, `--pg-editor-bg`,
+`--pg-editor-border` and `--pg-editor-gutters` make the editor sit where a static block was
+(D65). `highlightRanges(language, code)` gives the same as ranges, for a page's
+own editor.
+
+A host that keeps code and outputs in a shared document listens for `playground-change`,
+`playground-items` and `playground-state`, and calls `applyChanges()`, `seed()` and `run()`
+(which, as the Run button, produces every output that runs on Run, D56) or sets `code`
+(D38). A page can start the language server on a reader's action
+without running anything (`activate()`, D54), pass a run its own parameters
+(`run(output, { args })`), keep ranges marked in the editor and every output (the `marks` feature's `mark(ranges)`), and
+follow what is linked through `playground-link` (D52).
+
+## A site's own item views, controls and features
+
+A site adds its own item views, controls and features from its own script, and draws them in
+its framework ([elements.md](elements.md#extending), D124):
+
+```ts
+import { defineItemView } from "paidia/element";
+import { itemView } from "paidia/react";           // or /preact, /vue, /svelte, /solid, /angular
+import { schema } from "paidia/items";
+
+defineItemView({
+  kind: "application/vnd.acme.chart+json",
+  schema: schema.object({ points: schema.array(schema.number()) }),
+  view: itemView(Chart),                            // Chart({ item, ctx }) is a React component
+});
+```
+
+The framework checks each item with the `schema` and freezes it before the view sees it; an item
+from foreign code is never given to one. `configure({ features, editorExtensions })` adds a
+feature or CodeMirror extensions; a feature's `load()` is the site's own import, and its integrity
+is the site's, as for any script of the page. A control of the site's own is `defineControl()` of
+`paidia/controls`. The Markdown plugins' `allow` and `defaults` say which
+fence options content may use ([fences.md](fences.md)). `paidia site --modules` and `paidia check --modules`
+print the modules a playground loads and their sizes.

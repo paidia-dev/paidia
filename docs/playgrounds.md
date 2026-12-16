@@ -1,0 +1,154 @@
+# What a playground can do
+
+For a site's author who has a playground on a page ([sites.md](sites.md)): what its attributes and
+children do, feature by feature. Each feature that a page does not use loads none of its code
+(D107). Every attribute is listed in [elements.md](elements.md); the same features from a script
+are in [model.md](model.md).
+
+## The static view
+
+The code can be a `<pre><code>`, the static view: the text is in the page for a reader, a crawler
+and a browser with scripts off, and `element/static.css` (link it before the script) draws it in
+the box the playground will have, with the toolbar's place reserved, so mounting the toolbar and
+the editor moves nothing. The element reads it and never changes it; it drops the one line feed
+after the code that a generator writes (the wrappers, `paidia/static` and the Markdown plugins
+write it). Plain-text code and a `<template data-code>` have no static view: plain text shows
+collapsed until the element mounts, and a template shows nothing (the element dedents plain text,
+which CSS cannot do).
+
+```html
+<link rel="stylesheet" href="/paidia/element/static.css">
+<paidia-playground language="my-language"><pre><code>print("Hello")</code></pre></paidia-playground>
+
+<pre><code>print("Hello")</code></pre>      <!-- attach: the <pre> just before the element -->
+<paidia-playground attach language="my-language"></paidia-playground>
+```
+
+## Code blocks that become playgrounds
+
+A page of plain Markdown output needs no markup: `upgrade("pre > code[class*='language-']")`
+(from `paidia/element`), or `data-upgrade` on the one script tag of `define.js` in `<head>`, wraps each
+block whose markup names a language of the index (`language-x`, `lang-x`, `highlight-x`, `data-lang`,
+Pandoc's `sourceCode x`, on the `<code>`, the `<pre>` or its wrappers: the output of Hugo, MkDocs,
+Sphinx, Jekyll, Zola, mdBook and Pandoc; [sites.md](sites.md#docs-generators)). With `observe: true` (the script tag does) it also
+wraps blocks a later swap brings. A block gives the element only its text, its class and the
+`data-pg-*` attributes of the attribute table's `content` column (`packages/data/attributes.ts`):
+`id`, `depends-on`, `markers` (line and plain-text marks), `argv`, `inputs`, `title`, `label`,
+`tabs`, `editor`, `readonly` and `autorun`; never a `src`, `remote`, `base`, `scope`, `storage`,
+`share` or `load` (text that Markdown authors write must not choose what the page fetches or runs).
+The wrap itself adds the toolbar's height once, when it runs.
+
+## The editor
+
+**How much editor.** `editor` (an option, and the attribute on `<paidia-playground>`) is `none`
+(the page's own code stays, read-only, and no editor is downloaded), `plain` (the browser's own
+text field: no colours while typing, no server, a chunk of about 3 kB), `basic` (CodeMirror without
+the language server) or `full` (the default: the server's diagnostics, hover, completion and the
+rest, as a chunk of its own). It is live: `pg.update({ editor: "full" })` raises the rung and
+loads what it needs then, lowering it keeps the text. `readOnly` is live too: it changes the editor
+in place, so the selection, the scroll position and the undo history stay.
+
+**What the server's requests look like** (D94): the cursor's name has its
+other places marked (`--pg-highlight-read`, `--pg-highlight-write`), Ctrl-Shift-[ and ] fold and unfold by
+the server's ranges, F2 asks for a new name, Shift-F12 lists the references, Ctrl-. the code actions and
+Shift-Alt-F formats (the selection, when the server formats a range). The toolbar names `format`,
+`rename` and `code-actions` draw the same as buttons (`toolbar="run format rename"`): they are not
+there when the package has no server or the server cannot do it, cannot be pressed until the server has
+answered, and refuse in a read-only editor; either way the toolbar keeps its line. `disable="rename folding"`
+turns requests off. When this browser runs a fallback variant that lacks features the package's first one
+declares, the output says so. [browsers.md](browsers.md) lists what degrades where.
+
+**Other attributes.** Add `keymap="vim"` for Vim's key bindings, `readonly`, `label` (the
+editor's accessible name), `start="edit"` or `start="focus"` to start the language server on the
+reader's first edit or focus, not only on Run, or `storage="indexeddb"` or `storage="local"`
+(localStorage) to keep the reader's edits in this browser (`storage-key` names them; by default
+the page and the `share` name); `share` also names the element in share links. A share link or a
+stored program never replaces the code of a read-only playground (`readonly`, or `editor="none"`,
+which implies it). In the editor, Escape then Tab leaves it, and Ctrl/⌘+I reads the type at the
+cursor.
+
+## Hidden code
+
+Hidden code before the reader's, such as imports or a running example's definitions, goes
+in a child `<template data-prelude>` (folded, shown on request) or `<template data-setup>`
+(never shown); the editor knows what it defines (D49). In Markdown, a fence
+marked `prelude` or `setup` before a playground fence does the same. `paidia compose` prints the
+document a host sends for a playground's hidden parts.
+
+## Cells that build on earlier cells
+
+A playground can build on earlier ones: `depends-on="defs helpers"` names the `id`s of
+playgrounds in the same root and language, and its document is theirs (each with its own setup,
+prelude and what it depends on, in order, each once), then its own. Run runs that one document;
+the editor shows theirs folded and read-only with the prelude, the toolbar links to them
+("Uses:" and each one's `label`, else its `id`), and a change in one marks this one's outputs stale. A cycle, another
+language or an id with no playground fails a run with `dependency-cycle`, `dependency-language`
+or `dependency-missing`. In the model, `createPlayground({ id, dependsOn })` and `createModel` take ids or models;
+`precompute` follows the same chain, and a Markdown fence takes `depends-on=defs`
+([fences.md](fences.md), D92).
+
+`session="nb"` runs the playgrounds of one scope and language that carry the same name in one live
+environment of the worker, for the outputs that declare `session`: a run sees what earlier runs
+defined, and a chip at the end of the toolbar says so, with Reset session (D98;
+[elements.md](elements.md) has the rules). For a program that must give the same result whatever
+the reader ran before, prefer `depends-on` alone.
+
+## Exercises
+
+An exercise adds hidden tests in `<template data-tests>`: the package's `check` output runs
+them after the reader's code and shows a verdict for each. In OCaml (a package of
+`paidia-dev/languages`):
+
+```html
+<paidia-playground language="ocaml" share="double" storage="local" start="edit">
+  <template data-setup>let square x = x * x</template>
+  <template data-tests>let () = Check.equal "double 2" ~expected:4 (fun () -> double 2)</template>
+  let double x = (* your code *) 0
+</paidia-playground>
+```
+
+In Solid, the same are `<Playground setup="…" prelude="…" context={[{ name: "tests", text,
+role: "tests" }]}>`. A site's own cells and exercises are checked against a built package in its
+build with `lib.checkExercises` or `paidia exercises <package> <dir> [--mode gaps]`
+([guide.md](guide.md#checking-a-sites-cells-and-exercises)).
+
+## Input
+
+A page that wants fields adds `inputs` to the element (or a list of `stdin`, `argv`, `options`; a
+fence's `inputs` flag does the same): an output whose package declares `takes` or `options` then
+shows fields below the code for its standard input, its arguments and its options, and sends them
+with every run. Without `inputs` a playground has none and keeps its height. `argv="--fast"` on
+the element is the arguments sent to an output that takes them, and the first text of the
+arguments' field; the reader's input is kept and shared with the code, the arguments never are
+(D91).
+
+A program that reads its input while it runs asks for each line, where its package declares the
+feature `input`: a line below the output shows its prompt, Enter sends the line, Ctrl+D or "End
+of input" ends the input. What the reader types there goes to the program only. A page with its
+own interface cancels `playground-ask` and answers with
+`playground.feature("input-live").answer({ text })` (D97).
+
+## Outputs apart, marks and comparisons
+
+Outputs can live anywhere on the page, each styled on its own: `tabs="none"` (or a list of
+ids) on `<paidia-playground>` limits its tabs, and `<paidia-output for="p1"
+output="run" controls>` shows one output where it is placed (D40).
+
+Marks ([fences.md](fences.md)): `markers="{2} ins={3} &quot;word&quot;"` marks lines and words in the editor and
+the static view alike, and they follow the text as it is edited; a `diff` fence runs its after
+text; `bands` colours the source ranges an output links to, the same number in the gutter and in
+the output. `<paidia-output compare="pinned">` shows what changed against the pinned result
+(the `diff` feature's `pin()`, or the Pin control), `compare="<output id>"` against another output; `layout="split"`
+sets the sides apart. Pages that use none of these load none of this code (D90).
+
+## Languages of the page
+
+Every word of the controls and messages is a key of a catalogue; English
+is built in. A playground speaks its own `lang`, else an ancestor's, else `<html lang>` (watched;
+never the browser's language). `registerLocale(catalogue)` from `paidia/i18n` adds a
+language for the page, `el.messages = { run: "Go" }` overrides texts for one element, and
+`paidia site --messages <dir>` puts catalogues in the built directory for the elements to
+fetch. `registerMessages()` adds the words of your own controls and views, in each language you
+have. The catalogue is found by CLDR's rules (`zh-TW` reads `zh-Hant`, `es-MX` reads `es-419`).
+The format, the keys, right-to-left, the files a translator starts from (`locales/`) and how to
+contribute a translation are in [styling.md](styling.md#strings-and-languages).

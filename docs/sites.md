@@ -1,37 +1,48 @@
-# Any site that produces HTML
+# Paidia on a site
 
-Playgrounds work on a page however it is made: a static generator, a server framework, a
-framework that morphs or swaps its HTML, a front end written in Rust, C# or Elm. The page
-needs the script, the elements' markup and, for a site's own server, the headers. No package in
-another language's ecosystem is needed or planned; each recipe below is text to copy.
+For a site's author: how to put playgrounds on a page (from a script tag, from npm or from a CDN),
+the four elements, buttons and commands, what a playground can do, the wrappers, the look and the
+security settings. Then recipes by kind of site: content written by others, forms, pages that
+morph their HTML, docs generators, server frameworks and front ends in other languages.
 
-Versions are the latest stable release on 2026-12-06 unless a row says otherwise. Generators'
-output was produced by running that version; the server and front-end recipes use APIs that are
-stable across recent releases, and are not run by this repository's checks.
+The rest of a site author's pages:
 
-## The script
+| Page | What it holds |
+|---|---|
+| [playgrounds.md](playgrounds.md) | what a playground can do: the static view, `upgrade()`, the editor, hidden code, cells, exercises, inputs, marks, outputs apart, languages |
+| [model.md](model.md) | playgrounds from a script: the model, its features, queries without a view, controls, a site's own item views and features |
+| [frameworks.md](frameworks.md) | the wrappers for React, Preact, Vue, Svelte, Solid and Angular, the Astro integration, the npm package |
+| [building.md](building.md) | the playgrounds directory: building it with Nix or `paidia site`, its headers, outputs computed at build time |
+| [elements.md](elements.md) | every attribute, property, method, event, part and slot of the elements |
+| [styling.md](styling.md) | the look: tokens, theme presets, parts, a stylesheet of your own, languages of the page |
+| [fences.md](fences.md) | the notation of a Markdown fence |
+| [sandbox.md](sandbox.md) | what the sandbox holds, programs from elsewhere, the `sandbox` setting |
+| [hosts.md](hosts.md) | serving the directory with its headers, per host |
+| [remote.md](remote.md) | running engines on a server of the site's own |
+| [browsers.md](browsers.md) | what degrades in which browser |
 
-One tag in `<head>` (README, "A page with no build"):
+## Install
 
-```html
-<script type="module" crossorigin="anonymous" integrity="sha384-…"
-  src="https://cdn.jsdelivr.net/npm/paidia@1.0.0/cdn/embed.js"
-  data-sources="https://cdn.jsdelivr.net/npm/@scope/language@1.0.0/cdn/ sha256-…"
-  data-upgrade="pre > code[class*='language-']"></script>
-```
-
-A site that serves its own built directory loads `/paidia/element/define.js` instead
-(`data-upgrade` works on it too). The elements need no build step and no framework.
-
-### A bundler, or the files as they are
-
-The npm package `paidia` holds the framework twice. Use one of the two on a page.
+A page needs the elements' script and a **playgrounds directory**: the language packages, the
+sandbox frames and the elements, served with its headers ([building.md](building.md) builds it).
+The npm package `paidia` holds the elements twice, and a page uses one of the two (D135):
 
 | The site | Uses | How |
 |---|---|---|
-| builds its scripts with a bundler (Vite, webpack, esbuild, a framework's own build) | `dist/` | `import "paidia/element/define"`, or a wrapper (`paidia/react`, …); the exports of the model, the elements, the wrappers and the tools point there |
-| loads files as they are, from its own origin | `cdn/` | a script tag for the built directory's `element/define.js`, or for `cdn/element/define.js` of the package |
-| loads files as they are, from another origin (a CDN) | `cdn/` | `embed.js` above, or `defineFrom()` of `paidia/loader` (README, "A page with no build") |
+| serves its own playgrounds directory | the directory's `element/` | a script tag for `/paidia/element/define.js` (below) |
+| builds its scripts with a bundler (Vite, webpack, esbuild, a framework's own build) | `dist/` of the npm package | `import "paidia/element/define"`, or a wrapper (`paidia/react`, …, [frameworks.md](frameworks.md)); the exports of the model, the elements, the wrappers and the tools point there |
+| loads files as they are, from its own origin | `cdn/` of the npm package | a script tag for `cdn/element/define.js` of the package |
+| loads files as they are, from another origin (a CDN) | `cdn/` of the npm package | `embed.js` ([below](#from-a-cdn-with-no-build)), or `defineFrom()` of `paidia/loader` |
+
+```html
+<script type="module" src="/paidia/element/define.js"></script>
+<paidia-playground language="my-language">
+  print("Hello")
+</paidia-playground>
+```
+
+The elements need no build step and no framework. Your pages' CSP needs `frame-src 'self'` and
+`connect-src 'self'`; [hosts.md](hosts.md) has each host's recipe for the headers.
 
 - **Never load `dist/` from a CDN.** It has no table of hashes, so nothing checks its files, and a browser
   cannot find the packages it imports by name. `cdn/` holds everything, and the loader checks each
@@ -44,6 +55,213 @@ The npm package `paidia` holds the framework twice. Use one of the two on a page
   at the second `configure()`: give each start an environment of its own.
 - **A bundled site keeps its playgrounds directory** (frames, packages) on its own origin, at `/paidia/` or
   where `configure({ base })` says.
+
+### From a CDN, with no build
+
+Nothing is published yet: this is how it will work, and it works today from a local build of
+the npm package. A page adds one script from a CDN that mirrors npm, pinned by its hash, and
+the code blocks it names become playgrounds:
+
+```html
+<link rel="stylesheet" crossorigin="anonymous" integrity="sha384-…"
+  href="https://cdn.jsdelivr.net/npm/paidia@VERSION/cdn/element/static.css">
+<script type="module" crossorigin="anonymous" integrity="sha384-…"
+  src="https://cdn.jsdelivr.net/npm/paidia@VERSION/cdn/embed.js"
+  data-sources="https://cdn.jsdelivr.net/npm/@scope/language@VERSION/cdn/ sha256-…"
+  data-upgrade="pre > code[class*='language-']"></script>
+<pre><code class="language-x">…</code></pre>
+```
+
+The `<link>` draws the code block before any script runs, so the page links it itself. `data-sources`
+is a list: the directory of a language's packages and, after a space, the hash of its `index.json`,
+repeated for each language package (a name two have is the first's); `data-frames`, `data-lang` (message catalogues) and `data-theme` (a preset) are the
+others. The script holds the SHA-384 of every module, so one `integrity` pins the whole graph; a
+changed byte anywhere runs nothing, but for one case [sandbox.md](sandbox.md#residual-risks) lists (a CDN that redirects
+only the script's request). Under a strict page policy, `paidia headers --cdn …`
+prints the lines to add; the sandbox frame is made inline. A page that serves copies
+(`paidia frames`) loads the elements with `defineFrom()` and calls `configure({ frames })`, see
+[hosts.md](hosts.md#files-from-a-cdn). The script's `data-*` are read only from its one tag in `<head>`. The same loader is `defineFrom(base, { integrity })`
+of `paidia/loader`. A language's own embed, which names its languages, belongs to the
+languages repository.
+
+## The four elements
+
+`define.js` defines the four elements; each loads its code when it comes within one viewport
+of the visible area (`load="idle"`, `"click"` or `"eager"` say otherwise), and answers before
+then. It also exports `addStyleSheet()`, `setDefaultStyles()` and
+`configure()`, for a page without a bundler. Every attribute, property, method, event and state
+is in [elements.md](elements.md), the look in [styling.md](styling.md).
+`paidia/element` exports the classes without defining them, for a page with its own tag
+names, and `paidia/core` is the model without any element (`createPlayground()`,
+[model.md](model.md)).
+
+**`<paidia-playground>`** is a playground: the code, its editor, its toolbar and its outputs. The
+code can be the element's text, a `<pre><code>` (the static view, [playgrounds.md](playgrounds.md#the-static-view)) or a
+`<template data-code>`.
+
+```html
+<paidia-playground language="python" share="hello" storage="local">
+  <pre><code>print("Hello")</code></pre>
+</paidia-playground>
+```
+
+It is a form control: with a `name` it submits its code, `value` and
+`defaultValue` are the text as a `<textarea>`'s are, a form reset restores the page's text, a
+disabled `<fieldset>` makes it read-only, and a `<label>` focuses the editor. It never changes the
+page's markup, survives a framework moving it in the same task, and follows a change of the
+page's own text.
+
+**`<paidia-output>`** shows one output of a playground where it is placed, styled on its own
+(D40):
+
+```html
+<paidia-playground id="p1" language="python" tabs="none">…</paidia-playground>
+<paidia-output for="p1" output="run" controls></paidia-output>
+```
+
+**`<paidia-control>`** is a button of your own for a playground ([below](#buttons-controls-and-commands)):
+
+```html
+<paidia-control for="p1" name="run"></paidia-control>
+```
+
+**`<paidia-items>`** draws the items an output keeps, buttons included, for a page that draws its
+own controls and outputs (a chat, say; [model.md](model.md#a-page-with-its-own-interface)):
+
+```html
+<paidia-playground id="p1" language="python" chrome="none">…</paidia-playground>
+<paidia-items for="p1" output="run"></paidia-items>
+```
+
+Editors: `paidia/html-custom-data.json` (VS Code: `"html.customData"`),
+`paidia/web-types.json` (JetBrains) and `paidia/custom-elements.json`.
+
+## Buttons, controls and commands
+
+A button of your own is a `<paidia-control>`:
+
+```html
+<paidia-playground id="p" language="my-language" editor="none" readonly>…</paidia-playground>
+<paidia-control for="p" name="run"></paidia-control>          <!-- the framework's own Run -->
+<paidia-control for="p" name="edit"><button>Edit</button></paidia-control>  <!-- yours -->
+```
+
+Empty, it draws the toolbar's button (`::part(run)`, the same states); with an element inside, that
+element is the control and the element keeps its `disabled`, `aria-busy` and `aria-pressed`.
+`Edit` makes read-only code editable, and from `editor="none"` loads the editor then. `Copy` puts the
+code on the clipboard and `Download` saves a ZIP of the
+code and the package's project files, named after the element's `title`; name them in `toolbar`,
+or press them from any button with `command="--copy"` or `--download`: every control is a
+command, `command="--<name>"`, and a site's control is one if its definition says `command: true`. Download is not there for
+a package from outside the site's sources.
+
+A site that draws its own buttons in script reads the toolbar's logic from `paidia/controls`: Run's
+label, its download size, when it is disabled or busy, and what a press does, each one
+definition the toolbar uses too (D116). A press passes the reader's event on:
+
+```ts
+import { control, defineControl, loadControl } from "paidia/controls";
+
+const run = control(pg, "run");     // also stop, reset, activate, refresh, keymap, edit, examples
+await loadControl("copy");          // the others load first: copy, download, format, rename, code-actions, diff, reset-session, rerun-session
+const draw = () => { button.textContent = run.state(translator).label; };
+run.subscribe(draw);
+button.onclick = (event) => run.press(event);
+defineControl({ name: "acme.submit", state: () => ({ label: "Submit" }), press: (pg) => send(pg.code) });
+```
+
+## What a playground can do
+
+Each is an attribute or a child of the element; [playgrounds.md](playgrounds.md) has the details.
+
+- **Static code first.** A `<pre><code>` child is the static view, in the page for a reader, a
+  crawler and a browser with scripts off; `upgrade()` turns a page's plain code blocks into
+  playgrounds.
+- **How much editor.** `editor="none"`, `"plain"`, `"basic"` or `"full"` (the default: the
+  language server's diagnostics, hover, completion and the rest); `keymap="vim"`, `readonly`.
+- **Hidden code.** `<template data-prelude>` (folded, shown on request) and
+  `<template data-setup>` (never shown) go before the reader's code.
+- **Cells.** `depends-on="defs helpers"` builds on earlier playgrounds; `session` runs
+  playgrounds in one live environment of the worker (D98).
+- **Exercises.** `<template data-tests>` holds hidden tests with a verdict for each.
+- **Input.** `inputs` shows fields for standard input, arguments and options; a program that
+  reads while it runs asks for each line.
+- **Marks.** `markers`, `diff` and `bands` mark lines, words and ranges; `<paidia-output
+  compare>` shows what changed.
+- **Kept and shared.** `storage` keeps the reader's edits in this browser; `share` names the
+  playground in share links.
+- **Languages of the page.** Every word is a key of a catalogue; a playground speaks its own
+  `lang`, else an ancestor's, else `<html lang>`.
+
+From a script, the model does the same with no element ([model.md](model.md)).
+
+## The look
+
+The default look is native to the page (the page's font and text colour); restyle it with
+`--pg-*` custom properties, `::part()`, a stylesheet added to every playground with
+`addStyleSheet()`, a theme preset, or `unstyled` and your own from nothing; colours follow the
+page's `color-scheme`. It fits any width down to 320 px and is sized for touch.
+[styling.md](styling.md) has every token and part.
+
+## Wrappers and Astro
+
+Each wrapper is the four elements as components with typed props and events, printed from the
+elements' API (D87, D89, D127):
+
+| Framework | Install | Use |
+|---|---|---|
+| React 19; Next.js, React Router | `npm i paidia react` | `import { Playground, PlaygroundOutput } from "paidia/react"` |
+| Preact 11 | `npm i paidia preact` | `import { Playground } from "paidia/preact"` |
+| Solid 2 | `npm i paidia solid-js @solidjs/web` | `import { Playground } from "paidia/solid"` |
+| Vue 3.5; Nuxt | `npm i paidia vue` | `import { Playground } from "paidia/vue"` |
+| Svelte 5; SvelteKit | `npm i paidia svelte` | `import { Playground } from "paidia/svelte"` |
+| Angular 19 and later | `npm i paidia @angular/core` | `import { Playground } from "paidia/angular"` |
+| Astro | `npm i paidia` | the integration `paidia()` from `paidia/astro`: fences become playgrounds |
+| any HTML (Hugo, MkDocs, Sphinx, Jekyll, Zola, mdBook, Pandoc; Rails, Django, Phoenix, Laravel, ASP.NET Core; htmx, Turbo; Leptos, Blazor, Elm) | the script tag, no package | [below](#content-and-configuration) |
+
+[frameworks.md](frameworks.md) has each wrapper, the Astro integration and the npm package. A
+site on Astro with `security.csp` and an inline script Astro does not hash, such as the hydration
+script of `@astrojs/solid-js`, names its text (or its `sha256-` hash) in the integration's
+`inlineScripts`, and its hash joins the policy (D139).
+
+## Security settings
+
+**The default** (D109; [sandbox.md](sandbox.md#the-default)): code runs in a Web Worker inside an
+`<iframe sandbox="allow-scripts">`, never `allow-same-origin`: an opaque origin, no network, no
+storage. It runs only when the reader presses Run, and code from a link is never run by the
+site's script before that. A playground the page marks `autorun` runs its own text when it comes
+near. None of it needs configuration.
+
+**Lowering it.** A site lowers a protection only from its own script, with
+`configure({ sandbox })`, and builds the directory with the matching flag
+(`paidia site --network <origin>`, `--renderers package`, `--autorun off`, `--markup text`, or
+`mkPlaygrounds { sandbox = { … }; }`); a page and a build that disagree fail with
+`sandbox-mismatch`. The keys: `consent`, `network` (origins your own programs reach),
+`renderers` (a package's own renderers), `autorun` (`"off"` refuses every mark) and `markup`
+(`"text"` shows a language server's Markdown as text). Markdown, an attribute, a manifest, an
+index, a message or the URL never set it ([below](#content-and-configuration)). The setting
+freezes when the first engine starts; [sandbox.md](sandbox.md#the-sandbox-setting) has each key.
+
+**Engines and scopes.** Playgrounds of one language share an engine: one download and start of the runtime and one
+language server, which sees every document and runs every playground's code in the same
+workers. A run is still a fresh program, so definitions do not carry from one run or playground
+to another; what code leaves in the workers themselves (a changed prototype, a global) does.
+Give playgrounds whose authors do not trust each other different `scope` attributes (any
+string), and each scope gets an engine of its own (D63). An engine ends 30 s after
+its last playground leaves the page.
+
+**Trusted Types.** A page may enforce them (`require-trusted-types-for 'script'`). The
+framework makes two policies, `paidia` (its one HTML sink) and `paidia-loader` (the loader's
+script URLs), and never a `default` policy; `paidia headers --trusted-types` prints the
+directives. A site whose own framework writes strings to `innerHTML` cannot enforce Trusted
+Types without a `default` policy of its own, which Paidia does not make for it. An inline frame
+cannot run under them: serve the frame documents ([sandbox.md](sandbox.md#trusted-types),
+[hosts.md](hosts.md#enforcing-trusted-types)).
+
+**Engines on a remote.** A package's workers can run on a remote the site operates instead of in
+the reader's browser (D71). A site names its remotes in `configure({ remotes })` and a
+playground chooses one with `remote="name"` (never a URL); the reader agrees before the code is
+sent ([sandbox.md](sandbox.md#running-on-a-remote), [remote.md](remote.md)).
 
 ## Content and configuration
 
