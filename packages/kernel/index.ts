@@ -50,7 +50,6 @@ export { diagnoseSandbox } from "./diagnosis.ts";
 export type { EngineState } from "./engine.ts";
 export type { GrammarSource } from "./grammar.ts";
 export { markupText } from "./switches.ts";
-export { HOST_FEATURES_NAMED } from "./negotiation.ts";
 export { type Drawing, drawInFrame } from "./render-host.ts";
 export {
   type Disposer,

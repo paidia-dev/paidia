@@ -1,23 +1,10 @@
 /**
  * What the host tells a worker at `initialize` (docs/plan.md D84, docs/protocol.md
- * §4.1): the features it understands. The session adds the language the page shows its
- * interface in (LSP's `locale`). No DOM and no editor.
+ * §4.1): the host features something serves now. The kernel names them; page code lists none
+ * (D141). The session adds the language the page shows its interface in (LSP's `locale`). No
+ * DOM and no editor.
  */
-import { type Infer, METHOD, type Method, PROTOCOL_VERSION } from "../protocol/index.ts";
-
-/**
- * The features this host can name: those a worker's method needs. A connection names one only
- * while something serves its method (`naming`). Besides them the host sends and takes only what
- * version 1 had, plus what outputs and the manifest declare (`takes`, `options`, `follow`,
- * `project`, `l10n`).
- */
-export const HOST_FEATURES_NAMED: readonly string[] = Object.freeze([
-  ...new Set(
-    Object.values<Method>(METHOD).flatMap(({ feature }) =>
-      feature?.side === "host" ? [feature.name] : [],
-    ),
-  ),
-]);
+import { type Infer, type METHOD, PROTOCOL_VERSION } from "../protocol/index.ts";
 
 type Initialize = Infer<typeof METHOD.initialize.params>;
 

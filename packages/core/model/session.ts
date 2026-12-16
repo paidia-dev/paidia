@@ -10,7 +10,6 @@ import {
   type Connection,
   type DocumentSync,
   type EngineState,
-  HOST_FEATURES_NAMED,
   open,
   settings,
 } from "../../kernel/index.ts";
@@ -495,11 +494,8 @@ function initialized(me: Parts, l: Connection): Promise<void> {
           ...(isLocaleTag(locale) ? { locale } : {}),
           capabilities: {
             experimental: {
-              playground: {
-                version: PROTOCOL_VERSION,
-                kinds: Object.keys(KINDS),
-                features: [...HOST_FEATURES_NAMED],
-              },
+              // The host features are the kernel's to name, by what something serves (D141).
+              playground: { version: PROTOCOL_VERSION, kinds: Object.keys(KINDS) },
             },
           },
         },

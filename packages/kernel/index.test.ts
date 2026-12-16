@@ -6,7 +6,6 @@ import * as kernel from "./index.ts";
  * frame, launcher, engine, registry or writable setting may join it.
  */
 const KERNEL_EXPORTS = [
-  "HOST_FEATURES_NAMED",
   "PlaygroundError",
   "RpcError",
   "catalog",

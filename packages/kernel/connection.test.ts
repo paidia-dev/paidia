@@ -463,6 +463,22 @@ describe("the methods a connection takes (D133)", () => {
     engine.says(success(asked.id, { capabilities: { hoverProvider: true } }));
     expect(await started).toEqual({ capabilities: { hoverProvider: true } });
     expect(engine.told.at(-1)).toEqual(notification("initialized", {}));
+    // A feature something serves is named though the page listed none (D141).
+    const served = engine as unknown as { hostFeatures: () => string[] };
+    served.hostFeatures = () => ["input"];
+    const bare = { version: 1, kinds: [] };
+    const again = conn.initialize(
+      { capabilities: { experimental: { playground: bare } } },
+      why("host"),
+    );
+    await vi.waitFor(() => expect(engine.told).toHaveLength(3));
+    const named = engine.told[2] as { id: string };
+    expect(named).toMatchObject({
+      method: "initialize",
+      params: { capabilities: { experimental: { playground: { features: ["input"] } } } },
+    });
+    engine.says(success(named.id, {}));
+    await again;
   });
 });
 

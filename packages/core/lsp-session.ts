@@ -37,13 +37,7 @@ import {
 } from "../protocol/index.ts";
 import { unknown } from "../protocol/schema.ts";
 import { offsetAt } from "../protocol/text.ts";
-import {
-  type Calls,
-  type Disposer,
-  type DocumentSync,
-  HOST_FEATURES_NAMED,
-  RpcError,
-} from "../kernel/index.ts";
+import { type Calls, type Disposer, type DocumentSync, RpcError } from "../kernel/index.ts";
 import { diffText } from "./changes.ts";
 import { positionOf } from "./code-range.ts";
 import { type Capabilities, capabilitiesOf, NO_CAPABILITIES } from "./queries/capabilities.ts";
@@ -73,7 +67,10 @@ type Obj = Record<string, unknown>;
 const obj = (value: unknown): Obj | undefined =>
   typeof value === "object" && value !== null ? (value as Obj) : undefined;
 
-/** What this host tells a server it can do (LSP's `ClientCapabilities`). */
+/**
+ * What this host tells a server it can do (LSP's `ClientCapabilities`). The host features are
+ * the kernel's to name, by what something serves (D141): the page lists none.
+ */
 function clientCapabilities(): Obj {
   const markdown = ["markdown", "plaintext"];
   return {
@@ -147,11 +144,7 @@ function clientCapabilities(): Obj {
     workspace: { applyEdit: true, workspaceEdit: { documentChanges: true } },
     window: { workDoneProgress: false },
     experimental: {
-      playground: {
-        version: PROTOCOL_VERSION,
-        kinds: Object.keys(KINDS),
-        features: [...HOST_FEATURES_NAMED],
-      },
+      playground: { version: PROTOCOL_VERSION, kinds: Object.keys(KINDS) },
     },
   };
 }

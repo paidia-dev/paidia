@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { HOST_FEATURES_NAMED, naming } from "./negotiation.ts";
+import { naming } from "./negotiation.ts";
 
 describe("host features (D84)", () => {
-  it("names none that no method of the table needs", () => {
-    expect(HOST_FEATURES_NAMED).toEqual([]);
-  });
-
   it("names what is served, whatever the page listed, and adds nothing where there is nothing to say", () => {
     const playground = { version: 1 as const, kinds: ["text/plain"], features: ["input", "steps"] };
     const params = { locale: "de", capabilities: { experimental: { playground, other: 1 } } };

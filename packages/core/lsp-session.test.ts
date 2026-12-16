@@ -3,7 +3,6 @@ import { hostNegotiation, KINDS, PROTOCOL_VERSION } from "../protocol/index.ts";
 import { type Channel, linkOver, pair } from "../kernel/node.ts";
 import { fake, type Handler, echoServer } from "./lsp-fake.ts";
 import { LspConnection, type LspSession } from "./lsp-session.ts";
-import { HOST_FEATURES_NAMED } from "../kernel/index.ts";
 
 const cleanups: (() => Promise<void> | void)[] = [];
 
@@ -96,20 +95,13 @@ describe("the session's initialize (D84)", () => {
     return init.params;
   }
 
-  it("names the host's features and gives the page's locale", async () => {
+  it("lists no host feature, which the kernel names, and gives the page's locale", async () => {
     const params = await initializeWith({ locale: "pt-BR" });
     expect(params["locale"]).toBe("pt-BR");
     expect(
       (params["capabilities"] as { experimental: { playground: unknown } }).experimental.playground,
-    ).toEqual({
-      version: PROTOCOL_VERSION,
-      kinds: Object.keys(KINDS),
-      features: [...HOST_FEATURES_NAMED],
-    });
-    expect(hostNegotiation(params)).toEqual({
-      features: [...HOST_FEATURES_NAMED],
-      locale: "pt-BR",
-    });
+    ).toEqual({ version: PROTOCOL_VERSION, kinds: Object.keys(KINDS) });
+    expect(hostNegotiation(params)).toEqual({ features: [], locale: "pt-BR" });
   });
 
   it("sends no locale without one, or for one that is not a language tag", async () => {
