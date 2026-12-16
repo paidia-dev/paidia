@@ -156,6 +156,34 @@ describe("the router", () => {
     expect(heard).toEqual([notification("playground/items", { request: "p2", items: [] })]);
   });
 
+  it("maps a worker's request during a run to the host's id, and answers it under the worker's (D145)", async () => {
+    const { router, lsp, out, heard, seen, say, tick } = setup();
+    const toOut = seen(out);
+    const toLsp = seen(lsp);
+    router.post(request("p2", "playground/produce", {}));
+    await tick();
+    const id = toOut.at(-1)?.["id"] as number;
+    say(out, request(5, "playground/input", { request: id, prompt: "name? " }));
+    await tick();
+    const asked = heard.at(-1) as { id: string; params: object };
+    expect(asked).toMatchObject({ method: "playground/input", params: { request: "p2" } });
+    router.post(success(asked.id, { text: "Ada" }));
+    await tick();
+    expect(toOut.at(-1)).toEqual(success(5, { text: "Ada" }));
+    // Another worker's run, the host's own id and none: refused here, and the host hears nothing.
+    heard.length = 0;
+    say(lsp, request(6, "playground/input", { request: id }));
+    say(out, request(7, "playground/input", { request: "p2" }));
+    say(out, request(8, "playground/input", {}));
+    await tick();
+    expect(heard).toEqual([]);
+    const refused = (got: Record<string, unknown>[], n: number) =>
+      got.find((m) => m["id"] === n)?.["error"] as { code: number } | undefined;
+    expect(refused(toLsp, 6)?.code).toBe(ErrorCodes.InvalidRequest);
+    expect(refused(toOut, 7)?.code).toBe(ErrorCodes.InvalidRequest);
+    expect(refused(toOut, 8)?.code).toBe(ErrorCodes.InvalidRequest);
+  });
+
   it("takes an answer only from the worker the request went to", async () => {
     const { router, lsp, out, heard, seen, say, tick } = setup();
     const toLsp = seen(lsp);

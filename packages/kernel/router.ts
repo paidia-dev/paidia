@@ -6,7 +6,9 @@
  * the router's own, so two workers' ids never collide. So do the host's requests a worker gets:
  * integers counted by the router, whatever id the client gave (the kernel's peer gives strings,
  * and a server may take integers alone); the answer goes back under the client's id, and a
- * cancel and the `request` of items and steps are translated the same way.
+ * cancel and the `request` of a worker's message valid during a request (items, steps, a question
+ * for the reader) are translated the same way. A worker's request that names no request of its
+ * own is answered `InvalidRequest` here, and the host hears nothing of it.
  *
  * The workers' side is strings, one per message. The router bounds and parses each once
  * (`parseMessage`), and `onMessage` gets the object, with the worker it came from; `post` takes one.
@@ -337,28 +339,53 @@ export class Router implements Channel {
       const answer = routed.initialize ? this.#judged(worker, message) : message;
       this.#emit({ ...answer, id: routed.id });
     } else if (isRequest(message)) {
+      const asked = this.#during(worker, message);
+      if (!asked) {
+        this.sendTo(
+          [worker],
+          failure(
+            message.id,
+            ErrorCodes.InvalidRequest,
+            `${message.method}: request names no request of this worker's that runs`,
+          ),
+        );
+        return;
+      }
       const id = `router:${this.#nextServerId++}`;
       this.#fromWorkers.set(id, { worker, id: message.id });
-      this.#emit({ ...message, id }, worker);
+      this.#emit({ ...asked, id }, worker);
     } else if (rowOf(message.method) === METHOD.cancelRequest) {
       // A worker cancels a request of its own, which the host knows by the router's id.
       const cancelled = (message.params as { id?: Id } | undefined)?.id;
       for (const [id, origin] of this.#fromWorkers)
         if (origin.worker === worker && origin.id === cancelled)
           this.#emit(notification(message.method, { id }), worker);
-    } else if (rowOf(message.method)?.during) {
-      // Items and steps name the request by the id the worker saw: the host knows it by its own.
-      // One that names no request of the router's that waits for this worker's answer is dropped:
-      // a host's id (a string, say) would let a worker speak into another worker's run. A late
-      // one names a number; anything else is reported.
-      const params = member(message, "params");
-      const request = member(params, "request");
-      const routed = typeof request === "number" ? this.#routed.get(request) : undefined;
-      if (typeof request !== "number")
+    } else {
+      // Items and steps of a request the router no longer waits for are dropped. A late one names
+      // a number; anything else is reported.
+      const told = this.#during(worker, message);
+      if (told) this.#emit(told, worker);
+      else if (typeof member(member(message, "params"), "request") !== "number")
         this.onMalformed(worker.id, `${message.method}: request is no id it was sent`);
-      else if (routed?.worker === worker)
-        this.#emit({ ...message, params: { ...Object(params), request: routed.id } }, worker);
-    } else this.#emit(message, worker);
+    }
+  }
+
+  /**
+   * A worker's message as the host knows it: one of a row valid `during` a request names it by the
+   * id the worker saw, which becomes the host's. None if it names no request of the router's that
+   * waits for this worker's answer: a host's id (a string, say) would let a worker speak into
+   * another worker's run.
+   */
+  #during<M extends RequestMessage | NotificationMessage>(
+    worker: RoutedWorker,
+    message: M,
+  ): M | undefined {
+    if (!rowOf(message.method)?.during) return message;
+    const params = member(message, "params");
+    const request = member(params, "request");
+    const routed = typeof request === "number" ? this.#routed.get(request) : undefined;
+    if (routed?.worker !== worker) return undefined;
+    return { ...message, params: { ...Object(params), request: routed.id } };
   }
 
   /** A worker's answer to `initialize`, kept if it fits the row; one that does not is a refusal. */
