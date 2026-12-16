@@ -13,6 +13,7 @@ import type { Method } from "../../protocol/index.ts";
 import {
   type CoreFeature,
   type CorePort,
+  type CoreStartQuestion,
   isCoreFeature,
   type RemoteLink,
   type RemoteNow,
@@ -41,7 +42,6 @@ import type {
   FeatureApis,
   FeatureHost,
   RunInputs,
-  StartQuestion,
   Trigger,
 } from "./feature.ts";
 import { type FeatureWhen, lackedFeatures, type Placement, type Row } from "../features/table.ts";
@@ -77,7 +77,7 @@ export class HostsState {
     /** A connection became the model's, the first or after a move (`engine.on`). */
     bind: new Set<(conn: Connection) => void>(),
     /** A start about to happen, which a hook may hold back (`hold`). */
-    hold: new Set<(start: StartQuestion) => boolean>(),
+    hold: new Set<(start: CoreStartQuestion) => boolean>(),
     /** A run is about to start; it waits for each (`run.beforeRun`). */
     beforeRun: new Set<(by: By | "auto") => void | Promise<void>>(),
     /** What a run is given up front (`run.inputs`). */
@@ -514,5 +514,6 @@ function port(me: Parts): CorePort {
         foreign: () => me.session.conn?.foreign === true,
       });
     },
+    hold: (question) => hook(me.hosts.hooks.hold, (start) => question(start)),
   };
 }

@@ -24,6 +24,7 @@ import type {
   AutorunGate,
   CoreFeature,
   CorePort,
+  CoreStartQuestion,
   RemoteLink,
   RemoteNow,
   ServerClient,
@@ -310,7 +311,10 @@ describe("the core's own features", () => {
       remote(state: (now: RemoteNow | undefined) => RemoteState | undefined): RemoteLink;
       autorun(originalHash: string): Promise<AutorunGate | undefined>;
       server(client: ServerClient): ServerLink;
+      hold(question: (start: CoreStartQuestion) => boolean): Disposer;
     }>();
+    expectTypeOf<keyof CoreStartQuestion>().toEqualTypeOf<"kind" | "by" | "check">();
+    expectTypeOf<CoreStartQuestion["by"]>().toEqualTypeOf<By | "auto">();
   });
 
   it("server: the session on an engine that hands out no connection", () => {

@@ -15,8 +15,17 @@ import type { By, EngineState, RemoteFacts } from "../../kernel/index.ts";
 import type { Role } from "../../protocol/index.ts";
 import type { LspLink } from "../lsp-session.ts";
 import type { Provenance } from "../storage.ts";
-import type { Disposer, Feature, FeatureHost } from "./feature.ts";
+import type { Disposer, Feature, FeatureHost, StartQuestion } from "./feature.ts";
 import type { RemoteState } from "./types.ts";
+
+/**
+ * A start about to happen as a feature of the core's own sees it (`CorePort.hold`): also who asks,
+ * the reader's event or the kernel's token as the kernel will judge it. A site's feature gets the
+ * kind alone (`FeatureHost.hold`).
+ */
+export interface CoreStartQuestion extends StartQuestion {
+  readonly by: By | "auto";
+}
 
 /** A place that has code to offer when the playground starts: a share link, a stored program (D105). */
 export interface StoredSource {
@@ -176,6 +185,12 @@ export interface CorePort {
    * `TypeError`.
    */
   server(client: ServerClient): ServerLink;
+  /**
+   * `FeatureHost.hold` with who asks: the remote's consent records the reader's press it was given
+   * (`RemoteLink.allow`), and autorun weighs again only the run it started (D115, D123). `true`
+   * holds the start back; admission still decides.
+   */
+  hold(question: (start: CoreStartQuestion) => boolean): Disposer;
 }
 
 /** A feature of the core's own table: its `install` gets the port too. A site's feature never does. */
