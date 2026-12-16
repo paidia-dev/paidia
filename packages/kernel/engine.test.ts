@@ -116,6 +116,7 @@ function spoken(hear: (message: Heard, say: (message: object) => void) => void) 
   const log: string[] = [];
   const heard: Heard[] = [];
   let say: (message: object) => void = () => {};
+  let fail: (message: string) => void = () => {};
   const launch = async (): Promise<Launcher> => ({
     start: () => {
       log.push("start");
@@ -133,7 +134,9 @@ function spoken(hear: (message: Heard, say: (message: object) => void) => void) 
       return {
         channel: host,
         ready: Promise.resolve(),
-        onFailed: () => {},
+        onFailed: (handler) => {
+          fail = (message) => stopped || handler(message);
+        },
         refused: [],
         stop: () => {
           stopped = true;
@@ -149,7 +152,14 @@ function spoken(hear: (message: Heard, say: (message: object) => void) => void) 
     fetch: fetchFiles,
     missing: () => [],
   });
-  return { engine, log, heard, say: (message: object) => say(message) };
+  return {
+    engine,
+    log,
+    heard,
+    say: (message: object) => say(message),
+    /** The last worker started fails, as a crash in it says. */
+    fail: (message: string) => fail(message),
+  };
 }
 
 const fetchFiles = async (url: URL) => {
@@ -2091,5 +2101,34 @@ describe("a worker's faults and the restarts (D147)", () => {
     expect(engine.state.kind).toBe("idle");
     expect(log).toEqual(["start"]);
     expect(heard).toHaveLength(before);
+  });
+
+  it("fails a restart whose replayed initialize gets no answer within the limit the page gave its own", async () => {
+    vi.useFakeTimers();
+    try {
+      const { engine, rig } = answering();
+      await engine.activate();
+      await engine.initialize({ capabilities: {} }, 5_000);
+      rig.answers = false;
+      void engine.restart("a worker failed");
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(engine.state).toMatchObject({ kind: "failed" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("restarts again when a worker fails during a restart's replay", async () => {
+    const { engine, log, rig, fail } = answering();
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    rig.answers = false;
+    void engine.restart("a worker failed");
+    await settled();
+    expect(engine.state.kind).toBe("restarting");
+    rig.answers = true;
+    fail("out of memory");
+    await vi.waitFor(() => expect(engine.state.kind).toBe("ready"));
+    expect(log).toEqual(["start", "start", "start"]);
   });
 });

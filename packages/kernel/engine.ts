@@ -297,6 +297,7 @@ export class Engine {
         if (row === METHOD.initialize) {
           this.#m.workers.initialize = message.params;
           this.#m.workers.initializeId = message.id;
+          this.#m.workers.initializeTimeoutMs = undefined;
           this.#m.workers.workerFeatures = [];
         }
         // Answered here, so it neither waits nor is watched.

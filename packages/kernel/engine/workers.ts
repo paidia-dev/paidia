@@ -85,6 +85,8 @@ export class WorkersState {
   /** When running workers failed lately (`performance.now()`): too many end the restarts (D147). */
   failures: number[] = [];
   initialize: unknown;
+  /** The limit the page gave its `initialize`, which a restart's replay keeps (D147). */
+  initializeTimeoutMs: number | undefined;
   /** The id of the `initialize` request, to know its answer (D84). */
   initializeId: Id | undefined;
   workerFeatures: string[] = [];
@@ -465,10 +467,10 @@ export async function restartEngine(me: EngineParts, reason: string): Promise<vo
 }
 
 /**
- * A worker of `mine` that ran failed (D147). The workers restart at once, unless running workers
- * failed `FAILURES_BEFORE_PAUSE` times within `FAILURE_WINDOW_MS`: then they stop, the engine is
- * `failed` with the reason, and the next run or activation starts them again with the count at
- * zero.
+ * A worker of `mine` that ran failed (D147). The workers restart at once, also during a restart's
+ * replay, unless running workers failed `FAILURES_BEFORE_PAUSE` times within `FAILURE_WINDOW_MS`:
+ * then they stop, the engine is `failed` with the reason, and the next run or activation starts
+ * them again with the count at zero.
  */
 function workerFailed(me: EngineParts, mine: Generation, reason: string): void {
   // A worker of a generation that ended is no news: a restart or `close()` stopped it.
@@ -477,7 +479,7 @@ function workerFailed(me: EngineParts, mine: Generation, reason: string): void {
   const failures = [...me.workers.failures.filter((t) => now - t < FAILURE_WINDOW_MS), now];
   if (failures.length < FAILURES_BEFORE_PAUSE) {
     me.workers.failures = failures;
-    void me.engine.restart(reason);
+    void restartEngine(me, reason);
     return;
   }
   me.workers.failures = [];
@@ -508,8 +510,8 @@ function stopWorkers(me: EngineParts, reason: Error): Generation {
 }
 
 /**
- * Starts the workers that ran again, then replays `initialize` and the open documents. Never
- * rejects: a failure is the state `failed`.
+ * Starts the workers that ran again, then replays `initialize` (under the limit the page gave its
+ * own) and the open documents. Never rejects: a failure is the state `failed`.
  */
 async function restartWorkers(me: EngineParts, reason: string): Promise<void> {
   // The workers that ran start again; roles that never started stay so.
@@ -521,7 +523,10 @@ async function restartWorkers(me: EngineParts, reason: string): Promise<void> {
     await startEach(me, mine, running, "restart");
     mine.signal.throwIfAborted();
     if (me.workers.initialize !== undefined) {
-      const answer = await me.peer.call(METHOD.initialize, me.workers.initialize as never).result;
+      const timeoutMs = me.workers.initializeTimeoutMs;
+      const answer = await me.peer.call(METHOD.initialize, me.workers.initialize as never, {
+        timeoutMs,
+      }).result;
       mine.signal.throwIfAborted();
       readFeatures(me, answer);
       me.peer.tell(METHOD.initialized, {});
@@ -555,6 +560,7 @@ export async function initializeWorkers(
   timeoutMs?: number,
 ): Promise<Infer<typeof METHOD.initialize.result>> {
   me.workers.initialize = params;
+  me.workers.initializeTimeoutMs = timeoutMs;
   me.workers.workerFeatures = [];
   if (!me.workers.generation.router)
     throw new RpcError({ code: NOT_RUNNING, message: "not activated" });
