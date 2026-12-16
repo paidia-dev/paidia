@@ -165,8 +165,8 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-ansi-15` | `#424242` | `#eeeeee` | ANSI colour 15. |
 <!-- tokens:end -->
 
-The table is generated from `packages/core/tokens.ts`. Syntax colours also apply to code a page
-highlighted with `highlight()`: give the wrapper the class `pg-code`.
+The table is generated from `packages/core/tokens.ts` and `tokens-marks.ts`. Syntax colours also
+apply to code a page highlighted with `highlight()`: give the wrapper the class `pg-code`.
 
 ## Theme presets
 
@@ -216,10 +216,10 @@ paidia theme --list
 ```
 
 `--set` takes a token name without `--pg-` and a value. Only a colour (`#rgb`, `rgb()`, `oklch()`,
-`color-mix()`, `light-dark(a, b)`, a name), a length (`8px`, `0.5rem`), a number (`line-height`)
-or a font-family list is accepted, for the tokens that hold one; anything else (a `url()`, a
-`var()`, a `;` or `}`) is refused, as is a token a theme does not set (`editor-border`,
-`editor-padding-*`, `editor-gutters`, `tooltip-border`). The same check guards the builder.
+`color-mix()`, `light-dark(a, b)`, a name), a length (`8px`, `0.5rem`), a number (`line-height`) or
+a font-family list is accepted, for the tokens that hold one; anything else (a `url()`, a `var()`, a
+`;` or `}`) is refused, as is a token a theme does not set (`editor-border`, `editor-padding-*`,
+`editor-gutters`, `tooltip-border`, `indicator-duration`). The same check guards the builder.
 
 The **theme builder** (`packages.theme-builder`, a static page) edits a preset's colours for
 light and dark, the radius and the code font; previews the playground's parts; shows the lowest
@@ -436,10 +436,10 @@ rule weighs one class, so an element selector loses to it, and your own class ru
 comes after `playground.css`. Everything else about the code, its wrapping included, is layered
 and yours to change.
 
-The classes in the sheets are the `.pg-*` names the markup carries (`.pg`, `.pg-toolbar`,
-`.pg-run`, `.pg-tab`, `.pg-output`, `.pg-item-table`, …; `playground.css` lists them, and a part
-that loads later brings its rules in a sheet of its own, in the same layer: the remote's question,
-the input fields, the tree, verdicts and graph items, marks and compare).
+The classes in the sheets are the `.pg-*` names the markup carries (`.pg`, `.pg-toolbar`, `.pg-run`,
+`.pg-tab`, `.pg-output`, `.pg-item-table`, …; `playground.css` lists them, and a part that loads
+later brings its rules in a sheet of its own, in the same layer: the remote's question, the input
+fields, the line a waiting program asks on, the tree, verdicts and graph items, marks and compare).
 
 ### Starting from nothing
 
@@ -485,7 +485,8 @@ A playground works at every width (docs/plan.md D34): the toolbar and the tabs w
 squeezing their labels (the default toolbar keeps one row down to 240 px: the language's name is cut
 first, Run drops its size), long code and wide outputs scroll inside their own box, never the page,
 controls are 44px with a coarse pointer, and code is at least 16px there. The default look has
-no rule that depends on the viewport's width; only `(pointer: coarse)` is queried. A playground
+no rule that depends on the viewport's width: its media queries are `(pointer: coarse)`, reduced
+motion and forced colours, and its one container query is the toolbar's own. A playground
 sits in a column of any width, so if you add a rule that depends on width, query the
 playground's container, not the viewport. Make the element a container and re-lay it out with
 parts:
@@ -505,9 +506,9 @@ paidia-playground {
 }
 ```
 
-(`tests/styles.spec.ts` holds this working in all three browsers.) The default does not set
-`container-type` itself: containment would make a playground in an auto-sized flex or grid item
-collapse.
+(`tests/styles.spec.ts` holds this working in Chromium.) The default sets `container-type` only on
+the toolbar, never on the element or `root`: containment would make a playground in an auto-sized
+flex or grid item collapse.
 
 ## Strings and languages
 
@@ -529,9 +530,12 @@ Angola, Mozambique and the other non-Brazilian regions to `pt-PT`, `zh-HK` and `
 `zh-Hant`, `no` to `nb`, `iw` to `he`. Ship `zh-Hans`, `zh-Hant`, `pt-BR` and `pt-PT` as files of
 their own.
 
+The npm package ships `paidia/locales/<tag>` for `en` and for each translation once checked
+(docs/plan.md D103); register any other catalogue as an object.
+
 ```js
 import { registerLocale } from "paidia/i18n";
-import de from "paidia/locales/de"; // a catalogue: { $lang: "de", "@name": "Deutsch", "@dir": "ltr", run: "Ausführen", … }
+import de from "./de.json"; // your catalogue: { $lang: "de", "@name": "Deutsch", "@dir": "ltr", run: "Ausführen", … }
 registerLocale(de); // the whole page, shared by copies of the library
 configure({ messages: { pt: { run: "Executar" } } }); // the same, from a bare object by tag
 document.querySelector("paidia-playground").messages = { run: "Los" }; // one element, partial
@@ -584,19 +588,21 @@ page's `dir`; code, editors and outputs stay left to right and isolated. Set `di
 `lang="ar"` as any page does.
 
 **Contributing a translation.** Copy `locales/en.json` to `locales/<tag>.json` and translate the
-values; edit nothing else (not `messages.ts`, which the files are generated from). The first
-three entries name the language: its tag, its name in itself, its direction.
-`locales/en.notes.json` holds, for every key, the note for translators (where the text appears,
-who reads it), the longest a text may be, the `{names}` it must keep and the same as Weblate flags;
-`locales/en.po` is the same as monolingual gettext (`#.` notes, `#,` flags, plural families as
-`msgid_plural`), for a tool that prefers it. Weblate reads these (JSON as `i18next v4`, or PO);
-it commits back as pull requests. A locale ships once someone other than
-its translator, a person or an agent, has checked it (docs/plan.md D103). A translation is contributed under MIT OR Apache-2.0, the licence of `locales/`. Check one with `checkCatalogue()` and `catalogueWarnings()` from `paidia/data`: the first
-names an unknown key, placeholders that differ from English's, markup, a text over its limit, and a
-plural family without every category its language uses (`new Intl.PluralRules(tag).resolvedOptions().pluralCategories`;
-Arabic has six); a missing key and a text equal to English's are warnings, never a reason to refuse a
-partial translation. `node packages/core/locales-gen.ts --write` regenerates the three English files
-after a key changes.
+values; edit nothing else (not `messages.ts`, which the files are generated from). The first three
+entries name the language: its tag, its name in itself, its direction. `locales/en.notes.json`
+holds, for every key, the note for translators (where the text appears, who reads it), the longest a
+text may be, the `{names}` it must keep and the same as Weblate flags; `locales/en.po` is the same
+as monolingual gettext (`#.` notes, `#,` flags, plural families as `msgid_plural`), for a tool that
+prefers it. Weblate and similar tools read these (JSON as `i18next v4`, or PO); send a translation
+as a pull request. A locale ships once someone other than its translator, a person or an agent, has
+checked it (docs/plan.md D103). A translation is contributed under MIT OR Apache-2.0, the licence of
+`locales/`. Check one with `checkCatalogue()` and `catalogueWarnings()` from `paidia/data`: the
+first names an unknown key, placeholders that differ from English's, markup, a text over its limit,
+and a plural family without every category its language uses
+(`new Intl.PluralRules(tag).resolvedOptions().pluralCategories`; Arabic has six); a missing key and
+a text equal to English's are warnings, never a reason to refuse a partial translation.
+`node packages/core/locales-gen.ts --write` regenerates the three English files after a key
+changes.
 
 **Pseudo-locales.** `en-XA` (accented letters, about 40 % longer, in brackets) and `ar-XB`
 (English in Arabic letters, right to left, all six Arabic plural categories) are generated by

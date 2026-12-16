@@ -25,19 +25,19 @@ closes skips to the next white space. Nothing throws.
 | `readonly`, `precompute`, `twoslash`, `autorun` | Flags. `precompute`: outputs are computed when the site builds. `autorun`: the playground runs its own text when it comes near the viewport (docs/sandbox.md, "Autorun"). |
 | `prelude`, `setup`, `tests`, `stdin` | Without `playground`: the block's code goes to the next playground of its language, as a child template, and the block is removed. |
 | `name=value` | An attribute. The value is bare (`id=area`) or quoted (`title="A & B"`; `\"` and `\\` escape). |
-| `{3}`, `{5-7}`, `{1,3-5}` | Marked lines, counted from 1 in the reader's code. A reversed range is turned round; line 0 is dropped. |
+| `{3}`, `{5-7}`, `{1,3-5}` | Marked lines, counted from 1 in the reader's code. A reversed range is turned round; a range that names line 0 is dropped. |
 | `ins={3}`, `del={2}`, `mark={4}` | The same, typed. `mark` is the default. |
 | `{"A":6-10}` | A labelled range. |
 | `"text"` or `'text'` (typed: `ins="x"`) | Every occurrence of the text, line by line. |
 | `/regex/flags` | Every match. **Never read from Markdown** (below). Flags `gimsuy`; a pattern over 200 characters, or one that does not compile, is dropped. |
-
-| `diff` | A diff fence (`diff lang="python" playground`). A line led by `+` is inserted, `-` deleted, a space kept; the sign is not part of the code. The element runs the text without deleted lines (the **after** text); the editor draws inserted lines as `ins` marks and deleted lines as struck-through rows that are not part of the document. A line with any other first character is kept whole. `lang` is an attribute. |
+| `diff` | A diff fence (` ```python playground diff `). A line led by `+` is inserted, `-` deleted, a space kept; the sign is not part of the code. The element runs the text without deleted lines (the **after** text); the editor draws inserted lines as `ins` marks and deleted lines as struck-through rows that are not part of the document. A line with any other first character is kept whole. |
 | `bands` | Colour each source range an output part links to, with the same number in the gutter and in the output (eight colours, then again). |
 
 A mark in the editor is the same mark as in the static view, and moves with the text: a range
-follows an edit, and a word mark is dropped when its text is gone. A label shows in the gutter and
-is read aloud before the line ("inserted: label"). Colour is never the only cue: every mark has a
-gutter sign or number, and forced colours draw an outline.
+follows an edit, and a word mark is dropped when its text is gone. A label follows the text of the
+range's first line and is read aloud before it ("inserted: label"). Colour is never the only cue:
+an inserted or deleted line has a `+` or `-` in the gutter, a band its number, every range a word
+for screen readers, and forced colours draw an outline.
 
 Limits: 4000 characters of meta, 100 markers, 32 attributes, 32 flags, 1000 characters per value;
 a text over 1 MiB gets no regex; at most 2000 word marks are resolved.
@@ -65,7 +65,8 @@ plugin passes that option. `upgrade()` and `data-upgrade` drop them too.
 
 ## `allow` and `defaults`
 
-Each plugin takes two more options (docs/plan.md D124). Both are the site's build; no fence can set them.
+The remark, rehype and markdown-it plugins take two more options (docs/plan.md D124); the Astro
+integration passes neither. Both are the site's build; no fence can set them.
 
 ```ts
 .use(remarkPlaygrounds, {
@@ -80,7 +81,7 @@ Each plugin takes two more options (docs/plan.md D124). Both are the site's buil
 | `toolbar` | Choose the toolbar's controls by name (`toolbar="run reset"`), a site's own included (`acme.submit`). |
 | `keymap` | Choose the editor's keys: `default` or `vim`. |
 | `disable` | Turn editor features off (`semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`). |
-| `start` | Decide when the playground gets ready: `run` makes the reader's browser download the engine as soon as the page loads, `edit` when the editor is made, `focus` when it is focused. |
+| `start` | Decide when the playground gets ready: `edit` makes the reader's browser download and start the engine on the first edit, `focus` when the editor is focused, `run` (the default) only on Run. |
 | `live` | Name the outputs that run again after every change the reader types. |
 | `session` | Join the site's session of that name (`session=nb`; letters, digits, `.`, `_` and `-`, up to 64): the playground runs in the environment the site's own playgrounds of that name share, and sees what they defined (D98). |
 
@@ -92,13 +93,14 @@ Each plugin takes two more options (docs/plan.md D124). Both are the site's buil
 - `defaults` takes the names of the table but `session`, and `editor`, `tabs`, `readonly` and
   `autorun`, with the same cleaning as a fence's. A fence overrides a default only where it may
   give that option.
-- A name outside both lists, or a value outside its vocabulary, is dropped.
+- In a fence, a name outside both lists, or a value outside its vocabulary, is dropped. In `allow`
+  or `defaults`, either is a `TypeError` when the plugin is made.
 
 ## What a plugin writes
 
 ```html
-<script type="module" src="/paidia/element/define.js"></script>   <!-- once per page -->
-<paidia-playground language="python" base="/paidia/" id="area" title="Area" markers="{2} ins={3} &quot;math&quot;" precompute>
+<script type="module" src="/paidia/element/define.js"></script>   <!-- once per page; sandbox.js for a directory built with a sandbox -->
+<paidia-playground language="python" base="/paidia/" id="area" title="Area" precompute markers="{2} ins={3} &quot;math&quot;">
   <pre class="pg-static"><code>…</code></pre>
   <template data-setup>…</template>        <!-- a part fence before it -->
 </paidia-playground>
@@ -107,7 +109,7 @@ Each plugin takes two more options (docs/plan.md D124). Both are the site's buil
 The code ends with one line feed. It is coloured by the language's grammar (`pg-t-*` classes, no `style` attributes) and
 marked: a marked line is `<mark class="pg-line-mark">` (`<ins class="pg-line-ins">`,
 `<del class="pg-line-del">`) holding its line feed, a label is `data-pg-label`, a word is
-`<mark class="pg-word-mark">` (`<ins class="pg-word-ins">`, `<del class="pg-word-del">`). A diff fence keeps its signed text in the `<pre>`, and the element derives the after text. The text of the `<pre>` is exactly the code, so the element reads
+`<mark class="pg-word-mark">` (`pg-word-ins`, `pg-word-del`). A diff fence keeps its signed text in the `<pre>`, and the element derives the after text. The text of the `<pre>` is exactly the code, so the element reads
 it unchanged. A block for a language the playgrounds do not have is left as it is. With outputs
 computed in advance, `<template data-outputs>` and a `<div slot="output-<id>">` per output follow (`renderStatic`
 in `paidia/static`).
@@ -117,7 +119,7 @@ in `paidia/static`).
 | Pipeline | Entry |
 |---|---|
 | unified, MDX, Docusaurus, Starlight | `paidia/remark`: `.use(remarkPlaygrounds, { dir, base })` before `remark-rehype` (`allowDangerousHtml: true`) |
-| HTML already produced (`pre > code.language-x`), or after `remark-rehype` | `paidia/rehype`: reads `code.data.meta`, `data-meta`, and `data-pg-id`, `-depends-on`, `-argv`, `-inputs`, `-title`, `-label`, `-tabs`, `-editor`, `-markers` |
+| HTML already produced (`pre > code.language-x`), or after `remark-rehype` | `paidia/rehype`: reads `code.data.meta`, `data-meta`, and `data-pg-id`, `-depends-on`, `-argv`, `-inputs`, `-title`, `-label`, `-tabs`, `-editor`, `-markers`, and the names of `allow` |
 | markdown-it: VitePress, Eleventy | `paidia/markdown-it`: `md.use(playgroundsPlugin, { dir, base })` |
 | Astro | the integration (`paidia/astro`); Sätteri and unified both |
 | a Vite site | `paidia/vite`: serves the built directory and copies it into the output |
