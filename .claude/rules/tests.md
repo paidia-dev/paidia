@@ -34,6 +34,14 @@ every feature works as `docs/plan.md` decides it.
 - **Fakes over mocks:** the echo fixture, the Node launcher and the test packages. A test that
   only checks that a mock was called gives way to one that checks the outcome.
 - **Web-first assertions** (`expect(locator)…`); no fixed waits.
+- **The gate runs the browser tests side by side** (`modules/dev/e2e.nix`, D146): one preparation,
+  then a check per run, each in its own sandbox with one worker: Chromium in shards
+  (`--shard=<i>/<n>`), Firefox, WebKit, the specs that name `E2E_CONSUMER` or `E2E_FRAMEWORKS`
+  (`e2e-sites`) and those that import `packages/remote` (`e2e-remote`). A spec lands in its run
+  by what it names and imports. A skip for a missing input names its variable in its reason
+  (`no consuming site (E2E_CONSUMER)`); the gate fails on such a skip (`tests/missing-inputs.ts`).
+  No `retries`: a spec that fails under the gate's load is fixed at its cause; a new file a spec
+  reads goes into the runs' sources.
 - **Containment's tables and goldens are never edited** to make a test pass
   (`.claude/rules/sandbox.md`).
 - `mutate [files]` (StrykerJS) shows whether a test change lost a fault the suite caught.

@@ -10,7 +10,7 @@
  *   `import()` loads and no row names, for a row with no built file, and for a need of a module a
  *   tested page fetches that neither the build nor the pages' golden lists bear out
  *   (`unborneNeeds`); the needs of a module no tested page fetches are not judged;
- * - `tests/configurations.spec.ts` (`checks.configurations`), which runs the pages of
+ * - `tests/configurations.spec.ts` (`checks.configurations-<browser>`), which runs the pages of
  *   `CONFIGURATIONS`;
  * - `packages/build/module-report.ts`, the `--modules` report of a package;
  * - `packages/adapters/gen/modules.ts`, which prints `docs/modules.md`.

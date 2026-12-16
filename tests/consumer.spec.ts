@@ -5,7 +5,7 @@
  * hashes) and with `X-Frame-Options: DENY` on every response. Its Solid
  * island (the Solid wrapper, D127) hydrates and runs; its Markdown fence's element runs.
  *
- * Needs E2E_CONSUMER (the built site), which the `e2e` check and command set.
+ * Needs E2E_CONSUMER (the built site), which the `e2e-sites` check and the `e2e` command set.
  */
 import { expect, test } from "@playwright/test";
 import { SITE } from "./sites.ts";

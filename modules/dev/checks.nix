@@ -10,10 +10,6 @@
 #               needs of each module a tested page fetches borne out by the
 #               build and the golden lists of those pages; its log holds the
 #               sizes (brotli), which fail nothing (D131)
-#   configurations   the tested configurations (docs/plan.md D108) in Chromium,
-#               Firefox and WebKit: each page works, the files it fetches in each
-#               phase equal tests/golden/configurations/, the code's box does
-#               not move; its log holds the bytes of each page's script
 #   lint        biome lint, from biome.json
 #   deadnix     no unused nix bindings or arguments
 #   packages    every package of the flake builds: `nix flake check' only evaluates
@@ -39,9 +35,8 @@
 #   remote-license   the AGPL's SPDX header on every file of packages/remote,
 #               and its LICENSE
 #
-# The dev shell's `configurations' runs the same against .cache/configurations.
-#
-# Elsewhere: claude-hooks (claude-hooks.nix), e2e and embed (e2e.nix),
+# Elsewhere: claude-hooks (claude-hooks.nix), the browser tests (e2e-*, embed and
+# configurations-*, e2e.nix),
 # consumer and frameworks (consumer.nix), npm (npm.nix), remote-vm
 # (remote-vm.nix, needs kvm), playgrounds, playgrounds-nested, flake-module,
 # flake-module-names and flake-module-merge (playgrounds.nix),
@@ -161,34 +156,6 @@ in
             node packages/element/embed-build.ts dist frames
             node packages/element/sizes.ts dist/cdn/element --check graph.json
           '';
-        };
-
-        # The pages of CONFIGURATIONS (packages/element/modules.ts) in three
-        # browsers; tests/configurations-prepare.ts builds them, with the built
-        # templates and the wrappers' site.
-        configurations = config.npmTask {
-          name = "configurations";
-          sources = lib.fileset.unions [
-            fileSets.npm
-            fileSets.packages
-            ../../packages/conformance/fixtures
-            ../../tests
-            ../../playwright.configurations.config.ts
-          ];
-          script = ''
-            export HOME=$TMPDIR
-            node tests/configurations-prepare.ts $TMPDIR/configurations
-            E2E_CONFIGURATIONS=$TMPDIR/configurations npx playwright test -c playwright.configurations.config.ts --reporter=line || {
-              for f in test-results/*/error-context.md; do
-                [ -e "$f" ] && { echo "== $f"; cat "$f"; }
-              done
-              exit 1
-            }
-          '';
-          env = config.playwrightEnv // {
-            PLAYGROUND_PACKAGES = config.packages.e2e-packages;
-            E2E_FRAMEWORKS = config.packages.frameworks-site;
-          };
         };
 
         lint = pkgs.runCommand "check-lint" { nativeBuildInputs = [ pkgs.biome ]; } ''
@@ -322,21 +289,5 @@ in
           touch $out
         '';
       };
-
-      devshells.default.commands = [
-        {
-          category = "verify";
-          name = "configurations";
-          help = "The tested configurations in Chromium, Firefox and WebKit (UPDATE_GOLDEN=1 rewrites the lists)";
-          command = ''
-            cd "$PRJ_ROOT"
-            : "''${PLAYGROUND_PACKAGES:=$(nix build --no-link --print-out-paths ".#e2e-packages")}"
-            export PLAYGROUND_PACKAGES
-            : "''${E2E_FRAMEWORKS:=$(nix build --no-link --print-out-paths ".#frameworks-site")}"
-            export E2E_FRAMEWORKS
-            node tests/configurations-prepare.ts .cache/configurations && E2E_CONFIGURATIONS=$PWD/.cache/configurations exec playwright test -c playwright.configurations.config.ts "$@"
-          '';
-        }
-      ];
     };
 }

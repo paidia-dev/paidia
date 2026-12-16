@@ -10,7 +10,7 @@
  * scrolled into view), `active` (Run pressed, its output shown). A phase ends when the
  * servers have had no request for a second.
  *
- * Run by `checks.configurations` and the dev shell's `configurations`, which set
+ * Run by `checks.configurations-<browser>` and the dev shell's `configurations`, which set
  * E2E_CONFIGURATIONS to the directory `tests/configurations-prepare.ts` built (skipped
  * without it), and E2E_FRAMEWORKS to the wrappers' site (`wrappers` is skipped without it).
  * `UPDATE_GOLDEN=1` writes the lists from Chromium's run instead of comparing them.

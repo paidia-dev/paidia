@@ -610,8 +610,13 @@ tests        # unit tests
 lint         # Biome and TypeScript
 e2e [file]   # Playwright: Chromium runs every test, Firefox and WebKit the @cross-browser ones
 mutate [f…]  # StrykerJS: which faults the unit tests of those files miss (slow)
-check        # every check, the gate before a commit
+check        # every check, side by side: the gate before a commit
 ```
+
+`check` runs the browser tests as checks of their own, side by side: Chromium in shards,
+Firefox, WebKit, the specs on the consuming sites and those on a remote (`modules/dev/e2e.nix`);
+a change runs again only the checks whose files it touches. `e2e` runs them in one go, and
+`e2e --shard=<i>/<n>` one part of them.
 
 A browser test runs in Chromium; it also runs in Firefox and WebKit only where the browser
 decides the outcome (frames, the sandbox, events, layout, hydration) and carries

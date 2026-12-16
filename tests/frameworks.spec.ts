@@ -9,7 +9,7 @@
  * named slot; Angular adds a signal form's field, and React's page is slow to take the reader's
  * text back.
  *
- * Needs E2E_FRAMEWORKS (the built site), which the `e2e` check and command set.
+ * Needs E2E_FRAMEWORKS (the built site), which the `e2e-sites` check and the `e2e` command set.
  */
 import { expect, type Page, test } from "@playwright/test";
 import { FRAMEWORKS } from "./sites.ts";

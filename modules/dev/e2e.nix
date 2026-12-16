@@ -1,35 +1,62 @@
 # The browser tests (tests/*.spec.ts, on the echo fixture, the test packages and the
 # TypeScript and Rust templates; the native one runs on a remote only, D99) in Chromium (every
-# test) and Firefox and WebKit (the tests tagged `@cross-browser`) from nixpkgs (playwright.nix):
+# test) and Firefox and WebKit (the tests tagged `@cross-browser`) from nixpkgs (playwright.nix).
 #
-#   checks.e2e         tests/prepare.ts builds the frames, the test packages,
-#                      the built template packages and the harness page;
-#                      Playwright serves them twice (full headers, none),
-#                      and one build per switch lowered (`<out>-network`,
-#                      `<out>-renderers`, D119) twice more each (`<out>-autorun`, D123, once), beside a CORS
-#                      server (tests/cors-server.ts) that the listed origin
-#                      points at (D105), and
-#                      checks that a package runs contained, that a hostile
-#                      one cannot get out, the editor, the elements, and each
-#                      template package.
-#   checks.embed       The one-script embed from two local origins, as a page
-#                      uses a CDN (docs/plan.md D88): tests/embed-prepare.ts builds
-#                      the elements, the embed, the frames and two languages as
-#                      npm packages; tests/embed.spec.ts runs the hash chain, the
-#                      tampered files and the escape tests for each frame form.
-#   checks.trusted-types  A page that enforces Trusted Types (docs/plan.md D122) runs
-#                      the elements, the editor, Vim, a graph and a server's Markdown
-#                      with no violation, and the loader makes its script elements
-#                      under its policy: tests/trusted-types.spec.ts and the one
-#                      test of tests/embed.spec.ts that names it, in three browsers
-#                      (a browser without Trusted Types skips them, with its reason).
+# One preparation, many runs (docs/plan.md D146): what a preparation script builds is one
+# derivation, and each run of Playwright over it is a check of its own. Each check has its own
+# sandbox and so its own loopback: the fixed ports of tests/sites.ts never meet, and the runs go
+# side by side (the gate's `--max-jobs`). Each run keeps one worker, so a spec behaves as it does
+# in a single run.
+#
+#   e2e-prepared       tests/prepare.ts: the frames, the test packages, the built template
+#                      packages and the harness page, which playwright.config.ts serves twice
+#                      (full headers, none), and one build per switch lowered (`<out>-network`,
+#                      `<out>-renderers`, D119; `<out>-autorun`, D123, served once;
+#                      `<out>-markup`, D122), beside a CORS server (tests/cors-server.ts) that
+#                      the listed origin points at (D105)
+#   checks.e2e-chromium-<i>   Chromium, split by Playwright's `--shard=<i>/<n>` (by file)
+#   checks.e2e-firefox, checks.e2e-webkit   the `@cross-browser` tests, one browser each
+#   checks.e2e-sites   the specs that serve a consuming site, in three browsers: those that
+#                      name `E2E_CONSUMER` or `E2E_FRAMEWORKS` (modules/dev/consumer.nix). The
+#                      other runs wait for no site's build, and a change only the sites read
+#                      reruns these alone
+#   checks.e2e-remote  the specs that import packages/remote (engines on a remote, D93), in
+#                      three browsers: the only runs that read the remote and the command line
+#   embed-prepared, checks.embed
+#                      the one-script embed from two local origins, as a page uses a CDN
+#                      (docs/plan.md D88): tests/embed-prepare.ts builds the elements, the
+#                      embed, the frames and two languages as npm packages;
+#                      tests/embed*.spec.ts run the hash chain, the tampered files and the
+#                      escape tests for each frame form, and the loader under Trusted Types
+#                      (D122; tests/trusted-types.spec.ts runs in the e2e checks)
+#   configurations-prepared, checks.configurations-<browser>
+#                      the tested configurations (D108), one browser each: each page works, the
+#                      files it fetches in each phase equal tests/golden/configurations/, the
+#                      code's box does not move; the log holds the bytes of each page's script.
+#                      tests/configurations-prepare.ts builds the pages, with the built
+#                      templates and the wrappers' site
 #   packages.e2e-packages
-#                      The built template packages the tests use, one
-#                      directory each (PLAYGROUND_PACKAGES for prepare.ts).
+#                      the built template packages the tests use, one directory each
+#                      (PLAYGROUND_PACKAGES for the preparations)
 #
-# The dev shell's `e2e' runs the same against .cache/e2e; it builds the
-# template packages first (a minute, once), unless PLAYGROUND_PACKAGES is set,
-# and serves on the first ten free ports from 4310 unless E2E_PORT is set.
+# The groups are read from the specs, so a new spec lands in the right run: a spec that names
+# `E2E_CONSUMER` or `E2E_FRAMEWORKS` goes to e2e-sites, one that imports the remote to e2e-remote
+# (elsewhere it fails without its sources). A spec that misses its input skips, naming the
+# variable; every run fails on such a skip (tests/missing-inputs.ts), so a spec that reads a site
+# through a helper fails in the shards instead of passing unnoticed.
+#
+# Each check's sources are what it reads. A change to docs/ reruns no browser test; one to
+# packages/remote only e2e-remote. A change to a file of packages/build that no preparation
+# imports (cli.ts, verify.ts, npm-check.ts, …) reruns e2e-remote, which runs the `paidia`
+# command, and e2e-sites and configurations-*, whose sites install packages.npm, which holds
+# all of packages/build. `chromiumShards` is chosen from measured times, so that no run is much
+# longer than the others.
+#
+# The dev shell's `e2e' runs every spec of playwright.config.ts against .cache/e2e (a file,
+# `--project` or `--shard=<i>/<n>` narrows it); it builds the template packages and the sites
+# first (a minute, once), unless PLAYGROUND_PACKAGES, E2E_CONSUMER and E2E_FRAMEWORKS are set,
+# and serves on the first ten free ports from 4310 unless E2E_PORT is set. `embed' and
+# `configurations' run theirs against .cache/embed and .cache/configurations.
 {
   perSystem =
     {
@@ -39,6 +66,16 @@
       ...
     }:
     let
+      inherit (config) fileSets;
+      inherit (lib) fileset;
+
+      chromiumShards = 3;
+      browsers = [
+        "chromium"
+        "firefox"
+        "webkit"
+      ];
+
       # The built packages the specs of the templates need.
       e2ePackages = pkgs.linkFarm "e2e-packages" (
         map
@@ -51,73 +88,232 @@
             "lambda-template-rust"
           ]
       );
+
+      tests = ../../tests;
+      # The sources of the sites (modules/dev/consumer.nix): a run reads the built site.
+      siteSources = fileset.unions [
+        ../../tests/consumer
+        ../../tests/consumers
+      ];
+      specs = fileset.difference (fileset.fileFilter (
+        f: lib.hasSuffix ".spec.ts" f.name
+      ) tests) siteSources;
+      specFiles = fileset.toList specs;
+      reads = text: file: lib.hasInfix text (builtins.readFile file);
+      # The `testMatch` of playwright.embed.config.ts and playwright.configurations.config.ts.
+      embedSpecs = builtins.filter (f: lib.hasPrefix "embed" (baseNameOf f)) specFiles;
+      configurationsSpecs = [ ../../tests/configurations.spec.ts ];
+      e2eSpecs = builtins.filter (f: !builtins.elem f (embedSpecs ++ configurationsSpecs)) specFiles;
+      siteSpecs = builtins.filter (f: reads "E2E_CONSUMER" f || reads "E2E_FRAMEWORKS" f) e2eSpecs;
+      remoteSpecs = builtins.filter (
+        f: reads "packages/remote/" f && !builtins.elem f siteSpecs
+      ) e2eSpecs;
+      browserSpecs = builtins.filter (f: !builtins.elem f (siteSpecs ++ remoteSpecs)) e2eSpecs;
+
+      # What a preparation reads, and every run besides its specs and its configuration: the
+      # framework without the remote and without the Node tools no test runs (of
+      # packages/build, the builders of a package and of a directory; an import that is not
+      # here fails the run), and tests/ without the specs, the sites' sources, the other
+      # preparations and the goldens of other checks.
+      support = fileset.unions [
+        fileSets.npm
+        (fileset.difference fileSets.packages (
+          fileset.unions [
+            ../../packages/remote
+            ../../packages/build
+          ]
+        ))
+        ../../packages/build/assemble.ts
+        ../../packages/build/blobs.ts
+        ../../packages/build/grammar-compile.ts
+        ../../packages/build/precompute.ts
+        ../../packages/build/site.ts
+        (fileset.difference tests (
+          fileset.unions [
+            specs
+            siteSources
+            ../../tests/golden/sandbox-default
+            ../../tests/golden/configurations
+            ../../tests/sandbox-default.ts
+            ../../tests/embed-prepare.ts
+            ../../tests/configurations-prepare.ts
+            ../../tests/configurations-headless.ts
+          ]
+        ))
+      ];
+
+      # A preparation: `script` writes into ./prepared, which is the output.
+      prepare =
+        {
+          name,
+          files ? [ ],
+          script,
+          env ? { },
+        }:
+        config.npmTask {
+          inherit name env;
+          sources = fileset.unions ([ support ] ++ files);
+          script = ''
+            export HOME=$TMPDIR
+            ${script}
+          '';
+          installPhase = "cp -r prepared $out";
+        };
+
+      embedFiles = [
+        ../../tests/embed-prepare.ts
+        ../../packages/build/npm-language.ts
+      ];
+      e2ePrepared = prepare {
+        name = "e2e-prepared";
+        script = "node tests/prepare.ts $PWD/prepared/e2e";
+        env.PLAYGROUND_PACKAGES = e2ePackages;
+      };
+      embedPrepared = prepare {
+        name = "embed-prepared";
+        files = embedFiles;
+        script = "node tests/embed-prepare.ts $PWD/prepared";
+      };
+      configurationsPrepared = prepare {
+        name = "configurations-prepared";
+        # It runs tests/embed-prepare.ts for its embed's pages.
+        files = embedFiles ++ [
+          ../../tests/configurations-prepare.ts
+          ../../tests/configurations-headless.ts
+        ];
+        script = "node tests/configurations-prepare.ts $PWD/prepared";
+        env.PLAYGROUND_PACKAGES = e2ePackages;
+      };
+
+      # One check that runs Playwright: each preparation of `prepared` copied to
+      # $TMPDIR/<name>, where the specs may write, `variables` exported as paths under $TMPDIR,
+      # then each of `runs` as `playwright test <args>` over the specs in `files`. A failed
+      # test prints its error context.
+      playwright =
+        {
+          name,
+          files,
+          prepared,
+          variables,
+          runs,
+          env ? { },
+        }:
+        config.npmTask {
+          inherit name;
+          sources = fileset.unions ([ support ] ++ files);
+          script = ''
+            export HOME=$TMPDIR
+            ${
+              lib.concatStrings (
+                lib.mapAttrsToList (dir: drv: ''
+                  cp -r --no-preserve=mode ${drv} "$TMPDIR/${dir}"
+                '') prepared
+              )
+            }${
+              lib.concatStrings (
+                lib.mapAttrsToList (variable: path: ''
+                  export ${variable}="$TMPDIR/${path}"
+                '') variables
+              )
+            }
+            # A test skipped for an input the run does not give fails it (tests/missing-inputs.ts).
+            run() {
+              npm run e2e -- "$@" --reporter=line,./tests/missing-inputs.ts || {
+                for f in test-results/*/error-context.md; do
+                  [ -e "$f" ] && { echo "== $f"; cat "$f"; }
+                done
+                exit 1
+              }
+            }
+            ${lib.concatMapStrings (args: "run ${args}\n") runs}
+          '';
+          env = config.playwrightEnv // env;
+        };
+
+      # A check that runs playwright.config.ts over tests/prepare.ts's directories (`E2E_DIR`
+      # names the first; the others are beside it).
+      e2eRun =
+        {
+          name,
+          files,
+          args ? "",
+          env ? { },
+        }:
+        playwright {
+          inherit name env;
+          files = files ++ [ ../../playwright.config.ts ];
+          prepared.e2e = e2ePrepared;
+          variables.E2E_DIR = "e2e/e2e";
+          runs = [ args ];
+        };
+
+      chromium = map (
+        i:
+        let
+          name = "e2e-chromium-${toString i}";
+        in
+        lib.nameValuePair name (e2eRun {
+          inherit name;
+          files = browserSpecs;
+          args = "--project chromium --shard=${toString i}/${toString chromiumShards}";
+        })
+      ) (lib.range 1 chromiumShards);
+
+      configurations = map (
+        browser:
+        let
+          name = "configurations-${browser}";
+        in
+        lib.nameValuePair name (playwright {
+          inherit name;
+          files = configurationsSpecs ++ [
+            ../../tests/golden/configurations
+            ../../playwright.configurations.config.ts
+          ];
+          prepared.configurations = configurationsPrepared;
+          variables.E2E_CONFIGURATIONS = "configurations";
+          runs = [ "-c playwright.configurations.config.ts --project ${browser}" ];
+          env.E2E_FRAMEWORKS = config.packages.frameworks-site;
+        })
+      ) browsers;
     in
     {
       packages.e2e-packages = e2ePackages;
 
-      checks.e2e = config.npmTask {
-        name = "e2e";
-        sources = lib.fileset.unions [
-          config.fileSets.npm
-          config.fileSets.packages
-          ../../packages/conformance/fixtures
-          ../../tests
-          ../../playwright.config.ts
-        ];
-        script = ''
-          export HOME=$TMPDIR
-          node tests/prepare.ts $TMPDIR/e2e
-          E2E_DIR=$TMPDIR/e2e npm run e2e -- --reporter=line || {
-            for f in test-results/*/error-context.md; do
-              [ -e "$f" ] && { echo "== $f"; cat "$f"; }
-            done
-            exit 1
-          }
-        '';
-        env = config.playwrightEnv // {
-          PLAYGROUND_PACKAGES = config.packages.e2e-packages;
-          E2E_CONSUMER = config.packages.consumer-site;
-          E2E_FRAMEWORKS = config.packages.frameworks-site;
+      checks = {
+        e2e-firefox = e2eRun {
+          name = "e2e-firefox";
+          files = browserSpecs;
+          args = "--project firefox";
         };
-      };
+        e2e-webkit = e2eRun {
+          name = "e2e-webkit";
+          files = browserSpecs;
+          args = "--project webkit";
+        };
+        e2e-sites = e2eRun {
+          name = "e2e-sites";
+          files = siteSpecs;
+          env = {
+            E2E_CONSUMER = config.packages.consumer-site;
+            E2E_FRAMEWORKS = config.packages.frameworks-site;
+          };
+        };
+        # The remote's engine runs the `paidia` command: the whole of packages/build.
+        e2e-remote = e2eRun {
+          name = "e2e-remote";
+          files = remoteSpecs ++ [ fileSets.packages ];
+        };
 
-      checks.embed = config.npmTask {
-        name = "embed";
-        sources = lib.fileset.unions [
-          config.fileSets.npm
-          config.fileSets.packages
-          ../../packages/conformance/fixtures
-          ../../tests
-          ../../playwright.embed.config.ts
-        ];
-        script = ''
-          export HOME=$TMPDIR
-          node tests/embed-prepare.ts $TMPDIR/embed
-          E2E_EMBED=$TMPDIR/embed npx playwright test -c playwright.embed.config.ts --reporter=line
-        '';
-        env = config.playwrightEnv;
-      };
-
-      checks.trusted-types = config.npmTask {
-        name = "trusted-types";
-        sources = lib.fileset.unions [
-          config.fileSets.npm
-          config.fileSets.packages
-          ../../packages/conformance/fixtures
-          ../../tests
-          ../../playwright.config.ts
-          ../../playwright.embed.config.ts
-        ];
-        script = ''
-          export HOME=$TMPDIR
-          node tests/prepare.ts $TMPDIR/e2e
-          E2E_DIR=$TMPDIR/e2e npx playwright test tests/trusted-types.spec.ts --reporter=line
-          node tests/embed-prepare.ts $TMPDIR/embed
-          E2E_EMBED=$TMPDIR/embed npx playwright test -c playwright.embed.config.ts \
-            -g "enforces Trusted Types" --reporter=line
-        '';
-        env = config.playwrightEnv;
-      };
+        embed = playwright {
+          name = "embed";
+          files = embedSpecs ++ [ ../../playwright.embed.config.ts ];
+          prepared.embed = embedPrepared;
+          variables.E2E_EMBED = "embed";
+          runs = [ "-c playwright.embed.config.ts" ];
+        };
+      }
+      // lib.listToAttrs (chromium ++ configurations);
 
       devshells.default.commands = [
         {
@@ -132,7 +328,7 @@
         {
           category = "verify";
           name = "e2e";
-          help = "Playwright: Chromium runs every test, Firefox and WebKit the @cross-browser ones (a file or --project narrows them)";
+          help = "Playwright: Chromium runs every test, Firefox and WebKit the @cross-browser ones (a file, --project or --shard=i/n narrows them)";
           command = ''
             cd "$PRJ_ROOT"
             # A build that fails stops the run: the specs that need it would otherwise skip.
@@ -155,6 +351,19 @@
             fi
             echo "e2e: servers on ports $E2E_PORT to $((E2E_PORT + 9))"
             node tests/prepare.ts .cache/e2e && exec playwright test "$@"
+          '';
+        }
+        {
+          category = "verify";
+          name = "configurations";
+          help = "The tested configurations in Chromium, Firefox and WebKit (UPDATE_GOLDEN=1 rewrites the lists)";
+          command = ''
+            cd "$PRJ_ROOT"
+            : "''${PLAYGROUND_PACKAGES:=$(nix build --no-link --print-out-paths ".#e2e-packages")}"
+            export PLAYGROUND_PACKAGES
+            : "''${E2E_FRAMEWORKS:=$(nix build --no-link --print-out-paths ".#frameworks-site")}"
+            export E2E_FRAMEWORKS
+            node tests/configurations-prepare.ts .cache/configurations && E2E_CONFIGURATIONS=$PWD/.cache/configurations exec playwright test -c playwright.configurations.config.ts "$@"
           '';
         }
       ];

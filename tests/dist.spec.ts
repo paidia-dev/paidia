@@ -4,7 +4,7 @@
  * the site, the default's escape table where another bundler built the kernel, a second copy that
  * does not start, and a wrapper beside a script tag, which works.
  *
- * Needs E2E_FRAMEWORKS (the built site), which the `e2e` check and command set.
+ * Needs E2E_FRAMEWORKS (the built site), which the `e2e-sites` check and the `e2e` command set.
  */
 import { expect, type Page, test } from "@playwright/test";
 import { playground } from "../packages/testing/index.ts";

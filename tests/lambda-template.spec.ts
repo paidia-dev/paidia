@@ -4,7 +4,7 @@
  * answer alike.
  *
  * Needs the built packages: PLAYGROUND_PACKAGES (tests/prepare.ts), which the
- * `e2e` check sets. Without one, its test is skipped.
+ * `e2e-prepared` derivation and the `e2e` command set. Without one, its test is skipped.
  */
 import { expect, test } from "@playwright/test";
 import { FULL, hasPackage } from "./sites.ts";

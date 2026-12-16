@@ -275,8 +275,8 @@ no default policy:
 (`require-trusted-types-for 'script'; trusted-types paidia paidia-loader`), alone or with
 `--cdn …`. A page that does not enforce them is unaffected, and the default header files do not
 carry them. Scripts of your own that use a sink list their policies beside these two.
-`checks.trusted-types` runs the elements, the editor, Vim's keymap, a graph and a server's
-Markdown under them in Chromium, Firefox and WebKit.
+`tests/trusted-types.spec.ts` and `tests/embed.spec.ts` run the elements, the editor, Vim's keymap,
+a graph, a server's Markdown and the loader under them in Chromium, Firefox and WebKit.
 
 An inline frame (`frames: "inline"`, or `"auto"` on another origin) inherits the page's policy,
 and a worker cannot start under it, so the run fails with the browser's refusal: serve the frame
