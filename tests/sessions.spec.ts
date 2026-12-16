@@ -216,6 +216,10 @@ test("the chip's place is held from the first paint: no control moves when it ar
   await page.goto(`${FULL}/sessions.html`);
   const a = page.locator("#a");
   await expect(a.locator(".pg-run")).toBeVisible();
+  // The package's entry in the catalogue names the language and Run's download, which widen the
+  // controls before them: the controls are measured once those are drawn, with only the chip to come.
+  await expect(a.locator(".pg-language")).toHaveText("Echo");
+  await expect(a.locator(".pg-run .pg-size")).not.toBeEmpty();
   await expect(a.locator(".pg-session")).toHaveCount(0);
   const before = await boxes(a);
   expect(before.length).toBeGreaterThan(1);
