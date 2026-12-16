@@ -23,6 +23,7 @@ import {
   type Range,
   releasedRefs,
 } from "../../protocol/index.ts";
+import { own } from "../../protocol/freeze.ts";
 import { codeRangeOf, resolveRange, toDocumentRange } from "../code-range.ts";
 import { composedDocument, contributed, documentLayout, makeWhy, prefixNow } from "./document.ts";
 import { asError } from "./errors.ts";
@@ -391,11 +392,9 @@ export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[
   );
 }
 
-export function run(
-  me: Parts,
-  outputs?: string | readonly string[],
-  options: RunOptions = {},
-): Run {
+export function run(me: Parts, outputs?: string | readonly string[], given: RunOptions = {}): Run {
+  // The caller's own keys: what `Object.prototype` holds is no `by`, `timeout` or input of a run.
+  const options = own(given);
   // The old flags are gone: say so, rather than run as the site's own call (D115).
   if ((options as { by?: unknown }).by === "reader")
     throw new TypeError(
@@ -411,11 +410,11 @@ export function run(
     trigger: "run",
   };
   const serial = ++me.outputs.serial;
-  const own = new AbortController();
-  const signal = options.signal ? AbortSignal.any([options.signal, own.signal]) : own.signal;
-  const result = runMany(me, run, outputs, { ...options, signal }, serial);
+  const cancel = new AbortController();
+  const signal = options.signal ? AbortSignal.any([options.signal, cancel.signal]) : cancel.signal;
+  const result = runMany(me, run, outputs, own({ ...options, signal }), serial);
   return runHandle(me.model, run.id, result, () =>
-    own.abort(new DOMException("cancelled", "AbortError")),
+    cancel.abort(new DOMException("cancelled", "AbortError")),
   );
 }
 
@@ -501,13 +500,15 @@ async function produce(
   id: string,
   by: By | "auto",
   trigger?: "run" | "change" | "demand",
-  extra: {
+  given: {
     options?: RunOptions;
     run?: RunInfo;
     ceiling?: AbortController;
     action?: { id: string; item: string; args?: unknown };
   } = {},
 ): Promise<OutputSnapshot> {
+  // Own keys only: an `action`, `run` or `timeout` on `Object.prototype` is no part of this run.
+  const extra = own(given);
   await me.session.ready.catch((e) => {
     throw asError(e);
   });
@@ -526,7 +527,7 @@ async function produce(
     ...(extra.action ? { action: { id: extra.action.id, item: extra.action.item } } : {}),
   };
   if (extra.action && !info.action) info.action = { id: extra.action.id, item: extra.action.item };
-  const options = extra.options ?? {};
+  const options = own(extra.options ?? {});
   me.outputs.controllers.get(id)?.abort(new DOMException("superseded", "AbortError"));
   const controller = new AbortController();
   me.outputs.controllers.set(id, controller);

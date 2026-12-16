@@ -10,6 +10,7 @@
 import { fromFrame, listening } from "../frame/messages.ts";
 import { expectedPolicy, type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
 import { PlaygroundError } from "../protocol/error.ts";
+import { own } from "../protocol/freeze.ts";
 import { is } from "../protocol/schema.ts";
 import { type Channel, Listeners } from "./channel.ts";
 import { diagnoseSandbox } from "./diagnosis.ts";
@@ -55,10 +56,12 @@ export async function openInlineFrame(
     timeoutMs?: number;
   },
 ): Promise<Launcher> {
+  // The caller's own keys: a `timeoutMs` on `Object.prototype` neither stretches nor cuts the wait.
+  const given = own(options);
   try {
     return await openFrameOnce(
       { srcdoc: html },
-      { ...options, timeoutMs: options.timeoutMs ?? INLINE_HELLO_MS },
+      { ...given, timeoutMs: given.timeoutMs ?? INLINE_HELLO_MS },
     );
   } catch (error) {
     if (!(error instanceof FrameError)) throw error;
@@ -126,6 +129,14 @@ async function openFrameOnce(
 ): Promise<Launcher> {
   // The source's own key: a `url` on `Object.prototype` must not turn the pinned text into a URL.
   const served = Object.hasOwn(source, "url") ? (source as { url: string }) : undefined;
+  // The options' own keys: nothing on `Object.prototype` changes the waits, the policy or the parent.
+  const {
+    policy,
+    extra = [],
+    parent = document.body,
+    timeoutMs = 10_000,
+    loadGraceMs = 3_000,
+  } = own(options);
   const url = served ? served.url : "about:srcdoc";
   const iframe = document.createElement("iframe");
   iframe.setAttribute("sandbox", "allow-scripts");
@@ -135,7 +146,6 @@ async function openFrameOnce(
   iframe.hidden = true;
   if (served) iframe.src = served.url;
   else setInline(iframe, (source as { srcdoc: string }).srcdoc, await sink.load());
-  const parent = options.parent ?? document.body;
 
   const port = await new Promise<MessagePort>((resolve, reject) => {
     let grace: ReturnType<typeof setTimeout> | undefined;
@@ -148,10 +158,7 @@ async function openFrameOnce(
       reject(error);
     };
     const fail = (message: string) => end(new FrameError(message));
-    const timer = setTimeout(
-      () => fail(`the sandbox frame did not answer (${url})`),
-      options.timeoutMs ?? 10_000,
-    );
+    const timer = setTimeout(() => fail(`the sandbox frame did not answer (${url})`), timeoutMs);
     // A frame document says it listens while it loads. One that has loaded and
     // not said so was refused, most often by headers that forbid framing it (a
     // site's `frame-ancestors 'none'` reaching it): fail now, not after the
@@ -161,20 +168,16 @@ async function openFrameOnce(
     iframe.addEventListener("load", () => {
       // An inline frame has its two seconds (`openInlineFrame`), not this grace.
       if (answered || !served) return;
-      grace = setTimeout(
-        () => fail(`the sandbox frame was refused (${url})`),
-        options.loadGraceMs ?? 3_000,
-      );
+      grace = setTimeout(() => fail(`the sandbox frame was refused (${url})`), loadGraceMs);
     });
     const onMessage = (event: MessageEvent) => {
       if (event.source !== iframe.contentWindow || !is(listening, event.data)) return;
       answered = true;
       // A frame that runs under another policy than its kind's (and its switches') is not connected (D105).
-      const extra = options.extra ?? [];
-      if (!policyMatches(options.policy, event.data.policy, extra)) {
+      if (!policyMatches(policy, event.data.policy, extra)) {
         const failure = new PlaygroundError(
           "sandbox-mismatch",
-          `the sandbox frame ${url} reports the policy "${event.data.policy.slice(0, 300)}", expected "${expectedPolicy(options.policy, extra)}" (its script hash apart): the wrong document is served, or it was changed`,
+          `the sandbox frame ${url} reports the policy "${event.data.policy.slice(0, 300)}", expected "${expectedPolicy(policy, extra)}" (its script hash apart): the wrong document is served, or it was changed`,
           served ? { url } : {},
         );
         console.error(failure.message);

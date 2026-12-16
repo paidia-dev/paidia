@@ -292,6 +292,46 @@ describe("a polluted Object.prototype (D109, D134)", () => {
     expect(written).toEqual(["PINNED"]);
   });
 
+  it("is no wait of a frame and no limit of an output: the defaults hold (D109 rows 16, 23)", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("document", {
+      createElement: () => ({ setAttribute() {}, addEventListener() {}, remove() {} }),
+      body: { append() {} },
+    });
+    vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} });
+    vi.doMock("./html.ts", () => ({ setFrameDocument() {} }));
+    vi.doMock("./diagnosis.ts", () => ({ diagnoseSandbox: async () => new Error("refused") }));
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { openFrame, openInlineFrame } = await import("./sandbox.ts");
+    const { defaultTimeout } = await import("../protocol/outputs.ts");
+    const put = { timeoutMs: 1e9, loadGraceMs: 1e9 };
+    try {
+      await polluted(async () => {
+        const ended: string[] = [];
+        void openInlineFrame("PINNED", { policy: "wasm" }).catch(() => ended.push("inline"));
+        void openFrame("https://site.example/frame.html", { policy: "wasm" }).catch(() =>
+          ended.push("served"),
+        );
+        await vi.advanceTimersByTimeAsync(1_999);
+        expect(ended).toEqual([]);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(ended).toEqual(["inline"]);
+        await vi.advanceTimersByTimeAsync(8_000);
+        expect(ended).toEqual(["inline", "served"]);
+        const decl = { id: "run", title: "Run", triggers: ["run"], kinds: [] } as never;
+        expect([defaultTimeout(decl, "run"), defaultTimeout(decl, "change")]).toEqual([
+          5_000, 2_000,
+        ]);
+      }, put);
+    } finally {
+      quiet.mockRestore();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      vi.doUnmock("./html.ts");
+      vi.doUnmock("./diagnosis.ts");
+    }
+  });
+
   it("is no hook, no flag and no record", async () => {
     const { networkHooks, rendererAllowed } = await import("./switches.ts");
     const { mismatchOf } = await import("./frames.ts");

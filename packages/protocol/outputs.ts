@@ -223,9 +223,12 @@ export const outputDecl = refine(
 );
 export type OutputDecl = Infer<typeof outputDecl>;
 
-/** The default timeouts: 5 s for a run, 2 s for a change. */
+/**
+ * The default timeouts: 5 s for a run, 2 s for a change. The declaration's own `timeoutMs` only:
+ * one on `Object.prototype` is no output's limit.
+ */
 export const defaultTimeout = (o: OutputDecl, trigger: Trigger): number =>
-  o.timeoutMs ?? (trigger === "change" ? 2_000 : 5_000);
+  (member(o, "timeoutMs") as number | undefined) ?? (trigger === "change" ? 2_000 : 5_000);
 
 export const action = object({
   id: string({ minLength: 1, maxLength: 64 }),

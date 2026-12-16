@@ -1159,6 +1159,31 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
   });
 });
 
+describe("the model under a polluted Object.prototype (D109)", () => {
+  /** Runs `body` while every object inherits the keys of `put`. */
+  async function polluted<T>(put: object, body: () => Promise<T>): Promise<T> {
+    Object.assign(Object.prototype, put);
+    try {
+      return await body();
+    } finally {
+      for (const key of Object.keys(put)) Reflect.deleteProperty(Object.prototype, key);
+    }
+  }
+
+  it("is no run's limit: the kernel is given none, so the output's own holds", async () => {
+    const { pg, engine } = rig();
+    const limits: unknown[] = [];
+    const produce = engine.produce.bind(engine);
+    engine.produce = (params, onItems, signal, ...rest: unknown[]) => {
+      limits.push((rest[0] as { timeoutMs?: number } | undefined)?.timeoutMs);
+      return produce(params, onItems, signal);
+    };
+    await pg.ready;
+    await polluted({ timeout: 1e9 }, () => pg.run("run"));
+    expect(limits).toEqual([undefined]);
+  });
+});
+
 describe("the model: the built-in features", () => {
   it("each gives its API frozen (D137)", async () => {
     const { pg } = rig();
