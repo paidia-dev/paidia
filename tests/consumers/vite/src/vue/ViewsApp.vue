@@ -46,7 +46,7 @@ const heard = (name: string) => events.value.push(name);
     </button>
     <button type="button" id="set" @click="code = 'echo &quot;set by the page&quot;'">Set</button>
     <button type="button" id="run" @click="void model?.run()">Run from the page</button>
-    <button type="button" id="mark" @click="model?.link([{ from: 0, to: 4 }])">Link</button>
+    <button type="button" id="mark" @click="model?.feature('marks').then((m) => m.link([{ from: 0, to: 4 }]))">Link</button>
     <ul id="events">
       <li v-for="(name, i) in events" :key="i">{{ name }}</li>
     </ul>

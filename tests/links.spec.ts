@@ -16,6 +16,16 @@ import { RENDERERS_FULL } from "./sites.ts";
 // An action that cannot happen fails with its call log, not the test's timeout.
 test.use({ actionTimeout: 15_000 });
 
+type Marks = { mark(ranges: unknown): void };
+type Ready = { ready: Promise<{ feature(name: "marks"): Promise<Marks> }> };
+
+/** The page marks ranges of the code (`null` clears them), through the playground's `marks` feature. */
+const mark = (el: Locator, ranges: unknown) =>
+  el.evaluate(async (e, r) => {
+    const pg = await (e as unknown as Ready).ready;
+    (await pg.feature("marks")).mark(r);
+  }, ranges);
+
 /**
  * The pointer onto (`mouseover`, `mouseenter`) or off (`mouseleave`) an
  * element. As a browser's, `mouseenter` and `mouseleave` do not bubble.
@@ -189,14 +199,14 @@ test("outputs link to each other, the page's marks stay, and a run takes the pag
 
   // The page's marks stay: in the editor and every output, until it clears them.
   const line2 = { start: { line: 2, character: 0 }, end: { line: 2, character: 5 } };
-  await el.evaluate((e, r) => (e as HTMLElement & { mark(r: unknown): void }).mark([r]), line2);
+  await mark(el, [line2]);
   await expect(el.locator(".cm-content .pg-marked")).toHaveText("gamma");
   await expect(el.locator(".pg-map.pg-marked")).toHaveText("GAMMA");
   await expect(el.locator(".pg-tree-leaf.pg-marked")).toHaveText("gamma");
   await pointer(leaf, "mouseenter");
   await pointer(leaf, "mouseleave");
   await expect(el.locator(".cm-content .pg-marked")).toHaveText("gamma");
-  await el.evaluate((e) => (e as HTMLElement & { mark(r: unknown): void }).mark(null));
+  await mark(el, null);
   await expect(el.locator(".pg-marked")).toHaveCount(0);
   const marks = (await events()).filter((d) => (d as { origin: string }).origin === "mark");
   expect(marks).toMatchObject([
@@ -238,8 +248,8 @@ test("a package's own renderer links ranges and hears what is linked and marked 
 
   // The page's marks reach it too.
   const line1 = { start: { line: 1, character: 0 }, end: { line: 1, character: 4 } };
-  await el.evaluate((e, r) => (e as HTMLElement & { mark(r: unknown): void }).mark([r]), line1);
+  await mark(el, [line1]);
   await expect(row(2)).toHaveClass(/\bmarked\b/);
-  await el.evaluate((e) => (e as HTMLElement & { mark(r: unknown): void }).mark(null));
+  await mark(el, null);
   await expect(row(2)).not.toHaveClass(/\bmarked\b/);
 });

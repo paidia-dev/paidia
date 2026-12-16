@@ -40,8 +40,10 @@ async function run(playground: Locator, text: string): Promise<void> {
 /** The HTML of the language server's answer at the start of the text; the error's words if it failed. */
 const hover = (playground: Locator) =>
   playground.evaluate(async (el) => {
-    type Hovers = { hover(at: number): Promise<{ html: string } | null> };
-    return (el as unknown as Hovers).hover(1).then(
+    type Lsp = { hover(at: number): Promise<{ html: string } | null> };
+    type Ready = { ready: Promise<{ feature(name: "lsp"): Promise<Lsp> }> };
+    const lsp = await (await (el as unknown as Ready).ready).feature("lsp");
+    return lsp.hover(1).then(
       (found) => found?.html ?? "",
       (error: Error) => `error: ${error.message}`,
     );

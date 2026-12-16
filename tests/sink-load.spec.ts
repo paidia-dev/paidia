@@ -29,8 +29,10 @@ test("a server's Markdown loads the sink, and without it the words are text", {
     await row.locator(".pg-run").click();
     await expect(row.locator(".pg-output")).toContainText("from roles");
     return row.evaluate(async (el) => {
-      type Hovers = { hover(at: number): Promise<{ text: string; html: string } | null> };
-      const { text = "", html = "" } = (await (el as unknown as Hovers).hover(1)) ?? {};
+      type Lsp = { hover(at: number): Promise<{ text: string; html: string } | null> };
+      type Ready = { ready: Promise<{ feature(name: "lsp"): Promise<Lsp> }> };
+      const lsp = await (await (el as unknown as Ready).ready).feature("lsp");
+      const { text = "", html = "" } = (await lsp.hover(1)) ?? {};
       const parsed = new DOMParser().parseFromString(html, "text/html").body;
       const elements = [...parsed.querySelectorAll("*")].map((e) => e.localName);
       return { text, elements, words: parsed.textContent };
@@ -119,8 +121,8 @@ test("a frame that fails is diagnosed by a part loaded then, and without it the 
       timeout: 15_000,
     });
     return row.evaluate((el) => {
-      type Failed = { state: { error?: { code: string; message: string } } };
-      const { code, message } = (el as unknown as Failed).state.error ?? {};
+      type Failed = { playground: { state: { error?: { code: string; message: string } } } };
+      const { code, message } = (el as unknown as Failed).playground.state.error ?? {};
       return `${code}: ${message}`;
     });
   };

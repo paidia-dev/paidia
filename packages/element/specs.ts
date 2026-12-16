@@ -77,7 +77,7 @@ export interface PlaygroundMembers {
   readonly linked: Model["linked"];
   get markers(): string | readonly Marker[];
   set markers(value: unknown);
-  readonly ready: Promise<void>;
+  readonly ready: Promise<Model>;
   run: (...args: Parameters<Model["run"]>) => Promise<RunResult>;
   act: Later<"act">;
   activate: Later<"activate">;

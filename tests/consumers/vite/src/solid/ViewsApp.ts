@@ -127,7 +127,14 @@ function Page(): JSX.Element {
     ),
     h(
       "button",
-      { type: "button", id: "mark", onClick: () => model()?.link([{ from: 0, to: 4 }]) },
+      {
+        type: "button",
+        id: "mark",
+        onClick: () =>
+          void model()
+            ?.feature("marks")
+            .then((m) => m.link([{ from: 0, to: 4 }])),
+      },
       "Link",
     ),
     h("ul", { id: "events" }, () => events().map((name) => h("li", null, name))),

@@ -85,6 +85,8 @@ export class App {
   }
 
   mark(): void {
-    this.lesson()?.element.link([{ from: 0, to: 4 }]);
+    void this.model()
+      ?.feature("marks")
+      .then((m) => m.link([{ from: 0, to: 4 }]));
   }
 }

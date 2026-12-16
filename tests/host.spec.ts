@@ -29,7 +29,7 @@ async function make(
     for (const { id, code, seeds } of elements) {
       const el = document.createElement("paidia-playground") as HTMLElement & {
         value: string;
-        seed(snapshot: unknown): void;
+        ready: Promise<{ seed(snapshot: unknown): void }>;
       };
       el.id = id;
       el.setAttribute("share", id);
@@ -37,8 +37,12 @@ async function make(
       el.setAttribute("base", "/");
       el.textContent = "\n    from the text\n";
       if (code !== undefined) el.value = code;
-      for (const [output, items] of seeds ?? [])
-        el.seed({ snapshot: 1, output, language: "echo", items, status: "ok" });
+      // Seeded once the element has made its model, before it loads its package.
+      if (seeds)
+        void el.ready.then((pg) => {
+          for (const [output, items] of seeds)
+            pg.seed({ snapshot: 1, output, language: "echo", items, status: "ok" });
+        });
       for (const type of ["playground-change", "playground-items", "playground-state"])
         el.addEventListener(type, (e) =>
           w.events.push({
@@ -65,14 +69,14 @@ const events = (page: Page, id: string, type: string) =>
 async function relay(page: Page, a: string, b: string): Promise<void> {
   await page.evaluate(
     ([a, b]) => {
-      type El = HTMLElement & { applyChanges(c: unknown): void };
+      type El = HTMLElement & { playground: { applyChanges(c: unknown): void } };
       const ea = document.getElementById(a) as El;
       const eb = document.getElementById(b) as El;
       ea.addEventListener("playground-change", (e) =>
-        eb.applyChanges((e as CustomEvent).detail.changes),
+        eb.playground.applyChanges((e as CustomEvent).detail.changes),
       );
       eb.addEventListener("playground-change", (e) =>
-        ea.applyChanges((e as CustomEvent).detail.changes),
+        ea.playground.applyChanges((e as CustomEvent).detail.changes),
       );
     },
     [a, b] as const,
@@ -142,8 +146,10 @@ test("two elements stay in step through change events, without echo or a moved c
   const error = await page.evaluate(() => {
     try {
       (
-        document.getElementById("a") as HTMLElement & { applyChanges(c: unknown): void }
-      ).applyChanges([{ from: 0, to: 99, insert: "" }]);
+        document.getElementById("a") as HTMLElement & {
+          playground: { applyChanges(c: unknown): void };
+        }
+      ).playground.applyChanges([{ from: 0, to: 99, insert: "" }]);
       return "";
     } catch (e) {
       return (e as Error).name;
@@ -297,15 +303,18 @@ test("seeded outputs show before and after loading, inert, with no event", async
   expect(await page.locator("iframe").count()).toBe(0);
 
   // Again, once loaded: it replaces what the output shows.
-  await page.evaluate(() =>
-    (document.getElementById("a") as HTMLElement & { seed(snapshot: unknown): void }).seed({
+  await page.evaluate(async () => {
+    const el = document.getElementById("a") as HTMLElement & {
+      ready: Promise<{ seed(snapshot: unknown): void }>;
+    };
+    (await el.ready).seed({
       snapshot: 1,
       output: "run",
       language: "echo",
       items: [{ kind: "text/plain", data: "stored after" }],
       status: "ok",
-    }),
-  );
+    });
+  });
   await expect(output).toContainText("stored after");
   await expect(output).not.toContainText("stored before");
   expect(await events(page, "a", "playground-items")).toEqual([]);
@@ -318,24 +327,26 @@ test("seeded outputs show before and after loading, inert, with no event", async
   await expect(output).not.toContainText("stored after");
 });
 
-test("reset, shareLink, outputs and output() read and reset an element", async ({ page }) => {
+test("reset, a share link, outputs and output() read and reset an element", async ({ page }) => {
   await page.goto(`${FULL}/host.html`);
   await make(page, [{ id: "a", code: 'echo "m"' }]);
   await expect(page.locator("#a .cm-content")).toHaveText('echo "m"');
   type El = HTMLElement & {
     run(o?: string): Promise<void>;
     reset(): Promise<void>;
-    shareLink(): Promise<string | undefined>;
-    outputs: { id: string }[];
-    output(o: string): { items: { kind: string }[]; status: string };
+    ready: Promise<{
+      feature(name: "share"): Promise<{ shareLink(): Promise<string> }>;
+      outputs: { id: string }[];
+      output(o: string): { items: { kind: string }[]; status: string };
+    }>;
   };
   const read = () =>
     page.evaluate(async () => {
-      const el = document.getElementById("a") as El;
+      const pg = await (document.getElementById("a") as El).ready;
       return {
-        outputs: el.outputs.map((o) => o.id),
-        kinds: el.output("run").items.map((i) => i.kind),
-        status: el.output("run").status,
+        outputs: pg.outputs.map((o) => o.id),
+        kinds: pg.output("run").items.map((i) => i.kind),
+        status: pg.output("run").status,
       };
     });
   await expect.poll(async () => (await read()).outputs).toEqual(["run", "lines", "graph", "rich"]);
@@ -344,7 +355,10 @@ test("reset, shareLink, outputs and output() read and reset an element", async (
   expect(await read()).toMatchObject({ kinds: ["text/plain", "text/x-ansi"], status: "ok" });
 
   // A share link names the element's `share` and pre-fills it with the code.
-  const link = await page.evaluate(() => (document.getElementById("a") as El).shareLink());
+  const link = await page.evaluate(async () => {
+    const pg = await (document.getElementById("a") as El).ready;
+    return (await pg.feature("share")).shareLink();
+  });
   expect(link).toMatch(/#pg\.a=[A-Za-z0-9_-]+$/);
 
   // Reset: the page's own text (`defaultValue`), not what the site wrote to `value`; no outputs.

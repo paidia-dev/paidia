@@ -119,11 +119,11 @@ test("a foreign text runs as the editor holds it: held back until agreed, then s
   page,
 }) => {
   await open(page);
-  type Changes = HTMLElement & { applyChanges(changes: unknown[]): void };
+  type Changes = HTMLElement & { ready: Promise<{ applyChanges(changes: unknown[]): void }> };
   const change = (id: string, insert: string) =>
     page.evaluate(
-      ([id, insert]) =>
-        (document.getElementById(id as string) as Changes).applyChanges([
+      async ([id, insert]) =>
+        (await (document.getElementById(id as string) as Changes).ready).applyChanges([
           { from: 0, to: 0, insert },
         ]),
       [id, insert],
@@ -160,13 +160,13 @@ test("typing in a foreign text the reader agreed to send asks again, and takes n
 }, async ({ page }) => {
   await open(page);
   type El = HTMLElement & {
-    applyChanges(changes: unknown[]): void;
     value: string;
-    state: { remote?: { status: string } };
+    ready: Promise<{ applyChanges(changes: unknown[]): void }>;
+    playground: { state: { remote?: { status: string } } };
   };
   const a = page.locator("#a");
   await expect(a.locator(".pg-run")).toBeVisible();
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const el = document.getElementById("a") as El;
     const runs: string[] = [];
     Object.assign(window, { runs });
@@ -174,7 +174,7 @@ test("typing in a foreign text the reader agreed to send asks again, and takes n
       const detail = (event as CustomEvent<{ final?: boolean; run?: { id: string } }>).detail;
       if (detail.final) runs.push(detail.run?.id ?? "");
     });
-    el.applyChanges([{ from: 0, to: 0, insert: 'echo "F"\n' }]);
+    (await el.ready).applyChanges([{ from: 0, to: 0, insert: 'echo "F"\n' }]);
   });
   await a.locator(".pg-run").click();
   await a.locator(".pg-remote-send").click();
@@ -194,7 +194,7 @@ test("typing in a foreign text the reader agreed to send asks again, and takes n
     while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
     return {
       value: el.value,
-      remote: el.state.remote?.status,
+      remote: el.playground.state.remote?.status,
       inEditor: Boolean(active?.closest(".cm-content")),
       runs: (window as unknown as { runs: string[] }).runs.length,
     };

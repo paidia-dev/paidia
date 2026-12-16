@@ -55,7 +55,7 @@
   </button>
   <button type="button" id="set" onclick={() => (code = 'echo "set by the page"')}>Set</button>
   <button type="button" id="run" onclick={() => void model.current?.run()}>Run from the page</button>
-  <button type="button" id="mark" onclick={() => model.current?.link([{ from: 0, to: 4 }])}>
+  <button type="button" id="mark" onclick={() => void model.current?.feature("marks").then((m) => m.link([{ from: 0, to: 4 }]))}>
     Link
   </button>
   <ul id="events">

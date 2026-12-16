@@ -33,9 +33,9 @@ async function hovers(page: Page, site: string) {
     await row.locator(".pg-run").click();
     await expect(row.locator(".pg-output")).toContainText("from roles");
     found[name] = await row.evaluate(async (el) => {
-      const hover = await (
-        el as unknown as { hover(at: number): Promise<{ text: string; html: string } | null> }
-      ).hover(1);
+      type Lsp = { hover(at: number): Promise<{ text: string; html: string } | null> };
+      type Ready = { ready: Promise<{ feature(name: "lsp"): Promise<Lsp> }> };
+      const hover = await (await (await (el as unknown as Ready).ready).feature("lsp")).hover(1);
       const parsed = new DOMParser().parseFromString(hover?.html ?? "", "text/html");
       return {
         elements: [...parsed.body.querySelectorAll("*")].map((e) => e.localName),

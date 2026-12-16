@@ -39,11 +39,16 @@ test.afterAll(async () => {
   if (dir) await rm(dir, { recursive: true, force: true });
 });
 
+interface Model {
+  ready: Promise<void>;
+  output(id: string): { status: string; error?: { message: string }; items: { data: unknown }[] };
+}
+
 interface El extends HTMLElement {
   value: string;
-  ready: Promise<void>;
+  ready: Promise<Model>;
+  playground: Model;
   run(output: string): Promise<unknown>;
-  output(id: string): { status: string; error?: { message: string }; items: { data: unknown }[] };
 }
 
 /** Each way, with what the run that tried it prints: the code of a refusal, or `done`. */
@@ -75,14 +80,15 @@ test("a worker that breaks the protocol shows nothing on the page, and the next 
       el.addEventListener(type, (e) => said.push(JSON.stringify((e as CustomEvent).detail)));
     document.querySelector("main")?.append(el);
     await customElements.whenDefined("paidia-playground");
-    await el.ready;
+    // The model, then its package.
+    await (await el.ready).ready;
   });
   const run = (code: string) =>
     page.evaluate(async (code) => {
       const el = document.getElementById("a") as El;
       el.value = code;
       await el.run("run");
-      const { status, items, error } = el.output("run");
+      const { status, items, error } = el.playground.output("run");
       return { status, printed: items.map((i) => i.data).join(), error: error?.message };
     }, code);
 

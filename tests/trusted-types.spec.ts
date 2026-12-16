@@ -79,9 +79,11 @@ test("a page that enforces Trusted Types runs the elements, the editor, Vim and 
   });
 
   await test.step("a server's Markdown: hover is made by toNodes", async () => {
-    const hover = await first.evaluate((e) =>
-      (e as unknown as { hover(at: number): Promise<{ text: string } | null> }).hover(2),
-    );
+    const hover = await first.evaluate(async (e) => {
+      type Lsp = { hover(at: number): Promise<{ text: string } | null> };
+      type Ready = { ready: Promise<{ feature(name: "lsp"): Promise<Lsp> }> };
+      return (await (await (e as unknown as Ready).ready).feature("lsp")).hover(2);
+    });
     expect(hover?.text).toMatch(/echo: \d+ characters/);
   });
 

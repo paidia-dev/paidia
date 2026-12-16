@@ -141,11 +141,16 @@ test("items as Markdown, from the element's module", async ({ page }) => {
   expect(md).toBe("```text\nhi\n```\n\n- ✓ adds");
 });
 
-type Analysed = HTMLElement & {
-  diagnostics: { message: string; range: { start: { line: number } } }[];
-  activate(): Promise<void>;
+type Lsp = {
   hover(p: { line: number; character: number }): Promise<{ text: string; html: string } | null>;
   inlayHints(): Promise<{ position: { line: number }; label: string }[]>;
+};
+type Analysed = HTMLElement & {
+  activate(): Promise<void>;
+  ready: Promise<{
+    snapshot: { diagnostics: { message: string; range: { start: { line: number } } }[] };
+    feature(name: "lsp"): Promise<Lsp>;
+  }>;
 };
 
 test("the language server answers through an element never shown", async ({ page }) => {
@@ -154,21 +159,22 @@ test("the language server answers through an element never shown", async ({ page
   // The page asks for the server: a reader's action, so a call that starts it.
   await page.evaluate(() => (document.getElementById("hidden") as Analysed).activate());
   const diagnostics = () =>
-    page.evaluate(() =>
-      (document.getElementById("hidden") as Analysed).diagnostics.map((d) => [
-        d.range.start.line,
-        d.message,
-      ]),
+    page.evaluate(async () =>
+      (await (document.getElementById("hidden") as Analysed).ready).snapshot.diagnostics.map(
+        (d) => [d.range.start.line, d.message],
+      ),
     );
   await expect.poll(diagnostics, { timeout: 30_000 }).toEqual([[1, "a bang"]]);
-  const hover = await page.evaluate(() =>
-    (document.getElementById("hidden") as Analysed).hover({ line: 0, character: 1 }),
-  );
+  const hover = await page.evaluate(async () => {
+    const pg = await (document.getElementById("hidden") as Analysed).ready;
+    return (await pg.feature("lsp")).hover({ line: 0, character: 1 });
+  });
   expect(hover?.text).toBe("echo: 15 characters");
   expect(hover?.html).toContain("echo: 15 characters");
-  const hints = await page.evaluate(() =>
-    (document.getElementById("hidden") as Analysed).inlayHints(),
-  );
+  const hints = await page.evaluate(async () => {
+    const pg = await (document.getElementById("hidden") as Analysed).ready;
+    return (await pg.feature("lsp")).inlayHints();
+  });
   expect(hints).toEqual([{ position: { line: 0, character: 9 }, label: ": 9", paddingLeft: true }]);
   // A change brings new diagnostics as an event.
   const event = page.evaluate(
@@ -209,10 +215,14 @@ test("the host types into an editor just begun, and focuses it", { tag: "@cross-
   page,
 }) => {
   const result = await page.evaluate(async () => {
-    type El = HTMLElement & {
+    type Model = {
       state: { editor: string };
-      value: string;
       insertText(text: string, options?: { at?: "end" | "cursor" }): Promise<boolean>;
+    };
+    type El = HTMLElement & {
+      value: string;
+      ready: Promise<Model>;
+      playground: Model | undefined;
       focus(options?: { at?: "start" | "end" }): void;
     };
     const el = document.createElement("paidia-playground") as El;
@@ -224,7 +234,7 @@ test("the host types into an editor just begun, and focuses it", { tag: "@cross-
     const events: string[] = [];
     const ready = new Promise<void>((resolve) =>
       el.addEventListener("playground-state", () => {
-        if (el.state.editor === "ready") resolve();
+        if (el.playground?.state.editor === "ready") resolve();
       }),
     );
     el.addEventListener("playground-change", (e) =>
@@ -232,17 +242,18 @@ test("the host types into an editor just begun, and focuses it", { tag: "@cross-
     );
     document.querySelector("main")?.append(el);
     // Typed before the editor is there: held until it is.
-    const typed = el.insertText(" one");
-    const before = el.state.editor;
+    const pg = await el.ready;
+    const typed = pg.insertText(" one");
+    const before = pg.state.editor;
     await ready;
     await typed;
     await el.focus({ at: "end" });
-    await el.insertText(" two", { at: "cursor" });
+    await pg.insertText(" two", { at: "cursor" });
     // The editor sits in a shadow root of its own, inside the element's.
     let active: Element | null | undefined = document.activeElement;
     while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
     const focused = active?.classList.contains("cm-content") ?? false;
-    return { before, after: el.state.editor, code: el.value, events, focused };
+    return { before, after: pg.state.editor, code: el.value, events, focused };
   });
   expect(result).toEqual({
     before: "none",
@@ -311,10 +322,12 @@ test("a playground removed with its panes in one subtree takes them along quietl
       '<paidia-output for="gone" output="run"></paidia-output>',
     ].join("");
     document.querySelector("main")?.append(box);
-    const gone = box.firstElementChild as HTMLElement & { state: { editor: string } };
+    const gone = box.firstElementChild as HTMLElement & {
+      playground?: { state: { editor: string } };
+    };
     await new Promise<void>((resolve) =>
       gone.addEventListener("playground-state", () => {
-        if (gone.state.editor === "ready") resolve();
+        if (gone.playground?.state.editor === "ready") resolve();
       }),
     );
     box.remove();

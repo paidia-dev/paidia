@@ -52,7 +52,11 @@ test("two playgrounds share one engine, and break no policy", { tag: "@cross-bro
   // The element says what its editor shows: the `lsp` feature loads after the editor is made.
   await expect
     .poll(() =>
-      second.evaluate((el) => (el as unknown as { diagnostics: unknown[] }).diagnostics.length),
+      second.evaluate(
+        (el) =>
+          (el as unknown as { playground: { snapshot: { diagnostics: unknown[] } } }).playground
+            .snapshot.diagnostics.length,
+      ),
     )
     .toBe(1);
   await second.locator(".pg-run").click();
@@ -749,7 +753,9 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
         .locator("#h")
         .evaluate(
           (e) =>
-            (e as HTMLElement & { output(id: string): { status: string } }).output("run").status,
+            (
+              e as HTMLElement & { playground: { output(id: string): { status: string } } }
+            ).playground.output("run").status,
         ),
     )
     .toBe("ok");
@@ -788,7 +794,9 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
             .locator("#e")
             .evaluate(
               (e) =>
-                (e as never as { output(id: string): { status: string } }).output("run").status,
+                (
+                  e as never as { playground?: { output(id: string): { status: string } } }
+                ).playground?.output("run").status,
             ),
         { timeout: 15000 },
       )

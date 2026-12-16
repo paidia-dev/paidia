@@ -97,7 +97,11 @@ export function App() {
       ),
       h(
         "button",
-        { type: "button", id: "mark", onClick: () => ref.current?.link([{ from: 0, to: 4 }]) },
+        {
+          type: "button",
+          id: "mark",
+          onClick: () => void model?.feature("marks").then((m) => m.link([{ from: 0, to: 4 }])),
+        },
         "Link",
       ),
       h(

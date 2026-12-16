@@ -231,7 +231,11 @@ export const API: ElementApi[] = [
       m("selection", "Range | undefined", "The editor's selection."),
       m("marked", "Range[]", "Ranges marked with `mark()`."),
       m("linked", "Range[]", "Ranges linked to a hovered item."),
-      m("ready", "Promise<void>", "Settles when the model is made and its stored code loaded."),
+      m(
+        "ready",
+        "Promise<Playground>",
+        "Resolves with the model once the element has made it, loading the element's code at once: `(await element.ready).feature(\"marks\")`. The model's own `ready` waits for its package. A change of a `remake` attribute makes a new model: read `ready` or `playground` again.",
+      ),
       m("language", "string", "As the attribute."),
       m("base", "string", "As the `base` attribute."),
       m("scope", "string", "As the `scope` attribute."),

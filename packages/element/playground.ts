@@ -922,8 +922,9 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#model?.update(this.#marks());
   }
 
-  get ready(): Promise<void> {
-    return this.#whenModel().then((m) => m.ready);
+  /** The model, once the element has made it: the one of the moment, which a `remake` row replaces. */
+  get ready(): Promise<Model> {
+    return this.#whenModel();
   }
 
   run(...args: Parameters<Model["run"]>): Promise<Awaited<ReturnType<Model["run"]>>> {

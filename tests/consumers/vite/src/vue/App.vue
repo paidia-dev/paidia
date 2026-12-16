@@ -39,7 +39,7 @@ const heard = (name: string) => events.value.push(name);
     <!-- A site's item view, written as Vue component, is on the page of ViewsApp (`/<name>-views/`), so that this page registers nothing (D124). -->
     <button type="button" id="set" @click="code = 'echo &quot;set by the page&quot;'">Set</button>
     <button type="button" id="run" @click="void model?.run()">Run from the page</button>
-    <button type="button" id="mark" @click="model?.link([{ from: 0, to: 4 }])">Link</button>
+    <button type="button" id="mark" @click="model?.feature('marks').then((m) => m.link([{ from: 0, to: 4 }]))">Link</button>
     <ul id="events">
       <li v-for="(name, i) in events" :key="i">{{ name }}</li>
     </ul>
