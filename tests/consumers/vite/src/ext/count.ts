@@ -1,6 +1,7 @@
 // A third party's feature: it adds a line to the document of the playgrounds that ask for it, and
 // asks the language server how long that document is, with a row of `METHOD` (docs/plan.md D137);
-// it says the answer in an event of its own, which the element dispatches. It is loaded by
+// it says the answer in an event of its own, which the element dispatches, and holds a state of its
+// own, which is the element's `:state()`. It is loaded by
 // `configure({ features })` in `client.ts`, only for a playground whose `when` says yes.
 import { type Feature, METHOD } from "paidia/core";
 import { schema } from "paidia/items";
@@ -21,6 +22,7 @@ export interface MarkApi {
 export const feature: Feature<MarkApi> = {
   name: "acme.mark",
   install(host) {
+    host.state("acme--marked", () => true);
     host.document.contribute(() => ({
       before: [{ name: "acme mark", code: "# acme mark", provenance: "page" }],
     }));

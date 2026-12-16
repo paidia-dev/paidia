@@ -548,21 +548,14 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     }
   }
 
+  /**
+   * The element's states for CSS (`:state()`): the model's and its features' (`snapshot.states`,
+   * D137), and the element's own: `mounted` or `static`, the indicator's `busy` and `problem`,
+   * `edited`.
+   */
   #sync(model: Model): void {
-    const state = model.state;
     // `mounted`: the shadow root draws; until then the page's own `<pre>` is the view (static.css).
-    const wanted: string[] = [this.#view ? "mounted" : "static"];
-    if (state.package === "loading") wanted.push("loading");
-    if (state.package === "failed" || state.engine === "failed") wanted.push("failed");
-    if (state.engine === "idle" && state.package === "loaded") wanted.push("idle");
-    if (state.engine === "loading" || state.engine === "starting") wanted.push("activating");
-    if (state.engine === "ready") wanted.push("ready");
-    if (state.engine === "restarting") wanted.push("restarting");
-    if (state.running.length > 0) wanted.push("running");
-    if (state.stale.length > 0) wanted.push("stale");
-    if (state.server === "starting") wanted.push("server-starting");
-    if (state.server === "ready") wanted.push("server-ready");
-    if (state.variant?.fallback) wanted.push("fallback");
+    const wanted: string[] = [this.#view ? "mounted" : "static", ...model.snapshot.states];
     if (this.#indicator === "busy") wanted.push("busy");
     if (this.#indicator === "failed") wanted.push("problem");
     if (model.code !== this.#pageCode()) wanted.push("edited");

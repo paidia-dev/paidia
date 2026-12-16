@@ -82,6 +82,12 @@ test("a third party's control, feature, item view and words work on a strict pag
     expect(heard.at(-1)).toEqual({ detail: { contents }, bubbles: true, composed: true });
   });
 
+  await test.step("the feature's state is the element's :state(), beside the model's own", async () => {
+    await expect.poll(() => marked.evaluate((el) => el.matches(":state(acme--marked)"))).toBe(true);
+    expect(await marked.evaluate((el) => el.matches(":state(ready)"))).toBe(true);
+    expect(await plain.evaluate((el) => el.matches(":state(acme--marked)"))).toBe(false);
+  });
+
   await test.step("a playground that did not ask for the feature does not get it", async () => {
     await page.locator("paidia-control[for=plain] button").click();
     await expect(page.locator("paidia-output[for=plain] .acme-item")).toHaveText(

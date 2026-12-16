@@ -958,7 +958,9 @@ configure({
 import of a module whose default export, or \`feature\`, is a \`Feature\` of \`paidia/core\` named the same.
 \`load\` is the site's own import, like any script of the page: what it loads, and that file's
 integrity, are the site's.
-Features see the public model only (\`FeatureHost\`) and are not stable yet.
+Features see the public model only (\`FeatureHost\`) and are not stable yet. A feature's events
+(\`host.emit\`) reach the page from \`<paidia-playground>\`, and its states (\`host.state\`,
+\`acme--graded\`) are the element's \`:state()\`.
 
 **CodeMirror extensions** (the \`basic\` and \`full\` editors): \`configure({ editorExtensions })\` takes an
 array or a lazy import of a module whose default export or \`extensions\` are them, and the
