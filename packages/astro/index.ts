@@ -124,19 +124,25 @@ type Handler = (request: IncomingMessage, response: ServerResponse, next: () => 
 /** A hash as Astro's `scriptDirective.hashes` takes it: the only source this option writes. */
 const SHA256 = /^sha256-[A-Za-z0-9+/]{43}=$/;
 
-/** `inlineScripts`: a script's text or its `sha256-` hash; never its element, a source or another hash. */
+/**
+ * `inlineScripts`: a script's text or its `sha256-` hash; never its element, a source or another
+ * hash, which a policy would read as something else or not at all. A text holds no carriage return:
+ * the HTML parser makes it a line feed, so the browser's hash would not be this one.
+ */
 const INLINE_SCRIPTS = array(
-  refine(string({ minLength: 1 }), (text) =>
-    /^sha(256|384|512)-/.test(text)
-      ? SHA256.test(text)
-        ? undefined
-        : "a hash is sha256- and 44 characters of base64"
-      : /<\/?script\b/i.test(text)
-        ? "the script's text, not its <script> element"
-        : /^\s*'[^']*'\s*$/.test(text)
-          ? "a script's text or its sha256- hash, not a source of the policy"
-          : undefined,
-  ),
+  refine(string({ minLength: 1 }), (text) => {
+    if (SHA256.test(text)) return undefined;
+    const first = text.trimStart().split(/\s/, 1)[0] ?? "";
+    return /^sha\d+-/i.test(first)
+      ? "a hash is sha256- and 44 characters of base64"
+      : /^'[^'\s]*'$|^nonce-/i.test(first)
+        ? "a script's text or its sha256- hash, not a source of the policy"
+        : text.includes("\r")
+          ? "a script's text without a carriage return: the HTML parser makes it a line feed, and the hash would not match"
+          : /<\/?script\b/i.test(text)
+            ? "the script's text, not its <script> element"
+            : undefined;
+  }),
 );
 
 /** The `sha256-` source of each of `inlineScripts`: a hash as given, a text hashed. */

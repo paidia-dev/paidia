@@ -217,8 +217,14 @@ describe("the build hook", () => {
       [["<script>window.x=1"], "not its <script> element"],
       [["'unsafe-inline'"], "not a source of the policy"],
       [["'sha256-abc='"], "not a source of the policy"],
+      [["'self' 'unsafe-inline'"], "not a source of the policy"],
+      [["  'SELF'"], "not a source of the policy"],
+      [["nonce-abc"], "not a source of the policy"],
+      [["NONCE-abc"], "not a source of the policy"],
       [["sha256-short"], "44 characters of base64"],
       [[`sha384-${"A".repeat(64)}`], "44 characters of base64"],
+      [[`SHA256-${"A".repeat(43)}=`], "44 characters of base64"],
+      [["window.x=1;\r\nwindow.y=2"], "without a carriage return"],
     ] as const) {
       let error: unknown;
       try {
