@@ -33,12 +33,12 @@ and not built:
 
 - `frameSite`, the frames on another site (D105, D109);
 - lazy files: a worker's file fetched when it is first read (D69);
-- sessions and input during a run: the features that draw input and run cells in a session, and
-  `@paidia/worker`'s side of both. Their seams are built (D145): `outputs[].session`,
-  `produce.session`, the context role `document` (admitted with the document),
-  `reset { session? }`, `release { sessions? }`, `playground/input` and the router's mapping of a
-  worker's request during a run; the option `session` (the model's name, `:foreign` for foreign
-  code), `host.run.serve()`, `host.run.session()`;
+- input during a run: the feature that draws the field. Its seams are built (D145):
+  `playground/input` and the router's mapping of a worker's request during a run,
+  `host.run.serve()`. Sessions are built (D98): the attribute `session`, the feature, the chip
+  (a region), the controls `reset-session` and `rerun-session`, `serve()`'s `ctx.session`,
+  `host.run.session()`; the wire (D145): `outputs[].session`, `produce.session` (`:foreign` for
+  foreign code), the context role `document`, `reset { session? }`, `release { sessions? }`;
 - the rare item views (table, tree, verdicts) behind one shared chunk (D140);
 - for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image,
   `verify --online` (D71); the jail's check of a native language server (D99);
@@ -51,7 +51,7 @@ and not built:
 
 Next, the rest of D133 to D143 (the decision's file comes with the work): every `import()` as the
 value of a `load` property (`kernel/registry.ts` is still exempt until the engine loads at the first admitted start, D135, D141); every validator on `schema.ts`. Then, by
-D108's table: sessions kept between runs (W22), input during a run (W21), behaviour lost to size
+D108's table: input during a run (W21), behaviour lost to size
 restored, the documents, the release candidate (W27). Before 1.0.0, a review of security and of the
 public API.
 
