@@ -1,0 +1,23 @@
+language js
+
+// A command is `--` and a control's name (docs/plan.md D137): which controls a `commandfor` button
+// presses is the table's (`isBuiltIn`, a site's `command: true`), never a name in a comparison,
+// which a new control would pass by and a renamed one would keep.
+pattern command() {
+  JsStringLiteralExpression() as $literal where { $literal <: r"[\x22\x27]--.*[\x22\x27]" }
+}
+
+or {
+  `$_ === $name` where { $name <: command() },
+  `$_ !== $name` where { $name <: command() },
+  `$_ == $name` where { $name <: command() },
+  `$_ != $name` where { $name <: command() },
+  `$name === $_` where { $name <: command() },
+  `$name !== $_` where { $name <: command() },
+  `$name == $_` where { $name <: command() },
+  `$name != $_` where { $name <: command() },
+  `$_.startsWith($name)` where { $name <: command() },
+  JsCaseClause(test = $name) where { $name <: command() }
+} where {
+  register_diagnostic(span = $name, message = "A command compared by its name: the control table decides what a command presses (`isBuiltIn`, `command: true`; docs/plan.md D137).", severity = "error")
+}

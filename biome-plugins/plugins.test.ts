@@ -57,6 +57,23 @@ const rules: Record<string, Rule> = {
       `t(ok ? \`size\${unit}\` : "run");`,
     ],
   },
+  "no-command-compare": {
+    message: "A command compared by its name",
+    file: "packages/element/command-compare.ts",
+    passes: [
+      "const name = commandControl(event.command);",
+      "if (isBuiltIn(name)) go();",
+      'el.setAttribute("command", "--run");',
+      'switch (kind) { case "run": go(); }',
+    ],
+    refused: [
+      'if (command === "--run") go();',
+      "if (event.command !== '--stop') go();",
+      'if ("--reset" == command) go();',
+      'if (command.startsWith("--acme.")) go();',
+      'switch (command) { case "--edit": go(); }',
+    ],
+  },
   "no-computed-import": {
     message: "An import names its module by a string literal",
     file: "packages/view/computed-import.ts",

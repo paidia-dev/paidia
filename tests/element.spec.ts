@@ -272,6 +272,99 @@ test("the form state the browser restores after Back never makes a link's text t
   ).toEqual([false, "page"]);
 });
 
+test("a command presses a built-in control, or a site's that says command: true, and no command admits a link's program but the reader's Run (D137)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.goto(`${SITE}/reader.html`);
+  test.skip(
+    await page.evaluate(() => !("CommandEvent" in globalThis)),
+    "the browser has no command events",
+  );
+  const payload = await page.evaluate(async () => {
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({ language: "echo", files: [{ name: "main", text: "echo from a link" }] }),
+    );
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+    const out = new Uint8Array(await new Response(stream).arrayBuffer());
+    return btoa(String.fromCharCode(...out))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replace(/=+$/, "");
+  });
+  await page.goto("about:blank");
+  await page.goto(`${SITE}/reader.html#pg.a=${payload}`);
+  await expect(page.locator("#a .cm-content")).toContainText("echo from a link");
+  // Two controls of the site, one a command and one not, and a button in the page for each. A
+  // press records its event and asks for a run with it.
+  await page.evaluate(async () => {
+    const { defineControl } = (await import("/element/controls.js" as string)) as {
+      defineControl(control: unknown): void;
+    };
+    const w = window as unknown as { pressed: Record<string, unknown>[] };
+    w.pressed = [];
+    const press =
+      (name: string) =>
+      async (pg: { run(o?: string, p?: unknown): Promise<unknown> }, event: Event) => {
+        const seen: Record<string, unknown> = { name, type: event.type, trusted: event.isTrusted };
+        w.pressed.push(seen);
+        seen["run"] = await pg.run(undefined, { by: event }).then(
+          () => "ran",
+          (e: { code?: string }) => e.code ?? String(e),
+        );
+      };
+    const state = () => ({ label: "Site" });
+    defineControl({ name: "test.plain", state, press: press("test.plain") });
+    defineControl({ name: "test.cmd", command: true, state, press: press("test.cmd") });
+    for (const name of ["test.plain", "test.cmd"]) {
+      const button = document.createElement("button");
+      button.id = name.replace(".", "-");
+      button.type = "button";
+      button.textContent = name;
+      button.setAttribute("commandfor", "a");
+      button.setAttribute("command", `--${name}`);
+      document.querySelector("main")?.append(button);
+    }
+  });
+  const pressed = () =>
+    page.evaluate(() => (window as unknown as { pressed: Record<string, unknown>[] }).pressed);
+
+  await test.step("a synthetic command and a script's click() run nothing", async () => {
+    await page.evaluate(() => {
+      const a = document.getElementById("a") as HTMLElement;
+      const CommandCtor = (
+        globalThis as unknown as { CommandEvent: new (t: string, i: unknown) => Event }
+      ).CommandEvent;
+      for (const command of ["--run", "--activate", "--test.cmd"])
+        a.dispatchEvent(new CommandCtor("command", { command, source: a }));
+      document.getElementById("site-run")?.click();
+      document.getElementById("test-cmd")?.click();
+    });
+    await expect.poll(async () => (await pressed()).length).toBe(2);
+    await page.waitForTimeout(500);
+    expect(await page.locator("iframe").count()).toBe(0);
+    expect((await pressed()).map((p) => p["run"])).toEqual(["foreign-code", "foreign-code"]);
+  });
+
+  await test.step("a real press of a site's control that is no command presses nothing", async () => {
+    await page.locator("#test-plain").click();
+    await page.waitForTimeout(500);
+    expect((await pressed()).filter((p) => p["name"] === "test.plain")).toEqual([]);
+  });
+
+  await test.step("a real press of a site's command presses it with the reader's event, which runs no link's program", async () => {
+    await page.locator("#test-cmd").click();
+    await expect
+      .poll(async () => (await pressed()).at(-1))
+      .toEqual({ name: "test.cmd", type: "command", trusted: true, run: "foreign-code" });
+    expect(await page.locator("iframe").count()).toBe(0);
+  });
+
+  await test.step("the reader's press of a site's --run runs it", async () => {
+    await page.locator("#site-run").click();
+    await expect(page.locator("#a .pg-output")).toContainText("from a link");
+  });
+});
+
 test("a check-only language activates instead of running", async ({ page }) => {
   await page.goto(`${FULL}/element.html`);
   const third = page.locator("#third");

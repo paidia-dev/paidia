@@ -11,7 +11,7 @@
  */
 import type { EditorFeature } from "../core/editor.ts";
 import { cellsOf } from "../core/cells.ts";
-import { isBuiltIn, pressControl } from "../core/controls/index.ts";
+import { controlNamed, isBuiltIn, pressControl } from "../core/controls/index.ts";
 import { createTranslator, type MessageOverrides, resolveLanguage } from "../core/i18n.ts";
 import {
   createPlayground,
@@ -136,6 +136,17 @@ export function forward(
   return host.dispatchEvent(
     new CustomEvent(name, { detail, bubbles: true, composed: true, cancelable: init.cancelable }),
   );
+}
+
+/**
+ * The control a `commandfor` button's `command="--<name>"` presses (D137): any built-in one, and a
+ * site's only if its definition says `command: true`, since markup a stranger wrote may name it.
+ * Undefined for anything else, which is ignored.
+ */
+export function commandControl(command: unknown): string | undefined {
+  const name = typeof command === "string" ? /^--(.+)$/.exec(command)?.[1] : undefined;
+  if (name === undefined) return undefined;
+  return isBuiltIn(name) || controlNamed(name)?.command === true ? name : undefined;
 }
 
 /** How many texts the element reported a site may still send back: an echo of one is ignored (D118). */
@@ -284,18 +295,11 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#internals = internals;
     host.addEventListener("command", (event) => {
       const model = this.#model;
-      const command = (event as Event & { command?: string }).command;
-      if (!model || typeof command !== "string") return;
-      // A button press is the reader's action: the command event passes the kernel's check when
-      // its source took a trusted click in this task (D115).
-      if (command === "--run") void model.run(undefined, { by: event }).catch(() => {});
-      else if (command === "--activate") void model.activate({ by: event }).catch(() => {});
-      else if (command === "--stop") model.stop();
-      else if (command === "--reset") void model.reset().catch(() => {});
-      else if (command === "--edit") model.edit();
-      else if (/^--(format|rename|code-actions|copy|download)$/.test(command))
-        // The reader's press (the event) formats, asks the server, copies or saves (D91, D94).
-        void pressControl(model, command.slice(2), event, { title: this.#title() });
+      const name = commandControl((event as Event & { command?: unknown }).command);
+      // The control presses with the event and decides nothing here: whether it is the reader's
+      // act is the kernel's (D115), and only Run and Activate name one.
+      if (model && name !== undefined)
+        void pressControl(model, name, event, { title: this.#title() }).catch(() => {});
     });
     // A label of the element focuses its editor, as a label focuses a `<textarea>`: the click a
     // label sends to the element has the element itself as its first target.

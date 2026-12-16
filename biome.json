@@ -57,6 +57,15 @@
       ]
     },
     {
+      "path": "./biome-plugins/no-command-compare.grit",
+      "includes": [
+        "packages/element/**",
+        "packages/view/**",
+        "!packages/element/sizes.ts",
+        "!**/*.test.ts"
+      ]
+    },
+    {
       "path": "./biome-plugins/no-message-parse.grit",
       "includes": ["packages/kernel/**", "!packages/kernel/catalog.ts", "!**/*.test.ts"]
     },

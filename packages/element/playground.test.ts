@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { forward } from "./playground.ts";
+import { defineControl } from "../core/controls/index.ts";
+import { commandControl, forward } from "./playground.ts";
 
 describe("a model's event on the element", () => {
   const heard = (target: EventTarget, name: string) => {
@@ -32,5 +33,35 @@ describe("a model's event on the element", () => {
     const lists = names.map((name) => heard(host, name));
     for (const name of names) expect(forward(host, name, {}, { cancelable: true })).toBe(true);
     expect(lists.flat()).toEqual([]);
+  });
+});
+
+describe("the control a command presses", () => {
+  const state = () => ({ label: "Go" });
+  defineControl({ name: "acme.plain", state, press: () => {} });
+  defineControl({ name: "acme.cmd", command: true, state, press: () => {} });
+
+  it("is any built-in control's, by its name after two hyphens", () => {
+    for (const name of ["run", "activate", "stop", "reset", "edit", "format", "copy", "download"])
+      expect(commandControl(`--${name}`)).toBe(name);
+  });
+
+  it("is a site's only if its definition says command: true", () => {
+    expect(commandControl("--acme.cmd")).toBe("acme.cmd");
+    expect(commandControl("--acme.plain")).toBeUndefined();
+  });
+
+  it("is nothing for a name no control has, a platform command or no string", () => {
+    for (const command of [
+      "--acme.none",
+      "--",
+      "run",
+      "x--run",
+      "show-modal",
+      "toggle-popover",
+      7,
+      null,
+    ])
+      expect(commandControl(command)).toBeUndefined();
   });
 });

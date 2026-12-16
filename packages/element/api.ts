@@ -514,9 +514,10 @@ export const API: ElementApi[] = [
       m("download-label", "", "Replaces Download's label."),
     ],
     commands: [
-      m("--run", "", "Runs."),
+      m("--run", "", "Runs, as the Run button: a check-only package activates."),
       m("--activate", "", "Activates."),
-      m("--stop", "", "Stops."),
+      m("--stop", "", "Stops the run in progress; the engine stays."),
+      m("--refresh", "", "Runs again."),
       m("--reset", "", "Resets."),
       m("--edit", "", 'Makes the code editable; with `editor="none"`, loads the editor then.'),
       m("--format", "", "Formats the code with the language server (D94)."),
@@ -524,6 +525,17 @@ export const API: ElementApi[] = [
       m("--code-actions", "", "Lists the language server's code actions at the cursor."),
       m("--copy", "", "Copies the code to the clipboard."),
       m("--download", "", "Saves the program as a ZIP file: the code and the project's files."),
+      m(
+        "--diff",
+        "",
+        "Pins the first output's result, or unpins it: later runs are compared with it (D90).",
+      ),
+      m("--keymap", "", "Turns the Vim keys on or off."),
+      m(
+        "--<name>",
+        "",
+        "Presses the site's control `<name>` (`defineControl`) if its definition says `command: true`; without it the command is ignored, since markup in content may name any control. Every command presses its control with the event: only a trusted press runs or activates.",
+      ),
     ],
   },
   {
