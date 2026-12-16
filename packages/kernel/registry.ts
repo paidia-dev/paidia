@@ -130,7 +130,7 @@ export class Registry {
       catalog: this.catalog,
       releaseAfterMs: this.#releaseAfterMs,
       foreign: true,
-      ...(this.#remote && options.remote !== false ? { remote: this.#remote } : {}),
+      ...(this.#remote && own(options).remote !== false ? { remote: this.#remote } : {}),
     });
   }
 

@@ -21,6 +21,7 @@ import {
   type Role,
   workersFor,
 } from "../../protocol/index.ts";
+import { own } from "../../protocol/freeze.ts";
 import type { LspLink } from "../lsp-session.ts";
 import type { RemoteNow, ServerEngine } from "./core-port.ts";
 import { composedDocument, makeWhy, trust } from "./document.ts";
@@ -576,11 +577,12 @@ export function closeHeadless(me: Parts): void {
 }
 
 export async function activate(me: Parts, options: { by?: By } = {}): Promise<void> {
+  // The caller's own `by`: one on `Object.prototype` is no press.
+  const by = own(options).by ?? "host";
   me.session.activated = true;
   wantsServer(me);
   await installed(me);
   // A server on the site's remote starts with the press that agrees to check the code there (D125).
-  const by = options.by ?? "host";
   const held = me.session.conn;
   if (held && holds(me, held, held.admission.reader(by) ? "reader" : "host", by, true)) return;
   askServerAgain(me);

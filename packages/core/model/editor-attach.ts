@@ -7,6 +7,7 @@
 import type { Extension } from "@codemirror/state";
 import { type Connection, settings, siteSettings } from "../../kernel/index.ts";
 import { prefixLayout } from "../../data/prefix.ts";
+import { own } from "../../protocol/freeze.ts";
 import { PlaygroundError } from "../../protocol/index.ts";
 import type { EditorAdapter, EditorFactory } from "../editor.ts";
 import type { ExtensionSlot } from "../editor/extend.ts";
@@ -98,7 +99,8 @@ export function readOnly(me: Parts): boolean {
   return (me.options.readOnly ?? false) || me.options.editor === "none";
 }
 
-export function edit(me: Parts, options: { editor?: EditorRung } = {}): void {
+export function edit(me: Parts, given: { editor?: EditorRung } = {}): void {
+  const options = own(given);
   const fallback = settings().defaults.editor;
   const raised =
     options.editor ?? (fallback === undefined || fallback === "none" ? "full" : fallback);
@@ -110,8 +112,9 @@ export function edit(me: Parts, options: { editor?: EditorRung } = {}): void {
 export function attach(
   me: Parts,
   host: HTMLElement,
-  options: { defer?: boolean; editor?: EditorFactory } = {},
+  given: { defer?: boolean; editor?: EditorFactory } = {},
 ): Promise<void> {
+  const options = own(given);
   if (options.editor) me.attach.adapter = options.editor;
   if (me.attach.host !== host) {
     if (me.attach.editor) me.model.detach();
@@ -200,12 +203,16 @@ const sameContext = (a: EditorContext, b: EditorContext): boolean =>
 /** What the console says of a part that did not load, or failed to make its extension. */
 const PART_FAILED = "An editor part failed; the editor goes on without it:";
 
+/** A part's CodeMirror module as the part holds it itself, never one on `Object.prototype`. */
+const codemirrorOf = (part: EditorPart) =>
+  Object.hasOwn(part, "codemirror") ? part.codemirror : undefined;
+
 /** A part's CodeMirror module, loaded once; one that fails to load is said once and left out. */
 function loadPart(me: Parts, part: EditorPart): Promise<PartExtension | undefined> {
   let loading = me.attach.loaded.get(part);
   if (!loading) {
     loading = Promise.resolve()
-      .then(() => part.codemirror?.load())
+      .then(() => codemirrorOf(part)?.load())
       .catch((error: unknown) => {
         console.error(PART_FAILED, error);
         return undefined;
@@ -260,7 +267,7 @@ export function editorPartsChanged(me: Parts): void {
     }
   if (!editor?.extend || !context) return;
   for (const part of parts) {
-    if (!part.codemirror) continue;
+    if (!codemirrorOf(part)) continue;
     let held = me.attach.held.get(part);
     if (!held) {
       held = { slot: editor.extend([]), context: undefined };
@@ -429,7 +436,8 @@ export function editorIs(me: Parts, editor: EditorAdapter | undefined): void {
   if (editor) editorPartsChanged(me);
 }
 
-export function focus(me: Parts, options: FocusOptions & { at?: "start" | "end" } = {}): void {
+export function focus(me: Parts, given: FocusOptions & { at?: "start" | "end" } = {}): void {
+  const options = own(given);
   if (me.attach.editor) {
     me.attach.editor.focus(options.at);
     return;

@@ -95,14 +95,19 @@ function errorOf(error: unknown): NonNullable<OutState["error"]> {
 /** The run inputs an output declares, from what the caller gave (D84); the rest are left out. */
 function inputsOf(
   decl: OutputDecl,
-  given: RunInputs,
+  inputs: RunInputs,
 ): Pick<ProduceParams, "stdin" | "argv" | "options"> {
+  // What the caller and the features gave, and what the output declares, by own keys: a `stdin`
+  // or a `takes` on `Object.prototype` puts no input in a run.
+  const given = own(inputs);
+  const takes = (Object.hasOwn(decl, "takes") && decl.takes) || [];
+  const declared = (Object.hasOwn(decl, "options") && decl.options) || [];
   const options = Object.fromEntries(
-    Object.entries(given.options ?? {}).filter(([id]) => decl.options?.some((o) => o.id === id)),
+    Object.entries(given.options ?? {}).filter(([id]) => declared.some((o) => o.id === id)),
   );
   return {
-    ...(given.stdin !== undefined && decl.takes?.includes("stdin") ? { stdin: given.stdin } : {}),
-    ...(given.argv !== undefined && decl.takes?.includes("argv") ? { argv: [...given.argv] } : {}),
+    ...(given.stdin !== undefined && takes.includes("stdin") ? { stdin: given.stdin } : {}),
+    ...(given.argv !== undefined && takes.includes("argv") ? { argv: [...given.argv] } : {}),
     ...(Object.keys(options).length > 0 ? { options } : {}),
   };
 }
@@ -692,7 +697,7 @@ export function act(
   args?: unknown,
   options: { by?: By } = {},
 ): Promise<RunResult> {
-  const by = options.by ?? "host";
+  const by = own(options).by ?? "host";
   const o = me.outputs.outs.get(output);
   if (!o || o.seeded || !o.run || staleness(me, o))
     return Promise.reject(

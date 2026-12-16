@@ -8,6 +8,7 @@
 import { composeChain, usedDocuments } from "../../data/chain.ts";
 import { documentHash, type Prefix } from "../../data/prefix.ts";
 import type { By, Why, WhyDocument } from "../../kernel/index.ts";
+import { own } from "../../protocol/freeze.ts";
 import type { PlaygroundError } from "../../protocol/index.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import { type DocumentLayout, layoutFrom } from "../code-range.ts";
@@ -128,7 +129,7 @@ export function loadText(
   options: { provenance?: "page" | "foreign" } = {},
 ): void {
   const next = String(text);
-  const as = options.provenance ?? "page";
+  const as = own(options).provenance ?? "page";
   if (as !== "page" && as !== "foreign")
     throw new TypeError(
       `loadText(text, { provenance }): "page" or "foreign", not ${JSON.stringify(as)}`,
@@ -175,8 +176,12 @@ export function contributed(me: Parts): { before: DocumentPart[]; error?: Playgr
   let error: PlaygroundError | undefined;
   for (const contribute of me.document.contributions) {
     const given = contribute();
-    before.push(...(given?.before ?? []));
-    error ??= given?.error;
+    if (given === undefined) continue;
+    // Own keys only, of the contribution and of each part: a `before`, `provenance`, `since` or
+    // `setup` on `Object.prototype` adds no part and says nothing of one (D115).
+    const { before: parts = [], error: failed } = own(given);
+    before.push(...parts.map((part) => own(part)));
+    error ??= failed;
   }
   return { before, ...(error ? { error } : {}) };
 }
@@ -248,7 +253,8 @@ export function applyChanges(
   changes: readonly TextChange[],
   options: { as?: "host" | "reader" } = {},
 ): void {
-  if (options.as === "reader") {
+  // The caller's own key: an `as` on `Object.prototype` makes no collaborator's change the reader's.
+  if (own(options).as === "reader") {
     // A server's edit or the site's call for the reader: not typing, so no admission follows it.
     readerWrote(me);
     me.session.conn?.admission.dropCarry();
@@ -288,7 +294,7 @@ export async function insertText(
   const editor = await needEditor(me);
   me.document.nextBy = "host";
   try {
-    return editor.insert(String(text), options.at ?? "end");
+    return editor.insert(String(text), own(options).at ?? "end");
   } finally {
     me.document.nextBy = undefined;
   }

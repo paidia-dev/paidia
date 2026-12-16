@@ -31,6 +31,18 @@ declare module "../model/feature.ts" {
   }
 }
 
+/**
+ * Who wrote `cell`, as the cell or its class says (a model's getter), never what `Object.prototype`
+ * holds: a cell that says nothing is foreign (D117).
+ */
+function provenanceOf(cell: object): Provenance | undefined {
+  for (let at: object | null = cell; at !== null && at !== Object.prototype; ) {
+    if (Object.hasOwn(at, "provenance")) return (cell as { provenance?: Provenance }).provenance;
+    at = Object.getPrototypeOf(at) as object | null;
+  }
+  return undefined;
+}
+
 export const cells = coreFeature({
   name: "cells",
   install: (host: FeatureHost): CellsApi => {
@@ -66,7 +78,7 @@ export const cells = coreFeature({
             setup: c.setup,
             prelude: c.prelude,
             code: c.code,
-            provenance: (c as unknown as { provenance?: Provenance }).provenance,
+            provenance: provenanceOf(c),
             since: textSince(c[CELL]),
           })),
       };

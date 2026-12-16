@@ -231,7 +231,7 @@ export function toNodes(markup: string, options: { foreign?: boolean } = {}): Do
   clean(box);
   const fragment = document.createDocumentFragment();
   // A foreign package's or document's server shows words only, with no link to click (D115).
-  if (options.foreign) {
+  if (Object.hasOwn(options, "foreign") && options.foreign) {
     fragment.append(textOf(box));
     return fragment;
   }

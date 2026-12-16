@@ -402,7 +402,8 @@ function hostFor(me: Parts, feature: Feature | CoreFeature, own: boolean): Featu
       },
       onReady: (ready) => hook(me.hosts.hooks.ready, () => ready()),
     },
-    emit: (name, detail, init = {}) => emit(me, own, name, detail, init.cancelable === true),
+    emit: (name, detail, init = {}) =>
+      emit(me, own, name, detail, ownKey(init, "cancelable") === true),
     state: (name, holds) => {
       if (me.disposed) throw new Error(`state(${name}): the playground was disposed`);
       if (!stateName(feature.name, own, name))

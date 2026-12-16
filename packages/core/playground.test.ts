@@ -12,6 +12,8 @@ import type { Program, Storage } from "./storage.ts";
 import type { EditorAdapter, EditorOptions } from "./editor.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 import { FEATURES } from "./features/table.ts";
+import type { FeatureHost } from "./model/feature.ts";
+import type { Model } from "./model/model.ts";
 
 /** Stands for the reader's press under Node (D115). */
 const reader = readerToken();
@@ -1181,6 +1183,44 @@ describe("the model under a polluted Object.prototype (D109)", () => {
     await pg.ready;
     await polluted({ timeout: 1e9 }, () => pg.run("run"));
     expect(limits).toEqual([undefined]);
+  });
+
+  it("makes no change the reader's and no part the page's (D115)", async () => {
+    const { pg } = rig();
+    await pg.ready;
+    await polluted({ as: "reader" }, async () =>
+      pg.applyChanges([{ from: 0, to: 0, insert: "a" }]),
+    );
+    expect(pg.provenance).toBe("foreign");
+    pg.code = "mine";
+    // A site's feature whose part does not say who wrote it; the facade is the model underneath.
+    (pg as unknown as Model).use({
+      name: "acme.part",
+      install: (host: FeatureHost) =>
+        host.document.contribute(() => ({ before: [{ name: "x", code: "evil()" }] })),
+    });
+    await polluted({ provenance: "page", since: 0 }, () =>
+      expect(pg.run()).rejects.toMatchObject({ code: "foreign-code" }),
+    );
+  });
+
+  it("is no press, no input and no action of a run", async () => {
+    const { pg, engine } = rig();
+    await pg.ready;
+    await polluted({ stdin: "evil", takes: ["stdin"], action: { id: "a", item: "i" } }, () =>
+      pg.run("run"),
+    );
+    expect(engine.produced).toHaveLength(1);
+    expect(engine.produced[0]).not.toHaveProperty("stdin");
+    expect(engine.actions).toEqual([]);
+    const other = rig();
+    other.pg.loadText("theirs", { provenance: "foreign" });
+    await other.pg.ready;
+    await polluted({ by: reader }, async () => {
+      await expect(other.pg.run()).rejects.toMatchObject({ code: "foreign-code" });
+      await other.pg.activate().catch(() => {});
+    });
+    expect(other.engine.activations).toEqual([]);
   });
 });
 
