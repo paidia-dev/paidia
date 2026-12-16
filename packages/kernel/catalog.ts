@@ -247,7 +247,9 @@ export class Catalog {
       throw new PlaygroundError("package-invalid", `${url.href}: ${formatIssues(result.issues)}`, {
         url: url.href,
       });
-    return result.value;
+    // Frozen to its leaves, as a manifest is (D141): `layout()` and each entry hand it out, and
+    // `#load` reads each package's `path` and `hash` from it.
+    return freeze(result.value);
   }
 
   /**

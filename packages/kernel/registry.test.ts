@@ -167,6 +167,14 @@ describe("the registry", () => {
     const file = manifest.workers[0]?.variants[0]?.files[0] as { bytes: number };
     expect(() => Object.assign(file, { bytes: 2 })).toThrow(TypeError);
     expect(manifest.aliases).toEqual([]);
+    // So is the directory's index, which the catalog reads each package's path and hash from.
+    const catalog = new Catalog("https://example.test/pg/");
+    const index = await catalog.layout();
+    expect((await catalog.language("toy")).index).toBe(index);
+    const listed = index.packages[0] as { path: string };
+    expect(listed.path).toBe("toy");
+    expect(() => Object.assign(listed, { path: "elsewhere" })).toThrow(TypeError);
+    expect(() => (index.packages as unknown[]).push({})).toThrow(TypeError);
   });
 });
 
