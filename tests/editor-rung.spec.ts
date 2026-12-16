@@ -315,11 +315,12 @@ async function keyedControl(page: Page, run: boolean): Promise<void> {
       name: "test.keyed",
       key: "Mod-Shift-9",
       state: () => ({ label: "Keyed" }),
-      press: async (pg: { run(): Promise<unknown> }, event: KeyboardEvent) => {
+      press: async (pg: { run(o: { by: Event }): Promise<unknown> }, event: KeyboardEvent) => {
         const seen: Record<string, unknown> = { type: event.type, trusted: event.isTrusted };
         w.pressed.push(seen);
+        // The key's own event is handed on: a site's key is no act of the reader's.
         if (run)
-          seen["run"] = await pg.run().then(
+          seen["run"] = await pg.run({ by: event }).then(
             () => "ran",
             (e: { code?: string }) => e.code ?? String(e),
           );
