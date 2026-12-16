@@ -108,34 +108,38 @@ describe("the model on the session, over the echo package", () => {
     const { pg } = rig(echo.channel, echo.manifest, { setup: "setup line", code: "Echo keys" });
     await pg.ready;
     // Nothing runs yet: queries answer nothing, and no capability is offered.
-    expect(await pg.hover(0)).toBeNull();
-    expect(pg.capabilities.hover).toBe(false);
+    expect(await (await pg.feature("lsp")).hover(0)).toBeNull();
+    expect(pg.snapshot.capabilities.hover).toBe(false);
     expect(pg.snapshot.capabilities.hover).toBe(false);
     await pg.activate();
     expect(pg.state.server).toBe("ready");
-    expect(pg.capabilities).toMatchObject({ hover: true, completion: true, format: false });
+    expect(pg.snapshot.capabilities).toMatchObject({
+      hover: true,
+      completion: true,
+      format: false,
+    });
     expect(pg.snapshot.capabilities.hover).toBe(true);
 
-    const hover = await pg.hover(1);
+    const hover = await (await pg.feature("lsp")).hover(1);
     expect(hover?.text).toBe("echo: 20 characters");
     expect(hover?.html).toContain("echo: 20 characters");
-    expect((await pg.complete({ line: 0, character: 0 })).map((c) => c.label)).toEqual([
-      "echo",
-      "shout",
-      "echo-back",
-    ]);
-    expect((await pg.signatureHelp(0))?.signatures[0]?.label).toBe("echo(text)");
+    expect(
+      (await (await pg.feature("lsp")).complete({ line: 0, character: 0 })).map((c) => c.label),
+    ).toEqual(["echo", "shout", "echo-back"]);
+    expect((await (await pg.feature("lsp")).signatureHelp(0))?.signatures[0]?.label).toBe(
+      "echo(text)",
+    );
     // The server's hint is on the document's second line; the reader's code starts there.
-    expect(await pg.inlayHints()).toEqual([
+    expect(await (await pg.feature("lsp")).inlayHints()).toEqual([
       { position: { line: 0, character: 9 }, label: ": 9", paddingLeft: true },
     ]);
-    const [where] = await pg.definition(3);
+    const [where] = await (await pg.feature("lsp")).definition(3);
     // The echo server points at the document's first line: the hidden setup.
     expect(where).toMatchObject({ own: true, range: { part: "setup" } });
     // Nothing offered, nothing asked.
-    expect(await pg.foldingRanges()).toEqual([]);
-    expect(await pg.format()).toBe(false);
-    expect(await pg.rename(0, "x")).toBe(0);
+    expect(await (await pg.feature("lsp")).foldingRanges()).toEqual([]);
+    expect(await (await pg.feature("lsp")).format()).toBe(false);
+    expect(await (await pg.feature("lsp")).rename(0, "x")).toBe(0);
   });
 
   it("settles diagnostics for the document now, in code terms, without an editor", async () => {
@@ -146,7 +150,7 @@ describe("the model on the session, over the echo package", () => {
     pg.code = "fine\n!wrong";
     const events: number[] = [];
     pg.addEventListener("playground-diagnostics", (e) => events.push(e.detail.diagnostics.length));
-    const settled = await pg.diagnosticsSettled();
+    const settled = await (await pg.feature("lsp")).diagnosticsSettled();
     expect(settled.map((d) => [d.message, d.range.start.line])).toEqual([["a bang", 1]]);
     expect(pg.snapshot.diagnostics).toEqual(settled);
     expect(events.at(-1)).toBe(1);
@@ -158,7 +162,7 @@ describe("the model on the session, over the echo package", () => {
     const { pg } = rig(echo.channel, echo.manifest, { code: "a" });
     await pg.activate();
     pg.code = "Echo again";
-    expect((await pg.hover(0))?.text).toBe("echo: 10 characters");
+    expect((await (await pg.feature("lsp")).hover(0))?.text).toBe("echo: 10 characters");
   });
 
   it("gives the session the page's locale for the worker's initialize (D81, D84)", async () => {
@@ -257,7 +261,7 @@ describe("the model's edits from the server", () => {
     await vi.waitFor(() => expect(told().join()).toContain("xlet a = 1"));
     // Another's change, which nobody pressed for, is held back; the server still has the old text.
     pg.applyChanges([{ from: 0, to: 4, insert: "SECRET" }]);
-    await pg.hover(0).catch(() => {});
+    await (await pg.feature("lsp")).hover(0).catch(() => {});
     expect(told().join()).not.toContain("SECRET");
     const at = uri(server.seen.find((m) => m.method === "textDocument/didOpen")?.params ?? {});
     server.push({
@@ -278,7 +282,7 @@ describe("the model's edits from the server", () => {
     );
     const changes: unknown[] = [];
     pg.addEventListener("playground-change", (e) => changes.push(e.detail.by));
-    expect(await pg.format()).toBe(true);
+    expect(await (await pg.feature("lsp")).format()).toBe(true);
     expect(pg.code).toBe("LET x = 1");
     expect(changes).toEqual(["host"]);
     // An edit in the setup line refuses the whole.
@@ -286,11 +290,11 @@ describe("the model's edits from the server", () => {
       { range: range(0, 0, 1), newText: "H" },
       { range: range(1, 0, 1), newText: "l" },
     ];
-    expect(await pg.format()).toBe(false);
+    expect(await (await pg.feature("lsp")).format()).toBe(false);
     expect(pg.code).toBe("LET x = 1");
     // A read-only playground is not edited.
     const ro = await active({ "textDocument/formatting": () => [] }, { readOnly: true });
-    expect(await ro.pg.format()).toBe(false);
+    expect(await (await ro.pg.feature("lsp")).format()).toBe(false);
   });
 
   it("renames, counting the edits, and offers fixes that only apply to the code they were made for", async () => {
@@ -322,13 +326,13 @@ describe("the model's edits from the server", () => {
       { code: "let x = x" },
     );
     // The test's uri depends on the model's serial: read it from what the session opened.
-    const actions = await pg.codeActions({ from: 0, to: 3 });
+    const actions = await (await pg.feature("lsp")).codeActions({ from: 0, to: 3 });
     expect(actions.map((a) => a.title)).toEqual(["Use const"]);
-    expect(await pg.applyCodeAction(actions[0] as never)).toBe(true);
+    expect(await (await pg.feature("lsp")).applyCodeAction(actions[0] as never)).toBe(true);
     expect(pg.code).toBe("const x = x");
     // The code moved on: the same action is stale.
-    expect(await pg.applyCodeAction(actions[0] as never)).toBe(false);
-    expect(await pg.rename(4, "y")).toBe(2);
-    expect(await pg.foldingRanges()).toEqual([{ startLine: 0, endLine: 2 }]);
+    expect(await (await pg.feature("lsp")).applyCodeAction(actions[0] as never)).toBe(false);
+    expect(await (await pg.feature("lsp")).rename(4, "y")).toBe(2);
+    expect(await (await pg.feature("lsp")).foldingRanges()).toEqual([{ startLine: 0, endLine: 2 }]);
   });
 });

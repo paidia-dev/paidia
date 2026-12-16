@@ -62,6 +62,15 @@
 | the `playground-input` event with no detail | `detail` is `{ output }`, the output whose inputs changed | none |
 | an editor of the site's own (`attach(host, { editor })`) offered `setServer`, `link`, `mark`, `decorate`, `diagnostics()` and `onDiagnostics()`, and took the options `disable` and `onHover` | nothing calls them: the language server's session and the marks reach an editor as the features' parts, through `extend()` (D138) | none: drop them, and offer `extend()` for the session and the marks |
 | `setServer((start, disable) => sessionExtensions(s, start, disable))` on the built-in editor | `editor.extend(sessionExtensions(s, start, disable))`; the `lsp` feature does this for each editor itself | none |
+| `pg.hover(at)`, `inlayHints`, `diagnosticsSettled`, `complete`, `signatureHelp`, `definition`, `references`, `highlights`, `foldingRanges`, `codeActions`, `applyCodeAction`, `format`, `rename`, `command` on a `Playground` | the `lsp` feature's: `(await pg.feature("lsp")).hover(at)` | `s/\bpg\.(hover\|complete\|format\|rename)(/(await pg.feature("lsp")).\1(/g` (with `-E`; the same for each name) |
+| `pg.mark(ranges)`, `pg.link(ranges)` | `(await pg.feature("marks")).mark(ranges)`; a call once it is in is synchronous | none |
+| `pg.diff(a, b)`, `pg.pin(output)` | `(await pg.feature("diff")).diff(a, b)`, `.pin(output)` | none |
+| `pg.examples()` | `(await pg.feature("examples")).list()` | none |
+| `pg.flush()`, `pg.clearStored()`, `pg.openKey(key, fallback)` | the `storage` feature's: `(await pg.feature("storage")).flush()` | none |
+| `pg.shareLink()` | `(await pg.feature("share")).shareLink()` | none |
+| `pg.nameRemoteHost(element, options)` | `(await pg.feature("remote")).nameRemoteHost(element, options)`; the feature is there only with a remote | none |
+| `model.hasFeature(name)` | `model.installed(name) !== undefined`, which does not load it either | `s/\.hasFeature(\([^)]*\))/.installed(\1) !== undefined/g` |
+| `pg.diagnostics`, `pg.capabilities`, `pg.marked`, `pg.linked`, `pg.hovered`, `pg.uses` | the snapshot's keys: `pg.snapshot.diagnostics`; reading one no longer loads the `marks` feature | `s/\bpg\.(diagnostics\|capabilities\|marked\|linked\|hovered\|uses)\b/pg.snapshot.\1/g` (with `-E`) |
 
 ## The npm package in two trees (D135)
 

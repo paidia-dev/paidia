@@ -1,15 +1,13 @@
 /**
- * The facade (docs/plan.md D117): `createPlayground()` gives today's whole interface, every
- * documented method and snapshot key, over the model core (`./model/model.ts`). A method that
- * belongs to a feature loads it; a bundler that imports `createModel` instead holds the core
- * and the features it names. The core's own members come from `Model`.
+ * The facade (docs/plan.md D117, D137): `createPlayground()` gives the model core
+ * (`./model/model.ts`) with the core's table of features and the site's, and every feature's
+ * snapshot key from the start. A feature's methods are reached through `feature(name)`, which
+ * loads it; a bundler that imports `createModel` instead holds the core and the features it names.
  */
 
 import type { By, CatalogView } from "../kernel/index.ts";
 import { own } from "../protocol/freeze.ts";
-import type { RangeInput } from "../data/snapshot.ts";
-import type { OutputDecl, Position, Range } from "../protocol/index.ts";
-import type { Use } from "./cells.ts";
+import type { OutputDecl, Range } from "../protocol/index.ts";
 import type { TextChange } from "./changes.ts";
 import type { EditorFactory, Keymap } from "./editor.ts";
 import type { Token } from "./highlight.ts";
@@ -20,7 +18,7 @@ import type {
   PlaygroundEventListener,
 } from "./model/events.ts";
 import type { Disposer, FeatureApis } from "./model/feature.ts";
-import { Model, optionsOf } from "./model/model.ts";
+import { Model } from "./model/model.ts";
 import type {} from "./features/lsp.ts";
 import type {} from "./features/share.ts";
 import type {} from "./features/examples.ts";
@@ -33,18 +31,9 @@ import type {} from "./features/degradations.ts";
 import type {} from "./features/input.ts";
 import type {} from "./features/argv.ts";
 import type {} from "./features/stored.ts";
-import type { LineDiff } from "./diff.ts";
 import type {
-  CodeAction,
-  CodeLocation,
   CodeRange,
-  CompletionItem,
-  Diagnostic,
-  DocumentHighlight,
   EditorRung,
-  FoldingRange,
-  Hover,
-  InlayHint,
   ItemsDetail,
   LanguageInfo,
   Live,
@@ -60,9 +49,8 @@ import type {
   Run,
   RunOptions,
   RunResult,
-  SignatureHelp,
 } from "./model/types.ts";
-import { type Capabilities, NO_CAPABILITIES } from "./queries/capabilities.ts";
+import { NO_CAPABILITIES } from "./queries/capabilities.ts";
 import type { Provenance } from "./storage.ts";
 import type { Selection } from "./store.ts";
 
@@ -81,7 +69,7 @@ export type PlaygroundCoreSnapshot = ModelSnapshot &
 /**
  * What a model from `createModel()` and a `Playground` both are (D117, D138): the core's members
  * and `feature()`, through which a feature's API is reached. A control's press gets one
- * (`Control.press`). A `Playground` adds the features' methods as its own.
+ * (`Control.press`). A `Playground` adds every feature's snapshot keys from the start.
  */
 export interface PlaygroundCore extends EventTarget {
   readonly language: LanguageInfo | undefined;
@@ -209,77 +197,16 @@ export interface PlaygroundCore extends EventTarget {
   ): void;
 }
 
-/** The playground of `createPlayground()`: the core, with every feature's keys and methods as its own. */
+/**
+ * The playground of `createPlayground()`: the core, with every feature's snapshot keys from the
+ * start, empty until the feature is in. A feature's methods are reached through `feature()`.
+ */
 export interface Playground extends PlaygroundCore {
   /** Immutable; the same object until something changes. Also `getSnapshot()`. */
   readonly snapshot: PlaygroundSnapshot;
   getSnapshot(): PlaygroundSnapshot;
   /** One part of the snapshot, identical while that part does not change. */
   select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T>;
-  readonly diagnostics: readonly Diagnostic[];
-  /** The cells it builds on that exist now, as `snapshot.uses`. */
-  readonly uses: readonly Use[];
-  /**
-   * Registers an element that names the remote's host (D115): a press through it, connected,
-   * visible and showing the host, may send code to the site's remote; with `question`, it is the
-   * blocking question's button, the only agreement a foreign document takes. The function
-   * returned unregisters it. Nothing without a remote.
-   */
-  nameRemoteHost(element: Element, options?: { question?: boolean }): () => void;
-  hover(at: number | Position, options?: { part?: "setup" | "prelude" }): Promise<Hover | null>;
-  inlayHints(range?: RangeInput): Promise<InlayHint[]>;
-  /** What the server answers now. */
-  readonly capabilities: Capabilities;
-  /**
-   * The server's diagnostics for the document as it is now: once it publishes
-   * for this version, or one second after the last change from a server that
-   * gives no version.
-   */
-  diagnosticsSettled(): Promise<readonly Diagnostic[]>;
-  /** The queries below need the `full` editor rung and a server that answers; without, they give nothing (null, `[]`, `false`, 0). */
-  complete(at: number | Position): Promise<CompletionItem[]>;
-  signatureHelp(at: number | Position): Promise<SignatureHelp | null>;
-  definition(at: number | Position): Promise<CodeLocation[]>;
-  references(
-    at: number | Position,
-    options?: { includeDeclaration?: boolean },
-  ): Promise<CodeLocation[]>;
-  highlights(at: number | Position): Promise<DocumentHighlight[]>;
-  foldingRanges(): Promise<FoldingRange[]>;
-  codeActions(range: RangeInput, options?: { only?: readonly string[] }): Promise<CodeAction[]>;
-  /** Applies a fix as the reader's edit; false when the code changed since it was offered. */
-  applyCodeAction(action: CodeAction): Promise<boolean>;
-  /** Formats the code, or `range` of it, as the reader's edit; true when applied (or already formatted). */
-  format(options?: { range?: RangeInput }): Promise<boolean>;
-  /** Renames the symbol at `at`; the number of edits applied (0: refused). */
-  rename(at: number | Position, newName: string): Promise<number>;
-  /**
-   * Opens the editor's own box for a request that needs the reader's input, at the cursor: the
-   * new name of a rename, or the list of code actions. False without the `full` editor, a
-   * server that offers it, or in a read-only editor (D94).
-   */
-  command(name: "rename" | "code-actions"): Promise<boolean>;
-  mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
-  /** What hovering an output marks (an item's range); `null` clears. */
-  link(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
-  /**
-   * The lines of output `a` against output `b`, each an output's id or a snapshot of one
-   * (`snapshot.pinned` holds the pinned ones): a line diff of what the items say as text (D90).
-   */
-  diff(a: string | OutputSnapshot, b: string | OutputSnapshot): Promise<LineDiff>;
-  /** Holds the output's result as it is now, to compare later ones with (`snapshot.pinned`); `false` lets it go. */
-  pin(output: string, pinned?: boolean): Promise<void>;
-  readonly marked: readonly CodeRange[];
-  readonly linked: readonly CodeRange[];
-  /** The place under the pointer in the editor, as an empty range. */
-  readonly hovered: CodeRange | undefined;
-  /** The package's examples. */
-  examples(): Promise<{ name: string; code: string }[]>;
-  flush(): Promise<void>;
-  clearStored(): Promise<void>;
-  shareLink(): Promise<string>;
-  /** Switches to the program kept under `key`; where none is, to `fallback`, which is saved only once the reader edits it. */
-  openKey(key: string, fallback: string): Promise<void>;
 }
 
 /** The snapshot keys of the features, empty until one is installed. */
@@ -298,8 +225,8 @@ const EMPTY = {
 };
 
 /**
- * The playground: the model core with every documented method. A feature's methods load the
- * feature (`feature(name)`) and call it; its snapshot keys are there from the start, empty.
+ * The playground: the model core with the features' table and their snapshot keys, there from
+ * the start, empty. Changes to a feature's options reach the feature.
  */
 class PlaygroundFacade extends Model implements Playground {
   readonly #ready: Promise<void>;
@@ -312,12 +239,6 @@ class PlaygroundFacade extends Model implements Playground {
     this.#ready = super.ready.then(() => this.whenInstalled());
     // A rejection nobody reads is not an unhandled one: `ready` is what reports it.
     this.#ready.catch(() => {});
-  }
-
-  /** The page asked for the reader's edits to be kept. */
-  #stores(): boolean {
-    const storage = optionsOf(this).storage;
-    return storage !== undefined && storage !== "none";
   }
 
   /** The package is loaded and the features the page's options name are installed. */
@@ -347,139 +268,13 @@ class PlaygroundFacade extends Model implements Playground {
     return super.select(pick as (snapshot: ModelSnapshot) => T);
   }
 
-  // ---- storage and share
-  async flush(): Promise<void> {
-    if (this.#stores()) await (await this.feature("storage")).flush();
-  }
-  async clearStored(): Promise<void> {
-    if (this.#stores()) await (await this.feature("storage")).clearStored();
-  }
-  async openKey(key: string, fallback: string): Promise<void> {
-    await (await this.feature("storage")).openKey(key, fallback);
-  }
-  async shareLink(): Promise<string> {
-    return (await this.feature("share")).shareLink();
-  }
-
-  async examples() {
-    return (await this.feature("examples")).list();
-  }
-
-  nameRemoteHost(element: Element, options?: { question?: boolean }): () => void {
-    let off: (() => void) | undefined;
-    let gone = false;
-    // Nothing without a remote: the feature is in once the package is, if it has one.
-    void this.ready.then(
-      async () => {
-        if (gone || !this.hasFeature("remote")) return;
-        off = (await this.feature("remote")).nameRemoteHost(element, options);
-      },
-      () => {},
-    );
-    return () => {
-      gone = true;
-      off?.();
-    };
-  }
-
   // ---- cells
-  get uses(): readonly Use[] {
-    return this.snapshot.uses;
-  }
   override get dependsOn(): readonly (Playground | string)[] {
     return super.dependsOn;
   }
   override set dependsOn(value: readonly (Playground | string)[]) {
     super.dependsOn = value;
     if (value.length > 0) void this.feature("cells").catch(() => {});
-  }
-
-  // ---- marks
-  // Paid for by use: the feature is fetched by the first call that marks or links, or the first
-  // read of what is marked, linked or hovered (an item with ranges reads them). A call made
-  // before it is in waits for it; after, it is as synchronous as it always was.
-  #readMarks(): void {
-    if (!this.installed("marks")) void this.feature("marks").catch(() => {});
-  }
-  get marked(): readonly CodeRange[] {
-    this.#readMarks();
-    return this.snapshot.marked;
-  }
-  get linked(): readonly CodeRange[] {
-    this.#readMarks();
-    return this.snapshot.linked;
-  }
-  get hovered(): CodeRange | undefined {
-    this.#readMarks();
-    return this.snapshot.hovered;
-  }
-  mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void {
-    const marks = this.installed("marks");
-    if (marks) marks.mark(ranges, options);
-    else void this.feature("marks").then((f) => f.mark(ranges, options));
-  }
-  link(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void {
-    const marks = this.installed("marks");
-    if (marks) marks.link(ranges, options);
-    else void this.feature("marks").then((f) => f.link(ranges, options));
-  }
-
-  // ---- diff
-  async diff(a: string | OutputSnapshot, b: string | OutputSnapshot): Promise<LineDiff> {
-    return (await this.feature("diff")).diff(a, b);
-  }
-  async pin(output: string, pinned = true): Promise<void> {
-    (await this.feature("diff")).pin(output, pinned);
-  }
-
-  // ---- lsp
-  get diagnostics(): readonly Diagnostic[] {
-    return this.snapshot.diagnostics;
-  }
-  get capabilities(): Capabilities {
-    return this.snapshot.capabilities;
-  }
-  async hover(at: number | Position, options?: { part?: "setup" | "prelude" }) {
-    return (await this.feature("lsp")).hover(at, options);
-  }
-  async inlayHints(range?: RangeInput) {
-    return (await this.feature("lsp")).inlayHints(range);
-  }
-  async diagnosticsSettled() {
-    return (await this.feature("lsp")).diagnosticsSettled();
-  }
-  async complete(at: number | Position) {
-    return (await this.feature("lsp")).complete(at);
-  }
-  async signatureHelp(at: number | Position) {
-    return (await this.feature("lsp")).signatureHelp(at);
-  }
-  async definition(at: number | Position) {
-    return (await this.feature("lsp")).definition(at);
-  }
-  async references(at: number | Position, options?: { includeDeclaration?: boolean }) {
-    return (await this.feature("lsp")).references(at, options);
-  }
-  async highlights(at: number | Position) {
-    return (await this.feature("lsp")).highlights(at);
-  }
-  async foldingRanges() {
-    return (await this.feature("lsp")).foldingRanges();
-  }
-  async codeActions(range: RangeInput, options?: { only?: readonly string[] }) {
-    return (await this.feature("lsp")).codeActions(range, options);
-  }
-  async applyCodeAction(action: CodeAction) {
-    return (await this.feature("lsp")).applyCodeAction(action);
-  }
-  async format(options?: { range?: RangeInput }) {
-    return (await this.feature("lsp")).format(options);
-  }
-  async rename(at: number | Position, newName: string) {
-    return (await this.feature("lsp")).rename(at, newName);
-  }
-  async command(name: "rename" | "code-actions") {
-    return (await this.feature("lsp")).command(name);
   }
 }
 

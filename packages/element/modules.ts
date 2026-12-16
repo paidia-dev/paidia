@@ -413,10 +413,7 @@ export const MODULES = {
   },
   marks: {
     holds: "the `marks` feature (D117): ranges a site marks or links, and the pointer's",
-    by: [
-      "`mark()` or `link()`, or the first read of what is marked, linked or hovered (an item with ranges)",
-      "a playground with `markers` or `bands` (D90)",
-    ],
+    by: ['`feature("marks")`, an item with ranges', "a playground with `markers` or `bands` (D90)"],
     loads: "active",
     needs: ["playground"],
     entry: "core/features/marks.ts",
@@ -467,7 +464,7 @@ export const MODULES = {
   diff: {
     holds:
       "the `diff` feature (D90): the line diff of two outputs and the pinned result a compare reads",
-    by: ["`diff()` or `pin()`, a `<paidia-output compare>`, the Pin control"],
+    by: ['`feature("diff")`, a `<paidia-output compare>`, the Pin control'],
     loads: "use",
     needs: ["playground"],
     entry: "core/features/diff.ts",
@@ -574,7 +571,7 @@ export const MODULES = {
   },
   examples: {
     holds: "the `examples` feature (D117): the package's example programs",
-    by: ["the examples menu, `examples()`"],
+    by: ['the examples menu, `feature("examples")`'],
     loads: "active",
     needs: ["playground"],
     entry: "core/features/examples.ts",

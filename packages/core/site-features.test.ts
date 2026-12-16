@@ -87,7 +87,10 @@ describe("the site's features (D124, D137)", () => {
     const said = error.mock.calls.map((c) => String(c[0]));
     error.mockRestore();
     const installed = ["acme.ok", "acme.named", "acme.elsewhere", "acme.throws", "acme.misnamed"];
-    expect(installed.filter((name) => pg.hasFeature(name))).toEqual(["acme.ok", "acme.named"]);
+    expect(installed.filter((name) => pg.installed(name as never) !== undefined)).toEqual([
+      "acme.ok",
+      "acme.named",
+    ]);
     expect(said.toSorted()).toEqual([
       "the feature acme.misnamed did not load:",
       "the feature acme.throws: when() threw:",
@@ -120,9 +123,9 @@ describe("the site's features (D124, D137)", () => {
     proto["readOnly"] = true;
     const pg = playground();
     await pg.ready;
-    expect(pg.hasFeature("autorun")).toBe(false);
-    expect(pg.hasFeature("share")).toBe(false);
-    expect(pg.hasFeature("acme.options")).toBe(true);
+    expect(pg.installed("autorun" as never) !== undefined).toBe(false);
+    expect(pg.installed("share" as never) !== undefined).toBe(false);
+    expect(pg.installed("acme.options" as never) !== undefined).toBe(true);
     expect(pg.readOnly).toBe(false);
     expect(Object.getPrototypeOf(seen)).toBe(null);
     expect(seen?.["autorun"]).toBeUndefined();
@@ -133,7 +136,7 @@ describe("the site's features (D124, D137)", () => {
     const live = pg.live;
     pg.update({ label: "a" });
     await pg.whenInstalled();
-    expect(pg.hasFeature("storage")).toBe(false);
+    expect(pg.installed("storage" as never) !== undefined).toBe(false);
     expect(pg.live).toBe(live);
   });
 });

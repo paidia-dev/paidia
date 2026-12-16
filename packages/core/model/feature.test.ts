@@ -108,8 +108,8 @@ describe("a feature on the model core", () => {
     expect(model.use(top)).toBe(model.use(top));
     expect(model.use(base)).toEqual({ base: true });
     expect(order).toEqual(["base", "top"]);
-    expect(model.hasFeature("acme.top")).toBe(true);
-    expect(model.hasFeature("acme.other")).toBe(false);
+    expect(model.installed("acme.top" as never) !== undefined).toBe(true);
+    expect(model.installed("acme.other" as never) !== undefined).toBe(false);
   });
 
   it("gives a site's feature the package's facts and a copy of its directory, once loaded (D137)", async () => {

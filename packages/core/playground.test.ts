@@ -213,10 +213,24 @@ describe("the model: loading", () => {
     expect(pg.language).toMatchObject({ id: "toy", name: "Toy", download: 1000 });
     expect(pg.outputs.map((o) => o.id)).toEqual(["run", "lines", "tree", "both"]);
     // Queries answer from what runs: nothing.
-    expect(await pg.hover(0)).toBeNull();
-    expect(await pg.inlayHints()).toEqual([]);
-    expect(pg.diagnostics).toEqual([]);
+    expect(await (await pg.feature("lsp")).hover(0)).toBeNull();
+    expect(await (await pg.feature("lsp")).inlayHints()).toEqual([]);
+    expect(pg.snapshot.diagnostics).toEqual([]);
     expect(engine.activations).toHaveLength(0);
+  });
+
+  it("reaches a feature's methods only through feature(); its snapshot keys are there from the start (D137)", async () => {
+    const { pg } = rig();
+    const gone = [
+      ...["hover", "inlayHints", "diagnosticsSettled", "complete", "signatureHelp", "definition"],
+      ...["references", "highlights", "foldingRanges", "codeActions", "applyCodeAction", "format"],
+      ...["rename", "command", "mark", "link", "diff", "pin", "examples", "flush", "clearStored"],
+      ...["openKey", "shareLink", "nameRemoteHost", "diagnostics", "capabilities", "marked"],
+      ...["linked", "hovered", "uses"],
+    ];
+    expect(gone.filter((name) => name in pg)).toEqual([]);
+    expect(pg.snapshot).toMatchObject({ diagnostics: [], marked: [], uses: [] });
+    expect(typeof (await pg.feature("lsp")).hover).toBe("function");
   });
 
   it("rejects what needs a package that failed, instead of hanging", async () => {
@@ -474,8 +488,8 @@ describe("the model: the editor ladder (D114)", () => {
       expect(initialize[0]?.params?.["capabilities"]).not.toHaveProperty("textDocument");
       expect(messages.filter((m) => m.method === "textDocument/didOpen")).toHaveLength(1);
       expect(pg.state.server).toBe("none");
-      expect(pg.capabilities.hover).toBe(false);
-      expect(await pg.hover(0)).toBeNull();
+      expect(pg.snapshot.capabilities.hover).toBe(false);
+      expect(await (await pg.feature("lsp")).hover(0)).toBeNull();
       pg.code = "let y = 2";
       await pg.run("run");
       expect(sent(engine).at(-1)).toMatchObject({
@@ -490,10 +504,10 @@ describe("the model: the editor ladder (D114)", () => {
   it("implies read-only with no editor, and refuses format and rename there", async () => {
     const { pg } = rig({ editor: "none" });
     await pg.ready;
-    expect(await pg.format()).toBe(false);
-    expect(await pg.rename(0, "x")).toBe(0);
+    expect(await (await pg.feature("lsp")).format()).toBe(false);
+    expect(await (await pg.feature("lsp")).rename(0, "x")).toBe(0);
     expect(
-      await pg.applyCodeAction({
+      await (await pg.feature("lsp")).applyCodeAction({
         title: "t",
         kind: "quickfix",
         code: pg.code,
@@ -508,7 +522,7 @@ describe("the model: the editor ladder (D114)", () => {
     expect(pg.readOnly).toBe(true);
     pg.edit({ editor: "basic" });
     expect(pg.readOnly).toBe(false);
-    expect(await pg.format()).toBe(false);
+    expect(await (await pg.feature("lsp")).format()).toBe(false);
     const full = rig({ readOnly: true });
     expect(full.pg.readOnly).toBe(true);
     full.pg.edit();
@@ -700,7 +714,7 @@ describe("the model: code, events and subscription", () => {
     expect(count).toBeGreaterThan(after);
     off();
     const frozen = count;
-    pg.mark([{ from: 0, to: 1 }]);
+    (await pg.feature("marks")).mark([{ from: 0, to: 1 }]);
     expect(count).toBe(frozen);
   });
 
@@ -720,21 +734,21 @@ describe("the model: code, events and subscription", () => {
   it("marks and links in the reader's terms, and says so in playground-link", async () => {
     const { pg } = rig({ setup: "S", code: "hello\nworld" });
     await pg.ready;
-    await pg.feature("marks");
+    const marks = await pg.feature("marks");
     const links: unknown[] = [];
     pg.addEventListener("playground-link", (e) => links.push(e.detail));
-    pg.mark([{ start: { line: 1, character: 0 }, end: { line: 1, character: 5 } }]);
-    expect(pg.marked).toEqual([
+    marks.mark([{ start: { line: 1, character: 0 }, end: { line: 1, character: 5 } }]);
+    expect(pg.snapshot.marked).toEqual([
       { from: 6, to: 11, start: { line: 1, character: 0 }, end: { line: 1, character: 5 } },
     ]);
-    pg.link([{ from: 0, to: 5 }]);
-    pg.mark(null);
+    marks.link([{ from: 0, to: 5 }]);
+    marks.mark(null);
     expect(links).toMatchObject([
       { origin: "mark", ranges: [{ from: 6 }] },
       { origin: "hover", ranges: [{ from: 0 }] },
       { origin: "mark", ranges: null },
     ]);
-    expect(() => pg.mark([{ from: -1, to: 2 }])).toThrow(RangeError);
+    expect(() => marks.mark([{ from: -1, to: 2 }])).toThrow(RangeError);
   });
 
   it("converts an item's document range to code terms", async () => {
@@ -805,9 +819,10 @@ describe("the model: storage", () => {
     await pg.ready;
     // A model without an editor has no reader's typing: the editor's change path marks it.
     pg as unknown as { "#x"?: never };
-    await pg.flush();
+    const stored = await pg.feature("storage");
+    await stored.flush();
     expect(saves).toEqual([]);
-    await pg.clearStored();
+    await stored.clearStored();
     expect(map.has("k")).toBe(false);
   });
 
@@ -1025,9 +1040,9 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
       files: [{ name: "main", text: "own" }],
       provenance: "reader",
     });
-    await b.pg.openKey("own", "fallback");
+    await (await b.pg.feature("storage")).openKey("own", "fallback");
     expect(b.pg.provenance).toBe("reader");
-    await b.pg.openKey("nothing", "fallback");
+    await (await b.pg.feature("storage")).openKey("nothing", "fallback");
     expect(b.pg.provenance).toBe("page");
     expect(b.pg.code).toBe("fallback");
   });
@@ -1090,7 +1105,7 @@ describe("the model: examples", () => {
     vi.stubGlobal("fetch", async (url: URL) => new Response(`code of ${url.pathname}`));
     const m = manifest({ examples: [{ name: "One", path: "examples/one.toy" }] } as never);
     const { pg } = rig({}, m);
-    expect(await pg.examples()).toEqual([
+    expect(await (await pg.feature("examples")).list()).toEqual([
       { name: "One", code: "code of /pg/toy/examples/one.toy" },
     ]);
     vi.unstubAllGlobals();
@@ -1101,14 +1116,14 @@ describe("the model: snapshot", () => {
   it("is the same object until something changes, and `snapshot` is `getSnapshot()`", async () => {
     const { pg } = rig();
     await pg.ready;
-    await pg.feature("marks");
+    const marks = await pg.feature("marks");
     await settle();
     const first = pg.getSnapshot();
     expect(pg.snapshot).toBe(first);
     expect(pg.getSnapshot()).toBe(first);
     expect(first).toMatchObject({ phase: "static", code: "let x = 1" });
     expect(Object.keys(first.outputs)).toEqual(["run", "lines", "tree", "both"]);
-    pg.mark([{ from: 0, to: 1 }]);
+    marks.mark([{ from: 0, to: 1 }]);
     const second = pg.getSnapshot();
     expect(second).not.toBe(first);
     expect(second.version).toBeGreaterThan(first.version);
@@ -1120,13 +1135,13 @@ describe("the model: snapshot", () => {
   it("has a stable subscribe, called with nothing, once per microtask", async () => {
     const { pg } = rig();
     await pg.ready;
-    await pg.feature("marks");
+    const marks = await pg.feature("marks");
     await settle();
     expect(pg.subscribe).toBe(pg.subscribe);
     const calls: unknown[][] = [];
     pg.subscribe((...args: unknown[]) => calls.push(args));
-    pg.mark([{ from: 0, to: 1 }]);
-    pg.link([{ from: 1, to: 2 }]);
+    marks.mark([{ from: 0, to: 1 }]);
+    marks.link([{ from: 1, to: 2 }]);
     pg.code = "let y = 2";
     expect(calls).toEqual([]);
     await settle();
@@ -1583,7 +1598,7 @@ describe("the model: the remote's consent (D93)", () => {
     Object.assign(Object.prototype, { question: true });
     try {
       // The framework's Run names the host with no options (view/controls.ts).
-      const off = r.pg.nameRemoteHost({} as Element);
+      const off = (await r.pg.feature("remote")).nameRemoteHost({} as Element);
       await vi.waitFor(() => expect(questions).toEqual([false]));
       off();
     } finally {

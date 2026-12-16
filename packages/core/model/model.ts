@@ -544,14 +544,9 @@ export class Model extends EventTarget {
     return !event.defaultPrevented;
   }
 
-  /** The API of the built-in feature `name` if it is installed, else nothing (it does not load it). */
+  /** The API of the feature `name` if it is installed, else nothing (it does not load it). */
   installed<N extends keyof FeatureApis>(name: N): FeatureApis[N] | undefined {
     return this.#m.hosts.features.get(name) as FeatureApis[N] | undefined;
-  }
-
-  /** Whether the feature `name` is installed. */
-  hasFeature(name: string): boolean {
-    return this.#m.hosts.features.has(name);
   }
 
   /** Settles once the features this model started loading are in (a failed one is not waited for twice). */

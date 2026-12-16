@@ -178,16 +178,19 @@ test("readonly changes the editor in place and refuses edits, format and rename"
     page.evaluate(async () => {
       const el = document.getElementById("p") as unknown as {
         playground: {
-          format(): Promise<boolean>;
-          rename(at: number, name: string): Promise<number>;
+          feature(name: "lsp"): Promise<{
+            format(): Promise<boolean>;
+            rename(at: number, name: string): Promise<number>;
+          }>;
           readonly code: string;
         };
         activate(): Promise<void>;
       };
       await el.activate();
+      const lsp = await el.playground.feature("lsp");
       return {
-        format: await el.playground.format(),
-        rename: await el.playground.rename(0, "x"),
+        format: await lsp.format(),
+        rename: await lsp.rename(0, "x"),
         code: el.playground.code,
       };
     });

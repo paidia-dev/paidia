@@ -243,12 +243,13 @@ stable function; the listener gets no argument and runs at most once per microta
 `attach()` makes the editor: `eager` (default), `visible`, `idle` or `click`.
 
 **Queries without a view.** The model keeps the document open on the language server itself (the
-`editor` option's default rung, `full`), so no editor or element is needed: `await pg.activate()`, then `pg.hover(at)`, `pg.complete(at)`,
-`pg.signatureHelp(at)`, `pg.definition(at)`, `pg.references(at)`, `pg.highlights(at)`,
-`pg.foldingRanges()`, `pg.inlayHints()`, `pg.codeActions(range)`, `pg.format()`, `pg.rename(at, name)`
-and `await pg.diagnosticsSettled()` (the server's diagnostics for the document as it is now).
+`editor` option's default rung, `full`), so no editor or element is needed: `await pg.activate()`
+and `const lsp = await pg.feature("lsp")`, then `lsp.hover(at)`, `lsp.complete(at)`,
+`lsp.signatureHelp(at)`, `lsp.definition(at)`, `lsp.references(at)`, `lsp.highlights(at)`,
+`lsp.foldingRanges()`, `lsp.inlayHints()`, `lsp.codeActions(range)`, `lsp.format()`, `lsp.rename(at, name)`
+and `await lsp.diagnosticsSettled()` (the server's diagnostics for the document as it is now).
 Positions are in the reader's code; an edit that reaches hidden code is refused. A query asks only
-what the server offers (`pg.capabilities`, also in the snapshot, all false until it is ready) and
+what the server offers (`snapshot.capabilities`, all false until it is ready) and
 answers nothing before the engine runs. The editor is a client of the same session (docs/plan.md
 D85, D114); with `editor: "plain"`, `"basic"` or `"none"` there is no session and the queries answer nothing.
 
@@ -444,7 +445,7 @@ Marks (docs/fences.md): `markers="{2} ins={3} &quot;word&quot;"` marks lines and
 the static view alike, and they follow the text as it is edited; a `diff` fence runs its after
 text; `bands` colours the source ranges an output links to, the same number in the gutter and in
 the output. `<paidia-output compare="pinned">` shows what changed against the pinned result
-(`pin()`, or the Pin control), `compare="<output id>"` against another output; `layout="split"`
+(the `diff` feature's `pin()`, or the Pin control), `compare="<output id>"` against another output; `layout="split"`
 sets the sides apart. Pages that use none of these load none of this code (docs/plan.md D90).
 
 A host that keeps code and outputs in a shared document listens for `playground-change`,
@@ -452,7 +453,7 @@ A host that keeps code and outputs in a shared document listens for `playground-
 (which, as the Run button, produces every output that runs on Run, D56) or sets `code`
 (docs/plan.md D38). A page can start the language server on a reader's action
 without running anything (`activate()`, D54), pass a run its own parameters
-(`run(output, { args })`), keep ranges marked in the editor and every output (`mark(ranges)`), and
+(`run(output, { args })`), keep ranges marked in the editor and every output (the `marks` feature's `mark(ranges)`), and
 follow what is linked through `playground-link` (D52).
 
 ### In an npm build (the wrappers, Astro)
