@@ -59,4 +59,14 @@ describe("the paidia policy", () => {
       /must list `paidia`.*configure\(\{ frames: <their URL> \}\)/,
     );
   });
+
+  it("is not made from an element named `trustedTypes`: the markup goes in as text", async () => {
+    // Where the browser has no Trusted Types, an element whose id is `trustedTypes` is found under
+    // that name on the window.
+    Object.assign(globalThis, { trustedTypes: { id: "trustedTypes", tagName: "DIV" } });
+    const { setFrameDocument } = await import("./html.ts");
+    const iframe = frame();
+    setFrameDocument(iframe, "<p>plain");
+    expect(iframe.srcdoc).toBe("<p>plain");
+  });
 });

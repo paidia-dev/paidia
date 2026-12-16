@@ -32,10 +32,27 @@ let policy: ReturnType<TrustedTypes["createPolicy"]> | undefined;
  * lives in this module and is never handed out, so only this file's two sinks can use it.
  */
 function typed(text: string): string {
-  const types = (globalThis as { trustedTypes?: TrustedTypes }).trustedTypes;
-  if (types === undefined) return text;
+  if (policy === undefined) {
+    // The browser's API alone: where it has none, an element whose id is `trustedTypes` is found
+    // under that name on the window, and it makes no policy.
+    const types: unknown = (globalThis as { trustedTypes?: unknown }).trustedTypes;
+    const create =
+      typeof types === "object" && types !== null
+        ? (types as Partial<TrustedTypes>).createPolicy
+        : undefined;
+    if (typeof create !== "function") return text;
+    policy = make(types as TrustedTypes, create);
+  }
+  return policy.createHTML(text) as string;
+}
+
+/** The `paidia` policy, or the error that says what the page's `trusted-types` must list. */
+function make(
+  types: TrustedTypes,
+  create: TrustedTypes["createPolicy"],
+): ReturnType<TrustedTypes["createPolicy"]> {
   try {
-    policy ??= types.createPolicy("paidia", { createHTML: (input) => input });
+    return create.call(types, "paidia", { createHTML: (input) => input });
   } catch (cause) {
     const why = cause instanceof Error ? cause.message : String(cause);
     throw new Error(
@@ -43,7 +60,6 @@ function typed(text: string): string {
       { cause },
     );
   }
-  return policy.createHTML(text) as string;
 }
 
 const words = (text: string) => new Set(text.split(" "));
