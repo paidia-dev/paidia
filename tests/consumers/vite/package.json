@@ -5,13 +5,13 @@
   "type": "module",
   "description": "A site that installs the npm package paidia and uses its React, Preact, Vue, Svelte and Solid wrappers, rendered on a server and hydrated (docs/plan.md D87, D89, D127)",
   "dependencies": {
-    "@solidjs/web": "2.0.4",
+    "@solidjs/web": "2.0.5",
     "paidia": "file:.paidia",
     "preact": "11.3.0",
     "preact-render-to-string": "6.8.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "solid-js": "2.0.4",
+    "solid-js": "2.0.5",
     "svelte": "5.61.1",
     "vue": "3.5.47"
   },

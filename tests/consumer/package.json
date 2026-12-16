@@ -6,10 +6,10 @@
   "description": "A site that installs the npm package paidia from the store, as a consuming project would (docs/plan.md D35)",
   "dependencies": {
     "@astrojs/solid-js": "8.0.0",
-    "@solidjs/web": "2.0.4",
+    "@solidjs/web": "2.0.5",
     "astro": "7.4.11",
     "paidia": "file:.paidia",
-    "solid-js": "2.0.4"
+    "solid-js": "2.0.5"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
