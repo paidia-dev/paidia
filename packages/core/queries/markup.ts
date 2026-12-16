@@ -72,7 +72,7 @@ export async function render(parts: readonly Markup[], foreign = false): Promise
       .map((p) =>
         p.kind === "plaintext"
           ? escapeHtml(p.value).replace(/\n/g, "<br>")
-          : (marked.parse(p.value, { async: false }) as string),
+          : marked.parse(p.value, { async: false }),
       )
       .join("\n"),
     { foreign },
