@@ -149,6 +149,12 @@
     "placeholders": [],
     "flags": "max-length:30"
   },
+  "inputFrom": {
+    "note": "Label of the line a running program waits on, in a package with more than one output: {output} is the title of the output that asks (as its tab says), {prompt} what its program asked, or the label of standard input.",
+    "max": 24,
+    "placeholders": ["output", "prompt"],
+    "flags": "max-length:24, placeholders:\"{output}\":\"{prompt}\""
+  },
   "inputEnd": {
     "note": "Button that tells a program waiting for a line that the reader has no more input.",
     "max": 18,

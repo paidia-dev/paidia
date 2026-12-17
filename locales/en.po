@@ -136,6 +136,11 @@ msgstr "Arguments"
 msgid "inputWaiting"
 msgstr "Waiting for input"
 
+#. Label of the line a running program waits on, in a package with more than one output: {output} is the title of the output that asks (as its tab says), {prompt} what its program asked, or the label of standard input.
+#, max-length:24, placeholders:"{output}":"{prompt}", python-brace-format
+msgid "inputFrom"
+msgstr "{output}: {prompt}"
+
 #. Button that tells a program waiting for a line that the reader has no more input.
 #, max-length:18
 msgid "inputEnd"
