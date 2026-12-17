@@ -1,5 +1,28 @@
-import { describe, expect, test } from "vitest";
-import { itemsToHtml, renderStatic, type StaticInput } from "./index.ts";
+import { describe, expect, expectTypeOf, test } from "vitest";
+import type { AttributeRow, GLOBAL_CONTENT, PlaygroundAttribute } from "../data/attributes.ts";
+import { ATTRIBUTES } from "../data/attributes.ts";
+import { itemsToHtml, renderStatic, type StaticAttributes, type StaticInput } from "./index.ts";
+
+/** The rows of the attribute table of a type that the static renderer's input may set. */
+type StaticRows<Type> = {
+  [K in PlaygroundAttribute]: (typeof ATTRIBUTES)[K] extends {
+    readonly type: Type;
+    readonly content: { readonly static: true };
+  }
+    ? K
+    : never;
+}[PlaygroundAttribute];
+
+test("StaticAttributes is the table's content.static column, spelled out", () => {
+  type FromTable = {
+    readonly [K in
+      | keyof typeof GLOBAL_CONTENT
+      | Exclude<StaticRows<Exclude<AttributeRow["type"], "boolean">>, "markers">]?: string;
+  } & { readonly [K in StaticRows<"boolean">]?: boolean };
+  expectTypeOf<keyof StaticAttributes>().toEqualTypeOf<keyof FromTable>();
+  expectTypeOf<StaticAttributes["readonly"]>().toEqualTypeOf<boolean | undefined>();
+  expectTypeOf<StaticAttributes["argv"]>().toEqualTypeOf<string | undefined>();
+});
 
 const snapshot = {
   snapshot: 1,

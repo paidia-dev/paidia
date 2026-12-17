@@ -54,25 +54,26 @@ import { type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
 
 export { itemsToHtml } from "../data/items-html.ts";
 
-/** The rows of the attribute table of a type that the static renderer's input may set. */
-type StaticRows<Type> = {
-  [K in PlaygroundAttribute]: (typeof ATTRIBUTES)[K] extends {
-    readonly type: Type;
-    readonly content: { readonly static: true };
-  }
-    ? K
-    : never;
-}[PlaygroundAttribute];
-
 /**
  * What `input.attributes` may hold: the attribute table's `content.static` (D139), with `id` and
- * `title`; text, cleaned as a fence's, and flags. `markers` is a field of its own.
+ * `title`; text, cleaned as a fence's, and flags. `markers` is a field of its own. Spelled out, so
+ * that the type names no row of the table; a test holds it to the table.
  */
 export type StaticAttributes = {
-  readonly [K in
-    | keyof typeof GLOBAL_CONTENT
-    | Exclude<StaticRows<Exclude<AttributeRow["type"], "boolean">>, "markers">]?: string;
-} & { readonly [K in StaticRows<"boolean">]?: boolean };
+  readonly id?: string;
+  readonly title?: string;
+  readonly "depends-on"?: string;
+  readonly argv?: string;
+  readonly label?: string;
+  readonly tabs?: string;
+  readonly editor?: string;
+  readonly inputs?: string;
+  readonly readonly?: boolean;
+  readonly autorun?: boolean;
+  readonly diff?: boolean;
+  readonly bands?: boolean;
+  readonly precompute?: boolean;
+};
 
 /** The names `input.attributes` may set, in the order they are written. */
 const STATIC_NAMES = contentNames((c) => c.static === true).filter((name) => name !== "markers");
