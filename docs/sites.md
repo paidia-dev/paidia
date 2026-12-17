@@ -11,7 +11,7 @@ The rest of a site author's pages:
 |---|---|
 | [playgrounds.md](playgrounds.md) | what a playground can do: the static view, `upgrade()`, the editor, hidden code, cells, exercises, inputs, marks, outputs apart, languages |
 | [model.md](model.md) | playgrounds from a script: the model, its features, queries without a view, controls, a site's own item views and features |
-| [frameworks.md](frameworks.md) | the wrappers for React, Preact, Vue, Svelte, Solid and Angular, the Astro integration, the npm package |
+| [frameworks.md](frameworks.md) | the wrappers for React, Preact, Vue, Svelte, Solid and Angular, the Astro integration, the npm packages |
 | [building.md](building.md) | the playgrounds directory: building it with Nix or `paidia site`, its headers, outputs computed at build time |
 | [elements.md](elements.md) | every attribute, property, method, event, part and slot of the elements |
 | [styling.md](styling.md) | the look: tokens, theme presets, parts, a stylesheet of your own, languages of the page |
@@ -25,14 +25,14 @@ The rest of a site author's pages:
 
 A page needs the elements' script and a **playgrounds directory**: the language packages, the
 sandbox frames and the elements, served with its headers ([building.md](building.md) builds it).
-The npm package `paidia` holds the elements twice, and a page uses one of the two (D135):
+The npm package `@paidia/core` holds the elements twice, and a page uses one of the two (D135):
 
 | The site | Uses | How |
 |---|---|---|
 | serves its own playgrounds directory | the directory's `element/` | a script tag for `/paidia/element/define.js` (below) |
-| builds its scripts with a bundler (Vite, webpack, esbuild, a framework's own build) | `dist/` of the npm package | `import "paidia/element/define"`, or a wrapper (`paidia/react`, …, [frameworks.md](frameworks.md)); the exports of the model, the elements, the wrappers and the tools point there |
+| builds its scripts with a bundler (Vite, webpack, esbuild, a framework's own build) | `dist/` of the npm package | `import "@paidia/core/element/define"`, or a wrapper (`@paidia/react`, …, [frameworks.md](frameworks.md)); the exports of the model, the elements and the tools point there, and the wrappers import them |
 | loads files as they are, from its own origin | `cdn/` of the npm package | a script tag for `cdn/element/define.js` of the package |
-| loads files as they are, from another origin (a CDN) | `cdn/` of the npm package | `embed.js` ([below](#from-a-cdn-with-no-build)), or `defineFrom()` of `paidia/loader` |
+| loads files as they are, from another origin (a CDN) | `cdn/` of the npm package, at `https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/` | `embed.js` ([below](#from-a-cdn-with-no-build)), or `defineFrom()` of `@paidia/core/loader` |
 
 ```html
 <script type="module" src="/paidia/element/define.js"></script>
@@ -48,7 +48,7 @@ The elements need no build step and no framework. Your pages' CSP needs `frame-s
   cannot find the packages it imports by name. `cdn/` holds everything, and the loader checks each
   file before it runs.
 - **Not both on one page.** The second copy does not start: its `configure()` and its playgrounds fail
-  with the error `two-copies`. The exception is a wrapper (`paidia/react`, …) beside the script tag: it uses the elements
+  with the error `two-copies`. The exception is a wrapper (`@paidia/react`, …) beside the script tag: it uses the elements
   the page has, and the console says once that its own copy is not used. Such a page calls
   `configure()` from the script's address (`import { configure } from "/paidia/element/define.js"`).
   A test that loads the modules anew in the same DOM environment (`vi.resetModules()`, say) gets `two-copies` too,
@@ -59,14 +59,14 @@ The elements need no build step and no framework. Your pages' CSP needs `frame-s
 ### From a CDN, with no build
 
 Nothing is published yet: this is how it will work, and it works today from a local build of
-the npm package. A page adds one script from a CDN that mirrors npm, pinned by its hash, and
+`@paidia/core`. A page adds one script from a CDN that mirrors npm, pinned by its hash, and
 the code blocks it names become playgrounds:
 
 ```html
 <link rel="stylesheet" crossorigin="anonymous" integrity="sha384-…"
-  href="https://cdn.jsdelivr.net/npm/paidia@VERSION/cdn/element/static.css">
+  href="https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/element/static.css">
 <script type="module" crossorigin="anonymous" integrity="sha384-…"
-  src="https://cdn.jsdelivr.net/npm/paidia@VERSION/cdn/embed.js"
+  src="https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/embed.js"
   data-sources="https://cdn.jsdelivr.net/npm/@scope/language@VERSION/cdn/ sha256-…"
   data-upgrade="pre > code[class*='language-']"></script>
 <pre><code class="language-x">…</code></pre>
@@ -81,7 +81,7 @@ only the script's request). Under a strict page policy, `paidia headers --cdn �
 prints the lines to add; the sandbox frame is made inline. A page that serves copies
 (`paidia frames`) loads the elements with `defineFrom()` and calls `configure({ frames })`, see
 [hosts.md](hosts.md#files-from-a-cdn). The script's `data-*` are read only from its one tag in `<head>`. The same loader is `defineFrom(base, { integrity })`
-of `paidia/loader`. A language's own embed, which names its languages, belongs to the
+of `@paidia/core/loader`. A language's own embed, which names its languages, belongs to the
 languages repository.
 
 ## The four elements
@@ -91,8 +91,8 @@ of the visible area (`load="idle"`, `"click"` or `"eager"` say otherwise), and a
 then. It also exports `addStyleSheet()`, `setDefaultStyles()` and
 `configure()`, for a page without a bundler. Every attribute, property, method, event and state
 is in [elements.md](elements.md), the look in [styling.md](styling.md).
-`paidia/element` exports the classes without defining them, for a page with its own tag
-names, and `paidia/core` is the model without any element (`createPlayground()`,
+`@paidia/core/element` exports the classes without defining them, for a page with its own tag
+names, and `@paidia/core` is the model without any element (`createPlayground()`,
 [model.md](model.md)).
 
 **`<paidia-playground>`** is a playground: the code, its editor, its toolbar and its outputs. The
@@ -133,8 +133,8 @@ own controls and outputs (a chat, say; [model.md](model.md#a-page-with-its-own-i
 <paidia-items for="p1" output="run"></paidia-items>
 ```
 
-Editors: `paidia/html-custom-data.json` (VS Code: `"html.customData"`),
-`paidia/web-types.json` (JetBrains) and `paidia/custom-elements.json`.
+Editors: `@paidia/core/html-custom-data.json` (VS Code: `"html.customData"`),
+`@paidia/core/web-types.json` (JetBrains) and `@paidia/core/custom-elements.json`.
 
 ## Buttons, controls and commands
 
@@ -156,7 +156,7 @@ or press them from any button with `command="--copy"` or `--download`: every con
 command, `command="--<name>"`, and a site's control is one if its definition says `command: true`. Download is not there for
 a package from outside the site's sources.
 
-A site that draws its own buttons in script reads the toolbar's logic from `paidia/controls`: Run's
+A site that draws its own buttons in script reads the toolbar's logic from `@paidia/core/controls`: Run's
 label, its download size, when it is disabled or busy, and what a press does, each one
 definition the toolbar uses too (D116). A press passes the reader's event on. A press
 may say a key back (`{ said: "copied" }`), one its definition lists in `says`: `state` reads it
@@ -164,7 +164,7 @@ for about 2 s, and `acknowledgement(pg)` and `onAcknowledgement(pg, listener)` l
 say it (D143):
 
 ```ts
-import { control, defineControl, loadControl } from "paidia/controls";
+import { control, defineControl, loadControl } from "@paidia/core/controls";
 
 const run = control(pg, "run");     // also stop, reset, activate, refresh, keymap, edit, examples
 await loadControl("copy");          // the others load first: copy, download, format, rename, code-actions, diff, reset-session, rerun-session
@@ -214,16 +214,17 @@ elements' API (D87, D89, D127):
 
 | Framework | Install | Use |
 |---|---|---|
-| React 19; Next.js, React Router | `npm i paidia react` | `import { Playground, PlaygroundOutput } from "paidia/react"` |
-| Preact 11 | `npm i paidia preact` | `import { Playground } from "paidia/preact"` |
-| Solid 2 | `npm i paidia solid-js @solidjs/web` | `import { Playground } from "paidia/solid"` |
-| Vue 3.5; Nuxt | `npm i paidia vue` | `import { Playground } from "paidia/vue"` |
-| Svelte 5; SvelteKit | `npm i paidia svelte` | `import { Playground } from "paidia/svelte"` |
-| Angular 19 and later | `npm i paidia @angular/core` | `import { Playground } from "paidia/angular"` |
-| Astro | `npm i paidia` | the integration `paidia()` from `paidia/astro`: fences become playgrounds |
+| React 19; Next.js, React Router | `npm i @paidia/core @paidia/react` | `import { Playground, PlaygroundOutput } from "@paidia/react"` |
+| Preact 11 | `npm i @paidia/core @paidia/preact` | `import { Playground } from "@paidia/preact"` |
+| Solid 2 | `npm i @paidia/core @paidia/solid` | `import { Playground } from "@paidia/solid"` |
+| Vue 3.5; Nuxt | `npm i @paidia/core @paidia/vue` | `import { Playground } from "@paidia/vue"` |
+| Svelte 5; SvelteKit | `npm i @paidia/core @paidia/svelte` | `import { Playground } from "@paidia/svelte"` |
+| Angular 19 and later | `npm i @paidia/core @paidia/angular` | `import { Playground } from "@paidia/angular"` |
+| Astro | `npm i @paidia/core @paidia/astro` | the integration `paidia()` from `@paidia/astro`: fences become playgrounds |
+| a bundled page with no framework | `npm i @paidia/core` | `import "@paidia/core/element/define"` |
 | any HTML (Hugo, MkDocs, Sphinx, Jekyll, Zola, mdBook, Pandoc; Rails, Django, Phoenix, Laravel, ASP.NET Core; htmx, Turbo; Leptos, Blazor, Elm) | the script tag, no package | [below](#content-and-configuration) |
 
-[frameworks.md](frameworks.md) has each wrapper, the Astro integration and the npm package. A
+[frameworks.md](frameworks.md) has each wrapper, the Astro integration and the npm packages. A
 site on Astro with `security.csp` and an inline script Astro does not hash, such as the hydration
 script of `@astrojs/solid-js`, names its text (or its `sha256-` hash) in the integration's
 `inlineScripts`, and its hash joins the policy (D139).

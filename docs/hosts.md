@@ -1,7 +1,8 @@
 # Hosts
 
 A built playgrounds directory holds no base and no host's syntax. You say where it is served
-and for which host, and the `paidia` command renders the response headers it needs
+and for which host, and the `paidia` command of `@paidia/core`
+([frameworks.md](frameworks.md#the-npm-packages)) renders the response headers it needs
 (docs/plan.md D68). Why headers at all: the sandbox frames must carry a policy of their own
 (`frame/<policy>/`, one each), and the page's policy must not replace it.
 
@@ -47,7 +48,7 @@ the fetch's is not caught (`docs/sandbox.md`, "Residual risks").
 What the page's policy needs:
 
 ```sh
-paidia headers --cdn https://cdn.jsdelivr.net/npm/paidia@1.0.0/ \
+paidia headers --cdn https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/ \
   --cdn https://cdn.jsdelivr.net/npm/@scope/language@1.0.0/
 ```
 
@@ -60,7 +61,7 @@ Under host mode `none` put the same in a `<meta>` first in `<head>`.
 
 ```sh
 paidia headers --trusted-types
-paidia headers --cdn https://cdn.jsdelivr.net/npm/paidia@1.0.0/ --trusted-types
+paidia headers --cdn https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/ --trusted-types
 ```
 
 adds `require-trusted-types-for 'script'` and `trusted-types paidia paidia-loader` to the page's

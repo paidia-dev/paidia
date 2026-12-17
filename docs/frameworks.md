@@ -1,28 +1,30 @@
-# Wrappers, Astro and the npm package
+# Wrappers, Astro and the npm packages
 
 For a site's author whose site has a build: the components for React, Preact, Vue, Svelte, Solid
-and Angular, the Astro integration and the Markdown plugins, and what the npm package `paidia`
-holds and how to install it, also from the Nix store. A page with no build needs none of this:
+and Angular, the Astro integration and the Markdown plugins, and what the npm packages hold and
+how to install them, also from the Nix store. A page with no build needs none of this:
 [sites.md](sites.md).
 
 ## The wrappers
 
 Each wrapper is the four elements as components with typed props and events,
-printed from the elements' API (`packages/element/api.ts`, D87, D89). The framework is an optional
-peer dependency of `paidia`.
+printed from the elements' API (`packages/element/api.ts`, D87, D89). Each framework has a
+package of its own, beside `@paidia/core` (D148).
 
 | Framework | Install | Use |
 |---|---|---|
-| React 19; Next.js, React Router | `npm i paidia react` | `import { Playground, PlaygroundOutput } from "paidia/react"` |
-| Preact 11 | `npm i paidia preact` | `import { Playground } from "paidia/preact"`; signals: `paidia/preact/signals` (`@preact/signals-core`) |
-| Solid 2 | `npm i paidia solid-js @solidjs/web` | `import { Playground } from "paidia/solid"` |
-| Vue 3.5; Nuxt | `npm i paidia vue` | `import { Playground } from "paidia/vue"` |
-| Svelte 5; SvelteKit | `npm i paidia svelte` | `import { Playground } from "paidia/svelte"` (components as source: your build compiles them) |
-| Angular 19 and later | `npm i paidia @angular/core` (`@angular/forms` 21.1 or later for `[formField]`) | `import { Playground } from "paidia/angular"` (standalone, signals, no zone.js) |
+| React 19; Next.js, React Router | `npm i @paidia/core @paidia/react` | `import { Playground, PlaygroundOutput } from "@paidia/react"` |
+| Preact 11 | `npm i @paidia/core @paidia/preact` | `import { Playground } from "@paidia/preact"`; signals: `@paidia/preact/signals` (`@preact/signals-core`) |
+| Solid 2 | `npm i @paidia/core @paidia/solid` | `import { Playground } from "@paidia/solid"` |
+| Vue 3.5; Nuxt | `npm i @paidia/core @paidia/vue` | `import { Playground } from "@paidia/vue"` |
+| Svelte 5; SvelteKit | `npm i @paidia/core @paidia/svelte` | `import { Playground } from "@paidia/svelte"` (components as source: your build compiles them) |
+| Angular 19 and later | `npm i @paidia/core @paidia/angular` (`@angular/forms` 21.1 or later for `[formField]`) | `import { Playground } from "@paidia/angular"` (standalone, signals, no zone.js) |
+| Astro 5 and later | `npm i @paidia/core @paidia/astro` | `import paidia from "@paidia/astro"`, the integration ([below](#astro-and-the-markdown-plugins)) |
+| a bundled page with no framework | `npm i @paidia/core` | `import "@paidia/core/element/define"` |
 | any HTML (Hugo, MkDocs, Sphinx, Jekyll, Zola, mdBook, Pandoc; Rails, Django, Phoenix, Laravel, ASP.NET Core; htmx, Turbo; Leptos, Blazor, Elm) | the script tag, no package | [sites.md](sites.md) |
 
 ```tsx
-import { Playground, PlaygroundOutput } from "paidia/react";
+import { Playground, PlaygroundOutput } from "@paidia/react";
 
 <Playground id="p" language="python" value={code} onChange={setCode} onItems={(d) => …} />
 <PlaygroundOutput htmlFor="p" output="run" controls />
@@ -32,7 +34,7 @@ A wrapper renders the element with its attributes and the code as a `<pre><code>
 view, made once from the first value, so the server's HTML has it). It sets the properties that are
 not text (`messages`, `setup`, `prelude`, `tests`, `examples`) and listens to the events in an
 effect, so it works while hydrating and before the element is defined; it loads the elements'
-definition in the browser, so a page need not import `paidia/element/define`. `value` with
+definition in the browser, so a page need not import `@paidia/core/element/define`. `value` with
 `onChange` binds the code both ways: the wrapper writes the element only when the prop changed,
 a write of the page's own does not come back as an edit, and the reader's text stays (the element
 ignores an echo of a text it reported); `defaultValue` is the uncontrolled form. Handlers are
@@ -40,11 +42,11 @@ ignores an echo of a text it reported); `defaultValue` is the uncontrolled form.
 typed from the element's API. Every other event of the model (`playground-input`, a site feature's) reaches
 the element, not a prop: listen on `element`. A named slot (`run-icon`) is a prop (`runIcon`, a node) drawn in a
 `<span slot>`. A bundled page whose playgrounds directory is not `/paidia/` calls
-`configure({ base: "/…/" })` from `paidia/element/define` before any Run: the frame documents
+`configure({ base: "/…/" })` from `@paidia/core/element/define` before any Run: the frame documents
 come from that directory, never from an element's `base`, which names packages only.
 `usePlaygroundState(model, pick?)` and `useElementPlayground(ref)` read the model, and a component
 that reads one slice renders when the slice changes. In a React Server Component, pass
-`<StaticCode language code tokens? />` from `paidia/react/server` as the children of `<Playground>`:
+`<StaticCode language code tokens? />` from `@paidia/react/server` as the children of `<Playground>`:
 the code reaches the page as spans, none of it as JavaScript. A wrapper renders no `style`
 attribute and no HTML of its own, so a strict page policy holds.
 
@@ -54,7 +56,7 @@ attributes' names, camelCased (`readonly`, `storageKey`, `for`), as a template s
 ```vue
 <script setup lang="ts">
 import { ref } from "vue";
-import { Playground } from "paidia/vue";
+import { Playground } from "@paidia/vue";
 const code = ref('print("hi")');
 </script>
 <template>
@@ -64,7 +66,7 @@ const code = ref('print("hi")');
 
 ```svelte
 <script lang="ts">
-  import { Playground } from "paidia/svelte";
+  import { Playground } from "@paidia/svelte";
   let code = $state('print("hi")');
 </script>
 <Playground language="python" bind:value={code} onitems={(d) => log(d)} />
@@ -90,80 +92,109 @@ Angular has a standalone component per element (`Playground`, `PlaygroundOutput`
 inputs and outputs: `[(value)]` binds the code, `[formField]` binds a field of a signal form
 (`FormValueControl<string>`; there is no `ControlValueAccessor`), `(edited)` carries the detail of a
 change, `(touch)` marks the field touched, and the static view and a slot (`slot="run-icon"`) are
-the element's children. `paidia/angular` also has `playgroundSignal(source, pick?)` (a `Signal` of
+the element's children. `@paidia/angular` also has `playgroundSignal(source, pick?)` (a `Signal` of
 the snapshot or a part, in an injection context), `elementPlayground(source)` and the elements'
 types. It needs no zone.js and works with Angular's prerendering and server rendering. The package
 is compiled in Angular's partial format, so your build links it.
 
-## The npm package
+## The npm packages
 
-`packages.npm` is the npm package `paidia`; `packages.npm-tarballs` holds it and its
-four companions as `npm pack` tarballs (D82): `@paidia/protocol` (the package
-protocol's types and validators) and `@paidia/worker` (`serve()`), both MIT OR
-Apache-2.0 and what a language's own build imports; `@paidia/data` (MIT OR Apache-2.0: the
-names of `paidia/data`, for a program that reads snapshots or checks a catalogue and needs no
-more of the framework); and `@paidia/remote` (AGPL, for
-operators). `paidia` depends on the first two, which are the names to import. `packages.cdn` is the
-package's `cdn/` alone, to self-host.
+The framework is twelve npm packages (D82, D148). A site installs `@paidia/core` and, with a
+framework, that framework's package. A framework package has its framework and `@paidia/core` as
+peers, so a page holds one copy of the core; `@paidia/core` has no framework among its peers.
 
-`paidia` holds the framework twice, and a page uses one of the two (D135):
+| Package | What | Peers |
+|---|---|---|
+| `@paidia/core` | the elements, the model, the controls, the highlighter, the themes, the loader, the catalogues, the Markdown plugins, the test tools, the Node tools and the `paidia` command (exports below) | CodeMirror and Lezer; `markdown-it` and `vite`, optional |
+| `@paidia/react` | the React wrapper; `./server` (`StaticCode`, for a server component) | `react`, `react-dom` 19 or later |
+| `@paidia/preact` | the Preact wrapper; `./signals` (signals over the model) | `preact` 11 or later; `@preact/signals-core`, optional |
+| `@paidia/vue` | the Vue wrapper; `./types` (the bare elements' types for Vue's templates) | `vue` 3.5 or later |
+| `@paidia/svelte` | the Svelte components, as source; `./types` | `svelte` 5 or later |
+| `@paidia/solid` | the Solid wrapper; `./types` | `solid-js`, `@solidjs/web` 2 or later |
+| `@paidia/angular` | the Angular components, in Angular's partial format | `@angular/core` 19 or later; `@angular/forms`, optional |
+| `@paidia/astro` | the Astro integration; `./Playground.astro` | `astro` 5 or later |
+| `@paidia/protocol` | the package protocol's types and validators, what a language's own build imports | |
+| `@paidia/worker` | `serve()`, for a language's worker | |
+| `@paidia/data` | the names of `@paidia/core/data`, for a program that reads snapshots or checks a catalogue and needs no more of the framework | |
+| `@paidia/remote` | the engine server, for operators ([remote.md](remote.md)); AGPL-3.0-or-later | |
 
-- `dist/`, for a bundler: one file for each source, not minified. The exports of the model, the elements, the
-  wrappers and the tools point into it, and a deep path into it is no promise. It imports CodeMirror and the other packages by name, so the
-  site's bundle holds one copy of each, and one of Paidia: `configure()` from `paidia` is the elements' own. The playgrounds
-  directory is `/paidia/` unless `configure({ base })` says another.
-- `cdn/`, for a page that loads the files as they are, from its own site or a CDN (`paidia/cdn/*`).
+Every package but `@paidia/remote` is MIT OR Apache-2.0. `@paidia/core` depends on `@paidia/protocol` and `@paidia/worker`, which are the
+names to import for what they hold.
 
-The exports: `paidia` (the framework-free model, an alias of `/core`); `paidia/solid`
-(the wrapper) and `/preact/signals`; `paidia/themes/<name>.css` (theme presets);
-`paidia/astro` (the integration) and `/astro/Playground.astro`; `paidia/static` (`renderStatic`, `itemsToHtml`: a playground as HTML, no DOM); `paidia/remark`, `/rehype`, `/markdown-it` and `/vite` (Markdown and Vite plugins, [fences.md](fences.md)); `paidia/element` and `/element/define` (also the elements' interfaces as types: `PaidiaPlaygroundElement`, …);
-`paidia/loader` (`defineFrom()`: the elements from a CDN, each file checked by hash) and
-`/embed` (the one script for a page with no build);
-`paidia/highlight`; `paidia/items` (also the `schema` builders for `defineItemView`); `paidia/controls`; `paidia/core`;
-`paidia/data` (pure data, no DOM: the fence notation, output snapshots, items as Markdown and HTML,
-the message catalogue and its checks; D132); `paidia/i18n` (`registerLocale`, `registerMessages`, `createTranslator`) and
-`paidia/locales/<language>` (a message catalogue to register); `paidia/headers`; `paidia/serve` (`serveDirectory`, a built
-directory with its headers); `paidia/build` (`assembleSite`, `verifySite`),
-`/precompute` and `/exercises`; `@paidia/worker` (`serve()`, for a language's worker);
-`paidia/testing` (a server and a handle for browser tests, [guide.md](guide.md#browser-tests-of-your-package); under Node also an
-engine with a launcher you inject, and a stand-in for the reader's action in tests);
-`paidia/conformance` (the engine, its `Launcher` type, client and router a language's own
-checks drive);
-`paidia/react`, `/react/server`, `/preact`, `/vue`, `/svelte` and `/angular` (wrappers), `/types/solid`, `/types/vue` and
-`/types/svelte` (types of the bare elements), `/html-custom-data.json`, `/web-types.json` and
-`/custom-elements.json` (editor data). It also
-installs the `paidia` command as a bin.
+The flake builds each: `packages.npm-core` is `@paidia/core`, `packages.npm-<name>` each other
+package (`npm-react`, …, `npm-astro`, `npm-protocol`, `npm-worker`, `npm-data`, `npm-remote`), and
+`packages.npm-tarballs` holds all twelve as `npm pack` tarballs. `packages.cdn` is the core's
+`cdn/` alone, to self-host.
+
+`@paidia/core` holds the framework twice, and a page uses one of the two (D135):
+
+- `dist/`, for a bundler: one file for each source, not minified. The exports of the model, the
+  elements and the tools point into it, and a deep path into it is no promise. It imports
+  CodeMirror and the other packages by name, so the site's bundle holds one copy of each, and one
+  of Paidia: `configure()` from `@paidia/core` is the elements' own, and the wrappers import the
+  elements from it. The playgrounds directory is `/paidia/` unless `configure({ base })` says
+  another.
+- `cdn/`, for a page that loads the files as they are, by their address, from its own copy or a
+  CDN (`https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/…`). No export names them.
+
+The exports of `@paidia/core`: `.` (the framework-free model); `./themes/<name>.css` (theme
+presets) and `./static.css` (the static view); `./static` (`renderStatic`, `itemsToHtml`: a
+playground as HTML, no DOM); `./remark`, `./rehype`, `./markdown-it` and `./vite` (Markdown and
+Vite plugins, [fences.md](fences.md)); `./element` and `./element/define` (also the elements'
+interfaces as types: `PaidiaPlaygroundElement`, …); `./loader` (`defineFrom()`: the elements from
+a CDN, each file checked by hash) and `./embed` (the one script for a page with no build);
+`./highlight`; `./items` (also the `schema` builders for `defineItemView`); `./controls`; `./data`
+(pure data, no DOM: the fence notation, output snapshots, items as Markdown and HTML, the message
+catalogue and its checks; D132); `./i18n` (`registerLocale`, `registerMessages`,
+`createTranslator`) and `./locales/<language>` (a message catalogue to register); `./headers`;
+`./serve` (`serveDirectory`, a built directory with its headers); `./build` (`assembleSite`,
+`verifySite`, and for a site's own integration `copyInto`, `joinUrlPath`, `checkSandboxRecord`,
+`formatFindings`, `inlineScriptHashes`), `./precompute` and `./exercises`; `./testing` (a server and a handle for browser
+tests, [guide.md](guide.md#browser-tests-of-your-package)) and `./testing/node` (under Node only:
+an engine with a launcher you inject, and a stand-in for the reader's action in tests);
+`./conformance` (under Node only: the engine, its `Launcher` type, client and router a
+language's own checks drive); `./html-custom-data.json`, `./web-types.json` and `./custom-elements.json` (editor data).
+
+`@paidia/core` also installs the `paidia` command as a bin. In a project that installed the
+package, `npx paidia …` runs it (or a script of `package.json`, as `paidia …`); with no such
+project, `npx --package=@paidia/core paidia …`. A bare `npx paidia` elsewhere asks the registry
+for a package named `paidia`, which is not this project's.
 
 ## Installing from the Nix store
 
 For a site's own npm build (an Astro site, say), `lib.npmOverrides pkgs` and
 `lib.mkNodeModules pkgs { npmRoot = ./.; }` give `node_modules` that install this flake's npm
-package (`packages.npm`) and the two scoped packages it depends on, `@paidia/protocol` and
-`@paidia/worker` (`packages.npm-protocol`, `npm-worker`), from the store, as `file:.paidia`,
-`file:.paidia-protocol` and `file:.paidia-worker` in the site's lock
-([guide.md](guide.md#a-sites-own-npm-build)). They are not on the npm registry: a lock that
-names `paidia` alone has npm fetch the two from there, which fails. `lib.npmWorkerOverrides pkgs` installs `@paidia/protocol` and `/worker`
+packages from the store: `@paidia/core` (`packages.npm-core`), the framework packages the site
+uses (`packages.npm-react`, …), and the two scoped packages the core depends on,
+`@paidia/protocol` and `@paidia/worker` (`packages.npm-protocol`, `npm-worker`). The site's lock
+names each as `file:.paidia-<name>`: `file:.paidia-core`, `file:.paidia-react`,
+`file:.paidia-protocol`, `file:.paidia-worker` ([guide.md](guide.md#a-sites-own-npm-build)).
+They are not on the npm registry: a lock that names `@paidia/core` alone has npm fetch the two
+from there, which fails. `lib.npmWorkerOverrides pkgs` installs `@paidia/protocol` and `/worker`
 alone, for the builds that make a language's workers (D82).
 
-A site built with nixpkgs' `importNpmLock` by hand installs it from the store so:
+A site built with nixpkgs' `importNpmLock` by hand installs them from the store so (here with
+React):
 
-1. Link the three packages into the site (git-ignored), add each to its `package.json`, set
-   `install-links=true` in its `.npmrc`, and update the lock with
+1. Link every package the page needs into the site (git-ignored), add each to its
+   `package.json`, set `install-links=true` in its `.npmrc`, and update the lock with
    `npm install --install-links=false`, then `npm install`. The first reads the linked packages
    again (a plain `npm install` keeps the lock's entries from an earlier build); the second
    writes the entries back as copies.
 
    ```sh
-   nix build paidia#npm --out-link .paidia
+   nix build paidia#npm-core --out-link .paidia-core
+   nix build paidia#npm-react --out-link .paidia-react
    nix build paidia#npm-protocol --out-link .paidia-protocol
    nix build paidia#npm-worker --out-link .paidia-worker
    ```
 
    ```json
    "dependencies": {
+     "@paidia/core": "file:.paidia-core",
      "@paidia/protocol": "file:.paidia-protocol",
-     "@paidia/worker": "file:.paidia-worker",
-     "paidia": "file:.paidia"
+     "@paidia/react": "file:.paidia-react",
+     "@paidia/worker": "file:.paidia-worker"
    }
    ```
 2. Build `node_modules` with the store paths in place of those entries:
@@ -176,7 +207,8 @@ A site built with nixpkgs' `importNpmLock` by hand installs it from the store so
        npmDeps = pkgs.importNpmLock {
          npmRoot = ./site;
          packageSourceOverrides = {
-           "node_modules/paidia" = inputs'.paidia.packages.npm;
+           "node_modules/@paidia/core" = inputs'.paidia.packages.npm-core;
+           "node_modules/@paidia/react" = inputs'.paidia.packages.npm-react;
            "node_modules/@paidia/protocol" = inputs'.paidia.packages.npm-protocol;
            "node_modules/@paidia/worker" = inputs'.paidia.packages.npm-worker;
          };
@@ -188,26 +220,26 @@ A site built with nixpkgs' `importNpmLock` by hand installs it from the store so
 
 ## Astro and the Markdown plugins
 
-1. In Astro, add `paidia({ dir, base: "/paidia/" })` from `paidia/astro`, with
+1. In Astro, add `paidia({ dir, base: "/paidia/" })` from `@paidia/astro`, with
    `dir` the built playgrounds directory. Fences such as ` ```my-language playground ` become
    playgrounds, with Sätteri (Astro 7's default) or the unified processor. In a Solid island
-   (Solid 2: `solid-js`, `@solidjs/web` and `@astrojs/solid-js` 8):
+   (Solid 2: `solid-js`, `@solidjs/web` and `@astrojs/solid-js` 8), `<Playground>` of `@paidia/solid`:
    `<Playground client:visible language="my-language" code="…" />`. Its `base` prop sets where
    the playgrounds are (default `/paidia/`). The props that make the playground
    (language, code, files) are read once.
    Without Solid, `<Playground language="my-language" code="…" />` from
-   `paidia/astro/Playground.astro` renders the static view at build time.
-   Other Markdown pipelines have a plugin each: `paidia/remark`, `/rehype`,
-   `/markdown-it`, and `/vite` serves and copies the built directory; `paidia/static`
+   `@paidia/astro/Playground.astro` renders the static view at build time.
+   Other Markdown pipelines have a plugin each: `@paidia/core/remark`, `/rehype`,
+   `/markdown-it`, and `/vite` serves and copies the built directory; `@paidia/core/static`
    renders a playground as HTML on any server. The fence notation (marked lines and words, ids,
    titles) is in [fences.md](fences.md). A plugin writes the element's script before a page's
    first playground; give it `script: false` (to the integration, or to a plugin) when the page's
-   own bundle imports `paidia/element/define`, since beside the tag that copy fails with
+   own bundle imports `@paidia/core/element/define`, since beside the tag that copy fails with
    `two-copies`. A wrapper beside the tag works: it uses the tag's elements
    ([sites.md](sites.md)).
 2. Add `precompute` to a fence (` ```my-language playground precompute `), or `precompute: "all"` to
    the integration's options, and its outputs are computed when the site builds: readers see
-   them before any engine downloads, in a static copy of each output (as `paidia/static` writes
+   them before any engine downloads, in a static copy of each output (as `@paidia/core/static` writes
    it), so the playground does not grow when it mounts. Other static sites run
    `paidia precompute <site> <playgrounds>` on `<paidia-playground precompute>`
    elements (D41).

@@ -40,8 +40,26 @@ framework, with the flake module that puts them on a site (D72).
 ```
 
 The script and the languages come from a playgrounds directory the site serves
-([docs/building.md](docs/building.md)), from the npm package `paidia`, or from a CDN
+([docs/building.md](docs/building.md)), from the npm package `@paidia/core`, or from a CDN
 ([docs/sites.md](docs/sites.md#install)).
+
+## Install
+
+| Site | `npm install` | Import |
+|---|---|---|
+| no build | nothing: the script tag above | |
+| a bundler, no framework | `@paidia/core` | `import "@paidia/core/element/define"` |
+| React | `@paidia/core @paidia/react` | `import { Playground } from "@paidia/react"` |
+| Preact | `@paidia/core @paidia/preact` | `import { Playground } from "@paidia/preact"` |
+| Vue | `@paidia/core @paidia/vue` | `import { Playground } from "@paidia/vue"` |
+| Svelte | `@paidia/core @paidia/svelte` | `import { Playground } from "@paidia/svelte"` |
+| Solid | `@paidia/core @paidia/solid` | `import { Playground } from "@paidia/solid"` |
+| Angular | `@paidia/core @paidia/angular` | `import { Playground } from "@paidia/angular"` |
+| Astro | `@paidia/core @paidia/astro` | `import paidia from "@paidia/astro"` |
+
+Each framework's package has that framework and `@paidia/core` as peers, and nothing else
+(D148). [docs/frameworks.md](docs/frameworks.md) has the wrappers, every package and the Nix
+store's links.
 
 ## Where to start
 
@@ -88,13 +106,13 @@ SPDX header or `REUSE.toml` says which; the texts are in `LICENSES/`):
 
 The theme presets' palettes follow public colour schemes under the MIT licence, whose notice
 stays in `REUSE.toml`. A copy of a template owes nothing at all, but a copy that depends on the
-protocol package takes its licence for that dependency. The `paidia` npm package, `@paidia/protocol`,
-`@paidia/data` and `@paidia/worker` are MIT OR Apache-2.0 (D82). See `CONTRIBUTING.md` to contribute.
+protocol package takes its licence for that dependency. Every npm package but `@paidia/remote`
+is MIT OR Apache-2.0 (D82, D148). See `CONTRIBUTING.md` to contribute.
 
 `packages/remote`, the supervisor that runs a site's engines on a machine the site operates, is
 AGPL-3.0-or-later (`packages/remote/LICENSE`): a network service owes its source to its
 users, which the permissive licences' duties on distribution do not give. It combines with the
 rest by section 13 of the AGPL. The wire it speaks, `stdioEndpoint()`, the token signer and the
 ready-made workers are in the permissive layer, so a client, another remote or a worker in any
-language owes nothing to it. The `paidia` npm package does not contain it. An operator who changes it sets
+language owes nothing to it. No other npm package contains it. An operator who changes it sets
 `source`, the URL its welcome gives to its users.

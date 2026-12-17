@@ -55,7 +55,8 @@ formatter, the Rust toolchain for the template) belong to a partition with a loc
 
 ## With the `paidia` command
 
-The npm package's `paidia` command builds the same directory from built language packages and
+The `paidia` command of the npm package `@paidia/core` ([frameworks.md](frameworks.md#the-npm-packages)
+says how to run it) builds the same directory from built language packages and
 from npm language packages (a directory whose `cdn/` holds an `index.json`), with the framework's frame
 documents and elements:
 
