@@ -78,9 +78,10 @@ export interface WhyDocument {
 /**
  * The roles of context that a foreign document's admission covers: text a run evaluates in place of
  * the document, or beside it, that came with the document. `document` is the text a run evaluates
- * in its session (D145). The other roles (`prelude`, `setup`, `tests`) are the page's own.
+ * in its session (D145); `file` a file beside the code and `after` the hidden text after it (D152).
+ * The other roles (`prelude`, `setup`, `tests`) are the page's own.
  */
-export const ADMITTED_ROLES: readonly string[] = Object.freeze(["document"]);
+export const ADMITTED_ROLES: readonly string[] = Object.freeze(["document", "file", "after"]);
 
 /**
  * What an admission, and the reader's agreement to send a foreign text to a remote, is kept

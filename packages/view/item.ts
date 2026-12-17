@@ -36,6 +36,17 @@ export interface ItemEnv {
    * those.
    */
   siteOwner(): HTMLElement | undefined;
+  /** The playground that produced the items, for its features' APIs (D152); none where none did. */
+  playground(): object | undefined;
+}
+
+/**
+ * The API of a feature `pg` installed, for an item view (D152), the site's included: only a frozen
+ * one (every built-in's is, D137), never loaded for the view.
+ */
+export function frozenFeature(pg: object, name: string): unknown {
+  const api = (pg as { installed?: (name: string) => unknown }).installed?.(name);
+  return typeof api === "object" && api !== null && Object.isFrozen(api) ? api : undefined;
 }
 
 const PLAIN = new Set(["text/plain", "text/x-ansi"]);

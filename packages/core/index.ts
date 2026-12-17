@@ -79,7 +79,9 @@ export {
   type StorageOption,
 } from "./facade.ts";
 export type {
+  AfterPart,
   CodeChange,
+  CodeLines,
   ComposedDocument,
   Contribution,
   Disposer,
@@ -92,6 +94,9 @@ export type {
   FeatureApis,
   FeatureHost,
   FeatureParams,
+  FeatureSlices,
+  FilePart,
+  LinesContext,
   PackageInfo,
   RunInputs,
   RunRequest,
@@ -120,7 +125,13 @@ export {
   type InputLiveApi,
   inputLive as inputLiveFeature,
 } from "./features/input-live.ts";
-export type { Asking, CodeAction, InputKind, InputValues } from "./model/types.ts";
+export type {
+  Asking,
+  CodeAction,
+  InputKind,
+  InputValues,
+  StaticLines,
+} from "./model/types.ts";
 export type { Cell, Cells } from "./cells.ts";
 export type { TextChange } from "./changes.ts";
 export type { DiffKind, DiffLine, LineDiff } from "./diff.ts";

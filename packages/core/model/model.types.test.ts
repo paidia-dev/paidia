@@ -3,9 +3,21 @@
  * (`lint`); nothing in it reaches a model at run time.
  */
 import { describe, expectTypeOf, it } from "vitest";
-import type { Playground } from "../facade.ts";
+import type { createPlayground, Playground } from "../facade.ts";
 import type { createModel, Model } from "./model.ts";
-import type { PlaygroundOptions } from "./types.ts";
+import type { EditorAdapter } from "../editor.ts";
+import type { PlaygroundOptions, PlaygroundSnapshot, StaticLines } from "./types.ts";
+
+// A site's feature's keys in the snapshot, declared as a site does: on the package's entry.
+declare module "@paidia/core" {
+  interface FeatureSlices {
+    "acme.counter": { n: number };
+    // The site features of `model.test.ts` and `feature.test.ts`.
+    "acme.length": { long: boolean; note: string };
+    "acme.other": { n: number };
+    "acme.grader": { score: number };
+  }
+}
 
 describe("dependsOn", () => {
   it("takes a bare model from createModel() as well as a playground and an id", () => {
@@ -16,5 +28,45 @@ describe("dependsOn", () => {
     // The option, the model's property and the playground's agree.
     expectTypeOf<Model["dependsOn"][number]>().toEqualTypeOf<Earlier>();
     expectTypeOf<Playground["dependsOn"][number]>().toEqualTypeOf<Earlier>();
+  });
+});
+
+describe("a script's playground (D152)", () => {
+  it("names the site's features, its input text, its notes and how long the cursor rests", () => {
+    const make = (create: typeof createPlayground) =>
+      create({
+        language: "toy",
+        features: ["site.counter"],
+        stdin: "1 2 3\n",
+        followDelay: 250,
+        notes: [],
+        after: "assert (f 1 = 2)",
+        files: [{ name: "lib.ml", text: "let f x = x" }],
+      });
+    expectTypeOf(make).returns.toEqualTypeOf<Playground>();
+    expectTypeOf<PlaygroundOptions["features"]>().toEqualTypeOf<readonly string[] | undefined>();
+  });
+
+  it("hands the core the static code's lines on none; it makes the CodeLines (D152)", () => {
+    const show = (pg: Playground, host: HTMLElement, pre: HTMLElement) =>
+      pg.attach(host, {
+        defer: true,
+        lines: { elements: () => [...pre.children] as HTMLElement[], onDraw: () => () => {} },
+      });
+    expectTypeOf(show).returns.toEqualTypeOf<Promise<void>>();
+    expectTypeOf<NonNullable<Parameters<Playground["attach"]>[1]>["lines"]>().toEqualTypeOf<
+      StaticLines | undefined
+    >();
+    // A site's own editor supplies none: the core makes them from its own field.
+    expectTypeOf<EditorAdapter>().not.toHaveProperty("lines");
+  });
+
+  it("types a site feature's keys under its name, and no other name", () => {
+    const read = (snapshot: PlaygroundSnapshot) => {
+      expectTypeOf(snapshot.ext?.["acme.counter"]?.n).toEqualTypeOf<number | undefined>();
+      // @ts-expect-error no feature declares these keys.
+      void snapshot.ext?.["acme.unknown"];
+    };
+    expectTypeOf(read).toBeFunction();
   });
 });

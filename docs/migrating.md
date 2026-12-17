@@ -426,3 +426,4 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | a property or method argument of the wrong type was kept or ignored | a `TypeError` naming the element and the member (`<paidia-playground>.examples: …`): thrown by a setter, `stop()` and `focus()`; the rejection of `run()`, `activate()` and `reset()` (D118, D150) | none |
 | `stop()` and `focus()` returned a promise before the element's code loaded | nothing, before and after (D118, D150) | none |
 | `Fence.twoslash` | gone; the word is a flag in `Fence.flags` (D150) | none |
+| `snapshot.ext[name]`, an `object` for any name | typed by name through `FeatureSlices`: site code that reads a name declares its keys, `declare module "@paidia/core" { interface FeatureSlices { "acme.counter": { n: number } } }`; a name nothing declares is a type error (D152) | none |

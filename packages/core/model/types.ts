@@ -26,6 +26,7 @@ import {
 import type { Cells, Use } from "../cells.ts";
 import type { TextChange } from "../changes.ts";
 import type { EditorFeature, Keymap } from "../editor.ts";
+import type { Disposer, FeatureSlices } from "./feature.ts";
 import type { PlaygroundCore } from "../facade.ts";
 import type { Capabilities } from "../queries/capabilities.ts";
 import type { Provenance, Storage } from "../storage.ts";
@@ -246,8 +247,11 @@ export interface ModelSnapshot {
   readonly disable: readonly EditorFeature[];
   /** How many examples the package offers. */
   readonly examples: number;
-  /** A feature of a third party keeps its keys here, under its name (D117). */
-  readonly ext?: Readonly<Record<string, object>>;
+  /**
+   * A feature of a third party keeps its keys here, under its name (D117), typed by `FeatureSlices`
+   * (D152); absent until one has keys.
+   */
+  readonly ext?: { readonly [K in keyof FeatureSlices]?: Readonly<FeatureSlices[K]> };
 }
 
 /** The keys of the `lsp` feature (D85, D117): empty until it is installed. */
@@ -493,6 +497,12 @@ export interface PlaygroundOptions {
    */
   argv?: string;
   /**
+   * The input text a run starts with, for the outputs that take `stdin` (D91, D152): the site's own
+   * text (a part fence's `<template data-stdin>`, a script's option). With `inputs`, the `stdin`
+   * field's first text; without, what each run sends. Never a share link's or the store's.
+   */
+  stdin?: string;
+  /**
    * The playground shows the fields an output asks the reader for up front (D91): `true` for
    * every one the selected output declares, or a list of the kinds to show. Without it no field
    * is drawn, nothing stored or shared is applied, and a run sends only the page's `argv`.
@@ -522,6 +532,27 @@ export interface PlaygroundOptions {
    * The element passes itself; a playground made in script has none.
    */
   element?: { getAttributeNames(): string[]; getAttribute(name: string): string | null };
+  /**
+   * The site's features this playground loads besides those whose condition holds (D124, D152):
+   * their names, each one the site registered (`configure({ features })`). For a playground made
+   * in script, which has no element whose attributes a condition reads.
+   */
+  features?: readonly string[];
+  /**
+   * The notes the page's build answered beside the code (D96, D152): hover, completions,
+   * highlights, hidden spans, as the build wrote them; the `notes` feature checks each with its
+   * schema. The page's own text, like `argv`. Its type narrows to the feature's `Note` before 1.0.0.
+   */
+  notes?: readonly unknown[];
+  /**
+   * Hidden text after the code (D152), which a run and the language server read and the editor does
+   * not show. The page's own text, like `argv`.
+   */
+  after?: string;
+  /** Files beside the code (D152), earlier first, by their paths. The page's own text, like `argv`. */
+  files?: readonly { readonly name: string; readonly text: string }[];
+  /** How long the cursor rests before what follows it (a checked step, D95) moves there, in ms. */
+  followDelay?: number;
   /** A ceiling for a whole `run()`, in ms (default none). */
   runTimeout?: number;
   /**
@@ -549,6 +580,18 @@ export interface PlaygroundOptions {
   load?: LoadMode;
 }
 
+/**
+ * The lines of the static code a page shows in the editor's host on the `none` rung (D152), handed
+ * to `attach(host, { lines })`: the core makes the `CodeLines` a feature's `lines` part gets from
+ * them. One element per line of the reader's code, in order, made again at each drawing.
+ */
+export interface StaticLines {
+  /** The lines' elements now, line 0 first. */
+  elements(): readonly HTMLElement[];
+  /** Calls `listener` after the lines were drawn again (the code changed). */
+  onDraw(listener: () => void): Disposer;
+}
+
 export type { PlaygroundEventListener, PlaygroundEventMap, PlaygroundEvents } from "./events.ts";
 
 /** What `update()` may change on a live playground; `undefined` takes the option away. */
@@ -570,5 +613,10 @@ export type PlaygroundUpdate = {
     | "removed"
     | "argv"
     | "inputs"
+    | "stdin"
+    | "notes"
+    | "after"
+    | "files"
+    | "followDelay"
     | "session"]?: PlaygroundOptions[K] | undefined;
 };

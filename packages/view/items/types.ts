@@ -5,6 +5,7 @@
  * the framework draws is one; a site's own views take the same shape.
  */
 import type { Translator } from "../../core/i18n.ts";
+import type { FeatureApis } from "../../core/model/feature.ts";
 import type { CatalogView } from "../../kernel/index.ts";
 import type { Item } from "../../protocol/index.ts";
 import type { Linker } from "../linker.ts";
@@ -25,6 +26,12 @@ export interface ItemCtx {
   readonly linker: Linker | undefined;
   /** Runs one of the item's actions; none while the item's buttons are off. */
   readonly act: ((action: string, args?: unknown, event?: Event) => void) | undefined;
+  /**
+   * The API of a feature the playground that produced the item installed (D152), the site's
+   * included: only a frozen one, never loaded for the view. Nothing where the items belong to no
+   * playground, for a feature not installed and for an API that is not frozen.
+   */
+  readonly feature: <K extends keyof FeatureApis>(name: K) => FeatureApis[K] | undefined;
 }
 
 export interface ItemView {

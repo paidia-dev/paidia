@@ -38,7 +38,10 @@ import type {
 } from "./core-port.ts";
 import type { editorPartsChanged } from "./editor-attach.ts";
 import type { PlaygroundEventMap, PlaygroundEvents } from "./events.ts";
+import type { ItemCtx, SiteItemCtx } from "../../view/items/types.ts";
 import type {
+  AfterPart,
+  CodeLines,
   ComposedDocument,
   Contribution,
   Disposer,
@@ -46,6 +49,8 @@ import type {
   DocumentPart,
   EditorContext,
   EditorPart,
+  FilePart,
+  LinesContext,
   EngineCallOptions,
   Feature,
   FeatureApis,
@@ -73,6 +78,7 @@ declare module "@paidia/core" {
   }
   interface FeatureApis {
     "acme.count": { count(): number };
+    "acme.steps": { inspect(tag: string): Promise<string | undefined> };
   }
 }
 
@@ -120,6 +126,62 @@ describe("the editor's extension point", () => {
     }>();
     expectTypeOf<HostsState["editorParts"]>().toEqualTypeOf<Set<EditorPart>>();
     expectTypeOf<typeof editorPartsChanged>().toEqualTypeOf<(me: Parts) => void>();
+  });
+
+  it("a `lines` part on `plain` and `none`: the lines' elements, hidden lines, numbers, a change (D152)", () => {
+    const notes = (host: FeatureHost, load: () => Promise<(context: EditorContext) => Extension>) =>
+      // A part for every rung: CodeMirror's, and the lines of the field and the static code.
+      host.editor.part({
+        codemirror: { load },
+        lines: {
+          load: async () => (lines, ctx) => {
+            expectTypeOf(ctx.rung).toEqualTypeOf<"plain" | "none">();
+            const shown = lines.hide(3, 5);
+            expectTypeOf(lines.number(6)).toEqualTypeOf<number | undefined>();
+            return () => shown();
+          },
+        },
+      });
+    // A part that marks the checked lines, again at each drawing.
+    const checked = (host: FeatureHost, upTo: () => number) =>
+      host.editor.part({
+        lines: {
+          load: async () => (lines) => {
+            const mark = () => {
+              for (const [n, line] of lines.elements().entries())
+                line.classList.toggle("pg-checked", n < upTo());
+            };
+            mark();
+            return lines.onChange(mark);
+          },
+        },
+      });
+    expectTypeOf(notes).returns.toEqualTypeOf<Disposer>();
+    expectTypeOf(checked).returns.toEqualTypeOf<Disposer>();
+    expectTypeOf<NonNullable<EditorPart["lines"]>["load"]>().toEqualTypeOf<
+      () => Promise<(lines: CodeLines, context: LinesContext) => Disposer>
+    >();
+    expectTypeOf<keyof CodeLines>().toEqualTypeOf<"elements" | "hide" | "number" | "onChange">();
+    expectTypeOf<CodeLines["elements"]>().returns.toEqualTypeOf<readonly HTMLElement[]>();
+    expectTypeOf<LinesContext>().toEqualTypeOf<{
+      readonly rung: "plain" | "none";
+      readonly disabled: ReadonlySet<EditorFeature>;
+    }>();
+  });
+});
+
+describe("what an item view asks of the playground that produced the item", () => {
+  it("a feature's frozen API, synchronously, never a connection (D152)", () => {
+    const tags = async (ctx: ItemCtx, tag: string) => {
+      const detail = await ctx.feature("acme.steps")?.inspect(tag);
+      expectTypeOf(detail).toEqualTypeOf<string | undefined>();
+      expectTypeOf(ctx.feature("lsp")).toEqualTypeOf<FeatureApis["lsp"] | undefined>();
+      // @ts-expect-error a name no feature declares.
+      ctx.feature("acme.nothing");
+    };
+    expectTypeOf(tags).toBeFunction();
+    // A site's view reads none: its words, links and the item's actions.
+    expectTypeOf<keyof SiteItemCtx>().toEqualTypeOf<"language" | "translator" | "linker" | "act">();
   });
 });
 
@@ -195,7 +257,8 @@ describe("what a view and the element read of a playground", () => {
 describe("what a page changes on a live playground", () => {
   it("argv and inputs among the rest, by the options' own names", () => {
     const change = (pg: Playground, model: Model) => {
-      pg.update({ argv: "-v", inputs: ["stdin"] });
+      pg.update({ argv: "-v", inputs: ["stdin"], stdin: "42\n", followDelay: 250 });
+      pg.update({ notes: [], after: "assert (f 1 = 2)", files: [{ name: "a.ml", text: "" }] });
       model.update({ inputs: true, editor: "plain", readOnly: true });
       // An attribute taken away: `undefined` takes the option away.
       const attribute = null as string | null;
@@ -240,6 +303,20 @@ describe("a feature's host, by concern", () => {
     expectTypeOf<DocumentContribution["before"]>().toEqualTypeOf<
       readonly DocumentPart[] | undefined
     >();
+  });
+
+  it("the document: hidden text after the code and files beside it, each with who wrote it (D152)", () => {
+    const notes = (host: FeatureHost, suffix: string, text: string, since: number) =>
+      host.document.contribute(() => ({
+        after: [{ name: "notes", code: suffix, provenance: "page" }],
+        files: [{ name: "a.ml", text, provenance: "page", since }],
+      }));
+    expectTypeOf(notes).returns.toEqualTypeOf<Contribution>();
+    expectTypeOf<DocumentContribution["after"]>().toEqualTypeOf<readonly AfterPart[] | undefined>();
+    expectTypeOf<DocumentContribution["files"]>().toEqualTypeOf<readonly FilePart[] | undefined>();
+    expectTypeOf<keyof FilePart>().toEqualTypeOf<"name" | "text" | "provenance" | "since">();
+    expectTypeOf<keyof AfterPart>().toEqualTypeOf<"name" | "code" | "provenance" | "since">();
+    expectTypeOf<ComposedDocument["codeEnd"]>().toBeNumber();
   });
 
   it("a run: what it waits for, what it is given, what holds it back, what it made", () => {

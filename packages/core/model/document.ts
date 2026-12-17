@@ -213,7 +213,12 @@ export function runDocument(me: Parts): { text: string; firstLine: number } | un
 export function composedDocument(me: Parts): ComposedDocument {
   const { before } = contributed(me);
   const composed = composeChain(composable(me, before), me.session.conn?.package.manifest);
-  return { ...composed, hash: documentHash(composed.text), provenance: trustOf(me, before) };
+  return {
+    ...composed,
+    codeEnd: composed.text.length,
+    hash: documentHash(composed.text),
+    provenance: trustOf(me, before),
+  };
 }
 
 /** What an editor holds before the code: the used cells' documents, the setup and the prelude (D49, D92). */

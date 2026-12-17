@@ -21,7 +21,7 @@ import type { Parts } from "./parts.ts";
 import { connect, syncHeadless } from "./session.ts";
 import { refresh, touched } from "./state.ts";
 import { HIGHLIGHTER, loadHighlight } from "./tokens.ts";
-import type { EditorRung, LoadMode, PlaygroundState } from "./types.ts";
+import type { EditorRung, LoadMode, PlaygroundState, StaticLines } from "./types.ts";
 
 /** The editor's rungs (D114, D120): the browser's own field, or CodeMirror; a chunk each. */
 const EDITORS = {
@@ -112,7 +112,7 @@ export function edit(me: Parts, given: { editor?: EditorRung } = {}): void {
 export function attach(
   me: Parts,
   host: HTMLElement,
-  given: { defer?: boolean; editor?: EditorFactory } = {},
+  given: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines } = {},
 ): Promise<void> {
   const options = own(given);
   if (options.editor) me.attach.adapter = options.editor;

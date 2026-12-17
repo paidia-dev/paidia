@@ -82,9 +82,43 @@ export interface DocumentPart {
   readonly inSession?: boolean | undefined;
 }
 
-/** What a feature puts before the reader's document, or why that cannot be done. */
+/**
+ * Hidden text after the reader's code (D152): what a run evaluates and the language server reads
+ * end with it, after a line break and the manifest's terminator; the editor never shows it.
+ * `provenance` says who wrote it; absent means `foreign` (D109, D115).
+ */
+export interface AfterPart {
+  /** What a message calls it. */
+  readonly name: string;
+  readonly code: string;
+  readonly provenance?: Provenance | undefined;
+  /** `performance.now()` when its text last changed, for the admission a press carries (D115). */
+  readonly since?: number | undefined;
+}
+
+/**
+ * A file beside the reader's code (D152): a run of a worker that names the feature `files` gets it
+ * as a context file of the role `file`, its name the path. The document holds no file. `provenance`
+ * says who wrote it; absent means `foreign`, so a file counts for the engine's place and the
+ * admission as a part of the document does (D109, D115).
+ */
+export interface FilePart {
+  /** Its path, as the worker reads it: 1 to 256 characters. */
+  readonly name: string;
+  readonly text: string;
+  readonly provenance?: Provenance | undefined;
+  /** `performance.now()` when its text last changed, for the admission a press carries (D115). */
+  readonly since?: number | undefined;
+}
+
+/** What a feature adds to the reader's document, or why that cannot be done. */
 export interface DocumentContribution {
+  /** Parts before the reader's code: the cells it builds on. */
   readonly before?: readonly DocumentPart[] | undefined;
+  /** Hidden text after the reader's code, in order: the suffix a run and the language server read. */
+  readonly after?: readonly AfterPart[] | undefined;
+  /** Files beside the reader's code, earlier first: context of a run, never in the document. */
+  readonly files?: readonly FilePart[] | undefined;
   /** A run refuses with it (a cycle, a dependency in another language). */
   readonly error?: PlaygroundError | undefined;
 }
@@ -110,6 +144,8 @@ export interface ComposedDocument {
   readonly firstLine: number;
   /** The offset where the reader's code starts. */
   readonly codeStart: number;
+  /** The offset where the reader's code ends and the `after` parts start (the text's length without any). */
+  readonly codeEnd: number;
   /** The offset where the contributed parts end and the playground's own document starts (0 without any). */
   readonly usesEnd: number;
   /** The lines the contributed parts take. */
@@ -174,6 +210,39 @@ export interface EditorContext {
   readonly rung: "basic" | "full";
 }
 
+/**
+ * The lines of the reader's code on the `plain` and `none` rungs (D152): the browser's own field and
+ * the static code. One element per line, in order, that a `lines` part may mark and number, and
+ * lines it may hide. The rung draws the lines again when the code changes (the reader's typing, a
+ * site's call) and then calls the `onChange` listeners: a part reads `elements()` anew then and keeps
+ * no element. The elements are in a shadow root; a part's sheet goes into `getRootNode()`. On
+ * `plain` an element lies over its line of the field: what a part adds into it must not change its
+ * height.
+ */
+export interface CodeLines {
+  /** The lines' elements, line 0 first, a hidden line's too (not shown). A class or attribute a part sets is its own to remove. */
+  elements(): readonly HTMLElement[];
+  /**
+   * Hides lines `from` to `to` (from 0, both included) from the reader: their text stays in the
+   * code, which a run and the language server read. On `plain` the reader cannot edit them or the
+   * line breaks around them. They follow edits around them; an edit into them shows them again.
+   * The disposer shows them again.
+   */
+  hide(from: number, to: number): Disposer;
+  /** The number the reader sees for line `line` (from 0): counted from 1 over the lines shown; none for a hidden line. */
+  number(line: number): number | undefined;
+  /** Called after the lines were drawn again. */
+  onChange(listener: () => void): Disposer;
+}
+
+/** What a `lines` part is called with: the rung it draws on, as it is now. */
+export interface LinesContext {
+  /** `plain`: the browser's field (D120); `none`: the static code (D114). */
+  readonly rung: "plain" | "none";
+  /** The editor features the playground turned off (`disable`). */
+  readonly disabled: ReadonlySet<EditorFeature>;
+}
+
 /** A feature's part of the editor, per rung. The model keeps it and applies it at every mount and every change of rung. */
 export interface EditorPart {
   /**
@@ -181,6 +250,14 @@ export interface EditorPart {
    * context changes; the result is extended into that editor. Not loaded on `none` or `plain`.
    */
   readonly codemirror?: { load(): Promise<(context: EditorContext) => Extension> } | undefined;
+  /**
+   * `plain`, `none`: loaded once, then called with the lines of every field or static code that is
+   * shown and whenever its context changes; the disposer it gives is called when they go, before
+   * a call for new ones. Not loaded on `basic` or `full`.
+   */
+  readonly lines?:
+    | { load(): Promise<(lines: CodeLines, context: LinesContext) => Disposer> }
+    | undefined;
 }
 
 /**
@@ -381,3 +458,11 @@ export interface Feature<Api = unknown> {
  */
 // biome-ignore lint/suspicious/noEmptyInterface: augmented by each feature's module
 export interface FeatureApis {}
+
+/**
+ * The keys a site's feature keeps in the snapshot (`host.slice`), by the feature's name: what
+ * `snapshot.ext[name]` holds, as `FeatureApis` types `feature(name)` (D152). A site's feature
+ * augments it from its own module, under its name with a dot.
+ */
+// Empty until a feature augments it; `Record<never, never>` adds no key.
+export interface FeatureSlices extends Record<never, never> {}

@@ -354,7 +354,13 @@ describe("sessions (D98)", () => {
     const tests = { name: "tests", text: "check", role: "tests" };
     produce(2, "kept", {
       session: "nb",
-      context: [tests, { name: "run", text: "use a", role: "document" }],
+      context: [
+        tests,
+        { name: "run", text: "use a", role: "document" },
+        // Files and the suffix (D152) are no context file either.
+        { name: "lib.ml", text: "let x = 1", role: "file" },
+        { name: "after", text: "check ()", role: "after" },
+      ],
     });
     produce(3, "kept", {});
     produce(4, "fresh", { session: "nb" });
@@ -375,7 +381,10 @@ describe("sessions (D98)", () => {
     expectTypeOf<ProduceContext["context"][number]>().toExtend<Hidden>();
     // @ts-expect-error: the role `document` is the run's document, not a context file.
     const own: ProduceContext["context"][number] = { name: "run", text: "", role: "document" };
+    // @ts-expect-error: nor is a file beside the code (D152).
+    const file: ProduceContext["context"][number] = { name: "lib", text: "", role: "file" };
     void own;
+    void file;
     expect(seen[1]).not.toHaveProperty("session");
     expect(seen[1]).toMatchObject({ document: { text: "def a\nuse a" }, context: [] });
     for (const id of [4, 7])

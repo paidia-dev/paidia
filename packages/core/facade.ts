@@ -51,6 +51,7 @@ import type {
   Run,
   RunOptions,
   RunResult,
+  StaticLines,
 } from "./model/types.ts";
 import { NO_CAPABILITIES } from "./queries/capabilities.ts";
 import type { Provenance } from "./storage.ts";
@@ -160,8 +161,15 @@ export interface PlaygroundCore extends EventTarget {
   readonly firstLine: number;
   /** An item's range (a place in the document the package saw) in code terms. */
   toCodeRange(range: Range, options?: { firstLine?: number }): CodeRange;
-  /** The editor goes into `host` (its shadow root); `defer` only says where, and it loads when first needed. */
-  attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory }): Promise<void>;
+  /**
+   * The editor goes into `host` (its shadow root); `defer` only says where, and it loads when first
+   * needed. `lines` are those of the static code the page shows in `host` on `none`, of which the
+   * core makes the features' `CodeLines` (D152).
+   */
+  attach(
+    host: HTMLElement,
+    options?: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines },
+  ): Promise<void>;
   detach(): void;
   focus(options?: FocusOptions & { at?: "start" | "end" }): void;
   /** The step a running output reports and when it began, for a status line. */

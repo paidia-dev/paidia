@@ -85,12 +85,17 @@ export interface HostInfo {
   locale?: string;
 }
 
+/** The context roles that are not `ProduceContext.context`: the run's document, files and suffix. */
+const SERVED_APART: ReadonlySet<string> = new Set(["document", "file", "after"]);
+
 /**
  * A hidden file that goes with a run: the page author's `prelude`, `setup` or `tests`. The host's
- * text of the role `document` is not one: it is the run's `document` (D98).
+ * text of the role `document` is not one: it is the run's `document` (D98). Nor are the roles
+ * `file` and `after` (D152): `serve()` leaves them out, and a run gets them through a member of
+ * its own once one is added.
  */
 export interface ContextFile extends WireContextFile {
-  role: Exclude<WireContextFile["role"], "document">;
+  role: Exclude<WireContextFile["role"], "document" | "file" | "after">;
 }
 
 export interface ProduceContext {
@@ -424,7 +429,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
       document: own ? { ...open, text: own.text } : open,
       trigger: p.trigger,
       ...(p.range ? { range: p.range } : {}),
-      context: (p.context ?? []).filter((c): c is ContextFile => c.role !== "document"),
+      context: (p.context ?? []).filter((c): c is ContextFile => !SERVED_APART.has(c.role)),
       ...(p.args === undefined ? {} : { args: p.args }),
       firstLine: p.firstLine ?? 0,
       ...(p.stdin === undefined ? {} : { stdin: p.stdin }),

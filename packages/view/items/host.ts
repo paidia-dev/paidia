@@ -10,7 +10,7 @@
  * item's source while the pointer or focus is on the item (`../item.ts` decides which).
  */
 import type { Item, Range } from "../../protocol/index.ts";
-import type { ItemEnv } from "../item.ts";
+import { frozenFeature, type ItemEnv } from "../item.ts";
 import type { Linker } from "../linker.ts";
 import { builtInView, FRAME_VIEW } from "./table.ts";
 import type { ItemCtx, ItemView } from "./types.ts";
@@ -60,6 +60,10 @@ export async function mountItemView(
     get linker() {
       return outer() ? linker : undefined;
     },
+    feature: ((name: string) => {
+      const pg = env.playground();
+      return pg ? frozenFeature(pg, name) : undefined;
+    }) as ItemCtx["feature"],
     get act(): ItemCtx["act"] {
       return env.live(frame.current())
         ? (action: string, args?: unknown, event?: Event) =>

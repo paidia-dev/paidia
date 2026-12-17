@@ -103,6 +103,8 @@ export function mountItems(
     // (a store, a share) may come from anywhere, so no view of the site's draws it (D124).
     siteOwner: () =>
       ownOutput && props.playground && !props.playground.foreign ? props.owner : undefined,
+    // Only for what the bound playground produced and still follows.
+    playground: () => (ownOutput ? props.playground : undefined),
   };
   const items = keyedList<Item>(
     root,

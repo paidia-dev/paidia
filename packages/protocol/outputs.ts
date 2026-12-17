@@ -286,9 +286,11 @@ export function checkItem(value: unknown): Item | string {
 /**
  * What a context file is to a run: `prelude`, `setup` and `tests` are hidden files the page's
  * author adds; `document` is the text the run evaluates in place of the open document (an output
- * that keeps a session, without the parts that ran in it already).
+ * that keeps a session, without the parts that ran in it already); a `file` is a file beside the
+ * reader's code (`name` its path) and an `after` the hidden text after the code, already in the
+ * document: both only for a worker that names the feature `files`.
  */
-export const CONTEXT_ROLES = ["prelude", "setup", "tests", "document"] as const;
+export const CONTEXT_ROLES = ["prelude", "setup", "tests", "document", "file", "after"] as const;
 
 /** A text that goes with a run beside the document. */
 export const contextFile = object({
