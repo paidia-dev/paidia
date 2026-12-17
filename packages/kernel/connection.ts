@@ -40,6 +40,7 @@ import {
   contextOf,
   type Provenance,
   type Why,
+  type WhyDocument,
 } from "./admit.ts";
 import type { CatalogEntry } from "./catalog.ts";
 import type { Autorun } from "../sandbox/switch.ts";
@@ -336,10 +337,8 @@ const lines = new WeakMap<Connection, Line>();
  * the document's by default) and context alone (D115); for another, nothing, and it holds for the
  * engine.
  */
-const consentKey = (why: Why | undefined, text = why?.document.text): string | undefined => {
-  const d = why?.document;
-  return d?.provenance === "foreign" ? admissionKey(text ?? "", contextOf(d)) : undefined;
-};
+const consentKey = (d: WhyDocument | undefined, text = d?.text): string | undefined =>
+  d?.provenance === "foreign" ? admissionKey(text ?? "", contextOf(d)) : undefined;
 
 /** Foreign code runs in an engine of its own, at the default sandbox, on every page (D109 row 7, D115). */
 const ownEngine = (trust: Provenance | undefined) => trust === "foreign";
@@ -412,13 +411,16 @@ function connect(
       return Object.freeze([...l.engine.remoteWorkers]);
     },
     get consented() {
-      return l.remoteAllowed(consentKey(lastWhy));
+      return l.remoteAllowed(consentKey(lastWhy?.document));
     },
     allow: (by: By) => {
       const press = admission.press(by);
       const host = l.engine.remote?.host;
       if (!press || host === undefined) return false;
-      const key = consentKey(lastWhy);
+      // Read once: the press agrees to the text it saw, so one older than the text agrees to nothing.
+      const d = lastWhy?.document;
+      if (d !== undefined && !(d.since < press.stamp)) return false;
+      const key = consentKey(d);
       if (key !== undefined) {
         if (!press.asked.has(host)) return false;
         l.allowRemote(key);
@@ -538,7 +540,7 @@ function connect(
     }
     const sent = checked(row, given);
     if (why && row.admits !== "none") admitted(row, row.admits as "check" | "run", why, sent);
-    toRemote(consentKey(why), rolesOf(row));
+    toRemote(consentKey(why?.document), rolesOf(row));
     try {
       return await l.engine.call(row, sent, { ...asking, owner });
     } catch (error) {
@@ -568,7 +570,7 @@ function connect(
     const { roles = ["lsp"], timeoutMs } = own(options);
     noted(why);
     admission.admit("check", why);
-    toRemote(consentKey(why), ROLES);
+    toRemote(consentKey(why.document), ROLES);
     const named = naming(checked(METHOD.initialize, params), l.engine.hostFeatures());
     await startRoles(roles, named);
     return l.engine.initialize(named, timeoutMs);
@@ -602,7 +604,7 @@ function connect(
       noted(why);
       admission.admit(role === "lsp" ? "check" : "run", why);
       const roles = own(options).roles ?? [role === "lsp" ? "lsp" : "outputs"];
-      toRemote(consentKey(why), roles);
+      toRemote(consentKey(why.document), roles);
       await startRoles(roles);
     },
     sync: (message, why) => {
@@ -619,7 +621,7 @@ function connect(
         admits
           ? (text) => {
               admission.admit("check", why, text);
-              toRemote(consentKey(why, text), ROLES);
+              toRemote(consentKey(why.document, text), ROLES);
             }
           : undefined,
       );
@@ -628,7 +630,7 @@ function connect(
       if (why.document.provenance !== "foreign") return;
       const held = row === METHOD.didClose ? undefined : l.engine.text(uri);
       holding = held !== undefined;
-      l.holds(uri, holding ? consentKey(why, held) : undefined);
+      l.holds(uri, holding ? consentKey(why.document, held) : undefined);
     },
     shared: (key, make, close) => l.shared(`page:${key}`, make, close),
     unshare: (key, value) => l.unshare(`page:${key}`, value),

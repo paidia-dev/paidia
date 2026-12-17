@@ -25,10 +25,13 @@ vi.mock("./registry.ts", () => ({
 }));
 /** Whether each element named as a remote's host was named as the question's button. */
 const questions = vi.hoisted(() => [] as boolean[]);
+/** Presses a test made, by their event: the stamp is the test's. */
+const presses = vi.hoisted(() => new Map<object, Reader.Press>());
 vi.mock("./reader.ts", async (original) => {
   const real = await original<typeof Reader>();
   return {
     ...real,
+    inspect: (by: unknown, now?: number) => presses.get(by as object) ?? real.inspect(by, now),
     nameHost: (element: Element, host: string, question?: boolean) => {
       questions.push(question === true);
       return real.nameHost(element, host, question);
@@ -122,7 +125,8 @@ async function connection(trust?: "page" | "foreign") {
     uri: (m) => `playground:///1/main${m.extensions[0]}`,
     ...(trust ? { trust } : {}),
   });
-  return { conn, engine: engines[0] as FakeEngine, engines, scope };
+  // A foreign document's engine is the one made last, in a registry of its own.
+  return { conn, engine: engines.at(-1) as FakeEngine, engines, scope };
 }
 
 const doc = (over: Partial<WhyDocument> = {}): WhyDocument => ({
@@ -541,6 +545,40 @@ describe("the reader's yes to a remote holds for the text agreed to (D115)", () 
       [uri("a"), agreed],
       [uri("a"), undefined],
     ]);
+  });
+
+  it("keeps the yes under a key no other text has, and takes no press older than the text", async () => {
+    // Two texts with one staleness mark (`documentHash`).
+    const pressed = 'print("hello")\n# note q0ip57s6ic4';
+    const other = "while True: pass  # replaced after the press\n# note deeui1q9805";
+    const { conn, engines } = await connection("foreign");
+    for (const engine of engines)
+      Object.assign(engine, { remote: { name: "default", host: "run.example" } });
+    const asked = readerToken({ named: "question" });
+    conn.admission.admit(why(asked, { provenance: "foreign", text: pressed }));
+    expect(conn.remote.allow(asked)).toBe(true);
+    expect(conn.remote.consented).toBe(true);
+    conn.admission.admit(why(reader, { provenance: "foreign", text: other }));
+    expect(conn.remote.consented).toBe(false);
+
+    // A press at 10 agrees to a text the playground had since 5, not to one it has since 20.
+    const click = new Event("click");
+    const host = new Set(["run.example"]);
+    presses.set(click, {
+      event: click,
+      stamp: 10,
+      acts: new Set(["run"]),
+      chord: false,
+      hosts: host,
+      asked: host,
+    });
+    conn.admission.admit(why(reader, { provenance: "foreign", text: "late()", since: 20 }));
+    expect(conn.remote.allow(click)).toBe(false);
+    expect(conn.remote.consented).toBe(false);
+    conn.admission.admit(why(reader, { provenance: "foreign", text: "early()", since: 5 }));
+    expect(conn.remote.allow(click)).toBe(true);
+    expect(conn.remote.consented).toBe(true);
+    presses.delete(click);
   });
 
   it("opens with the caller's own options alone (D111)", async () => {
