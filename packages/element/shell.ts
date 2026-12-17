@@ -35,6 +35,7 @@ import {
   type AttributeValue,
   type OptionOf,
   optionOf,
+  type PropertyOf,
   parseAttribute,
 } from "../data/attributes.ts";
 
@@ -108,7 +109,8 @@ export interface TypedSpec<M, T extends AttributeTable> extends ShellSpec {
   reflected: readonly Reflected<keyof T & string>[];
   early: { readonly [K in PropertiesOf<M>]?: (host: HTMLElement) => M[K] };
   writable: readonly PropertiesOf<M>[];
-  checks: { readonly [K in PropertiesOf<M>]?: Check };
+  /** What a property set from script must be: an early one's, or a reflected one's. */
+  checks: { readonly [K in PropertiesOf<M> | PropertyOf<T, keyof T & string>]?: Check };
   lazy?: readonly PropertiesOf<M>[];
   methods: readonly Exclude<MethodsOf<M>, VoidMethodsOf<M>>[];
   queued?: readonly VoidMethodsOf<M>[];
@@ -492,6 +494,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
             return reflectedValue(type, this.getAttribute(attribute));
           },
           set(this: HTMLElement, value: unknown) {
+            check(spec.tag, name, spec.checks[name], value);
             if (type === "boolean") this.toggleAttribute(attribute, Boolean(value));
             else if (value === null || value === undefined) this.removeAttribute(attribute);
             else

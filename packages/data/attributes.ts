@@ -61,6 +61,12 @@ const ALLOW = { fence: "allow" } as const;
  * toolbar's buttons that ask for them. The one list: the model's `EditorFeature` and the
  * element's property read it.
  */
+/**
+ * A session's name (docs/plan.md D98, D145): letters, digits, `.`, `_` and `-`, at most 64,
+ * starting with a letter or digit. The model refuses another; the element drops it.
+ */
+export const SESSION_NAME: RegExp = /^[A-Za-z0-9][\w.-]{0,63}$/;
+
 export const EDITOR_FEATURES = [
   "semantic-tokens",
   "signature-help",

@@ -623,6 +623,49 @@ test("a property reads one type before and after the element's code loads (D69)"
   expect(await read()).toEqual(before);
 });
 
+test("a session attribute the model does not take is dropped with one warning; the element mounts and runs (D98)", async ({
+  page,
+}) => {
+  const warnings: string[] = [];
+  const errors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "warning" && m.text().includes("session=")) warnings.push(m.text());
+  });
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${SITE}/element.html`);
+  await page.evaluate(() => {
+    const e = document.createElement("paidia-playground");
+    e.id = "bad-session";
+    for (const [name, value] of Object.entries({
+      language: "echo",
+      base: "/",
+      load: "eager",
+      session: "bad name!",
+    }))
+      e.setAttribute(name, value);
+    e.textContent = 'echo "s"';
+    document.querySelector("main")?.append(e);
+  });
+  const el = page.locator("#bad-session");
+  await el.locator(".pg-run").click();
+  await expect(el.locator(".pg-output")).toContainText('echo "s"');
+  await el.evaluate((e) => e.setAttribute("session", "bad name!"));
+  await page.waitForTimeout(100);
+  expect(warnings).toHaveLength(1);
+  expect(warnings[0]).toContain("<paidia-playground>");
+  // From script, the property is a TypeError that names it.
+  const thrown = await el.evaluate((e) => {
+    try {
+      (e as unknown as { session: string }).session = "also bad!";
+      return "";
+    } catch (error) {
+      return String(error);
+    }
+  });
+  expect(thrown).toMatch(/^TypeError: <paidia-playground>\.session/);
+  expect(errors).toEqual([]);
+});
+
 test("every attribute is live: a change does what its row's `live` says (D139)", {
   tag: "@cross-browser",
 }, async ({ page }) => {

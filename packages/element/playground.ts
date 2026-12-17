@@ -34,6 +34,7 @@ import {
   optionOf,
   type PlaygroundAttribute,
   parseAttribute,
+  SESSION_NAME,
 } from "../data/attributes.ts";
 import type { Marker } from "../data/fence.ts";
 import { documentHash } from "../data/prefix.ts";
@@ -167,6 +168,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #parts: { setup?: string | undefined; prelude?: string | undefined; tests?: string | undefined } =
     {};
   #storage: PgStorage | undefined;
+  /** The last `session` attribute dropped, warned of once. */
+  #warnedSession: string | undefined;
   #waiting: ((model: Model) => void)[] = [];
   #queued: ((model: Model) => void)[] = [];
   #messages: MessageOverrides | undefined;
@@ -238,8 +241,18 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       const known = (list ?? []).filter((w): w is EditorFeature => FEATURES.includes(w));
       return known.length > 0 ? known : undefined;
     },
-    // A name the model does not take is a `TypeError` there (D98).
-    session: (value) => value || undefined,
+    // A name the model does not take is dropped, with one warning: markup never stops the
+    // element (the property set from script and `createPlayground` throw, D98).
+    session: (value) => {
+      if (!value || SESSION_NAME.test(value)) return value || undefined;
+      if (this.#warnedSession !== value) {
+        this.#warnedSession = value;
+        console.warn(
+          `<paidia-playground> session=${JSON.stringify(value)}: a name of letters, digits, ".", "_" and "-", at most 64, starting with a letter or digit; it runs without a session.`,
+        );
+      }
+      return undefined;
+    },
     // The form submits under the attribute's name as it is: the platform reads it.
     name: () => {},
     language: (value) => value ?? languageClass(preOf(this.#host)) ?? "",

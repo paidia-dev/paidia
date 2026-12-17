@@ -21,6 +21,7 @@ import {
   OUTPUT_ATTRIBUTES,
   parseAttribute,
   propertyOf,
+  SESSION_NAME,
 } from "../data/attributes.ts";
 import type { Marker } from "../data/fence.ts";
 import type { ItemsDetail, OutputSnapshot } from "../data/snapshot.ts";
@@ -140,6 +141,11 @@ const fn = (what: string) =>
 const MARK = optional(oneOf(["ins", "del"]));
 const CHECK = {
   text: string(),
+  session: refine(string(), (name) =>
+    SESSION_NAME.test(name)
+      ? undefined
+      : 'a name of letters, digits, ".", "_" and "-", at most 64, starting with a letter or digit',
+  ),
   /** `live`: the attribute's words as one text, or the outputs' ids. */
   live: union([string(), array(string())]),
   storage: union([
@@ -158,7 +164,8 @@ const CHECK = {
       code: string(),
     }),
   ),
-  messages: record(string()),
+  // An entry that is no text is dropped where the texts are read (docs/styling.md, strings).
+  messages: record(unknown()),
   editorExtensions: union([array(unknown()), fn("an array of extensions or a function")]),
   markers: union([
     string(),
@@ -266,6 +273,7 @@ export const paidiaPlayground: ShellSpec = {
     messages: CHECKS.messages,
     markers: CHECKS.markers,
     editorExtensions: CHECKS.editorExtensions,
+    session: CHECKS.session,
   },
   lazy: ["ready"],
   methods: ["run", "activate", "reset"],

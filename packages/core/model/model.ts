@@ -34,6 +34,7 @@
  * taking it first, as `me`.
  */
 
+import { SESSION_NAME } from "../../data/attributes.ts";
 import type { CodeRange, ItemsDetail, OutputSnapshot, RunResult } from "../../data/snapshot.ts";
 import { type By, type CatalogView, catalog } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
@@ -122,7 +123,7 @@ let nextId = 0;
 export type { CoreSnapshot };
 
 /** A `session` option (D145): the page's own name. The colon is the model's, for `:foreign`. */
-const SESSION = /^[A-Za-z0-9][\w.-]{0,63}$/;
+const SESSION = SESSION_NAME;
 
 /** Throws for a `session` option that is not a plain name. */
 function checkSession(value: unknown): void {
