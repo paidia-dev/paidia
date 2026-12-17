@@ -4,6 +4,7 @@
  * is a page's script trying to pass for the reader; none may start an engine (no frame). The
  * positives are real presses made by the browser (Playwright's input is trusted).
  */
+import type * as Controls from "../packages/core/controls/index.ts";
 import { FULL } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -33,6 +34,9 @@ async function open(page: Page): Promise<void> {
   await expect(page.locator("#a .cm-content")).toContainText("echo from a");
   await expect(page.locator("#b .cm-content")).toContainText("echo from b");
 }
+
+/** The model an element gives (`ready`). */
+type Pg = Parameters<typeof Controls.acknowledgement>[0];
 
 type El = HTMLElement & { run(output?: string, options?: unknown): Promise<unknown> };
 
@@ -124,13 +128,44 @@ test.describe("a document from a link", () => {
 
   test("is not run for an event older than 5 s", { tag: "@cross-browser" }, async ({ page }) => {
     await open(page);
+    const commands = await page.evaluate(() => "CommandEvent" in window);
     await page.evaluate(() => {
+      const w = window as unknown as { held: Event; command?: Event };
       document.getElementById("neutral")?.addEventListener("click", (event) => {
-        (window as unknown as { held: Event }).held = event;
+        w.held = event;
       });
+      // A `commandfor` button whose command the kernel judged as it was dispatched (D153).
+      const hold = document.createElement("button");
+      hold.id = "hold";
+      hold.type = "button";
+      hold.textContent = "Hold";
+      hold.setAttribute("commandfor", "neutral");
+      hold.setAttribute("command", "--acme-hold");
+      document.querySelector("main")?.append(hold);
+      // A command does not bubble: it is heard in the capture phase, as the kernel hears it.
+      document.addEventListener(
+        "command",
+        (event) => {
+          w.command = event;
+        },
+        { capture: true },
+      );
     });
     await page.locator("#neutral").click();
+    if (commands) await page.locator("#hold").click();
+    // The same verdict for a control that acts on the page (D153): a press now, none at 5 s, for
+    // the click and for the command, asked in a later task than its click's.
+    const press = () =>
+      page.evaluate(async () => {
+        const { isReaderPress } = (await import(
+          "/element/controls.js" as string
+        )) as typeof Controls;
+        const w = window as unknown as { held: Event; command?: Event };
+        return [isReaderPress(w.held), w.command === undefined ? "none" : isReaderPress(w.command)];
+      });
+    expect(await press()).toEqual([true, commands ? true : "none"]);
     await page.waitForTimeout(5200);
+    expect(await press()).toEqual([false, commands ? false : "none"]);
     const outcome = await page.evaluate(async () => {
       try {
         await (document.getElementById("a") as El).run("run", {
@@ -303,4 +338,55 @@ test.describe("a document from a link, at every rung of the editor (D105, D114)"
       await page.locator(`#${id} .pg-run`).click();
       await expect(page.locator(`#${id} .pg-output`)).toContainText(printed);
     });
+});
+
+test.describe("a control that acts on the page (D153)", () => {
+  test("Copy copies on the reader's press only: never from a script's click() or a forged event", {
+    tag: "@cross-browser",
+  }, async ({ page, context, browserName }) => {
+    // The clipboard permission is Chromium's to grant, and only there does the test read it.
+    const chromium = browserName === "chromium";
+    if (chromium) await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto(`${SITE}/reader.html`);
+    await expect(page.locator("#a .cm-content")).toContainText('echo "a"');
+    const said = () =>
+      page.evaluate(async () => {
+        const { acknowledgement } = (await import(
+          "/element/controls.js" as string
+        )) as typeof Controls;
+        const pg = await (document.getElementById("a") as HTMLElement & { ready: Promise<Pg> })
+          .ready;
+        return acknowledgement(pg)?.said ?? "nothing";
+      });
+    if (chromium) await page.evaluate(() => navigator.clipboard.writeText("old"));
+    await page.evaluate(async () => {
+      const { pressControl } = (await import("/element/controls.js" as string)) as typeof Controls;
+      const pg = await (document.getElementById("a") as HTMLElement & { ready: Promise<Pg> }).ready;
+      // A site's button that presses Copy with the event it is given, and a `commandfor` button.
+      const own = document.createElement("button");
+      own.id = "site-copy";
+      own.type = "button";
+      own.textContent = "Site copy";
+      own.addEventListener("click", (event) => void pressControl(pg, "copy", event));
+      const command = document.createElement("button");
+      command.type = "button";
+      command.setAttribute("commandfor", "a");
+      command.setAttribute("command", "--copy");
+      document.querySelector("main")?.append(own, command);
+      // The script's forgeries: a plain object, a synthetic click, and its own click()s.
+      const forged = { isTrusted: true, type: "click", timeStamp: performance.now() };
+      await pressControl(pg, "copy", forged as unknown as Event);
+      await pressControl(pg, "copy", new MouseEvent("click"));
+      own.click();
+      command.click();
+    });
+    await page.waitForTimeout(500);
+    expect(await said()).toBe("nothing");
+    if (chromium) expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("old");
+    // The reader's press of the site's own button copies.
+    await page.locator("#site-copy").click();
+    await expect.poll(said).toBe("copied");
+    if (chromium)
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('echo "a"');
+  });
 });

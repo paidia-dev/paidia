@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { eventOf, inspect, nameHost, PRESS_MS, startReader } from "./reader.ts";
+import { eventOf, inspect, isReaderPress, nameHost, PRESS_MS, startReader } from "./reader.ts";
 
 // There is no document here: the browser specs (tests/reader-action.spec.ts) hold the forgeries
 // against real events. These hold what needs none.
@@ -82,5 +82,24 @@ describe("one kernel for a page (D135)", () => {
     // The second copy added none.
     expect(addEventListener).toHaveBeenCalledTimes(3);
     expect(second.inspect(new Event("click"))).toBe("the reader's action is not started");
+  });
+});
+
+// After the test above, which started this module's reader on a stand-in document: the getters are
+// Node's own. Node makes no trusted click, so the browser spec holds the real presses.
+describe("the reader's press, without the use-once rule (D153)", () => {
+  it("is what inspect takes for a press: nothing synthetic or forged", () => {
+    vi.stubGlobal("document", { addEventListener: vi.fn() });
+    startReader();
+    const events: [string, unknown][] = [
+      ["a synthetic click", new Event("click")],
+      ["a synthetic command", new Event("command")],
+      ["a plain object", { isTrusted: true, type: "click", timeStamp: performance.now() }],
+      ["a forged nativeEvent", { nativeEvent: { isTrusted: true, type: "click" } }],
+    ];
+    for (const [name, event] of events) {
+      expect([name, typeof inspect(event)]).toEqual([name, "string"]);
+      expect([name, isReaderPress(event)]).toEqual([name, false]);
+    }
   });
 });

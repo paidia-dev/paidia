@@ -3,6 +3,7 @@ import { createTranslator, type MessageKey } from "../i18n.ts";
 import type { PlaygroundCore } from "../facade.ts";
 import { english } from "../../data/messages.ts";
 import type * as ItemsText from "../../protocol/items-text.ts";
+import type * as Reader from "../../kernel/reader.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
 import { CONTROLS } from "./builtin.ts";
 import { createModel } from "../model/model.ts";
@@ -35,6 +36,16 @@ vi.mock("../../protocol/items-text.ts", async (real) => {
       return module.itemsToText(items);
     },
   };
+});
+
+/**
+ * The reader's press, which Node cannot make (no trusted event): the kernel's predicate (D153) also
+ * takes this one object, here only. The browser specs hold the real presses.
+ */
+const PRESS = vi.hoisted(() => Object.freeze({ type: "click" }) as Event);
+vi.mock("../../kernel/reader.ts", async (real) => {
+  const module = await real<typeof Reader>();
+  return { ...module, isReaderPress: (by: unknown) => by === PRESS || module.isReaderPress(by) };
 });
 
 const t = createTranslator("en");
@@ -687,7 +698,7 @@ describe("Copy and Download, which load on demand", () => {
       run: { snapshot: 1, output: "run", language: "echo", status: "ok", items },
     };
     const { pg } = fakePlayground({ code: "code", snapshot: snap({ outputs: outputs as never }) });
-    const press = { isTrusted: true, type: "click", timeStamp: performance.now() } as Event;
+    const press = PRESS;
     await control(pg, "copy", () => ({ output: "run" })).press(press);
     expect(writeText).toHaveBeenCalledWith("a<b>\n");
     expect(write).not.toHaveBeenCalled();
@@ -721,7 +732,7 @@ describe("Copy and Download, which load on demand", () => {
       run: { snapshot: 1, output: "run", language: "echo", status: "ok", items },
     };
     const { pg } = fakePlayground({ snapshot: snap({ outputs: outputs as never }) });
-    const press = { isTrusted: true, type: "click", timeStamp: performance.now() } as Event;
+    const press = PRESS;
     await control(pg, "copy", () => ({ output: "run" })).press(press);
     // CR and CRLF become a line break; C0 but tab and line break, DEL and C1 go; bidi marks stay.
     expect(writeText).toHaveBeenCalledWith("a[201~b\nc[201~x\nz\t\u200f");

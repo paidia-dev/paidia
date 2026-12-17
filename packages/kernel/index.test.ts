@@ -14,7 +14,7 @@ const KERNEL_EXPORTS = [
   "diagnoseSandbox",
   "drawInFrame",
   "htmlSink",
-  "isReaderCommand",
+  "isReaderPress",
   "markupText",
   "open",
   "serve",

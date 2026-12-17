@@ -91,7 +91,7 @@ const accessor = (target: object | undefined, name: string): Slot | undefined =>
 
 /** The presses the capture listener recorded, by event. */
 const presses = new WeakMap<object, Press>();
-/** The `command` events that were the reader's when they were dispatched (`isReaderCommand`). */
+/** The `command` events that were the reader's when they were dispatched (`isReaderPress`). */
 const commands = new WeakSet<object>();
 /** The most recent trusted click, until the task ends: a `command`'s `source` is looked up in it. */
 let recentClick: { event: object; press: Press; path: readonly Element[] } | undefined;
@@ -233,20 +233,23 @@ export function startReader(): void {
 }
 
 /**
- * Whether a `command` event is the reader's: trusted, younger than 5 s when it was dispatched or
- * now, and its `source` took a trusted click in the same task, as `inspect` asks of a command
- * that runs (D115). A script's `click()` on a `commandfor` button makes the browser send a
- * trusted `command` from an untrusted click: it is refused. For the controls that act on the page
- * alone (Copy, Download), which need no admission; their callers judge the age again.
+ * Whether `by` is the reader's press (D115, D153): what `inspect` takes for one, without the
+ * use-once rule, which admission alone keeps (`admit.ts`). A trusted event of this realm that the
+ * page's listener saw, younger than 5 s: a `click`, a `keydown` of Enter (or of Space on a control
+ * that names an act) that is neither repeating nor composing, or a `command` whose `source` took a
+ * trusted click in the same task, so a script's `click()` on a `commandfor` button is none. A
+ * `command` is judged as it is dispatched, while its click is this task's: a control that loads
+ * before it acts (Copy, Download) asks later, and its age is judged again then. For the controls
+ * that act on the page and admit nothing; `@paidia/core/controls` exports it.
  */
-export function isReaderCommand(event: Event): boolean {
+export function isReaderPress(by: unknown): boolean {
+  const now = performance.now();
+  if (typeof inspect(by, now) !== "string") return true;
   const g = getters;
-  try {
-    if (!g || Reflect.apply(g.type, event, []) !== "command") return false;
-  } catch {
-    return false;
-  }
-  return commands.has(event) || typeof inspect(event) !== "string";
+  const event = eventOf(by);
+  if (!g || !event || !commands.has(event) || !trusted(event)) return false;
+  const stamp = Reflect.apply(g.stamp, event, []) as number;
+  return now - stamp < PRESS_MS && now - stamp >= -1;
 }
 
 /** `by` as an event: a framework's synthetic event is read through its `nativeEvent`. */

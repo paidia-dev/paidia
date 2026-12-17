@@ -11,7 +11,7 @@ import { applyItems } from "../../protocol/items.ts";
 import { itemsToText } from "../../protocol/items-text.ts";
 import type { Item } from "../../protocol/outputs.ts";
 import type { Control, ControlSnapshot } from "./control.ts";
-import { isPress } from "./press.ts";
+import { isReaderPress } from "../../kernel/index.ts";
 
 /** Whether a character is kept: no C0 control but tab and line break, no DEL, no C1 control. */
 const kept = (c: string) => {
@@ -67,7 +67,7 @@ export const copy: Control = {
   async press(pg, event, s) {
     // Only a press of the reader's copies; the clipboard refuses a call with no gesture anyway.
     const text = outputText(s) ?? pg.code;
-    if (!isPress(event) || text === "") return;
+    if (!isReaderPress(event) || text === "") return;
     // Plain text only: the clipboard gets no `text/html`, whatever the items were.
     await navigator.clipboard.writeText(text);
     return { said: "copied" };

@@ -46,7 +46,7 @@ export type { AutorunFacts } from "../sandbox/switch.ts";
 export { diagnoseSandbox } from "./diagnosis.ts";
 export type { EngineState } from "./engine.ts";
 export type { GrammarSource } from "./grammar.ts";
-export { isReaderCommand } from "./reader.ts";
+export { isReaderPress } from "./reader.ts";
 export { markupText } from "./switches.ts";
 export { type Drawing, drawInFrame } from "./render-host.ts";
 export { type Disposer, type Handler, type HandlerContext, RpcError, serve } from "./peer.ts";

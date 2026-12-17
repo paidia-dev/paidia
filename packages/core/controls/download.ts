@@ -8,7 +8,7 @@
  * business making files out of another site's package.
  */
 import type { Control } from "./control.ts";
-import { isPress } from "./press.ts";
+import { isReaderPress } from "../../kernel/index.ts";
 import { type ZipFile, zip } from "../zip.ts";
 
 const hex = (bytes: ArrayBuffer): string =>
@@ -32,7 +32,7 @@ export const download: Control = {
       ? { label: "", hidden: true }
       : { label: t("download") },
   async press(pg, event, s) {
-    if (!isPress(event) || !pg.language || pg.language.foreign) return;
+    if (!isReaderPress(event) || !pg.language || pg.language.foreign) return;
     const entry = await pg.catalog.language(pg.language.id);
     if (entry.provenance === "foreign") return;
     const project = entry.manifest.project;
