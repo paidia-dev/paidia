@@ -3,5 +3,5 @@ audience: sites
 kind: breaking
 ---
 
-`paidia/data` no longer exports `PlaygroundError`, `ERROR_CODES` and their types. Import them
-from `@paidia/protocol`; `paidia` still exports the class.
+`@paidia/core/data` no longer exports `PlaygroundError`, `ERROR_CODES` and their types. Import them
+from `@paidia/protocol`; `@paidia/core` still exports the class.
