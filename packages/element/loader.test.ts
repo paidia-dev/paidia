@@ -3,8 +3,9 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ChunkTable } from "./loader.ts";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import type { addStyleSheet, configure, setDefaultStyles } from "./define.ts";
+import type { ChunkTable, DefineModule } from "./loader.ts";
 
 type Guard = (spec: string, importer: string) => Promise<void> | undefined;
 const slot = globalThis as unknown as Record<symbol, unknown>;
@@ -239,5 +240,15 @@ describe("Trusted Types (D122, D143)", () => {
       ),
       cause: refusal,
     });
+  });
+});
+
+describe("DefineModule (D150)", () => {
+  it("has the types of the functions define.js exports, so the loader's copy cannot drift", () => {
+    expectTypeOf<DefineModule["configure"]>().toEqualTypeOf<typeof configure>();
+    expectTypeOf<DefineModule["addStyleSheet"]>().toEqualTypeOf<typeof addStyleSheet>();
+    expectTypeOf<DefineModule["setDefaultStyles"]>().toEqualTypeOf<typeof setDefaultStyles>();
+    // A key the old copy left out.
+    expectTypeOf<Parameters<DefineModule["configure"]>[0]>().toHaveProperty("sandbox");
   });
 });

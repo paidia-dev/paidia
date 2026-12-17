@@ -44,10 +44,11 @@
  * `createScriptURL` passes only a URL that a loaded chunk table lists, which is the one string
  * this file assigns to a script element's `src`. One policy for every copy of the loader.
  *
- * This file imports nothing from the framework: it is one small module under the
- * permissive licence (MIT OR Apache-2.0, docs/plan.md D88), so any page or tool may
- * copy it.
+ * This file imports no code from the framework (its one import is a type, erased by the build):
+ * it is one small module under the permissive licence (MIT OR Apache-2.0, docs/plan.md D88), so
+ * any page or tool may copy the built `loader.js`.
  */
+import type { addStyleSheet, configure, setDefaultStyles } from "./define.ts";
 
 /** What the table says of one module. */
 export interface ChunkEntry {
@@ -75,17 +76,14 @@ export interface ChunkTable {
   locales?: Record<string, Asset>;
 }
 
-/** What `define.js` exports of use here: `configure()` (the page's settings, `docs/elements.md`). */
+/**
+ * What `define.js` exports of use here: the page's settings (`configure()`, `docs/elements.md`)
+ * and its sheets, each as the function is (`define.ts`), so the loader's copy cannot drift.
+ */
 export interface DefineModule {
-  configure(options: {
-    base?: string | URL;
-    messages?: Record<string, Record<string, string>>;
-    frames?: string;
-    frameDocument?: FrameDocument;
-    integrity?: string;
-  }): void;
-  addStyleSheet(sheet: string | CSSStyleSheet): () => void;
-  setDefaultStyles(on: boolean): void;
+  configure: typeof configure;
+  addStyleSheet: typeof addStyleSheet;
+  setDefaultStyles: typeof setDefaultStyles;
   /** `import.meta.url` of `define.js`, added by the build (`pinned.ts`). */
   paidiaModuleUrl?: string;
 }
