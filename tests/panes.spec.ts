@@ -44,6 +44,22 @@ test("panes show a playground's outputs wherever they are, and run from their ow
   await p.locator(".pg-run").click();
   await expect(out.locator(".pg-output")).toContainText('echo "pane" again');
   await expect(lines.locator(".pg-item-table td").first()).toHaveText('echo "pane" again');
+
+  // A pane with no `output` shows the playground's first output.
+  const first = await p.evaluate(
+    (e) =>
+      (e as unknown as { playground: { outputs: { id: string }[] } }).playground.outputs[0]?.id,
+  );
+  await page.evaluate(() => {
+    const pane = document.createElement("paidia-output");
+    pane.id = "first";
+    pane.setAttribute("for", "p");
+    document.querySelector("main, body")?.append(pane);
+  });
+  const pane = page.locator("#first");
+  await expect(pane.locator(".pg-output")).toHaveAttribute("data-output", first ?? "");
+  await expect(pane.locator(".pg-output")).toContainText('echo "pane" again');
+  expect(await pane.evaluate((e) => e.matches(":state(bound)"))).toBe(true);
 });
 
 test("a pane is styled on its own, and follows its playground out and back", async ({ page }) => {

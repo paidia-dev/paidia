@@ -44,7 +44,9 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
 
   protected rebind(): void {
     const target = this.target();
-    const output = this.#attr("output") ?? "";
+    // No `output`: the playground's first, once its package says which that is.
+    const output = this.#attr("output") ?? target?.outputs[0]?.id ?? "";
+    this.#awaitOutputs(output === "" ? target : undefined);
     const compare = this.#attr("compare") ?? "";
     const layout: CompareLayout = this.#attr("layout") === "split" ? "split" : "unified";
     const wanted = target && output ? target : undefined;
@@ -84,6 +86,21 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
         () => {},
       );
     else this.#mount(wanted, pane);
+  }
+
+  /** The model whose outputs are not known yet, while the pane waits for its first. */
+  #waiting: { model: Model; stop: () => void } | undefined;
+
+  /** Binds again once `model` knows its outputs; nothing when no model is waited for. */
+  #awaitOutputs(model: Model | undefined): void {
+    if (this.#waiting?.model === model) return;
+    this.#waiting?.stop();
+    this.#waiting = undefined;
+    if (!model) return;
+    const stop = model.subscribe(() => {
+      if (model.outputs.length > 0) this.changed();
+    });
+    this.#waiting = { model, stop };
   }
 
   #mount(wanted: Model, pane: Pane): void {
@@ -196,6 +213,11 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
 
   get snapshot(): OutputSnapshot {
     return this.bound?.output(this.#boundOutput) ?? idleSnapshot(this.#attr("output") ?? "");
+  }
+
+  override disconnected(): void {
+    this.#awaitOutputs(undefined);
+    super.disconnected();
   }
 }
 

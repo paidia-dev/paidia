@@ -691,7 +691,8 @@ export const API: ElementApi[] = [
       "Shows one output of a `paidia-playground`, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property.",
     attributes: attributesOf(OUTPUT_ATTRIBUTES, {
       for: "The id of the `paidia-playground` to show.",
-      output: "The output to show; the first by default.",
+      output:
+        "The output to show; without it, the playground's first output, once its package has said which outputs it has.",
       compare:
         "Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90).",
       layout: "How `compare` draws the diff: `unified` (default) or `split`, side by side.",
@@ -772,7 +773,8 @@ export const API: ElementApi[] = [
       "Draws output items: of a `paidia-playground` (by `for`), or the ones it is given in `items` or `snapshot`, with no model at all.",
     attributes: attributesOf(ITEMS_ATTRIBUTES, {
       for: "The id of the `paidia-playground` to show.",
-      output: "The output to show.",
+      output:
+        "With a playground, the output to show; without it, the element draws only the `snapshot` or `items` it is given, and their actions act on the snapshot's output.",
       chrome: "`full` or `none`.",
       readonly: "Items offer no actions.",
       language: "The language whose renderers draw the items, with no playground.",
