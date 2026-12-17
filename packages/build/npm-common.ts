@@ -304,11 +304,6 @@ export function row(id: PackageId): PackageRow {
 export const OUTSIDE_SEMVER: readonly { id: PackageId; subpath: string; reason: string }[] = [
   {
     id: "core",
-    subpath: "./conformance",
-    reason: "the kit a language package's own checks run (the kernel's classes, members included)",
-  },
-  {
-    id: "core",
     subpath: "./testing/node",
     reason: "an engine with an injected launcher, for a package's own tests under Node",
   },

@@ -103,13 +103,11 @@ packages pin theirs, and `npm-check.ts` fails any other range.
 
 | Subpath | What | Use it for |
 |---|---|---|
-| `@paidia/core/conformance` | the conformance kit, with the engine, router and client it drives | a language package's own checks under Node.js |
-| `@paidia/core/testing/node` | an engine with an injected launcher, and the reader's token | a package's own tests under Node.js |
+| `@paidia/core/testing/node` | an engine with an injected launcher, and the reader's token | a test that drives the kernel's engine itself, under Node.js |
 | `@paidia/core/fences` | the one transform from a fenced code block to an element | nothing: `@paidia/astro` is built on it; a site uses `/remark`, `/rehype`, `/markdown-it` or `/vite` |
 | `@paidia/protocol/internal` | every module of the protocol layer whole | nothing: the framework's own packages import it; a language package imports `@paidia/protocol` |
 | `@paidia/remote/testing` | a remote on a loopback port with the unsafe sandbox | a package's own tests, never a public listener |
 
-A language package's own checks that import `@paidia/core/conformance` pin the exact version of
-`@paidia/core` they were written with, or accept a failure after an upgrade. A stable facade for a
-language's checks (start a worker from a package directory, a client, the printed text of an item)
-comes after 1.0.0.
+A language package's own checks use `@paidia/core/conformance`, which the guarantee covers
+([guide.md](guide.md#a-languages-own-checks)); a test that drives the kernel's engine itself uses
+`@paidia/core/testing/node`.

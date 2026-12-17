@@ -1,23 +1,11 @@
 /**
- * `@paidia/core/conformance`: what a language package's own checks need to
- * drive its workers under Node.js, as the conformance kit does (docs/plan.md
- * D72): start a worker from a package directory, speak JSON-RPC to it, run an
- * engine over it (with a `Launcher` of its own), and read what it printed.
- * `startPackage` starts a package's workers and drives them as a page does (D155).
- *
- * The kit itself is `paidia check`; this is for a check of a language's
- * own behaviour beyond it. Outside the semver guarantee (D150): the names are held, their members
- * are the kernel's and may change in a minor release.
+ * `@paidia/core/conformance` (D155): what a language package's own checks need under Node.js,
+ * under the semver guarantee. `checkPackage` runs the conformance kit (`paidia check`);
+ * `startPackage` starts the package's workers and drives them as a page does (./language.ts), for
+ * a check of the language's own behaviour beyond the kit; `printedText` and `hoverText` read what
+ * they answered. A run past its limit rejects with the page's `PlaygroundError` `timeout`. The
+ * kernel's engine, router, client and launcher are not part of it.
  */
-export {
-  Client,
-  Engine,
-  type Launched,
-  type Launcher,
-  Router,
-  RpcError,
-  Timeout,
-} from "../kernel/node.ts";
 export type { Finding } from "../protocol/finding.ts";
 export {
   checkPackage,
@@ -29,8 +17,8 @@ export {
 export {
   type PackageClient,
   type Produced,
+  RpcError,
   type RunOptions,
   type StartOptions,
   startPackage,
 } from "./language.ts";
-export { type NodeWorker, startNodeWorker } from "./node-host.ts";

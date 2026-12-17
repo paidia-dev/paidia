@@ -143,6 +143,16 @@ describe("the baseline of the packages' surface (D150)", () => {
       );
   });
 
+  it("exports the kernel's engine, router, client and launcher under no subpath of the guarantee (D155)", () => {
+    for (const [file, surface] of golden)
+      expect(
+        [...surface.keys()].filter((k) =>
+          /^name \S+ (Engine|Router|Client|Launcher|Launched)(\.|$)/.test(k),
+        ),
+        file,
+      ).toEqual([]);
+  });
+
   it("holds each subpath outside the semver guarantee as one line, none of its names", () => {
     for (const { id, subpath } of OUTSIDE_SEMVER) {
       const file = lines(`${id}.txt`);

@@ -28,7 +28,8 @@
  * - no path of `@paidia/core` that its exports do not name: `..` after an export's name resolves
  *   neither under Node nor under esbuild (`escapes`),
  * - `@paidia/core/testing/node` and `/conformance`, the kernel's Node entry: typed under
- *   `moduleResolution: bundler` and `nodenext` (their `Engine` and `readerToken` are not `any`);
+ *   `moduleResolution: bundler` and `nodenext` (their `Engine`, `readerToken` and `startPackage`
+ *   are not `any`);
  *   every export of the core that imports a module of Node's has the `node` condition and no
  *   `default`, and a browser build with Vite resolves none of them,
  * - a program that depends on `@paidia/data` alone: npm installs it and
@@ -788,10 +789,10 @@ console.log(steps.length + " exports resolve");
   writeFileSync(
     join(consumer, "node-test.ts"),
     `import { Engine, type EngineOptions, readerToken } from "${names.core}/testing/node";
-import { Engine as KitEngine, startNodeWorker } from "${names.core}/conformance";
+import { checkPackage, startPackage } from "${names.core}/conformance";
 import { startTestServer } from "${names.core}/testing";
 type IsAny<T> = 0 extends 1 & T ? true : false;
-export const typed: [IsAny<typeof Engine>, IsAny<typeof readerToken>, IsAny<EngineOptions>, IsAny<typeof startTestServer>, IsAny<typeof KitEngine>, IsAny<typeof startNodeWorker>] = [false, false, false, false, false, false];
+export const typed: [IsAny<typeof Engine>, IsAny<typeof readerToken>, IsAny<EngineOptions>, IsAny<typeof startTestServer>, IsAny<typeof startPackage>, IsAny<typeof checkPackage>] = [false, false, false, false, false, false];
 `,
   );
   const tsc = join(modules, "typescript", "bin", "tsc");

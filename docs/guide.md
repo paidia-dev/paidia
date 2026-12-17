@@ -284,6 +284,44 @@ kit composes the document (`composeDocument`), sends `firstLine`, and passes the
 directory, instead of comparing them. Review the diff, then commit. In a flake, run it from an app
 (`nix run .#<id>-expected`), never as a check.
 
+### A language's own checks
+
+A behaviour the kit does not check (a limit, an input, a language's own output) gets a check of
+its own: a Node.js script, run by a flake check on the built package. `@paidia/core/conformance`
+starts the package's workers as a page does, in the world the sandbox frame gives them, and
+follows semver:
+
+```ts
+import assert from "node:assert/strict";
+import { hoverText, printedText, startPackage } from "@paidia/core/conformance";
+
+const pkg = await startPackage(process.argv[2]); // the built package's directory
+try {
+  const uri = pkg.open('print("hi")');
+  const run = await pkg.produce({ output: "run", textDocument: { uri }, trigger: "run" });
+  assert.equal(printedText(run.items), "hi\n");
+  const hover = (await pkg.request("textDocument/hover", {
+    textDocument: { uri },
+    position: { line: 0, character: 1 },
+  })) as { contents: unknown } | null;
+  assert.match(hoverText(hover?.contents), /print/);
+} finally {
+  await pkg.close();
+}
+```
+
+| Name | What |
+|---|---|
+| `startPackage(dir, { variant?, roles?, locale?, timeoutMs? })` | starts the workers of the package in `dir` and initializes them; `variant` runs that variant whatever this Node.js lacks, and rejects if it does not start (by default the first whose probes pass, with the page's fallback) |
+| `pkg.open(text, { uri? })` | opens a document and returns its URI; under a URI already open, replaces its text |
+| `pkg.produce(params, { timeoutMs?, signal?, onItems?, onStep? })`, `pkg.action(…)` | a run, with the page's limit (the output's `timeoutMs`, for each step the worker names) and its restart after a timeout; resolves `{ status, items }`, the streamed items first |
+| `pkg.diagnostics(uri)` | the diagnostics published since the document was opened, or the next |
+| `pkg.request(method, params, { timeoutMs? })`, `pkg.notify`, `pkg.onNotification` | any other message, by its JSON-RPC method; answers are not checked |
+| `pkg.manifest`, `pkg.variant`, `pkg.initialized`, `pkg.close()` | the checked manifest, the variant that runs, the answer to `initialize`; `close()` stops the workers |
+| `printedText(items)`, `hoverText(contents)` | the text a run prints, as the host shows it; a hover's plain text |
+| `RpcError` | a worker's error answer (`code`, `data`); a run or request past its limit rejects with the page's `PlaygroundError` (`@paidia/protocol`), `code` `timeout`, with `output`, `step` and `ms` |
+| `checkPackage(dir, options)` | the conformance kit itself, as `paidia check` runs it: a list of findings |
+
 ## 6. Put it on a site
 
 A site whose flake imports `flakeModules.default`:
@@ -497,9 +535,8 @@ A language of your own lives in your project: its workers, grammar and examples,
 that builds the package with `lib.mkLanguage` and checks it with `lib.checkLanguage` (§5), and a
 flake module a site imports (§6). The ready-made languages are the example, in
 `paidia-dev/languages`: its guide says what each one touches. The framework offers what a
-language's own checks need as `@paidia/core/conformance` (the engine, its `Launcher` type, the
-client, router and node-worker helpers the kit uses; outside the semver guarantee, see
-[building.md](building.md#subpaths-outside-the-semver-guarantee)), the `paidia` command, and
+language's own checks need as `@paidia/core/conformance` (the kit and `startPackage`, see "A
+language's own checks" above), the `paidia` command, and
 `@paidia/core/testing` for the browser (above).
 
 ## Checking a site's cells and exercises

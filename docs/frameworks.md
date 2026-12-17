@@ -163,8 +163,8 @@ catalogue and its checks; D132); `./i18n` (`registerLocale`, `registerMessages`,
 `formatFindings`, `inlineScriptHashes`), `./precompute` and `./exercises`; `./testing` (a server and a handle for browser
 tests, [guide.md](guide.md#browser-tests-of-your-package)) and `./testing/node` (under Node only:
 an engine with a launcher you inject, and a stand-in for the reader's action in tests);
-`./conformance` (under Node only: the engine, its `Launcher` type, client and router a
-language's own checks drive); `./html-custom-data.json`, `./web-types.json` and `./custom-elements.json` (editor data).
+`./conformance` (under Node only: the conformance kit and `startPackage`, a language's own
+checks on its workers); `./html-custom-data.json`, `./web-types.json` and `./custom-elements.json` (editor data).
 
 `@paidia/core` also installs the `paidia` command as a bin. In a project that installed the
 package, `npx paidia …` runs it (or a script of `package.json`, as `paidia …`); with no such
