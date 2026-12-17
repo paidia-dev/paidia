@@ -297,10 +297,18 @@ describe("a worker through the remote", () => {
 
   it("answers GET info with the engines and the source", async () => {
     const url = `http${server.url.slice(2)}info`;
-    const info = (await (await fetch(url)).json()) as { engines: { id: string }[]; source: string };
+    const info = (await (await fetch(url)).json()) as {
+      engines: { id: string }[];
+      source: string;
+      version: string;
+    };
     expect(info["paidia-remote" as never]).toBe(1);
     expect(info.engines.map((e) => e.id).sort()).toEqual(["echo", "native"]);
     expect(info.source).toBe("https://github.com/paidia-dev/paidia");
+    const root = JSON.parse(
+      await readFile(join(import.meta.dirname, "../../package.json"), "utf8"),
+    );
+    expect(info.version).toBe(root.paidia.version);
     expect((await fetch(`http${server.url.slice(2)}elsewhere`)).status).toBe(404);
   });
 });

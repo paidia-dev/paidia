@@ -32,6 +32,7 @@
  * - a program that depends on `@paidia/data` alone: npm installs it and
  *   `@paidia/protocol`, and nothing else,
  * - "use client" at the head of each React module that is written with it,
+ * - the installed `@paidia/remote`: its `VERSION` is its `package.json`'s,
  * - the installed `paidia` command: `paidia --help` runs, and every file of `dist/build/` imports
  *   (a file that reaches one the package lacks fails with `ERR_MODULE_NOT_FOUND`).
  *
@@ -626,6 +627,21 @@ if (checkCatalogue({ $lang: "en", none: "x" }).length !== 1 || typeof validateSn
         `dist/build/${f} does not import:\n${load.output.split("\n").slice(0, 6).join("\n")}`,
       );
   }
+
+  // The remote reports the version of the package it is installed as (`GET /info`).
+  const remote = join(installed, names.remote);
+  const reported = run(
+    "node",
+    [
+      "--input-type=module",
+      "-e",
+      `const { VERSION } = await import(${JSON.stringify(pathToFileURL(join(remote, "server.js")).href)}); process.stdout.write(VERSION)`,
+    ],
+    consumer,
+  );
+  const shipped = JSON.parse(readFileSync(join(remote, "package.json"), "utf8")).version;
+  if (!reported.ok || reported.output.trim() !== shipped)
+    fail("remote", `server.js reports ${reported.output.trim()}, its package.json says ${shipped}`);
 
   if (problems.length > 0) {
     console.error(`npm-check:\n${problems.map((p) => `  ${p}`).join("\n")}`);

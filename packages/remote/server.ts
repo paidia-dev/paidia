@@ -11,6 +11,7 @@
  * (`packages/protocol/remote.ts`); this file is the machine around them.
  */
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
@@ -47,7 +48,27 @@ import type { Jail, JailExit, JailLimits, Limit, Sandbox } from "./sandbox.ts";
 
 /** Where this software's source is: the welcome says so by default (the AGPL's duty to its users). */
 export const SOURCE = "https://github.com/paidia-dev/paidia";
-export const VERSION = "0.1.0";
+/**
+ * This package's version, from the manifest it ships with: `package.json` beside the compiled
+ * files in the npm package (`@paidia/remote`), the root's `paidia.version` in the repository.
+ */
+export const VERSION: string = (() => {
+  for (const file of ["./package.json", "../../package.json"]) {
+    try {
+      const manifest = JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8")) as {
+        name?: string;
+        version?: string;
+        paidia?: { version?: string };
+      };
+      const version =
+        manifest.name === "@paidia/remote" ? manifest.version : manifest.paidia?.version;
+      if (version) return version;
+    } catch {
+      // the other place
+    }
+  }
+  throw new Error("the remote cannot find its package.json");
+})();
 
 /** What the supervisor enforces, and the caps an engine's own request is held to. */
 export interface RemoteLimits extends AdmissionLimits {

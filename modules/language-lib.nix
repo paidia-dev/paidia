@@ -155,6 +155,8 @@ let
         ../packages/serve
         ../packages/remote
         ../packages/worker
+        # The remote reports the train's version (`paidia.version`) in `GET /info`.
+        ../package.json
       ]
     )) withoutTests;
   };
