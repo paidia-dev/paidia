@@ -22,7 +22,11 @@ import { beforeSchema, helloSchema, infoSchema, remoteSpecSchema } from "./remot
 import { type JsonSchema, object } from "./schema.ts";
 import { document } from "./schema-json.ts";
 
-const BASE = "https://paidia.invalid/schemas/";
+/**
+ * The base of every schema's `$id`, and of each `$ref` that names another file (D104): the site
+ * serves `schemas/<file>` under it, so an editor that follows an `$id` finds the schema.
+ */
+export const BASE = "https://paidia-dev.github.io/schemas/";
 
 /** The methods with a file of their own. */
 const OWN_FILE: ReadonlySet<Method> = new Set<Method>([
