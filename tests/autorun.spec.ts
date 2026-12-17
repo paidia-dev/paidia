@@ -111,7 +111,7 @@ test("a marked block runs once when near, the next after it, and the others show
   row("a share link", await outcome(page, "shared", true));
   row("a stored entry", await outcome(page, "kept", true));
   // A foreign package's page code: no gate, no run, and none of its workers fetched (D109 row 4).
-  expect(await outcome(page, "alien", true)).toBe("refused");
+  row("a foreign package's marked block", await outcome(page, "alien", true));
   expect(fetched.filter((path) => path.startsWith("/chat/paidia/blobs/"))).toEqual([]);
   // The text the reader sees is the one that came, never run.
   await expect(page.locator("#shared .pg-run")).toBeVisible();

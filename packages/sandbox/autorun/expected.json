@@ -9,6 +9,7 @@
     "the page's text changed before the element loaded": "refused",
     "a share link": "refused",
     "a stored entry": "refused",
+    "a foreign package's marked block": "refused",
     "Save-Data": "refused",
     "sandbox.autorun off": "refused"
   }
