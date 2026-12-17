@@ -7,6 +7,7 @@
 import {
   METHOD,
   type Method,
+  PlaygroundError,
   type ResponseError,
   type WorkerMethod,
 } from "../../protocol/index.ts";
@@ -33,6 +34,16 @@ export class Timeout extends Error {
     this.step = step;
     this.ms = ms;
   }
+}
+
+/** A worker's timeout as the page's error: `timeout`, naming the output if it was a run's (D57). */
+export function asTimeout(error: unknown, output: string | undefined): unknown {
+  if (!(error instanceof Timeout)) return error;
+  return new PlaygroundError("timeout", error.message, {
+    ...(output === undefined ? {} : { output }),
+    ...(error.step === undefined ? {} : { step: error.step }),
+    ...(error.ms === undefined ? {} : { ms: error.ms }),
+  });
 }
 
 /** Takes back what was set up; a second call does nothing. */

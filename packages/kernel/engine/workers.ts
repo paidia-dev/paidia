@@ -248,7 +248,10 @@ async function tryEach(
       }
       // A role that starts later fails on its own: what runs goes on.
       if (!first) throw error;
-      if (me.files.variant + 1 >= variantCount(me.engine.manifest)) {
+      if (
+        me.options.variant !== undefined ||
+        me.files.variant + 1 >= variantCount(me.engine.manifest)
+      ) {
         // No browser variant runs here: the remote is on offer for the roles it takes at the next
         // press, which asks first.
         if (me.options.remote)

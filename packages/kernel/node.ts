@@ -30,6 +30,7 @@ type Initialized = Infer<typeof METHOD.initialize.result>;
 export type { ReaderToken } from "./admit.ts";
 export { type Channel, Listeners, pair } from "./channel.ts";
 export { Engine, type EngineOptions, type EngineState, type RunLimits } from "./engine.ts";
+export { asTimeout } from "./engine/rows.ts";
 export { Router } from "./router.ts";
 export { Client, type Pending, RpcError, Timeout } from "./rpc.ts";
 export type { Launched, Launcher } from "./sandbox.ts";

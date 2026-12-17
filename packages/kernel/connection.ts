@@ -53,12 +53,12 @@ import { nameHost, startReader } from "./reader.ts";
 import type { Asking, EngineState } from "./engine.ts";
 import { naming } from "./negotiation.ts";
 import {
+  asTimeout,
   type Disposer,
   type Handler,
   type Owner,
   rowOf,
   type Serving,
-  Timeout,
 } from "./engine/rows.ts";
 import { autorunGate, type Language, type Registry, registry } from "./registry.ts";
 
@@ -282,16 +282,6 @@ export interface InitializeOptions {
 function sendable(row: Method, kind: Method["kind"]): void {
   if (rowOf(row?.name) !== row || row.kind !== kind || row.admits === undefined)
     throw new TypeError(`${String(row?.name)}: not a ${kind} of METHOD that the page sends`);
-}
-
-/** A worker's timeout as the page's error: `timeout`, naming the output if it was a run's (D57). */
-function asTimeout(error: unknown, output: string | undefined): unknown {
-  if (!(error instanceof Timeout)) return error;
-  return new PlaygroundError("timeout", error.message, {
-    ...(output === undefined ? {} : { output }),
-    ...(error.step === undefined ? {} : { step: error.step }),
-    ...(error.ms === undefined ? {} : { ms: error.ms }),
-  });
 }
 
 /**

@@ -123,6 +123,11 @@ export interface EngineOptions {
   fetch?: (url: URL) => Promise<Response>;
   /** Which of these probes fail here (default: `missingProbes`). */
   missing?: (probes: readonly string[]) => readonly string[];
+  /**
+   * Runs this variant (an index into each worker's `variants`) and no other: no probe is read, and
+   * a first start that fails is no fallback. For a check under Node.js (D155), never a page.
+   */
+  variant?: number;
   /** How long the workers may leave an editor request unanswered before a restart (60 s). */
   languageTimeoutMs?: number;
   /** The remote this engine's playgrounds use, if any (D93). */
@@ -201,8 +206,8 @@ export class Engine {
     this.#m = me;
     const first = firstPlacement(options.manifest, options.remote, options.missing ?? missingHere);
     me.placement.away = first.away;
-    me.files.variant = first.variant;
-    me.files.fallbackInfo = first.fallbackInfo;
+    me.files.variant = options.variant ?? first.variant;
+    me.files.fallbackInfo = options.variant === undefined ? first.fallbackInfo : undefined;
   }
 
   get state(): EngineState {
