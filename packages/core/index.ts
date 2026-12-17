@@ -28,9 +28,11 @@ export {
   type Handler,
   type Consent,
   type HandlerContext,
+  type Placement,
   type RemoteConfig,
   type SandboxOptions,
   type SiteFeatureOptions,
+  type SiteFeatureWhen,
   type Source,
 } from "../kernel/index.ts";
 export type { Catalogue } from "../data/messages.ts";

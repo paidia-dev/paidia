@@ -427,3 +427,4 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `stop()` and `focus()` returned a promise before the element's code loaded | nothing, before and after (D118, D150) | none |
 | `Fence.twoslash` | gone; the word is a flag in `Fence.flags` (D150) | none |
 | `snapshot.ext[name]`, an `object` for any name | typed by name through `FeatureSlices`: site code that reads a name declares its keys, `declare module "@paidia/core" { interface FeatureSlices { "acme.counter": { n: number } } }`; a name nothing declares is a type error (D152) | none |
+| `configure({ features: { id: { when: (declarations) => …, load } } })` | `when: { option: (declarations) => … }`, beside `manifest(manifest, declarations)` and `placement(placement, declarations)`, a built-in feature's conditions; `declarations.options` holds the playground's options; `when` may be left out (D153) | none: wrap the function, `when: { option: … }` |

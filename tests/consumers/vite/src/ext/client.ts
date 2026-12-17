@@ -2,6 +2,7 @@
 // only: its own control (with a view of its own), its own item view and its own feature
 // (docs/plan.md D124), and its own words in two languages (D136). No framework, no markup written
 // as a string: the DOM is made with the DOM's own calls.
+import { createPlayground } from "@paidia/core";
 import { defineControl } from "@paidia/core/controls";
 import { defineItemView } from "@paidia/core/element";
 import { configure } from "@paidia/core/element/define";
@@ -18,7 +19,7 @@ configure({
   base: "/paidia/",
   features: {
     "acme.mark": {
-      when: (declarations) => declarations.attributes.has("data-acme-mark"),
+      when: { option: ({ attributes }) => attributes.has("data-acme-mark") },
       load: () => import("./count.ts"),
     },
   },
@@ -60,6 +61,18 @@ defineItemView({
     draw(item.data.text);
     return { update: (next) => draw(next.data.text), destroy: () => line.remove() };
   },
+});
+
+// Playgrounds made in script, which have no attributes: one names the feature in its options
+// (D153), the other does not get it.
+Object.assign(window, {
+  scripted: [true, false].map((named) =>
+    createPlayground({
+      language: "echo",
+      code: 'echo "scripted"',
+      ...(named ? { features: ["acme.mark"] } : {}),
+    }),
+  ),
 });
 
 // A control the site defines after its playground mounted: the toolbar draws it then (D124).

@@ -104,6 +104,10 @@ describe("a polluted Object.prototype (D109, D134)", () => {
       roles: ["lsp"],
       when: () => true,
       load: async () => ({}),
+      // A feature's conditions (D153).
+      option: () => true,
+      manifest: () => true,
+      placement: () => true,
       run: "evil",
     };
     const config = await polluted(() => import("./config.ts"), put);
@@ -155,8 +159,18 @@ describe("a polluted Object.prototype (D109, D134)", () => {
       expect(() => config.configure({ remote: {} as never })).toThrow(/is not a URL/);
       expect(() => config.configure({ sources: [{} as never] })).toThrow(/\[0\]\.base: missing/);
       expect(() => config.configure({ features: { "acme.x": {} as never } })).toThrow(
-        /acme\.x\.when: missing/,
+        /acme\.x\.load: missing/,
       );
+      // A feature without conditions, or with one, has no other: the kept `when` inherits nothing.
+      const load = async () => ({});
+      config.configure({ features: { "acme.none": { load }, "acme.one": { when: {}, load } } });
+      for (const { when } of config.siteSettings.features)
+        expect([Object.getPrototypeOf(when), when.option, when.manifest, when.placement]).toEqual([
+          null,
+          undefined,
+          undefined,
+          undefined,
+        ]);
     }, put);
   });
 

@@ -5,9 +5,10 @@
  * loads it; a bundler that imports `createModel` instead holds the core and the features it names.
  */
 
-import type { By, CatalogView } from "../kernel/index.ts";
+import { type By, type CatalogView, siteSettings } from "../kernel/index.ts";
 import { own } from "../protocol/freeze.ts";
 import type { OutputDecl, Range } from "../protocol/index.ts";
+import { array, formatIssues, type Issue, string } from "../protocol/schema.ts";
 import type { TextChange } from "./changes.ts";
 import type { EditorFactory, Keymap } from "./editor.ts";
 import type { Token } from "./highlight.ts";
@@ -247,7 +248,7 @@ class PlaygroundFacade extends Model implements Playground {
   constructor(options: PlaygroundOptions) {
     // The core's table and the site's features (D124): what the options declare loads with the
     // playground, and the first run waits for it.
-    super(options, { rows: [...FEATURES, ...siteRows()], empty: EMPTY });
+    super(named(options), { rows: [...FEATURES, ...siteRows()], empty: EMPTY });
     // After the package: a package with a worker on the site's remote loads that feature.
     this.#ready = super.ready.then(() => this.whenInstalled());
     // A rejection nobody reads is not an unhandled one: `ready` is what reports it.
@@ -287,6 +288,26 @@ class PlaygroundFacade extends Model implements Playground {
     super.dependsOn = value;
     if (value.length > 0) void this.feature("cells").catch(() => {});
   }
+}
+
+const NAMES = array(string());
+
+/**
+ * `options`, whose `features` (D153), if any, are names of the site's features
+ * (`configure({ features })`); else a `TypeError` that names the first that is not.
+ */
+function named(options: PlaygroundOptions): PlaygroundOptions {
+  const { features } = own(options);
+  if (features === undefined) return options;
+  const at = "createPlayground({ features })";
+  const issues: Issue[] = [];
+  if (!NAMES.check(features, at, issues)) throw new TypeError(formatIssues(issues));
+  const unknown = features.find((name) => !siteSettings.features.some((f) => f.id === name));
+  if (unknown !== undefined)
+    throw new TypeError(
+      `${at}: ${JSON.stringify(unknown)} is no feature the site registered with configure({ features })`,
+    );
+  return options;
 }
 
 /** Makes a playground. Nothing is fetched until it is asked for, apart from the package's manifest and grammar. */

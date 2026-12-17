@@ -82,7 +82,8 @@ describe("the keys of configure (D134)", () => {
     },
   );
 
-  const when = () => true;
+  const option = () => true;
+  const when = { option };
   const load = async () => ({});
   const feature = { when, load };
   class Settings {
@@ -123,9 +124,16 @@ describe("the keys of configure (D134)", () => {
     [{ features: "acme.x" }, "configure({ features }): expected an object"],
     [{ features: { grader: feature } }, 'configure({ features }): "grader" needs a dot'],
     [{ features: { "paidia.x": feature } }, 'configure({ features }): "paidia.x" needs a dot'],
-    [{ features: { "acme.x": { load } } }, "configure({ features }).acme.x.when: missing"],
+    [{ features: { "acme.x": { when } } }, "configure({ features }).acme.x.load: missing"],
     [{ features: { "acme.x": { when, load: 1 } } }, "acme.x.load: expected a function"],
     [{ features: { "acme.x": { when, load, wen: 1 } } }, 'acme.x: unknown key "wen"'],
+    // `when` holds a built-in row's conditions (D153), each a function, and nothing else.
+    [{ features: { "acme.x": { when: option, load } } }, "acme.x.when: expected an object"],
+    [{ features: { "acme.x": { when: { manifest: 1 }, load } } }, "acme.x.when.manifest: expected"],
+    [
+      { features: { "acme.x": { when: { options: option }, load } } },
+      'when: unknown key "options"',
+    ],
     [{ editorExtensions: {} }, "configure({ editorExtensions }): expected an array of CodeMirror"],
     [new Settings(), "configure(): expected a plain object"],
     [[], "configure(): expected a plain object"],
@@ -147,6 +155,9 @@ describe("the keys of configure (D134)", () => {
     configure({ features: { "acme.kept": feature }, editorExtensions: list });
     list.push(extension);
     expect(siteSettings.features.slice(before)).toEqual([{ id: "acme.kept", when, load }]);
+    // Its conditions are a frozen copy, not the site's object.
+    const kept = siteSettings.features.at(-1)?.when;
+    expect([kept === when, Object.isFrozen(kept)]).toEqual([false, true]);
     // What the list holds stays the site's own object, and is not frozen.
     expect(siteSettings.editorExtensions.at(-1)).toEqual([extension]);
     expect(Object.isFrozen(extension)).toBe(false);
@@ -157,11 +168,14 @@ describe("the keys of configure (D134)", () => {
   it("take the same feature again as a repeat, and refuse another under its id", () => {
     configure({ features: { "acme.again": feature } });
     const { length } = siteSettings.features;
-    configure({ features: { "acme.again": { when, load }, "acme.new": feature } });
+    // Other objects with the same functions are a repeat too.
+    configure({ features: { "acme.again": { when: { option }, load }, "acme.new": feature } });
     expect(siteSettings.features.slice(length).map(({ id }) => id)).toEqual(["acme.new"]);
     for (const other of [
       { when, load: async () => ({}) },
-      { when: () => true, load },
+      { when: { option: () => true }, load },
+      { when: { option, placement: () => true }, load },
+      { load },
     ])
       expect(() => configure({ features: { "acme.other": feature, "acme.again": other } })).toThrow(
         'configure({ features }): "acme.again" is registered already',

@@ -1815,11 +1815,17 @@ describe("a site's features (D124)", () => {
     configure({
       features: {
         "acme.yes": {
-          when: (d) => d.language === "toy" && d.attributes.get("data-acme") === "on",
+          when: { option: (d) => d.language === "toy" && d.attributes.get("data-acme") === "on" },
           load: async () => ({ default: feature("acme.yes") }),
         },
-        "acme.no": { when: () => false, load: async () => ({ default: feature("acme.no") }) },
-        "acme.named": { when: () => true, load: async () => ({ feature: feature("other.name") }) },
+        "acme.no": {
+          when: { option: () => false },
+          load: async () => ({ default: feature("acme.no") }),
+        },
+        "acme.named": {
+          when: { option: () => true },
+          load: async () => ({ feature: feature("other.name") }),
+        },
       },
     });
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});

@@ -455,7 +455,7 @@ test("a feature's lines part marks and hides lines on plain and none, and again 
         return {};
       },
     };
-    configure({ base: "/", features: { "acme.lines": { when: () => true, load: async () => ({ default: feature }) } } });
+    configure({ base: "/", features: { "acme.lines": { when: { option: () => true }, load: async () => ({ default: feature }) } } });
     document.querySelector("main").innerHTML = ${JSON.stringify(
       `<paidia-playground id="p" language="echo" base="/" editor="plain"><pre><code>${BODY}</code></pre></paidia-playground>`,
     )};

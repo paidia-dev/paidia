@@ -203,10 +203,15 @@ export async function loadWanted(me: Parts): Promise<void> {
     variant,
     lacks: lackedFeatures(conn.package.manifest, variant),
   };
-  const asked = (when: FeatureWhen): boolean =>
-    when.option?.(options) === true ||
-    (conn !== undefined && when.manifest?.(conn.package.manifest, options) === true) ||
-    (placement !== undefined && when.placement?.(placement, options) === true);
+  // A row's own conditions only: nothing on `Object.prototype` is one.
+  const asked = (row: FeatureWhen): boolean => {
+    const when: FeatureWhen = own(row);
+    return (
+      when.option?.(options) === true ||
+      (conn !== undefined && when.manifest?.(conn.package.manifest, options) === true) ||
+      (placement !== undefined && when.placement?.(placement, options) === true)
+    );
+  };
   const loads: Promise<unknown>[] = [];
   const { features, loading, failed } = me.hosts;
   for (const row of me.hosts.rows.values()) {

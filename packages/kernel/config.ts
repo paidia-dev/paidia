@@ -16,6 +16,7 @@
 import type { Catalogue } from "../data/messages.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import { freeze, own } from "../protocol/freeze.ts";
+import type { Manifest } from "../protocol/manifest.ts";
 import type { PageLimits } from "../protocol/remote.ts";
 import {
   array,
@@ -59,23 +60,56 @@ declare const __PAIDIA_BUILT__: boolean | undefined;
  */
 export type EditorExtensionsSource = readonly unknown[] | (() => Promise<unknown>);
 
-/** What a playground declares, for a site feature's `when`: plain data, nothing live. */
+/** Where a playground's engine runs, once its connection is made: what a `placement` condition reads. */
+export interface Placement {
+  /** A worker of the package runs on the site's remote, or would at the next start (D93, D125). */
+  readonly remote: boolean;
+  /** The variant of the package's workers this browser runs: 0 is the first, the one with every feature (D94). */
+  readonly variant: number;
+  /** The host features the package's first variants declare that this one lacks (`lackedFeatures`, D94). */
+  readonly lacks: readonly string[];
+}
+
+/** What a playground declares, for a site feature's conditions (D124, D153): plain data, deep-frozen. */
 export interface FeatureDeclarations {
   /** The package id or alias the playground asks for. */
   readonly language: string;
   /** The element's attributes by name (empty for a playground made in script). */
   readonly attributes: ReadonlyMap<string, string>;
+  /**
+   * The playground's options, its own keys, as plain data: no `element` (its attributes are
+   * `attributes`), `cells` or `editorExtensions`; `autorun` as `{ hash }`; `dependsOn` as ids
+   * (`null` for a model with none).
+   */
+  readonly options: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * When a site's feature loads by itself (D153): a built-in feature's three conditions, asked at the
+ * same moments with the same facts; the first that holds loads it, and one that throws is said in
+ * the console and not asked again. With none, the feature loads for a playground that names it in
+ * its `features` option, or when something asks for it (`feature(name)`).
+ */
+export interface SiteFeatureWhen {
+  /** On what the playground declares, from when it is made and after each `update()`. */
+  option?(declarations: FeatureDeclarations): boolean;
+  /** On the package's manifest, once the connection is made. */
+  manifest?(manifest: Manifest, declarations: FeatureDeclarations): boolean;
+  /** On where the engine runs, once the connection is made. */
+  placement?(placement: Placement, declarations: FeatureDeclarations): boolean;
 }
 
 /** A site feature as `configure({ features })` takes it. */
 export interface SiteFeatureOptions {
-  when(declarations: FeatureDeclarations): boolean;
+  when?: SiteFeatureWhen;
   load(): Promise<unknown>;
 }
 
 /** A site feature as the kernel holds it, checked and frozen. */
-export interface SiteFeature extends Readonly<SiteFeatureOptions> {
+export interface SiteFeature {
   readonly id: string;
+  readonly when: Readonly<SiteFeatureWhen>;
+  readonly load: SiteFeatureOptions["load"];
 }
 
 /** What a site adds besides settings (D124), checked by `configure`. */
@@ -144,11 +178,13 @@ export interface ConfigureOptions {
    */
   defaults?: Defaults;
   /**
-   * The site's own features (D124), by id with a dot (`acme.grader`): `when(declarations)` says
-   * which playgrounds use one, `load()` imports it (a lazy `import()` of a module whose default
-   * export, or whose `feature`, is the `Feature`); that import, and its integrity, are the site's.
-   * Page code like the site's script: it gets the feature host (`FeatureHost`) and nothing of the
-   * kernel, and cannot change the sandbox. The feature interface is stable from 1.0.0, like the rest of the API (D117).
+   * The site's own features (D124, D153), by id with a dot (`acme.grader`): `when` says which
+   * playgrounds load one by themselves, with a built-in feature's conditions (`option`,
+   * `manifest`, `placement`), and a playground's `features` option names more. `load()` imports
+   * it (a lazy `import()` of a module whose default export, or whose `feature`, is the
+   * `Feature`); that import, and its integrity, are the site's. Page code like the site's
+   * script: it gets the feature host (`FeatureHost`) and nothing of the kernel, and cannot change
+   * the sandbox. The feature interface is stable from 1.0.0, like the rest of the API (D117).
    */
   features?: Record<string, SiteFeatureOptions>;
   /**
@@ -501,11 +537,25 @@ const messagesSchema = freeze(record(record(string())));
 
 /** An id with a dot, so no built-in's is taken; `paidia.` is the framework's. */
 const FEATURE_ID = /^(?!paidia\.)[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/;
+/** A site feature with no `when`: it loads when it is named or asked for. */
+const NO_CONDITIONS: Readonly<SiteFeatureWhen> = Object.freeze(own({}));
+const condition = <F extends (...args: never[]) => unknown>(name: string) =>
+  optional(func<F>(`a function: ${name}, true or false`));
 const featuresSchema = freeze(
   refine(
     record(
       closed({
-        when: func<SiteFeatureOptions["when"]>("a function: when(declarations), true or false"),
+        when: optional(
+          closed({
+            option: condition<NonNullable<SiteFeatureWhen["option"]>>("option(declarations)"),
+            manifest: condition<NonNullable<SiteFeatureWhen["manifest"]>>(
+              "manifest(manifest, declarations)",
+            ),
+            placement: condition<NonNullable<SiteFeatureWhen["placement"]>>(
+              "placement(placement, declarations)",
+            ),
+          }),
+        ),
         load: func<SiteFeatureOptions["load"]>("a function: a lazy import of the feature"),
       }),
     ),
@@ -616,11 +666,17 @@ export const SECTIONS: Readonly<Record<keyof ConfigureOptions, Section<unknown>>
   }),
   features: section(
     (raw, path, before) =>
-      Object.entries(plain(featuresSchema)(raw, path)).flatMap(([id, { when, load }]) => {
+      Object.entries(plain(featuresSchema)(raw, path)).flatMap(([id, given]) => {
+        const when: Readonly<SiteFeatureWhen> = given.when ?? NO_CONDITIONS;
         const known = before.features.find((feature) => feature.id === id);
-        if (known === undefined) return [Object.freeze({ id, when, load })];
+        if (known === undefined) return [Object.freeze({ id, when, load: given.load })];
         // The same functions are a repeat, as of any other setting.
-        if (known.when === when && known.load === load) return [];
+        const same =
+          known.load === given.load &&
+          known.when.option === when.option &&
+          known.when.manifest === when.manifest &&
+          known.when.placement === when.placement;
+        if (same) return [];
         throw new TypeError(
           `${path}: ${JSON.stringify(id)} is registered already, with other functions (a module that runs twice makes new ones)`,
         );

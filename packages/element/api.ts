@@ -1069,14 +1069,18 @@ import { configure } from "@paidia/core/element/define";
 configure({
   features: {
     "acme.grader": {
-      when: ({ language, attributes }) => attributes.has("data-grade"),
+      when: { option: ({ attributes }) => attributes.has("data-grade") },
       load: () => import("./grader.ts"),
     },
   },
 });
 \`\`\`
 
-\`when\` gets \`{ language, attributes }\` (plain data) and decides per playground; \`load\` is a lazy
+\`when\` holds a built-in feature's conditions, each asked with plain frozen data and the first that
+holds loading it: \`option({ language, attributes, options })\` (the playground's declarations),
+\`manifest(manifest, declarations)\` and \`placement(placement, declarations)\` once the engine's
+connection is made. A playground made in script names more in its \`features\` option
+(\`createPlayground({ features: ["acme.grader"] })\`). \`load\` is a lazy
 import of a module whose default export, or \`feature\`, is a \`Feature\` of \`@paidia/core\` named the same.
 \`load\` is the site's own import, like any script of the page: what it loads, and that file's
 integrity, are the site's.

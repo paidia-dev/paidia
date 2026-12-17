@@ -116,6 +116,16 @@ test("a third party's control, feature, item view and words work on a strict pag
     expect(await plain.evaluate((el) => el.matches(":state(acme--marked)"))).toBe(false);
   });
 
+  await test.step("a playground made in script gets the feature its options name, and only that one", async () => {
+    type Scripted = { ready: Promise<unknown>; snapshot: { states: readonly string[] } };
+    const marked = await page.evaluate(async () => {
+      const pgs = (window as unknown as { scripted: Scripted[] }).scripted;
+      await Promise.all(pgs.map((pg) => pg.ready));
+      return pgs.map((pg) => pg.snapshot.states.includes("acme--marked"));
+    });
+    expect(marked).toEqual([true, false]);
+  });
+
   await test.step("a playground that did not ask for the feature does not get it", async () => {
     await page.locator("paidia-control[for=plain] button").click();
     await expect(page.locator("paidia-output[for=plain] .acme-item")).toHaveText(

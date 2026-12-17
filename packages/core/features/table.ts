@@ -7,21 +7,15 @@
  * The rows are in the order of their names. A feature that loads on a declared condition says it
  * in `when`; one loaded only when something asks for its API (`feature(name)`) says nothing.
  */
-import { siteSettings } from "../../kernel/index.ts";
+import { type FeatureDeclarations, type Placement, siteSettings } from "../../kernel/index.ts";
+import { freeze, own } from "../../protocol/freeze.ts";
 import type { Manifest } from "../../protocol/index.ts";
 import { variantsAt } from "../../protocol/roles.ts";
 import type { Feature, FeatureApis } from "../model/feature.ts";
 import type { PlaygroundOptions } from "../model/types.ts";
 
-/** Where the engine runs, once its connection is made. */
-export interface Placement {
-  /** A worker of the package runs on the site's remote, or would at the next start (D93, D125). */
-  readonly remote: boolean;
-  /** The variant of the package's workers this browser runs: 0 is the first, the one with every feature (D94). */
-  readonly variant: number;
-  /** The host features the package's first variants declare that this one lacks (`lackedFeatures`, D94). */
-  readonly lacks: readonly string[];
-}
+/** Where the engine runs, once its connection is made (the kernel's type, which a site's condition reads too). */
+export type { Placement };
 
 /**
  * When the model loads a feature by itself: the first condition that holds loads it. The model
@@ -155,32 +149,57 @@ export const FEATURES: readonly AnyFeatureRow[] = [
 ];
 
 /**
- * A row for each of the site's features (D124): its `when(declarations)` says whether a
- * playground uses it, asked when the playground is made and after each `update()` (one that
- * throws is said in the console and not asked again); its `load()` is the site's own import,
- * checked by a chunk only a page with some loads.
+ * A row for each of the site's features (D124, D153): its conditions are a built-in row's, asked
+ * with the same facts as frozen data (`declared`), and a playground whose `features` option names
+ * it loads it too; its `load()` is the site's own import, checked by a chunk only a page with some
+ * loads.
  */
 export function siteRows(): Row[] {
-  return siteSettings.features.map((site) => ({
-    name: site.id,
-    when: { option: (options) => uses(site, options) },
-    load: () => SITE.load().then((load) => load(site)),
-  }));
+  return siteSettings.features.map((site) => {
+    const { option, manifest, placement } = site.when;
+    return {
+      name: site.id,
+      when: {
+        option: (options) =>
+          options.features?.includes(site.id) === true || option?.(declared(options)) === true,
+        ...(manifest && { manifest: (m, options) => manifest(m, declared(options)) }),
+        ...(placement && {
+          placement: (p, options) =>
+            placement(freeze({ ...p, lacks: [...p.lacks] }), declared(options)),
+        }),
+      },
+      load: () => SITE.load().then((load) => load(site)),
+    };
+  });
 }
 
 /** The chunk that loads a site's feature and checks what it gave. */
 const SITE = { load: () => import("../site-features.ts").then((m) => m.loadSiteFeature) };
 
-type SiteFeature = (typeof siteSettings.features)[number];
+/** The options a site's condition does not get: an element, models, a cell table, CodeMirror's objects. */
+const LIVE = ["element", "cells", "editorExtensions", "autorun", "dependsOn"] as const;
 
-/** Whether a playground uses a site's feature: its `when` asked with what the playground declares, plain data. */
-function uses(site: SiteFeature, options: Readonly<PlaygroundOptions>): boolean {
-  const element = options.element;
-  const declarations = Object.freeze({
+/**
+ * What a playground declares, as a site's condition reads it: plain data, a deep-frozen copy made
+ * at each call (a condition cannot leave a change for the next). The element's attributes, not the
+ * element; the autorun mark's hash, not the element it is near; the ids of the cells it builds on
+ * (`null` for a model with none), not the models.
+ */
+function declared(options: Readonly<PlaygroundOptions>): FeatureDeclarations {
+  const { element, autorun, dependsOn } = options;
+  const data: Record<string, unknown> = own(options);
+  for (const key of LIVE) delete data[key];
+  return freeze({
     language: options.language,
     attributes: new Map<string, string>(
       (element?.getAttributeNames() ?? []).map((n) => [n, element?.getAttribute(n) ?? ""]),
     ),
+    options: own({
+      ...structuredClone(data),
+      ...(autorun && { autorun: { hash: autorun.hash } }),
+      ...(dependsOn && {
+        dependsOn: dependsOn.map((d) => (typeof d === "string" ? d : (d.id ?? null))),
+      }),
+    }),
   });
-  return site.when(declarations) === true;
 }

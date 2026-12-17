@@ -76,7 +76,7 @@ describe("the types a public function takes or a callback receives are exported 
       NonNullable<Options["features"]>[string]
     >().toEqualTypeOf<core.SiteFeatureOptions>();
     expectTypeOf<
-      Parameters<core.SiteFeatureOptions["when"]>[0]
+      Parameters<NonNullable<NonNullable<core.SiteFeatureOptions["when"]>["option"]>>[0]
     >().toEqualTypeOf<core.FeatureDeclarations>();
     expectTypeOf<core.Source>().toMatchTypeOf<{ base: string }>();
   });

@@ -90,7 +90,9 @@ describe("the site's item views (D124)", () => {
 describe("configure({ features, editorExtensions }) (D124)", () => {
   it("only keep what they are given", () => {
     const before = [siteSettings.features.length, siteSettings.editorExtensions.length];
-    configure({ features: { "acme.kept": { when: () => true, load: async () => ({}) } } });
+    configure({
+      features: { "acme.kept": { when: { option: () => true }, load: async () => ({}) } },
+    });
     configure({ editorExtensions: [] });
     expect([siteSettings.features.length, siteSettings.editorExtensions.length]).toEqual([
       (before[0] ?? 0) + 1,

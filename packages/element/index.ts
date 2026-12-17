@@ -16,9 +16,11 @@ export type {
   FrameDocument,
   FrameKind,
   FramesOption,
+  Placement,
   RemoteConfig,
   SandboxOptions,
   SiteFeatureOptions,
+  SiteFeatureWhen,
   Source,
 } from "../kernel/index.ts";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
