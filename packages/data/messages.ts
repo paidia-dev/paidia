@@ -70,6 +70,8 @@ export interface Messages {
   inputArgv: string;
   /** Name of the line a running program waits on while the reader types it, for a screen reader. @max 30 */
   inputWaiting: string;
+  /** Label of the line a running program waits on, in a package with more than one output: {output} is the title of the output that asks (as its tab says), {prompt} what its program asked, or the label of standard input. @max 24 */
+  inputFrom: string;
   /** Button that tells a program waiting for a line that the reader has no more input. @max 18 */
   inputEnd: string;
   /** Note under that line once the program has waited long: from now on the run's time limit counts while it waits, and may stop it. @max 80 */

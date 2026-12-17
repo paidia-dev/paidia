@@ -10,7 +10,7 @@
     gap: var(--pg-space-2, var(--pgd-space-2));
     padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad));
   }
-  .pg-ask-prompt {
+  .pg-ask-label {
     min-width: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;

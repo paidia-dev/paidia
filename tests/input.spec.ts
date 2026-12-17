@@ -4,10 +4,19 @@
  * reader's press (the browser's own input) and Download is not there for a package from
  * outside the site's sources. Copy of an output copies its text, and a press that copied says
  * "Copied" for 2 s, in the button and once in the live region, moving nothing; a site's control
- * says its own the same way (D143). One page, one scenario, with a step for each behaviour.
+ * says its own the same way (D143). One page, one scenario, with a step for each behaviour. A
+ * program that asks for a line while it runs gets it below the output (D97); in a package with
+ * more than one output, the line names the output that asks (D147).
  */
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { assemble } from "../packages/build/assemble.ts";
+import { assembleSite } from "../packages/build/site.ts";
+import { buildFrames } from "../packages/frame/build.ts";
+import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
 import { FULL } from "./sites.ts";
 
 const PAGE = [
@@ -297,11 +306,14 @@ test("a program that asks gets the reader's lines and the end of input; Stop end
     );
   await expect(own.locator(".cm-editor")).toBeVisible();
   const code = await own.locator(".pg-editor").boundingBox();
+  // The package has one output: the prompt alone labels the field.
+  const prompt = ask.locator(".pg-ask-label");
   await expect(ask).toHaveCount(0);
 
   await test.step("the reader's Run opens the line below the output, with the prompt and the focus; Enter sends it", async () => {
     await own.locator(".pg-run").click();
     await expect(ask).toBeVisible();
+    await expect(prompt).toHaveText("Name?");
     await expect(field).toBeFocused();
     await expect(field).toHaveAttribute("autocomplete", "off");
     expect(await asking("p")).toBe(true);
@@ -425,5 +437,78 @@ test("a program that asks gets the reader's lines and the end of input; Stop end
       () => (window as unknown as { heard: { output: string; prompt: string }[] }).heard,
     );
     expect(heard).toMatchObject([{ output: "run", prompt: "Page?" }]);
+  });
+});
+
+test.describe("a package with two outputs", () => {
+  const root = join(import.meta.dirname, "..");
+  let dir: string;
+  let server: TestServer;
+
+  // The package that asks, with a second output that asks too, alone on a site of its own.
+  test.beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), "e2e-input-two-"));
+    const two = join(dir, "package");
+    await cp(join(root, "tests", "packages", "degrade"), two, { recursive: true });
+    const second = {
+      id: "second",
+      title: "Second",
+      triggers: ["demand"],
+      takes: ["stdin"],
+      kinds: ["text/x-ansi"],
+    };
+    const source = JSON.parse(await readFile(join(two, "source.json"), "utf8"));
+    source.outputs.push(second);
+    await writeFile(join(two, "source.json"), JSON.stringify(source));
+    const worker = await readFile(join(two, "worker.js"), "utf8");
+    // The worker declares its outputs too (a JavaScript array on one line): the second is added.
+    await writeFile(
+      join(two, "worker.js"),
+      worker.replace(/^(var OUTPUTS = \[.*)\];$/m, `$1, ${JSON.stringify(second)}];`),
+    );
+    await assemble(two, source);
+    const frames = join(dir, "frames");
+    await buildFrames(frames);
+    const element = join(process.env["E2E_DIR"] ?? join(root, ".cache", "e2e"), "element");
+    const out = join(dir, "site");
+    await assembleSite({ out, frames, element, packages: [two] });
+    await writeFile(
+      join(out, "page.html"),
+      '<!doctype html><html lang="en"><title>Two outputs</title><script type="module" src="/element/define.js"></script><main><paidia-playground id="two" language="degrade" base="/"><pre><code>Name?</code></pre></paidia-playground></main></html>',
+    );
+    server = await startTestServer({ dir: out });
+  });
+
+  test.afterAll(async () => {
+    await server?.close();
+    if (dir) await rm(dir, { recursive: true, force: true });
+  });
+
+  const shim = (page: Page) =>
+    page.addInitScript(() => {
+      if (typeof (WebAssembly as unknown as { Suspending?: unknown }).Suspending !== "function")
+        Object.defineProperty(WebAssembly, "Suspending", { value: () => {}, configurable: true });
+    });
+
+  test("the line names the output that asks: it is drawn under whichever output is selected", async ({
+    page,
+  }) => {
+    await shim(page);
+    await page.goto(`${server.url}/page.html`);
+    const two = page.locator("#two");
+    await expect(two.getByRole("tab", { name: "Output" })).toHaveAttribute("aria-selected", "true");
+    // A script runs the second output while the first is selected.
+    await page.evaluate(() => {
+      void (document.querySelector("#two") as unknown as { run(o: string): Promise<unknown> }).run(
+        "second",
+      );
+    });
+    const ask = two.locator(".pg-ask");
+    await expect(ask).toBeVisible();
+    // The field's label names the output; the prompt alone is still its part.
+    await expect(ask.getByLabel("Second: Name?", { exact: true })).toBeVisible();
+    await expect(ask.locator("[part=ask-prompt]")).toHaveText("Name?");
+    await ask.getByRole("button", { name: "End of input" }).click();
+    await expect(ask).toHaveCount(0);
   });
 });

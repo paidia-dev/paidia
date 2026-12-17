@@ -630,6 +630,7 @@ The keys:
 | `inputStdin` | `Input` | Label of the text field that holds what the program reads from its standard input. |
 | `inputArgv` | `Arguments` | Label of the field for the program's command-line arguments. |
 | `inputWaiting` | `Waiting for input` | Name of the line a running program waits on while the reader types it, for a screen reader. |
+| `inputFrom` | `{output}: {prompt}` | Label of the line a running program waits on, in a package with more than one output: {output} is the title of the output that asks (as its tab says), {prompt} what its program asked, or the label of standard input. |
 | `inputEnd` | `End of input` | Button that tells a program waiting for a line that the reader has no more input. |
 | `inputTimed` | `The run's time limit counts again while it waits.` | Note under that line once the program has waited long: from now on the run's time limit counts while it waits, and may stop it. |
 | `inputCannotPause` | `This browser cannot pause a program for input: type it before Run.` | Note under the standard-input field: this browser cannot pause a program to ask for input, so the reader types it before Run. |

@@ -10,12 +10,14 @@
  * moves to the field only when the reader's own press started the run (`asking.focus`), and only
  * while the focus is still in this playground or on nothing: a program that asks again later never
  * takes it from where the reader went (D115). The playground's live region says the program waits.
- * When the run's hold is spent, a note says its time limit runs while it waits. Parts `ask`,
- * `ask-prompt`, `ask-line`, `ask-end`, `ask-note`.
+ * When the run's hold is spent, a note says its time limit runs while it waits. In a package with
+ * more than one output, the field's label also names the output that asks, around the prompt as
+ * `inputFrom` places it: the line is drawn under whichever output is selected (D147). Parts `ask`,
+ * `ask-prompt` (the prompt alone), `ask-line`, `ask-end`, `ask-note`.
  */
 import type { InputLiveApi } from "../core/features/input-live.ts";
 import type { Asking } from "../core/model/types.ts";
-import type { InputResult } from "../protocol/index.ts";
+import type { InputResult, OutputDecl } from "../protocol/index.ts";
 import { addDefaultSheet } from "../core/styles.ts";
 import { h, set, setText } from "./dom.ts";
 import css from "./input-line.css?raw";
@@ -57,11 +59,18 @@ export const view: RegionView<Asking> = (host, ctx) => {
     () => {},
   );
   let shown: Asking | undefined;
+  /** The package's outputs, once its entry is read, and the package they are of. */
+  let outputs: readonly OutputDecl[] = [];
+  let outputsOf: string | undefined;
   const send = (answer: InputResult) => {
     if (shown) input?.answer(answer, shown.run);
     line.value = "";
   };
-  const prompt = h("label", { class: "pg-ask-prompt", part: "ask-prompt", for: `${uid}-line` });
+  const prompt = h("span", { class: "pg-ask-prompt", part: "ask-prompt" });
+  // The words `inputFrom` puts before and after the prompt: the output that asks.
+  const before = document.createTextNode("");
+  const after = document.createTextNode("");
+  const label = h("label", { class: "pg-ask-label", for: `${uid}-line` }, before, prompt, after);
   const line = h("input", {
     id: `${uid}-line`,
     class: "pg-ask-line",
@@ -88,8 +97,33 @@ export const view: RegionView<Asking> = (host, ctx) => {
     onclick: () => send({ eof: true }),
   });
   const note = h("p", { class: "pg-ask-note", part: "ask-note", role: "status" });
-  const group = h("div", { class: "pg-ask", part: "ask", role: "group" }, prompt, line, end);
+  const group = h("div", { class: "pg-ask", part: "ask", role: "group" }, label, line, end);
   host.append(group);
+  /** The prompt; around it the title of the output that asks, when the package has more than one. */
+  function labelFor(asking: Asking): void {
+    const t = ctx.translator;
+    setText(prompt, asking.prompt === "" ? t("inputStdin") : asking.prompt);
+    const decl = outputs.length > 1 ? outputs.find((o) => o.id === asking.output) : undefined;
+    // The translation places the prompt: a mark no title holds stands for it, and splits the words.
+    const mark = "\u0000";
+    const words = decl ? t("inputFrom", { output: decl.title, prompt: mark }) : mark;
+    const at = words.indexOf(mark);
+    setText(before, at < 0 ? words : words.slice(0, at));
+    setText(after, at < 0 ? "" : words.slice(at + mark.length));
+  }
+  function readOutputs(): void {
+    const language = ctx.language;
+    if (language === undefined || language === outputsOf) return;
+    outputsOf = language;
+    void ctx.catalog.language(language).then(
+      (entry) => {
+        if (outputsOf !== language) return;
+        outputs = entry.manifest.outputs;
+        if (shown) labelFor(shown);
+      },
+      () => {},
+    );
+  }
   return {
     update(asking) {
       if (!asking) {
@@ -99,7 +133,8 @@ export const view: RegionView<Asking> = (host, ctx) => {
         return;
       }
       const t = ctx.translator;
-      setText(prompt, asking.prompt === "" ? t("inputStdin") : asking.prompt);
+      readOutputs();
+      labelFor(asking);
       setText(end, t("inputEnd"));
       set(group, "aria-label", t("inputWaiting"));
       if (asking.timed) {
