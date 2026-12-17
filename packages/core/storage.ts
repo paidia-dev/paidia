@@ -17,10 +17,10 @@
  * Who wrote the code a playground holds (D105): `page` (the site: an attribute,
  * a template, a `<pre>`, the `code` its script set), `reader` (typed over it, or
  * kept from the reader's own earlier edits) or `foreign` (a share link, another
- * user's stored program, a collaborator's change, `embed.html`). Foreign code
- * stays foreign through the reader's edits, stored ones too, until `reset()` or
- * other text from the site; the site's own `run()` of it waits for the reader
- * (D115).
+ * user's stored program, a collaborator's change, the framed embed's page
+ * `embed/`). Foreign code stays foreign through the reader's edits, stored ones
+ * too, until `reset()` or other text from the site; the site's own `run()` of it
+ * waits for the reader (D115).
  */
 export type Provenance = "page" | "reader" | "foreign";
 
