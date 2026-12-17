@@ -10,7 +10,6 @@
       "/element/element.shells-*.js",
       "/element/kernel.catalog-*.js",
       "/element/kernel.config-*.js",
-      "/element/kernel.diagnosis-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
       "/element/protocol.ansi-*.js",
@@ -30,6 +29,10 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
+      "/element/kernel.diagnosis-*.js",
+      "/element/kernel.sink-*.js",
+      "/element/sandbox.frame.policy-*.js",
+      "/element/start-*.js",
       "/frame/wasm/*.html"
     ],
     "edit": [
@@ -54,7 +57,6 @@
       "/element/element.shells-*.js",
       "/element/kernel.catalog-*.js",
       "/element/kernel.config-*.js",
-      "/element/kernel.diagnosis-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
       "/element/protocol.ansi-*.js",
@@ -74,6 +76,10 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
+      "/element/kernel.diagnosis-*.js",
+      "/element/kernel.sink-*.js",
+      "/element/sandbox.frame.policy-*.js",
+      "/element/start-*.js",
       "/frame/wasm/*.html"
     ],
     "edit": [
@@ -99,7 +105,6 @@
       "/element/element.shells-*.js",
       "/element/kernel.catalog-*.js",
       "/element/kernel.config-*.js",
-      "/element/kernel.diagnosis-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
       "/element/protocol.ansi-*.js",
@@ -120,6 +125,10 @@
       "/blobs/*.js",
       "/element/highlight-*.js",
       "/element/host-*.js",
+      "/element/kernel.diagnosis-*.js",
+      "/element/kernel.sink-*.js",
+      "/element/sandbox.frame.policy-*.js",
+      "/element/start-*.js",
       "/element/view-code-*.js",
       "/frame/wasm/*.html",
       "/packages/lambda-template.*/lambda-template.tmLanguage.compiled.json"
@@ -144,7 +153,6 @@
       "/element/element.shells-*.js",
       "/element/kernel.catalog-*.js",
       "/element/kernel.config-*.js",
-      "/element/kernel.diagnosis-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
       "/element/protocol.ansi-*.js",
@@ -166,6 +174,10 @@
       "/blobs/*.wasm",
       "/element/highlight-*.js",
       "/element/host-*.js",
+      "/element/kernel.diagnosis-*.js",
+      "/element/kernel.sink-*.js",
+      "/element/sandbox.frame.policy-*.js",
+      "/element/start-*.js",
       "/element/view-code-*.js",
       "/frame/wasm/*.html",
       "/packages/lambda-template-rust.*/lambda-template.tmLanguage.compiled.json"

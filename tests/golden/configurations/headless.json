@@ -14,10 +14,13 @@
       "/headless/freeze-*.js",
       "/headless/headless.js",
       "/headless/items-*.js",
+      "/headless/manifest-*.js",
       "/headless/outputs-*.js",
+      "/headless/placement-*.js",
       "/headless/prefix-*.js",
       "/headless/reader-*.js",
       "/headless/schema-*.js",
+      "/headless/start-*.js",
       "/index.json",
       "/packages/echo.*/manifest.json"
     ]

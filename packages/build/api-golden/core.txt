@@ -1340,7 +1340,7 @@ name . Model.[CELL]	get [CELL](): Cell;
 name . Model.act	act(output: string, item: string, action: string, args?: unknown, options?: { by?: By; }): Promise<RunResult>;
 name . Model.activate	activate(options?: { by?: By; }): Promise<void>;
 name . Model.applyChanges	applyChanges(changes: readonly TextChange[], options?: { as?: "host" | "reader"; }): void;
-name . Model.attach	attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory; }): Promise<void>;
+name . Model.attach	attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines; }): Promise<void>;
 name . Model.cancel	cancel(output?: string): void;
 name . Model.catalog	get catalog(): CatalogView;
 name . Model.code	get code(): string; ; set code(value: string);
@@ -1748,6 +1748,7 @@ name ./controls Control.name	readonly name: string;
 name ./controls Control.needs	readonly needs?: readonly string[];
 name ./controls Control.press	press?(pg: PlaygroundCore, event: Event | undefined, snapshot: ControlSnapshot): void | PressResult | Promise<void> | Promise<PressResult | undefined>;
 name ./controls Control.says	readonly says?: readonly (MessageKey | RegisteredKey)[];
+name ./controls Control.starts	readonly starts?: true;
 name ./controls Control.state	state(snapshot: ControlSnapshot, t: Translator): ControlState;
 name ./controls Control.view	readonly view?: (host: HTMLElement, control: BoundControl, context: ControlViewContext) => ControlViewHandle;
 name ./controls ControlLanguage	interface ControlLanguage { }

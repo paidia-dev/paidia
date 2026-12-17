@@ -51,6 +51,7 @@ cdn/element/items.js
 cdn/element/kernel.catalog-HASH.js
 cdn/element/kernel.config-HASH.js
 cdn/element/kernel.diagnosis-HASH.js
+cdn/element/kernel.sink-HASH.js
 cdn/element/keys-HASH.js
 cdn/element/launch-remote-HASH.js
 cdn/element/lines-HASH.js
@@ -82,6 +83,7 @@ cdn/element/sandbox-autorun-HASH.js
 cdn/element/sandbox-markup-HASH.js
 cdn/element/sandbox-network-HASH.js
 cdn/element/sandbox-renderers-HASH.js
+cdn/element/sandbox.frame.policy-HASH.js
 cdn/element/server-HASH.js
 cdn/element/session-HASH.js
 cdn/element/session-chip-HASH.js
@@ -90,6 +92,7 @@ cdn/element/share-HASH.js
 cdn/element/site-HASH.js
 cdn/element/site-features-HASH.js
 cdn/element/snapshot-HASH.js
+cdn/element/start-HASH.js
 cdn/element/static.css
 cdn/element/storage-HASH.js
 cdn/element/stored-HASH.js
@@ -162,6 +165,7 @@ cdn/mapped/items.js
 cdn/mapped/kernel.catalog-HASH.js
 cdn/mapped/kernel.config-HASH.js
 cdn/mapped/kernel.diagnosis-HASH.js
+cdn/mapped/kernel.sink-HASH.js
 cdn/mapped/keys-HASH.js
 cdn/mapped/launch-remote-HASH.js
 cdn/mapped/lines-HASH.js
@@ -192,6 +196,7 @@ cdn/mapped/sandbox-autorun-HASH.js
 cdn/mapped/sandbox-markup-HASH.js
 cdn/mapped/sandbox-network-HASH.js
 cdn/mapped/sandbox-renderers-HASH.js
+cdn/mapped/sandbox.frame.policy-HASH.js
 cdn/mapped/server-HASH.js
 cdn/mapped/session-HASH.js
 cdn/mapped/session-chip-HASH.js
@@ -200,6 +205,7 @@ cdn/mapped/share-HASH.js
 cdn/mapped/site-HASH.js
 cdn/mapped/site-features-HASH.js
 cdn/mapped/snapshot-HASH.js
+cdn/mapped/start-HASH.js
 cdn/mapped/storage-HASH.js
 cdn/mapped/stored-HASH.js
 cdn/mapped/upgrade-HASH.js
@@ -397,9 +403,13 @@ dist/kernel/engine.js
 dist/kernel/engine/documents.js
 dist/kernel/engine/files.js
 dist/kernel/engine/generation.js
+dist/kernel/engine/handle.js
+dist/kernel/engine/load.js
 dist/kernel/engine/parts.js
 dist/kernel/engine/placement.js
+dist/kernel/engine/rows.js
 dist/kernel/engine/runs.js
+dist/kernel/engine/start.js
 dist/kernel/engine/workers.js
 dist/kernel/frames.js
 dist/kernel/grammar.js

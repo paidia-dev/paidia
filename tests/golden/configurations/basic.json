@@ -11,7 +11,6 @@
       "/element/highlight-*.js",
       "/element/kernel.catalog-*.js",
       "/element/kernel.config-*.js",
-      "/element/kernel.diagnosis-*.js",
       "/element/keys-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
@@ -33,6 +32,10 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
+      "/element/kernel.diagnosis-*.js",
+      "/element/kernel.sink-*.js",
+      "/element/sandbox.frame.policy-*.js",
+      "/element/start-*.js",
       "/frame/wasm/*.html"
     ]
   },
@@ -48,7 +51,6 @@
       "/element/highlight-*.js",
       "/element/kernel.catalog-*.js",
       "/element/kernel.config-*.js",
-      "/element/kernel.diagnosis-*.js",
       "/element/keys-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
@@ -70,6 +72,10 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
+      "/element/kernel.diagnosis-*.js",
+      "/element/kernel.sink-*.js",
+      "/element/sandbox.frame.policy-*.js",
+      "/element/start-*.js",
       "/frame/wasm/*.html"
     ]
   },
@@ -85,7 +91,6 @@
       "/element/highlight-*.js",
       "/element/kernel.catalog-*.js",
       "/element/kernel.config-*.js",
-      "/element/kernel.diagnosis-*.js",
       "/element/keys-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
@@ -107,6 +112,10 @@
     "active": [
       "/blobs/*.js",
       "/element/host-*.js",
+      "/element/kernel.diagnosis-*.js",
+      "/element/kernel.sink-*.js",
+      "/element/sandbox.frame.policy-*.js",
+      "/element/start-*.js",
       "/element/view-code-*.js",
       "/frame/wasm/*.html"
     ]
@@ -123,7 +132,6 @@
       "/element/highlight-*.js",
       "/element/kernel.catalog-*.js",
       "/element/kernel.config-*.js",
-      "/element/kernel.diagnosis-*.js",
       "/element/keys-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
@@ -146,6 +154,10 @@
       "/blobs/*.js",
       "/blobs/*.wasm",
       "/element/host-*.js",
+      "/element/kernel.diagnosis-*.js",
+      "/element/kernel.sink-*.js",
+      "/element/sandbox.frame.policy-*.js",
+      "/element/start-*.js",
       "/element/view-code-*.js",
       "/frame/wasm/*.html"
     ]

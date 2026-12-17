@@ -18,7 +18,6 @@
       "/element/editor-*.js",
       "/element/element.common-*.js",
       "/element/highlight-*.js",
-      "/element/kernel.diagnosis-*.js",
       "/element/keys-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
@@ -37,8 +36,12 @@
       "/blobs/*.js",
       "/blobs/*.txt",
       "/element/editor-lsp-*.js",
+      "/element/kernel.diagnosis-*.js",
+      "/element/kernel.sink-*.js",
       "/element/lsp-*.js",
       "/element/lsp.editor-*.js",
+      "/element/sandbox.frame.policy-*.js",
+      "/element/start-*.js",
       "/frame/wasm/*.html"
     ]
   }

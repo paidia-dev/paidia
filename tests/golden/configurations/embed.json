@@ -13,7 +13,6 @@
       "/paidia/cdn/mapped/highlight-*.js",
       "/paidia/cdn/mapped/kernel.catalog-*.js",
       "/paidia/cdn/mapped/kernel.config-*.js",
-      "/paidia/cdn/mapped/kernel.diagnosis-*.js",
       "/paidia/cdn/mapped/keys-*.js",
       "/paidia/cdn/mapped/pane-*.js",
       "/paidia/cdn/mapped/playground-*.js",
@@ -32,7 +31,11 @@
       "/echo/cdn/blobs/*.js",
       "/echo/cdn/blobs/*.txt",
       "/paidia/cdn/frames/wasm/*.html",
-      "/paidia/cdn/mapped/html-*.js"
+      "/paidia/cdn/mapped/html-*.js",
+      "/paidia/cdn/mapped/kernel.diagnosis-*.js",
+      "/paidia/cdn/mapped/kernel.sink-*.js",
+      "/paidia/cdn/mapped/sandbox.frame.policy-*.js",
+      "/paidia/cdn/mapped/start-*.js"
     ]
   }
 }

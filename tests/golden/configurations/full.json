@@ -10,7 +10,6 @@
       "/element/highlight-*.js",
       "/element/kernel.catalog-*.js",
       "/element/kernel.config-*.js",
-      "/element/kernel.diagnosis-*.js",
       "/element/keys-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
@@ -34,8 +33,12 @@
       "/blobs/*.js",
       "/blobs/*.txt",
       "/element/editor-lsp-*.js",
+      "/element/kernel.diagnosis-*.js",
+      "/element/kernel.sink-*.js",
       "/element/lsp-*.js",
       "/element/lsp.editor-*.js",
+      "/element/sandbox.frame.policy-*.js",
+      "/element/start-*.js",
       "/frame/wasm/*.html"
     ]
   },
@@ -50,7 +53,6 @@
       "/element/highlight-*.js",
       "/element/kernel.catalog-*.js",
       "/element/kernel.config-*.js",
-      "/element/kernel.diagnosis-*.js",
       "/element/keys-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
@@ -74,8 +76,12 @@
       "/blobs/*.js",
       "/blobs/*.txt",
       "/element/editor-lsp-*.js",
+      "/element/kernel.diagnosis-*.js",
+      "/element/kernel.sink-*.js",
       "/element/lsp-*.js",
       "/element/lsp.editor-*.js",
+      "/element/sandbox.frame.policy-*.js",
+      "/element/start-*.js",
       "/frame/wasm/*.html"
     ]
   },
@@ -90,7 +96,6 @@
       "/element/highlight-*.js",
       "/element/kernel.catalog-*.js",
       "/element/kernel.config-*.js",
-      "/element/kernel.diagnosis-*.js",
       "/element/keys-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
@@ -114,8 +119,12 @@
       "/blobs/*.js",
       "/element/editor-lsp-*.js",
       "/element/host-*.js",
+      "/element/kernel.diagnosis-*.js",
+      "/element/kernel.sink-*.js",
       "/element/lsp-*.js",
       "/element/lsp.editor-*.js",
+      "/element/sandbox.frame.policy-*.js",
+      "/element/start-*.js",
       "/element/view-code-*.js",
       "/frame/wasm/*.html"
     ]
@@ -131,7 +140,6 @@
       "/element/highlight-*.js",
       "/element/kernel.catalog-*.js",
       "/element/kernel.config-*.js",
-      "/element/kernel.diagnosis-*.js",
       "/element/keys-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
@@ -156,8 +164,12 @@
       "/blobs/*.wasm",
       "/element/editor-lsp-*.js",
       "/element/host-*.js",
+      "/element/kernel.diagnosis-*.js",
+      "/element/kernel.sink-*.js",
       "/element/lsp-*.js",
       "/element/lsp.editor-*.js",
+      "/element/sandbox.frame.policy-*.js",
+      "/element/start-*.js",
       "/element/view-code-*.js",
       "/frame/wasm/*.html"
     ]
