@@ -736,6 +736,25 @@ const PRECOMPUTE = command({
   },
 });
 
+const ANNOTATE = command({
+  name: "annotate",
+  summary:
+    "Answers the notes of each `<paidia-playground notes>` of a built site, from its package's workers.",
+  args: ["<site-dir> <playgrounds-dir>"],
+  details:
+    'Run it before `precompute`. It fails, naming the page, the playground and the line, for an error the notes do not expect, a note with no answer, or files beside the code with a package whose workers do not name `files` (docs/fences.md, "Notes").',
+  options: {},
+  async run({ positionals }, io) {
+    const [site, playgrounds] = positionals;
+    if (!site || !playgrounds)
+      throw new UsageError("annotate needs a site and a playgrounds directory");
+    const { annotateSite } = await import("./annotate.ts");
+    const { pages, playgrounds: n } = await annotateSite(site, { playgrounds });
+    io.out(`annotated ${n} playgrounds on ${pages} pages`);
+    return 0;
+  },
+});
+
 /** What each of `paidia remote status|drain|resume` does. */
 const REMOTE_SUMMARIES: Readonly<Record<RemoteCommand, string>> = {
   drain:
@@ -1087,6 +1106,7 @@ const VERIFY = command({
  * `ENGINE_OPTIONS`), and a security switch's flag comes from its own directory (`switchOptions`).
  */
 export const COMMANDS: readonly Command[] = [
+  ANNOTATE,
   CHECK,
   COMPOSE,
   ENGINES,
