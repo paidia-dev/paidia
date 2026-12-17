@@ -153,7 +153,7 @@ presets) and `./static.css` (the static view); `./static` (`renderStatic`, `item
 playground as HTML, no DOM); `./remark`, `./rehype`, `./markdown-it` and `./vite` (Markdown and
 Vite plugins, [fences.md](fences.md)); `./element` and `./element/define` (also the elements'
 interfaces as types: `PaidiaPlaygroundElement`, …); `./loader` (`defineFrom()`: the elements from
-a CDN's `cdn/mapped/`, each file checked by hash, through the page's import map) and `./embed` (the one script for a page with no build);
+a CDN's `cdn/mapped/`, each file checked by hash, through the page's import map) and `./embed` (the one script for a page with no build); `./embed-frame` (`embedFrame()`: a playground in a frame of the playgrounds' host, [framed-embed.md](framed-embed.md));
 `./highlight`; `./items` (also the `schema` builders for `defineItemView`); `./controls`; `./data`
 (pure data, no DOM: the fence notation, output snapshots, items as Markdown and HTML, the message
 catalogue and its checks; D132); `./i18n` (`registerLocale`, `registerMessages`,

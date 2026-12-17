@@ -93,11 +93,12 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   (the module map would answer the checked load with it). An inline frame's document is fetched with
   `integrity`. Data (index, manifest, grammar, workers' files) is checked by the hashes each
   file above it holds. `embed.js` names no language.
-- **The framed embed** (D78; decided, not built). `embed.html` ignores any remote and runs
-  local variants only; it runs nothing until its reader acts or the parent calls `run()`. The inner page takes messages only
+- **The framed embed** (D101, `tests/embed-frame.spec.ts`). `embed/` ignores any remote and runs
+  local variants only, at the default sandbox; its code is foreign, so the parent's `run()` waits
+  for the reader's press on that text. The inner page (`embed-page.ts`) takes messages only
   from `window.parent`, the client only from its iframe's `contentWindow` (then from that
-  origin); a closed set of message types, strict shapes, ten-second timeouts, no `eval`,
-  `Function` or dynamic import from a message. The client's outer iframe has no `sandbox`
+  origin); one closed table of message types and strict shapes (`embed-messages.ts`),
+  ten-second timeouts, no `eval`, `Function` or dynamic import from a message. The client's outer iframe has no `sandbox`
   attribute (a cross-origin page), and the `allow-same-origin` bundle check passes on it.
 - **Page-supplied configuration is narrow.** What content (a fence, `upgrade()`'s `data-pg-*`,
   the static renderer) may set is the `content` column of the attribute table
@@ -171,7 +172,7 @@ of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key a
   build tools and `headers` the Node files); `checks.sandbox-default` fails a default page whose
   chunk graph reaches a switch.
 - Foreign code (a share link, another user's program, a collaborator's `applyChanges`,
-  `embed.html`, a package from neither `sources` nor the elements' own directory) runs at the
+  the framed embed's parent, a package from neither `sources` nor the elements' own directory) runs at the
   default, with no network, in an engine of its own on every page (D115). The model records each
   playground's provenance (`page`, `reader`, `foreign`), the composed document's most foreign
   part deciding; foreign is sticky until `reset()` or other text from the site (`code = <same

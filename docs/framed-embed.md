@@ -1,0 +1,121 @@
+# The framed embed
+
+A playground in a frame of the site that serves the playgrounds directory: the framing page runs
+none of the elements, only a small client that makes the frame and talks to it. For a page that
+cannot run the elements itself (a platform that allows no script of its own beyond one import,
+a strict policy that lists no CDN), or a site that wants the playgrounds on a host of their own.
+The decision is D101.
+
+| | `embed.js` ([sites.md](sites.md#from-a-cdn-with-no-build)) | the framed embed |
+|---|---|---|
+| Runs on the page | the elements, from a CDN, every file pinned by hash | `embed-frame.js` (5 KB compressed), no element |
+| The page's policy | the CDN's origin in `script-src`, the import map | `frame-src` for the playgrounds' host |
+| The playground | part of the page: its sheets, its theme, its form | a document of its own in an iframe, sized by the page |
+| Its code | the page's own, or foreign when the page says so | always foreign: it runs when the reader presses Run |
+| Needs | nothing but the CDN | a playgrounds directory built with `--embed-page`, served with its headers |
+
+Choose `embed.js` when the page may load the elements: the playground is then part of the page.
+Choose the framed embed when it may not, or when the code comes from somewhere the page does not
+vouch for.
+
+## The page in the directory
+
+`paidia site --embed-page` writes `embed/` into the directory: `embed/index.html` and its script
+`embed/page.js` (`cdn/embed-page.js` of `@paidia/core`). A directory built without it holds no such
+page and its headers are unchanged. The page takes the language, the code and the reader's
+language from its URL's fragment, which no server sees:
+
+```
+https://play.example.org/paidia/embed/#language=python&code=print(1)&lang=de
+```
+
+A fragment with any other key, or a key twice, shows nothing. The page runs at the default
+sandbox, whatever the fragment or a message says: no remote (`remote="off"`), no base, no
+setting. So `--embed-page` refuses a directory built with a sandbox setting (its index records the
+setting, and the page would not load it).
+
+## The client
+
+```js
+import { embedFrame } from "@paidia/core/embed-frame"; // or cdn/embed-frame.js of the package
+
+const pg = embedFrame("#here", {
+  page: "https://play.example.org/paidia/embed/",
+  language: "python",
+  code: 'print("hi")',
+});
+pg.frame.classList.add("playground"); // the iframe: size it with the page's CSS
+pg.addEventListener("input", (e) => save(e.detail.value)); // the reader edited
+pg.addEventListener("output", (e) => console.log(e.detail.output, e.detail.status));
+await pg.ready;
+await pg.setCode('print("bye")');
+console.log(await pg.getCode());
+await pg.run(); // EmbedError "foreign-code" until the reader pressed Run on that code
+```
+
+- `embedFrame(target, options)`: `target` is an element or a selector; `options` are `page` (the
+  URL of `embed/`), `language`, and optionally `code`, `lang` (default: the document's `lang`, left
+  out when it is no language tag) and `title` (the frame's accessible name, default the language).
+  A wrong argument is a `TypeError`.
+- The code in `options` travels in the URL, and a long one can pass what a browser or server takes
+  in a URL. Give a long program with `setCode` once the frame is ready.
+- `ready` resolves once the page listens, speaks this client's version, and both sides know each
+  other's origin. It fails with `EmbedError` `origin` when the frame is on another origin than the
+  URL of `page` (a redirect), `version` when the page is of another release, or `timeout`.
+- `run(output?)`, `setCode(code)`, `getCode()` each end, and each takes `{ timeoutMs }` as its last
+  argument (default 10 000, counted from the call, before `ready` too). `run(output)` runs one output
+  or several by id, as the element's `run(output)`, and answers each output's `status` and `error`.
+  A call fails with `EmbedError`: `code` is `timeout`, `closed` (after `destroy()`), the handshake's
+  error when the handshake fails, or the page's refusal (`foreign-code`, …).
+- Events: `input` (`{ value }`, the reader's edits, as the element's `input`; `setCode` is not
+  told back) and `output` (`{ output, status }`, a run ended).
+- `destroy()` removes the frame and fails the calls not yet answered.
+
+## Headers
+
+The page's rule is `embed/*` in `headers.json`: its own policy (scripts, sheets and data from its
+origin, Trusted Types, no inline code), and `frame-ancestors`, any site (`*`) by default.
+`paidia headers <dir> --base /paidia/ --for cloudflare --embed-ancestors "https://docs.example.org"`
+lets only that site frame it (`paidia verify` takes the same flag). Every frame document of the
+directory allows the same ancestors as the page, `*` unless `--embed-ancestors` is given, which
+overrides `--frame-ancestors`: a browser checks `frame-ancestors` against every ancestor, the
+framing page included. The frame documents are sandboxed on an opaque origin with no network, so
+framing one gives a site nothing.
+
+`*` lets any site frame the page, and so use the bandwidth of the host that serves the directory
+(the engines are its files). `--embed-ancestors` limits that to the sites named.
+
+A host that sends no headers ([hosts.md](hosts.md#hosts-without-headers-github-pages)) cannot
+restrict who frames the page: a meta policy ignores `frame-ancestors`. Any site can then frame
+it; it still runs nothing without the reader's press.
+
+The framing page's own policy needs `frame-src https://play.example.org`, and `script-src` for
+where it loads `embed-frame.js` from.
+
+## What a framing page can and cannot do
+
+It can:
+
+- choose the language and the code, read the code, replace it;
+- hear the reader's edits and the end of each run;
+- call `run()`, which runs only code the reader has already run: new code from `setCode` or the
+  fragment waits for the reader's press;
+- size and place the frame, and remove it.
+
+It can also cover the frame: what the reader sees over or around it is the framing page's. A decoy
+can get a press of Run the reader did not mean. The harm is bounded: a press runs only the code
+the framing page gave, in the default sandbox, with no network and no access to the playgrounds'
+origin, which the framing page could run in a sandbox of its own anyway.
+
+It cannot:
+
+- run code the reader has not run, or start a run without the reader's press on that text;
+- name a remote, a base, a sandbox setting or a package the directory does not hold;
+- reach the playgrounds' origin: the frame has no `sandbox` attribute, but it is a document of
+  another origin, and the code runs in the sandboxed frames inside it (`sandbox="allow-scripts"`,
+  no network, [sandbox.md](sandbox.md));
+- talk to the page from another window: the page reads a message only from its parent window,
+  and after the first only from that origin. The client reads only its own frame's messages, and
+  only from the origin of the page's URL. Each message is checked against one table
+  (`packages/element/embed-messages.ts`) before it is used; a message of another type or shape is
+  dropped, with one console warning per reason.

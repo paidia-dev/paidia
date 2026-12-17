@@ -44,15 +44,16 @@ default build's frame documents and header files to stored copies).
 ## Programs from elsewhere
 
 A program can reach a page from a share link (`share`), from another user's stored entry
-(`openKey`), from a collaborator's change (`applyChanges`), from the framed embed `embed.html`
-(not built yet) and from a language package the site did not list. Each playground records
+(`openKey`), from a collaborator's change (`applyChanges`), from the page that frames the framed
+embed (`embed/`, [framed-embed.md](framed-embed.md)) and from a language package the site did not
+list. Each playground records
 where its code came from, and the snapshot says it (`provenance`):
 
 | `provenance` | The code is |
 |---|---|
 | `page` | the page's: an attribute, a template, a `<pre>`, `code` set by the site's script |
 | `reader` | the reader's: typed over the page's code, or stored by the reader |
-| `foreign` | from a link, another user, a collaborator or `embed.html` |
+| `foreign` | from a link, another user, a collaborator or the framed embed's parent |
 
 A document is as foreign as its most foreign part: the code, the setup, a prelude, or a cell it
 builds on. It stays foreign until `reset()` or until the site gives it other text: `code = …`
@@ -172,7 +173,7 @@ your list, and the world's `fetch` passes a listed origin to the browser's with
   or `defineFrom()`, on another origin, nothing of it is read unless `configure({ integrity })`
   pins it: such a page names its directories in `data-sources` or `sources`, each pinned.
 - **Foreign code stays at the default.** Code from a link, another user's entry, a
-  collaborator or `embed.html` runs in an engine of its own, in the default frame with no
+  collaborator or the framed embed's parent runs in an engine of its own, in the default frame with no
   network, even on a page with a list. It cannot reach your listed hosts.
 - **A host with no headers** (docs/hosts.md) gets the same list from the frame document's own
   policy, and the escape tests run for it.
@@ -364,9 +365,11 @@ The design is in docs/plan.md D105, amended by D109.
 another registrable domain): designed, built when a site asks. That frame host is trusted like
 the page's own origin.
 
-**The framed embed** (`embed.html`, D78): a page of the built directory that another site frames,
-which ignores any remote and runs nothing until its reader acts or the parent calls `run()`.
-Decided, not built; its code will be foreign.
+**The framed embed** (`embed/`, D101, [framed-embed.md](framed-embed.md)): a page of the built
+directory that another site frames. Its code is foreign: it runs at the default, with no remote,
+and only once the reader pressed Run on it, the parent's `run()` included. In a directory that
+holds it, every frame document allows the page's ancestors too (`*` unless `--embed-ancestors`
+is given): the frames are sandboxed on an opaque origin, so framing one gives a site nothing.
 
 **Left the plan:** the `level` key and `page-origin` (programs in workers on the page's own
 origin, no frame). The default forbids running a package on the page's origin, and no package

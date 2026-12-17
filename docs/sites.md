@@ -18,6 +18,7 @@ The rest of a site author's pages:
 | [fences.md](fences.md) | the notation of a Markdown fence |
 | [sandbox.md](sandbox.md) | what the sandbox holds, programs from elsewhere, the `sandbox` setting |
 | [hosts.md](hosts.md) | serving the directory with its headers, per host |
+| [framed-embed.md](framed-embed.md) | a playground in a frame of the playgrounds' host, for a page that runs no element |
 | [remote.md](remote.md) | running engines on a server of the site's own |
 | [browsers.md](browsers.md) | what degrades in which browser |
 
@@ -100,6 +101,9 @@ const { configure } = await defineFrom("https://cdn.jsdelivr.net/npm/@paidia/cor
   integrity: "sha384-…", // of cdn/mapped/chunks.json
 });
 ```
+
+A page that may not load the elements at all frames a page of the playgrounds directory instead,
+with a client of 5 KB: [framed-embed.md](framed-embed.md).
 
 A language's own embed, which names its languages, belongs to the
 languages repository.

@@ -34,7 +34,10 @@ Netlify do: `*` stands for any characters, `/` too, and `:name` for one path seg
 
 Two options change what the frames' headers say:
 
-- `--frame-ancestors '<sources>'` sets who may embed a frame (default `'self'`).
+- `--frame-ancestors '<sources>'` sets who may embed a frame (default `'self'`). In a directory
+  with the framed embed's page (`embed/`), the page's ancestors are added to every frame document
+  of the directory: `*`, which overrides this list, unless `--embed-ancestors` is given
+  ([framed-embed.md](framed-embed.md#headers)).
 - `--x-frame-options keep|detach`: `keep` (default) leaves the site's own
   `X-Frame-Options` on the frames, which refuses a frame embedded from another origin;
   `detach` removes it there, so `frame-ancestors` decides.
@@ -218,7 +221,8 @@ What is lost:
   window (`event.source`, `packages/frame/frame.ts`), so only the page that embeds it can talk
   to it: the code that runs is the embedder's own.
 - The page's policy is a meta tag: no `frame-ancestors`, so your pages can be framed by
-  others, and no `report-to`.
+  others, and no `report-to`. The framed embed's page (`--embed-page`) can be framed by any site
+  too: `--embed-ancestors` needs headers ([framed-embed.md](framed-embed.md#headers)).
 - Caching falls to the host's default (GitHub Pages: 10 minutes), where the headers
   would mark the content-addressed files `immutable`. The files are named by hash, so a stale
   copy is never wrong, only fetched again.

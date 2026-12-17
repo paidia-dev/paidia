@@ -89,7 +89,7 @@ export default { plugins: [paidia({ dir: "./public-playgrounds" })] };
 | `base` | where the site serves the directory, below Vite's own `base` | `/paidia/` |
 | `headers` | render the header rules for the site: `_headers`, or nginx's and Caddy's file | `true` |
 | `host` | the host that serves the site: `cloudflare`, `netlify`, `nginx`, `caddy` or `none` ([hosts.md](hosts.md)) | `cloudflare` |
-| `frameAncestors` | who may frame the frame documents, as a CSP `frame-ancestors` source list | `'self'` |
+| `frameAncestors` | who may frame the frame documents, as a CSP `frame-ancestors` source list; a directory with the framed embed's page (`embed/`) adds the page's ancestors to every frame document: `*`, which overrides this, as the integration has no `--embed-ancestors` ([framed-embed.md](framed-embed.md#headers)) | `'self'` |
 | `xFrameOptions` | `detach` removes `X-Frame-Options` from the frame documents, for a page on another origin; `keep` leaves it | `keep` |
 
 ## Subpaths outside the semver guarantee

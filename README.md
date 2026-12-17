@@ -80,6 +80,8 @@ store's links.
 - [docs/protocol.md](docs/protocol.md): the language-package protocol.
 - [docs/cli.md](docs/cli.md): every command and option of `paidia` (`paidia --help`).
 - [docs/sandbox.md](docs/sandbox.md): what the sandbox holds, and the `sandbox` setting.
+- [docs/framed-embed.md](docs/framed-embed.md): a playground in a frame of the playgrounds' host,
+  for a page that runs no element.
 - [docs/migrating.md](docs/migrating.md): the old names and what replaces them.
 - [docs/browsers.md](docs/browsers.md): what degrades in which browser.
 - [docs/modules.md](docs/modules.md) and [docs/sizes.md](docs/sizes.md): every module a page can
