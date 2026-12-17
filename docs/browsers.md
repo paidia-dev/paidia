@@ -11,8 +11,8 @@ loses, and what was measured. Every measurement is dated; a claim is as old as i
   browser passes, or the last when none does (`chooseVariant`, `packages/kernel/engine/files.ts`).
   A browser that skips the first one runs the next. A variant whose worker fails to start gives
   way to the next one for the rest of the page's life.
-- **What the fallback lacks.** A variant also lists the host features it uses (`features`:
-  `input`, `fileProgress`). When the variant that runs lacks one the first variant declares, the
+- **What the fallback lacks.** A variant also lists the features it uses (`features`: `input`,
+  `steps`, `checking`). When the variant that runs lacks one the first variant declares, the
   output's pane says it once, below the code: "In this browser Lang runs without input." The code
   does not move. The snapshot's `degraded` lists the same names.
 - **No WebAssembly at all** (a browser mode that turns it off): every probe fails, so the host

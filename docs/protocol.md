@@ -144,12 +144,15 @@ added without a new version.
   - `module?`: a module worker, instead of classic. Chromium does not start a module
     worker from the frame's `blob:` URL (Firefox and WebKit do), so prefer a classic script:
     bundle to one file and load asynchronously; the world queues early messages.
-  - `features?`: the host features this variant uses, by the names of §4.1 (`input`: it asks
-    the reader for a line while it runs, which a fallback variant without it does not). The
-    host still chooses by `probes`; the list says what the variant does with the features the
-    host names, and a host that does not know it ignores it. At most 16 names. A host that
-    finds `input` in a variant's list loads what answers `playground/input` before the first
-    start, so it names `input` at `initialize` (§4.1, §5.2; D97). When the host runs a variant
+  - `features?`: the features of §4.1 this variant uses (`input`: it asks the reader for a line
+    while it runs, which a fallback variant without it does not; `steps`, `checking`, `inspect`,
+    `viewRange`: it checks in steps, §5.2.1). The host still chooses by `probes`; the list says
+    what the variant does with the features the host names, and a host that does not know it
+    ignores it. At most 16 names. A host that finds `input` in a variant's list loads what
+    answers `playground/input` before the first start, so it names `input` at `initialize`
+    (§4.1, §5.2; D97); one that finds `steps`, `checking` or `inspect` loads stepping the same
+    way, and names `checking` (D95). A worker still names its own features at `initialize`; the
+    conformance kit checks that the two agree. When the host runs a variant
     after the first, it says once, in the output's pane below the code, which features the
     first declares that the one it runs lacks (docs/plan.md D94).
   - `policy`:
@@ -327,15 +330,17 @@ The conformance kit checks that these equal the manifest's.
 "experimental": { "playground": { "version": 1, "outputs": [ … ], "features": ["steps"] } }
 ```
 
-A name is a letter, then letters and digits, at most 32 (`fileProgress`); a list holds each
+A name is a letter, then letters and digits, at most 32 (`viewRange`); a list holds each
 name once and at most 64. A side sends nothing whose feature the other did not name: an old
 host names none and gets version 1 as it was, and an old worker names none and is asked
 nothing new. A name a side does not know is ignored, and a list that is not valid counts as
 none. The host names a feature only while it serves the method that needs it: `input` while
-the page answers `playground/input` (§5.2). A worker that names `files` is sent the files beside
-the reader's code and the hidden text after it as context (§5.2). The other names are reserved
-for additions no method of version 1 carries yet: `fileProgress` (the host's), `steps`,
-`viewRange`, `inspect` and `snapshots` (a worker's). A feature is named only once the side implements it. The
+the page answers `playground/input` (§5.2), `checking` while it takes `playground/checking`
+(§5.2.1). A worker names `steps`, `inspect` and `viewRange` for the methods of §5.2.1 it
+serves. A worker that names `files` is sent the files beside the reader's code and the hidden
+text after it as context (§5.2). `snapshots` (a worker's) is reserved for an addition no method
+of version 1 carries yet. A feature is
+named only once the side implements it. The
 capabilities of both sides have the schema `schemas/capabilities.v1.json`. The additions of §7.1
 that a package or an output declares (`takes`, `options`, `follow`, `session`, `project`, `l10n`) need no feature: the
 declaration is the offer.
@@ -547,6 +552,10 @@ The methods of outputs, printed from `packages/protocol/methods.ts` (each has it
 | `playground/items` | worker | notification | `outputs` | none |
 | `playground/progress` | worker | notification | `outputs` | none |
 | `playground/input` | worker | request | `outputs` | `input`, named by the host |
+| `playground/step` | host | request | `outputs` | `steps`, named by the worker |
+| `playground/inspect` | host | request | `outputs` | `inspect`, named by the worker |
+| `playground/viewRange` | host | notification | `outputs` | `viewRange`, named by the worker |
+| `playground/checking` | worker | notification | `outputs` | `checking`, named by the host |
 <!-- output-methods:end -->
 
 **`playground/produce`** (request, host → worker)
@@ -693,9 +702,65 @@ Forget the session named, or every session and environment when none is. The rea
 Reset. The host this repository builds names the session of the playground reset; a playground
 without one sends none, since its runs are fresh (D98).
 
-`$/cancelRequest` applies to `produce` and `action`. Answer a cancelled request with
-error -32800, or at least stop streaming: the host uses nothing more of it, and waits for its end
-only as long as §4.4 says.
+`$/cancelRequest` applies to `produce`, `action`, `step` and `inspect`. Answer a cancelled
+request with error -32800, or at least stop streaming: the host uses nothing more of it, and
+waits for its end only as long as §4.4 says.
+
+### 5.2.1 Stepping, checking, the lines in view and a tag's detail (D95)
+
+For a worker that checks its document in steps of its own (a sentence, a tactic), as a proof
+assistant does. All four are optional and negotiated (§4.1): a side sends none until the other
+named its feature. Declare the features in the variants that use them (§3) as well, so a page
+loads stepping before the first start. Their schemas are in `methods.v1.json`.
+
+**`playground/step`** (request, host → worker; worker feature `steps`)
+
+```ts
+params: { textDocument: { uri: string }; from?: Position; to: "next" | "previous" | Position }
+result: { position: Position }
+```
+
+Moves the checked text, which is everything before a position of the document. `from` is where
+the host holds it (absent: nothing is checked yet); `to` is one step on or back, or the place to
+check up to (the last step that ends at or before it). The result is where the checked text ends
+now: the start of the document when nothing is checked. A step checks the document: the host
+sends one about foreign code only after the reader's own press (D115). The host waits 30
+seconds; a newer step supersedes one still waiting, which the host cancels. An edit before the
+end of the checked text moves the end back to where the edit starts; the next step's `from` says
+so.
+
+**`playground/checking`** (notification, worker → host; host feature `checking`)
+
+```ts
+params: { textDocument: { uri: string; version?: number }; ranges: Range[] }   // at most 100
+```
+
+The ranges the worker has not finished checking, in the document as of `version`; none when all
+is checked. A message with more than 100 ranges is refused whole: join ranges that touch or
+overlap, and what is past the hundredth into it (`serve()` does both). Each replaces the last. The host takes at most 30 a second and keeps the newest past
+that, so the last one, often "none left", always arrives. It shows the ranges of the reader's
+code, never of hidden text.
+
+**`playground/viewRange`** (notification, host → worker; worker feature `viewRange`)
+
+```ts
+params: { textDocument: { uri: string }; range: Range }
+```
+
+The lines the reader sees, 200 ms after a scroll comes to rest: a worker may check them first.
+
+**`playground/inspect`** (request, host → worker; worker feature `inspect`)
+
+```ts
+params: { output: string; textDocument: { uri: string }; item: string; tag: string }
+result: { contents: string; definition?: Range }   // contents: Markdown, at most 64 KiB
+```
+
+The detail of one tag (§5.3) of an item the worker gave (the item's `id`, the tag's `id`).
+`contents` is shown as a hover's is: as text where the page or the code asks for text (a foreign
+package, a foreign document, the site's `markup` setting), else as Markdown made safe; empty
+contents mean nothing to say. `definition` is the range of the document the tag stands for. The
+host waits five seconds, and cancels a request the reader no longer waits for.
 
 ### 5.3 Items
 
@@ -708,6 +773,7 @@ interface Item {
   ref?: string;            // server-side state this item stands for (§5.2 release)
   actions?: { id: string; title: string; args?: unknown }[];   // buttons
   source?: Range;          // the part of the document it came from
+  tags?: { id: string; from: number; to: number }[];   // text/plain and code items; below
 }
 ```
 
@@ -732,12 +798,20 @@ The host validates every item, and treats every string as text, never as markup.
 | `application/vnd.playground.table+json` | `{ columns: string[], rows: (string \| number \| boolean \| null)[][] }` | a table |
 | `application/vnd.playground.diagnostics+json` | LSP `Diagnostic[]` | a list linked to the editor. Live diagnostics while typing still use `textDocument/publishDiagnostics`. |
 | `application/vnd.playground.verdicts+json` | `{ name, ok, message? }[]` | check results |
+| `application/vnd.playground.goals+json` | `{ goals: { hypotheses: { names: string[], type: { text, tags? } }[], conclusion: { text, tags? } }[] }` | the goals of a proof: hypotheses over a conclusion, each text with its tags (below). At most 200 goals, 1000 hypotheses each, 64 names each. |
 | `image/svg+xml` | `string` | an image; its scripts never run. `var(--pg-<name>)` (with an optional fallback) and `currentColor` take the page's values, so `fill="var(--pg-fg)"` follows the site's theme. Tokens: `fg`, `bg`, `muted`, `border`, `code-bg`, `accent`, `error`, `warning`, `ok`, `info`, `token-*`, `ansi-0`–`ansi-15`. |
 | `text/html` | `string` | only through a renderer you declare (§5.4) |
 | `application/vnd.<package>.<name>+json` | anything | only through a renderer you declare (§5.4) |
 
 A `kind` attribute such as a node's `kind` is a class hook for styling (`pg-kind-<kind>`),
 not a colour. Colours are the host's.
+
+**Tags (D95).** `tags` on a `text/plain` or code item, and on each text of a goal, mark spans
+of that text the reader can point at, whose detail `playground/inspect` gives (§5.2.1):
+`{ id, from, to }`, UTF-16 offsets into the text, `to` past `from`, `id` at most 256 characters.
+Tags nest or stand apart, never cross; an `id` is used once in its item; an item holds at most
+5000; an item with tags has an `id`. The host checks them with the item, at once: an item
+whose tags break a rule is refused whole, as one that does not fit its kind is.
 
 **How items print.** `itemsToText(items)` (`packages/protocol`, no DOM) is the one text form:
 what the conformance kit compares with `expectedOutputs`, and what a server may keep for
@@ -753,6 +827,7 @@ search. The items' ops are applied first. Then:
 | graph | `a -> b label` for each edge (the nodes' labels, or ids), then the nodes no edge touches |
 | verdicts | `ok name` and `FAIL name: message` |
 | diagnostics | `line:col severity: message`, from 1, severity `error`, `warning`, `info` or `hint` |
+| goals | for each goal, a line `names : type` for each hypothesis, `====`, the conclusion; a blank line between goals. Tags print as nothing. |
 | SVG, HTML, a kind of your own | nothing |
 
 Text and ANSI carry their own line breaks; every other form is whole lines. `validateItems` is in
@@ -896,6 +971,10 @@ none. Each later addition adds its row.
 | sessions | `outputs[].session?: true`; `produce.session`, the context role `document`, `reset { session? }`, `release { sessions? }` (§5.1, §5.2) | declared | sends no session: every run is fresh, and its `reset` (no parameters) forgets every session | declares none, is sent none |
 | interactive input | the request `playground/input` (worker to host, during a produce; §5.2); `variants[].features: ["input"]` (§3) | host feature `input` | names none: the worker reads its `stdin` | never asks |
 | compiled grammar | manifest `grammar.compiled` (§2, §6) | declared | ignores it, fetches the grammar and translates it | has none: the host translates the grammar |
+| stepping | the request `playground/step` (§5.2.1); `steps` in `variants[].features` (§3) | worker feature `steps` | sends no step | is asked none |
+| checking | the notification `playground/checking`, worker to host (§5.2.1); `checking` in `variants[].features` | host feature `checking` | names none: the worker says nothing | sends none |
+| lines in view | the notification `playground/viewRange`, host to worker (§5.2.1) | worker feature `viewRange` | tells nothing | is told nothing |
+| tags and goals | `tags` on `text/plain` and code items, the goals kind (§5.3); the request `playground/inspect` (§5.2.1); `inspect` in `variants[].features` | the kind by `kinds` (§4.1); `inspect` by worker feature `inspect` | lists no goals kind, so is sent none; shows a tagged text without its tags | sends no goals and no tags |
 | files and a hidden suffix | `produce.context[]` entries with `role: "file"` (`name` is the path) and `role: "after"` (§5.2); the suffix is in the document too (§4.2) | the worker's feature `files` (§4.1) | sends no file: a run sees the one document | is sent neither entry |
 
 ## 8. The wire to a remote
