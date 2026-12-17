@@ -1,12 +1,12 @@
 /**
  * Starts a package's worker in a Node.js worker thread (./node-worker.ts)
  * and gives its messages as a Channel, as the sandbox frame gives them to
- * the page in a browser.
+ * the page in a browser. `nodeLauncher` does it for an engine, in place of the frame.
  */
 import { Worker } from "node:worker_threads";
-// A type only: the hosted world (packages.remote-world) loads none of the kernel.
-import type { Channel } from "../kernel/node.ts";
-import type { Variant } from "../protocol/index.ts";
+// Types only: the hosted world (packages.remote-world) loads none of the kernel.
+import type { Channel, Launched, Launcher } from "../kernel/node.ts";
+import type { Manifest, Variant } from "../protocol/index.ts";
 
 export interface NodeWorker {
   channel: Channel;
@@ -100,6 +100,56 @@ export function startNodeWorker(dir: string, variant: Variant): NodeWorker {
     },
     terminate: async () => {
       await worker.terminate();
+    },
+  };
+}
+
+/** A launcher whose workers run in worker threads, and the end of every worker it stopped. */
+export interface NodeLauncher extends Launcher {
+  /** Resolves once every worker this launcher stopped has ended. */
+  stopped(): Promise<void>;
+}
+
+/**
+ * The engine's launcher under Node.js (in place of the sandbox frame): each worker is the variant
+ * of `manifest` with the entry and the files the engine asks for, started from the package in
+ * `dir` (`startNodeWorker`). A worker that ends by itself is a failure the engine hears of.
+ */
+export function nodeLauncher(dir: string, manifest: Manifest): NodeLauncher {
+  const ending = new Set<Promise<void>>();
+  return {
+    start(id, entry, _module, files): Launched {
+      const paths = Object.keys(files);
+      const variant = manifest.workers
+        .flatMap((w) => w.variants)
+        .find(
+          (v) =>
+            v.entry === entry &&
+            v.files.length === paths.length &&
+            v.files.every((f) => paths.includes(f.path)),
+        );
+      if (variant === undefined) throw new Error(`no variant of ${id} has the entry ${entry}`);
+      const worker = startNodeWorker(dir, variant);
+      let stopped = false;
+      return {
+        channel: worker.channel,
+        ready: worker.ready,
+        onFailed: (handler) =>
+          void worker.exited.then(() => {
+            if (!stopped) handler("the worker ended");
+          }),
+        refused: worker.refused,
+        stop: () => {
+          stopped = true;
+          const end = worker.terminate().catch(() => {});
+          ending.add(end);
+          void end.finally(() => ending.delete(end));
+        },
+      };
+    },
+    close: () => {},
+    stopped: async () => {
+      await Promise.all(ending);
     },
   };
 }

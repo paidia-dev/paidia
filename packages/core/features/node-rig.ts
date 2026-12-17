@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assemble, type ManifestSource } from "../../build/assemble.ts";
-import { startNodeWorker } from "../../conformance/node-host.ts";
-import { Engine, type Launched, type Launcher } from "../../testing/node.ts";
+import { nodeLauncher } from "../../conformance/node-host.ts";
+import { Engine, type Launched } from "../../testing/node.ts";
 import type { Manifest, PlaygroundError, Variant } from "../../protocol/index.ts";
 import { fakeLanguage } from "../kernel-fake.ts";
 
@@ -27,35 +27,6 @@ async function assembledPackage(from: string): Promise<{ dir: string; manifest: 
 
 /** The echo package assembled in a directory of its own. */
 export const echoPackage = () => assembledPackage(fixture);
-
-/** A launcher that runs a package's workers in worker threads. */
-function launcherFor(dir: string): Launcher {
-  return {
-    start(_id, entry, module, files): Launched {
-      const variant = {
-        entry,
-        module,
-        files: Object.keys(files).map((path) => ({ path })),
-      } as unknown as Variant;
-      const worker = startNodeWorker(dir, variant);
-      let stopped = false;
-      return {
-        channel: worker.channel,
-        ready: worker.ready,
-        onFailed: (handler) =>
-          void worker.exited.then(() => {
-            if (!stopped) handler("the worker ended");
-          }),
-        refused: worker.refused,
-        stop: () => {
-          stopped = true;
-          void worker.terminate();
-        },
-      };
-    },
-    close: () => {},
-  };
-}
 
 /** The engine as a test drives it. */
 export interface TestEngine {
@@ -78,6 +49,7 @@ export interface TestRemote extends TestEngine {
 const remoteFor = (
   server: TestRemote,
   dir: string,
+  whole: Manifest,
   variant: Variant,
 ): NonNullable<ConstructorParameters<typeof Engine>[0]["remote"]> => ({
   name: "run",
@@ -95,7 +67,7 @@ const remoteFor = (
         return { channel, ready, onFailed: () => {}, refused: [], stop: () => {} };
       }
       const files = Object.fromEntries(variant.files.map((f) => [f.path, new Blob()]));
-      return launcherFor(dir).start(id, variant.entry, variant.module ?? false, files);
+      return nodeLauncher(dir, whole).start(id, variant.entry, variant.module ?? false, files);
     },
     close: () => {},
   }),
@@ -121,13 +93,13 @@ export async function echoLanguage(
       }
     : whole;
   const [variant] = whole.workers[0]?.variants ?? [];
-  const remote = server && variant && remoteFor(server, dir, variant);
+  const remote = server && variant && remoteFor(server, dir, whole, variant);
   const base = pathToFileURL(`${dir}/`);
   const engine = new Engine({
     manifest,
     base,
     launch: async () => {
-      const launcher = launcherFor(dir);
+      const launcher = nodeLauncher(dir, whole);
       return {
         ...launcher,
         start: (...args) => {
@@ -154,7 +126,7 @@ export async function languageFrom(from: string): Promise<unknown> {
   const engine = new Engine({
     manifest,
     base: pathToFileURL(`${dir}/`),
-    launch: async () => launcherFor(dir),
+    launch: async () => nodeLauncher(dir, manifest),
     fetch: async (url) => new Response(await readFile(fileURLToPath(url))),
     missing: () => [],
   });
