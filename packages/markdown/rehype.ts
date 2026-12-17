@@ -29,7 +29,7 @@ interface Node {
   children?: Node[];
 }
 
-export type { MarkdownOptions } from "./fences.ts";
+export type { FenceDefaults, MarkdownOptions } from "./fences.ts";
 
 const textOf = (node: Node): string =>
   node.type === "text" ? (node.value ?? "") : (node.children ?? []).map(textOf).join("");

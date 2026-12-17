@@ -63,7 +63,13 @@ const files: Record<string, { passes: string[]; refused: string[] }> = {
   },
   // The Astro integration: the core through its exports alone (D148), its tests through paths.
   "packages/astro/X.astro": {
-    passes: ["@paidia/core/remark", "@paidia/core/static", "virtual:paidia", "./satteri.ts"],
+    passes: [
+      "@paidia/core/fences",
+      "@paidia/core/remark",
+      "@paidia/core/static",
+      "virtual:paidia",
+      "./satteri.ts",
+    ],
     refused: [
       ...["../kernel/index.ts", "../kernel/x.ts", "./../kernel/x.ts", "../markdown/remark.ts"],
       ...["paidia/astro", "@paidia/protocol", "@paidia/solid", "solid-js"],

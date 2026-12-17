@@ -22,7 +22,7 @@ interface MarkdownIt {
   utils: { unescapeAll(text: string): string };
 }
 
-export type { MarkdownOptions } from "./fences.ts";
+export type { FenceDefaults, MarkdownOptions } from "./fences.ts";
 
 export function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void {
   const fences = new Fences(options);

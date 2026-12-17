@@ -8,7 +8,7 @@
  * this package needs no `satteri`: a factory, called once per document, that
  * returns a visitor for `code` blocks.
  */
-import { Fences, type MarkdownOptions } from "@paidia/core/remark";
+import { Fences, type MarkdownOptions } from "@paidia/core/fences";
 
 interface Code {
   lang?: string | null;

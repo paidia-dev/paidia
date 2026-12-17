@@ -34,6 +34,7 @@
       "@paidia/core/build": ["./packages/build/index.ts"],
       "@paidia/core/static": ["./packages/static/index.ts"],
       "@paidia/core/remark": ["./packages/markdown/remark.ts"],
+      "@paidia/core/fences": ["./packages/markdown/fences.ts"],
       "@paidia/core/rehype": ["./packages/markdown/rehype.ts"],
       "@paidia/core/markdown-it": ["./packages/markdown/markdown-it.ts"],
       "@paidia/core/vite": ["./packages/markdown/vite.ts"],

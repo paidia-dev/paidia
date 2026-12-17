@@ -30,6 +30,8 @@ export const EXPORTS = {
   "./build": "./dist/build/index.js",
   "./static": "./dist/static/index.js",
   "./remark": "./dist/markdown/remark.js",
+  // The transform `@paidia/astro` is built on; outside the semver guarantee (D150).
+  "./fences": "./dist/markdown/fences.js",
   "./rehype": "./dist/markdown/rehype.js",
   "./markdown-it": "./dist/markdown/markdown-it.js",
   "./vite": "./dist/markdown/vite.js",

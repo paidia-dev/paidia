@@ -24,6 +24,10 @@
  * Text of a fence may be a stranger's: only `FENCE_ATTRIBUTES` (cleaned)
  * and the flags `readonly`, `autorun`, `diff`, `bands`, `inputs` (an attribute, empty) and `precompute` reach the element, and a
  * `/regex/` marker is never read (docs/plan.md D80, D86).
+ *
+ * `@paidia/core/fences` exports `Fences`, `fencesFor` and what they take, for `@paidia/astro`,
+ * outside the semver guarantee (D150); the plugins' own entries (`remark.ts`, `rehype.ts`,
+ * `markdown-it.ts`, `vite.ts`) are the API.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
