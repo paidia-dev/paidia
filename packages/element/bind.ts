@@ -5,6 +5,7 @@
  * model when it makes or drops one, and every view re-binds.
  */
 import type { Playground } from "../core/facade.ts";
+import { isModel } from "./early.ts";
 import { wake } from "./shell.ts";
 
 const models = new WeakMap<Element, Playground>();
@@ -26,16 +27,6 @@ export function modelOf(element: Element): Playground | undefined {
 export function watchModels(rebind: () => void): () => void {
   views.add(rebind);
   return () => views.delete(rebind);
-}
-
-/** Whether a value is a playground model. */
-export function isModel(value: unknown): value is Playground {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as Playground).subscribe === "function" &&
-    typeof (value as Playground).run === "function"
-  );
 }
 
 /**

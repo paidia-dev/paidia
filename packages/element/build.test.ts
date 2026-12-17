@@ -19,11 +19,20 @@ beforeAll(async () => {
 /** The file that holds a module of the sources. */
 const holding = (module: string): string =>
   Object.keys(graph).find((file) => graph[file]?.modules.includes(module)) ?? module;
-/** How many files follow from one another, from `file` down its longest chain of static imports. */
-const chain = (file: string): number => 1 + Math.max(0, ...(graph[file]?.imports ?? []).map(chain));
+/**
+ * How many round trips the files of `file` take: a file is fetched once the first file that imports
+ * it statically is parsed, so the count is the deepest file's shortest path of static imports.
+ */
+function chain(file: string): number {
+  const depth = new Map([[file, 1]]);
+  for (const [at, level] of depth)
+    for (const next of graph[at]?.imports ?? []) if (!depth.has(next)) depth.set(next, level + 1);
+  return Math.max(...depth.values());
+}
 
-// A page finds the static imports of a file when it has parsed it, and the loader of the embed
-// loads the deepest first: each level is a round trip before anything is drawn.
+// A page finds the static imports of a file when it has parsed it. The playground's chunk names
+// every file it needs itself, so they are all found in one parse, whatever their depth; the depth
+// bound is for the embed's loader, which loads level by level, deepest first (D88).
 test("the files of a first playground are found in one parse, and none is deep", () => {
   const playground = holding("element/playground.ts");
   const direct = [playground, ...(graph[playground]?.imports ?? [])];

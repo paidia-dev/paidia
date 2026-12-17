@@ -20,6 +20,7 @@ import {
   type Playground as Model,
   type PlaygroundOptions,
   type PlaygroundUpdate,
+  type StorageOption,
 } from "../core/facade.ts";
 import { forwarded, type PlaygroundEvents } from "../core/model/events.ts";
 import type { InputKind } from "../core/model/types.ts";
@@ -50,7 +51,9 @@ import {
   exampleTemplates,
   languageClass,
   languageOf,
+  liveOf,
   preOf,
+  storageOf,
   templateText,
 } from "./early.ts";
 import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
@@ -110,14 +113,6 @@ function tabsOf(list: readonly string[] = []): "all" | "none" | string[] {
 function rungOf(value: string | undefined): EditorRung {
   if (value === undefined) return settings().defaults.editor ?? "full";
   return value === "none" || value === "plain" || value === "basic" ? value : "full";
-}
-
-/** `live`: `shown` (also empty), `all`, `none`, or the outputs' ids. */
-function liveOf(list: readonly string[] = []): Live {
-  if (list.length === 0) return "shown";
-  const [one] = list;
-  if (list.length === 1 && (one === "shown" || one === "all" || one === "none")) return one;
-  return [...list];
 }
 
 /**
@@ -849,20 +844,28 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     return this.#model?.live ?? this.#give("live") ?? "shown";
   }
 
+  /** Checked by the shell: the attribute's words as one text, the outputs' ids, or nothing. */
   set live(value: unknown) {
     const model = this.#model;
-    if (model)
-      model.update({
-        live:
-          typeof value === "string"
-            ? liveOf(parseAttribute("words", value))
-            : (value as Live | undefined),
-      });
-    else this.#host.setAttribute("live", Array.isArray(value) ? value.join(" ") : String(value));
+    if (!model) {
+      if (value === undefined || value === null) this.#host.removeAttribute("live");
+      else this.#host.setAttribute("live", Array.isArray(value) ? value.join(" ") : String(value));
+      return;
+    }
+    model.update({
+      live:
+        value === undefined || value === null
+          ? (this.#give("live") ?? "shown")
+          : liveOf(
+              typeof value === "string"
+                ? parseAttribute("words", value)
+                : (value as readonly string[]),
+            ),
+    });
   }
 
-  get storage(): PgStorage | string {
-    return this.#storage ?? this.#value("storage") ?? "none";
+  get storage(): StorageOption {
+    return this.#storage ?? storageOf(this.#host.getAttribute("storage"));
   }
 
   set storage(value: unknown) {
@@ -894,7 +897,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   set editorExtensions(value: unknown) {
-    this.#editorExtensions = value as PlaygroundOptions["editorExtensions"];
+    // Checked by the shell: an array, a function, or nothing.
+    this.#editorExtensions = (value ?? undefined) as PlaygroundOptions["editorExtensions"];
   }
 
   /** The `markers` property's value, until the attribute changes; then the property is gone. */

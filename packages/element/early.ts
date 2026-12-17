@@ -4,6 +4,8 @@
  */
 import { dedent } from "../core/dedent.ts";
 import type { Token } from "../core/highlight.ts";
+import type { Playground } from "../core/facade.ts";
+import type { Live } from "../core/model/types.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
 
 /** An example a page offers in the toolbar's menu. */
@@ -126,4 +128,27 @@ export function languageOf(host: Element): string | undefined {
 /** An output that has shown nothing. */
 export function idleSnapshot(output: string): OutputSnapshot {
   return { snapshot: 1, output, language: "", items: [], status: "idle" };
+}
+
+/** `live`'s words: `shown` (also none), `all`, `none`, or the outputs' ids. */
+export function liveOf(list: readonly string[] = []): Live {
+  if (list.length === 0) return "shown";
+  const [one] = list;
+  if (list.length === 1 && (one === "shown" || one === "all" || one === "none")) return one;
+  return [...list];
+}
+
+/** `storage`'s attribute: one of its words, else `none`. */
+export function storageOf(value: string | null): "none" | "local" | "session" | "indexeddb" {
+  return value === "local" || value === "session" || value === "indexeddb" ? value : "none";
+}
+
+/** Whether a value is a playground model. */
+export function isModel(value: unknown): value is Playground {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as Playground).subscribe === "function" &&
+    typeof (value as Playground).run === "function"
+  );
 }

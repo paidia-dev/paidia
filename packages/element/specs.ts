@@ -6,32 +6,55 @@
  * implement does not compile. `shell.ts` makes the classes from these; `api.ts` documents them.
  */
 import type { MessageOverrides } from "../core/i18n.ts";
-import type { Live, Playground as Model, PlaygroundOptions, RunResult } from "../core/facade.ts";
-import type { Storage as PgStorage } from "../core/storage.ts";
+import type {
+  Live,
+  Playground as Model,
+  PlaygroundOptions,
+  RunResult,
+  StorageOption,
+} from "../core/facade.ts";
 import {
   ATTRIBUTES,
   type AttributeTable,
   CONTROL_ATTRIBUTES,
   ITEMS_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
+  parseAttribute,
   propertyOf,
 } from "../data/attributes.ts";
 import type { Marker } from "../data/fence.ts";
 import type { ItemsDetail, OutputSnapshot } from "../data/snapshot.ts";
+import type { Item } from "../protocol/outputs.ts";
+import {
+  array,
+  formatIssues,
+  type Issue,
+  instance,
+  number,
+  object,
+  oneOf,
+  optional,
+  record,
+  refine,
+  type Schema,
+  string,
+  tuple,
+  union,
+  unknown,
+} from "../protocol/schema.ts";
 import {
   codeOf,
   type ExampleItem,
   exampleTemplates,
   idleSnapshot,
+  isModel,
+  liveOf,
   noteParsed,
+  storageOf,
   templateText,
 } from "./early.ts";
-import type { ShellSpec, TypedSpec } from "./shell.ts";
+import type { Check, ShellSpec, TypedSpec } from "./shell.ts";
 
-/** A method of the model the element forwards once its model is there, as a promise of its result. */
-type Later<K extends keyof Model> = Model[K] extends (...args: infer A) => infer R
-  ? (...args: A) => Promise<Awaited<R>>
-  : never;
 /** A method of the model the element forwards with nothing to return: it runs once the model is there. */
 type Queued<K extends keyof Model> = Model[K] extends (...args: infer A) => unknown
   ? (...args: A) => void
@@ -39,6 +62,7 @@ type Queued<K extends keyof Model> = Model[K] extends (...args: infer A) => unkn
 
 /** The members every view element has: the playground it shows, and its own words. */
 export interface BoundMembers {
+  /** The model shown; set: a model, a `<paidia-playground>`, or nothing (`for` decides). */
   get playground(): Model | undefined;
   set playground(value: unknown);
   get messages(): MessageOverrides | undefined;
@@ -62,10 +86,9 @@ export interface PlaygroundMembers {
   set tests(value: unknown);
   get examples(): readonly ExampleItem[];
   set examples(value: unknown);
-  /** Before the chunk is there, the attribute's text. */
-  get live(): Live | string;
+  get live(): Live;
   set live(value: unknown);
-  get storage(): PgStorage | string;
+  get storage(): StorageOption;
   set storage(value: unknown);
   readonly playground: Model | undefined;
   get messages(): MessageOverrides | undefined;
@@ -76,8 +99,8 @@ export interface PlaygroundMembers {
   set markers(value: unknown);
   readonly ready: Promise<Model>;
   run: (...args: Parameters<Model["run"]>) => Promise<RunResult>;
-  activate: Later<"activate">;
-  reset: Later<"reset">;
+  activate: (...args: Parameters<Model["activate"]>) => Promise<void>;
+  reset: () => Promise<void>;
   stop: Queued<"stop">;
   focus: Queued<"focus">;
 }
@@ -91,12 +114,77 @@ export interface OutputMembers extends BoundMembers {
 export interface ItemsMembers extends BoundMembers {
   get snapshot(): OutputSnapshot | ItemsDetail | undefined;
   set snapshot(value: unknown);
-  get items(): unknown[];
+  get items(): Item[];
   set items(value: unknown);
 }
 
 /** What `<paidia-control>`'s chunk implements. */
 export type ControlMembers = BoundMembers;
+
+// What a page may set a property to, or give a method (D69): anything else is a `TypeError` at the
+// call that names it. `null` and `undefined` are always allowed: they unset.
+
+/** A shell's check of a value by `schema`. */
+const fits =
+  (schema: Schema<unknown>): Check =>
+  (value, path) => {
+    const issues: Issue[] = [];
+    if (schema.check(value, path, issues)) return undefined;
+    return formatIssues(issues);
+  };
+
+const object_ = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+const fn = (what: string) =>
+  refine(unknown(), (v) => (typeof v === "function" ? undefined : `expected ${what}`));
+const MARK = optional(oneOf(["ins", "del"]));
+const CHECK = {
+  text: string(),
+  /** `live`: the attribute's words as one text, or the outputs' ids. */
+  live: union([string(), array(string())]),
+  storage: union([
+    oneOf(ATTRIBUTES.storage.values),
+    refine(unknown(), (v) =>
+      object_(v) && ["list", "load", "save", "delete"].every((k) => typeof v[k] === "function")
+        ? undefined
+        : `expected one of ${ATTRIBUTES.storage.values.join(", ")}, or a Storage (list, load, save, delete)`,
+    ),
+  ]),
+  examples: array(
+    object({
+      id: optional(union([string(), number()])),
+      label: optional(string()),
+      name: optional(string()),
+      code: string(),
+    }),
+  ),
+  messages: record(string()),
+  editorExtensions: union([array(unknown()), fn("an array of extensions or a function")]),
+  markers: union([
+    string(),
+    array(
+      union([
+        object({ lines: tuple([number(), number()]), type: MARK, label: optional(string()) }),
+        object({ text: union([string(), instance(RegExp, "RegExp")]), type: MARK }),
+      ]),
+    ),
+  ]),
+  playground: refine(unknown(), (v) =>
+    isModel(v) || (typeof Element !== "undefined" && v instanceof Element)
+      ? undefined
+      : "expected a playground (a model or a <paidia-playground> element)",
+  ),
+  // A snapshot's and an item's shape: the view checks each item in full when it draws it, and
+  // drops one that does not fit (`validateSnapshot`, `validateItems`).
+  snapshot: object({ output: string(), items: array(object({ kind: string() })) }),
+  items: array(object({ kind: string() })),
+  /** `run()`'s outputs: an id or ids. */
+  outputs: union([string(), array(string())]),
+  options: record(unknown()),
+} satisfies Record<string, Schema<unknown>>;
+const CHECKS = Object.fromEntries(
+  Object.entries(CHECK).map(([name, schema]) => [name, fits(schema)]),
+) as { readonly [K in keyof typeof CHECK]: Check };
 
 const none = () => undefined;
 const empty = () => [];
@@ -130,7 +218,7 @@ function observe<T extends AttributeTable>(
       const row = table[attribute] as T[keyof T];
       const name = propertyOf(attribute, row);
       if (name in early || bare.includes(attribute)) return [];
-      return [{ name, attribute, ...(row.type === "boolean" ? { boolean: true } : {}) }];
+      return [{ name, attribute, type: row.type }];
     }),
   };
 }
@@ -143,8 +231,8 @@ const playgroundEarly = {
   prelude: (host) => templateText(host, "prelude"),
   tests: (host) => templateText(host, "tests"),
   examples: exampleTemplates,
-  live: (host) => host.getAttribute("live") ?? "shown",
-  storage: (host) => host.getAttribute("storage") ?? "none",
+  live: (host) => liveOf(parseAttribute("words", host.getAttribute("live"))),
+  storage: (host) => storageOf(host.getAttribute("storage")),
   playground: none,
   messages: none,
   editorExtensions: none,
@@ -168,8 +256,27 @@ export const paidiaPlayground: ShellSpec = {
     "markers",
     "editorExtensions",
   ],
+  checks: {
+    setup: CHECKS.text,
+    prelude: CHECKS.text,
+    tests: CHECKS.text,
+    examples: CHECKS.examples,
+    live: CHECKS.live,
+    storage: CHECKS.storage,
+    messages: CHECKS.messages,
+    markers: CHECKS.markers,
+    editorExtensions: CHECKS.editorExtensions,
+  },
   lazy: ["ready"],
-  methods: ["run", "activate", "stop", "reset", "focus"],
+  methods: ["run", "activate", "reset"],
+  queued: ["stop", "focus"],
+  args: {
+    run: [CHECKS.outputs, CHECKS.options],
+    activate: [CHECKS.options],
+    reset: [],
+    stop: [],
+    focus: [CHECKS.options],
+  },
   form: { value: codeOf },
   seen: noteParsed,
   load: () => import("./playground.ts").then((m) => m.create),
@@ -190,7 +297,9 @@ export const paidiaOutput: ShellSpec = {
   ...observe(OUTPUT_ATTRIBUTES, outputEarly),
   early: outputEarly,
   writable: ["playground", "messages"],
+  checks: { playground: CHECKS.playground, messages: CHECKS.messages },
   methods: [],
+  args: {},
   load: () => import("./output.ts").then((m) => m.create),
   needs: named("for"),
 } satisfies TypedSpec<OutputMembers, typeof OUTPUT_ATTRIBUTES>;
@@ -207,7 +316,14 @@ export const paidiaItems: ShellSpec = {
   ...observe(ITEMS_ATTRIBUTES, itemsEarly),
   early: itemsEarly,
   writable: ["playground", "snapshot", "items", "messages"],
+  checks: {
+    playground: CHECKS.playground,
+    snapshot: CHECKS.snapshot,
+    items: CHECKS.items,
+    messages: CHECKS.messages,
+  },
   methods: [],
+  args: {},
   load: () => import("./items.ts").then((m) => m.create),
   needs: named("for"),
 } satisfies TypedSpec<ItemsMembers, typeof ITEMS_ATTRIBUTES>;
@@ -222,7 +338,9 @@ export const paidiaControl: ShellSpec = {
   ...observe(CONTROL_ATTRIBUTES, controlEarly),
   early: controlEarly,
   writable: ["playground", "messages"],
+  checks: { playground: CHECKS.playground, messages: CHECKS.messages },
   methods: [],
+  args: {},
   keepsPress: true,
   load: () => import("./control.ts").then((m) => m.create),
   needs: named("for"),

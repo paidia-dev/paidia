@@ -580,6 +580,42 @@ test("a page that produces HTML: its markup stays, a move keeps the editor, its 
   });
 });
 
+test("a property reads one type before and after the element's code loads (D69)", async ({
+  page,
+}) => {
+  await page.goto(`${SITE}/element.html`);
+  type El = HTMLElement & {
+    live: unknown;
+    storage: unknown;
+    runTimeout: unknown;
+    ready: Promise<unknown>;
+  };
+  const read = () =>
+    page.evaluate(() => {
+      const e = document.getElementById("typed") as El;
+      return { live: e.live, storage: e.storage, runTimeout: e.runTimeout };
+    });
+  await page.evaluate(() => {
+    const e = document.createElement("paidia-playground");
+    e.id = "typed";
+    for (const [name, value] of Object.entries({
+      language: "echo",
+      base: "/",
+      load: "click",
+      live: "out",
+      storage: "cloud",
+      "run-timeout": "5000",
+    }))
+      e.setAttribute(name, value);
+    e.textContent = 'echo "t"';
+    document.querySelector("main")?.append(e);
+  });
+  const before = await read();
+  expect(before).toEqual({ live: ["out"], storage: "none", runTimeout: 5000 });
+  await page.evaluate(() => (document.getElementById("typed") as El).ready);
+  expect(await read()).toEqual(before);
+});
+
 test("every attribute is live: a change does what its row's `live` says (D139)", {
   tag: "@cross-browser",
 }, async ({ page }) => {

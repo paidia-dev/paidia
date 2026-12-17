@@ -1,12 +1,13 @@
 import { expect, expectTypeOf, it, vi } from "vitest";
 import {
   ATTRIBUTES,
+  type AttributeRow,
   CONTROL_ATTRIBUTES,
   ITEMS_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
   propertyOf,
 } from "../data/attributes.ts";
-import type { AttributeHandlers, TypedSpec } from "./shell.ts";
+import type { AttributeHandlers, ShellSpec, TypedSpec } from "./shell.ts";
 import {
   type ControlMembers,
   paidiaControl,
@@ -100,4 +101,133 @@ it("leaves a tag that another copy defined, and says so once for the page (D135)
   expect([...registry]).toEqual(defined);
   expect(warn).toHaveBeenCalledTimes(1);
   expect(warn).toHaveBeenCalledWith(expect.stringContaining("<paidia-playground>"));
+});
+
+/** An element with attributes and nothing else: the shell's constructor and accessors need no more. */
+class FakeElement {
+  readonly #attributes = new Map<string, string>();
+  getAttribute(name: string): string | null {
+    return this.#attributes.get(name) ?? null;
+  }
+  hasAttribute(name: string): boolean {
+    return this.#attributes.has(name);
+  }
+  setAttribute(name: string, value: string): void {
+    this.#attributes.set(name, String(value));
+  }
+  removeAttribute(name: string): void {
+    this.#attributes.delete(name);
+  }
+  toggleAttribute(name: string, on: boolean): boolean {
+    if (on) this.setAttribute(name, "");
+    else this.removeAttribute(name);
+    return on;
+  }
+  addEventListener(): void {}
+}
+
+/** A shell of `spec` whose chunk is `impl`, made without a DOM. */
+async function shellOf(spec: ShellSpec, impl: Record<string, unknown> = {}) {
+  vi.stubGlobal("HTMLElement", FakeElement);
+  const { makeShell } = await import("./shell.ts");
+  const loaded = {
+    ...spec,
+    needs: undefined,
+    load: async () => () => ({ attributes: {}, ...impl }) as never,
+  };
+  const Element = makeShell(loaded as unknown as ShellSpec);
+  vi.unstubAllGlobals();
+  return new Element() as unknown as FakeElement & Record<string, unknown>;
+}
+
+it("reads a property of an attribute as its row's type, set and absent", async () => {
+  const values: Record<AttributeRow["type"], [set: string, read: unknown]> = {
+    string: ["x", "x"],
+    words: ["a b", "a b"],
+    boolean: ["", true],
+    number: ["7", 7],
+    "duration-ms": ["5000", 5000],
+  };
+  const absent: Record<AttributeRow["type"], unknown> = {
+    string: "",
+    words: "",
+    boolean: false,
+    number: undefined,
+    "duration-ms": undefined,
+  };
+  for (const spec of [paidiaPlayground, paidiaOutput, paidiaItems, paidiaControl]) {
+    const element = await shellOf(spec);
+    for (const { name, attribute, type } of spec.reflected) {
+      expect(element[name], `${spec.tag}.${name}`).toBe(absent[type]);
+      element.setAttribute(attribute, values[type][0]);
+      expect(element[name], `${spec.tag}.${name}`).toBe(values[type][1]);
+    }
+  }
+  const pg = await shellOf(paidiaPlayground);
+  pg.setAttribute("run-timeout", "soon");
+  expect(pg["runTimeout"]).toBeUndefined();
+});
+
+it("refuses a property's value or a method's argument outside its type, at the call, before and after the chunk", async () => {
+  const wrong: [ShellSpec, string, unknown][] = [
+    [paidiaPlayground, "markers", 42],
+    [paidiaPlayground, "live", { nope: 1 }],
+    [paidiaPlayground, "storage", { nope: 1 }],
+    [paidiaPlayground, "storage", "cloud"],
+    [paidiaPlayground, "examples", [null]],
+    [paidiaPlayground, "examples", "nope"],
+    [paidiaPlayground, "editorExtensions", 5],
+    [paidiaPlayground, "setup", 1],
+    [paidiaPlayground, "messages", { run: 1 }],
+    [paidiaOutput, "playground", "nope"],
+    [paidiaItems, "snapshot", { items: [] }],
+    [paidiaItems, "items", [{ kind: 3 }]],
+    [paidiaControl, "playground", {}],
+  ];
+  for (const loaded of [false, true])
+    for (const [spec, name, value] of wrong) {
+      const set = vi.fn();
+      const element = await shellOf(spec, {
+        set [name](v: unknown) {
+          set(v);
+        },
+        run: () => {},
+      });
+      if (loaded) {
+        // Setting a property it takes loads the chunk.
+        element["messages"] = {};
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      expect(
+        () => {
+          element[name] = value;
+        },
+        `${spec.tag}.${name} = ${JSON.stringify(value)}`,
+      ).toThrow(new RegExp(`^<${spec.tag}>\\.${name}`));
+      expect(set).not.toHaveBeenCalled();
+      // Unset is always allowed.
+      element[name] = null;
+    }
+  const run = vi.fn();
+  const pg = await shellOf(paidiaPlayground, { run, activate: () => {}, focus: () => {} });
+  // A method that returns a promise rejects, as a WebIDL operation does; one that returns nothing
+  // throws.
+  let promise: unknown;
+  expect(() => {
+    promise = (pg["run"] as (o: unknown) => unknown)(42);
+  }).not.toThrow();
+  await expect(promise).rejects.toThrow(/^<paidia-playground>\.run\(\) argument 1: /);
+  await expect((pg["run"] as (o: unknown, p: unknown) => unknown)("run", [])).rejects.toThrow(
+    /argument 2/,
+  );
+  await expect((pg["activate"] as (o: unknown) => unknown)(5)).rejects.toThrow(TypeError);
+  expect(run).not.toHaveBeenCalled();
+  expect(() => (pg["focus"] as (o: unknown) => unknown)("x")).toThrow(TypeError);
+});
+
+it("returns nothing from a method that returns nothing, also before the chunk is there", async () => {
+  const stopped = vi.fn();
+  const pg = await shellOf(paidiaPlayground, { stop: stopped });
+  expect((pg["stop"] as () => unknown)()).toBeUndefined();
+  await vi.waitFor(() => expect(stopped).toHaveBeenCalledTimes(1));
 });

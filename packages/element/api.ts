@@ -25,9 +25,11 @@ import { paidiaControl, paidiaItems, paidiaOutput, paidiaPlayground } from "./sp
 
 export interface Member {
   name: string;
-  /** TypeScript type of a property, or the signature of a method. */
+  /** TypeScript type of a property (what it reads), or the signature of a method. */
   type: string;
   description: string;
+  /** What a property takes, where that is not what it reads (a getter and setter pair). */
+  set?: string;
 }
 
 /** An attribute: its row, and the type and text printed from it. */
@@ -60,11 +62,30 @@ export interface ElementApi {
   commands: Member[];
 }
 
-const m = (name: string, type: string, description: string): Member => ({
+const m = (name: string, type: string, description: string, set?: string): Member => ({
   name,
   type,
   description,
+  ...(set === undefined ? {} : { set }),
 });
+
+/** What a property that reflects an attribute reads, by the row's type (`shell.ts`'s `reflectedValue`). */
+export function reflectedType(row: AttributeRow): string {
+  if (row.type === "boolean") return "boolean";
+  if (row.type === "number" || row.type === "duration-ms") return "number | undefined";
+  return "string";
+}
+
+/** A view's `playground`: what it reads, and what a page may set. */
+const PLAYGROUND_DOC =
+  "The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide.";
+const viewPlayground = () =>
+  m(
+    "playground",
+    "Playground | undefined",
+    PLAYGROUND_DOC,
+    "Playground | Element | null | undefined",
+  );
 
 /** What a value of each attribute type is, in the docs and the wrappers' props. */
 const DOCUMENTED: Readonly<Record<AttributeRow["type"], AttributeMember["type"]>> = {
@@ -215,16 +236,24 @@ export const API: ElementApi[] = [
         "NodeList",
         "The `<label>`s of the element (read-only); a click on one focuses the editor.",
       ),
-      m("setup", "string", "Code run before the program, not shown."),
-      m("prelude", "string", "Code shown before the program."),
-      m("tests", "string", "Checks run with the program."),
+      m("setup", "string | undefined", "Code run before the program, not shown."),
+      m("prelude", "string | undefined", "Code shown before the program."),
+      m("tests", "string | undefined", "Checks run with the program."),
       m(
         "examples",
-        "Example[]",
+        "readonly Example[]",
         "The page's own examples; the package's are the model's: `(await element.ready).feature(\"examples\")`.",
       ),
-      m("live", "Live", "As the attribute."),
-      m("storage", "StorageOption", "As the attribute."),
+      m(
+        "live",
+        "Live",
+        "As the attribute, read as a `Live` before and after the element's code has loaded; set it to the attribute's words as one text or to the outputs' ids.",
+      ),
+      m(
+        "storage",
+        "StorageOption",
+        "As the attribute (a word it does not take reads `none`), or a `Storage` of the site's own.",
+      ),
       m("messages", "MessageOverrides | undefined", MESSAGES_DOC),
       m(
         "editorExtensions",
@@ -259,12 +288,16 @@ export const API: ElementApi[] = [
       m("readOnly", "boolean", "As the `readonly` attribute."),
       m("editor", "string", "As the `editor` attribute."),
       m("storageKey", "string", "As the `storage-key` attribute."),
-      m("runTimeout", "number", "As the `run-timeout` attribute."),
+      m(
+        "runTimeout",
+        "number | undefined",
+        "As the `run-timeout` attribute: undefined when absent or not a number above zero.",
+      ),
       m("unstyled", "boolean", "As the `unstyled` attribute."),
       m("autorun", "boolean", "As the `autorun` attribute."),
       m(
         "markers",
-        "string | Marker[]",
+        "string | readonly Marker[]",
         "As the `markers` attribute, or markers as data; setting it replaces the attribute's until the attribute changes.",
       ),
       m("bands", "boolean", "As the `bands` attribute."),
@@ -275,20 +308,28 @@ export const API: ElementApi[] = [
     methods: [
       m(
         "run",
-        "(output?: string | string[], options?: RunOptions) => Promise<RunInfo>",
-        "Runs, and resolves with the run's result.",
+        "(output?: string | readonly string[], options?: RunOptions) => Promise<RunResult>",
+        "Runs, and resolves with the run's result: the run and each output's snapshot.",
       ),
       m("activate", "() => Promise<void>", "Starts the engine and the editor now."),
       m("reset", "() => Promise<void>", "Restores the original code."),
       m(
         "stop",
         "() => void",
-        "Stops the runs and lets the engine go, unless another playground holds it.",
+        "Stops the runs and lets the engine go, unless another playground holds it. Before the element's code has loaded, it loads it and stops then.",
       ),
-      m("focus", "(options?: FocusOptions) => void", "Focuses the editor."),
+      m(
+        "focus",
+        "(options?: FocusOptions) => void",
+        "Focuses the editor; before the element's code has loaded, once it is there.",
+      ),
     ],
     events: [
-      m("playground-change", "{ changes, value, by }", "The code changed; `by` is who changed it."),
+      m(
+        "playground-change",
+        '{ changes: Change[]; value: string; by: "reader" | "host" }',
+        "The code changed; `by` is who changed it.",
+      ),
       m(
         "input",
         "",
@@ -297,11 +338,15 @@ export const API: ElementApi[] = [
       m("change", "", "The reader left the editor with the code changed since they entered it."),
       m("playground-state", "PlaygroundState", "The engine, server or editor changed state."),
       m("playground-items", "ItemsDetail", "An output's items changed."),
-      m("playground-diagnostics", "Diagnostic[]", "The diagnostics changed."),
-      m("playground-link", "{ ranges }", "Ranges were linked or unlinked."),
+      m("playground-diagnostics", "{ diagnostics: Diagnostic[] }", "The diagnostics changed."),
+      m(
+        "playground-link",
+        '{ ranges: CodeRange[] | null; origin: "hover" | "mark" }',
+        "Ranges were linked or unlinked: from hovering the editor, or a mark.",
+      ),
       m(
         "playground-ask",
-        "{ output, prompt, run }",
+        "AskDetail",
         "A running program asks the reader for a line (docs/plan.md D97). Cancelable: `preventDefault()` keeps the playground's own line away, and the page answers with `playground.feature(\"input-live\")`'s `answer({ text })` or `answer({ eof: true })`.",
       ),
     ],
@@ -578,7 +623,7 @@ export const API: ElementApi[] = [
       load: LOAD_DOC,
     }),
     properties: [
-      m("playground", "Playground | Element", "The model or its element."),
+      viewPlayground(),
       m("messages", "MessageOverrides | undefined", MESSAGES_DOC),
       m("htmlFor", "string", "As the `for` attribute."),
       m("name", "string", "As the `name` attribute."),
@@ -587,7 +632,9 @@ export const API: ElementApi[] = [
       m("load", "string", "As the `load` attribute."),
     ],
     methods: [],
-    events: [m("playground-bind", "{ playground }", "It found, or lost, its model.")],
+    events: [
+      m("playground-bind", "{ playground: Playground | null }", "It found, or lost, its model."),
+    ],
     states: [
       m("mounted", "", "The control is bound and drawn or wrapped."),
       m("disabled", "", "The control cannot be pressed now."),
@@ -654,9 +701,13 @@ export const API: ElementApi[] = [
       load: LOAD_DOC,
     }),
     properties: [
-      m("playground", "Playground | Element", "The model or its element."),
+      viewPlayground(),
       m("messages", "MessageOverrides | undefined", MESSAGES_DOC),
-      m("snapshot", "RunInfo", "What is shown."),
+      m(
+        "snapshot",
+        "OutputSnapshot",
+        "What is shown: the output's snapshot, `idle` while unbound.",
+      ),
       m("htmlFor", "string", "As `for`."),
       m("output", "string", "As the attribute."),
       m("compare", "string", "As the attribute."),
@@ -668,8 +719,8 @@ export const API: ElementApi[] = [
     ],
     methods: [],
     events: [
-      m("playground-bind", "{ playground }", "It found, or lost, its model."),
-      m("playground-render", "{ width, height }", "Its content's size changed."),
+      m("playground-bind", "{ playground: Playground | null }", "It found, or lost, its model."),
+      m("playground-render", "{ width: number; height: number }", "Its content's size changed."),
     ],
     states: [
       m("bound", "", "It has a model."),
@@ -730,10 +781,20 @@ export const API: ElementApi[] = [
       load: LOAD_DOC,
     }),
     properties: [
-      m("playground", "Playground | Element", "The model or its element."),
+      viewPlayground(),
       m("messages", "MessageOverrides | undefined", MESSAGES_DOC),
-      m("snapshot", "RunInfo", "What to draw."),
-      m("items", "Item[]", "What to draw, as bare items."),
+      m(
+        "snapshot",
+        "OutputSnapshot | ItemsDetail | undefined",
+        "What to draw: a snapshot (a `playground-items` detail, a stored one). Checked when set: one that does not fit is a `TypeError`.",
+        "OutputSnapshot | ItemsDetail | null | undefined",
+      ),
+      m(
+        "items",
+        "Item[]",
+        "What to draw, as bare items. Checked when set: an item that does not fit is a `TypeError`.",
+        "Item[] | null | undefined",
+      ),
       m("htmlFor", "string", "As `for`."),
       m("output", "string", "As the attribute."),
       m("chrome", "string", "As the attribute."),
@@ -745,8 +806,8 @@ export const API: ElementApi[] = [
     ],
     methods: [],
     events: [
-      m("playground-bind", "{ playground }", "It found, or lost, its model."),
-      m("playground-render", "{ width, height }", "Its content's size changed."),
+      m("playground-bind", "{ playground: Playground | null }", "It found, or lost, its model."),
+      m("playground-render", "{ width: number; height: number }", "Its content's size changed."),
     ],
     states: [
       m("empty", "", "There is nothing to draw."),
@@ -780,7 +841,7 @@ export function implemented(tag: string) {
         ...(spec.form ? ["form", "labels"] : []),
       ]),
     ],
-    methods: [...spec.methods],
+    methods: [...spec.methods, ...(spec.queued ?? [])],
   };
 }
 

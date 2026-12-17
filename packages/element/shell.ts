@@ -10,10 +10,14 @@
  *
  * A shell keeps everything a page may do before then:
  *
- * - attributes and their properties work at once (a property is its attribute);
- * - a method (`run`, `stop`, …) loads the implementation and runs once it is
- *   there, returning a promise of what it returns; `early` properties answer
- *   from what is known (`value` is the page's code);
+ * - attributes and their properties work at once (a property is its attribute, read by its
+ *   row's type);
+ * - a method (`run`, `reset`, …) loads the implementation and runs once it is
+ *   there, returning a promise of what it returns; one that returns nothing (`stop`, `focus`)
+ *   returns nothing here too; `early` properties answer from what is known (`value` is the
+ *   page's code), with the type they have once it is there;
+ * - a property set to a value it does not take, or a method given an argument it does not take,
+ *   is a `TypeError` at once, naming it (`checks`, `args`);
  * - a property set before the element was upgraded is taken over by its accessor;
  * - states for CSS go to `ElementInternals.states` (`:state(name)`);
  * - an element whose spec has a `form` value (`<paidia-playground>`: its code) is a form control.
@@ -26,6 +30,7 @@
  * by the row's type; the function does what the row's `live` says.
  */
 import {
+  type AttributeRow,
   type AttributeTable,
   type AttributeValue,
   type OptionOf,
@@ -73,19 +78,49 @@ export type MethodsOf<M> = {
   [K in keyof M & string]: M[K] extends (...args: never[]) => unknown ? K : never;
 }[keyof M & string];
 
+/** The members of `M` that are methods returning nothing: called once the implementation is there. */
+export type VoidMethodsOf<M> = {
+  [K in MethodsOf<M>]: M[K] extends (...args: never[]) => void
+    ? M[K] extends (...args: never[]) => PromiseLike<unknown>
+      ? never
+      : K
+    : never;
+}[MethodsOf<M>];
+
 /** The members of `M` that are properties. */
 export type PropertiesOf<M> = Exclude<keyof M & string, MethodsOf<M>>;
+
+/**
+ * Whether a value a page gave fits: `undefined` if it does, else what is wrong, starting with the
+ * `path` it is given (`markers: expected …`). Made from a schema (`specs.ts`).
+ */
+export type Check = (value: unknown, path: string) => string | undefined;
+
+/** What an argument of a method may be, by position; `undefined` is always an absent argument. */
+type ArgumentChecks<F> = F extends (...args: infer A) => unknown
+  ? { readonly [I in keyof A]: Check }
+  : never;
 
 /** A spec checked against the element's members `M` and its attribute table `T`. */
 export interface TypedSpec<M, T extends AttributeTable> extends ShellSpec {
   table: T;
   attributes: readonly (keyof T & string)[];
-  reflected: readonly { name: string; attribute: keyof T & string; boolean?: boolean }[];
+  reflected: readonly Reflected<keyof T & string>[];
   early: { readonly [K in PropertiesOf<M>]?: (host: HTMLElement) => M[K] };
   writable: readonly PropertiesOf<M>[];
+  checks: { readonly [K in PropertiesOf<M>]?: Check };
   lazy?: readonly PropertiesOf<M>[];
-  methods: readonly MethodsOf<M>[];
+  methods: readonly Exclude<MethodsOf<M>, VoidMethodsOf<M>>[];
+  queued?: readonly VoidMethodsOf<M>[];
+  args: { readonly [K in MethodsOf<M>]: ArgumentChecks<M[K]> };
   load: () => Promise<Factory<M, T>>;
+}
+
+/** A property that is an attribute's value: read as its row's `type` reads it (`reflectedValue`). */
+export interface Reflected<A extends string = string> {
+  name: string;
+  attribute: A;
+  type: AttributeRow["type"];
 }
 
 /** What the shell itself needs of an implementation: its members are reached by the spec's names. */
@@ -100,12 +135,17 @@ export interface ShellSpec {
   table: AttributeTable;
   /** The observed attributes: the table's names. */
   attributes: readonly string[];
-  /** Properties that are an attribute's value: name, attribute, and whether it is a boolean. */
-  reflected: readonly { name: string; attribute: string; boolean?: boolean }[];
+  /** Properties that are an attribute's value: name, attribute, and the row's type. */
+  reflected: readonly Reflected[];
   /** Properties the implementation owns, with the value they have before it is there. */
   early: { readonly [name: string]: ((host: HTMLElement) => unknown) | undefined };
   /** Those among them a page may set. */
   writable: readonly string[];
+  /**
+   * What a page may set each of them to: any other value is a `TypeError` at the set, before and
+   * after the implementation is there. `null` and `undefined` always mean unset.
+   */
+  checks: { readonly [name: string]: Check | undefined };
   /** Properties whose value is a promise that waits for the implementation (`ready`). */
   lazy?: readonly string[] | undefined;
   /**
@@ -113,6 +153,13 @@ export interface ShellSpec {
    * it and returns a promise of what the method returns.
    */
   methods: readonly string[];
+  /** Methods that return nothing: before the implementation is there, the call loads it and runs then. */
+  queued?: readonly string[] | undefined;
+  /**
+   * What each method's arguments may be, by position: any other is a `TypeError` at the call, before
+   * and after the implementation is there. An `undefined` argument is an absent one.
+   */
+  args: { readonly [method: string]: readonly Check[] };
   /**
    * A form-associated element (D118): `value` is what the form submits under its `name` before the
    * implementation is there; `form` and `labels` are the element's own.
@@ -260,6 +307,34 @@ function onceWanted(
   };
 }
 
+/**
+ * A reflected property's value: a `boolean` row is whether the attribute is there, a `number` or
+ * `duration-ms` row its number (`parseAttribute`: `undefined` when absent or not a number it takes),
+ * a `string` or `words` row its text, `""` when absent (as HTML reflects a string).
+ */
+export function reflectedValue(
+  type: AttributeRow["type"],
+  raw: string | null,
+): string | boolean | number | undefined {
+  if (type === "boolean") return raw !== null;
+  if (type === "number" || type === "duration-ms") return parseAttribute(type, raw);
+  return raw ?? "";
+}
+
+/** A `TypeError` naming `<tag>.path` and what it takes, unless `value` fits. */
+function check(tag: string, path: string, fits: Check | undefined, value: unknown) {
+  if (!fits || value === undefined || value === null) return;
+  const problem = fits(value, path);
+  if (problem !== undefined) throw new TypeError(`<${tag}>.${problem}`);
+}
+
+/** A method's arguments, each checked by its position's check. */
+function checkArgs(spec: ShellSpec, name: string, args: readonly unknown[]): void {
+  const checks = spec.args[name] ?? [];
+  for (const [i, fits] of checks.entries())
+    check(spec.tag, `${name}() argument ${i + 1}`, fits, args[i]);
+}
+
 /** Calls the implementation's method that the spec names. */
 function call(impl: AnyImplementation, name: string, args: readonly unknown[]): unknown {
   return Reflect.apply(Reflect.get(impl, name), impl, args);
@@ -294,7 +369,12 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       // A property set before the element was upgraded sits on the instance and would shadow its accessor.
       const own = (name: string) => Object.hasOwn(this, name);
       const taken: [string, unknown][] = [];
-      for (const name of [...spec.reflected.map((r) => r.name), ...spec.writable, ...spec.methods])
+      for (const name of [
+        ...spec.reflected.map((r) => r.name),
+        ...spec.writable,
+        ...spec.methods,
+        ...(spec.queued ?? []),
+      ])
         if (own(name)) {
           taken.push([name, (this as never)[name]]);
           delete (this as unknown as Record<string, unknown>)[name];
@@ -405,14 +485,14 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     static {
       // biome-ignore lint/complexity/noThisInStatic: the class being defined
       const proto = this.prototype as unknown as Record<string, unknown>;
-      for (const { name, attribute, boolean } of spec.reflected) {
+      for (const { name, attribute, type } of spec.reflected) {
         Object.defineProperty(proto, name, {
           configurable: true,
           get(this: HTMLElement) {
-            return boolean ? this.hasAttribute(attribute) : (this.getAttribute(attribute) ?? "");
+            return reflectedValue(type, this.getAttribute(attribute));
           },
           set(this: HTMLElement, value: unknown) {
-            if (boolean) this.toggleAttribute(attribute, Boolean(value));
+            if (type === "boolean") this.toggleAttribute(attribute, Boolean(value));
             else if (value === null || value === undefined) this.removeAttribute(attribute);
             else
               this.setAttribute(attribute, Array.isArray(value) ? value.join(" ") : String(value));
@@ -440,6 +520,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
           ...(writable
             ? {
                 set(this: InstanceType<typeof shell>, value: unknown) {
+                  check(spec.tag, name, spec.checks[name], value);
                   if (this.#impl) Reflect.set(this.#impl, name, value);
                   else {
                     this.#pending.set(name, value);
@@ -462,10 +543,28 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
           configurable: true,
           writable: true,
           value(this: InstanceType<typeof shell>, ...args: unknown[]) {
+            // A method that returns a promise rejects with a wrong argument's `TypeError`, as a
+            // WebIDL operation does; it never throws.
+            try {
+              checkArgs(spec, name, args);
+            } catch (error) {
+              return Promise.reject(error);
+            }
             const impl = this.#impl;
             return impl
               ? call(impl, name, args)
               : this.#load().then((made) => call(made, name, args));
+          },
+        });
+      for (const name of spec.queued ?? [])
+        Object.defineProperty(proto, name, {
+          configurable: true,
+          writable: true,
+          value(this: InstanceType<typeof shell>, ...args: unknown[]): void {
+            checkArgs(spec, name, args);
+            const impl = this.#impl;
+            if (impl) call(impl, name, args);
+            else void this.#load().then((made) => call(made, name, args));
           },
         });
     }

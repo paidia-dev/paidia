@@ -6,6 +6,7 @@
  */
 import { refreshStyles } from "../core/styles.ts";
 import type { ItemsDetail, OutputSnapshot } from "../data/snapshot.ts";
+import type { Item } from "../protocol/outputs.ts";
 import { type ItemsView, type ItemsViewProps, mountItems } from "../view/items-view.ts";
 import { BoundView } from "./bound.ts";
 import { adoptElementStyles, setStates, watchSize } from "./common.ts";
@@ -21,7 +22,7 @@ class ItemsImpl extends BoundView implements Implementation<Table>, ItemsMembers
   #stopSize: (() => void) | undefined;
   #off: (() => void) | undefined;
   #snapshot: Shown | undefined;
-  #items: readonly unknown[] | undefined;
+  #items: readonly Item[] | undefined;
 
   /** What the view draws: the element's attributes and properties. */
   #props(): ItemsViewProps {
@@ -127,13 +128,14 @@ class ItemsImpl extends BoundView implements Implementation<Table>, ItemsMembers
     this.#sync();
   }
 
-  get items(): unknown[] {
+  get items(): Item[] {
     return [...(this.#snapshot?.items ?? this.#items ?? [])];
   }
 
+  /** Checked by the shell: items, or nothing. */
   set items(value: unknown) {
     this.#snapshot = undefined;
-    this.#items = Array.isArray(value) ? value : undefined;
+    this.#items = Array.isArray(value) ? (value as Item[]) : undefined;
     this.#draw();
     this.#sync();
   }

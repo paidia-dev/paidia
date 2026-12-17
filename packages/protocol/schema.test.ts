@@ -3,6 +3,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   array,
+  formatIssues,
   is,
   lazy,
   literal,
@@ -34,6 +35,18 @@ describe("schema", () => {
     const result = validate(object({ p: array(point) }), { p: [{ x: 1 }, { x: "2" }] });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.issues[0]?.path).toBe("p[1].x");
+  });
+
+  it("names what it got with its article", () => {
+    const got = (schema: Schema<unknown>, value: unknown) => {
+      const r = validate(schema, value);
+      return r.ok ? "" : formatIssues(r.issues);
+    };
+    expect(got(string(), {})).toBe("(root): expected a string, got an object");
+    expect(got(string(), undefined)).toBe("(root): expected a string, got undefined");
+    expect(got(string(), null)).toBe("(root): expected a string, got null");
+    expect(got(string(), [])).toBe("(root): expected a string, got an array");
+    expect(got(object({}), 1)).toBe("(root): expected an object, got a number");
   });
 
   it("refuses a missing key, and an unknown one only when strict", () => {

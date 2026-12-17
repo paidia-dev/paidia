@@ -29,8 +29,15 @@ function attributes(e: ElementModel): string {
 }
 
 function properties(e: ElementModel): string {
-  const keys = e.members.filter((m) => !m.readonly && !m.method).map((m) => `"${m.name}"`);
-  const pick = keys.length === 0 ? "{}" : `Partial<Pick<${e.element}, ${keys.join(" | ")}>>`;
+  const settable = e.members.filter((m) => !m.readonly && !m.method);
+  const keys = settable.filter((m) => m.set === undefined).map((m) => `"${m.name}"`);
+  // A property whose setter takes more than its getter reads is typed by its setter.
+  const set = settable.flatMap((m) => (m.set === undefined ? [] : [`${m.name}?: ${m.set}`]));
+  const parts = [
+    ...(keys.length === 0 ? [] : [`Partial<Pick<${e.element}, ${keys.join(" | ")}>>`]),
+    ...(set.length === 0 ? [] : [`{ ${set.join("; ")} }`]),
+  ];
+  const pick = parts.length === 0 ? "{}" : parts.join(" & ");
   return `/** The properties of \`<${e.tag}>\` a page may set. */\nexport type ${e.className}Properties = ${pick};\n`;
 }
 
@@ -45,6 +52,8 @@ function declaration(e: ElementModel): string {
         const result = m.type.slice(arrow + 5);
         return `${doc}  ${m.name}${params}: ${result};`;
       }
+      if (m.set !== undefined)
+        return `${doc}  get ${m.name}(): ${m.type};\n  set ${m.name}(value: ${m.set});`;
       return `${doc}  ${m.readonly ? "readonly " : ""}${m.name}: ${m.type};`;
     })
     .join("\n");

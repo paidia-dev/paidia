@@ -3,10 +3,35 @@ import { join } from "node:path";
 import { describe, expect, expectTypeOf, test } from "vitest";
 import { EDITOR_PART_NAMES } from "../core/editor.ts";
 import type { PlaygroundEventMap } from "../core/model/events.ts";
-import { API, attributesOf, implemented, manifest, markdown } from "./api.ts";
+import type { TextChange } from "../core/changes.ts";
+import type { Playground } from "../core/facade.ts";
+import { API, attributesOf, implemented, manifest, markdown, reflectedType } from "./api.ts";
 import type * as Define from "./define.ts";
 import type * as Entry from "./index.ts";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap } from "./generated/elements.ts";
+import type {
+  PaidiaControlElement,
+  PaidiaItemsElement,
+  PaidiaItemsEventMap,
+  PaidiaOutputElement,
+  PaidiaPlaygroundElement,
+  PaidiaPlaygroundEventMap,
+} from "./generated/elements.ts";
+import {
+  type ControlMembers,
+  type ItemsMembers,
+  type OutputMembers,
+  type PlaygroundMembers,
+  paidiaControl,
+  paidiaItems,
+  paidiaOutput,
+  paidiaPlayground,
+} from "./specs.ts";
+
+/** Whether `A` and `B` are assignable to each other. */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+/** For each member the implementation has, whether the printed interface reads it as the same type. */
+type Printed<E, M> = { [K in keyof M]: K extends keyof E ? Same<E[K], M[K]> : false };
+type AllTrue<M> = { [K in keyof M]: true };
 
 const root = join(import.meta.dirname, "..", "..");
 const sorted = (names: string[]) => [...names].sort();
@@ -50,6 +75,53 @@ describe("the elements' documented API", () => {
     expectTypeOf<Define.PaidiaControlElement>().toEqualTypeOf<
       HTMLElementTagNameMap["paidia-control"]
     >();
+  });
+
+  test("each printed member reads as the type its implementation has (specs.ts)", () => {
+    expectTypeOf<Printed<PaidiaPlaygroundElement, PlaygroundMembers>>().toEqualTypeOf<
+      AllTrue<PlaygroundMembers>
+    >();
+    expectTypeOf<Printed<PaidiaOutputElement, OutputMembers>>().toEqualTypeOf<
+      AllTrue<OutputMembers>
+    >();
+    expectTypeOf<Printed<PaidiaItemsElement, ItemsMembers>>().toEqualTypeOf<
+      AllTrue<ItemsMembers>
+    >();
+    expectTypeOf<Printed<PaidiaControlElement, ControlMembers>>().toEqualTypeOf<
+      AllTrue<ControlMembers>
+    >();
+  });
+
+  test("each printed event's detail is the model's (PlaygroundEvents), and the element's own", () => {
+    type Model = Omit<PlaygroundEventMap, "playground-change">;
+    type Details<M> = { [K in keyof M]: M[K] extends CustomEvent<infer D> ? D : never };
+    type Mine = Details<Pick<PaidiaPlaygroundEventMap, keyof Model>>;
+    expectTypeOf<{ [K in keyof Model]: Same<Mine[K], Details<Model>[K]> }>().toEqualTypeOf<
+      AllTrue<Model>
+    >();
+    // The change of the form control carries `value` (D118).
+    expectTypeOf<
+      Same<
+        PaidiaPlaygroundEventMap["playground-change"]["detail"],
+        { changes: TextChange[]; value: string; by: "reader" | "host" }
+      >
+    >().toEqualTypeOf<true>();
+    // A view hears its model, or `null`, never an element.
+    expectTypeOf<
+      Same<PaidiaItemsEventMap["playground-bind"]["detail"], { playground: Playground | null }>
+    >().toEqualTypeOf<true>();
+  });
+
+  test("each property of an attribute is documented as its row's type reads", () => {
+    for (const spec of [paidiaPlayground, paidiaOutput, paidiaItems, paidiaControl]) {
+      const element = API.find((e) => e.tag === spec.tag);
+      for (const { name, attribute } of spec.reflected) {
+        const row = spec.table[attribute];
+        if (!row) throw new Error(`${spec.tag}: no row ${attribute}`);
+        const member = element?.properties.find((p) => p.name === name);
+        expect(member?.type, `${spec.tag}.${name}`).toBe(reflectedType(row));
+      }
+    }
   });
 
   for (const element of API) {

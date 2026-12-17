@@ -25,6 +25,10 @@ const TYPES: Record<string, { name: string; from?: string }> = {
   Token: { name: "Token", from: "../../core/index.ts" },
   MessageOverrides: { name: "MessageOverrides", from: "../../core/i18n.ts" },
   RunInfo: { name: "RunInfo", from: "../../data/snapshot.ts" },
+  RunResult: { name: "RunResult", from: "../../data/snapshot.ts" },
+  OutputSnapshot: { name: "OutputSnapshot", from: "../../data/snapshot.ts" },
+  ItemsDetail: { name: "ItemsDetail", from: "../../data/snapshot.ts" },
+  AskDetail: { name: "AskDetail", from: "../../core/index.ts" },
   Item: { name: "Item", from: "../../protocol/index.ts" },
   Range: { name: "CodeRange", from: "../../data/snapshot.ts" },
   RangeInput: { name: "RangeInput", from: "../../data/snapshot.ts" },
@@ -143,6 +147,8 @@ export interface ElementModel {
   members: {
     name: string;
     type: string;
+    /** What it takes, where a setter takes another type than the getter reads. */
+    set?: string;
     readonly: boolean;
     method: boolean;
     description: string;
@@ -166,28 +172,8 @@ const COMPONENT: Record<string, string> = {
   "paidia-control": "PlaygroundControl",
 };
 
-/** `detail` of each event, over the model's `PlaygroundEventMap` (the element's change carries `value`, D118). */
-const DETAIL: Record<string, string> = {
-  "playground-change": '{ changes: Change[]; value: string; by: "reader" | "host" }',
-  "playground-state": 'PlaygroundEventMap["playground-state"]["detail"]',
-  "playground-items": 'PlaygroundEventMap["playground-items"]["detail"]',
-  "playground-diagnostics": 'PlaygroundEventMap["playground-diagnostics"]["detail"]',
-  "playground-link": 'PlaygroundEventMap["playground-link"]["detail"]',
-  "playground-ask": 'PlaygroundEventMap["playground-ask"]["detail"]',
-  "playground-bind": "{ playground: Playground | Element | null }",
-  "playground-render": "{ width: number; height: number }",
-};
-
 /** An event whose prop is not `on` plus its name: the change of the code is `onChange(value, detail)`. */
 const HANDLER: Record<string, string> = { "playground-change": "onChange" };
-
-/** An event's detail as TypeScript; an event with no entry in `DETAIL` throws. */
-function detailOf(event: string, imports: Imports): string {
-  const detail = Object.hasOwn(DETAIL, event) ? DETAIL[event] : undefined;
-  if (detail === undefined)
-    throw new Error(`the generators know no detail of ${event}: add it to DETAIL`);
-  return tsType(detail, imports);
-}
 
 function build(api: ElementApi): ElementModel {
   const spec = SPECS[api.tag as keyof typeof SPECS];
@@ -205,20 +191,28 @@ function build(api: ElementApi): ElementModel {
   for (const p of api.properties) {
     if (!writable.has(p.name) || attributeNames.has(p.name)) continue;
     if (p.name === "value") continue;
-    properties.push({ prop: p.name, type: tsType(p.type, imports), description: p.description });
+    properties.push({
+      prop: p.name,
+      type: tsType(p.set ?? p.type, imports),
+      description: p.description,
+    });
   }
+  // An element that dispatches its model's events extends the model's map.
+  if (api.forwards !== undefined) tsType("PlaygroundEventMap", imports);
   const events: EventProp[] = api.events
     .filter((e) => e.name.startsWith("playground-"))
     .map((e) => ({
       event: e.name,
       prop: HANDLER[e.name] ?? `on${pascal(e.name.replace(/^playground-/, ""))}`,
-      detail: detailOf(e.name, imports),
+      // The documented type is the detail's: `api.test.ts` holds it equal to the model's.
+      detail: tsType(e.type, imports),
       description: e.description,
     }));
   const members = [
     ...api.properties.map((p) => ({
       name: p.name,
       type: tsType(p.type, imports),
+      ...(p.set === undefined ? {} : { set: tsType(p.set, imports) }),
       readonly: !writable.has(p.name) && !spec.reflected.some((r) => r.name === p.name),
       method: false,
       description: p.description,

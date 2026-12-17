@@ -40,8 +40,15 @@ export interface Optional<T> extends Schema<T> {
 
 export type Infer<S> = S extends Schema<infer T> ? T : never;
 
+/** What a value is, with its article: `null`, `undefined`, `an array`, `an object`, `a string`. */
 const kindOf = (value: unknown): string =>
-  value === null ? "null" : Array.isArray(value) ? "an array" : `a ${typeof value}`;
+  value === null || value === undefined
+    ? String(value)
+    : Array.isArray(value)
+      ? "an array"
+      : typeof value === "object"
+        ? "an object"
+        : `a ${typeof value}`;
 
 /**
  * A schema, frozen with what it was made from (a shape, a list of values, options): nothing

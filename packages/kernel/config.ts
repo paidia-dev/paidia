@@ -316,13 +316,7 @@ function snapshot(value: unknown, path: string): unknown {
 /** `value`, a copy, frozen to its leaves; a `TypeError` that names what does not fit `schema`. */
 function checked<T>(schema: Schema<T>, value: unknown, path: string): T {
   const issues: Issue[] = [];
-  if (!schema.check(value, path, issues))
-    // The library's articles are put right here: the frame documents hold it, and stay as they are.
-    throw new TypeError(
-      formatIssues(issues)
-        .replaceAll("got a object", "got an object")
-        .replaceAll("got a undefined", "got undefined"),
-    );
+  if (!schema.check(value, path, issues)) throw new TypeError(formatIssues(issues));
   return freeze(value as T);
 }
 
