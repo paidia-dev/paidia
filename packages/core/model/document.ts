@@ -73,9 +73,10 @@ export class DocumentState {
 }
 
 /**
- * The composed document's provenance: its most foreign part (D109 row 8, D115). The cells it
- * builds on, the text after the code and the files beside it count (D152), so a page cell that
- * builds on a link's code runs where that code does.
+ * The composed document's provenance: its most foreign part, `foreign` before `reader` before
+ * `page` (D109 row 8, D115). The cells it builds on, the text after the code and the files
+ * beside it count (D152), so a page cell that builds on a link's code runs where that code does,
+ * and a file the reader changed makes the document theirs, which no autorun runs (D123).
  */
 export function trust(me: Parts): Provenance {
   return trustOf(me, contributed(me));
@@ -89,11 +90,15 @@ const partsOf = (parts: Contributions): readonly Contributed[] => [
 ];
 
 function trustOf(me: Parts, parts: Contributions): Provenance {
-  if (me.document.provenance === "foreign") return "foreign";
-  // A part that does not say who wrote it is foreign (D117).
-  for (const part of partsOf(parts))
-    if (part.provenance === undefined || part.provenance === "foreign") return "foreign";
-  return me.document.provenance;
+  let trust = me.document.provenance;
+  if (trust === "foreign") return "foreign";
+  for (const part of partsOf(parts)) {
+    // A part that does not say who wrote it is foreign (D117).
+    const by = part.provenance ?? "foreign";
+    if (by === "foreign") return "foreign";
+    if (by === "reader") trust = "reader";
+  }
+  return trust;
 }
 
 /** When the composed text, or what goes with it, last changed: the latest over the parts. */

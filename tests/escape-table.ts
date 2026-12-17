@@ -29,9 +29,12 @@ export type Build = "default" | "network" | "renderers";
  * The autorun switch's table (`packages/sandbox/autorun/expected.json`, D123) is not an escape
  * table: it says what each way of marking or not marking a playground comes to. `runs`: the
  * playground ran once, by itself; `waits`: not yet (it is not near); `refused`: the ordinary Run
- * is shown and nothing ran. `tests/autorun.spec.ts` runs it in three browsers.
+ * is shown and nothing ran; `asks`: nothing of the reader's (their text, what they typed or chose,
+ * an output their view follows) goes to the site's remote before their press, which asks; `eof`:
+ * the program reads the end of input, and the reader is not asked for a line.
+ * `tests/autorun.spec.ts` and, on a remote, `tests/remote.spec.ts` run it in three browsers.
  */
-export type Refusal = "runs" | "waits" | "refused";
+export type Refusal = "runs" | "waits" | "refused" | "asks" | "eof";
 
 export interface RefusalTable {
   build: "autorun";

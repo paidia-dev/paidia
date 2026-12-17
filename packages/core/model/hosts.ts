@@ -558,7 +558,6 @@ function port(me: Parts): CorePort {
             ...[...before, ...after, ...files].map((part) => part.provenance ?? "foreign"),
             me.document.provenance,
           ],
-          remote: (me.session.conn?.remote.workers.length ?? 0) > 0,
         };
       };
       return Object.freeze({

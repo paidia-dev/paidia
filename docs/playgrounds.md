@@ -127,7 +127,9 @@ A program that reads its input while it runs asks for each line, where its packa
 feature `input`: a line below the output shows its prompt, Enter sends the line, Ctrl+D or "End
 of input" ends the input. What the reader types there goes to the program only. A page with its
 own interface cancels `playground-ask` and answers with
-`playground.feature("input-live").answer({ text })` (D97).
+`playground.feature("input-live").answer({ text })` (D97). A playground marked `autorun` that runs
+on the site's remote asks nobody until the reader agreed to send code there: its program reads the
+end of input (D123).
 
 ## Outputs apart, marks and comparisons
 

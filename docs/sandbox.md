@@ -235,8 +235,22 @@ What runs, and when:
   is the page's. A script's later `value`, a changed page text, the reader's stored edit, a share
   link and a collaborator's change never autorun: the playground shows the ordinary Run, and
   nothing else says that it was refused. Foreign code and a foreign package never autorun.
-- **In the browser.** A playground whose package runs a worker on a remote shows Run: code never
-  goes to a remote before the reader agrees.
+  The run sends the playground's own `stdin` and `argv`, never what a reader typed or chose in
+  the input fields while it waited, nor the editor's selection.
+- **On your remote too.** A playground whose package runs a worker on your remote runs there,
+  without the reader's question (under `consent: "ask"` too). The run is wholly the page's: this
+  text, with the playground's own `stdin` and `argv`, and nothing else. It is not the reader's
+  agreement. Nothing they wrote, typed or chose (an edit, a stored edit, a changed file, an input
+  field's text or option) goes to the remote before they agree, and their own press asks as for
+  any other run there. Until they agree:
+  - an output that follows the code and an item's button wait, and your own `run()` is refused
+    (`remote-consent`), as without the mark;
+  - the language server there does not start;
+  - a program that asks for a line while it runs reads the end of input, and no line is drawn:
+    nobody started that run, and what a reader typed would go to the remote. Their own Run asks
+    to send, then runs the program with the line.
+
+  Each reader who scrolls to one starts a session there.
 - **When it is seen.** Within one viewport of the visible area and while the document is
   visible, one playground at a time in document order. With Save-Data set it shows Run.
 - **As any run.** The same sandbox, no network unless you listed origins, the same limits.
@@ -332,7 +346,8 @@ in the output pane (below the code, which does not move) says "Running this send
 Send it?". Only its button agrees; Escape or Cancel sends nothing, and pressing Run again asks
 again. After the reader agrees, that playground runs on the remote without asking until the page
 unloads. Your own `run()` never agrees for the reader (`remote-consent`), and an output that
-follows the code never starts the remote. Agreement is a press, through a control that is
+follows the code never starts the remote. A playground you marked `autorun` sends its own text
+without asking, and only that text ([Autorun](#autorun)). Agreement is a press, through a control that is
 connected, visible and has the host in its text, as the reader saw it when pressing. For a
 foreign document the question is the playground's own, agrees for that text alone (no other
 foreign text on the same engine goes to the remote by it), and no other control agrees; typing

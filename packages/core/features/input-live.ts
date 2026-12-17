@@ -17,7 +17,10 @@
  * restart, the end of the run and its timeout end the request.
  *
  * The reader's text is data for their own program: it goes to the worker as the answer, and
- * nowhere else; nothing stores or shares it.
+ * nowhere else; nothing stores or shares it. A run the reader did not press, on the site's remote
+ * that they have not agreed to (an autorun's, D123), takes no line of theirs: its request is
+ * answered with the end of input at once, with no event and no line, as a program run with nobody
+ * at its terminal reads it. Their own Run asks to send, then runs it with the line.
  */
 import { INPUT_TEXT_MAX, type InputResult, METHOD, validate } from "../../protocol/index.ts";
 import { coreFeature } from "../model/core-port.ts";
@@ -81,6 +84,11 @@ export const inputLive = coreFeature({
       ({ prompt = "" }, { signal, output, run, kind }) =>
         new Promise<InputResult>((resolve, reject) => {
           if (signal.aborted) return reject(signal.reason);
+          // The state's `consent`: Run's worker is on the site's remote and the reader has not
+          // agreed. A run they did not press is then an autorun's: it takes no line of theirs.
+          const remote = host.model.snapshot.state.remote;
+          if (kind !== "reader" && remote?.status === "consent" && !remote.check)
+            return resolve({ eof: true });
           if (pending) return reject(new Error("another run of this playground is asking"));
           const since = performance.now();
           const key = JSON.stringify([run, output]);

@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { assemble, type ManifestSource } from "../../build/assemble.ts";
 import { nodeLauncher } from "../../conformance/node-host.ts";
 import { Engine, type Launched } from "../../testing/node.ts";
-import type { Manifest, PlaygroundError, Variant } from "../../protocol/index.ts";
+import type { Manifest, PlaygroundError, Role, Variant } from "../../protocol/index.ts";
 import { fakeLanguage } from "../kernel-fake.ts";
 
 const fixture = join(import.meta.dirname, "..", "..", "conformance", "fixtures", "echo");
@@ -51,11 +51,12 @@ const remoteFor = (
   dir: string,
   whole: Manifest,
   variant: Variant,
+  roles?: readonly Role[],
 ): NonNullable<ConstructorParameters<typeof Engine>[0]["remote"]> => ({
   name: "run",
   host: "run.example.org",
   prefer: "remote",
-  roles: ["lsp"],
+  ...(roles ? { roles } : {}),
   allowed: () => server.agreed,
   launcher: async () => ({
     start: (id): Launched => {
@@ -93,7 +94,7 @@ export async function echoLanguage(
       }
     : whole;
   const [variant] = whole.workers[0]?.variants ?? [];
-  const remote = server && variant && remoteFor(server, dir, whole, variant);
+  const remote = server && variant && remoteFor(server, dir, whole, variant, ["lsp"]);
   const base = pathToFileURL(`${dir}/`);
   const engine = new Engine({
     manifest,
@@ -120,15 +121,23 @@ export async function echoLanguage(
   return fakeLanguage({ manifest, engine, ...(remote ? { remoteAllowed: remote.allowed } : {}) });
 }
 
-/** The test package at `from` as the registry gives it, its workers in worker threads, every probe passed. */
-export async function languageFrom(from: string): Promise<unknown> {
+/**
+ * The test package at `from` as the registry gives it, its workers in worker threads, every probe
+ * passed. With `away`, they run on a remote of the site, which starts them whenever it is asked,
+ * as the page's registry lets it for an autorun's text (D123); whether the reader agreed is the
+ * language's own to say.
+ */
+export async function languageFrom(from: string, away?: TestRemote): Promise<unknown> {
   const { dir, manifest } = await assembledPackage(from);
+  const [variant] = manifest.workers[0]?.variants ?? [];
+  const remote = away && variant && remoteFor(away, dir, manifest, variant);
   const engine = new Engine({
     manifest,
     base: pathToFileURL(`${dir}/`),
     launch: async () => nodeLauncher(dir, manifest),
     fetch: async (url) => new Response(await readFile(fileURLToPath(url))),
     missing: () => [],
+    ...(remote ? { remote } : {}),
   });
   return fakeLanguage({ manifest, engine });
 }

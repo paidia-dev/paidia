@@ -6,12 +6,14 @@
  */
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { mintAutorun } from "../../kernel/admit.ts";
 import { readerToken } from "../../kernel/node.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "../model/model.ts";
 import type { AskingKeys } from "../model/types.ts";
 import { inputLive } from "./input-live.ts";
-import { languageFrom } from "./node-rig.ts";
+import { languageFrom, type TestRemote } from "./node-rig.ts";
+import { remote } from "./remote.ts";
 import { FEATURES } from "./table.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -26,9 +28,9 @@ afterEach(() => {
 });
 
 let scopes = 0;
-function askingModel(code: string) {
+function askingModel(code: string, away?: TestRemote) {
   const scope = `input-live-${++scopes}`;
-  const language = languageFrom(asker);
+  const language = languageFrom(asker, away);
   fakes.set(
     scope,
     fakeRegistry(() => language),
@@ -103,6 +105,27 @@ describe("the input-live feature", () => {
     expect((await run).outputs["run"]?.status).toBe("cancelled");
     expect(asking(model)).toBeNull();
   });
+
+  it("gives a run on the site's remote that the reader has not agreed to the end of input: no event, no line; their own run asks them (D123)", async () => {
+    const away: TestRemote = { agreed: true };
+    const { model, api } = askingModel("Name?", away);
+    model.use(remote);
+    await model.ready;
+    const events: unknown[] = [];
+    model.addEventListener("playground-ask", (e) => events.push((e as CustomEvent).detail));
+    const { outputs } = await model.run("run", { by: mintAutorun() });
+    expect(outputs["run"]?.status).toBe("ok");
+    expect(printed(model)).toContain("end of input");
+    expect([events, asking(model), away.asked]).toEqual([[], null, 1]);
+    // The reader's press through an element that names the host agrees, and their run asks them.
+    const pressed = model.run("run", { by: readerToken({ named: "label" }) });
+    await vi.waitFor(() => expect(asking(model)).toMatchObject({ focus: true, line: true }));
+    api.answer({ text: "Ada" });
+    await vi.waitFor(() => expect(printed(model)).toContain("heard: Ada"));
+    await vi.waitFor(() => expect(asking(model)).not.toBeNull());
+    api.answer({ eof: true });
+    expect((await pressed).outputs["run"]?.status).toBe("ok");
+  }, 10000);
 
   it("says when the run's hold is spent: its time limit runs while it waits", async () => {
     const { model, api } = askingModel("Late?");

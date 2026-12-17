@@ -6,8 +6,10 @@ language package's workers when the reader's browser cannot. The wire is `docs/p
 own, a directory built by `paidia engines`. Nothing here names a language.
 
 The page's side (the site names the remote in `configure({ remotes })`, a playground picks it with
-`remote="name"`, the reader agrees before code is sent) is in `docs/sandbox.md`, "Running on a
-remote"; below, what a page may ask for. The page needs the remote's address in its `connect-src`
+`remote="name"`, the reader agrees before their code is sent, a playground marked `autorun` sends
+the page's own text without asking) is in `docs/sandbox.md`, "Running on a remote"; below, what a
+page may ask for. A page with marked playgrounds starts a session for each reader who scrolls to
+one: size the limits for it. The page needs the remote's address in its `connect-src`
 (`docs/hosts.md`, "A remote behind the proxy") and a `ticket` function that returns a fresh
 ticket from the site's own server for each worker.
 

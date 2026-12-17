@@ -12,7 +12,7 @@ import {
   type RunResult,
   validateSnapshot,
 } from "../../data/snapshot.ts";
-import { type By, type Connection, serve } from "../../kernel/index.ts";
+import { type By, type Connection, isAutorun, serve } from "../../kernel/index.ts";
 import {
   applyItems,
   type Item,
@@ -237,7 +237,7 @@ function isLiveOutput(me: Parts, id: string): boolean {
   return live.includes(id);
 }
 
-/** A feature holds this run, or output that follows the code, back (the remote, until the reader agrees). */
+/** A feature holds this run, item's action or output that follows the code back (the remote, until the reader agrees). */
 export function holds(
   me: Parts,
   conn: Connection,
@@ -597,6 +597,8 @@ async function produce(
   // a fresh environment (D145).
   const keeps = fresh && keepsSession(decl) && kind !== "change";
   const state: OutState = me.outputs.outs.get(id) ?? { items: [], status: "idle", seeded: false };
+  // What an autorun's refusal leaves: the output as it was (D123).
+  const before = isAutorun(by) ? { ...state, items: [...state.items] } : undefined;
   me.outputs.outs.set(id, state);
   state.run = info;
   state.status = "running";
@@ -664,7 +666,8 @@ async function produce(
             ),
           )),
     ];
-    const selection = me.attach.editor?.selection();
+    // Where the reader put the cursor is theirs: no part of an autorun's run (D123).
+    const selection = isAutorun(by) ? undefined : me.attach.editor?.selection();
     // The session's name and the run's text as they are now, with the admission that judges
     // them: foreign code that came during the waits above runs under `:foreign`. The text leaves
     // out what ran in the session; only an output that keeps one gets it, as the context
@@ -714,7 +717,7 @@ async function produce(
               : {}),
             ...(options.args === undefined ? {} : { args: options.args }),
             ...(firstLine > 0 ? { firstLine } : {}),
-            ...inputsOf(decl, runInputs(me, id, options, kind)),
+            ...inputsOf(decl, runInputs(me, id, options, kind, by)),
             // The model's name, never a feature's (D145).
             ...(session === undefined ? {} : { session }),
           },
@@ -727,6 +730,25 @@ async function produce(
     if (me.outputs.controllers.get(id) !== controller) {
       // A later run took its place: it owns the output now.
       return { ...snapshotOf(me, id), status: "cancelled" };
+    }
+    // An autorun the kernel refused (its text, a part or the remote changed since the switch
+    // weighed it) draws nothing: the output is as it was, and the ordinary Run stays (D123).
+    if (
+      before &&
+      error instanceof PlaygroundError &&
+      /^(foreign-code|remote-consent)$/.test(error.code)
+    ) {
+      me.outputs.controllers.delete(id);
+      me.outputs.running.delete(id);
+      me.outputs.outs.set(id, before);
+      outputMoved(me, id);
+      // The run's listeners heard it start: it ends for them, with the output as it was.
+      fire(me, "playground-items", {
+        ...snapshotOf(me, id),
+        run: info,
+        final: true,
+      } satisfies ItemsDetail);
+      return snapshotOf(me, id);
     }
     if (signal.aborted && signal.reason instanceof PlaygroundError)
       return finish("timeout", signal.reason);
@@ -749,15 +771,26 @@ export function sessionName(me: Parts): string | undefined {
   return composedDocument(me).provenance === "foreign" ? `${name}:foreign` : name;
 }
 
-/** What the run of `id` asks for up front: the call's own, over what the features supply (D91). */
-function runInputs(me: Parts, id: string, given: RunOptions, trigger: Trigger): RunInputs {
-  let inputs: RunInputs = {
+/**
+ * What the run of `id` asks for up front: the call's own, over what the features supply (D91).
+ * An autorun's run is wholly the page's (D123): it sends what its call named and nothing a
+ * feature holds, which the reader may have typed or chosen. The hooks still hear of the run.
+ */
+function runInputs(
+  me: Parts,
+  id: string,
+  given: RunOptions,
+  trigger: Trigger,
+  by: By | "auto",
+): RunInputs {
+  const named: RunInputs = {
     ...(given.stdin === undefined ? {} : { stdin: given.stdin }),
     ...(given.argv === undefined ? {} : { argv: given.argv }),
     ...(given.options === undefined ? {} : { options: given.options }),
   };
+  let inputs = named;
   for (const give of me.hosts.hooks.inputs) inputs = give(id, inputs, trigger) ?? inputs;
-  return inputs;
+  return isAutorun(by) ? named : inputs;
 }
 
 /** The range an output that `needs` one gets: the host's, else the editor's selection. */
@@ -798,12 +831,16 @@ export function act(
         { output },
       ),
     );
+  const conn = me.session.conn;
   const run: RunInfo = {
     id: `run-${++nextRun}`,
-    by: me.session.conn?.admission.reader(by) ? "reader" : "host",
+    by: conn?.admission.reader(by) ? "reader" : "host",
     trigger: "demand",
     action: { id: action, item },
   };
+  // An item's button sends what the reader chose: toward the site's remote their press waits for
+  // their agreement, as a press of Run does (D93); an autorun's output is none (D123).
+  if (conn && holds(me, conn, run.by, by)) return Promise.resolve({ run, outputs: {} });
   return produce(me, output, by, "demand", {
     run,
     action: { id: action, item, ...(args === undefined ? {} : { args }) },

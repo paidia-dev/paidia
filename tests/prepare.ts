@@ -287,6 +287,36 @@ await writeFile(
     "",
   ].join("\n"),
 );
+// Marked playgrounds on the remote (D123): the page's own text near the viewport, a second one on
+// the same engine, a share link and a stored program beside them, and one far below in a scope of
+// its own, so that it would open a socket of its own; it loads at once, so only the switch's rule
+// keeps it waiting. Further below, one with input fields, which the reader fills while it waits,
+// and one whose program asks the reader for a line while it runs (the `degrade` package).
+await writeFile(
+  join(out, "remote-autorun.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds remote autorun test</title>',
+    '<link rel="stylesheet" href="/autorun.css">',
+    '<script type="module" src="/remote.js"></script>',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="near" language="echo" base="/" remote="run" autorun>echo "near"</paidia-playground>',
+    '<paidia-playground id="second" language="echo" base="/" remote="run" autorun>echo "second"</paidia-playground>',
+    '<paidia-playground id="shared" language="echo" base="/" remote="run" autorun share="shared">echo "page text"</paidia-playground>',
+    '<paidia-playground id="kept" language="echo" base="/" remote="run" autorun storage="local" storage-key="remote-kept">echo "page text"</paidia-playground>',
+    '<div class="spacer"></div>',
+    '<paidia-playground id="far" language="echo" base="/" remote="run" scope="far" load="eager" autorun>echo "far"</paidia-playground>',
+    '<div class="spacer"></div>',
+    '<paidia-playground id="typed" language="echo" base="/" remote="run" scope="typed" load="eager" inputs autorun argv="page-arg">echo "typed"</paidia-playground>',
+    '<div class="spacer"></div>',
+    '<paidia-playground id="line" language="degrade" base="/" remote="run" scope="line" load="eager" autorun>Name?</paidia-playground>',
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
 
 // A chat's block (D65, D66): the editor alone, items drawn outside, highlight(), stop(),
 // and an element never shown whose language server the page asks.

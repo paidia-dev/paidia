@@ -44,7 +44,7 @@ export interface RemoteNow {
   readonly facts: RemoteFacts;
   /** The package's workers that run there, or would at the next start (D125). */
   readonly workers: readonly string[];
-  /** Whether the code may go there now: the site's `consent: "site"`, or the reader's agreement for this text (D115). */
+  /** Whether the code may go there now: the site's `consent: "site"`, or the reader's agreement for this text (D115). What an autorun sent is no agreement (D123). */
   readonly consented: boolean;
   /** The engine's state. */
   readonly engine: EngineState;
@@ -174,8 +174,7 @@ export interface CorePort {
    * The autorun switch's rules (D123), loaded now, for this playground and the hash of the text
    * the page's markup gave it; none when the site turned autorun off. Rejects as the model's
    * `ready` does. The facts they weigh are the model's: the hash of the code, who wrote each
-   * part of the composed document (a part that does not say is `foreign`), whether a worker of
-   * the package would run on a remote.
+   * part of the composed document (a part that does not say is `foreign`).
    */
   autorun(originalHash: string): Promise<AutorunGate | undefined>;
   /**

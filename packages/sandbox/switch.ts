@@ -61,8 +61,6 @@ export interface AutorunFacts {
   readonly originalHash: string;
   /** Who wrote each part of the composed document: the cells it builds on, then its own code. */
   readonly provenances: readonly string[];
-  /** Whether a worker of the package would run on a remote. */
-  readonly remote: boolean;
 }
 
 /** A marked playground that waits for its turn (D123). */

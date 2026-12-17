@@ -1,3 +1,4 @@
+import { mintAutorun } from "../kernel/admit.ts";
 import { readerToken } from "../kernel/node.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Item, Manifest, OutputDecl } from "../protocol/index.ts";
@@ -1703,8 +1704,12 @@ describe("the model: cells that build on earlier cells (D92)", () => {
 });
 
 describe("the model: the remote's consent (D93)", () => {
-  const withRemote = async (options: Partial<PlaygroundOptions> = {}, workers = ["w"]) => {
-    const r = rig(options);
+  const withRemote = async (
+    options: Partial<PlaygroundOptions> = {},
+    workers = ["w"],
+    m?: Manifest,
+  ) => {
+    const r = rig(options, m);
     r.engine.remote = { name: "run", host: "run.example.org" };
     r.engine.remoteWorkers = workers;
     await r.pg.ready;
@@ -1740,6 +1745,62 @@ describe("the model: the remote's consent (D93)", () => {
     expect(pressed.outputs).toEqual({});
     expect(allowed()).toBe(0);
     expect(engine.activations).toHaveLength(0);
+  });
+
+  it("an autorun sends the page's own and is no agreement: what the reader typed, chose or selected waits for their press (D123)", async () => {
+    const taking = [
+      {
+        id: "run",
+        title: "Output",
+        triggers: ["run"],
+        takes: ["stdin", "argv"],
+        needs: "selection",
+        options: [
+          { id: "mode", title: "Mode", values: ["a", "b"].map((id) => ({ id, title: id })) },
+        ],
+      },
+      { id: "lines", title: "Lines", triggers: ["change"], takes: ["stdin"] },
+    ] as unknown as OutputDecl[];
+    const { pg, engine } = await withRemote(
+      { inputs: true, stdin: "page input" },
+      ["w"],
+      manifest({ outputs: taking }),
+    );
+    // The reader selects in the editor and fills the fields while the block waits for its turn.
+    await pg.attach({} as HTMLElement, {
+      editor: ({ doc }) =>
+        ({
+          text: () => doc,
+          selection: () => ({ from: 0, to: 3 }),
+          applyRemote: () => {},
+          destroy: () => {},
+        }) as Partial<EditorAdapter> as EditorAdapter,
+    });
+    const input = await pg.feature("input");
+    input.set("run", { stdin: "typed", options: { mode: "b" } });
+    input.set("lines", { stdin: "typed too" });
+    await pg.run(undefined, { by: mintAutorun(), stdin: "page input", argv: [] });
+    expect(engine.produced).toHaveLength(1);
+    expect(engine.produced[0]).toMatchObject({ output: "run", stdin: "page input", argv: [] });
+    for (const theirs of ["options", "range"])
+      expect(engine.produced[0]).not.toHaveProperty(theirs);
+    expect(pg.state.remote).toEqual({ name: "run", host: "run.example.org", status: "consent" });
+
+    // An output that follows the code, and an item's button, send nothing after it.
+    pg.live = "all";
+    for (let i = 0; i < 10; i++) await settle();
+    const pressed = await pg.act("run", "an-item", "an-action", undefined, { by: reader });
+    expect(pressed.outputs).toEqual({});
+    expect([engine.produced.length, engine.actions.length]).toEqual([1, 0]);
+    expect(pg.state.remote).toMatchObject({ status: "consent", asks: 1 });
+
+    // The reader's press through an element that names the host agrees: then theirs goes.
+    await pg.run("run", { by: readerToken({ named: "label" }) });
+    expect(engine.produced.findLast((p) => p.output === "run")).toMatchObject({
+      stdin: "typed",
+      options: { mode: "b" },
+      range: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } },
+    });
   });
 
   it("asks for foreign text, and takes the agreement only from the question's own button, for that text", async () => {

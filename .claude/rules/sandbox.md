@@ -54,13 +54,19 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   program. Running needs the reader's action.
 - **No cross-origin isolation.** No package may need SharedArrayBuffer (D7).
 - **A remote is opened by the page's kernel (`kernel/launch-remote.ts`), on the reader's
-  action.** Never from a frame or a worker; never before `activate()` or `run()`.
+  action or a marked block's autorun (D123).** Never from a frame or a worker; never before
+  `activate()` or `run()`.
 - **The site names the remote.** Its URL comes from `configure({ remotes })` (D93); never from a
   manifest, an element or a message.
 - **The reader consents first.** Code goes to a remote only through a press (`by: event`) on a
   control, connected and visible, with the host in its text, unless the site set
   `sandbox: { consent: "site" }`; a foreign document takes only its blocking question's button
-  (`kernel/reader.ts`, D115).
+  (`kernel/reader.ts`, D115). An autorun (D109 row 4, D123) sends the text its run was admitted
+  with, and no other, without a press (a changed text is `remote-consent`); it records no
+  agreement: until the reader agrees, the kernel weighs every page text toward the remote by its
+  key (`Language.weighs`, `kernel/connection.ts`), lets only the autorun's own reason run code
+  there, and their press asks. An autorun's run is wholly the page's: no field's value, no
+  selection (`core/model/outputs.ts`), no line the reader types (`features/input-live.ts`).
 - **The reader's action is an event.** `by` is a trusted, recent (5 s), unused `click`, Enter,
   Space or Mod+Enter, or a `command` from such a click, read through the platform's getters; never
   a string, a flag or an object that only looks like one (D115). A test that needs a press uses

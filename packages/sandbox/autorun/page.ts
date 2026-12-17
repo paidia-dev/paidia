@@ -9,12 +9,14 @@
  * - its original text: the hash of what its markup said when the element was parsed, never a
  *   script's later `value`, a stored edit, a share link, a changed page text or a
  *   collaborator's change; and only when every part of the composed document is the page's;
- * - in the browser: a package with a worker on a remote shows Run;
  * - when it is near the viewport and the document is visible, one at a time in document
  *   order, and never with Save-Data set.
  *
+ * On the site's remote too: the kernel sends that text there without the reader's agreement,
+ * and no other text (D109 row 4, D123).
+ *
  * A refusal draws nothing: the ordinary Run stays. A playground that fails a rule that cannot
- * change (its text, its provenance, the remote, Save-Data) is dropped; one that is not near
+ * change (its text, its provenance, Save-Data) is dropped; one that is not near
  * or not visible waits.
  */
 import type { Autorun, AutorunEntry, AutorunFacts, PageHost } from "../switch.ts";
@@ -34,7 +36,6 @@ const world = (): World => ({
 const allowed = (facts: AutorunFacts, now: World): boolean =>
   facts.hash === facts.originalHash &&
   facts.provenances.every((p) => p === "page") &&
-  !facts.remote &&
   !now.saveData;
 
 /** Document order of two elements. */

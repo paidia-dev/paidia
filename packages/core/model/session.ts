@@ -10,6 +10,7 @@ import {
   type Connection,
   type DocumentSync,
   type EngineState,
+  isAutorun,
   open,
   settings,
 } from "../../kernel/index.ts";
@@ -291,7 +292,9 @@ export function language(me: Parts): LanguageInfo | undefined {
 
 /**
  * The engine, ready: started through the connection for `role` (a run is admitted there,
- * D105), each step timed by `limit`.
+ * D105), each step timed by `limit`. A run toward the site's remote starts through its own
+ * connection also on an engine another playground started, before its document is told: the
+ * kernel weighs what it sends there by this run's reason (D123).
  */
 export async function engineReady(
   me: Parts,
@@ -312,7 +315,8 @@ export async function engineReady(
       "remote-consent",
       `${l.package.manifest.name} runs on the site's remote, and this model has no \`remote\` feature to ask the reader`,
     );
-  if (reachesRemote(l, "outputs") && !l.remote.consented)
+  // An autorun's own text needs no agreement, and the kernel judges that it is its own (D123).
+  if (reachesRemote(l, "outputs") && !isAutorun(by) && !l.remote.consented)
     throw new PlaygroundError(
       "remote-consent",
       `running ${l.package.manifest.name} sends the code to ${l.remote.facts?.host ?? "the site's remote"}: the reader has to agree first, with a press on a control that names the host`,
@@ -357,9 +361,10 @@ export async function engineReady(
     signal.addEventListener("abort", onAbort, { once: true });
     if (signal.aborted) return onAbort();
     const s = engine.state;
-    if (s.kind === "ready") return done(resolve);
-    arm(stepName(s));
-    if (s.kind === "idle" || s.kind === "failed")
+    const ownStart = role === "run" && reachesRemote(l, "outputs");
+    if (s.kind === "ready" && !ownStart) return done(resolve);
+    if (s.kind !== "ready") arm(stepName(s));
+    if (s.kind === "idle" || s.kind === "failed" || ownStart)
       engine.start(role, makeWhy(me, by), { roles: startRoles(me, l) }).then(
         () => {
           if (engine.state.kind === "ready") done(resolve);

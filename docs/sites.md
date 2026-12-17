@@ -313,8 +313,9 @@ cannot run under them: serve the frame documents ([sandbox.md](sandbox.md#truste
 
 **Engines on a remote.** A package's workers can run on a remote the site operates instead of in
 the reader's browser (D71). A site names its remotes in `configure({ remotes })` and a
-playground chooses one with `remote="name"` (never a URL); the reader agrees before the code is
-sent ([sandbox.md](sandbox.md#running-on-a-remote), [remote.md](remote.md)).
+playground chooses one with `remote="name"` (never a URL); the reader agrees before their code is
+sent, and a playground the page marks `autorun` sends its own text without asking
+([sandbox.md](sandbox.md#running-on-a-remote), [remote.md](remote.md)).
 
 ## Content and configuration
 

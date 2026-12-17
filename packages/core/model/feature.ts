@@ -341,6 +341,7 @@ export interface FeatureHost {
     /**
      * What an output's run gets up front (D91): called with what the call of `run()` named and
      * the hooks before this one gave; gives what the run sends. The call's own values should win.
+     * An autorun's run takes nothing from it: it sends what its call named, the page's own (D123).
      * Used by `argv`, `input` and `session`.
      */
     inputs(hook: (output: string, given: RunInputs, trigger: Trigger) => RunInputs): Disposer;
@@ -370,8 +371,9 @@ export interface FeatureHost {
     invalidate(ids: Iterable<string>): void;
   };
   /**
-   * A question before a start: `true` holds it back. It can only hold a start back; admission
-   * still decides. The site's counterpart of `CorePort.hold`, which `autorun` and `remote` use
+   * A question before a start (a run, an item's action, an output that follows the code, the
+   * language server's start on a remote): `true` holds it back. It can only hold a start back;
+   * admission still decides. The site's counterpart of `CorePort.hold`, which `autorun` and `remote` use
    * with who asks, as the kernel judged it.
    */
   hold(question: (start: StartQuestion) => boolean): Disposer;

@@ -2,15 +2,18 @@
  * Engines on a remote the site operates (docs/plan.md D93): nothing is sent before the reader
  * agrees, a name the site does not have is an error and never a connection, and the remote's
  * maintenance does not stop a playground that can run in the browser. The remote is the
- * supervisor with the unsafe-process sandbox, on a loopback port, over the echo package's engine.
+ * supervisor with the unsafe-process sandbox, on a loopback port, over the echo package's engine
+ * (and the engines of two test packages: `roles`, and `degrade`, whose program asks for a line).
  * Served by the host with no headers: the frame must be contained there too (D6).
  */
+import { readFileSync } from "node:fs";
 import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { writeEngine } from "../packages/build/engines.ts";
 import { type EngineServer, startEngineServer } from "../packages/remote/testing.ts";
+import { refusalTable, sharePayload } from "./escape-table.ts";
 import { NONE } from "./sites.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -42,6 +45,15 @@ test.beforeAll(async () => {
     await cp(join(source, file), join(rolesDir, file), { recursive: true });
   await writeEngine(rolesDir, engines, { hosted: [process.execPath, cli] });
   await rm(rolesDir, { recursive: true, force: true });
+  // The `degrade` package: its program asks the reader for a line while it runs (D97).
+  const degrade = (await readdir(packages)).find((name) => name.startsWith("degrade."));
+  if (!degrade) throw new Error(`no degrade package in ${packages}`);
+  const degradeDir = join(engines, "degrade-package");
+  await cp(join(packages, degrade), degradeDir, { recursive: true });
+  for (const file of ["worker.js", "fallback.js"])
+    await cp(join(root, "tests", "packages", "degrade", file), join(degradeDir, file));
+  await writeEngine(degradeDir, engines, { hosted: [process.execPath, cli] });
+  await rm(degradeDir, { recursive: true, force: true });
   server = await startEngineServer({ engines: [engines], origins: [NONE] });
 });
 
@@ -53,7 +65,7 @@ test.afterAll(async () => {
 test.afterEach(() => server.setMaintenance(false));
 
 /** Opens the page with the remote's URL and a ticket function, and lists the sockets it opens. */
-async function open(page: Page, consent = "ask"): Promise<string[]> {
+async function open(page: Page, consent = "ask", path = "remote.html"): Promise<string[]> {
   const sockets: string[] = [];
   page.on("websocket", (ws) => sockets.push(ws.url()));
   await page.exposeFunction("__remoteTicket", () => server.ticket());
@@ -66,7 +78,7 @@ async function open(page: Page, consent = "ask"): Promise<string[]> {
     },
     [server.url, consent],
   );
-  await page.goto(`${NONE}/remote.html`);
+  await page.goto(`${NONE}/${path}`);
   return sockets;
 }
 
@@ -331,4 +343,143 @@ test("a role on the remote: pressing the check button opens one socket, and its 
   await d.locator(".pg-run").click();
   await expect(d.locator(".pg-output")).toHaveAttribute("data-status", "ok");
   expect(sockets).toHaveLength(1);
+});
+
+/** A row of the autorun switch's table (`packages/sandbox/autorun/expected.json`, D123). */
+function row(name: string, outcome: string): void {
+  expect(outcome, name).toBe(refusalTable().attempts[name]);
+}
+
+test("every row of the autorun table on a remote is run here", () => {
+  const source = readFileSync(import.meta.filename, "utf8");
+  const run = [...source.matchAll(/\brow\(\s*"([^"]+)"/g)].map((m) => m[1]);
+  const here = Object.keys(refusalTable().attempts).filter((name) => name.includes("on a remote"));
+  expect([...new Set(run)].sort()).toEqual(here.sort());
+});
+
+test("autorun on a remote: the page's own text runs near the viewport with no question, and no other text is sent before the reader agrees", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // What the page sends to the remote, frame by frame.
+  const sent: string[] = [];
+  page.on("websocket", (ws) => ws.on("framesent", ({ payload }) => sent.push(String(payload))));
+  const link = await sharePayload(page, "echo", 'echo "from the link"');
+  // The reader's own earlier program, kept in the page's storage.
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "paidia:remote-kept",
+      JSON.stringify({
+        language: "echo",
+        files: [{ name: "main", text: 'echo "from the store"' }],
+      }),
+    ),
+  );
+  const sockets = await open(page, "ask", `remote-autorun.html#pg.shared=${link}`);
+  const near = page.locator("#near");
+  await expect(near.locator(".pg-output")).toContainText('echo "near"');
+  await expect(page.locator(".pg-remote")).toHaveCount(0);
+  row("a marked block on a remote", "runs");
+  // A second one on the engine the first started runs on its own text.
+  await expect(page.locator("#second .pg-output")).toContainText('echo "second"');
+  row("a second marked block on a remote", "runs");
+  expect(sockets).toEqual([server.url]);
+
+  // The share link and the stored program show Run, and their text goes nowhere.
+  for (const id of ["shared", "kept"]) {
+    await expect(page.locator(`#${id} .pg-run`)).toBeVisible();
+    await expect(page.locator(`#${id} .pg-output`)).not.toContainText("echo");
+  }
+  // Far below, it waits, and opens no socket of its own until it comes near.
+  await page.waitForTimeout(1500);
+  await expect(page.locator("#far .pg-output", { hasText: "echo" })).toHaveCount(0);
+  row("a share link on a remote", "refused");
+  row("a stored entry on a remote", "refused");
+  row(
+    "a marked block on a remote far from the viewport",
+    sockets.length === 1 ? "waits" : "opened a socket",
+  );
+  await page.locator("#far").scrollIntoViewIfNeeded();
+  await expect(page.locator("#far .pg-output")).toContainText('echo "far"');
+  expect(sockets).toHaveLength(2);
+
+  // The reader's edit is theirs: their press asks, and nothing of it is sent before they agree.
+  await near.scrollIntoViewIfNeeded();
+  await near.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" EDITED");
+  await near.locator(".pg-run").click();
+  const question = near.locator(".pg-remote");
+  await expect(question).toBeVisible();
+  await page.waitForTimeout(500);
+  row(
+    "the reader's edit of a marked block on a remote",
+    sent.some((frame) => frame.includes("EDITED")) ? "sent" : "asks",
+  );
+  await question.locator(".pg-remote-send").click();
+  await expect(near.locator(".pg-output")).toContainText('echo "near" EDITED');
+  // The frames are watched: the agreed text is among them, the others never.
+  expect(sent.join()).toContain("EDITED");
+  expect(sent.join()).not.toMatch(/from the (link|store)/);
+});
+
+test("autorun on a remote sends the page's own input: what the reader typed or chose, and an output their view follows, wait for their press, which asks", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const sent: string[] = [];
+  page.on("websocket", (ws) => ws.on("framesent", ({ payload }) => sent.push(String(payload))));
+  const went = (text: string) => (sent.some((frame) => frame.includes(text)) ? "sent" : "asks");
+  await open(page, "ask", "remote-autorun.html");
+  const typed = page.locator("#typed");
+  // The reader fills the fields while the block waits far below (without scrolling to it).
+  const field = typed.locator('textarea[part="stdin"]');
+  await expect(field).toBeAttached();
+  await field.evaluate((t: HTMLTextAreaElement) => {
+    t.value = "TYPED INPUT";
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await typed.locator('[part="option"] input[value="upper"]').evaluate((r: HTMLInputElement) => {
+    r.checked = true;
+    r.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await typed.scrollIntoViewIfNeeded();
+  // The run is the page's: its argv, its text as it is, the mode nobody chose.
+  await expect(typed.locator(".pg-output")).toContainText('echo "typed"page-arg');
+  // The autorun is not the reader's agreement. The tab they open follows the code: it waits.
+  await typed.locator(".pg-tab", { hasText: "Lines" }).click();
+  await page.waitForTimeout(500);
+  row("an output that follows the code after an autorun on a remote", went('"output":"lines"'));
+  // Their press asks before what they typed and chose goes.
+  await typed.locator(".pg-tab", { hasText: "Output" }).click();
+  await typed.locator(".pg-run").click();
+  const question = typed.locator(".pg-remote");
+  await expect(question).toBeVisible();
+  await page.waitForTimeout(500);
+  row("the reader's stdin in a marked block on a remote", went("TYPED INPUT"));
+  row("the reader's option in a marked block on a remote", went('"mode":"upper"'));
+  await question.locator(".pg-remote-send").click();
+  await expect(typed.locator(".pg-output")).toContainText('ECHO "TYPED"TYPED INPUT');
+});
+
+test("autorun on a remote gives a program that asks for a line the end of input; the reader's own run, once they agreed, asks them", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await open(page, "ask", "remote-autorun.html");
+  const line = page.locator("#line");
+  await line.scrollIntoViewIfNeeded();
+  // Either the program read the end of input, or the reader is asked for a line.
+  const ended = line.locator(".pg-output", { hasText: "end of input" });
+  const ask = line.locator(".pg-ask");
+  await expect(ended.or(ask)).toBeVisible();
+  row(
+    "a program's request for a line in a marked block on a remote",
+    (await ask.count()) > 0 ? "asked the reader" : "eof",
+  );
+  await line.locator(".pg-run").click();
+  await line.locator(".pg-remote .pg-remote-send").click();
+  await expect(ask).toBeVisible();
+  await page.keyboard.type("Ada");
+  await page.keyboard.press("Enter");
+  await expect(line.locator(".pg-output")).toContainText("heard: Ada");
+  await page.keyboard.press("Control+d");
+  await expect(line.locator(".pg-output")).toContainText("end of input");
 });

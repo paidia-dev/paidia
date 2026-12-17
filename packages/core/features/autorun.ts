@@ -7,11 +7,14 @@
  * This is the playground's side: it enlists the playground with the core's port, which loads the
  * autorun switch's rules (`sandbox/autorun/page.ts`) through the kernel when the site's value is
  * not `"off"` and gives them the model's facts (the hash of the code, who wrote each part of the
- * document, whether a worker would go to a remote), and it starts the run. The rules, the order
- * and the kernel's admission are the switch's. A refusal shows the ordinary Run and nothing
- * else.
+ * document), and it starts the run. The rules, the order and the kernel's admission are the
+ * switch's; on the site's remote the kernel sends the admitted text and no other, without asking
+ * the reader. The run is wholly the page's: it names the page's own `stdin` and `argv`, and the
+ * model sends nothing else with it, whatever the reader typed or chose in the fields while it
+ * waited. A refusal shows the ordinary Run and nothing else.
  */
 import type { By } from "../../kernel/index.ts";
+import { splitArgv } from "../argv.ts";
 import { type CorePort, coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 
@@ -42,7 +45,13 @@ export const autorun = coreFeature({
         withdraw = gate.enlist(mark.near, async (by) => {
           current = by;
           try {
-            await host.model.run(undefined, { by });
+            // The page's own input, as a press on the untouched page would send it (D91).
+            const { stdin, argv = "" } = host.options();
+            await host.model.run(undefined, {
+              by,
+              argv: splitArgv(argv),
+              ...(stdin ? { stdin } : {}),
+            });
           } finally {
             current = undefined;
           }

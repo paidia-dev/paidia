@@ -2,7 +2,8 @@
  * `autorun` (docs/plan.md D109 row 4, D123): a playground the page marks runs once by itself, when
  * it is near the viewport, and only on the page's own text; anything else shows the ordinary Run.
  * `packages/sandbox/autorun/expected.json` says what each case comes to; this runs every row, in
- * three browsers (visibility, observers and timing are the browser's).
+ * three browsers (visibility, observers and timing are the browser's), but those "on a remote",
+ * which `tests/remote.spec.ts` runs beside its remote.
  *
  * The default page carries marked blocks and the ways a marked block must not run: a script's
  * later `value`, a share link, a stored entry and a package from a directory the site did not
@@ -60,10 +61,11 @@ async function outcome(page: Page, id: string, near: boolean): Promise<string> {
   return "refused";
 }
 
-test("every row of the table is run here", () => {
+test("every row of the table is run here, but those on a remote (remote.spec.ts)", () => {
   const source = readFileSync(import.meta.filename, "utf8");
-  const run = [...source.matchAll(/\brow\("([^"]+)"/g)].map((m) => m[1]);
-  expect([...new Set(run)].sort()).toEqual(Object.keys(table.attempts).sort());
+  const run = [...source.matchAll(/\brow\(\s*"([^"]+)"/g)].map((m) => m[1]);
+  const here = Object.keys(table.attempts).filter((name) => !name.includes("on a remote"));
+  expect([...new Set(run)].sort()).toEqual(here.sort());
 });
 
 test("a marked block runs once when near, the next after it, and the others show Run", {

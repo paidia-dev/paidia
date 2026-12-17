@@ -11,6 +11,16 @@
     "a stored entry": "refused",
     "a foreign package's marked block": "refused",
     "Save-Data": "refused",
-    "sandbox.autorun off": "refused"
+    "sandbox.autorun off": "refused",
+    "a marked block on a remote": "runs",
+    "a marked block on a remote far from the viewport": "waits",
+    "a share link on a remote": "refused",
+    "a stored entry on a remote": "refused",
+    "the reader's edit of a marked block on a remote": "asks",
+    "a second marked block on a remote": "runs",
+    "the reader's stdin in a marked block on a remote": "asks",
+    "the reader's option in a marked block on a remote": "asks",
+    "an output that follows the code after an autorun on a remote": "asks",
+    "a program's request for a line in a marked block on a remote": "eof"
   }
 }
