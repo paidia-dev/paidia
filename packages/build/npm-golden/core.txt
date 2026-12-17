@@ -20,6 +20,7 @@ cdn/element/core.argv-HASH.js
 cdn/element/core.controls.hold-HASH.js
 cdn/element/core.graph-HASH.js
 cdn/element/core.highlight-translate-HASH.js
+cdn/element/core.queries.markup-HASH.js
 cdn/element/dagre-HASH.js
 cdn/element/data.items-html-HASH.js
 cdn/element/define.js
@@ -94,6 +95,7 @@ cdn/element/site-features-HASH.js
 cdn/element/snapshot-HASH.js
 cdn/element/start-HASH.js
 cdn/element/static.css
+cdn/element/steps-HASH.js
 cdn/element/storage-HASH.js
 cdn/element/stored-HASH.js
 cdn/element/upgrade-HASH.js
@@ -134,6 +136,7 @@ cdn/mapped/core.argv-HASH.js
 cdn/mapped/core.controls.hold-HASH.js
 cdn/mapped/core.graph-HASH.js
 cdn/mapped/core.highlight-translate-HASH.js
+cdn/mapped/core.queries.markup-HASH.js
 cdn/mapped/dagre-HASH.js
 cdn/mapped/data.items-html-HASH.js
 cdn/mapped/define.js
@@ -206,6 +209,7 @@ cdn/mapped/site-HASH.js
 cdn/mapped/site-features-HASH.js
 cdn/mapped/snapshot-HASH.js
 cdn/mapped/start-HASH.js
+cdn/mapped/steps-HASH.js
 cdn/mapped/storage-HASH.js
 cdn/mapped/stored-HASH.js
 cdn/mapped/upgrade-HASH.js
@@ -241,6 +245,7 @@ dist/build/sandbox-record.js
 dist/build/site.js
 dist/build/verify.js
 dist/build/worker-commands.js
+dist/conformance/checks/steps.js
 dist/conformance/exercises.js
 dist/conformance/findings.js
 dist/conformance/index.js
@@ -308,6 +313,7 @@ dist/core/features/marks.js
 dist/core/features/remote.js
 dist/core/features/session.js
 dist/core/features/share.js
+dist/core/features/steps.js
 dist/core/features/stored.js
 dist/core/features/table.js
 dist/core/grammar-engine.js

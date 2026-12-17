@@ -194,7 +194,7 @@ name . PlaygroundItems.bind	readonly bind: import("@angular/core").OutputEmitter
 name . PlaygroundItems.chrome	readonly chrome: import("@angular/core").InputSignal<string | undefined>;
 name . PlaygroundItems.element	readonly element: PaidiaItemsElement;
 name . PlaygroundItems.htmlFor	readonly htmlFor: import("@angular/core").InputSignal<string | undefined>;
-name . PlaygroundItems.items	readonly items: import("@angular/core").InputSignal<{ kind: string; data: unknown; source?: { start: { line: number; character: number; }; end: { line: number; character: number; }; }; id?: string; op?: "replace" | "append" | "clear"; ref?: string; actions?: { id: string; title: string; args?: unknown; }[]; }[] | null | undefined>;
+name . PlaygroundItems.items	readonly items: import("@angular/core").InputSignal<{ kind: string; data: unknown; source?: { start: { line: number; character: number; }; end: { line: number; character: number; }; }; id?: string; tags?: { id: string; from: number; to: number; }[]; op?: "replace" | "append" | "clear"; ref?: string; actions?: { id: string; title: string; args?: unknown; }[]; }[] | null | undefined>;
 name . PlaygroundItems.language	readonly language: import("@angular/core").InputSignal<string | undefined>;
 name . PlaygroundItems.load	readonly load: import("@angular/core").InputSignal<string | undefined>;
 name . PlaygroundItems.messages	readonly messages: import("@angular/core").InputSignal<Partial<Omit<import("@paidia/core/element").Catalogue, "$lang" | "@name" | "@dir">> | undefined>;
@@ -228,7 +228,7 @@ name . PlaygroundOutput.render	readonly render: import("@angular/core").OutputEm
 name . PlaygroundOutput.unstyled	readonly unstyled: import("@angular/core").InputSignalWithTransform<boolean, unknown>;
 name . PlaygroundOutput.ɵcmp	static ɵcmp: i0.ɵɵComponentDeclaration<PlaygroundOutput, "paidia-output", [ "paidiaPlaygroundOutput" ], { "htmlFor": { "alias": "for"; "required": false; "isSignal": true; }; "output": { "alias": "output"; "required": false; "isSignal": true; }; "compare": { "alias": "compare"; "required": false; "isSignal": true; }; "layout": { "alias": "layout"; "required": false; "isSignal": true; }; "controls": { "alias": "controls"; "required": false; "isSignal": true; }; "chrome": { "alias": "chrome"; "required": false; "isSignal": true; }; "unstyled": { "alias": "unstyled"; "required": false; "isSignal": true; }; "load": { "alias": "load"; "required": false; "isSignal": true; }; "playground": { "alias": "playground"; "required": false; "isSignal": true; }; "messages": { "alias": "messages"; "required": false; "isSignal": true; }; }, { "bind": "bind"; "render": "render"; }, never, [ "*" ], true, never>;
 name . PlaygroundOutput.ɵfac	static ɵfac: i0.ɵɵFactoryDeclaration<PlaygroundOutput, never>;
-name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys;
+name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & StepsKeys;
 name . PlaygroundSource	type PlaygroundSource<M extends Selectable<unknown> = PlaygroundModel> = M | PaidiaPlaygroundElement | ElementRef<PaidiaPlaygroundElement> | null | undefined;
 name . Selectable	interface Selectable<S> { }
 name . Selectable.select	select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void; };

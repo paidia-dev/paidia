@@ -258,7 +258,7 @@ name . PlaygroundProps.toolbar	toolbar?: string;
 name . PlaygroundProps.toolbarSlot	toolbarSlot?: ReactNode;
 name . PlaygroundProps.unstyled	unstyled?: boolean;
 name . PlaygroundProps.value	value?: string;
-name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys;
+name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & StepsKeys;
 name . Selectable	interface Selectable<S> { }
 name . Selectable.select	select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void; };
 name . SiteItem	type SiteItem<T> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<T>; };

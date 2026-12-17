@@ -34,6 +34,7 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
+      "/element/core.queries.markup-*.js",
       "/element/editor-lsp-*.js",
       "/element/kernel.diagnosis-*.js",
       "/element/kernel.sink-*.js",

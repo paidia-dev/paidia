@@ -11,6 +11,7 @@ features.js
 finding.js
 framing.js
 freeze.js
+goals.js
 index.js
 internal.js
 items-text.js
@@ -40,4 +41,5 @@ schemas/methods.v1.json
 schemas/produce.v1.json
 schemas/progress.v1.json
 schemas/remote.v1.json
+steps.js
 text.js

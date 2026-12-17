@@ -32,6 +32,7 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
+      "/element/core.queries.markup-*.js",
       "/element/editor-lsp-*.js",
       "/element/kernel.diagnosis-*.js",
       "/element/kernel.sink-*.js",
@@ -75,6 +76,7 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
+      "/element/core.queries.markup-*.js",
       "/element/editor-lsp-*.js",
       "/element/kernel.diagnosis-*.js",
       "/element/kernel.sink-*.js",
@@ -117,6 +119,7 @@
     ],
     "active": [
       "/blobs/*.js",
+      "/element/core.queries.markup-*.js",
       "/element/editor-lsp-*.js",
       "/element/host-*.js",
       "/element/kernel.diagnosis-*.js",
@@ -162,6 +165,7 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.wasm",
+      "/element/core.queries.markup-*.js",
       "/element/editor-lsp-*.js",
       "/element/host-*.js",
       "/element/kernel.diagnosis-*.js",

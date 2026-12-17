@@ -36,6 +36,7 @@
       "/frame/wasm/*.html"
     ],
     "edit": [
+      "/element/core.queries.markup-*.js",
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
       "/element/highlight-*.js",
@@ -84,6 +85,7 @@
     ],
     "edit": [
       "/blobs/*.js",
+      "/element/core.queries.markup-*.js",
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
       "/element/highlight-*.js",
@@ -134,6 +136,7 @@
       "/packages/lambda-template.*/lambda-template.tmLanguage.compiled.json"
     ],
     "edit": [
+      "/element/core.queries.markup-*.js",
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
       "/element/keys-*.js",
@@ -183,6 +186,7 @@
       "/packages/lambda-template-rust.*/lambda-template.tmLanguage.compiled.json"
     ],
     "edit": [
+      "/element/core.queries.markup-*.js",
       "/element/editor-*.js",
       "/element/editor-lsp-*.js",
       "/element/keys-*.js",
