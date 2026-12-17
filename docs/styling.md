@@ -601,6 +601,11 @@ first names an unknown key, placeholders that differ from English's, markup, a t
 and a plural family without every category its language uses
 (`new Intl.PluralRules(tag).resolvedOptions().pluralCategories`; Arabic has six); a missing key and
 a text equal to English's are warnings, never a reason to refuse a partial translation.
+The types are `Catalogue` (the file's shape: a `Translation` of each `MessageKey`, plural families as
+`PluralKey`s), `Messages` (every key with its English text; a minor release adds keys, so a type
+that implements it whole breaks then: use `MessageOverrides`, a partial of it, as the elements do)
+and `english`, the English texts; `pluralCategories(tag)` are the categories a language's plural
+family needs.
 `node packages/core/locales-gen.ts --write` regenerates the three English files after a key
 changes.
 

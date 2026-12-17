@@ -7,7 +7,9 @@
  * attributes with what page content may set of them (D139). Imports only
  * `packages/protocol`.
  *
- * Code of this repository imports the module it needs, not this file. `encoding.ts` and
+ * The names are listed one by one (D150): a name a user has no use for stays in its module, and
+ * every name here is in a document of `docs/` (a test holds that). Code of this repository imports
+ * the module it needs, not this file. `encoding.ts` and
  * `svg.ts` are the framework's own and are not published here. The attribute table is exported as
  * a projection (`ATTRIBUTES`: `type`, `values`, `content`); the element shells read the whole table
  * from `attributes.ts`, which is not exported, so `live`, `property` and `option`, their
@@ -17,14 +19,68 @@ import { ATTRIBUTES as TABLE, type AttributeRow } from "./attributes.ts";
 
 export type { ContentNotations, PlaygroundAttribute } from "./attributes.ts";
 
-export * from "./chain.ts";
-export * from "./diff-fence.ts";
-export * from "./fence.ts";
-export * from "./items-html.ts";
-export * from "./markdown.ts";
-export * from "./messages.ts";
-export * from "./prefix.ts";
-export * from "./snapshot.ts";
+export { type ChainDocument, composeChain } from "./chain.ts";
+export { type RemovedLine, type SplitDiff, splitDiff } from "./diff-fence.ts";
+export {
+  ALLOWABLE_FENCE_ATTRIBUTES,
+  type AllowableFenceAttribute,
+  FENCE_ATTRIBUTES,
+  type Fence,
+  type FenceAttribute,
+  type FenceRole,
+  fenceAttributes,
+  fenceInfo,
+  type LineMark,
+  type Marker,
+  type MarkType,
+  parseFence,
+  printFence,
+  printMarkers,
+  type ResolvedMarkers,
+  resolveMarkers,
+  type WordMark,
+} from "./fence.ts";
+export {
+  type CodeToken,
+  type ItemsHtmlOptions,
+  type ItemWords,
+  itemsToHtml,
+  type Tokenizer,
+} from "./items-html.ts";
+export { itemsToMarkdown } from "./markdown.ts";
+export {
+  type Catalogue,
+  catalogueWarnings,
+  checkCatalogue,
+  english,
+  type MessageKey,
+  type MessageOverrides,
+  type Messages,
+  type PluralKey,
+  pluralCategories,
+  type Translation,
+} from "./messages.ts";
+export {
+  type ComposedDocument,
+  composeDocument,
+  type DocumentParts,
+  type DocumentRules,
+  documentHash,
+} from "./prefix.ts";
+export {
+  type CodeRange,
+  type Fallback,
+  type HiddenPart,
+  type ItemsDetail,
+  type OutputSnapshot,
+  type OutputStatus,
+  type RangeInput,
+  type RunInfo,
+  type RunResult,
+  type SnapshotCheck,
+  toStorable,
+  validateSnapshot,
+} from "./snapshot.ts";
 
 type Table = typeof TABLE;
 

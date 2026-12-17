@@ -155,3 +155,19 @@ under Node only; Deno, Bun and edge runtimes are untested. `itemsToHtml(items)` 
 text, ANSI, code, tables, diagnostics, verdicts and trees as escaped text in fixed tags, with no
 `style` attribute; `text/html`, SVG and a package's own kinds draw nothing (a renderer frame
 draws them), and a graph draws as text.
+
+## The names of `@paidia/core/data`
+
+The notation and the pure functions around it are `@paidia/core/data` (or `@paidia/data`). For a
+Markdown pipeline of a site's own:
+
+| Name | What |
+|---|---|
+| `fenceInfo(info)` | splits an info string into the language and the meta |
+| `parseFence(meta, { regex })` | reads the meta into a `Fence` (its words, `attributes`, `markers`, `flags`, and `role`, a `FenceRole`: `prelude`, `setup`, `tests` or `stdin`); `printFence(fence)` writes it back |
+| `fenceAttributes(fence, allow)` | the one gate: the attributes a fence may give an element, cleaned, the names of `FENCE_ATTRIBUTES` and the `allow`ed ones of `ALLOWABLE_FENCE_ATTRIBUTES` (`FenceAttribute`, `AllowableFenceAttribute`). A pipeline must pass every fence through it |
+| `Marker`, `printMarkers(markers)` | a marker as data (a line range, or a word or regular expression; `MarkType`: `mark`, `ins` or `del`), and the text of the `markers` attribute |
+| `resolveMarkers(text, markers)` | the markers as places in a text: `ResolvedMarkers`, whose `lines` are `LineMark`s and whose `words` are `WordMark`s (columns in UTF-16 code units, at most 2000 words, no regular expression on a text over 1 MiB) |
+| `splitDiff(code)` | a `diff` fence's code as the "before" and "after" texts: `SplitDiff`, with the `RemovedLine`s |
+| `itemsToHtml(items, options)` | items as escaped HTML (above); `ItemsHtmlOptions` sets `tokens` (a `Tokenizer`, which returns `CodeToken`s for a code item) and `words` (`ItemWords`, the screen-reader words `passed` and `failed` of a verdict, in the page's language) |
+

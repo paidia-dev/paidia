@@ -390,6 +390,13 @@ first, each composed as above, in dependency order, each once, and each followed
 terminator if there is one. They are in the document and in `firstLine`; a package sees one
 ordinary document. No protocol change.
 
+`composeDocument(parts, rules)` takes `DocumentParts` (`setup`, `prelude`, `code`) and
+`DocumentRules` (the manifest's `document.terminator`) and gives a `ComposedDocument`: the `text`,
+`firstLine` and `codeStart`. `composeChain(parts, rules)` gives a `ChainDocument`, which adds
+`usesEnd` and `usesLines`, where the dependencies' documents end. `documentHash(text)` is the
+`documentHash` of an `OutputSnapshot`: a hash for telling documents apart, not cryptographic, and
+never a proof of anything.
+
 ### 4.3 The router
 
 When a package has several workers, the host routes each message as follows:
@@ -730,7 +737,12 @@ search. The items' ops are applied first. Then:
 
 Text and ANSI carry their own line breaks; every other form is whole lines. `validateItems` is in
 the same package. `itemsToMarkdown` (Markdown for a host's own document), `validateSnapshot` and
-`toStorable` are in `packages/data` (`@paidia/core/data`, or `@paidia/data` alone).
+`toStorable` are in `packages/data` (`@paidia/core/data`, or `@paidia/data` alone). An
+`OutputSnapshot` is one output's items and status (`OutputStatus`), (a `RunResult` is the run's `RunInfo` and its snapshots by output; a `CodeRange` is a range of the reader's code, or of a `HiddenPart`, `setup` or `prelude`, with offsets
+and positions; a `RangeInput` is one with either); `validateSnapshot`
+gives a `SnapshotCheck` and `toStorable` drops what a stored snapshot may not hold. `Fallback` is
+why a package's first variant did not run: no variant's probes pass (`missing`), or the frame
+refused it (`refused`).
 
 ### 5.4 Renderers of your own
 
@@ -813,7 +825,11 @@ colours, if your server offers them.
 - **This is version 1.** Optional fields and new kinds or probes may be added within it; a
   host ignores what it does not know.
 - **A breaking change** becomes version 2: `manifest: 2`, `experimental.playground.version:
-  2` and methods under `playground/v2/`. A host may speak both.
+  2` and methods under `playground/v2/`. A host may speak both. The wire's version is these
+  three alone: the major of `@paidia/protocol` and `@paidia/worker` counts breaks of their
+  TypeScript names, so a wire version 2 is a new major of both, and a new major of both is not a
+  new wire. A language package pins `^1` of them for the names it imports, and its manifest says
+  `manifest: 1` for the wire.
 - **Added within version 1 (D67), each optional:** the `plain` policy (§3: a host that does not
   know it refuses the manifest, as with an unknown `encoding`); `outputs[].replaces` and
   `retired` (§5.1); `languageId`; `document.terminator` (§4.2); `examples[].expectedOutputs`
