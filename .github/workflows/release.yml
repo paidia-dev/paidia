@@ -20,12 +20,30 @@
 #             the tarballs, runs their checks, and uploads the train's tarballs, SHA512SUMS and
 #             the release text as an artifact
 #   publish   the OIDC token, in the environment `npm' (required reviewers, set by the author):
-#             downloads the artifact, checks the sums, and stages each tarball with npm; it checks
-#             out nothing and runs no code of the repository
+#             downloads the artifact, lists it against the allowed set, checks the sums, and
+#             stages each tarball with npm; it checks out nothing and runs no code of the
+#             repository. The tag name alone gives it the version and the dist-tag (no output of
+#             `build' reaches it), and it runs the npm and Node.js named below by their store
+#             paths, called by absolute path and never put on PATH.
 #   release   `contents: write': the GitHub release from the artifact; no code of the repository
-# Every action is pinned to a commit, its version in a comment. npm is the dev shell's
-# (flake.lock): `build' passes its store path, and `publish' fetches it from cache.nixos.org,
-# which Nix checks by its signature.
+# Every action is pinned to a commit, its version in a comment. The npm and Node.js of `publish'
+# are the dev shell's (flake.lock), written here as store paths (NODE_STORE, NPM_STORE) that Nix
+# fetches from cache.nixos.org; packages/build/release-workflow.test.ts holds them equal to the
+# dev shell's, so a lock update fails it until the paths here move. What a literal path
+# fetches is bound by cache.nixos.org's signature; the literal path in this file is what pins it,
+# and a reviewer reads it as a diff.
+#
+# The release rests on four settings outside this file, the author's (D102):
+#   1. the trusted publisher of each package may stage only: no direct publish, no dist-tag
+#      (npm's trusted publisher allows `npm stage publish' always; the approval is the second
+#      factor)
+#   2. the environment `npm' has required reviewers and a deployment rule that allows only the
+#      tags `v*' and `protocol-v*'
+#   3. a tag ruleset on `v*' and `protocol-v*': only the author creates one, none moves or is
+#      deleted
+#   4. the approver compares each staged version's integrity (the sha512 of its tarball, in
+#      base64) with the tarball of a local `nix build .#npm-tarballs' at the tag, and only then
+#      approves it on npmjs.com
 name: release
 
 on:
@@ -48,11 +66,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      train: ${{ steps.train.outputs.train }}
       version: ${{ steps.train.outputs.version }}
-      dist_tag: ${{ steps.train.outputs.dist_tag }}
-      npm: ${{ steps.npm.outputs.npm }}
-      node: ${{ steps.npm.outputs.node }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,7 +106,6 @@ jobs:
             || { echo "the tag's commit $GITHUB_SHA is not on main" >&2; exit 1; }
 
       - name: The tag is the version of its train, and npm can stage
-        id: npm
         env:
           TRAIN: ${{ steps.train.outputs.train }}
           VERSION: ${{ steps.train.outputs.version }}
@@ -106,12 +119,6 @@ jobs:
           [ "$(printf '%s\n' 11.5.1 "$npm" | sort -V | head -n 1)" = 11.5.1 ] \
             || { echo "npm $npm is older than 11.5.1" >&2; exit 1; }
           nix develop -c npm stage --help > /dev/null
-          # The store paths of the dev shell's npm and Node.js, for the job that stages.
-          store() { nix develop -c sh -c "readlink -f \"\$(command -v $1)\"" | cut -d/ -f1-4; }
-          {
-            echo "npm=$(store npm)"
-            echo "node=$(store node)"
-          } >> "$GITHUB_OUTPUT"
 
       - name: Build the tarballs and run their checks
         run: |
@@ -156,6 +163,44 @@ jobs:
           path: release
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
 
+      - name: The version and the dist-tag, from the tag alone
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          case "$TAG" in
+            protocol-v*) version="${TAG#protocol-v}" ;;
+            v*) version="${TAG#v}" ;;
+            *) echo "not a release tag: $TAG" >&2; exit 1 ;;
+          esac
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] \
+            || { echo "not a version: $version" >&2; exit 1; }
+          case "$version" in
+            *-*) dist_tag=next ;;
+            *) dist_tag=latest ;;
+          esac
+          {
+            echo "version=$version"
+            echo "dist_tag=$dist_tag"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: The artifact holds the tarballs, SHA512SUMS and release-notes.md, nothing else
+        working-directory: release
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          shopt -s dotglob nullglob
+          for f in *; do
+            [ -f "./$f" ] && [ ! -L "./$f" ] || { echo "not a plain file: $f" >&2; exit 1; }
+            case "$f" in
+              SHA512SUMS | release-notes.md) ;;
+              *) [[ $f =~ ^paidia-[a-z0-9-]+-"$VERSION"\.tgz$ ]] \
+                   || { echo "not in the artifact's allowed set: $f" >&2; exit 1; } ;;
+            esac
+          done
+          [ -f SHA512SUMS ] && [ -f release-notes.md ] \
+            || { echo "SHA512SUMS or release-notes.md is missing" >&2; exit 1; }
+
       - name: The tarballs are the ones built
         working-directory: release
         run: |
@@ -164,26 +209,34 @@ jobs:
           [ "$(ls -- *.tgz)" = "$(awk '{ print $2 }' SHA512SUMS | sort)" ] \
             || { echo "the tarballs are not those SHA512SUMS lists" >&2; exit 1; }
 
+      # npm runs from an empty directory outside the artifact, with no configuration file but the
+      # command line's, so nothing the artifact holds reaches its settings.
       - name: Stage each package
-        working-directory: release
         env:
-          NPM: ${{ needs.build.outputs.npm }}
-          NODE: ${{ needs.build.outputs.node }}
-          DIST_TAG: ${{ needs.build.outputs.dist_tag }}
+          # The dev shell's Node.js and npm (flake.lock), held equal by release-workflow.test.ts.
+          NODE_STORE: /nix/store/7phivgbpbdd1dd1ckg21gyyxqy6dyjgq-nodejs-slim-24.22.3
+          NPM_STORE: /nix/store/lybwp07z611lcnb9gpbkcswfvb1x7ax7-nodejs-slim-24.22.3-npm
+          DIST_TAG: ${{ steps.tag.outputs.dist_tag }}
         run: |
-          for p in "$NPM" "$NODE"; do
-            printf '%s\n' "$p" | grep -Eqx '/nix/store/[0-9a-z]{32}-[0-9A-Za-z+._?=-]+' \
-              || { echo "not a store path: $p" >&2; exit 1; }
-          done
-          nix-store --realise "$NPM" "$NODE" > /dev/null
-          export PATH="$NODE/bin:$NPM/bin:$PATH"
-          npm=$(npm --version)
-          [ "$(printf '%s\n' 11.5.1 "$npm" | sort -V | head -n 1)" = 11.5.1 ] \
-            || { echo "npm $npm is older than 11.5.1" >&2; exit 1; }
+          case "$DIST_TAG" in
+            latest | next) ;;
+            *) echo "not a dist-tag: $DIST_TAG" >&2; exit 1 ;;
+          esac
+          /nix/var/nix/profiles/default/bin/nix-store --realise "$NODE_STORE" "$NPM_STORE" > /dev/null
+          npm() {
+            "$NODE_STORE/bin/node" "$NPM_STORE/lib/node_modules/npm/bin/npm-cli.js" \
+              --userconfig=/dev/null --globalconfig=/dev/null \
+              --registry=https://registry.npmjs.org/ --ignore-scripts "$@"
+          }
+          have=$(npm --version)
+          [ "$(printf '%s\n' 11.5.1 "$have" | sort -V | head -n 1)" = 11.5.1 ] \
+            || { echo "npm $have is older than 11.5.1" >&2; exit 1; }
           npm stage --help > /dev/null
-          awk '{ print $2 }' SHA512SUMS | while read -r f; do
-            npm stage publish "./$f" --tag "$DIST_TAG" --access public
-          done
+          mkdir -- "$RUNNER_TEMP/stage"
+          cd -- "$RUNNER_TEMP/stage"
+          while read -r _ f; do
+            npm stage publish "$GITHUB_WORKSPACE/release/$f" --tag="$DIST_TAG" --access=public
+          done < "$GITHUB_WORKSPACE/release/SHA512SUMS"
 
   release:
     name: The GitHub release
