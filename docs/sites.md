@@ -192,13 +192,16 @@ a package from outside the site's sources.
 
 A site that draws its own buttons in script reads the toolbar's logic from `@paidia/core/controls`: Run's
 label, its download size, when it is disabled or busy, and what a press does, each one
-definition the toolbar uses too (D116). A press passes the reader's event on. A press
+definition the toolbar uses too (D116). A press passes the reader's event on, and
+`isReaderPress(event)` says whether it is the reader's press by the kernel's rule (trusted, seen
+as it was dispatched, younger than 5 s; never a script's `click()` or a forged object): Copy and
+Download ask it, and so can a control of the site's own that acts on the page (D153). A press
 may say a key back (`{ said: "copied" }`), one its definition lists in `says`: `state` reads it
 for about 2 s, and `acknowledgement(pg)` and `onAcknowledgement(pg, listener)` let a live region
 say it (D143):
 
 ```ts
-import { control, defineControl, loadControl } from "@paidia/core/controls";
+import { control, defineControl, isReaderPress, loadControl } from "@paidia/core/controls";
 
 const run = control(pg, "run");     // also stop, reset, activate, refresh, keymap, edit, examples
 await loadControl("copy");          // the others load first: copy, download, format, rename, code-actions, diff, reset-session, rerun-session
@@ -206,6 +209,11 @@ const draw = () => { button.textContent = run.state(translator).label; };
 run.subscribe(draw);
 button.onclick = (event) => run.press(event);
 defineControl({ name: "acme.submit", state: () => ({ label: "Submit" }), press: (pg) => send(pg.code) });
+defineControl({
+  name: "acme.link",
+  state: () => ({ label: "Copy link" }),
+  press: (pg, event) => (isReaderPress(event) ? navigator.clipboard.writeText(location.href) : undefined),
+});
 ```
 
 ## What a playground can do
