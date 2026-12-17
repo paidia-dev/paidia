@@ -39,7 +39,6 @@ import {
   notification,
   PlaygroundError,
   type RequestMessage,
-  type ResponseError,
   type ResponseMessage,
   type Result,
   type Role,
@@ -47,69 +46,31 @@ import {
   type Schema,
   success,
   validate,
-  type WorkerMethod,
 } from "../protocol/index.ts";
 import { own } from "../protocol/freeze.ts";
 import { deferred } from "../protocol/methods.ts";
+import {
+  byName,
+  type Disposer,
+  type Handler,
+  hostFeaturesOf,
+  type Owner,
+  ownRow,
+  RpcError,
+  type Serving,
+  serve,
+  Timeout,
+} from "./engine/rows.ts";
 
-/** A worker's error answer. */
-export class RpcError extends Error {
-  readonly code: number;
-  readonly data: unknown;
-  constructor(error: ResponseError) {
-    super(error.message);
-    this.code = error.code;
-    this.data = error.data;
-  }
-}
-
-/** A request outlived its limit; the caller decides what to restart. */
-export class Timeout extends Error {
-  readonly step: string | undefined;
-  readonly ms: number | undefined;
-
-  constructor(message?: string, step?: string, ms?: number) {
-    super(message);
-    this.name = "Timeout";
-    this.step = step;
-    this.ms = ms;
-  }
-}
-
-/** Takes back what was set up; a second call does nothing. */
-export type Disposer = () => void;
-
-/** What a handler learns beside the parameters. */
-export interface HandlerContext {
-  /**
-   * Aborts when the answer is no longer wanted: the worker cancelled its request, the request it
-   * belongs to was cancelled or settled, or the connection closed.
-   */
-  readonly signal: AbortSignal;
-}
-
-/**
- * Serves a method a worker sends. The parameters passed the row's schema; what it returns passes
- * the row's `result` before it is sent (a notification's is ignored).
- */
-export type Handler<P, R> = (params: P, context: HandlerContext) => R | Promise<R>;
-
-/** A handler for the time of one request, made by `serve()`. */
-export interface Serving {
-  readonly row: Method;
-  readonly handler: Handler<never, unknown>;
-}
-
-/** A handler of a row that names what it is valid `during`, for the options of one call. */
-export const serve = <P, R>(
-  row: WorkerMethod<P, R> & { readonly during: readonly string[] },
-  handler: NoInfer<Handler<P, R>>,
-): Serving => Object.freeze({ row: row as Method, handler: handler as Handler<never, unknown> });
-
-/** Whose handlers and calls these are: a connection's, with its document, or (no `uri`) the engine's. */
-export interface Owner {
-  readonly uri?: string;
-}
+// The peer's words are a module of their own, which the page has before the peer loads (D141).
+export {
+  type Disposer,
+  type Handler,
+  type Owner,
+  RpcError,
+  serve,
+  Timeout,
+} from "./engine/rows.ts";
 
 /** What a request may say beside its parameters. */
 export interface Sending {
@@ -162,14 +123,6 @@ export interface PeerOptions {
 
 /** How long a worker has to answer a cancel before it counts as stuck. */
 export const GRACE_MS = 250;
-
-const rows = (table: Readonly<Record<string, Method>>): ReadonlyMap<string, Method> =>
-  new Map(Object.values(table).map((row) => [row.name, row]));
-
-const known = /* @__PURE__ */ rows(METHOD);
-
-/** The row of a method by its name. */
-export const rowOf = (name: string): Method | undefined => known.get(name);
 
 /** What `read` makes of a worker's value. One it cannot follow (nested too deep) does not fit. */
 function safely<T>(read: () => Result<T>): Result<T> {
@@ -438,13 +391,12 @@ export class Peer {
 
   constructor(options: PeerOptions) {
     this.#options = own(options);
-    this.#rows = this.#options.table ? rows(this.#options.table) : known;
+    this.#rows = byName(this.#options.table ?? METHOD);
   }
 
   /** The row itself, if it is one of the table's that `from` sends as a `kind`. */
   #own(row: Method, from: Method["from"], kind: Method["kind"] = row.kind): void {
-    if (this.#rows.get(row.name) !== row || row.from !== from || row.kind !== kind)
-      throw new TypeError(`${String(row.name)}: not a row of METHOD for a ${kind} of the ${from}`);
+    ownRow(this.#rows, row, from, kind);
   }
 
   /** Whether the feature a row needs was named. */
@@ -454,10 +406,7 @@ export class Peer {
 
   /** The host features that some handler serves now: what `initialize` may name. */
   hostFeatures(): string[] {
-    const names = this.#served.flatMap(({ row: { feature } }) =>
-      feature?.side === "host" ? [feature.name] : [],
-    );
-    return [...new Set(names)].sort();
+    return hostFeaturesOf(this.#served.map(({ row }) => row));
   }
 
   /** Whether a handler for the worker's method `name` is set. */

@@ -51,6 +51,12 @@ export type { GrammarSource } from "./grammar.ts";
 export { isReaderPress } from "./reader.ts";
 export { markupText } from "./switches.ts";
 export { type Drawing, drawInFrame } from "./render-host.ts";
-export { type Disposer, type Handler, type HandlerContext, RpcError, serve } from "./peer.ts";
+export {
+  type Disposer,
+  type Handler,
+  type HandlerContext,
+  RpcError,
+  serve,
+} from "./engine/rows.ts";
 export { htmlSink } from "./sink.ts";
 export { PlaygroundError } from "../protocol/error.ts";

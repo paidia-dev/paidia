@@ -41,7 +41,8 @@ import {
 } from "../protocol/index.ts";
 import { member, own } from "../protocol/freeze.ts";
 import { type Channel, Listeners, textOf } from "./channel.ts";
-import { judge, misfit, rowOf, type Speaker } from "./peer.ts";
+import { rowOf } from "./engine/rows.ts";
+import { judge, misfit, type Speaker } from "./peer.ts";
 
 export interface RoutedWorker {
   id: string;

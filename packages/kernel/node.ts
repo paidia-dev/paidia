@@ -20,7 +20,8 @@ import {
 import { mintToken, type ReaderToken } from "./admit.ts";
 import type { Channel } from "./channel.ts";
 import type { CallOptions, Calls, DocumentSync } from "./connection.ts";
-import { Peer, rowOf } from "./peer.ts";
+import { rowOf } from "./engine/rows.ts";
+import { Peer } from "./peer.ts";
 import { Router } from "./router.ts";
 
 /** A server's answer to `initialize`. */

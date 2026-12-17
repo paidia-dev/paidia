@@ -21,9 +21,9 @@ import {
   success,
 } from "../protocol/index.ts";
 import type { Channel } from "./channel.ts";
-import { RpcError, Timeout } from "./peer.ts";
+import { RpcError, Timeout } from "./engine/rows.ts";
 
-export { RpcError, Timeout } from "./peer.ts";
+export { RpcError, Timeout } from "./engine/rows.ts";
 
 export interface Pending<T> {
   id: Id;

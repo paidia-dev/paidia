@@ -64,12 +64,11 @@ import {
   type Disposer,
   type Handler,
   type Owner,
-  Peer,
   rowOf,
-  type Sending,
   type Serving,
   serve,
-} from "./peer.ts";
+} from "./engine/rows.ts";
+import { Peer, type Sending } from "./peer.ts";
 import { missingProbes } from "./probes.ts";
 import type { Launcher } from "./sandbox.ts";
 

@@ -31,7 +31,8 @@ import {
   type Trigger,
 } from "../../protocol/index.ts";
 import type { Asking } from "../engine.ts";
-import { RpcError, type Sending, type Sent, Timeout } from "../peer.ts";
+import type { Sending, Sent } from "../peer.ts";
+import { RpcError, Timeout } from "./rows.ts";
 import { until } from "./generation.ts";
 import type { EngineParts } from "./parts.ts";
 import { NOT_RUNNING, serves, workersFaulted } from "./workers.ts";

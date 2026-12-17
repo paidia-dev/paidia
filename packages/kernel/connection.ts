@@ -52,7 +52,14 @@ import { chooseRemote, defaultBase } from "./config.ts";
 import { nameHost, startReader } from "./reader.ts";
 import type { Asking, EngineState } from "./engine.ts";
 import { naming } from "./negotiation.ts";
-import { type Disposer, type Handler, type Owner, rowOf, type Serving, Timeout } from "./peer.ts";
+import {
+  type Disposer,
+  type Handler,
+  type Owner,
+  rowOf,
+  type Serving,
+  Timeout,
+} from "./engine/rows.ts";
 import { autorunGate, type Language, type Registry, registry } from "./registry.ts";
 
 /** A document's text going to the workers (LSP's text synchronisation). */
