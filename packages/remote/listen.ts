@@ -14,7 +14,7 @@ import type { AddressInfo } from "node:net";
 import { signRemoteToken } from "../protocol/index.ts";
 import { isLoopbackHost } from "./address.ts";
 import { type Control, listenControl } from "./control.ts";
-import { type Remote, type RemoteOptions, serveEngines } from "./server.ts";
+import { type Remote, type RemoteOptions, requestPath, serveEngines } from "./server.ts";
 
 export interface ListenOptions extends Omit<RemoteOptions, "audience"> {
   /**
@@ -85,24 +85,41 @@ export async function listen(options: ListenOptions): Promise<Listening> {
     throw error;
   }
   server.on("upgrade", (request, socket, head) => {
-    if (!remote.handleUpgrade(request, socket, head)) {
+    socket.on("error", () => {});
+    try {
+      if (remote.handleUpgrade(request, socket, head)) return;
       socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
-      socket.destroy();
+    } catch {
+      // An upgrade the remote cannot read ends its own socket only.
+    }
+    socket.destroy();
+  });
+  const reject = (response: ServerResponse, status: number) => {
+    if (!response.headersSent) response.writeHead(status, { Connection: "close" });
+    response.end();
+  };
+  server.on("request", async (request, response) => {
+    try {
+      // Only a GET in origin form can be the remote's; anything else is the fallback's.
+      const target = request.method === "GET" ? requestPath(request.url) : undefined;
+      const answer =
+        target === undefined || request.url === undefined
+          ? undefined
+          : await remote.handle(new Request(new URL(request.url, "http://placeholder")));
+      if (!answer) {
+        if (fallback) fallback(request, response);
+        else response.writeHead(404).end();
+        return;
+      }
+      response.writeHead(answer.status, Object.fromEntries(answer.headers));
+      response.end(await answer.text());
+    } catch {
+      reject(response, 400);
     }
   });
-  server.on("request", async (request, response) => {
-    const answer = await remote.handle(
-      new Request(new URL(request.url ?? "/", `http://${request.headers.host ?? host}`), {
-        method: request.method ?? "GET",
-      }),
-    );
-    if (!answer) {
-      if (fallback) fallback(request, response);
-      else response.writeHead(404).end();
-      return;
-    }
-    response.writeHead(answer.status, Object.fromEntries(answer.headers));
-    response.end(await answer.text());
+  server.on("clientError", (_error, socket) => {
+    if (socket.writable) socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+    else socket.destroy();
   });
   return {
     remote,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { connect } from "node:net";
 import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
@@ -397,6 +398,33 @@ describe("refusals", () => {
   it("a Host that is not loopback fails: no DNS rebinding to a plain process", async () => {
     const client = new Client(server.url, { headers: { Host: "evil.example" } });
     expect((await client.closed).code).toBe(-1);
+  });
+});
+
+describe("a request the remote cannot read", () => {
+  const raw = (text: string) =>
+    new Promise<string>((resolve) => {
+      const { port } = new URL(server.url);
+      const socket = connect(Number(port), "127.0.0.1", () => socket.write(text));
+      let answer = "";
+      socket.on("data", (d) => {
+        answer += d.toString();
+      });
+      socket.on("error", () => {});
+      socket.on("close", () => resolve(answer));
+      setTimeout(() => socket.destroy(), 1000).unref();
+    });
+  const upgrade = (target: string) =>
+    `GET ${target} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: ${REMOTE_SUBPROTOCOL}\r\n\r\n`;
+
+  it("is answered or cut off, and the next session still starts", async () => {
+    await raw("TRACE / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+    await raw("GET /info HTTP/1.1\r\nHost: [\r\n\r\n");
+    await raw(upgrade("//["));
+    await raw(upgrade("http://[/"));
+    const client = await start("stdio");
+    expect(JSON.parse(await client.frame(0))).toMatchObject({ resumed: false });
+    client.ws.close();
   });
 });
 

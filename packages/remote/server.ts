@@ -671,8 +671,7 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
 
   return {
     handleUpgrade(request, socket, head) {
-      const url = new URL(request.url ?? "/", "http://placeholder");
-      if (url.pathname !== path) return false;
+      if (requestPath(request.url) !== path) return false;
       // The subprotocol is the version: a client that does not offer it fails the handshake.
       const offered = (headerOf(request, "sec-websocket-protocol") ?? "")
         .split(",")
@@ -724,6 +723,16 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
       wss.close();
     },
   };
+}
+
+/** The path of a request target in origin form; undefined for any other form or one that does not parse. */
+export function requestPath(target: string | undefined): string | undefined {
+  if (target === undefined || !target.startsWith("/") || target.startsWith("//")) return undefined;
+  try {
+    return new URL(target, "http://placeholder").pathname;
+  } catch {
+    return undefined;
+  }
 }
 
 const headerOf = (request: IncomingMessage, name: string): string | undefined => {
