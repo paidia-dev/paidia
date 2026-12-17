@@ -60,18 +60,22 @@ describe("the switches' flags of paidia site (D105, D134)", () => {
   });
 });
 
-describe("site.ts --sandbox, as mkPlaygrounds runs it (D134)", () => {
+describe("paidia site --sandbox, as mkPlaygrounds runs it (D134)", () => {
   const node = promisify(execFile);
   /** The exit code, what it said, and the record, if a directory was made. */
   async function build(...args: string[]) {
     const out = join(await mkdtemp(join(tmpdir(), "site-")), "out");
-    const script = join(import.meta.dirname, "site.ts");
+    const script = join(import.meta.dirname, "cli.ts");
+    const element = await mkdtemp(join(tmpdir(), "element-"));
     const { code, stderr } = await node(process.execPath, [
       script,
+      "site",
       ...args,
-      out,
+      "--frames",
       await fakeFrames(),
-      "-",
+      "--element",
+      element,
+      out,
       await echoPackage(),
     ]).then(
       ({ stderr }) => ({ code: 0, stderr }),
@@ -110,10 +114,18 @@ describe("site.ts --sandbox, as mkPlaygrounds runs it (D134)", () => {
         }),
       ),
       // An option it does not know is not the output directory.
-      build("--autorun", "off").then((unknown) =>
+      build("--autoRun", "off").then((unknown) =>
         expect(unknown).toMatchObject({
           code: 2,
-          stderr: expect.stringContaining("Unknown option '--autorun'"),
+          stderr: expect.stringContaining("Unknown option '--autoRun'"),
+          made: false,
+        }),
+      ),
+      // One way to say the switches: the object, or the flags.
+      build("--sandbox", "{}", "--autorun", "off").then((both) =>
+        expect(both).toMatchObject({
+          code: 2,
+          stderr: expect.stringContaining("--sandbox and --autorun exclude each other"),
           made: false,
         }),
       ),

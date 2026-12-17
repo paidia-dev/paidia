@@ -82,7 +82,7 @@ export function bridge(rootDir: string): Bridge {
     // The host's root is the working directory itself.
     if (uri === HOST_SCHEME) return pathToFileURL(root).href;
     const path = pathOf(uri, root);
-    if (path === undefined) throw new Error(`a document name that leaves the working directory`);
+    if (path === undefined) throw new Error("a document name that leaves the working directory");
     return pathToFileURL(path).href;
   };
   const toHostUri = (uri: string): string => {
@@ -165,16 +165,16 @@ export function bridge(rootDir: string): Bridge {
   };
 }
 
+/** The server's command line, and the working directory if not `$PLAYGROUND_WORK`. */
+export interface LspCommand {
+  file: string;
+  argv: string[];
+  root?: string;
+}
+
 /** Runs the bridge on the process's stdio until either side ends; the exit code. */
-export async function runLsp(args: string[]): Promise<number> {
-  const split = args.indexOf("--");
-  const [dir, worker, ...flags] = split < 0 ? args : args.slice(0, split);
-  const [file, ...argv] = split < 0 ? [] : args.slice(split + 1);
-  const root = flags[0] === "--root" ? flags[1] : undefined;
-  if (!dir || !worker || file === undefined) {
-    console.error("usage: worker lsp <package-dir> <worker> [--root <dir>] -- <server command…>");
-    return 2;
-  }
+export async function runLsp(server: LspCommand): Promise<number> {
+  const { file, argv, root } = server;
   const work = resolve(root ?? process.env["PLAYGROUND_WORK"] ?? process.cwd());
   await mkdir(work, { recursive: true });
   const b = bridge(work);

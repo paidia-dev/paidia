@@ -72,6 +72,7 @@ running the command again. They go in a commit of their own (AGENTS.md rule 1).
   `generated/`, and each wrapper's `generated/` (`packages/adapters`).
 - From `packages/protocol`: `schemas/`, and between their markers the tables of methods in
   `docs/protocol.md` (from `methods.ts`, by `packages/adapters/gen/write.ts --write`).
+- From the rows of `packages/build/cli.ts`: `docs/cli.md` (by `packages/adapters/gen/write.ts --write`).
 - From `packages/data/messages.ts`: `locales/en.json`, `en.notes.json`, `en.po` and the table of
   strings in `docs/styling.md`.
 - From the tokens and the presets: `packages/themes/css/`, and between their markers the defaults

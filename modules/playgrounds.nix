@@ -7,7 +7,7 @@
 #   lib.mkPlaygrounds pkgs { packages, base ? null, precompress ? false, sandbox ? { } }
 #       A directory with no base in it (D68): the frame documents, the
 #       element, each package without its worker files, every worker file once
-#       in blobs/, index.json and headers.json (packages/build/site.ts). With a
+#       in blobs/, index.json and headers.json (`paidia site`). With a
 #       `base' (where the site serves it) it also holds headers/{_headers,
 #       nginx.conf,Caddyfile} for that base; without, `paidia headers'
 #       renders them. `precompress' adds a brotli `<file>.br' beside each file
@@ -27,7 +27,7 @@
 #       or alias names two packages.
 #   lib.checkSite pkgs { site, base, host ? "cloudflare" }
 #       A derivation that fails unless a site that holds the directory at
-#       `base' serves it as `host' would (packages/build/verify.ts). `host'
+#       `base' serves it as `host' would (`paidia verify`). `host'
 #       is cloudflare, netlify, nginx, caddy, or none (a host that sends no
 #       headers, as GitHub Pages: the pages' and frames' meta policies are
 #       checked instead, D75).
@@ -101,10 +101,11 @@ let
           allowedReferences = [ ];
         }
         ''
-          node ${tools}/packages/build/site.ts ${lib.optionalString precompress "--precompress"} \
+          node ${tools}/packages/build/cli.ts site ${lib.optionalString precompress "--precompress"} \
             ${lib.optionalString (base != null) "--base ${lib.escapeShellArg base}"} \
             --sandbox ${lib.escapeShellArg (builtins.toJSON (lib.filterAttrs (_: v: v != null) sandbox))} \
-            $out ${config.packages.frame} ${config.packages.element} ${lib.escapeShellArgs packages}
+            --frames ${config.packages.frame} --element ${config.packages.element} \
+            $out ${lib.escapeShellArgs packages}
         ''
     );
 
@@ -145,7 +146,7 @@ let
       host ? "cloudflare",
     }:
     pkgs.runCommand "check-site" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
-      node ${tools}/packages/build/verify.ts ${site} ${lib.escapeShellArg base} ${host}
+      node ${tools}/packages/build/cli.ts verify ${site} --base ${lib.escapeShellArg base} --host ${host}
       touch $out
     '';
 

@@ -3,20 +3,16 @@
  * `world-cli.ts worker world <package-dir> <worker>`: the hosted world of
  * `paidia worker world` (../build/cli.ts) as a program of its own, with
  * nothing else behind it. A remote's engines name it as the hosted command
- * (`paidia engines --cli`), so that a jail's closure holds this file and
- * what it imports, and not the build tools with their npm packages.
+ * (`paidia engines --cli`), so that a jail's closure holds this file, the
+ * row it reads (../build/worker-commands.ts, ../build/cli-table.ts) and what
+ * the row imports, and not the build tools with their npm packages.
  */
-import { runWorld } from "./world-host.ts";
+import { dispatch } from "../build/cli-table.ts";
+import { WORKER_WORLD } from "../build/worker-commands.ts";
 
-const [, , kind, world, dir, worker] = process.argv;
-if (kind !== "worker" || world !== "world" || !dir || !worker) {
-  console.error("usage: world-cli.ts worker world <package-dir> <worker>");
-  process.exit(2);
-}
 process.exit(
-  await runWorld(dir, worker, {
-    stdin: process.stdin,
-    stdout: process.stdout,
-    stderr: process.stderr,
+  await dispatch([WORKER_WORLD], process.argv.slice(2), {
+    out: (text) => console.log(text),
+    err: (text) => console.error(text),
   }),
 );

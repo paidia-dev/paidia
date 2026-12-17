@@ -26,7 +26,6 @@
 import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
-import { parseArgs } from "node:util";
 import {
   type Diagnostic,
   formatIssues,
@@ -36,6 +35,7 @@ import {
   validate,
 } from "../protocol/index.ts";
 import { type Endpoint, type ProduceContext, serve, stdioEndpoint } from "../worker/index.ts";
+import { UsageError } from "./cli-table.ts";
 
 export interface ExecStep {
   name: string;
@@ -56,27 +56,22 @@ const DEFAULT_MAX_OUTPUT = 256 * 1024;
 /** How often a growing output is sent again, in ms. */
 const FLUSH_MS = 50;
 
-/** The configuration a command line gives; throws a message for a wrong one. */
-export function parseExecArgs(args: string[]): { dir: string; worker: string; config: ExecConfig } {
-  const { positionals, tokens } = parseArgs({
-    args,
-    allowPositionals: true,
-    tokens: true,
-    options: {
-      file: { type: "string" },
-      step: { type: "string", multiple: true },
-      diagnostics: { type: "string", multiple: true },
-      "max-output": { type: "string" },
-    },
-  });
-  const [dir, worker] = positionals;
-  if (!dir || !worker) throw new Error("worker exec needs a package directory and a worker");
-  const option = (name: string) =>
-    tokens.flatMap((t) => (t.kind === "option" && t.name === name ? [t.value ?? ""] : []));
-  const file = option("file")[0];
+/** The options of `worker exec` as `parseArgs` read them (./worker-commands.ts). */
+export interface ExecValues {
+  file?: string | undefined;
+  step?: string[] | undefined;
+  diagnostics?: string[] | undefined;
+  "max-output"?: string | undefined;
+}
+
+/** The configuration the options give; throws a `UsageError` for a wrong one. */
+export function execConfig(values: ExecValues): ExecConfig {
+  const { file } = values;
   if (file === undefined || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(file))
-    throw new Error("--file names the saved document: letters, digits, dots, dashes (no path)");
-  const steps: ExecStep[] = option("step").map((text) => {
+    throw new UsageError(
+      "--file names the saved document: letters, digits, dots, dashes (no path)",
+    );
+  const steps: ExecStep[] = (values.step ?? []).map((text) => {
     const at = text.indexOf("=");
     const name = text.slice(0, at);
     let argv: unknown;
@@ -92,23 +87,19 @@ export function parseExecArgs(args: string[]): { dir: string; worker: string; co
       argv.length === 0 ||
       !argv.every((a) => typeof a === "string")
     )
-      throw new Error(`--step wants <name>=<JSON array of strings>, not ${text.slice(0, 60)}`);
+      throw new UsageError(`--step wants <name>=<JSON array of strings>, not ${text.slice(0, 60)}`);
     return { name, argv: argv as string[] };
   });
-  if (steps.length === 0) throw new Error("worker exec needs at least one --step");
+  if (steps.length === 0) throw new UsageError("worker exec needs at least one --step");
   if (new Set(steps.map((s) => s.name)).size !== steps.length)
-    throw new Error("two steps share a name");
-  for (const name of option("diagnostics")) {
+    throw new UsageError("two steps share a name");
+  for (const name of values.diagnostics ?? []) {
     const step = steps.find((s) => s.name === name);
-    if (!step) throw new Error(`--diagnostics ${name}: no such step`);
+    if (!step) throw new UsageError(`--diagnostics ${name}: no such step`);
     step.diagnostics = true;
   }
-  const max = option("max-output")[0];
-  return {
-    dir,
-    worker,
-    config: { file, steps, ...(max === undefined ? {} : { maxOutputBytes: Number(max) }) },
-  };
+  const max = values["max-output"];
+  return { file, steps, ...(max === undefined ? {} : { maxOutputBytes: Number(max) }) };
 }
 
 // An optional `prog: ` prefix, the file, the line, an optional column, an optional severity
@@ -209,8 +200,13 @@ function run(
   });
 }
 
-/** The server for `config`: the package's outputs, run as steps. */
-export async function execServer(dir: string, workerId: string, config: ExecConfig) {
+/** The server for `config`: the package's outputs, run as steps; `ended` ends every step that runs. */
+export async function execServer(
+  dir: string,
+  workerId: string,
+  config: ExecConfig,
+  ended?: AbortSignal,
+) {
   const manifest = validate(
     manifestSchema,
     JSON.parse(await readFile(join(dir, "manifest.json"), "utf8")),
@@ -268,7 +264,7 @@ export async function execServer(dir: string, workerId: string, config: ExecConf
       const finished = await run(argv, {
         cwd: work,
         stdin: last ? ctx.stdin : undefined,
-        signal: ctx.signal,
+        signal: ended ? AbortSignal.any([ctx.signal, ended]) : ctx.signal,
         onOutput: (stream, text) => {
           produced += text.length;
           all += text;
@@ -320,20 +316,25 @@ export async function execServer(dir: string, workerId: string, config: ExecConf
   };
 }
 
-/** Runs the worker on `endpoint` (the process's stdio unless given). */
+/**
+ * Runs the worker on `endpoint` (the process's stdio unless given) until `input` ends: the host
+ * closes it when it is done, and every step still running ends with it. The exit status: 0, or 2
+ * when the package has no such worker.
+ */
 export async function runExec(
-  args: string[],
+  dir: string,
+  worker: string,
+  config: ExecConfig,
   endpoint: Endpoint = stdioEndpoint(),
+  input: NodeJS.ReadableStream = process.stdin,
 ): Promise<number> {
-  let parsed: ReturnType<typeof parseExecArgs>;
+  const ended = new AbortController();
   try {
-    parsed = parseExecArgs(args);
-    const server = await execServer(parsed.dir, parsed.worker, parsed.config);
-    serve(server, endpoint);
+    serve(await execServer(dir, worker, config, ended.signal), endpoint);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     return 2;
   }
-  // `serve` ends the process on `exit` or when stdin does.
+  void input;
   return new Promise<number>(() => {});
 }

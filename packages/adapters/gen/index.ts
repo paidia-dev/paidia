@@ -3,13 +3,15 @@
  * (`docs/elements.md`), the Custom Elements Manifest, the editors' data, the
  * elements' TypeScript interfaces, the wrappers, and the JSX and framework
  * types; the table of modules (`docs/modules.md`, from `modules.ts`, D108); the
- * index of the decisions (`docs/plan.md`, from `docs/decisions/`, D144); and the
- * tables of methods in `docs/protocol.md` (from the protocol's `METHOD`, D133).
+ * index of the decisions (`docs/plan.md`, from `docs/decisions/`, D144); the
+ * tables of methods in `docs/protocol.md` (from the protocol's `METHOD`, D133);
+ * and the reference of the `paidia` command (`docs/cli.md`, from its rows, D142).
  * The files are checked in; `gen.test.ts` holds each equal to what is printed
  * here, so a change to `packages/element/api.ts`, to `modules.ts`, to a
  * decision's first line or to a method's row that is not followed by
  * `node packages/adapters/gen/write.ts --write` fails.
  */
+import { cliReference } from "../../build/cli.ts";
 import { manifest, markdown } from "../../element/api.ts";
 import { elementTypes } from "./element-types.ts";
 import { decisionsIndex } from "./decisions.ts";
@@ -26,6 +28,7 @@ import { wrapperComponents } from "./wrapper.ts";
 /** Path from the repository's root, and the file's text. */
 export function generatedFiles(): [string, string][] {
   return [
+    ["docs/cli.md", cliReference()],
     ["docs/elements.md", markdown()],
     ["docs/modules.md", modulesMarkdown()],
     ["docs/plan.md", decisionsIndex()],

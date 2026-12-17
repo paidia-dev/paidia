@@ -36,8 +36,8 @@
 #   lib.checkLanguage pkgs package { diagnostic?, hover?, completion?, inlayHints?,
 #                                    signatureHelp?, definition?, wordCompletion?, invalid? }
 #       A derivation that runs the conformance kit (packages/conformance) on
-#       `package' under Node.js and fails if anything does. The options are
-#       the kit's (docs/guide.md, "The conformance kit").
+#       `package' under Node.js and fails if anything does (`paidia check`). The
+#       options are the kit's (docs/guide.md, "The conformance kit").
 #
 #   lib.checkLanguageRemote pkgs package { …the kit's options… }
 #       The same kit, with every worker hosted by a remote (D71): the package
@@ -62,7 +62,7 @@
 #   lib.checkExercises pkgs { package, src, output ? "check", mode ? "tests" }
 #       A derivation that runs a site's cells and exercises under `src' on
 #       `package' in every worker variant and fails if one does not behave, or if
-#       none ran (packages/conformance/exercises.ts, docs/plan.md D60, D67, docs/guide.md).
+#       none ran (`paidia exercises`, docs/plan.md D60, D67, docs/guide.md).
 #       `output' is the output that answers an exercise's tests; `mode' is
 #       "tests" (the template fails every check, the solution passes them) or
 #       "gaps" (no tests file: the template runs, the solution runs clean).
@@ -360,7 +360,7 @@ let
           cp -r ${tools} kit
           chmod -R u+w kit
           ln -s ${config.packages.node-modules}/node_modules kit/node_modules
-          node kit/packages/conformance/cli.ts ${package} $optionsJsonPath
+          node kit/packages/build/cli.ts check ${package} $optionsJsonPath
           touch $out
         ''
     );
@@ -462,7 +462,7 @@ let
         cp -r ${tools} kit
         chmod -R u+w kit
         ln -s ${config.packages.node-modules}/node_modules kit/node_modules
-        node kit/packages/conformance/exercises.ts ${package} ${src} --output ${lib.escapeShellArg output} --mode ${lib.escapeShellArg mode}
+        node kit/packages/build/cli.ts exercises ${package} ${src} --output ${lib.escapeShellArg output} --mode ${lib.escapeShellArg mode}
         touch $out
       ''
     );

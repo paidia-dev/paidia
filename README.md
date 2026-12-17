@@ -78,6 +78,7 @@ store's links.
   the page.
 - [docs/fences.md](docs/fences.md): the notation of a Markdown fence.
 - [docs/protocol.md](docs/protocol.md): the language-package protocol.
+- [docs/cli.md](docs/cli.md): every command and option of `paidia` (`paidia --help`).
 - [docs/sandbox.md](docs/sandbox.md): what the sandbox holds, and the `sandbox` setting.
 - [docs/migrating.md](docs/migrating.md): the old names and what replaces them.
 - [docs/browsers.md](docs/browsers.md): what degrades in which browser.

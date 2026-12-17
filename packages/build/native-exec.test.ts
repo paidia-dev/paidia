@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { serve } from "../worker/index.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
-import { execServer, parseDiagnostics, parseExecArgs } from "./native-exec.ts";
+import { parseCommand } from "./cli-table.ts";
+import { execConfig, execServer, parseDiagnostics } from "./native-exec.ts";
+import { WORKER_EXEC } from "./worker-commands.ts";
 
 const echo = join(import.meta.dirname, "../conformance/fixtures/echo");
 const node = process.execPath;
@@ -13,6 +15,11 @@ const js = (code: string) => JSON.stringify([node, "-e", code]);
 
 // biome-ignore lint/suspicious/noExplicitAny: parsed JSON, read by path.
 type Json = any;
+
+/** The configuration `worker exec` reads from a command line. */
+const parseExecArgs = (args: string[]) => ({
+  config: execConfig(parseCommand(WORKER_EXEC, args).values),
+});
 
 describe("parseExecArgs", () => {
   it("reads steps as JSON argv and marks the diagnostics steps", () => {

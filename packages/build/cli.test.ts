@@ -3,10 +3,14 @@ import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { FORMATS, HOSTS } from "../headers/index.ts";
+import { type RemoteWorker, workerBuild } from "../protocol/index.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
-import { importMap } from "./inline-scripts.ts";
-import { run } from "./cli.ts";
+import { parseCommand, usageOf } from "./cli-table.ts";
+import { COMMANDS, run } from "./cli.ts";
+import { writeEngine } from "./engines.ts";
 import { echoDirectory } from "./fixtures.ts";
+import { importMap } from "./inline-scripts.ts";
 
 /** The echo package, with a terminator, and an exercise beside it. */
 async function setup() {
@@ -34,6 +38,67 @@ const capture = () => {
   const err: string[] = [];
   return { io: { out: (t: string) => out.push(t), err: (t: string) => err.push(t) }, out, err };
 };
+
+/**
+ * A command line of a usage form, every option given: a placeholder `<x>` becomes `x`, a choice
+ * `a|b` its first word, brackets and ellipses go.
+ */
+function example(form: string, options: (typeof COMMANDS)[number]["options"]): string[] {
+  const word = (w: string) =>
+    w
+      .replace(/[[\]…]/g, "")
+      .replace(/^<(.*)>$/, "$1")
+      .split("|")[0] ?? "";
+  const words = form.split(" ").filter((w) => w !== "");
+  const at = words.indexOf("--");
+  const given = Object.entries(options).flatMap(([name, option]) =>
+    option.type === "boolean" ? [`--${name}`] : [`--${name}`, word(option.value ?? "v")],
+  );
+  // A form names some options itself (`--base <base>`): given once, from the form.
+  const named = new Set(words.filter((w) => w.startsWith("--") && w !== "--"));
+  const rest = given.filter((w, i) => !(named.has(w) || named.has(given[i - 1] ?? "")));
+  const before = (at < 0 ? words : words.slice(0, at)).map(word);
+  return at < 0
+    ? [...before, ...rest]
+    : [...before, ...rest, "--", ...words.slice(at + 1).map(word)];
+}
+
+describe("the table of commands", () => {
+  it("parses every usage form of every row with every option", () => {
+    for (const row of COMMANDS)
+      for (const form of row.args.length > 0 ? row.args : [""]) {
+        const argv = example(form, row.options);
+        expect(() => parseCommand(row, argv), `${row.name} ${argv.join(" ")}`).not.toThrow();
+      }
+  });
+
+  it("refuses an unknown option with the command's usage, and prints help for each row", async () => {
+    for (const row of COMMANDS) {
+      const words = row.name.split(" ");
+      const a = capture();
+      expect(await run([...words, "--frobnicate"], a.io), row.name).toBe(2);
+      expect(a.err.join("\n")).toBe(
+        `Unknown option '--frobnicate'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "--frobnicate"\n${usageOf(row)}`,
+      );
+      const b = capture();
+      expect(await run([...words, "--help"], b.io), row.name).toBe(0);
+      expect(b.out.join("")).toMatch(new RegExp(`^usage: paidia ${row.name}`));
+      expect(row.options, row.name).not.toHaveProperty("help");
+    }
+    const c = capture();
+    expect(await run(["--help"], c.io)).toBe(0);
+    for (const row of COMMANDS) expect(c.out.join("")).toContain(`  ${row.name} `);
+  });
+
+  it("lists the rows by their first word, and spells the hosts as the headers package does", () => {
+    const words = COMMANDS.map((row) => row.name.split(" ")[0]);
+    expect(words).toEqual([...words].sort());
+    const option = (name: string, flag: string) =>
+      COMMANDS.find((row) => row.name === name)?.options[flag]?.value;
+    expect(option("headers", "for")).toBe(FORMATS.join("|"));
+    expect(option("verify", "host")).toBe(HOSTS.join("|"));
+  });
+});
 
 describe("the paidia command", () => {
   it("composes an exercise's document as a host sends it", async () => {
@@ -77,6 +142,10 @@ describe("the paidia command", () => {
     expect(c.err.join("")).toContain("unknown command frobnicate");
     const d = capture();
     expect(await run(["exercises", pkg, pkg, "--mode", "both"], d.io)).toBe(2);
+    // What the environment lacks is no usage error.
+    const e = capture();
+    expect(await run(["frames", join(pkg, "out"), "--from", pkg], e.io)).toBe(1);
+    expect(e.err.join("")).toMatch(/^no frame documents in /);
   });
 
   it("refuses a serve whose engine options are incomplete or unsafe", async () => {
@@ -252,5 +321,56 @@ describe("the paidia command", () => {
     const b = capture();
     expect(await run(["verify", root, "--base", "/paidia/"], b.io)).toBe(1);
     expect(b.out.join("")).toContain("FAIL frame wasm");
+  });
+
+  it("checks exercises through a loopback remote, as check does", { timeout: 60_000 }, async () => {
+    // The native template, its worker a plain process: `run` prints the saved code.
+    const pkg = await mkdtemp(join(tmpdir(), "cli-native-"));
+    await cp(join(import.meta.dirname, "..", "..", "templates", "native"), pkg, {
+      recursive: true,
+    });
+    const print = JSON.stringify([
+      process.execPath,
+      "-e",
+      'process.stdout.write(require("fs").readFileSync("main.lam", "utf8"))',
+    ]);
+    const entry: RemoteWorker = {
+      command: [
+        process.execPath,
+        join(import.meta.dirname, "native-cli.ts"),
+        "worker",
+        "exec",
+        "{engine}",
+        "exec",
+        "--file",
+        "main.lam",
+        "--step",
+        `build=${print}`,
+        "--step",
+        `run=${print}`,
+      ],
+      closure: [],
+    };
+    const source = JSON.parse(await readFile(join(pkg, "source.json"), "utf8")) as ManifestSource;
+    (source.workers[0] as ManifestSource["workers"][number]).remote = {
+      build: await workerBuild(entry),
+    };
+    await assemble(pkg, source);
+    const engines = await mkdtemp(join(tmpdir(), "cli-engines-"));
+    await writeEngine(pkg, engines, {
+      hosted: [process.execPath, join(import.meta.dirname, "cli.ts")],
+      native: { exec: entry },
+    });
+    const cells = await mkdtemp(join(tmpdir(), "cli-cells-"));
+    await cp(join(pkg, "examples", "identity.lam"), join(cells, "identity.lam"));
+    const a = capture();
+    expect(await run(["exercises", pkg, cells, "--engines", engines], a.io), a.out.join("\n")).toBe(
+      0,
+    );
+    expect(a.out.join("\n")).toContain("ok   remote: cell identity.lam");
+    // Without a remote, nothing runs it.
+    const b = capture();
+    expect(await run(["exercises", pkg, cells], b.io)).toBe(1);
+    expect(b.out.join("\n")).toContain("--engines <dir>");
   });
 });

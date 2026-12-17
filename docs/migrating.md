@@ -1,5 +1,15 @@
 # Migrating
 
+## The paidia command as a table (D142)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `node packages/build/site.ts [--precompress] [--base <base>] [--messages <dir>] [--sandbox <json>] <out> <frames-dir> <element-dir> <package-dir>…` | `paidia site <out> <package-dir>… --frames <frames-dir> --element <element-dir>`, with the same options | none |
+| `node packages/build/verify.ts <site-dir> <base> [<host>]` | `paidia verify <site-dir> --base <base> [--host <host>]` | none |
+| `node packages/conformance/cli.ts <package-dir> [options.json]` | `paidia check <package-dir> [options.json]` | none |
+| `node packages/conformance/exercises.ts <package-dir> <dir>`, `node node_modules/@paidia/core/dist/conformance/exercises.js …` | `paidia exercises <package-dir> <dir>` (`node node_modules/@paidia/core/dist/build/cli.js exercises …` from the npm package) | none |
+| an option a command does not take exited 1 | it prints the command's usage and exits 2 | none |
+
 ## Files from a CDN through the page's import map (D151)
 
 | Before | Now | `sed` |

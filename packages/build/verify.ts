@@ -44,12 +44,11 @@
  * later check (a `connect-src` source that is a server the site operates,
  * D71) is one more entry of `CHECKS`.
  *
- *   node packages/build/verify.ts <site-dir> <base> [cloudflare|netlify|nginx|caddy|none]
+ * `paidia verify` (./cli.ts) runs it; so do `lib.checkSite` and the Astro integration.
  */
 import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
-import { report } from "../conformance/findings.ts";
 import type { Finding } from "../protocol/finding.ts";
 import {
   type HeadersData,
@@ -719,15 +718,4 @@ export async function verifySite(siteDir: string, options: VerifyOptions): Promi
       fail(`the directory at ${base}`, error instanceof Error ? error.message : String(error)),
     ];
   }
-}
-
-if (import.meta.main) {
-  const [site, base, host = "cloudflare"] = process.argv.slice(2);
-  if (!site || !base) {
-    console.error("usage: verify.ts <site-dir> <base> [cloudflare|netlify|nginx|caddy|none]");
-    process.exit(2);
-  }
-  const findings = await verifySite(site, { base, host: host as Host });
-  console.log(report(findings));
-  process.exitCode = findings.every((f) => f.ok) ? 0 : 1;
 }

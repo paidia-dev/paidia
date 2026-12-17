@@ -37,12 +37,12 @@
  * The frame documents come from `frames`: the frame build's output (`frames.json` and
  * `frame/`), or the framework's npm package `cdn/` (`frames/<policy>/<hash>.html`).
  *
- *   node packages/build/site.ts [--precompress] [--base <base>] [--messages <dir>] [--sandbox <json>] <out> <frames-dir> <element-dir|-> <package-dir>…
+ * `paidia site` (./cli.ts) runs it; so does `lib.mkPlaygrounds`.
  */
 import { createHash } from "node:crypto";
 import { chmod, copyFile, cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
-import { parseArgs, promisify } from "node:util";
+import { join, relative, sep } from "node:path";
+import { promisify } from "node:util";
 import { brotliCompress, constants } from "node:zlib";
 import {
   headersData,
@@ -53,12 +53,7 @@ import {
   toNginx,
 } from "../headers/index.ts";
 import { buildSwitches, notesOn, recordOf } from "../sandbox/node.ts";
-import {
-  checkSwitches,
-  onlySwitches,
-  type SwitchOptions,
-  type SwitchValues,
-} from "../sandbox/rules.ts";
+import { checkSwitches, type SwitchOptions, type SwitchValues } from "../sandbox/rules.ts";
 import { type Catalogue, checkCatalogue } from "../data/messages.ts";
 import {
   blobName,
@@ -415,60 +410,4 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
     await writeFile(join(out, "headers", "Caddyfile"), toCaddy(list));
   }
   if (options.precompress) await precompress(out);
-}
-
-const USAGE =
-  "usage: site.ts [--precompress] [--base <base>] [--messages <dir>] [--sandbox <json>] <out> <frames-dir> <element-dir|-> <package-dir>…";
-
-/** What the command line asks for; throws, with what is wrong, for anything it does not know. */
-function readArgs(): { options: DirectoryOptions; sandbox: SwitchValues } {
-  const { values, positionals } = parseArgs({
-    options: {
-      precompress: { type: "boolean", default: false },
-      base: { type: "string" },
-      messages: { type: "string" },
-      // The switches' values as one JSON object: one flag whatever switches there are (mkPlaygrounds).
-      sandbox: { type: "string", default: "{}" },
-    },
-    allowPositionals: true,
-  });
-  const { base, messages, precompress } = values;
-  const [out, frames, element, ...packages] = positionals;
-  if (!out || !frames || element === undefined) throw new Error("a directory is missing");
-  let sandbox: SwitchValues;
-  try {
-    sandbox = checkSwitches(onlySwitches(JSON.parse(values.sandbox)));
-  } catch (cause) {
-    throw new Error(`--sandbox: ${cause instanceof Error ? cause.message : String(cause)}`, {
-      cause,
-    });
-  }
-  return {
-    options: {
-      out,
-      ...(base === undefined ? {} : { base }),
-      frames,
-      ...(element === "-" ? {} : { element }),
-      packages,
-      ...(messages === undefined ? {} : { messages }),
-      precompress,
-    },
-    sandbox,
-  };
-}
-
-if (import.meta.main) {
-  let args: ReturnType<typeof readArgs>;
-  try {
-    args = readArgs();
-  } catch (error) {
-    console.error(`${error instanceof Error ? error.message : String(error)}\n${USAGE}`);
-    process.exit(2);
-  }
-  const { version } = JSON.parse(
-    await readFile(join(dirname(import.meta.filename), "..", "..", "package.json"), "utf8").catch(
-      () => "{}",
-    ),
-  ) as { version?: string };
-  await writeSite({ ...args.options, ...(version === undefined ? {} : { version }) }, args.sandbox);
 }

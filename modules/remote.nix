@@ -47,6 +47,9 @@ let
     ../packages/conformance/node-host.ts
     ../packages/conformance/node-worker.ts
     ../packages/conformance/findings.ts
+    # The rows of `paidia worker`, which both programs read (`worker world` too).
+    ../packages/build/cli-table.ts
+    ../packages/build/worker-commands.ts
     # The native workers (`worker exec`, `worker lsp`, D99): the protocol layer and the worker library.
     ../packages/worker/index.ts
     ../packages/build/native-cli.ts

@@ -145,7 +145,7 @@
           {
             category = "verify";
             name = "paidia";
-            help = "The paidia command: check, engines, worker, exercises, precompute, compose, headers, frames, site, verify, serve, remote, theme";
+            help = "The paidia command: `paidia --help` lists its commands (docs/cli.md)";
             command = ''exec node "$PRJ_ROOT/packages/build/cli.ts" "$@"'';
           }
           {

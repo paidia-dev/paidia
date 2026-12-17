@@ -1,10 +1,10 @@
 /**
  * The harness for a site's cells and exercises (docs/plan.md D60): runs them
  * on a built language package under Node.js, in every worker variant, with
- * the package's own workers (the conformance kit's host), and reports what
- * fails.
+ * the package's own workers (the conformance kit's host), or with every worker
+ * through a remote (`remote`, as the kit's), and reports what fails.
  *
- *   node packages/conformance/exercises.ts <package-dir> <dir>
+ *   paidia exercises <package-dir> <dir> [--engines <dir> | --remote <url>]
  *
  * Under `<dir>`, a file with one of the package's extensions is a **cell**:
  * its `run` outputs must end with status `ok` and show no error or warning.
@@ -31,8 +31,7 @@
  * host composes them. A cycle or a path that is no cell is a failed check.
  */
 import { readdir, readFile } from "node:fs/promises";
-import { join, relative } from "node:path";
-import { parseArgs } from "node:util";
+import { join } from "node:path";
 import { Client, Router } from "../kernel/node.ts";
 import { composeChain, dependencyOrder } from "../data/chain.ts";
 import type { DocumentParts } from "../data/prefix.ts";
@@ -46,12 +45,14 @@ import {
   METHODS,
   type OutputDecl,
   type ProduceResult,
+  sha256Hex,
   validate,
   type Variant,
 } from "../protocol/index.ts";
-import { hasProbe, report } from "./findings.ts";
+import { hasProbe } from "./findings.ts";
 import type { Finding } from "../protocol/finding.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
+import { type RemoteTarget, startRemoteWorker } from "./remote-host.ts";
 
 export type ExerciseMode = "tests" | "gaps";
 
@@ -62,6 +63,18 @@ export interface ExerciseOptions {
   mode?: ExerciseMode;
   /** Per-request patience, ms (default 120 s). */
   patienceMs?: number;
+  /**
+   * Run every worker through a remote (docs/protocol.md §8) instead of in this process: what
+   * `paidia exercises --engines` and `--remote` set. A worker with no browser variant runs only so.
+   */
+  remote?: RemoteTarget;
+}
+
+/** A worker of a session: what the router routes by, and how it starts. */
+interface Started {
+  id: string;
+  serves: Manifest["workers"][number]["serves"];
+  start(): NodeWorker;
 }
 
 /** What `<dir>` holds: cells (files) and exercises (directories), by path under `<dir>`. */
@@ -248,13 +261,8 @@ class Session {
     });
   }
 
-  static async start(
-    dir: string,
-    manifest: Manifest,
-    variants: { id: string; serves: Manifest["workers"][number]["serves"]; variant: Variant }[],
-    patience: number,
-  ): Promise<Session> {
-    const workers = variants.map((v) => startNodeWorker(dir, v.variant));
+  static async start(manifest: Manifest, variants: Started[], patience: number): Promise<Session> {
+    const workers = variants.map((v) => v.start());
     try {
       await Promise.all(workers.map((w) => w.ready));
     } catch (error) {
@@ -393,30 +401,53 @@ export async function checkExercises(
   // What each cell lists in its `depends-on` file (D92).
   const listed = new Map<string, string[]>();
   for (const cell of found.cells) listed.set(cell, await dependsListed(src, `${cell}.depends-on`));
-  // A worker with no browser variant runs on a remote only (D99), where this harness starts none.
+  // A worker with no browser variant runs on a remote only (D99): through one, or not at all.
   const local = manifest.workers.filter((w) => w.variants.length > 0);
-  const count = local.some((w) => w.serves.includes("outputs"))
-    ? Math.max(...local.map((w) => w.variants.length))
-    : 0;
+  const count = options.remote
+    ? 1
+    : local.some((w) => w.serves.includes("outputs"))
+      ? Math.max(...local.map((w) => w.variants.length))
+      : 0;
+  const build = options.remote
+    ? await sha256Hex(await readFile(join(dir, "manifest.json")))
+    : undefined;
   let ran = false;
   /** The features this Node.js lacks, of the variants it skipped. */
   const lacking = new Set<string>();
   for (let i = 0; i < count; i++) {
-    const chosen = local.map((w) => ({
-      id: w.id,
-      serves: w.serves,
-      variant: w.variants[Math.min(i, w.variants.length - 1)] as Variant,
-    }));
-    const label = chosen.map((c) => `${c.id}:${c.variant.runtime}`).join("+");
-    const missing = chosen.flatMap((c) => (c.variant.probes ?? []).filter((p) => !hasProbe(p)));
-    if (missing.length > 0) {
-      note(`variant ${label}`, true, `skipped: this Node.js lacks ${missing.join(", ")}`);
-      for (const probe of missing) lacking.add(probe);
-      continue;
+    let label: string;
+    let chosen: Started[];
+    if (options.remote) {
+      const target = options.remote;
+      label = "remote";
+      chosen = manifest.workers.map((w) => ({
+        id: w.id,
+        serves: w.serves,
+        start: () =>
+          startRemoteWorker(target, {
+            package: manifest.id,
+            build: build as string,
+            worker: w.id,
+          }),
+      }));
+    } else {
+      const variants = local.map((w) => ({
+        id: w.id,
+        serves: w.serves,
+        variant: w.variants[Math.min(i, w.variants.length - 1)] as Variant,
+      }));
+      label = variants.map((c) => `${c.id}:${c.variant.runtime}`).join("+");
+      const missing = variants.flatMap((c) => (c.variant.probes ?? []).filter((p) => !hasProbe(p)));
+      if (missing.length > 0) {
+        note(`variant ${label}`, true, `skipped: this Node.js lacks ${missing.join(", ")}`);
+        for (const probe of missing) lacking.add(probe);
+        continue;
+      }
+      chosen = variants.map((v) => ({ ...v, start: () => startNodeWorker(dir, v.variant) }));
     }
     let session: Session;
     try {
-      session = await Session.start(dir, manifest, chosen, options.patienceMs ?? 120_000);
+      session = await Session.start(manifest, chosen, options.patienceMs ?? 120_000);
     } catch (error) {
       note(`${label}: start`, false, String(error));
       continue;
@@ -532,32 +563,7 @@ export async function checkExercises(
       false,
       lacking.size > 0
         ? `no cell or exercise ran: every browser variant needs a feature this Node.js lacks (${[...lacking].join(", ")})`
-        : "no cell or exercise ran: Run's worker has no browser variant. `paidia check <package-dir> --engines <dir>` or `--remote <url>` checks the package's own examples through a remote",
+        : "no cell or exercise ran: Run's worker has no browser variant. `--engines <dir>` or `--remote <url>` runs them through a remote",
     );
   return findings;
-}
-
-if (import.meta.main) {
-  const { positionals, values } = parseArgs({
-    allowPositionals: true,
-    options: { output: { type: "string" }, mode: { type: "string" } },
-  });
-  const [dir, src] = positionals;
-  const mode = values.mode ?? "tests";
-  if (!dir || !src || (mode !== "tests" && mode !== "gaps")) {
-    console.error("usage: exercises.ts <package-dir> <dir> [--output <id>] [--mode tests|gaps]");
-    process.exit(2);
-  }
-  const findings = await checkExercises(dir, src, {
-    mode,
-    ...(values.output ? { checkOutput: values.output } : {}),
-  });
-  console.log(report(findings));
-  const failed = findings.filter((f) => !f.ok).length;
-  console.log(
-    failed === 0
-      ? `\n${findings.length} checks passed (${relative(process.cwd(), src) || src})`
-      : `\n${failed} of ${findings.length} checks failed`,
-  );
-  process.exit(failed === 0 ? 0 : 1);
 }
