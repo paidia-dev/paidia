@@ -6,7 +6,8 @@ implementation is `parseFence`, `printFence` and `resolveMarkers` in `@paidia/co
 (`packages/data/fence.ts`). `ATTRIBUTES` of the same entry is the table of
 `<paidia-playground>`'s attributes by name, each with the columns a notation relies on: `type`
 (how its value is read), `values` (the words it takes) and `content` (which notation may set it:
-`fence`, `upgrade`, `static`). It is read-only; how an attribute changes a running element is the
+`fence`, `upgrade`, `static`; a `ContentNotations`): `Attributes` maps each `PlaygroundAttribute`
+to its `AttributeColumns`. It is read-only; how an attribute changes a running element is the
 elements' own and not part of it.
 
 ````md

@@ -15,9 +15,14 @@
  * from `attributes.ts`, which is not exported, so `live`, `property` and `option`, their
  * implementation, are not frozen with the API (D150).
  */
-import { ATTRIBUTES as TABLE, type AttributeRow } from "./attributes.ts";
+import {
+  ATTRIBUTES as TABLE,
+  type AttributeRow,
+  type ContentNotations,
+  type PlaygroundAttribute,
+} from "./attributes.ts";
 
-export type { ContentNotations, PlaygroundAttribute } from "./attributes.ts";
+export type { ContentNotations, PlaygroundAttribute };
 
 export { type ChainDocument, composeChain } from "./chain.ts";
 export { type RemovedLine, type SplitDiff, splitDiff } from "./diff-fence.ts";
@@ -82,18 +87,18 @@ export {
   validateSnapshot,
 } from "./snapshot.ts";
 
-type Table = typeof TABLE;
-
 /**
  * What a user of an attribute relies on: how its value is read (`type`), the words it takes
  * (`values`), and which notation of page content may set it (`content`; absent: only the site).
  */
-export type Attributes = {
-  readonly [K in keyof Table]: Pick<
-    Table[K],
-    Extract<keyof Table[K], "type" | "values" | "content">
-  >;
-};
+export interface AttributeColumns {
+  readonly type: "string" | "boolean" | "number" | "words" | "duration-ms";
+  readonly values?: readonly string[];
+  readonly content?: ContentNotations;
+}
+
+/** The attributes by name, with the columns a user relies on. */
+export type Attributes = { readonly [K in PlaygroundAttribute]: AttributeColumns };
 
 /** `<paidia-playground>`'s attributes by name, with the columns a user relies on. */
 export const ATTRIBUTES: Attributes = Object.freeze(

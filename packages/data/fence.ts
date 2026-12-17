@@ -18,13 +18,7 @@
  * Which attributes a fence may set at all is the attribute table's `content` column
  * (`data/attributes.ts`, D139); the checks of their values are here.
  */
-import {
-  ATTRIBUTES,
-  type AttributeTable,
-  contentNames,
-  type GLOBAL_CONTENT,
-  type PlaygroundAttribute,
-} from "./attributes.ts";
+import { ATTRIBUTES, type AttributeTable, contentNames } from "./attributes.ts";
 
 /** What a marker looks like: `mark` is the default. */
 export const MARK_TYPES = ["mark", "ins", "del"] as const;
@@ -413,22 +407,20 @@ export function resolveMarkers(text: string, markers: readonly Marker[]): Resolv
   return out;
 }
 
-/** Rows of the attribute table whose `content.fence` is `level`, written `name=value`. */
-type FenceRows<Level> = {
-  [K in PlaygroundAttribute]: (typeof ATTRIBUTES)[K] extends {
-    readonly type: "string" | "words" | "number" | "duration-ms";
-    readonly content: { readonly fence: Level };
-  }
-    ? K
-    : never;
-}[PlaygroundAttribute];
-
 /**
  * What a fence may give the element as `name=value`, from Markdown or a block's `data-pg-*`: the
  * attribute table's rows a fence sets by default (D139), but the flags (bare words) and `markers`
- * (a notation of its own).
+ * (a notation of its own). Spelled out: a test holds it to the table.
  */
-export type FenceAttribute = keyof typeof GLOBAL_CONTENT | Exclude<FenceRows<"default">, "markers">;
+export type FenceAttribute =
+  | "id"
+  | "title"
+  | "depends-on"
+  | "argv"
+  | "label"
+  | "tabs"
+  | "editor"
+  | "inputs";
 
 /**
  * Options a fence may give only where the site's build names them (`allow` of the Markdown
@@ -436,8 +428,15 @@ export type FenceAttribute = keyof typeof GLOBAL_CONTENT | Exclude<FenceRows<"de
  * none a setting, a `base`, a `remote`, a `scope` or a place to keep or send code. `start` and
  * `live` change when the reader's browser downloads an engine and runs the code, and `session`
  * joins the environment of the site's own cells of that name (D98), so they stay out unless named.
+ * Spelled out: a test holds it to the table.
  */
-export type AllowableFenceAttribute = FenceRows<"allow">;
+export type AllowableFenceAttribute =
+  | "toolbar"
+  | "keymap"
+  | "live"
+  | "start"
+  | "disable"
+  | "session";
 
 /** The rows a fence sets at `level`, written `name=value`: not a flag, not `markers`. */
 const fenceNames = (level: "default" | "allow"): readonly string[] =>

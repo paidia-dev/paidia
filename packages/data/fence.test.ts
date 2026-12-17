@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import fc from "fast-check";
-import { describe, expect, test } from "vitest";
-import { ATTRIBUTES, type AttributeTable, contentNames } from "./attributes.ts";
+import { describe, expect, expectTypeOf, test } from "vitest";
+import {
+  ATTRIBUTES,
+  type AttributeTable,
+  contentNames,
+  type GLOBAL_CONTENT,
+  type PlaygroundAttribute,
+} from "./attributes.ts";
 import {
   FENCE_ATTRIBUTES,
   FENCE_LIMITS,
+  type AllowableFenceAttribute,
   type Fence,
+  type FenceAttribute,
   fenceAttributes,
   fenceInfo,
   type Marker,
@@ -323,5 +331,24 @@ describe("resolveMarkers", () => {
     expect(resolveMarkers("a".repeat(RESOLVE_LIMITS.regexText + 1), [{ text: /a/ }]).words).toEqual(
       [],
     );
+  });
+});
+
+/** The rows of the attribute table whose `content.fence` is `Level`, written `name=value`. */
+type FenceRows<Level> = {
+  [K in PlaygroundAttribute]: (typeof ATTRIBUTES)[K] extends {
+    readonly type: "string" | "words" | "number" | "duration-ms";
+    readonly content: { readonly fence: Level };
+  }
+    ? K
+    : never;
+}[PlaygroundAttribute];
+
+describe("the fence attribute names", () => {
+  test("are the table's rows, spelled out in the types", () => {
+    expectTypeOf<FenceAttribute>().toEqualTypeOf<
+      keyof typeof GLOBAL_CONTENT | Exclude<FenceRows<"default">, "markers">
+    >();
+    expectTypeOf<AllowableFenceAttribute>().toEqualTypeOf<FenceRows<"allow">>();
   });
 });

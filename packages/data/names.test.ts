@@ -17,7 +17,7 @@ it("has every exported value name in a document of docs/", () => {
 
 it("has every exported type name in a document of docs/", () => {
   const source = readFileSync(join(import.meta.dirname, "index.ts"), "utf8").replace(
-    /^import .*$/m,
+    /^import[\s\S]*?;$/m,
     "",
   );
   const types = [...source.matchAll(/\btype (\w+)/g)].map((m) => m[1] as string);

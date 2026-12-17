@@ -81,6 +81,43 @@ const LOAD = ["visible", "idle", "click", "eager"] as const;
 const CHROME = ["full", "none"] as const;
 
 /**
+ * The names of `<paidia-playground>`'s attributes, spelled out: the public type names no row
+ * of the table (D150). `ATTRIBUTES` must have exactly these.
+ */
+export type PlaygroundAttribute =
+  | "depends-on"
+  | "argv"
+  | "label"
+  | "tabs"
+  | "editor"
+  | "inputs"
+  | "readonly"
+  | "autorun"
+  | "diff"
+  | "bands"
+  | "precompute"
+  | "markers"
+  | "toolbar"
+  | "keymap"
+  | "live"
+  | "start"
+  | "disable"
+  | "session"
+  | "name"
+  | "language"
+  | "base"
+  | "scope"
+  | "remote"
+  | "chrome"
+  | "share"
+  | "storage"
+  | "storage-key"
+  | "run-timeout"
+  | "attach"
+  | "unstyled"
+  | "load";
+
+/**
  * `<paidia-playground>`'s attributes. In order: what content may set (the order the static view
  * writes them in), what a site's build may let a fence set, then the site's own.
  */
@@ -132,7 +169,7 @@ export const ATTRIBUTES = {
   attach: { type: "boolean", live: "remake" },
   unstyled: { type: "boolean", live: "view" },
   load: { type: "string", live: "view", values: LOAD },
-} as const satisfies Readonly<Record<string, AttributeRow>>;
+} as const satisfies Readonly<Record<PlaygroundAttribute, AttributeRow>>;
 
 /**
  * HTML's own attributes that content may also set on `<paidia-playground>`: not observed (a
@@ -180,8 +217,6 @@ export const CONTROL_ATTRIBUTES = {
 
 /** An element's table: its attributes by name. */
 export type AttributeTable = Readonly<Record<string, AttributeRow>>;
-
-export type PlaygroundAttribute = keyof typeof ATTRIBUTES;
 
 /** `storage-key` as `storageKey`. */
 export type CamelCase<S extends string> = S extends `${infer A}-${infer B}`
