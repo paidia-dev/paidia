@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 "use client";
 /**
- * Hooks over the model of a playground (docs/plan.md D87). The model is the
- * element's `playground`; its snapshot is an external store, which
- * `useSyncExternalStore` reads.
+ * Hooks over the model of a playground (docs/plan.md D87, D154). The model is any playground: a
+ * `<Playground>`'s `playground`, `createPlayground()`'s or `createModel()`'s. Its snapshot is an
+ * external store, which `useSyncExternalStore` reads.
  */
 import { type RefObject, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type {
@@ -12,23 +12,32 @@ import type {
   PlaygroundSnapshot,
 } from "@paidia/core/element";
 
+/**
+ * What the hooks read of a model: `select()`, typed by the model's snapshot `S`. Every model has
+ * it: a `<Playground>`'s and `createPlayground()`'s give a `PlaygroundSnapshot`, `createModel()`'s
+ * the core's keys and those of the features it took.
+ */
+export interface Selectable<S> {
+  select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void };
+}
+
 const nothing = { get: () => undefined, subscribe: () => () => {} };
 
 /**
- * The model's snapshot, or the part `pick` returns (kept identical while that
- * part does not change); `undefined` while there is no model.
+ * The model's snapshot, or the part `pick` returns (kept identical while that part does not
+ * change), typed by that model's snapshot; `undefined` while there is no model.
  */
-export function usePlaygroundState(
-  playground: PlaygroundModel | null | undefined,
-): PlaygroundSnapshot | undefined;
-export function usePlaygroundState<T>(
-  playground: PlaygroundModel | null | undefined,
-  pick: (snapshot: PlaygroundSnapshot) => T,
+export function usePlaygroundState<S = PlaygroundSnapshot>(
+  playground: Selectable<S> | null | undefined,
+): S | undefined;
+export function usePlaygroundState<T, S = PlaygroundSnapshot>(
+  playground: Selectable<S> | null | undefined,
+  pick: (snapshot: S) => T,
 ): T | undefined;
-export function usePlaygroundState<T>(
-  playground: PlaygroundModel | null | undefined,
-  pick?: (snapshot: PlaygroundSnapshot) => T,
-): T | PlaygroundSnapshot | undefined {
+export function usePlaygroundState<T, S>(
+  playground: Selectable<S> | null | undefined,
+  pick?: (snapshot: S) => T,
+): T | S | undefined {
   const latest = useRef(pick);
   latest.current = pick;
   const selection = useMemo(

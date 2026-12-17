@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * Svelte's views of the model of a playground (docs/plan.md D89, D127). The model's
- * snapshot is an external store: `playgroundState` reads a slice of it where Svelte
- * tracks the read (`createSubscriber`, Svelte 5.7). Plain TypeScript: no rune, so `tsc`
- * compiles it.
+ * Svelte's views of the model of a playground (docs/plan.md D89, D127, D154). The model is any
+ * playground: an element's `playground`, `createPlayground()`'s or `createModel()`'s. Its
+ * snapshot is an external store: `playgroundState` reads a slice of it where Svelte tracks the
+ * read (`createSubscriber`, Svelte 5.7). Plain TypeScript: no rune, so `tsc` compiles it.
  */
 import { createSubscriber } from "svelte/reactivity";
 import type {
@@ -29,29 +29,41 @@ function subscriberOf(
 }
 
 /**
- * The model's snapshot, or the part `pick` returns, where an effect or a template reads
- * `current`: it makes that effect run again when the part changes (the model's `select()`
- * slice, kept identical while it does not), and only then. `playground` is a getter (it may read
- * `$state`, which is tracked); while it gives no model, `current` is `undefined`.
+ * What `playgroundState` reads of a model: `select()`, typed by the model's snapshot `S`. Every
+ * model has it: an element's and `createPlayground()`'s give a `PlaygroundSnapshot`,
+ * `createModel()`'s the core's keys and those of the features it took.
+ */
+export interface Selectable<S> {
+  select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void };
+}
+
+/**
+ * The model's snapshot, or the part `pick` returns, typed by that model's snapshot, where an
+ * effect or a template reads `current`: it makes that effect run again when the part changes
+ * (the model's `select()` slice, kept identical while it does not), and only then. `playground`
+ * is a getter (it may read `$state`, which is tracked); while it gives no model, `current` is
+ * `undefined`.
  *
  *   const phase = playgroundState(() => lesson?.element?.playground, (s) => s.phase);
  *   {#if phase.current === "ready"}…{/if}
  */
-export function playgroundState(playground: () => PlaygroundModel | null | undefined): {
-  readonly current: PlaygroundSnapshot | undefined;
+export function playgroundState<S = PlaygroundSnapshot>(
+  playground: () => Selectable<S> | null | undefined,
+): {
+  readonly current: S | undefined;
 };
-export function playgroundState<T>(
-  playground: () => PlaygroundModel | null | undefined,
-  pick: (snapshot: PlaygroundSnapshot) => T,
+export function playgroundState<T, S = PlaygroundSnapshot>(
+  playground: () => Selectable<S> | null | undefined,
+  pick: (snapshot: S) => T,
 ): { readonly current: T | undefined };
-export function playgroundState<T>(
-  playground: () => PlaygroundModel | null | undefined,
-  pick?: (snapshot: PlaygroundSnapshot) => T,
-): { readonly current: T | PlaygroundSnapshot | undefined } {
+export function playgroundState<T, S>(
+  playground: () => Selectable<S> | null | undefined,
+  pick?: (snapshot: S) => T,
+): { readonly current: T | S | undefined } {
   let last:
     | {
-        model: PlaygroundModel;
-        get: () => T | PlaygroundSnapshot;
+        model: Selectable<S>;
+        get: () => T | S;
         subscribe: () => void;
       }
     | undefined;

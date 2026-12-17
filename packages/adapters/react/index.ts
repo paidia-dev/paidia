@@ -15,7 +15,7 @@
 import "./generated/jsx.ts";
 
 export * from "./generated/components.ts";
-export { useElementPlayground, usePlaygroundState } from "./hooks.ts";
+export { type Selectable, useElementPlayground, usePlaygroundState } from "./hooks.ts";
 export {
   type ControlViewProps,
   controlView,

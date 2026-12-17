@@ -12,7 +12,12 @@
  * `@paidia/vue/types` types the bare elements in a template instead.
  */
 export * from "./generated/components.ts";
-export { type ElementSource, useElementPlayground, usePlaygroundState } from "./hooks.ts";
+export {
+  type ElementSource,
+  type Selectable,
+  useElementPlayground,
+  usePlaygroundState,
+} from "./hooks.ts";
 export {
   type ControlViewProps,
   controlView,

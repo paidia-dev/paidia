@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * `@paidia/preact/signals` (docs/plan.md D127): the model's `select()` slices as
+ * `@paidia/preact/signals` (docs/plan.md D127, D154): the model's `select()` slices as
  * `@preact/signals-core` signals, for a Preact site already on signals. A signal listens to the
  * model only while something watches it (the signal's `watched` and `unwatched` options), so an
  * unread one costs nothing and a component or effect that reads `.value` re-runs on the slice
@@ -14,35 +14,40 @@ import type {
   PlaygroundModel,
   PlaygroundSnapshot,
 } from "@paidia/core/element";
+import type { Selectable } from "./hooks.ts";
 
-/** A model, or a signal of one (`elementPlayground` gives one). */
-export type ModelSource = PlaygroundModel | ReadonlySignal<PlaygroundModel | undefined>;
+/** A model, or a signal of one (`elementPlayground` gives one). Any model: `M` is its type. */
+export type ModelSource<M extends Selectable<unknown> = PlaygroundModel> =
+  | M
+  | ReadonlySignal<M | undefined>;
 
-const isSignal = (value: ModelSource): value is ReadonlySignal<PlaygroundModel | undefined> =>
-  "peek" in value && "subscribe" in value;
+const isSignal = <M extends Selectable<unknown>>(
+  value: ModelSource<M>,
+): value is ReadonlySignal<M | undefined> => "peek" in value && "subscribe" in value;
 
 /**
  * The model's snapshot, or the part `pick` returns (kept identical while that part does not
- * change), as a signal; `undefined` while there is no model. `playground` is a model or a
- * signal of one.
+ * change), as a signal typed by that model's snapshot; `undefined` while there is no model.
+ * `playground` is any model (a `<Playground>`'s, `createPlayground()`'s or `createModel()`'s)
+ * or a signal of one.
  */
-export function playgroundSignal(
-  playground: ModelSource,
-): ReadonlySignal<PlaygroundSnapshot | undefined>;
-export function playgroundSignal<T>(
-  playground: ModelSource,
-  pick: (snapshot: PlaygroundSnapshot) => T,
+export function playgroundSignal<S = PlaygroundSnapshot>(
+  playground: ModelSource<Selectable<S>>,
+): ReadonlySignal<S | undefined>;
+export function playgroundSignal<T, S = PlaygroundSnapshot>(
+  playground: ModelSource<Selectable<S>>,
+  pick: (snapshot: S) => T,
 ): ReadonlySignal<T | undefined>;
-export function playgroundSignal<T>(
-  playground: ModelSource,
-  pick?: (snapshot: PlaygroundSnapshot) => T,
-): ReadonlySignal<T | PlaygroundSnapshot | undefined> {
+export function playgroundSignal<T, S>(
+  playground: ModelSource<Selectable<S>>,
+  pick?: (snapshot: S) => T,
+): ReadonlySignal<T | S | undefined> {
   let release: (() => void) | undefined;
   let unwatch: (() => void) | undefined;
-  const state = signal<T | PlaygroundSnapshot | undefined>(undefined, {
+  const state = signal<T | S | undefined>(undefined, {
     watched() {
       // The model may change (a signal of one): follow it while watched.
-      const follow = (model: PlaygroundModel | undefined) => {
+      const follow = (model: Selectable<S> | undefined) => {
         release?.();
         release = undefined;
         if (!model) {

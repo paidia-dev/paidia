@@ -41,9 +41,21 @@ export {
 // `event as PaidiaPlaygroundEventMap["playground-change"]` types a handler in a template.
 export type { PlaygroundModel, PlaygroundSnapshot } from "@paidia/core/element";
 
-/** What names a playground: its model, its element, or a view child's `ElementRef`. */
-export type PlaygroundSource =
-  | PlaygroundModel
+/**
+ * What `playgroundSignal` reads of a model: `select()`, typed by the model's snapshot `S`. Every
+ * model has it: an element's and `createPlayground()`'s give a `PlaygroundSnapshot`,
+ * `createModel()`'s the core's keys and those of the features it took.
+ */
+export interface Selectable<S> {
+  select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void };
+}
+
+/**
+ * What names a playground: its model, its element, or a view child's `ElementRef`. `M` is the
+ * model's type: any model (`createModel()`'s too) where `playgroundSignal` takes one.
+ */
+export type PlaygroundSource<M extends Selectable<unknown> = PlaygroundModel> =
+  | M
   | PaidiaPlaygroundElement
   | ElementRef<PaidiaPlaygroundElement>
   | null
@@ -63,7 +75,14 @@ const isRef = (value: object): value is ElementRef<PaidiaPlaygroundElement> =>
 export function elementPlayground(
   source: () => PlaygroundSource,
 ): Signal<PlaygroundModel | undefined> {
-  const model: WritableSignal<PlaygroundModel | undefined> = signal(undefined);
+  return modelOf(source);
+}
+
+/** `elementPlayground` for any model: a model given is passed on, an element's is a `PlaygroundModel`. */
+function modelOf<M extends Selectable<unknown>>(
+  source: () => PlaygroundSource<M>,
+): Signal<M | PlaygroundModel | undefined> {
+  const model: WritableSignal<M | PlaygroundModel | undefined> = signal(undefined);
   effect((onCleanup) => {
     const value = source();
     if (!value) {
@@ -93,28 +112,39 @@ export function elementPlayground(
 }
 
 /**
- * The model's snapshot, or the part `pick` returns (kept identical while that
- * part does not change), as a signal; `undefined` while there is no model.
- * `playground` is a model, a signal of one, or a function (as `elementPlayground`
- * takes). Call in an injection context: the subscription ends with it.
+ * The model's snapshot, or the part `pick` returns (kept identical while that part does not
+ * change), as a signal typed by that model's snapshot; `undefined` while there is no model.
+ * `playground` is any model (an element's, `createPlayground()`'s or `createModel()`'s), a signal
+ * of one, or a function (as `elementPlayground` takes). Call in an injection context: the
+ * subscription ends with it.
  */
-export function playgroundSignal(
-  playground: Signal<PlaygroundModel | undefined> | (() => PlaygroundSource) | PlaygroundModel,
-): Signal<PlaygroundSnapshot | undefined>;
-export function playgroundSignal<T>(
-  playground: Signal<PlaygroundModel | undefined> | (() => PlaygroundSource) | PlaygroundModel,
-  pick: (snapshot: PlaygroundSnapshot) => T,
+export function playgroundSignal<S = PlaygroundSnapshot>(
+  playground:
+    | Signal<Selectable<S> | undefined>
+    | (() => PlaygroundSource<Selectable<S>>)
+    | Selectable<S>,
+): Signal<S | undefined>;
+export function playgroundSignal<T, S = PlaygroundSnapshot>(
+  playground:
+    | Signal<Selectable<S> | undefined>
+    | (() => PlaygroundSource<Selectable<S>>)
+    | Selectable<S>,
+  pick: (snapshot: S) => T,
 ): Signal<T | undefined>;
-export function playgroundSignal<T>(
-  playground: Signal<PlaygroundModel | undefined> | (() => PlaygroundSource) | PlaygroundModel,
-  pick?: (snapshot: PlaygroundSnapshot) => T,
-): Signal<T | PlaygroundSnapshot | undefined> {
-  const source: () => PlaygroundSource =
+export function playgroundSignal<T, S>(
+  playground:
+    | Signal<Selectable<S> | undefined>
+    | (() => PlaygroundSource<Selectable<S>>)
+    | Selectable<S>,
+  pick?: (snapshot: S) => T,
+): Signal<T | S | undefined> {
+  const source: () => PlaygroundSource<Selectable<S>> =
     typeof playground === "function" || isSignal(playground)
-      ? (playground as () => PlaygroundSource)
+      ? (playground as () => PlaygroundSource<Selectable<S>>)
       : () => playground;
-  const model = elementPlayground(source);
-  const state: WritableSignal<T | PlaygroundSnapshot | undefined> = signal(undefined);
+  // Given an element, `S` is `PlaygroundSnapshot` (nothing else names it), its model's snapshot.
+  const model = modelOf(source) as Signal<Selectable<S> | undefined>;
+  const state: WritableSignal<T | S | undefined> = signal(undefined);
   effect((onCleanup) => {
     const current = model();
     if (!current) {

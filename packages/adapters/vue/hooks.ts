@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * Composables over the model of a playground (docs/plan.md D89). The model's
+ * Composables over the model of a playground (docs/plan.md D89, D154). The model is any
+ * playground: a `<Playground>`'s `playground`, `createPlayground()`'s or `createModel()`'s. Its
  * snapshot is an external store; these keep a `ShallowRef` of the part read.
  */
 import { type MaybeRefOrGetter, onMounted, shallowRef, toValue, watch } from "vue";
@@ -12,22 +13,31 @@ import type {
 } from "@paidia/core/element";
 
 /**
- * The model's snapshot, or the part `pick` returns (kept identical while that
- * part does not change), as a `ShallowRef`; `undefined` while there is no model.
+ * What the composables read of a model: `select()`, typed by the model's snapshot `S`. Every
+ * model has it: a `<Playground>`'s and `createPlayground()`'s give a `PlaygroundSnapshot`,
+ * `createModel()`'s the core's keys and those of the features it took.
+ */
+export interface Selectable<S> {
+  select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void };
+}
+
+/**
+ * The model's snapshot, or the part `pick` returns (kept identical while that part does not
+ * change), as a `ShallowRef` typed by that model's snapshot; `undefined` while there is no model.
  * `playground` may be a ref or a getter; the subscription ends with the scope.
  */
-export function usePlaygroundState(
-  playground: MaybeRefOrGetter<PlaygroundModel | null | undefined>,
-): Readonly<ShallowRef<PlaygroundSnapshot | undefined>>;
-export function usePlaygroundState<T>(
-  playground: MaybeRefOrGetter<PlaygroundModel | null | undefined>,
-  pick: (snapshot: PlaygroundSnapshot) => T,
+export function usePlaygroundState<S = PlaygroundSnapshot>(
+  playground: MaybeRefOrGetter<Selectable<S> | null | undefined>,
+): Readonly<ShallowRef<S | undefined>>;
+export function usePlaygroundState<T, S = PlaygroundSnapshot>(
+  playground: MaybeRefOrGetter<Selectable<S> | null | undefined>,
+  pick: (snapshot: S) => T,
 ): Readonly<ShallowRef<T | undefined>>;
-export function usePlaygroundState<T>(
-  playground: MaybeRefOrGetter<PlaygroundModel | null | undefined>,
-  pick?: (snapshot: PlaygroundSnapshot) => T,
-): Readonly<ShallowRef<T | PlaygroundSnapshot | undefined>> {
-  const state = shallowRef<T | PlaygroundSnapshot | undefined>(undefined);
+export function usePlaygroundState<T, S>(
+  playground: MaybeRefOrGetter<Selectable<S> | null | undefined>,
+  pick?: (snapshot: S) => T,
+): Readonly<ShallowRef<T | S | undefined>> {
+  const state = shallowRef<T | S | undefined>(undefined);
   watch(
     () => toValue(playground),
     (model, _before, onCleanup) => {

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * Hooks over the model of a playground (docs/plan.md D87). The model's
- * snapshot is an external store; these re-render when the part read changes.
+ * Hooks over the model of a playground (docs/plan.md D87, D154). The model is any playground: a
+ * `<Playground>`'s `playground`, `createPlayground()`'s or `createModel()`'s. Its snapshot is an
+ * external store; these re-render when the part read changes.
  */
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
@@ -12,20 +13,29 @@ import type {
 } from "@paidia/core/element";
 
 /**
- * The model's snapshot, or the part `pick` returns (kept identical while that
- * part does not change); `undefined` while there is no model.
+ * What the hooks read of a model: `select()`, typed by the model's snapshot `S`. Every model has
+ * it: a `<Playground>`'s and `createPlayground()`'s give a `PlaygroundSnapshot`, `createModel()`'s
+ * the core's keys and those of the features it took.
  */
-export function usePlaygroundState(
-  playground: PlaygroundModel | null | undefined,
-): PlaygroundSnapshot | undefined;
-export function usePlaygroundState<T>(
-  playground: PlaygroundModel | null | undefined,
-  pick: (snapshot: PlaygroundSnapshot) => T,
+export interface Selectable<S> {
+  select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void };
+}
+
+/**
+ * The model's snapshot, or the part `pick` returns (kept identical while that part does not
+ * change), typed by that model's snapshot; `undefined` while there is no model.
+ */
+export function usePlaygroundState<S = PlaygroundSnapshot>(
+  playground: Selectable<S> | null | undefined,
+): S | undefined;
+export function usePlaygroundState<T, S = PlaygroundSnapshot>(
+  playground: Selectable<S> | null | undefined,
+  pick: (snapshot: S) => T,
 ): T | undefined;
-export function usePlaygroundState<T>(
-  playground: PlaygroundModel | null | undefined,
-  pick?: (snapshot: PlaygroundSnapshot) => T,
-): T | PlaygroundSnapshot | undefined {
+export function usePlaygroundState<T, S>(
+  playground: Selectable<S> | null | undefined,
+  pick?: (snapshot: S) => T,
+): T | S | undefined {
   const latest = useRef(pick);
   latest.current = pick;
   const [, update] = useReducer((n: number) => n + 1, 0);
@@ -44,7 +54,7 @@ export function usePlaygroundState<T>(
     update(0);
     return watched.subscribe(() => update(0));
   }, [playground]);
-  return selection.current?.get() as T | PlaygroundSnapshot | undefined;
+  return selection.current?.get() as T | S | undefined;
 }
 
 /** The model of a `<Playground>` once the element has made it; `undefined` before, and on the server. */

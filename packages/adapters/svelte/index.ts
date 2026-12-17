@@ -21,7 +21,7 @@ export type {
   PlaygroundOutputProps,
   PlaygroundProps,
 } from "./generated/props.ts";
-export { elementPlayground, playgroundState } from "./state.ts";
+export { elementPlayground, playgroundState, type Selectable } from "./state.ts";
 export {
   type ControlViewProps,
   controlView,
