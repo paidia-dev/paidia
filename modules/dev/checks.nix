@@ -106,15 +106,10 @@ in
         ../../packages
         ../../schemas
         ../../locales
-        # Generated documents that tests hold equal to their source.
-        ../../docs/elements.md
-        ../../docs/styling.md
-        ../../docs/modules.md
-        ../../docs/plan.md
-        ../../docs/protocol.md
-        ../../docs/decisions
-        # The sed lines a test runs on samples of the old text (D102).
-        ../../docs/migrating.md
+        # The documents: generated ones that tests hold equal to their source, the sed lines of
+        # migrating.md (D102), and the pages tests read for each exported name, subpath and
+        # option (D150).
+        ../../docs
         ../../tests
         # The templates' grammars, which the highlighter's token-equality test reads (D112).
         (lib.fileset.fileFilter (f: lib.hasSuffix ".tmLanguage.json" f.name) ../../templates)
