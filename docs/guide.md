@@ -374,9 +374,10 @@ whose `languageId` keeps the id the language server knows the language by.
 
 ### A site's own npm build
 
-A site built with npm (Astro, say) installs the framework's npm package from the store, with the
-two scoped packages it depends on, which are not on the npm registry:
-`"paidia": "file:.paidia"`, `"@paidia/protocol": "file:.paidia-protocol"` and
+A site built with npm (Astro, say) installs the framework's npm packages from the store: the
+core, the framework packages it uses, and the two scoped packages the core depends on, none of
+which is on the npm registry: `"@paidia/core": "file:.paidia-core"`, a framework's package such as
+`"@paidia/astro": "file:.paidia-astro"`, `"@paidia/protocol": "file:.paidia-protocol"` and
 `"@paidia/worker": "file:.paidia-worker"` in its `package.json`, and in the flake
 
 ```nix
@@ -385,15 +386,17 @@ nodeModules = inputs.paidia.lib.mkNodeModules pkgs { npmRoot = ./.; };
 
 where `npmRoot` holds the site's `package.json` and `package-lock.json`. `lib.npmOverrides
 pkgs` is `{ packageSourceOverrides; env; }` for nixpkgs' `importNpmLock`, if the site builds
-`node_modules` itself: it replaces the lock's `node_modules/paidia` by `packages.npm`,
-installed as a copy (`npm_config_install_links`; a link into the store would find no
-`node_modules` for the package's own imports). `lib.npmOverrides` also replaces the lock's `node_modules/@paidia/protocol` and `/worker` (the packages `paidia` depends on, D82).
+`node_modules` itself: it replaces the lock's `node_modules/@paidia/core` by `packages.npm-core`,
+and each other `node_modules/@paidia/<name>` the lock names by `packages.npm-<name>` (D82, D148),
+installed as copies (`npm_config_install_links`; a link into the store would find no
+`node_modules` for the package's own imports).
 `lib.npmWorkerOverrides pkgs` installs those two alone: build the `node_modules` that bundles a
 language's workers with it and a framework change to the UI leaves the language's derivation,
 and its binary-cache entry, as it was (docs/plan.md D77, D82).
 `lib.checkLanguageInputs pkgs [ package… ]` is the check that a package reaches no other framework
-file. To refresh the lock, link `nix build .#npm`, `.#npm-protocol` and `.#npm-worker` to
-`.paidia`, `.paidia-protocol` and `.paidia-worker` and run `npm install --install-links=false`,
+file. To refresh the lock, link each package the site names to `.paidia-<name>`
+(`nix build .#npm-core --out-link .paidia-core`, and so `.#npm-astro`, `.#npm-protocol`,
+`.#npm-worker`) and run `npm install --install-links=false`,
 then `npm install --install-links=true` (the lock only): the first reads the linked packages
 again, which a plain `npm install` does not, and the second writes their entries back as copies,
 which `lib.npmOverrides` replaces. The links are build inputs, not source: put them in the
@@ -461,17 +464,17 @@ the column and the severity optional (`main.src:3: message` is an error).
 
 ## Browser tests of your package
 
-`paidia/testing` (from the npm package) runs a built directory in a real browser, from any
+`@paidia/core/testing` runs a built directory in a real browser, from any
 project: it reads nothing but the directory it serves. The directory is what `packages.playgrounds`
 builds (or `assemble` and `site`, docs/hosts.md) plus a page with the element.
 
 ```ts
 // playwright.config.ts: serve the built directory, with the strict headers (or `none`, `site`)
-webServer: { command: "node node_modules/paidia/dist/testing/serve.js dist 4310 full", url: "http://127.0.0.1:4310/index.json" },
+webServer: { command: "node node_modules/@paidia/core/dist/testing/serve.js dist 4310 full", url: "http://127.0.0.1:4310/index.json" },
 ```
 
 ```ts
-import { playground } from "paidia/testing";
+import { playground } from "@paidia/core/testing";
 
 test("runs", async ({ page }) => {
   await page.goto("http://127.0.0.1:4310/index.html");
@@ -494,9 +497,9 @@ A language of your own lives in your project: its workers, grammar and examples,
 that builds the package with `lib.mkLanguage` and checks it with `lib.checkLanguage` (§5), and a
 flake module a site imports (§6). The ready-made languages are the example, in
 `paidia-dev/languages`: its guide says what each one touches. The framework offers what a
-language's own checks need as `paidia/conformance` (the engine, its `Launcher` type, the
+language's own checks need as `@paidia/core/conformance` (the engine, its `Launcher` type, the
 client, router and node-worker helpers the kit uses), the `paidia` command, and
-`paidia/testing` for the browser (above).
+`@paidia/core/testing` for the browser (above).
 
 ## Checking a site's cells and exercises
 
@@ -543,8 +546,7 @@ request carries `firstLine`, the line where the code starts. `paidia compose <pa
 hand.
 
 Without Nix: `paidia exercises <package-dir> <dir> [--output <id>] [--mode tests|gaps]`
-(or `node packages/conformance/exercises.ts …`, and `paidia/exercises` from the npm
-package). It names each failing cell or exercise and why, and exits 1. A run in which no cell and no
+(or `node packages/conformance/exercises.ts …`, and `@paidia/core/exercises`). It names each failing cell or exercise and why, and exits 1. A run in which no cell and no
 exercise ran fails too. A site's cells and exercises in a native language have no check yet:
 `paidia check <package-dir> --engines <dir>` (or `--remote <url>`) runs only the package's own
 examples through a remote.

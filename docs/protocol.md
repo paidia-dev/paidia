@@ -730,7 +730,7 @@ search. The items' ops are applied first. Then:
 
 Text and ANSI carry their own line breaks; every other form is whole lines. `validateItems` is in
 the same package. `itemsToMarkdown` (Markdown for a host's own document), `validateSnapshot` and
-`toStorable` are in `packages/data` (`paidia/data`, or `@paidia/data` alone).
+`toStorable` are in `packages/data` (`@paidia/core/data`, or `@paidia/data` alone).
 
 ### 5.4 Renderers of your own
 
@@ -998,5 +998,5 @@ starts a remote of its own on loopback over an engines directory and does the sa
 port: the upgrade and `GET /info` are the remote's, every other request is the built directory's
 (none without `<dir>`). `bubblewrap` is the jail (`docs/remote.md`); `unsafe-process` contains
 nothing, so a `--listen` beyond loopback is refused for it alone. The remote's code (`packages/remote`) is
-AGPL-3.0-or-later and not in the `paidia` npm package: `--engines` works from this
+AGPL-3.0-or-later and not in `@paidia/core`: `--engines` works from this
 repository only.

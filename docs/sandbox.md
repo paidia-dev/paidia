@@ -95,7 +95,7 @@ only.
 ## The `sandbox` setting
 
 ```ts
-import { configure } from "paidia/element/define";
+import { configure } from "@paidia/core/element/define";
 
 configure({ sandbox: { consent: "notice" } });
 ```

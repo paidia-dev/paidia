@@ -11,7 +11,7 @@ The code can be a `<pre><code>`, the static view: the text is in the page for a 
 and a browser with scripts off, and `element/static.css` (link it before the script) draws it in
 the box the playground will have, with the toolbar's place reserved, so mounting the toolbar and
 the editor moves nothing. The element reads it and never changes it; it drops the one line feed
-after the code that a generator writes (the wrappers, `paidia/static` and the Markdown plugins
+after the code that a generator writes (the wrappers, `@paidia/core/static` and the Markdown plugins
 write it). Plain-text code and a `<template data-code>` have no static view: plain text shows
 collapsed until the element mounts, and a template shows nothing (the element dedents plain text,
 which CSS cannot do).
@@ -27,7 +27,7 @@ which CSS cannot do).
 ## Code blocks that become playgrounds
 
 A page of plain Markdown output needs no markup: `upgrade("pre > code[class*='language-']")`
-(from `paidia/element`), or `data-upgrade` on the one script tag of `define.js` in `<head>`, wraps each
+(from `@paidia/core/element`), or `data-upgrade` on the one script tag of `define.js` in `<head>`, wraps each
 block whose markup names a language of the index (`language-x`, `lang-x`, `highlight-x`, `data-lang`,
 Pandoc's `sourceCode x`, on the `<code>`, the `<pre>` or its wrappers: the output of Hugo, MkDocs,
 Sphinx, Jekyll, Zola, mdBook and Pandoc; [sites.md](sites.md#docs-generators)). With `observe: true` (the script tag does) it also
@@ -145,7 +145,7 @@ sets the sides apart. Pages that use none of these load none of this code (D90).
 
 Every word of the controls and messages is a key of a catalogue; English
 is built in. A playground speaks its own `lang`, else an ancestor's, else `<html lang>` (watched;
-never the browser's language). `registerLocale(catalogue)` from `paidia/i18n` adds a
+never the browser's language). `registerLocale(catalogue)` from `@paidia/core/i18n` adds a
 language for the page, `el.messages = { run: "Go" }` overrides texts for one element, and
 `paidia site --messages <dir>` puts catalogues in the built directory for the elements to
 fetch. `registerMessages()` adds the words of your own controls and views, in each language you

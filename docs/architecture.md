@@ -42,7 +42,7 @@ section lists the narrower walls. A layer with no rule of its own keeps only the
 | `core` | the model, its features, the editor, the highlighter, the controls as data, translations | `protocol`, `data`, the kernel's entry | D108, D117, D137 |
 | `view` | the plain-DOM views: toolbar, panes, items, regions | `protocol`, `data`, the kernel's entry, `core` | D118, D126, D140 |
 | `element` | the four custom elements (shells and implementations), `upgrade()`, the builds, the loader | `protocol`, `data`, the kernel's entry, `core`, `view` | D69, D110, D135 |
-| `adapters/<framework>` | the wrappers for React, Preact, Vue, Svelte, Solid and Angular | its framework, `element/generated/`, `paidia/element/define`, `paidia/loader` | D87, D89, D127 |
+| `adapters/<framework>` | the wrappers for React, Preact, Vue, Svelte, Solid and Angular | its framework, `element/generated/`, `@paidia/core/element/define`, `@paidia/core/loader` | D87, D89, D127 |
 | `remote` | the supervisor that runs a site's engines in jails; AGPL-3.0-or-later | no rule of its own (today `protocol`, `worker` and `build`) | D71, D73 |
 | `build` | the Node-side tools and the `paidia` command | no rule of its own | D68, D82 |
 
@@ -61,7 +61,8 @@ Narrower rules inside the layers, each an error of `biome.json` or of a GritQL r
 `biome-plugins/`:
 
 - **The kernel's entry.** Code outside `packages/kernel` imports only `kernel/index.ts`; the
-  conformance kit and `paidia/testing` also `kernel/node.ts`, which no browser chunk holds (D111).
+  conformance kit and `@paidia/core/testing/node` also `kernel/node.ts`, which no browser chunk
+  holds (D111).
 - **The model's record.** Outside `packages/core/model`, code imports only its `model.ts`,
   `feature.ts`, `events.ts` and `types.ts`; a feature (`core/features/`) also `core-port.ts`
   (and `cells.ts` also `since.ts`). A feature reaches the model through `FeatureHost` and
@@ -151,8 +152,8 @@ A site adds the same kinds of things from its own script, through public functio
 ## How a page loads
 
 1. **The first script.** A page loads `define.js`: by a script tag from its built directory, from
-   a bundle (`paidia/element/define`), or from a CDN through `embed.js` or `defineFrom()` of
-   `paidia/loader`. It defines the four elements as small **shells** (`element/shell.ts`) and
+   a bundle (`@paidia/core/element/define`), or from a CDN through `embed.js` or `defineFrom()` of
+   `@paidia/core/loader`. It defines the four elements as small **shells** (`element/shell.ts`) and
    holds `configure()`, the switches' rules and the attribute table. Two copies on one page
    refuse to start (D135).
 2. **Phases.** Every module a page can download is a row of `MODULES` with its phase: `parse`

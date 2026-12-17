@@ -178,12 +178,12 @@ editor's ground in every preset (a test holds that line).
 
 ```html
 <!-- one preset for the whole page -->
-<link rel="stylesheet" href="/node_modules/paidia/themes/nord.css">
+<link rel="stylesheet" href="/node_modules/@paidia/core/themes/nord.css">
 ```
 
 ```css
 /* from a bundler */
-@import "paidia/themes/nord.css";
+@import "@paidia/core/themes/nord.css";
 ```
 
 A page that switches loads `themes/all.css` once and names the preset on any ancestor, or on
@@ -375,7 +375,7 @@ Other fits: your own words in Run (`<span slot="run-label">Go</span>`), no indic
 add a constructed stylesheet:
 
 ```js
-import { addStyleSheet } from "paidia/element";
+import { addStyleSheet } from "@paidia/core/element";
 
 const sheet = new CSSStyleSheet();
 sheet.replaceSync(`
@@ -457,7 +457,7 @@ tooltips. Everything else, colours, fonts, spacing, borders and the syntax colou
 add with `addStyleSheet()`:
 
 ```js
-import { addStyleSheet, setDefaultStyles } from "paidia/element";
+import { addStyleSheet, setDefaultStyles } from "@paidia/core/element";
 
 setDefaultStyles(false);
 addStyleSheet(`
@@ -470,11 +470,11 @@ addStyleSheet(`
 
 ### With a framework wrapper
 
-The wrappers (`paidia/react`, `/preact`, `/vue`, `/svelte`, `/solid`, `/angular`) render the
+The wrappers (`@paidia/react`, `/preact`, `/vue`, `/svelte`, `/solid`, `/angular`) render the
 elements, so everything above applies as it is: set the tokens on the element or an ancestor,
 reach a part with `::part()` (from the page's own sheet, or a framework's scoped style through
 `::part`, which scoping leaves alone), and add sheets with `addStyleSheet()` and
-`setDefaultStyles()` from `paidia/element/define`. The Solid wrapper draws nothing of its own:
+`setDefaultStyles()` from `@paidia/core/element/define`. The Solid wrapper draws nothing of its own:
 `<Playground>` is `<paidia-playground>`, `<PlaygroundOutput>` and `<PlaygroundItems>` are
 `<paidia-output>` and `<paidia-items>`. For `unstyled`, set the attribute (a prop of the
 wrapper) and call `setDefaultStyles(false)`.
@@ -530,11 +530,11 @@ Angola, Mozambique and the other non-Brazilian regions to `pt-PT`, `zh-HK` and `
 `zh-Hant`, `no` to `nb`, `iw` to `he`. Ship `zh-Hans`, `zh-Hant`, `pt-BR` and `pt-PT` as files of
 their own.
 
-The npm package ships `paidia/locales/<tag>` for `en` and for each translation once checked
+`@paidia/core` ships `@paidia/core/locales/<tag>` for `en` and for each translation once checked
 (docs/plan.md D103); register any other catalogue as an object.
 
 ```js
-import { registerLocale } from "paidia/i18n";
+import { registerLocale } from "@paidia/core/i18n";
 import de from "./de.json"; // your catalogue: { $lang: "de", "@name": "Deutsch", "@dir": "ltr", run: "Ausführen", … }
 registerLocale(de); // the whole page, shared by copies of the library
 configure({ messages: { pt: { run: "Executar" } } }); // the same, from a bare object by tag
@@ -545,7 +545,7 @@ document.querySelector("paidia-playground").messages = { run: "Los" }; // one el
 "Extending") says its words through the same translator, in the page's language:
 
 ```js
-import { registerMessages } from "paidia/i18n";
+import { registerMessages } from "@paidia/core/i18n";
 const words = registerMessages(
   "quiz", // your name for them: lower-case letters, digits and hyphens
   { correct: "Correct", score_one: "{count} point", score_other: "{count} points" },
@@ -567,7 +567,7 @@ the hash and registers it; the file is read as data, never run. `paidia verify` 
 every listed catalogue.
 
 **Format.** A catalogue is a flat record from a key to a text (`Messages`, in
-`paidia/data`). A text has `{name}` placeholders and no markup. A plural is a
+`@paidia/core/data`). A text has `{name}` placeholders and no markup. A plural is a
 family of keys with a suffix from `Intl.PluralRules`: `key_one` and `key_other`, and `key_zero`,
 `key_two`, `key_few`, `key_many` where the language needs them; `{count}` is the number. Keys
 that start with `$` or `@` are metadata: `$lang` (the tag), `@name` (the language's name in
@@ -596,7 +596,7 @@ as monolingual gettext (`#.` notes, `#,` flags, plural families as `msgid_plural
 prefers it. Weblate and similar tools read these (JSON as `i18next v4`, or PO); send a translation
 as a pull request. A locale ships once someone other than its translator, a person or an agent, has
 checked it (docs/plan.md D103). A translation is contributed under MIT OR Apache-2.0, the licence of
-`locales/`. Check one with `checkCatalogue()` and `catalogueWarnings()` from `paidia/data`: the
+`locales/`. Check one with `checkCatalogue()` and `catalogueWarnings()` from `@paidia/core/data`: the
 first names an unknown key, placeholders that differ from English's, markup, a text over its limit,
 and a plural family without every category its language uses
 (`new Intl.PluralRules(tag).resolvedOptions().pluralCategories`; Arabic has six); a missing key and
@@ -789,7 +789,7 @@ paidia-playground::part(root) {
 ### Everything of your own
 
 ```js
-import { addStyleSheet, setDefaultStyles } from "paidia/element";
+import { addStyleSheet, setDefaultStyles } from "@paidia/core/element";
 
 setDefaultStyles(false);
 addStyleSheet(`

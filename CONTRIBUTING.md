@@ -44,7 +44,7 @@ files the remote starts (D99).
 ### A site with engines on a remote
 
 Build a package, write its engines directory and serve both from the repository (the engine
-server is AGPL-3.0-or-later and not in the `paidia` npm package; `unsafe-process` contains
+server is AGPL-3.0-or-later and not in `@paidia/core`; `unsafe-process` contains
 nothing, so it listens on loopback only; `--sandbox bubblewrap` is the jail, for a machine set up
 as [docs/remote.md](docs/remote.md) says):
 

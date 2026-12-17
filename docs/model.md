@@ -11,7 +11,7 @@ The model alone is enough for a chat, a REPL or a Markdown preview, and any fram
 it (D79):
 
 ```ts
-import { configure, createPlayground } from "paidia/core";
+import { configure, createPlayground } from "@paidia/core";
 
 configure({ sources: ["/paidia/"] });
 const pg = createPlayground({ language: "python", code });
@@ -39,14 +39,14 @@ cells are features. `createPlayground()` loads each when a page needs it; a bund
 `createModel()` names the ones it wants, and a bundler drops the rest:
 
 ```ts
-import { createModel, lspFeature, storageFeature } from "paidia/core";
+import { createModel, lspFeature, storageFeature } from "@paidia/core";
 
 const pg = createModel({ language: "ocaml", code });
 pg.use(lspFeature).hover(0);
 pg.use(storageFeature);
 ```
 
-The names `paidia/core` exports are `lspFeature`, `storageFeature`, `shareFeature`,
+The names `@paidia/core` exports are `lspFeature`, `storageFeature`, `shareFeature`,
 `examplesFeature`, `marksFeature`, `remoteFeature`, `cellsFeature`, `inputFeature` and
 `inputLiveFeature`. The feature interface is unstable until 1.0.0 (D117).
 
@@ -75,9 +75,9 @@ the editor (`state.editor` is `ready`); `--pg-tooltip-bg`, `-fg`, `-border`,
 A page that draws its own controls and outputs (a chat, say) uses `chrome="none"`, the editor
 alone, with `run()`, `stop()` and the events; `<paidia-items for="p1" output="run">`
 draws the items it keeps, buttons included; `itemsToMarkdown(items)` gives a readable copy.
-Its buttons read the toolbar's logic from `paidia/controls` ([sites.md](sites.md#buttons-controls-and-commands)).
+Its buttons read the toolbar's logic from `@paidia/core/controls` ([sites.md](sites.md#buttons-controls-and-commands)).
 
-`highlight(language, code)` from `paidia/highlight` colours static code as the editor does
+`highlight(language, code)` from `@paidia/core/highlight` colours static code as the editor does
 (link `element/playground.css` and put it in a `.pg-code` element), and `--pg-line-height`,
 `--pg-editor-padding-block`, `--pg-editor-padding-inline`, `--pg-editor-bg`,
 `--pg-editor-border` and `--pg-editor-gutters` make the editor sit where a static block was
@@ -98,9 +98,9 @@ A site adds its own item views, controls and features from its own script, and d
 its framework ([elements.md](elements.md#extending), D124):
 
 ```ts
-import { defineItemView } from "paidia/element";
-import { itemView } from "paidia/react";           // or /preact, /vue, /svelte, /solid, /angular
-import { schema } from "paidia/items";
+import { defineItemView } from "@paidia/core/element";
+import { itemView } from "@paidia/react";         // or @paidia/preact, /vue, /svelte, /solid, /angular
+import { schema } from "@paidia/core/items";
 
 defineItemView({
   kind: "application/vnd.acme.chart+json",
@@ -113,6 +113,6 @@ The framework checks each item with the `schema` and freezes it before the view 
 from foreign code is never given to one. `configure({ features, editorExtensions })` adds a
 feature or CodeMirror extensions; a feature's `load()` is the site's own import, and its integrity
 is the site's, as for any script of the page. A control of the site's own is `defineControl()` of
-`paidia/controls`. The Markdown plugins' `allow` and `defaults` say which
+`@paidia/core/controls`. The Markdown plugins' `allow` and `defaults` say which
 fence options content may use ([fences.md](fences.md)). `paidia site --modules` and `paidia check --modules`
 print the modules a playground loads and their sizes.
