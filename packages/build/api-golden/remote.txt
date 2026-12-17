@@ -1,0 +1,195 @@
+bin paidia-remote	./cli.js
+export .	{"types":"./index.d.ts","default":"./index.js"}
+internal LimitSettings	type LimitSettings = Infer<typeof limitSettingsSchema>;
+internal limitSettingsSchema	const limitSettingsSchema: import("@paidia/protocol/schema").Schema<{ up?: number; down?: number; idleMs?: number; sessionMs?: number; caps?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; }; defaults?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; }; floors?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; }; jails?: number; perClient?: number; perMinute?: number; queueMax?: number; queueMs?: number; preauthPerAddress?: number; preauthTotal?: number; helloMs?: number; pingMs?: number; framesPerSecond?: number; backlogBytes?: number; outputPerSecond?: number; outputSeconds?: number; outputBurstBytes?: number; monitorMs?: number; maintenanceRetrySeconds?: number; }>
+name . Admission	class Admission { }
+name . Admission.#private	#private;
+name . Admission.enter	enter(client: string): Entry | Refusal;
+name . Admission.limits	readonly limits: AdmissionLimits;
+name . Admission.new()	constructor(limits: AdmissionLimits);
+name . Admission.preauth	preauth(address: string): (() => void) | undefined;
+name . Admission.running	get running(): number;
+name . Admission.waiting	get waiting(): number;
+name . AdmissionLimits	interface AdmissionLimits { }
+name . AdmissionLimits.jails	jails: number;
+name . AdmissionLimits.perClient	perClient: number;
+name . AdmissionLimits.perMinute	perMinute: number;
+name . AdmissionLimits.preauthPerAddress	preauthPerAddress: number;
+name . AdmissionLimits.preauthTotal	preauthTotal: number;
+name . AdmissionLimits.queueMax	queueMax: number;
+name . AdmissionLimits.queueMs	queueMs: number;
+name . BubblewrapOptions	interface BubblewrapOptions { }
+name . BubblewrapOptions.bwrap	bwrap?: string;
+name . BubblewrapOptions.cgroupRoot	cgroupRoot?: string;
+name . BubblewrapOptions.fileMiB	fileMiB?: number;
+name . BubblewrapOptions.openFiles	openFiles?: number;
+name . BubblewrapOptions.pids	pids?: number;
+name . BubblewrapOptions.pollMs	pollMs?: number;
+name . BubblewrapOptions.prlimit	prlimit?: string;
+name . BubblewrapOptions.seccomp	seccomp: string;
+name . BubblewrapOptions.sh	sh?: string;
+name . BubblewrapOptions.tmpMiB	tmpMiB?: number;
+name . BubblewrapOptions.workMiB	workMiB?: number;
+name . CGROUP_MOUNT	const CGROUP_MOUNT = "/sys/fs/cgroup"
+name . CONTROL_COMMANDS	const CONTROL_COMMANDS: readonly [ "status", "drain", "resume" ]
+name . CgroupLimits	interface CgroupLimits { }
+name . CgroupLimits.cpus	cpus: number;
+name . CgroupLimits.memoryBytes	memoryBytes: number;
+name . CgroupLimits.pids	pids: number;
+name . Control	interface Control { }
+name . Control.close	close(): Promise<void>;
+name . Control.path	path: string;
+name . ControlAnswer	type ControlAnswer = { ok: true; maintenance: boolean; sessions: number; } | { ok: false; error: string; };
+name . ControlCommand	type ControlCommand = (typeof CONTROL_COMMANDS)[number];
+name . Engine	interface Engine { }
+name . Engine.build	build: string;
+name . Engine.dir	dir: string;
+name . Engine.id	id: string;
+name . Engine.manifest	manifest: Manifest;
+name . Engine.spec	spec: RemoteSpec;
+name . EngineServer	interface EngineServer { }
+name . EngineServer.close	close(): Promise<void>;
+name . EngineServer.secret	secret: Uint8Array;
+name . EngineServer.sessions	sessions(): number;
+name . EngineServer.setMaintenance	setMaintenance(on: boolean): void;
+name . EngineServer.ticket	ticket(options?: { subject?: string; ttlSeconds?: number; }): Promise<string>;
+name . EngineServer.url	url: string;
+name . EngineServerOptions	interface EngineServerOptions extends Partial<Omit<ListenOptions, "engines">> { }
+name . EngineServerOptions.engines	engines: string[];
+name . Entry	interface Entry { }
+name . Entry.onPlace	onPlace(handler: (place: number) => void): void;
+name . Entry.place	place(): number;
+name . Entry.ready	ready: Promise<void>;
+name . Entry.release	release(): void;
+name . Jail	interface Jail { }
+name . Jail.exited	exited: Promise<JailExit>;
+name . Jail.kill	kill(): Promise<void>;
+name . Jail.stderr	stderr: Readable;
+name . Jail.stdin	stdin: Writable;
+name . Jail.stdout	stdout: Readable;
+name . Jail.usage	usage(): Promise<{ cpuMs: number; memoryBytes: number; }>;
+name . JailCgroup	class JailCgroup { }
+name . JailCgroup.#private	#private;
+name . JailCgroup.count	count(file: "memory.events" | "pids.events", key: string): Promise<number>;
+name . JailCgroup.create	static create(root: string, id: string, limits: CgroupLimits): Promise<JailCgroup>;
+name . JailCgroup.dir	readonly dir: string;
+name . JailCgroup.kill	kill(): Promise<void>;
+name . JailCgroup.new()	constructor(dir: string);
+name . JailCgroup.remove	remove(): Promise<void>;
+name . JailCgroup.usage	usage(): Promise<{ cpuMs: number; memoryBytes: number; }>;
+name . JailExit	interface JailExit { }
+name . JailExit.code	code: number | null;
+name . JailExit.limit	limit?: Limit;
+name . JailExit.signal	signal: string | null;
+name . JailLimits	interface JailLimits { }
+name . JailLimits.busyMs	busyMs: number;
+name . JailLimits.cpuSeconds	cpuSeconds: number;
+name . JailLimits.idleSeconds	idleSeconds: number;
+name . JailLimits.memoryMiB	memoryMiB: number;
+name . JailLimits.wallSeconds	wallSeconds: number;
+name . JailSpec	interface JailSpec { }
+name . JailSpec.closure	closure: string[];
+name . JailSpec.command	command: string[];
+name . JailSpec.engine	engine: string;
+name . JailSpec.env	env: Record<string, string>;
+name . Limit	type Limit = "memory" | "cpu" | "processes" | "output" | "time" | "idle";
+name . ListenOptions	interface ListenOptions extends Omit<RemoteOptions, "audience"> { }
+name . ListenOptions.control	control?: string;
+name . ListenOptions.fallback	fallback?: (request: IncomingMessage, response: ServerResponse) => void;
+name . ListenOptions.host	host?: string;
+name . ListenOptions.port	port?: number;
+name . ListenOptions.publicUrl	publicUrl?: string;
+name . Listening	interface Listening { }
+name . Listening.close	close(): Promise<void>;
+name . Listening.remote	remote: Remote;
+name . Listening.secret	secret: Uint8Array | undefined;
+name . Listening.ticket	ticket(options?: { subject?: string; ttlSeconds?: number; }): Promise<string>;
+name . Listening.url	url: string;
+name . LogEvent	interface LogEvent { }
+name . LogEvent.build	build: string;
+name . LogEvent.bytesDown	bytesDown: number;
+name . LogEvent.bytesUp	bytesUp: number;
+name . LogEvent.code	code: number;
+name . LogEvent.cpuMs	cpuMs: number;
+name . LogEvent.ms	ms: number;
+name . LogEvent.package	package: string;
+name . LogEvent.peakMemoryBytes	peakMemoryBytes: number;
+name . LogEvent.reason	reason: string;
+name . LogEvent.stderr	stderr: string;
+name . LogEvent.worker	worker: string;
+name . QueueTimeout	class QueueTimeout extends Error { }
+name . Refusal	type Refusal = { refused: "client-limit" | "rate"; retrySeconds: number; } | { refused: "queue-full"; retrySeconds: number; };
+name . Remote	interface Remote { }
+name . Remote.close	close(): Promise<void>;
+name . Remote.drain	drain(graceMs?: number): Promise<void>;
+name . Remote.handle	handle(request: Request): Promise<Response | undefined>;
+name . Remote.handleUpgrade	handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): boolean;
+name . Remote.maintenance	maintenance(): boolean;
+name . Remote.sessions	sessions(): number;
+name . Remote.setMaintenance	setMaintenance(on: boolean): void;
+name . RemoteLimits	interface RemoteLimits extends AdmissionLimits { }
+name . RemoteLimits.backlogBytes	backlogBytes: number;
+name . RemoteLimits.caps	caps: JailLimits;
+name . RemoteLimits.defaults	defaults: JailLimits;
+name . RemoteLimits.down	down: number;
+name . RemoteLimits.floors	floors: Partial<JailLimits>;
+name . RemoteLimits.framesPerSecond	framesPerSecond: number;
+name . RemoteLimits.helloMs	helloMs: number;
+name . RemoteLimits.idleMs	idleMs: number;
+name . RemoteLimits.maintenanceRetrySeconds	maintenanceRetrySeconds: number;
+name . RemoteLimits.monitorMs	monitorMs: number;
+name . RemoteLimits.outputBurstBytes	outputBurstBytes: number;
+name . RemoteLimits.outputPerSecond	outputPerSecond: number;
+name . RemoteLimits.outputSeconds	outputSeconds: number;
+name . RemoteLimits.pingMs	pingMs: number;
+name . RemoteLimits.sessionMs	sessionMs: number;
+name . RemoteLimits.up	up: number;
+name . RemoteOptions	interface RemoteOptions { }
+name . RemoteOptions.audience	audience?: string | (() => string);
+name . RemoteOptions.engines	engines: string[];
+name . RemoteOptions.limits	limits?: LimitSettings;
+name . RemoteOptions.log	log?: (event: LogEvent) => void;
+name . RemoteOptions.maintenance	maintenance?: boolean;
+name . RemoteOptions.origins	origins: string[];
+name . RemoteOptions.path	path?: string;
+name . RemoteOptions.sandbox	sandbox: Sandbox;
+name . RemoteOptions.source	source?: string | false;
+name . RemoteOptions.token	token?: {};
+name . RemoteOptions.token.required	required: boolean;
+name . RemoteOptions.token.secret	secret: Uint8Array;
+name . RemoteOptions.trustedProxies	trustedProxies?: string[];
+name . SANDBOX_NAMES	const SANDBOX_NAMES: readonly [ "bubblewrap", "unsafe-process" ]
+name . SOURCE	const SOURCE = "https://github.com/paidia-dev/paidia"
+name . SUPERVISOR_LEAF	const SUPERVISOR_LEAF = "supervisor"
+name . Sandbox	interface Sandbox { }
+name . Sandbox.name	name: string;
+name . Sandbox.spawn	spawn(spec: JailSpec, limits: JailLimits): Promise<Jail>;
+name . Sandbox.unsafe	unsafe?: boolean;
+name . SandboxFlags	interface SandboxFlags { }
+name . SandboxFlags.bwrap	bwrap?: string | undefined;
+name . SandboxFlags.cgroup	cgroup?: string | undefined;
+name . SandboxFlags.sandbox	sandbox?: string | undefined;
+name . SandboxFlags.seccomp	seccomp?: string | undefined;
+name . VERSION	const VERSION = "0.1.0"
+name . bubblewrap	function bubblewrap(options: BubblewrapOptions): Sandbox;
+name . bubblewrapArgs	function bubblewrapArgs(spec: JailSpec, options: Pick<BubblewrapOptions, "workMiB" | "tmpMiB">, seccompFd: number): string[];
+name . checkFloors	function checkFloors(limits: Pick<RemoteLimits, "caps" | "floors" | "sessionMs" | "idleMs">): void;
+name . clientAddress	function clientAddress(peer: string, forwardedFor: string | undefined, trusted: BlockList | undefined): string;
+name . clientKey	function clientKey(address: string): string;
+name . control	function control(remote: Remote, line: string): ControlAnswer;
+name . defaultLimits	function defaultLimits(cpus: number, memoryBytes: number): RemoteLimits;
+name . isLoopbackAddress	function isLoopbackAddress(address: string): boolean;
+name . isLoopbackHost	function isLoopbackHost(host: string | undefined): boolean;
+name . listen	function listen(options: ListenOptions): Promise<Listening>;
+name . listenControl	function listenControl(path: string, remote: Remote): Promise<Control>;
+name . loadEngines	function loadEngines(dirs: readonly string[]): Promise<Map<string, Engine>>;
+name . memoryBudget	function memoryBudget(): Promise<number>;
+name . ownCgroup	function ownCgroup(mount?: string): Promise<string>;
+name . plainAddress	function plainAddress(address: string): string;
+name . prepareCgroupRoot	function prepareCgroupRoot(given?: string): Promise<string>;
+name . readLimits	function readLimits(file: string): Promise<LimitSettings>;
+name . sandboxFromFlags	function sandboxFromFlags(flags: SandboxFlags): Sandbox;
+name . serveEngines	function serveEngines(options: RemoteOptions): Promise<Remote>;
+name . startEngineServer	function startEngineServer(options: EngineServerOptions): Promise<EngineServer>;
+name . trustedList	function trustedList(ranges: readonly string[]): BlockList;
+name . unsafeProcess	function unsafeProcess(): Sandbox;

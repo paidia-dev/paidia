@@ -1,0 +1,79 @@
+export .	{"types":"./index.d.ts","default":"./index.js"}
+internal Produced	type Produced = Status | { status: Status; items?: Item[]; };
+name . ActionContext	interface ActionContext extends Omit<ProduceContext, "trigger" | "range" | "context" | "firstLine" | "stdin" | "argv" | "options" | "session" | "input"> { }
+name . ActionContext.action	action: string;
+name . ActionContext.args	args: unknown;
+name . ActionContext.item	item: string;
+name . CompletionItem	interface CompletionItem { }
+name . CompletionItem.additionalTextEdits	additionalTextEdits?: {}[];
+name . CompletionItem.additionalTextEdits.newText	newText: string;
+name . CompletionItem.additionalTextEdits.range	range: Range;
+name . CompletionItem.deprecated	deprecated?: boolean;
+name . CompletionItem.detail	detail?: string;
+name . CompletionItem.documentation	documentation?: string | { kind: "markdown" | "plaintext"; value: string; };
+name . CompletionItem.filterText	filterText?: string;
+name . CompletionItem.insertText	insertText?: string;
+name . CompletionItem.kind	kind?: number;
+name . CompletionItem.label	label: string;
+name . CompletionItem.sortText	sortText?: string;
+name . CompletionItem.textEdit	textEdit?: {};
+name . CompletionItem.textEdit.newText	newText: string;
+name . CompletionItem.textEdit.range	range: Range;
+name . ContextFile	interface ContextFile extends WireContextFile { }
+name . ContextFile.role	role: Exclude<WireContextFile["role"], "document">;
+name . Diagnostic	interface Diagnostic { }
+name . Diagnostic.code	code?: string | number;
+name . Diagnostic.message	message: string;
+name . Diagnostic.range	range: Range;
+name . Diagnostic.severity	severity?: 1 | 2 | 3 | 4;
+name . Diagnostic.source	source?: string;
+name . Document	interface Document { }
+name . Document.languageId	languageId: string;
+name . Document.text	text: string;
+name . Document.uri	uri: string;
+name . Document.version	version: number;
+name . Endpoint	interface Endpoint { }
+name . Endpoint.listen	listen(handler: (message: string) => void): void;
+name . Endpoint.post	post(message: string): void;
+name . HostInfo	interface HostInfo { }
+name . HostInfo.features	features: readonly string[];
+name . HostInfo.locale	locale?: string;
+name . Position	interface Position { }
+name . Position.character	character: number;
+name . Position.line	line: number;
+name . ProduceContext	interface ProduceContext { }
+name . ProduceContext.args	args?: unknown;
+name . ProduceContext.argv	argv?: string[];
+name . ProduceContext.context	context: ContextFile[];
+name . ProduceContext.document	document: Document;
+name . ProduceContext.emit	emit(items: Item[]): void;
+name . ProduceContext.firstLine	firstLine: number;
+name . ProduceContext.host	host: HostInfo;
+name . ProduceContext.input	input(prompt?: string): Promise<string | null>;
+name . ProduceContext.options	options: Record<string, string>;
+name . ProduceContext.range	range?: Range;
+name . ProduceContext.session	session?: string;
+name . ProduceContext.signal	signal: AbortSignal;
+name . ProduceContext.stdin	stdin?: string;
+name . ProduceContext.step	step(name: string): void;
+name . ProduceContext.trigger	trigger: Trigger;
+name . RpcError	class RpcError extends Error { }
+name . RpcError.code	readonly code: number;
+name . RpcError.new()	constructor(code: number, message: string);
+name . Server	interface Server { }
+name . Server.action	action?(ctx: ActionContext): Produced | Promise<Produced>;
+name . Server.capabilities	capabilities?: Record<string, unknown>;
+name . Server.completion	completion?(document: Document, position: Position): CompletionItem[] | Promise<CompletionItem[]>;
+name . Server.diagnose	diagnose?(document: Document): Diagnostic[] | Promise<Diagnostic[]>;
+name . Server.features	features?: string[];
+name . Server.hover	hover?(document: Document, position: Position): string | null | Promise<string | null>;
+name . Server.name	name: string;
+name . Server.outputs	outputs?: OutputDecl[];
+name . Server.produce	produce?: Record<string, (ctx: ProduceContext) => Produced | Promise<Produced>>;
+name . Server.release	release?(refs: string[], sessions: string[]): void;
+name . Server.requests	requests?: Record<string, (params: unknown, signal: AbortSignal) => unknown>;
+name . Server.reset	reset?(session?: string): void | Promise<void>;
+name . Server.version	version?: string;
+name . Status	type Status = "ok" | "error";
+name . serve	function serve(server: Server, endpoint?: Endpoint): void;
+name . stdioEndpoint	function stdioEndpoint(): Endpoint;

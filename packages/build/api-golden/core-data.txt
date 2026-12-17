@@ -1,0 +1,981 @@
+attribute ATTRIBUTES argv	{"type":"string","live":"remake","content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES attach	{"type":"boolean","live":"remake"}
+attribute ATTRIBUTES autorun	{"type":"boolean","live":"remake","content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES bands	{"type":"boolean","live":"update","content":{"fence":"default","static":true}}
+attribute ATTRIBUTES base	{"type":"string","live":"remake"}
+attribute ATTRIBUTES chrome	{"type":"string","live":"view","values":["full","none"]}
+attribute ATTRIBUTES depends-on	{"type":"words","live":"update","content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES diff	{"type":"boolean","live":"remake","content":{"fence":"default","static":true}}
+attribute ATTRIBUTES disable	{"type":"words","live":"update","values":["semantic-tokens","signature-help","inlay-hints","completion","hover"],"content":{"fence":"allow"}}
+attribute ATTRIBUTES editor	{"type":"string","live":"update","values":["none","plain","basic","full"],"content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES inputs	{"type":"words","live":"remake","values":["stdin","argv","options"],"content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES keymap	{"type":"string","live":"update","values":["default","vim"],"content":{"fence":"allow"}}
+attribute ATTRIBUTES label	{"type":"string","live":"update","content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES language	{"type":"string","live":"remake"}
+attribute ATTRIBUTES live	{"type":"words","live":"update","content":{"fence":"allow"}}
+attribute ATTRIBUTES load	{"type":"string","live":"view","values":["visible","idle","click","eager"]}
+attribute ATTRIBUTES markers	{"type":"string","live":"update","content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES name	{"type":"string","live":"view"}
+attribute ATTRIBUTES precompute	{"type":"boolean","live":"view","content":{"fence":"default","static":true}}
+attribute ATTRIBUTES readonly	{"type":"boolean","live":"update","property":"readOnly","content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES remote	{"type":"string","live":"remake"}
+attribute ATTRIBUTES run-timeout	{"type":"duration-ms","live":"update"}
+attribute ATTRIBUTES scope	{"type":"string","live":"remake"}
+attribute ATTRIBUTES session	{"type":"string","live":"update","content":{"fence":"allow"}}
+attribute ATTRIBUTES share	{"type":"string","live":"update"}
+attribute ATTRIBUTES start	{"type":"string","live":"update","values":["run","edit","focus"],"content":{"fence":"allow"}}
+attribute ATTRIBUTES storage	{"type":"string","live":"update","values":["none","local","session","indexeddb"]}
+attribute ATTRIBUTES storage-key	{"type":"string","live":"update"}
+attribute ATTRIBUTES tabs	{"type":"words","live":"view","content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES toolbar	{"type":"words","live":"view","content":{"fence":"allow"}}
+attribute ATTRIBUTES unstyled	{"type":"boolean","live":"view"}
+attribute CONTROL_ATTRIBUTES for	{"type":"string","live":"view","property":"htmlFor"}
+attribute CONTROL_ATTRIBUTES load	{"type":"string","live":"view","values":["visible","idle","click","eager"]}
+attribute CONTROL_ATTRIBUTES name	{"type":"string","live":"view"}
+attribute CONTROL_ATTRIBUTES output	{"type":"string","live":"view"}
+attribute CONTROL_ATTRIBUTES unstyled	{"type":"boolean","live":"view"}
+attribute GLOBAL_CONTENT id	{"fence":"default","upgrade":true,"static":true}
+attribute GLOBAL_CONTENT title	{"fence":"default","upgrade":true,"static":true}
+attribute ITEMS_ATTRIBUTES base	{"type":"string","live":"view"}
+attribute ITEMS_ATTRIBUTES chrome	{"type":"string","live":"view","values":["full","none"]}
+attribute ITEMS_ATTRIBUTES for	{"type":"string","live":"view","property":"htmlFor"}
+attribute ITEMS_ATTRIBUTES language	{"type":"string","live":"view"}
+attribute ITEMS_ATTRIBUTES load	{"type":"string","live":"view","values":["visible","idle","click","eager"]}
+attribute ITEMS_ATTRIBUTES output	{"type":"string","live":"view"}
+attribute ITEMS_ATTRIBUTES readonly	{"type":"boolean","live":"view","property":"readOnly"}
+attribute ITEMS_ATTRIBUTES unstyled	{"type":"boolean","live":"view"}
+attribute OUTPUT_ATTRIBUTES chrome	{"type":"string","live":"view","values":["full","none"]}
+attribute OUTPUT_ATTRIBUTES compare	{"type":"string","live":"view"}
+attribute OUTPUT_ATTRIBUTES controls	{"type":"boolean","live":"view"}
+attribute OUTPUT_ATTRIBUTES for	{"type":"string","live":"view","property":"htmlFor"}
+attribute OUTPUT_ATTRIBUTES layout	{"type":"string","live":"view","values":["unified","split"]}
+attribute OUTPUT_ATTRIBUTES load	{"type":"string","live":"view","values":["visible","idle","click","eager"]}
+attribute OUTPUT_ATTRIBUTES output	{"type":"string","live":"view"}
+attribute OUTPUT_ATTRIBUTES unstyled	{"type":"boolean","live":"view"}
+catalogue $lang	key
+catalogue @dir	key
+catalogue @name	key
+catalogue activate	key
+catalogue codeActions	key
+catalogue compareNone	key
+catalogue comparePinned	key
+catalogue compareWaiting	key
+catalogue copied	key
+catalogue copy	key
+catalogue copyOutput	key
+catalogue couldNotDraw	key
+catalogue couldNotRun	key
+catalogue couldNotRunWhy	key
+catalogue degraded	key
+catalogue download	key
+catalogue downloadSize	key
+catalogue downloadSvg	key
+catalogue downloadWords	key
+catalogue downloading	key
+catalogue downloadingPercent	key
+catalogue durationMinutes	key
+catalogue durationSeconds	key
+catalogue edit	key
+catalogue editorLabel	key
+catalogue editorLabelNamed	key
+catalogue engineFailed	key
+catalogue exampleN	key
+catalogue examples	key
+catalogue failed	key
+catalogue format	key
+catalogue graphLabel_one	key
+catalogue graphLabel_other	key
+catalogue hoverNoServer	key
+catalogue hoverServerStarting	key
+catalogue inputArgv	key
+catalogue inputCannotPause	key
+catalogue inputEnd	key
+catalogue inputFrom	key
+catalogue inputStdin	key
+catalogue inputTimed	key
+catalogue inputWaiting	key
+catalogue jsFallback	key
+catalogue keysIndent	key
+catalogue keysRun	key
+catalogue keysType	key
+catalogue layingOutGraph	key
+catalogue loadingLanguage	key
+catalogue markDeleted	key
+catalogue markInserted	key
+catalogue markMarked	key
+catalogue missingFeatures	key
+catalogue modCommand	key
+catalogue modControl	key
+catalogue needsRenderer	key
+catalogue nothingYet	key
+catalogue outputsLabel	key
+catalogue packageNotLoaded	key
+catalogue passed	key
+catalogue phraseClose	key
+catalogue phraseCodeActions	key
+catalogue phraseCompletions	key
+catalogue phraseControlCharacter	key
+catalogue phraseNoCodeActions	key
+catalogue phraseNoReferences	key
+catalogue phraseReferences	key
+catalogue phraseRenameTo	key
+catalogue phraseSelectionDeleted	key
+catalogue pin	key
+catalogue prelude	key
+catalogue preludeToggle_one	key
+catalogue preludeToggle_other	key
+catalogue pressRun	key
+catalogue progress	key
+catalogue progressTime	key
+catalogue refresh	key
+catalogue remoteCancel	key
+catalogue remoteCheckCancel	key
+catalogue remoteCheckConsent	key
+catalogue remoteCheckSend	key
+catalogue remoteCheckTitle	key
+catalogue remoteConsent	key
+catalogue remoteMaintenance	key
+catalogue remoteQueued	key
+catalogue remoteSend	key
+catalogue remoteTitle	key
+catalogue rename	key
+catalogue reset	key
+catalogue restarting	key
+catalogue run	key
+catalogue runOn	key
+catalogue running	key
+catalogue serverFailed	key
+catalogue serverStarting	key
+catalogue sessionLabel_one	key
+catalogue sessionLabel_other	key
+catalogue sessionLostCrash	key
+catalogue sessionLostTimeout	key
+catalogue sessionRerun	key
+catalogue sessionReset	key
+catalogue sessionRun	key
+catalogue sessionRunEdited	key
+catalogue sizeB	key
+catalogue sizeKB	key
+catalogue sizeMB	key
+catalogue srError	key
+catalogue srFinished	key
+catalogue srRunning	key
+catalogue srTimedOut	key
+catalogue starting	key
+catalogue stop	key
+catalogue stopped	key
+catalogue theLanguage	key
+catalogue timedOut	key
+catalogue timedOutOver	key
+catalogue timedOutStep	key
+catalogue timedOutStepOver	key
+catalogue uses	key
+catalogue vimKeys	key
+element paidia-control attribute for	string
+element paidia-control attribute load	string
+element paidia-control attribute name	string
+element paidia-control attribute output	string
+element paidia-control attribute unstyled	boolean
+element paidia-control css-property --pg-accent	
+element paidia-control css-property --pg-accent-fg	
+element paidia-control css-property --pg-active-line	
+element paidia-control css-property --pg-ansi-0	
+element paidia-control css-property --pg-ansi-1	
+element paidia-control css-property --pg-ansi-10	
+element paidia-control css-property --pg-ansi-11	
+element paidia-control css-property --pg-ansi-12	
+element paidia-control css-property --pg-ansi-13	
+element paidia-control css-property --pg-ansi-14	
+element paidia-control css-property --pg-ansi-15	
+element paidia-control css-property --pg-ansi-2	
+element paidia-control css-property --pg-ansi-3	
+element paidia-control css-property --pg-ansi-4	
+element paidia-control css-property --pg-ansi-5	
+element paidia-control css-property --pg-ansi-6	
+element paidia-control css-property --pg-ansi-7	
+element paidia-control css-property --pg-ansi-8	
+element paidia-control css-property --pg-ansi-9	
+element paidia-control css-property --pg-band-1	
+element paidia-control css-property --pg-band-2	
+element paidia-control css-property --pg-band-3	
+element paidia-control css-property --pg-band-4	
+element paidia-control css-property --pg-band-5	
+element paidia-control css-property --pg-band-6	
+element paidia-control css-property --pg-band-7	
+element paidia-control css-property --pg-band-8	
+element paidia-control css-property --pg-bg	
+element paidia-control css-property --pg-blue	
+element paidia-control css-property --pg-border	
+element paidia-control css-property --pg-border-width	
+element paidia-control css-property --pg-code-bg	
+element paidia-control css-property --pg-control-height	
+element paidia-control css-property --pg-cyan	
+element paidia-control css-property --pg-del	
+element paidia-control css-property --pg-editor-bg	
+element paidia-control css-property --pg-editor-border	
+element paidia-control css-property --pg-editor-gutters	
+element paidia-control css-property --pg-editor-padding-block	
+element paidia-control css-property --pg-editor-padding-inline	
+element paidia-control css-property --pg-editor-radius	
+element paidia-control css-property --pg-error	
+element paidia-control css-property --pg-fg	
+element paidia-control css-property --pg-focus	
+element paidia-control css-property --pg-font	
+element paidia-control css-property --pg-font-mono	
+element paidia-control css-property --pg-font-size-code	
+element paidia-control css-property --pg-font-size-ui	
+element paidia-control css-property --pg-gap	
+element paidia-control css-property --pg-green	
+element paidia-control css-property --pg-gutter	
+element paidia-control css-property --pg-highlight-read	
+element paidia-control css-property --pg-highlight-write	
+element paidia-control css-property --pg-hover	
+element paidia-control css-property --pg-indicator-color	
+element paidia-control css-property --pg-indicator-duration	
+element paidia-control css-property --pg-indicator-error	
+element paidia-control css-property --pg-indicator-size	
+element paidia-control css-property --pg-indicator-track	
+element paidia-control css-property --pg-indicator-width	
+element paidia-control css-property --pg-info	
+element paidia-control css-property --pg-ins	
+element paidia-control css-property --pg-line-height	
+element paidia-control css-property --pg-linked	
+element paidia-control css-property --pg-mark	
+element paidia-control css-property --pg-marked	
+element paidia-control css-property --pg-muted	
+element paidia-control css-property --pg-ok	
+element paidia-control css-property --pg-orange	
+element paidia-control css-property --pg-pad	
+element paidia-control css-property --pg-purple	
+element paidia-control css-property --pg-radius	
+element paidia-control css-property --pg-radius-control	
+element paidia-control css-property --pg-radius-inner	
+element paidia-control css-property --pg-radius-small	
+element paidia-control css-property --pg-red	
+element paidia-control css-property --pg-selection	
+element paidia-control css-property --pg-space-1	
+element paidia-control css-property --pg-space-2	
+element paidia-control css-property --pg-space-3	
+element paidia-control css-property --pg-space-4	
+element paidia-control css-property --pg-space-5	
+element paidia-control css-property --pg-space-6	
+element paidia-control css-property --pg-surface	
+element paidia-control css-property --pg-token-changed	
+element paidia-control css-property --pg-token-comment	
+element paidia-control css-property --pg-token-constant	
+element paidia-control css-property --pg-token-deleted	
+element paidia-control css-property --pg-token-function	
+element paidia-control css-property --pg-token-inserted	
+element paidia-control css-property --pg-token-keyword	
+element paidia-control css-property --pg-token-link	
+element paidia-control css-property --pg-token-parameter	
+element paidia-control css-property --pg-token-punctuation	
+element paidia-control css-property --pg-token-string	
+element paidia-control css-property --pg-token-string-expression	
+element paidia-control css-property --pg-token-type	
+element paidia-control css-property --pg-token-variable	
+element paidia-control css-property --pg-tooltip-bg	
+element paidia-control css-property --pg-tooltip-border	
+element paidia-control css-property --pg-tooltip-fg	
+element paidia-control css-property --pg-tooltip-font	
+element paidia-control css-property --pg-tooltip-radius	
+element paidia-control css-property --pg-warning	
+element paidia-control css-property --pg-yellow	
+element paidia-control event playground-bind	{ playground }
+element paidia-control member htmlFor	field string
+element paidia-control member load	field string
+element paidia-control member messages	field MessageOverrides | undefined
+element paidia-control member name	field string
+element paidia-control member output	field string
+element paidia-control member playground	field Playground | Element
+element paidia-control member unstyled	field boolean
+element paidia-control part activate	
+element paidia-control part activate-label	
+element paidia-control part code-actions	
+element paidia-control part code-actions-label	
+element paidia-control part diff	
+element paidia-control part diff-label	
+element paidia-control part edit	
+element paidia-control part edit-label	
+element paidia-control part examples	
+element paidia-control part format	
+element paidia-control part format-label	
+element paidia-control part keymap	
+element paidia-control part refresh	
+element paidia-control part refresh-label	
+element paidia-control part rename	
+element paidia-control part rename-label	
+element paidia-control part reset	
+element paidia-control part reset-label	
+element paidia-control part root	
+element paidia-control part run	
+element paidia-control part run-label	
+element paidia-control part run-size	
+element paidia-control part stop	
+element paidia-control part stop-label	
+element paidia-control slot run-icon	
+element paidia-control slot run-label	
+element paidia-control state busy	
+element paidia-control state disabled	
+element paidia-control state mounted	
+element paidia-control state pressed	
+element paidia-control state problem	
+element paidia-control state running	
+element paidia-control state unavailable	
+element paidia-items attribute base	string
+element paidia-items attribute chrome	string
+element paidia-items attribute for	string
+element paidia-items attribute language	string
+element paidia-items attribute load	string
+element paidia-items attribute output	string
+element paidia-items attribute readonly	boolean
+element paidia-items attribute unstyled	boolean
+element paidia-items css-property --pg-accent	
+element paidia-items css-property --pg-accent-fg	
+element paidia-items css-property --pg-active-line	
+element paidia-items css-property --pg-ansi-0	
+element paidia-items css-property --pg-ansi-1	
+element paidia-items css-property --pg-ansi-10	
+element paidia-items css-property --pg-ansi-11	
+element paidia-items css-property --pg-ansi-12	
+element paidia-items css-property --pg-ansi-13	
+element paidia-items css-property --pg-ansi-14	
+element paidia-items css-property --pg-ansi-15	
+element paidia-items css-property --pg-ansi-2	
+element paidia-items css-property --pg-ansi-3	
+element paidia-items css-property --pg-ansi-4	
+element paidia-items css-property --pg-ansi-5	
+element paidia-items css-property --pg-ansi-6	
+element paidia-items css-property --pg-ansi-7	
+element paidia-items css-property --pg-ansi-8	
+element paidia-items css-property --pg-ansi-9	
+element paidia-items css-property --pg-band-1	
+element paidia-items css-property --pg-band-2	
+element paidia-items css-property --pg-band-3	
+element paidia-items css-property --pg-band-4	
+element paidia-items css-property --pg-band-5	
+element paidia-items css-property --pg-band-6	
+element paidia-items css-property --pg-band-7	
+element paidia-items css-property --pg-band-8	
+element paidia-items css-property --pg-bg	
+element paidia-items css-property --pg-blue	
+element paidia-items css-property --pg-border	
+element paidia-items css-property --pg-border-width	
+element paidia-items css-property --pg-code-bg	
+element paidia-items css-property --pg-control-height	
+element paidia-items css-property --pg-cyan	
+element paidia-items css-property --pg-del	
+element paidia-items css-property --pg-editor-bg	
+element paidia-items css-property --pg-editor-border	
+element paidia-items css-property --pg-editor-gutters	
+element paidia-items css-property --pg-editor-padding-block	
+element paidia-items css-property --pg-editor-padding-inline	
+element paidia-items css-property --pg-editor-radius	
+element paidia-items css-property --pg-error	
+element paidia-items css-property --pg-fg	
+element paidia-items css-property --pg-focus	
+element paidia-items css-property --pg-font	
+element paidia-items css-property --pg-font-mono	
+element paidia-items css-property --pg-font-size-code	
+element paidia-items css-property --pg-font-size-ui	
+element paidia-items css-property --pg-gap	
+element paidia-items css-property --pg-green	
+element paidia-items css-property --pg-gutter	
+element paidia-items css-property --pg-highlight-read	
+element paidia-items css-property --pg-highlight-write	
+element paidia-items css-property --pg-hover	
+element paidia-items css-property --pg-indicator-color	
+element paidia-items css-property --pg-indicator-duration	
+element paidia-items css-property --pg-indicator-error	
+element paidia-items css-property --pg-indicator-size	
+element paidia-items css-property --pg-indicator-track	
+element paidia-items css-property --pg-indicator-width	
+element paidia-items css-property --pg-info	
+element paidia-items css-property --pg-ins	
+element paidia-items css-property --pg-line-height	
+element paidia-items css-property --pg-linked	
+element paidia-items css-property --pg-mark	
+element paidia-items css-property --pg-marked	
+element paidia-items css-property --pg-muted	
+element paidia-items css-property --pg-ok	
+element paidia-items css-property --pg-orange	
+element paidia-items css-property --pg-pad	
+element paidia-items css-property --pg-purple	
+element paidia-items css-property --pg-radius	
+element paidia-items css-property --pg-radius-control	
+element paidia-items css-property --pg-radius-inner	
+element paidia-items css-property --pg-radius-small	
+element paidia-items css-property --pg-red	
+element paidia-items css-property --pg-selection	
+element paidia-items css-property --pg-space-1	
+element paidia-items css-property --pg-space-2	
+element paidia-items css-property --pg-space-3	
+element paidia-items css-property --pg-space-4	
+element paidia-items css-property --pg-space-5	
+element paidia-items css-property --pg-space-6	
+element paidia-items css-property --pg-surface	
+element paidia-items css-property --pg-token-changed	
+element paidia-items css-property --pg-token-comment	
+element paidia-items css-property --pg-token-constant	
+element paidia-items css-property --pg-token-deleted	
+element paidia-items css-property --pg-token-function	
+element paidia-items css-property --pg-token-inserted	
+element paidia-items css-property --pg-token-keyword	
+element paidia-items css-property --pg-token-link	
+element paidia-items css-property --pg-token-parameter	
+element paidia-items css-property --pg-token-punctuation	
+element paidia-items css-property --pg-token-string	
+element paidia-items css-property --pg-token-string-expression	
+element paidia-items css-property --pg-token-type	
+element paidia-items css-property --pg-token-variable	
+element paidia-items css-property --pg-tooltip-bg	
+element paidia-items css-property --pg-tooltip-border	
+element paidia-items css-property --pg-tooltip-fg	
+element paidia-items css-property --pg-tooltip-font	
+element paidia-items css-property --pg-tooltip-radius	
+element paidia-items css-property --pg-warning	
+element paidia-items css-property --pg-yellow	
+element paidia-items event playground-bind	{ playground }
+element paidia-items event playground-render	{ width, height }
+element paidia-items member base	field string
+element paidia-items member chrome	field string
+element paidia-items member htmlFor	field string
+element paidia-items member items	field Item[]
+element paidia-items member language	field string
+element paidia-items member load	field string
+element paidia-items member messages	field MessageOverrides | undefined
+element paidia-items member output	field string
+element paidia-items member playground	field Playground | Element
+element paidia-items member readOnly	field boolean
+element paidia-items member snapshot	field RunInfo
+element paidia-items member unstyled	field boolean
+element paidia-items part action	
+element paidia-items part actions	
+element paidia-items part graph-save	
+element paidia-items part item	
+element paidia-items part item-ansi	
+element paidia-items part item-code	
+element paidia-items part item-compare	
+element paidia-items part item-custom	
+element paidia-items part item-diagnostics	
+element paidia-items part item-graph	
+element paidia-items part item-svg	
+element paidia-items part item-table	
+element paidia-items part item-text	
+element paidia-items part item-tree	
+element paidia-items part item-verdicts	
+element paidia-items part items	
+element paidia-items part root	
+element paidia-items state bound	
+element paidia-items state empty	
+element paidia-items state live	
+element paidia-items state stale	
+element paidia-output attribute chrome	string
+element paidia-output attribute compare	string
+element paidia-output attribute controls	boolean
+element paidia-output attribute for	string
+element paidia-output attribute layout	string
+element paidia-output attribute load	string
+element paidia-output attribute output	string
+element paidia-output attribute unstyled	boolean
+element paidia-output css-property --pg-accent	
+element paidia-output css-property --pg-accent-fg	
+element paidia-output css-property --pg-active-line	
+element paidia-output css-property --pg-ansi-0	
+element paidia-output css-property --pg-ansi-1	
+element paidia-output css-property --pg-ansi-10	
+element paidia-output css-property --pg-ansi-11	
+element paidia-output css-property --pg-ansi-12	
+element paidia-output css-property --pg-ansi-13	
+element paidia-output css-property --pg-ansi-14	
+element paidia-output css-property --pg-ansi-15	
+element paidia-output css-property --pg-ansi-2	
+element paidia-output css-property --pg-ansi-3	
+element paidia-output css-property --pg-ansi-4	
+element paidia-output css-property --pg-ansi-5	
+element paidia-output css-property --pg-ansi-6	
+element paidia-output css-property --pg-ansi-7	
+element paidia-output css-property --pg-ansi-8	
+element paidia-output css-property --pg-ansi-9	
+element paidia-output css-property --pg-band-1	
+element paidia-output css-property --pg-band-2	
+element paidia-output css-property --pg-band-3	
+element paidia-output css-property --pg-band-4	
+element paidia-output css-property --pg-band-5	
+element paidia-output css-property --pg-band-6	
+element paidia-output css-property --pg-band-7	
+element paidia-output css-property --pg-band-8	
+element paidia-output css-property --pg-bg	
+element paidia-output css-property --pg-blue	
+element paidia-output css-property --pg-border	
+element paidia-output css-property --pg-border-width	
+element paidia-output css-property --pg-code-bg	
+element paidia-output css-property --pg-control-height	
+element paidia-output css-property --pg-cyan	
+element paidia-output css-property --pg-del	
+element paidia-output css-property --pg-editor-bg	
+element paidia-output css-property --pg-editor-border	
+element paidia-output css-property --pg-editor-gutters	
+element paidia-output css-property --pg-editor-padding-block	
+element paidia-output css-property --pg-editor-padding-inline	
+element paidia-output css-property --pg-editor-radius	
+element paidia-output css-property --pg-error	
+element paidia-output css-property --pg-fg	
+element paidia-output css-property --pg-focus	
+element paidia-output css-property --pg-font	
+element paidia-output css-property --pg-font-mono	
+element paidia-output css-property --pg-font-size-code	
+element paidia-output css-property --pg-font-size-ui	
+element paidia-output css-property --pg-gap	
+element paidia-output css-property --pg-green	
+element paidia-output css-property --pg-gutter	
+element paidia-output css-property --pg-highlight-read	
+element paidia-output css-property --pg-highlight-write	
+element paidia-output css-property --pg-hover	
+element paidia-output css-property --pg-indicator-color	
+element paidia-output css-property --pg-indicator-duration	
+element paidia-output css-property --pg-indicator-error	
+element paidia-output css-property --pg-indicator-size	
+element paidia-output css-property --pg-indicator-track	
+element paidia-output css-property --pg-indicator-width	
+element paidia-output css-property --pg-info	
+element paidia-output css-property --pg-ins	
+element paidia-output css-property --pg-line-height	
+element paidia-output css-property --pg-linked	
+element paidia-output css-property --pg-mark	
+element paidia-output css-property --pg-marked	
+element paidia-output css-property --pg-muted	
+element paidia-output css-property --pg-ok	
+element paidia-output css-property --pg-orange	
+element paidia-output css-property --pg-pad	
+element paidia-output css-property --pg-purple	
+element paidia-output css-property --pg-radius	
+element paidia-output css-property --pg-radius-control	
+element paidia-output css-property --pg-radius-inner	
+element paidia-output css-property --pg-radius-small	
+element paidia-output css-property --pg-red	
+element paidia-output css-property --pg-selection	
+element paidia-output css-property --pg-space-1	
+element paidia-output css-property --pg-space-2	
+element paidia-output css-property --pg-space-3	
+element paidia-output css-property --pg-space-4	
+element paidia-output css-property --pg-space-5	
+element paidia-output css-property --pg-space-6	
+element paidia-output css-property --pg-surface	
+element paidia-output css-property --pg-token-changed	
+element paidia-output css-property --pg-token-comment	
+element paidia-output css-property --pg-token-constant	
+element paidia-output css-property --pg-token-deleted	
+element paidia-output css-property --pg-token-function	
+element paidia-output css-property --pg-token-inserted	
+element paidia-output css-property --pg-token-keyword	
+element paidia-output css-property --pg-token-link	
+element paidia-output css-property --pg-token-parameter	
+element paidia-output css-property --pg-token-punctuation	
+element paidia-output css-property --pg-token-string	
+element paidia-output css-property --pg-token-string-expression	
+element paidia-output css-property --pg-token-type	
+element paidia-output css-property --pg-token-variable	
+element paidia-output css-property --pg-tooltip-bg	
+element paidia-output css-property --pg-tooltip-border	
+element paidia-output css-property --pg-tooltip-fg	
+element paidia-output css-property --pg-tooltip-font	
+element paidia-output css-property --pg-tooltip-radius	
+element paidia-output css-property --pg-warning	
+element paidia-output css-property --pg-yellow	
+element paidia-output event playground-bind	{ playground }
+element paidia-output event playground-render	{ width, height }
+element paidia-output member chrome	field string
+element paidia-output member compare	field string
+element paidia-output member controls	field boolean
+element paidia-output member htmlFor	field string
+element paidia-output member layout	field string
+element paidia-output member load	field string
+element paidia-output member messages	field MessageOverrides | undefined
+element paidia-output member output	field string
+element paidia-output member playground	field Playground | Element
+element paidia-output member snapshot	field RunInfo
+element paidia-output member unstyled	field boolean
+element paidia-output part action	
+element paidia-output part actions	
+element paidia-output part degraded	
+element paidia-output part graph-save	
+element paidia-output part indicator	
+element paidia-output part indicator-arc	
+element paidia-output part indicator-cross	
+element paidia-output part indicator-track	
+element paidia-output part item	
+element paidia-output part item-ansi	
+element paidia-output part item-code	
+element paidia-output part item-compare	
+element paidia-output part item-custom	
+element paidia-output part item-diagnostics	
+element paidia-output part item-graph	
+element paidia-output part item-svg	
+element paidia-output part item-table	
+element paidia-output part item-text	
+element paidia-output part item-tree	
+element paidia-output part item-verdicts	
+element paidia-output part output	
+element paidia-output part placeholder	
+element paidia-output part refresh	
+element paidia-output part refresh-label	
+element paidia-output part remote	
+element paidia-output part remote-cancel	
+element paidia-output part remote-send	
+element paidia-output part remote-text	
+element paidia-output part root	
+element paidia-output part run	
+element paidia-output part run-label	
+element paidia-output part status	
+element paidia-output part stop	
+element paidia-output part stop-label	
+element paidia-output part title	
+element paidia-output part toolbar	
+element paidia-output slot refresh-icon	
+element paidia-output slot refresh-label	
+element paidia-output slot run-icon	
+element paidia-output slot run-label	
+element paidia-output slot stop-icon	
+element paidia-output slot stop-label	
+element paidia-output state bound	
+element paidia-output state seeded	
+element paidia-output state stale	
+element paidia-playground attribute argv	string
+element paidia-playground attribute attach	boolean
+element paidia-playground attribute autorun	boolean
+element paidia-playground attribute bands	boolean
+element paidia-playground attribute base	string
+element paidia-playground attribute chrome	string
+element paidia-playground attribute depends-on	string
+element paidia-playground attribute diff	boolean
+element paidia-playground attribute disable	string
+element paidia-playground attribute editor	string
+element paidia-playground attribute inputs	string
+element paidia-playground attribute keymap	string
+element paidia-playground attribute label	string
+element paidia-playground attribute language	string
+element paidia-playground attribute live	string
+element paidia-playground attribute load	string
+element paidia-playground attribute markers	string
+element paidia-playground attribute name	string
+element paidia-playground attribute precompute	boolean
+element paidia-playground attribute readonly	boolean
+element paidia-playground attribute remote	string
+element paidia-playground attribute run-timeout	number
+element paidia-playground attribute scope	string
+element paidia-playground attribute session	string
+element paidia-playground attribute share	string
+element paidia-playground attribute start	string
+element paidia-playground attribute storage	string
+element paidia-playground attribute storage-key	string
+element paidia-playground attribute tabs	string
+element paidia-playground attribute toolbar	string
+element paidia-playground attribute unstyled	boolean
+element paidia-playground css-property --pg-accent	
+element paidia-playground css-property --pg-accent-fg	
+element paidia-playground css-property --pg-active-line	
+element paidia-playground css-property --pg-ansi-0	
+element paidia-playground css-property --pg-ansi-1	
+element paidia-playground css-property --pg-ansi-10	
+element paidia-playground css-property --pg-ansi-11	
+element paidia-playground css-property --pg-ansi-12	
+element paidia-playground css-property --pg-ansi-13	
+element paidia-playground css-property --pg-ansi-14	
+element paidia-playground css-property --pg-ansi-15	
+element paidia-playground css-property --pg-ansi-2	
+element paidia-playground css-property --pg-ansi-3	
+element paidia-playground css-property --pg-ansi-4	
+element paidia-playground css-property --pg-ansi-5	
+element paidia-playground css-property --pg-ansi-6	
+element paidia-playground css-property --pg-ansi-7	
+element paidia-playground css-property --pg-ansi-8	
+element paidia-playground css-property --pg-ansi-9	
+element paidia-playground css-property --pg-band-1	
+element paidia-playground css-property --pg-band-2	
+element paidia-playground css-property --pg-band-3	
+element paidia-playground css-property --pg-band-4	
+element paidia-playground css-property --pg-band-5	
+element paidia-playground css-property --pg-band-6	
+element paidia-playground css-property --pg-band-7	
+element paidia-playground css-property --pg-band-8	
+element paidia-playground css-property --pg-bg	
+element paidia-playground css-property --pg-blue	
+element paidia-playground css-property --pg-border	
+element paidia-playground css-property --pg-border-width	
+element paidia-playground css-property --pg-code-bg	
+element paidia-playground css-property --pg-control-height	
+element paidia-playground css-property --pg-cyan	
+element paidia-playground css-property --pg-del	
+element paidia-playground css-property --pg-editor-bg	
+element paidia-playground css-property --pg-editor-border	
+element paidia-playground css-property --pg-editor-gutters	
+element paidia-playground css-property --pg-editor-padding-block	
+element paidia-playground css-property --pg-editor-padding-inline	
+element paidia-playground css-property --pg-editor-radius	
+element paidia-playground css-property --pg-error	
+element paidia-playground css-property --pg-fg	
+element paidia-playground css-property --pg-focus	
+element paidia-playground css-property --pg-font	
+element paidia-playground css-property --pg-font-mono	
+element paidia-playground css-property --pg-font-size-code	
+element paidia-playground css-property --pg-font-size-ui	
+element paidia-playground css-property --pg-gap	
+element paidia-playground css-property --pg-green	
+element paidia-playground css-property --pg-gutter	
+element paidia-playground css-property --pg-highlight-read	
+element paidia-playground css-property --pg-highlight-write	
+element paidia-playground css-property --pg-hover	
+element paidia-playground css-property --pg-indicator-color	
+element paidia-playground css-property --pg-indicator-duration	
+element paidia-playground css-property --pg-indicator-error	
+element paidia-playground css-property --pg-indicator-size	
+element paidia-playground css-property --pg-indicator-track	
+element paidia-playground css-property --pg-indicator-width	
+element paidia-playground css-property --pg-info	
+element paidia-playground css-property --pg-ins	
+element paidia-playground css-property --pg-line-height	
+element paidia-playground css-property --pg-linked	
+element paidia-playground css-property --pg-mark	
+element paidia-playground css-property --pg-marked	
+element paidia-playground css-property --pg-muted	
+element paidia-playground css-property --pg-ok	
+element paidia-playground css-property --pg-orange	
+element paidia-playground css-property --pg-pad	
+element paidia-playground css-property --pg-purple	
+element paidia-playground css-property --pg-radius	
+element paidia-playground css-property --pg-radius-control	
+element paidia-playground css-property --pg-radius-inner	
+element paidia-playground css-property --pg-radius-small	
+element paidia-playground css-property --pg-red	
+element paidia-playground css-property --pg-selection	
+element paidia-playground css-property --pg-space-1	
+element paidia-playground css-property --pg-space-2	
+element paidia-playground css-property --pg-space-3	
+element paidia-playground css-property --pg-space-4	
+element paidia-playground css-property --pg-space-5	
+element paidia-playground css-property --pg-space-6	
+element paidia-playground css-property --pg-surface	
+element paidia-playground css-property --pg-token-changed	
+element paidia-playground css-property --pg-token-comment	
+element paidia-playground css-property --pg-token-constant	
+element paidia-playground css-property --pg-token-deleted	
+element paidia-playground css-property --pg-token-function	
+element paidia-playground css-property --pg-token-inserted	
+element paidia-playground css-property --pg-token-keyword	
+element paidia-playground css-property --pg-token-link	
+element paidia-playground css-property --pg-token-parameter	
+element paidia-playground css-property --pg-token-punctuation	
+element paidia-playground css-property --pg-token-string	
+element paidia-playground css-property --pg-token-string-expression	
+element paidia-playground css-property --pg-token-type	
+element paidia-playground css-property --pg-token-variable	
+element paidia-playground css-property --pg-tooltip-bg	
+element paidia-playground css-property --pg-tooltip-border	
+element paidia-playground css-property --pg-tooltip-fg	
+element paidia-playground css-property --pg-tooltip-font	
+element paidia-playground css-property --pg-tooltip-radius	
+element paidia-playground css-property --pg-warning	
+element paidia-playground css-property --pg-yellow	
+element paidia-playground event change	
+element paidia-playground event input	
+element paidia-playground event playground-ask	{ output, prompt, run }
+element paidia-playground event playground-change	{ changes, value, by }
+element paidia-playground event playground-diagnostics	Diagnostic[]
+element paidia-playground event playground-items	ItemsDetail
+element paidia-playground event playground-link	{ ranges }
+element paidia-playground event playground-state	PlaygroundState
+element paidia-playground member activate	method
+element paidia-playground member attach	field boolean
+element paidia-playground member autorun	field boolean
+element paidia-playground member bands	field boolean
+element paidia-playground member base	field string
+element paidia-playground member chrome	field string
+element paidia-playground member defaultValue	field string
+element paidia-playground member dependsOn	field string
+element paidia-playground member diff	field boolean
+element paidia-playground member disable	field string
+element paidia-playground member editor	field string
+element paidia-playground member editorExtensions	field readonly unknown[] | (() => Promise<unknown>) | undefined
+element paidia-playground member examples	field Example[]
+element paidia-playground member focus	method
+element paidia-playground member form	field HTMLFormElement | null
+element paidia-playground member keymap	field string
+element paidia-playground member label	field string
+element paidia-playground member labels	field NodeList
+element paidia-playground member language	field string
+element paidia-playground member live	field Live
+element paidia-playground member load	field string
+element paidia-playground member markers	field string | Marker[]
+element paidia-playground member messages	field MessageOverrides | undefined
+element paidia-playground member name	field string
+element paidia-playground member playground	field Playground | undefined
+element paidia-playground member precompute	field boolean
+element paidia-playground member prelude	field string
+element paidia-playground member readOnly	field boolean
+element paidia-playground member ready	field Promise<Playground>
+element paidia-playground member remote	field string
+element paidia-playground member reset	method
+element paidia-playground member run	method
+element paidia-playground member runTimeout	field number
+element paidia-playground member scope	field string
+element paidia-playground member session	field string
+element paidia-playground member setup	field string
+element paidia-playground member share	field string
+element paidia-playground member start	field string
+element paidia-playground member stop	method
+element paidia-playground member storage	field StorageOption
+element paidia-playground member storageKey	field string
+element paidia-playground member tabs	field string
+element paidia-playground member tests	field string
+element paidia-playground member toolbar	field string
+element paidia-playground member unstyled	field boolean
+element paidia-playground member value	field string
+element paidia-playground part action	
+element paidia-playground part actions	
+element paidia-playground part activate	
+element paidia-playground part activate-label	
+element paidia-playground part argv	
+element paidia-playground part ask	
+element paidia-playground part ask-end	
+element paidia-playground part ask-line	
+element paidia-playground part ask-note	
+element paidia-playground part ask-prompt	
+element paidia-playground part code-actions	
+element paidia-playground part code-actions-label	
+element paidia-playground part copy	
+element paidia-playground part copy-label	
+element paidia-playground part degraded	
+element paidia-playground part download	
+element paidia-playground part download-label	
+element paidia-playground part edit	
+element paidia-playground part edit-label	
+element paidia-playground part editor	
+element paidia-playground part editor-content	
+element paidia-playground part editor-gutters	
+element paidia-playground part editor-line-numbers	
+element paidia-playground part editor-scroller	
+element paidia-playground part editor-tooltip	
+element paidia-playground part editor-view	
+element paidia-playground part examples	
+element paidia-playground part format	
+element paidia-playground part format-label	
+element paidia-playground part graph-save	
+element paidia-playground part indicator	
+element paidia-playground part indicator-arc	
+element paidia-playground part indicator-cross	
+element paidia-playground part indicator-track	
+element paidia-playground part input	
+element paidia-playground part item	
+element paidia-playground part item-ansi	
+element paidia-playground part item-code	
+element paidia-playground part item-compare	
+element paidia-playground part item-custom	
+element paidia-playground part item-diagnostics	
+element paidia-playground part item-graph	
+element paidia-playground part item-svg	
+element paidia-playground part item-table	
+element paidia-playground part item-text	
+element paidia-playground part item-tree	
+element paidia-playground part item-verdicts	
+element paidia-playground part keymap	
+element paidia-playground part language	
+element paidia-playground part note	
+element paidia-playground part option	
+element paidia-playground part output	
+element paidia-playground part placeholder	
+element paidia-playground part prelude-toggle	
+element paidia-playground part remote	
+element paidia-playground part remote-cancel	
+element paidia-playground part remote-send	
+element paidia-playground part remote-text	
+element paidia-playground part rename	
+element paidia-playground part rename-label	
+element paidia-playground part reset	
+element paidia-playground part reset-label	
+element paidia-playground part root	
+element paidia-playground part run	
+element paidia-playground part run-label	
+element paidia-playground part run-size	
+element paidia-playground part session	
+element paidia-playground part session-cell	
+element paidia-playground part session-label	
+element paidia-playground part session-lost	
+element paidia-playground part session-rerun	
+element paidia-playground part session-reset	
+element paidia-playground part status	
+element paidia-playground part stdin	
+element paidia-playground part stdin-note	
+element paidia-playground part stop	
+element paidia-playground part stop-label	
+element paidia-playground part tab	
+element paidia-playground part tabs	
+element paidia-playground part toolbar	
+element paidia-playground part uses	
+element paidia-playground part uses-link	
+element paidia-playground slot activate-icon	
+element paidia-playground slot activate-label	
+element paidia-playground slot code-actions-icon	
+element paidia-playground slot code-actions-label	
+element paidia-playground slot copy-icon	
+element paidia-playground slot copy-label	
+element paidia-playground slot diff-icon	
+element paidia-playground slot diff-label	
+element paidia-playground slot download-icon	
+element paidia-playground slot download-label	
+element paidia-playground slot edit-icon	
+element paidia-playground slot edit-label	
+element paidia-playground slot format-icon	
+element paidia-playground slot format-label	
+element paidia-playground slot rename-icon	
+element paidia-playground slot rename-label	
+element paidia-playground slot reset-icon	
+element paidia-playground slot reset-label	
+element paidia-playground slot run-icon	
+element paidia-playground slot run-label	
+element paidia-playground slot stop-icon	
+element paidia-playground slot stop-label	
+element paidia-playground slot toolbar	
+element paidia-playground state activating	
+element paidia-playground state asking	
+element paidia-playground state busy	
+element paidia-playground state edited	
+element paidia-playground state failed	
+element paidia-playground state fallback	
+element paidia-playground state idle	
+element paidia-playground state loading	
+element paidia-playground state mounted	
+element paidia-playground state problem	
+element paidia-playground state ready	
+element paidia-playground state restarting	
+element paidia-playground state running	
+element paidia-playground state server-ready	
+element paidia-playground state server-starting	
+element paidia-playground state stale	
+element paidia-playground state static	
+token --pg-accent-fg	themed
+token --pg-ansi-0	themed
+token --pg-ansi-10	themed
+token --pg-ansi-11	themed
+token --pg-ansi-12	themed
+token --pg-ansi-13	themed
+token --pg-ansi-14	themed
+token --pg-ansi-15	themed
+token --pg-ansi-7	themed
+token --pg-ansi-8	themed
+token --pg-ansi-9	themed
+token --pg-bg	themed
+token --pg-blue	themed
+token --pg-cyan	themed
+token --pg-fg	themed
+token --pg-font-mono	themed
+token --pg-green	themed
+token --pg-gutter	themed
+token --pg-muted	themed
+token --pg-orange	themed
+token --pg-purple	themed
+token --pg-radius	themed
+token --pg-red	themed
+token --pg-surface	themed
+token --pg-token-comment	themed
+token --pg-yellow	themed

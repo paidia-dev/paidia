@@ -115,6 +115,7 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D97](decisions/D97.md). Input during a run (2026-12-16)
 - [D98](decisions/D98.md). Sessions kept between runs (2026-12-16)
 - [D99](decisions/D99.md). Engines that run steps natively on a remote (W23, 2026-12-07)
+- [D102](decisions/D102.md). The release: the candidate's checks, the dry run, the notes and the account steps (2026-12-17)
 - [D103](decisions/D103.md). The translation rework (2026-12-05)
 - [D104](decisions/D104.md). The name Paidia (2026-12-05) *(the author's)*
 - [D105](decisions/D105.md). Sandbox levels (2026-12-05) *(the author's request; waves 1 and 2 built)*
