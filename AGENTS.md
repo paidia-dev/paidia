@@ -43,11 +43,8 @@ and not built:
 - deferred on 2026-12-11 until after the release candidate, or until someone needs it (D108):
   stepping, following, progress, tags and proof goals (D95); notes on code (D96); the framed
   embed, `embed.html` (D78, D88, D101);
-- deferred on 2026-12-11 until after 1.0.0 (D108): the engine's code loaded at the first admitted
-  start (D141; until then `kernel/registry.ts` keeps its `import()` outside a `load` property);
-  the rare item views (table, tree, verdicts) behind one shared chunk (D140); the command line as
-  a table, with its `--help` printed from it (D142); the catalogues in 19 languages (D103); the
-  snapshot seam (D100).
+- deferred on 2026-12-11 until after 1.0.0 (D108): the rare item views (table, tree, verdicts)
+  behind one shared chunk (D140); the catalogues in 19 languages (D103); the snapshot seam (D100).
 
 Next: 1.0.0, after the reviews' fix-ups of security (D149) and of the public API (D150). The release candidate is checked
 (D102: `checks.api-diff`, the publish dry run in `checks.npm`); publishing is the author's. The
@@ -133,7 +130,7 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 | `nix/inputs/` | the partition's inputs and their lock (D70) |
 | `packages/protocol/` | the wire: the manifest, JSON-RPC, every method as a frozen row (`methods.ts`), the items and their kinds; `schema.ts`, the one validator library; what a language package depends on (D77, D133); the root `@paidia/protocol` is `public.ts`, its names listed by hand, and `internal.ts` the rest, `@paidia/protocol/internal`, outside semver (D150) |
 | `packages/data/` | pure data over the protocol: the fence notation, the elements' attributes and what content may set (`attributes.ts`, D139; also the twelve `disable` words and the session name's pattern, D150), snapshots, items as Markdown and HTML, the composed document, the message catalogue; also the npm package `@paidia/data` (D67, D132, D135) |
-| `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only `index.ts` (D111, D141); engines, the peer that sends and serves each method by its row, the router, connections, the catalogue (D133) |
+| `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only `index.ts` (D111, D141); engines (until the first admitted start an engine's handle, `engine/handle.ts`, whose code is one lazy chunk, `engine/start.ts`, named by `engine/load.ts`, which also gives `prepareEngine`, D141), the peer that sends and serves each method by its row, the router, connections, the catalogue (D133) |
 | `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists the kernel and the build loop over (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
 | `packages/core/` | the model without a framework (`model/`, D137), the features and their table (`features/`, D117), the editor and its one extension point (`extend()`, D138; a part's `lines` also on the `plain` and `none` rungs, D152), the controls as data (`controls/`, D116), the highlighter (D112), the language-server session (D114), `createPlayground()`, translation (D103, D136) |
