@@ -14,6 +14,7 @@ name . BubblewrapOptions	interface BubblewrapOptions { }
 name . BubblewrapOptions.bwrap	bwrap?: string;
 name . BubblewrapOptions.cgroupRoot	cgroupRoot?: string;
 name . BubblewrapOptions.fileMiB	fileMiB?: number;
+name . BubblewrapOptions.landlock	landlock: string;
 name . BubblewrapOptions.openFiles	openFiles?: number;
 name . BubblewrapOptions.pids	pids?: number;
 name . BubblewrapOptions.pollMs	pollMs?: number;
@@ -21,6 +22,7 @@ name . BubblewrapOptions.prlimit	prlimit?: string;
 name . BubblewrapOptions.seccomp	seccomp: string;
 name . BubblewrapOptions.sh	sh?: string;
 name . BubblewrapOptions.tmpMiB	tmpMiB?: number;
+name . BubblewrapOptions.warn	warn?: (message: string) => void;
 name . BubblewrapOptions.workMiB	workMiB?: number;
 name . Jail	interface Jail { }
 name . Jail.exited	exited: Promise<JailExit>;
@@ -101,6 +103,7 @@ name . RemoteOptions.engines	engines: string[];
 name . RemoteOptions.limits	limits?: LimitSettings;
 name . RemoteOptions.log	log?: (event: LogEvent) => void;
 name . RemoteOptions.maintenance	maintenance?: boolean;
+name . RemoteOptions.mounts	mounts?: string[];
 name . RemoteOptions.origins	origins: string[];
 name . RemoteOptions.path	path?: string;
 name . RemoteOptions.sandbox	sandbox: Sandbox;
@@ -112,6 +115,7 @@ name . RemoteOptions.trustedProxies	trustedProxies?: string[];
 name . SOURCE	const SOURCE = "https://github.com/paidia-dev/paidia"
 name . Sandbox	interface Sandbox { }
 name . Sandbox.name	name: string;
+name . Sandbox.prepare	prepare?(): Promise<void>;
 name . Sandbox.spawn	spawn(spec: JailSpec, limits: JailLimits): Promise<Jail>;
 name . Sandbox.unsafe	unsafe?: boolean;
 name . VERSION	const VERSION: string
