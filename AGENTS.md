@@ -45,9 +45,9 @@ and not built:
   start (D141; until then `kernel/registry.ts` keeps its `import()` outside a `load` property);
   the rare item views (table, tree, verdicts) behind one shared chunk (D140); the command line as
   a table, with its `--help` printed from it (D142); the catalogues in 19 languages (D103); the
-  snapshot seam (D100).
+  snapshot seam (D100); a `stdin` part's template filling the stdin field (D150).
 
-Next: a review of security and of the public API, then 1.0.0. The release candidate is checked
+Next: 1.0.0, after the reviews' fix-ups of security (D149) and of the public API (D150). The release candidate is checked
 (D102: `checks.api-diff`, the publish dry run in `checks.npm`); publishing is the author's. The
 npm packages are `@paidia/core`, one per framework and the four scoped ones (D148).
 
@@ -129,21 +129,21 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 |---|---|
 | `flake.nix`, `modules/` | the Nix flake, one concern per module; `modules/templates/` and `modules/dev/` are the partition `full` (D70, `.claude/rules/nix.md`) |
 | `nix/inputs/` | the partition's inputs and their lock (D70) |
-| `packages/protocol/` | the wire: the manifest, JSON-RPC, every method as a frozen row (`methods.ts`), the items and their kinds; `schema.ts`, the one validator library; what a language package depends on (D77, D133) |
-| `packages/data/` | pure data over the protocol: the fence notation, the elements' attributes and what content may set (`attributes.ts`, D139), snapshots, items as Markdown and HTML, the composed document, the message catalogue; also the npm package `@paidia/data` (D67, D132, D135) |
+| `packages/protocol/` | the wire: the manifest, JSON-RPC, every method as a frozen row (`methods.ts`), the items and their kinds; `schema.ts`, the one validator library; what a language package depends on (D77, D133); the root `@paidia/protocol` is `public.ts`, its names listed by hand, and `internal.ts` the rest, `@paidia/protocol/internal`, outside semver (D150) |
+| `packages/data/` | pure data over the protocol: the fence notation, the elements' attributes and what content may set (`attributes.ts`, D139; also the twelve `disable` words and the session name's pattern, D150), snapshots, items as Markdown and HTML, the composed document, the message catalogue; also the npm package `@paidia/data` (D67, D132, D135) |
 | `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only `index.ts` (D111, D141); engines, the peer that sends and serves each method by its row, the router, connections, the catalogue (D133) |
 | `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists the kernel and the build loop over (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
 | `packages/core/` | the model without a framework (`model/`, D137), the features and their table (`features/`, D117), the editor and its one extension point (`extend()`, D138), the controls as data (`controls/`, D116), the highlighter (D112), the language-server session (D114), `createPlayground()`, translation (D103, D136) |
 | `packages/view/` | the views in plain DOM: parts that each watch their slice of the model, the regions and the item views as tables, the default sheets (D118, D126, D140) |
-| `packages/element/` | the custom elements, a small surface over the model (D139): shells, implementations on `packages/view`, the API (`api.ts`) and the modules (`modules.ts`) as data, the build, the loader and the embed for a CDN (D69, D108, D88, D135) |
+| `packages/element/` | the custom elements, a small surface over the model (D139): shells, implementations on `packages/view`, the API (`api.ts`) and the modules (`modules.ts`) as data, the build, the loader and the embed for a CDN (D69, D108, D88, D135); the notices of the code it bundles, as Markdown and JSON beside `element/` (`notices.ts`, D150) |
 | `packages/adapters/` | a wrapper per framework (D87, D89, D127), and `gen/`, which prints every generated file |
-| `packages/astro/`, `packages/markdown/` | the Astro integration (`inlineScripts`, D139); the Markdown and Vite plugins (D86) |
+| `packages/astro/`, `packages/markdown/` | the Astro integration (`inlineScripts`, D139); the Markdown and Vite plugins (D86) over one fence transform, `fences.ts`, also `@paidia/core/fences`, outside semver (D150) |
 | `packages/static/` | a playground as HTML, with no DOM (D86) |
 | `packages/themes/` | the theme presets and the builder page (D83) |
-| `packages/testing/` | helpers for browser tests, for any project (`@paidia/core/testing`, D69); the kernel's Node entry for a package's own tests (`@paidia/core/testing/node`, D148) |
+| `packages/testing/` | helpers for browser tests, for any project (`@paidia/core/testing`, D69); the kernel's Node entry for a package's own tests (`@paidia/core/testing/node`, D148); `serve-cli.ts`, the bin `paidia-test-server` (D150) |
 | `packages/worker/` | the library for a worker written in TypeScript, `serve()` (D77, D133) |
-| `packages/remote/` | the server that runs a site's engines in jails (D71, D142). AGPL-3.0-or-later |
+| `packages/remote/` | the server that runs a site's engines in jails (D71, D142); `public.ts`, the root's names by hand, and `testing.ts`, `@paidia/remote/testing`, outside semver (D150). AGPL-3.0-or-later |
 | `packages/build/` | the `paidia` command (`cli.ts`) and what it runs: packages, playgrounds directories, engines; the twelve npm packages from one table (`PACKAGES` in `npm-common.ts`), their builders and `npm-check.ts`; `api-surface.ts`, the public API against `api-golden/`; `release-notes.ts` (D67, D68, D82, D102, D135, D148) |
 | `packages/headers/`, `packages/serve/` | headers as data, rendered per host; a built directory served with them (D68, D75, D142) |
 | `packages/conformance/` | the conformance kit (D20); its echo fixture is 0BSD |
