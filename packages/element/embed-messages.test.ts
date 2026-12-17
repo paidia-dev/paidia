@@ -1,0 +1,192 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  dropper,
+  EMBED_EVENTS,
+  EMBED_MESSAGES,
+  type EmbedType,
+  fragmentOf,
+  isAnswer,
+  MAX_CODE,
+  readFragment,
+  readMessage,
+} from "./embed-messages.ts";
+
+/** One good message of each type, and the shapes each must refuse. */
+const CASES: Record<EmbedType, { good: object[]; wrong: object[] }> = {
+  ready: {
+    // Any version reads: the client names a mismatch.
+    good: [
+      { type: "ready", id: 0, version: 1 },
+      { type: "ready", id: 0, version: 2 },
+    ],
+    wrong: [
+      { type: "ready", id: 0 },
+      { type: "ready", id: 0, version: 0 },
+      { type: "ready", id: 1, version: 1 },
+      { type: "ready", id: 0, version: 1, remote: "x" },
+    ],
+  },
+  run: {
+    good: [
+      { type: "run", id: 1 },
+      { type: "run", id: 1, output: "check" },
+      { type: "run", id: 1, output: ["run", "check"] },
+    ],
+    wrong: [
+      { type: "run", id: 1, output: "Run!" },
+      { type: "run", id: 1, output: Array(65).fill("run") },
+      { type: "run", id: -1 },
+      { type: "run", id: 1.5 },
+      { type: "run", id: "1" },
+      { type: "run", id: 1, remote: "wss://evil.example/" },
+      { type: "run", id: 1, by: "reader" },
+    ],
+  },
+  setCode: {
+    good: [
+      { type: "setCode", id: 2, code: "" },
+      { type: "setCode", id: 2, code: "x".repeat(MAX_CODE) },
+    ],
+    wrong: [
+      { type: "setCode", id: 2 },
+      { type: "setCode", id: 2, code: 1 },
+      { type: "setCode", id: 2, code: "x".repeat(MAX_CODE + 1) },
+      { type: "setCode", id: 2, code: "x", provenance: "page" },
+    ],
+  },
+  getCode: {
+    good: [{ type: "getCode", id: 3 }],
+    wrong: [{ type: "getCode" }, { type: "getCode", id: 3, base: "https://evil.example/" }],
+  },
+  event: {
+    good: [
+      { type: "event", id: 4, name: "input", detail: { value: "x" } },
+      { type: "event", id: 5, name: "output", detail: { output: "run", status: "ok" } },
+    ],
+    wrong: [
+      { type: "event", id: 4, name: "input", detail: { value: 1 } },
+      { type: "event", id: 4, name: "input", detail: { value: "x", by: "reader" } },
+      { type: "event", id: 4, name: "change", detail: { value: "x" } },
+      { type: "event", id: 4, name: "output", detail: { value: "x", by: "reader" } },
+      { type: "event", id: 4, name: "output", detail: { output: "Run!", status: "ok" } },
+      { type: "event", id: 4, name: "click", detail: {} },
+      { type: "event", id: 4, name: "input" },
+    ],
+  },
+  result: {
+    good: [
+      { type: "result", id: 1, value: null },
+      { type: "result", id: 1, value: { outputs: {} } },
+    ],
+    wrong: [
+      { type: "result", id: 1 },
+      { type: "result", value: null },
+    ],
+  },
+  error: {
+    good: [{ type: "error", id: 1, code: "foreign-code", message: "press Run first" }],
+    wrong: [
+      { type: "error", id: 1, code: "", message: "m" },
+      { type: "error", id: 1, code: "c".repeat(65), message: "m" },
+      { type: "error", id: 1, code: "c" },
+      { type: "error", id: 1, code: "c", message: "m", stack: "s" },
+    ],
+  },
+};
+
+describe("the framed embed's messages (D101)", () => {
+  it("is one frozen table, a row per type of the closed set, each from one side", () => {
+    expect(Object.keys(EMBED_MESSAGES).sort()).toEqual(
+      ["error", "event", "getCode", "ready", "result", "run", "setCode"].sort(),
+    );
+    expect(Object.isFrozen(EMBED_MESSAGES)).toBe(true);
+    expect(Object.isFrozen(EMBED_MESSAGES.run)).toBe(true);
+    expect(Object.isFrozen(EMBED_EVENTS)).toBe(true);
+    expect(() => {
+      (EMBED_MESSAGES as Record<string, unknown>)["configure"] = { from: "parent" };
+    }).toThrow(TypeError);
+  });
+
+  for (const [type, { good, wrong }] of Object.entries(CASES)) {
+    const row = EMBED_MESSAGES[type as EmbedType];
+    const other = row.from === "page" ? "parent" : "page";
+    it(`reads ${type} from the ${row.from} only, and refuses each wrong shape`, () => {
+      for (const message of good) {
+        expect(readMessage(row.from, message), JSON.stringify(message)).toEqual({
+          ok: true,
+          message,
+        });
+        expect(readMessage(other, message)).toEqual({
+          ok: false,
+          reason: `a message of type ${type} from the wrong side`,
+        });
+      }
+      for (const message of wrong)
+        expect(readMessage(row.from, message), JSON.stringify(message)).toEqual({
+          ok: false,
+          reason: `a message of type ${type} of the wrong shape`,
+        });
+    });
+  }
+
+  it("refuses a message of no known type, an inherited type, and what is no object", () => {
+    const unknown = { ok: false, reason: "a message of no known type" };
+    for (const data of [
+      { type: "configure", id: 1 },
+      { type: "toString", id: 1 },
+      { type: "__proto__", id: 1 },
+      Object.create({ type: "run", id: 1 }),
+      { id: 1 },
+      null,
+      "run",
+      [{ type: "run", id: 1 }],
+    ])
+      expect(readMessage("parent", data)).toEqual(unknown);
+  });
+
+  it("checks each call's answer by its row", () => {
+    expect(isAnswer("getCode", "x")).toBe(true);
+    expect(isAnswer("getCode", 1)).toBe(false);
+    expect(isAnswer("setCode", null)).toBe(true);
+    expect(isAnswer("setCode", "")).toBe(false);
+    expect(
+      isAnswer("run", {
+        outputs: { run: { status: "failed", error: { code: "foreign-code", message: "m" } } },
+      }),
+    ).toBe(true);
+    expect(isAnswer("run", { outputs: { run: { status: "won" } } })).toBe(false);
+    expect(isAnswer("run", { outputs: {}, items: [] })).toBe(false);
+  });
+
+  it("writes the fragment and reads it back; refuses a fragment with any other key, twice a key or a wrong shape", () => {
+    const value = { language: "c++", code: "a & b = c#\n", lang: "de-CH" };
+    expect(readFragment(fragmentOf(value))).toEqual({ ok: true, value });
+    expect(fragmentOf({ language: "echo" })).toBe("#language=echo");
+    expect(readFragment("#language=echo")).toEqual({ ok: true, value: { language: "echo" } });
+    for (const hash of [
+      "#language=echo&remote=wss://evil.example/",
+      "#language=echo&base=https://evil.example/",
+      "#language=echo&sandbox=%7B%7D",
+      "#language=echo&language=other",
+      "#code=x",
+      "#language=",
+      "#language=a%20b",
+      "#language=echo&lang=x",
+      "",
+    ])
+      expect(readFragment(hash).ok, hash).toBe(false);
+  });
+});
+
+describe("dropper", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("warns once per reason", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const drop = dropper("side");
+    drop("a");
+    drop("a");
+    drop("b");
+    expect(warn.mock.calls).toEqual([["side: dropped a"], ["side: dropped b"]]);
+  });
+});

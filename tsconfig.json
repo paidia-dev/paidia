@@ -29,6 +29,7 @@
       "@paidia/core/items": ["./packages/element/items-api.ts"],
       "@paidia/core/controls": ["./packages/element/controls.ts"],
       "@paidia/core/loader": ["./packages/element/loader.ts"],
+      "@paidia/core/embed-frame": ["./packages/element/embed-frame.ts"],
       "@paidia/core/headers": ["./packages/headers/index.ts"],
       "@paidia/core/serve": ["./packages/serve/index.ts"],
       "@paidia/core/build": ["./packages/build/index.ts"],

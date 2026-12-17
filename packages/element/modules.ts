@@ -825,6 +825,26 @@ export const MODULES = {
     file: "../embed.js",
     reach: "kernel",
   },
+  "embed-frame": {
+    holds:
+      "the framed embed's client: a frame of a built directory's `embed/` page and its calls (D101), in `cdn/`",
+    by: ["the framing page's script"],
+    loads: "parse",
+    needs: [],
+    entry: "element/embed-frame.ts",
+    file: "../embed-frame.js",
+    reach: "page",
+  },
+  "embed-page": {
+    holds:
+      "the framed embed's page script: a playground from the URL's fragment, its parent's calls (D101), in `cdn/`",
+    by: ["`embed/index.html` of a built directory"],
+    loads: "parse",
+    needs: [],
+    entry: "element/embed-page.ts",
+    file: "../embed-page.js",
+    reach: "page",
+  },
 } as const satisfies Record<string, ModuleSpec>;
 
 export type ModuleName = keyof typeof MODULES;

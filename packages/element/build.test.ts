@@ -112,7 +112,8 @@ test("the protocol's schemas and lists are frozen as the page's file makes them"
 });
 
 test("each row has one file, and it holds the row's entry", () => {
-  const { embed: _, ...rows } = MODULES;
+  // The scripts of `cdn/` are `embed-build.ts`'s, which this build does not run.
+  const { embed: _, "embed-frame": _client, "embed-page": _page, ...rows } = MODULES;
   const table: Record<string, ModuleSpec> = rows;
   expect(problems(measure(dir, table), graph, table)).toEqual([]);
 });

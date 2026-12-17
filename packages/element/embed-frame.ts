@@ -1,0 +1,377 @@
+/**
+ * The framed embed's client (docs/plan.md D101, docs/framed-embed.md): a playground in a frame of
+ * the playgrounds' host, for a page that does not run the elements itself, and its handle.
+ *
+ *   import { embedFrame } from "@paidia/core/embed-frame";
+ *   const pg = embedFrame("#here", {
+ *     page: "https://play.example.org/paidia/embed/",
+ *     language: "python",
+ *     code: 'print("hi")',
+ *   });
+ *   pg.addEventListener("input", (e) => save(e.detail.value));
+ *   await pg.setCode('print("bye")');
+ *   await pg.run(); // refused (`foreign-code`) until the reader pressed Run on that code
+ *
+ * The frame is `page` (the `embed/` directory of a built directory, `paidia site --embed-page`)
+ * with the language and the code in its fragment, which no server sees. It has no `sandbox`
+ * attribute: the page is a document of another origin that holds the sandboxed frames itself.
+ *
+ * Messages (`embed-messages.ts`): only those whose `source` is the frame's window and whose origin
+ * is the page URL's are read. A message from another origin before the handshake (a redirect, a
+ * navigation) fails it with `origin`; after it, the message is dropped. The page's `ready` names
+ * its version (another fails the handshake with `version`); the client then makes one `getCode`,
+ * which pins the client's origin on the page's side, and `ready` resolves: the page tells its
+ * events only after that. A call made before then waits for it, and fails with the handshake's
+ * error if the handshake fails. Every call ends: it fails with `EmbedError` code `timeout` 10 s
+ * after it was made (`timeoutMs` changes it), with the page's code (`foreign-code`, …) when the
+ * page refuses it, and with `closed` after `destroy()`.
+ */
+import {
+  CALL_TIMEOUT_MS,
+  type CallResult,
+  type CallType,
+  dropper,
+  EMBED_VERSION,
+  type EmbedEventDetail,
+  type EmbedEventName,
+  type EmbedMessage,
+  type EmbedRunResult,
+  fragmentOf,
+  isAnswer,
+  isLang,
+  MAX_CODE,
+  readFragment,
+  readMessage,
+  type SentBy,
+} from "./embed-messages.ts";
+
+export type { EmbedEventDetail, EmbedEventName, EmbedRunResult } from "./embed-messages.ts";
+
+export interface EmbedFrameOptions {
+  /** The framed embed's page: the URL of `embed/` in a built directory, resolved against the document's. */
+  page: string | URL;
+  /** The language package: a name or an alias of the directory's index. */
+  language: string;
+  /** The program the playground starts with: foreign to the page, so it runs on the reader's press. */
+  code?: string;
+  /**
+   * The language of the texts the reader meets (default: the document's `lang`, when it is a tag
+   * the page takes; else none).
+   */
+  lang?: string;
+  /** The frame's accessible name (default: the language). */
+  title?: string;
+}
+
+export interface EmbedCallOptions {
+  /** Milliseconds before the call fails with `timeout` (default 10 000). */
+  timeoutMs?: number;
+}
+
+/**
+ * A call the page refused or did not answer: `code` is the page's (`foreign-code`, …), `timeout`,
+ * `closed`, or the handshake's `origin` or `version`.
+ */
+export class EmbedError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "EmbedError";
+    this.code = code;
+  }
+}
+
+/** The events of an `EmbedFrame`, each a `CustomEvent` whose detail the page's message gave. */
+export type EmbedFrameEventMap = { [N in EmbedEventName]: CustomEvent<EmbedEventDetail<N>> };
+
+/** A call from the moment it is made: its timer runs from then, sent or not. */
+interface Call {
+  type: CallType;
+  message: Record<string, unknown>;
+  resolve(value: unknown): void;
+  reject(error: EmbedError): void;
+  timer: ReturnType<typeof setTimeout>;
+  /** Its id once sent. */
+  id?: number;
+}
+
+/** A playground in a frame, and the calls a framing page makes of it. */
+export class EmbedFrame extends EventTarget {
+  /** The frame: put it where the playground goes, size it with the page's CSS. */
+  readonly frame: HTMLIFrameElement;
+  /**
+   * Resolves when the page listens and the channel is pinned both ways; fails with the handshake's
+   * error (`origin`, `version`, `timeout`, `closed`), as every call made before it does.
+   */
+  readonly ready: Promise<void>;
+  /** The page's origin, from its URL: a message from any other is not the page's. */
+  readonly #origin: string;
+  #next = 1;
+  /** Calls made and not yet sent: they wait for the handshake. */
+  readonly #waiting = new Set<Call>();
+  /** Calls sent, by id. */
+  readonly #sent = new Map<number, Call>();
+  #state: "opening" | "open" | "failed" = "opening";
+  #handshaking = false;
+  #failure: EmbedError | undefined;
+  readonly #warn = dropper("embed-frame");
+  readonly #listener = (event: MessageEvent) => this.#receive(event);
+  #settle!: { resolve(): void; reject(error: EmbedError): void };
+
+  /** Use `embedFrame()`. `origin` is the page's, from its URL. */
+  constructor(frame: HTMLIFrameElement, origin: string) {
+    super();
+    this.frame = frame;
+    this.#origin = origin;
+    this.ready = new Promise((resolve, reject) => {
+      this.#settle = { resolve, reject };
+    });
+    // A page that never answers: nobody may be awaiting `ready`, and that is no error.
+    this.ready.catch(() => {});
+    addEventListener("message", this.#listener);
+  }
+
+  /**
+   * Runs the code (`by: "host"`), all of it or the `output` named (one id or several), as the
+   * element's `run(output)`. Refused with `foreign-code` until the reader pressed Run on that text.
+   */
+  run(output?: string | readonly string[], options?: EmbedCallOptions): Promise<EmbedRunResult> {
+    return this.#call("run", output === undefined ? {} : { output }, options);
+  }
+
+  /** Replaces the code with `code`, foreign to the page. */
+  async setCode(code: string, options?: EmbedCallOptions): Promise<void> {
+    checkCode(code, "setCode(code)");
+    await this.#call("setCode", { code }, options);
+  }
+
+  /** The code as the reader sees it. */
+  getCode(options?: EmbedCallOptions): Promise<string> {
+    return this.#call("getCode", {}, options);
+  }
+
+  /** Removes the frame and stops listening; the calls not yet answered fail with `closed`. */
+  destroy(): void {
+    removeEventListener("message", this.#listener);
+    this.frame.remove();
+    const closed = new EmbedError("closed", "the embed's frame was removed");
+    this.#fail(closed);
+    for (const call of [...this.#sent.values()]) this.#end(call).reject(closed);
+  }
+
+  /**
+   * Makes a call: checked against the table, timed from now, sent once the handshake is done (the
+   * handshake's own at once), and failed with the handshake's error if it fails.
+   */
+  #call<T extends CallType>(
+    type: T,
+    params: object,
+    options: EmbedCallOptions = {},
+    handshake = false,
+  ): Promise<CallResult<T>> {
+    const timeoutMs = options.timeoutMs ?? CALL_TIMEOUT_MS;
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0)
+      return Promise.reject(
+        new TypeError(`EmbedFrame.${type}: timeoutMs is ${timeoutMs}, not a number above zero`),
+      );
+    const message = { ...params, type, id: 1 };
+    if (!readMessage("parent", message).ok)
+      return Promise.reject(
+        new TypeError(`EmbedFrame.${type}: ${JSON.stringify(params)} is no call the page takes`),
+      );
+    if (this.#failure) return Promise.reject(this.#failure);
+    return new Promise((resolve, reject) => {
+      const call: Call = {
+        type,
+        message,
+        resolve: resolve as (value: unknown) => void,
+        reject,
+        timer: setTimeout(() => {
+          this.#end(call).reject(
+            new EmbedError("timeout", `the embed's page did not answer ${type} in ${timeoutMs} ms`),
+          );
+        }, timeoutMs),
+      };
+      if (this.#state === "open" || handshake) this.#send(call);
+      else this.#waiting.add(call);
+    });
+  }
+
+  #send(call: Call): void {
+    call.id = this.#next++;
+    this.#sent.set(call.id, call);
+    this.frame.contentWindow?.postMessage({ ...call.message, id: call.id }, this.#origin);
+  }
+
+  /** The call taken out of every list, its timer stopped. */
+  #end(call: Call): Call {
+    clearTimeout(call.timer);
+    this.#waiting.delete(call);
+    if (call.id !== undefined) this.#sent.delete(call.id);
+    return call;
+  }
+
+  /** The handshake failed: `ready` and every call still waiting fail with `error`. */
+  #fail(error: EmbedError): void {
+    if (this.#failure) return;
+    this.#failure = error;
+    this.#state = "failed";
+    this.#settle.reject(error);
+    for (const call of [...this.#waiting]) this.#end(call).reject(error);
+  }
+
+  #receive(event: MessageEvent): void {
+    // Another window's message is for someone else.
+    if (event.source === null || event.source !== this.frame.contentWindow) return;
+    if (event.origin !== this.#origin) {
+      // The frame went elsewhere (a redirect, a navigation): before the handshake, that ends it.
+      if (this.#state === "opening")
+        this.#fail(
+          new EmbedError("origin", `the embed's frame is on ${event.origin}, not ${this.#origin}`),
+        );
+      else this.#warn("a message from another origin than the page's");
+      return;
+    }
+    const read = readMessage("page", event.data);
+    if (!read.ok) {
+      this.#warn(read.reason);
+      return;
+    }
+    const handle = this.#on[read.message.type] as (message: EmbedMessage) => void;
+    handle(read.message);
+  }
+
+  /** What the client does with each message the page sends. */
+  readonly #on: { [K in SentBy<"page">]: (message: EmbedMessage<K>) => void } = {
+    ready: (message) => {
+      if (this.#state !== "opening" || this.#handshaking) {
+        this.#warn("a second ready");
+        return;
+      }
+      if (message.version !== EMBED_VERSION) {
+        this.#fail(
+          new EmbedError(
+            "version",
+            `the embed's page speaks version ${message.version}, this client ${EMBED_VERSION}`,
+          ),
+        );
+        return;
+      }
+      this.#handshaking = true;
+      // The handshake: a first call, which pins this page's origin on the page's side.
+      this.#call("getCode", {}, {}, true).then(
+        () => {
+          if (this.#state !== "opening") return;
+          this.#state = "open";
+          this.#settle.resolve();
+          for (const call of [...this.#waiting]) {
+            this.#waiting.delete(call);
+            this.#send(call);
+          }
+        },
+        (error: EmbedError) => this.#fail(error),
+      );
+    },
+    event: (message) => {
+      if (this.#state !== "open") this.#warn("an event before ready");
+      else this.dispatchEvent(new CustomEvent(message.name, { detail: message.detail }));
+    },
+    result: (message) => {
+      const call = this.#sent.get(message.id);
+      if (call === undefined) this.#warn("an answer to no call");
+      else if (!isAnswer(call.type, message.value))
+        this.#warn(`an answer to ${call.type} of the wrong shape`);
+      else this.#end(call).resolve(message.value);
+    },
+    error: (message) => {
+      const call = this.#sent.get(message.id);
+      if (call === undefined) this.#warn("an answer to no call");
+      else this.#end(call).reject(new EmbedError(message.code, message.message));
+    },
+  };
+
+  /** As `EventTarget`'s, typed by `EmbedFrameEventMap`. */
+  override addEventListener<K extends EmbedEventName>(
+    type: K,
+    listener: (this: EmbedFrame, event: EmbedFrameEventMap[K]) => unknown,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  override addEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  override addEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | AddEventListenerOptions,
+  ): void {
+    super.addEventListener(type, listener, options);
+  }
+
+  override removeEventListener<K extends EmbedEventName>(
+    type: K,
+    listener: (this: EmbedFrame, event: EmbedFrameEventMap[K]) => unknown,
+    options?: boolean | EventListenerOptions,
+  ): void;
+  override removeEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | EventListenerOptions,
+  ): void;
+  override removeEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | EventListenerOptions,
+  ): void {
+    super.removeEventListener(type, listener, options);
+  }
+}
+
+function checkCode(code: unknown, what: string): void {
+  if (typeof code !== "string" || code.length > MAX_CODE)
+    throw new TypeError(`${what} is not a string of at most ${MAX_CODE} characters`);
+}
+
+/**
+ * A frame of the framed embed's page with `options.language` and `options.code`, appended to
+ * `target` (an element, or a selector of one), and its handle. A wrong argument is a `TypeError`
+ * that names it.
+ */
+export function embedFrame(target: Element | string, options: EmbedFrameOptions): EmbedFrame {
+  const parent = typeof target === "string" ? document.querySelector(target) : target;
+  if (!(parent instanceof Element))
+    throw new TypeError(`embedFrame: target is ${JSON.stringify(String(target))}, not an element`);
+  let page: URL;
+  try {
+    page = new URL(options.page, document.baseURI);
+  } catch {
+    throw new TypeError(
+      `embedFrame: options.page is ${JSON.stringify(String(options.page))}, not a URL`,
+    );
+  }
+  if (page.protocol !== "https:" && page.protocol !== "http:")
+    throw new TypeError(`embedFrame: options.page is ${page.href}, not an http: or https: URL`);
+  if (options.code !== undefined) checkCode(options.code, "embedFrame: options.code");
+  const own = document.documentElement.lang;
+  const lang = options.lang ?? (own && isLang(own) ? own : undefined);
+  page.hash = fragmentOf({
+    language: options.language,
+    ...(options.code === undefined ? {} : { code: options.code }),
+    ...(lang === undefined ? {} : { lang }),
+  });
+  if (options.lang !== undefined && !isLang(options.lang))
+    throw new TypeError(
+      `embedFrame: options.lang is ${JSON.stringify(options.lang)}, not a language tag`,
+    );
+  if (!readFragment(page.hash).ok)
+    throw new TypeError(
+      `embedFrame: options.language is ${JSON.stringify(options.language)}, no language name the page takes`,
+    );
+  const frame = document.createElement("iframe");
+  frame.title = options.title ?? options.language;
+  frame.src = page.href;
+  const handle = new EmbedFrame(frame, page.origin);
+  parent.append(frame);
+  return handle;
+}

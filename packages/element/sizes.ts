@@ -76,7 +76,8 @@ export interface ModuleSize {
 
 export interface Report {
   /**
-   * Brotli bytes of every file in the directory, and when there of `../embed.js` and each script of
+   * Brotli bytes of every file in the directory, and when there of the scripts of `cdn/` a row names
+   * (`../embed.js`, `../embed-frame.js`, `../embed-page.js`) and each script of
    * `../mapped/` (as `../mapped/<file>`, which only a page's sizes count).
    */
   files: Record<string, number>;
@@ -92,7 +93,9 @@ const PACKAGE = "echo";
 
 export function measure(dir: string, modules: Record<string, ModuleSpec> = ALL): Report {
   const built = readdirSync(dir).filter((n) => /\.(js|css)$/.test(n));
-  if (existsSync(join(dir, "..", "embed.js"))) built.push("../embed.js");
+  // The scripts of `cdn/` beside the directory that a row names (`embed.js`, the framed embed's).
+  for (const { file } of Object.values(modules))
+    if (file?.startsWith("../") && existsSync(join(dir, file))) built.push(file);
   const mapped = join(dir, "..", "mapped");
   const copies = existsSync(mapped)
     ? readdirSync(mapped)
@@ -142,7 +145,7 @@ export function problems(
         found.push(`${module} (in ${file}): no row of modules.ts names it`);
   for (const [name, { entry }] of rows) {
     const own = report.modules[name]?.own;
-    // A sheet and `embed.js` are no part of the bundler's graph.
+    // A sheet and the scripts of `cdn/` are no part of the bundler's graph.
     const holds =
       own !== undefined && (graph[own]?.modules.some((module) => isEntry(module, entry)) ?? true);
     if (!holds) found.push(`${name}: no built file for ${entry}`);

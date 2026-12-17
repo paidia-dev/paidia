@@ -33,6 +33,7 @@
     "packages/element/items-api.ts",
     "packages/element/controls.ts",
     "packages/element/loader.ts",
+    "packages/element/embed-frame.ts",
     "packages/serve",
     "packages/build/index.ts",
     "packages/build/copy-site.ts",

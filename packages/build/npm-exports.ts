@@ -29,6 +29,8 @@ export const EXPORTS = {
   "./loader": "./dist/element/loader.js",
   // The one script of a page with no build holds the hashes of `cdn/`, so it is there (D88).
   "./embed": "./cdn/embed.js",
+  // The framed embed's client (D101); `cdn/embed-frame.js` is the same for a page with no build.
+  "./embed-frame": "./dist/element/embed-frame.js",
   "./static.css": "./dist/element/static.css",
   "./headers": "./dist/headers/index.js",
   "./serve": { types: "./dist/serve/index.d.ts", node: "./dist/serve/index.js" },

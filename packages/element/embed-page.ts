@@ -1,0 +1,137 @@
+/**
+ * The framed embed's page (docs/plan.md D101): the script of `embed/index.html` in a built
+ * directory (`embedPageDocument()` of `packages/build/site.ts`), `embed/page.js`, after `../element/define.js`;
+ * `embed-build.ts` builds it as `cdn/embed-page.js`, and `paidia site --embed-page` copies it
+ * there. It makes one `<paidia-playground>` from its URL's
+ * fragment (`#language=…&code=…&lang=…`, `readFragment`) and answers its parent's calls
+ * (`embed-messages.ts`).
+ *
+ * - The code is foreign: it came from the framing page. It runs on the reader's press of Run;
+ *   the parent's `run()` is the site's call (`by: "host"`), which the kernel refuses with
+ *   `foreign-code` until the reader has pressed Run on that text (D109).
+ * - It configures nothing: no remote (`remote="off"`), no base, no sandbox setting. The page
+ *   runs at the default, whatever its fragment or a message says.
+ * - It reads a message only when its `source` is `window.parent`, and after the first that reads
+ *   as a call, only from that call's origin, to which it sends every answer and event. Before
+ *   that it says nothing but `ready`, which holds only the table's version.
+ * - The toolbar is Run and Stop: Reset would go back to the page's own text, which is empty.
+ */
+import type { RunResult } from "../data/snapshot.ts";
+import {
+  type CallResult,
+  type CallType,
+  dropper,
+  EMBED_VERSION,
+  type EmbedEventDetail,
+  type EmbedEventName,
+  type EmbedMessage,
+  type EmbedRunResult,
+  readFragment,
+  readMessage,
+} from "./embed-messages.ts";
+import type { PaidiaPlaygroundElement } from "./generated/elements.ts";
+
+/** What a run comes to, as the parent is told: each output's status and error. */
+function summary(result: RunResult): EmbedRunResult {
+  return {
+    outputs: Object.fromEntries(
+      Object.entries(result.outputs).map(([id, { status, error }]) => [
+        id,
+        { status, ...(error ? { error: { code: error.code, message: error.message } } : {}) },
+      ]),
+    ),
+  };
+}
+
+/** The page's code, a playground and a channel to the parent. */
+function start(): void {
+  const warn = dropper("embed page");
+  const read = readFragment(location.hash);
+  if (!read.ok) {
+    console.error(`embed page: the URL's fragment is refused (${read.reason}); nothing is shown`);
+    return;
+  }
+  const { language, code, lang } = read.value;
+  if (lang !== undefined) document.documentElement.lang = lang;
+  // The page is the playground: no margin around it. A constructed sheet, as the elements' own:
+  // the page's policy allows no inline style.
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("body{margin:0}");
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  const element = document.createElement("paidia-playground") as PaidiaPlaygroundElement;
+  element.setAttribute("language", language);
+  element.setAttribute("remote", "off");
+  element.setAttribute("toolbar", "run stop");
+  element.setAttribute("load", "eager");
+  document.body.append(element);
+  const model = element.ready;
+  // The fragment's code, foreign, before any call is answered.
+  const loaded = model.then((playground) => {
+    if (code !== undefined) playground.loadText(code, { provenance: "foreign" });
+  });
+
+  const parent = window.parent;
+  if (parent === window) return;
+  let origin: string | undefined;
+  let next = 1;
+  const send = (message: EmbedMessage<"result" | "error" | "event">) => {
+    if (origin !== undefined) parent.postMessage(message, origin);
+  };
+  const tell = <N extends EmbedEventName>(name: N, detail: EmbedEventDetail<N>) =>
+    send({ type: "event", id: next++, name, detail } as EmbedMessage<"event">);
+
+  const calls: { [K in CallType]: (message: EmbedMessage<K>) => Promise<CallResult<K>> } = {
+    run: async ({ output }) => summary(await element.run(output)),
+    setCode: async ({ code: text }) => {
+      (await model).loadText(text, { provenance: "foreign" });
+      return null;
+    },
+    getCode: async () => element.value,
+  };
+
+  addEventListener("message", (event) => {
+    // Another window's message (the sandboxed frames') is not for this script.
+    if (event.source !== parent) return;
+    if (origin !== undefined && event.origin !== origin) {
+      warn("a message from another origin than the parent's first");
+      return;
+    }
+    const message = readMessage("parent", event.data);
+    if (!message.ok) {
+      warn(message.reason);
+      return;
+    }
+    origin ??= event.origin;
+    const { type, id } = message.message;
+    const call = calls[type] as (message: EmbedMessage) => Promise<unknown>;
+    loaded
+      .then(() => call(message.message))
+      .then(
+        (value) => send({ type: "result", id, value }),
+        (error: unknown) =>
+          send({
+            type: "error",
+            id,
+            code:
+              typeof (error as { code?: unknown })?.code === "string"
+                ? (error as { code: string }).code.slice(0, 64)
+                : "error",
+            message: String((error as { message?: unknown })?.message ?? error).slice(0, 4000),
+          }),
+      );
+  });
+  // The reader's edits, as the element's `input`; the parent's own `setCode` is not told back.
+  element.addEventListener("playground-change", ({ detail }) => {
+    if (detail.by === "reader") tell("input", { value: detail.value });
+  });
+  element.addEventListener("playground-items", ({ detail }) => {
+    if (detail.final) tell("output", { output: detail.output, status: detail.status });
+  });
+  parent.postMessage(
+    { type: "ready", id: 0, version: EMBED_VERSION } satisfies EmbedMessage<"ready">,
+    "*",
+  );
+}
+
+// On the page (a test imports nothing of it).
+if (typeof document !== "undefined") start();

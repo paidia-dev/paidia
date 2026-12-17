@@ -170,7 +170,8 @@ editor and a site's own extensions); npm installs them.
 - \`/highlight\`, \`/items\` (items checked and printed, no DOM), \`/controls\` (the toolbar's
   buttons as data).
 - \`/loader\` (\`defineFrom()\`: the elements from a CDN, every file checked by hash) and \`/embed\`
-  (the one script for a page with no build).
+  (the one script for a page with no build); \`/embed-frame\` (\`embedFrame()\`: a playground in a
+  frame of the site that serves a built directory, for a page that does not run the elements).
 - \`/static.css\` (the static view's sheet) and \`/themes/<name>.css\` for each preset
   (${themes.map((t) => `\`/themes/${t}\``).join(", ")}).
 - \`/static\` (a playground as HTML, no DOM), \`/remark\`, \`/rehype\`, \`/markdown-it\` and \`/vite\`
@@ -186,8 +187,9 @@ The package holds the framework twice. \`dist/\` is for a bundler: one file for 
 minified; every export but \`/embed\` points into it. \`cdn/\` is for a page that loads the files
 as they are, by their URL: \`cdn/element/\` (the built elements, for a page on the site that serves
 them), \`cdn/mapped/\` (the same files for the loader, which a page on another origin reaches
-through its import map), each with \`chunks.json\`, the hash of each file, \`cdn/embed.js\` and
-\`cdn/frames/\` (the frame documents).
+through its import map), each with \`chunks.json\`, the hash of each file, \`cdn/embed.js\`,
+\`cdn/frames/\` (the frame documents), and the framed embed's client and page script,
+\`cdn/embed-frame.js\` and \`cdn/embed-page.js\`.
 A page uses one of the two. The \`paidia\` command (\`check\`, \`exercises\`, \`precompute\`,
 \`compose\`, \`headers\`, \`frames\`, \`verify\`, \`serve\`, \`theme\`) is its bin, and
 \`paidia-test-server\` serves a built directory to a browser test.
