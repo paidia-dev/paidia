@@ -117,6 +117,12 @@ export interface Control {
    * command; a site's is one only if it says so, since markup a stranger wrote may name it.
    */
   readonly command?: true;
+  /**
+   * Its press starts the package's workers (Run, Activate, Refresh): when the pointer or the focus
+   * comes to the control, the engine's code may be fetched before the press (D141). Nothing else
+   * loads then: no package file, frame or connection.
+   */
+  readonly starts?: true;
   /** Pure: what to show for this snapshot. */
   state(snapshot: ControlSnapshot, t: Translator): ControlState;
   /**
@@ -421,6 +427,7 @@ const definitionSchema = object(
     ),
     key: optional(refine(string(), keyProblem)),
     command: optional(literal(true)),
+    starts: optional(literal(true)),
     messages: optional(array(string())),
     says: optional(array(string())),
     needs: optional(array(string())),

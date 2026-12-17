@@ -53,6 +53,7 @@ const hiddenState: ControlState = { label: "", hidden: true };
 
 export const run: Control = {
   name: "run",
+  starts: true,
   key: "Mod-Enter",
   messages: ["run", "activate", "runOn", "downloadSize", "downloadWords"],
   state(s, t) {
@@ -122,6 +123,7 @@ export const reset: Control = {
 
 export const activate: Control = {
   name: "activate",
+  starts: true,
   messages: ["activate"],
   state(s, t) {
     // Until the package's outputs are known nobody can say it is check-only: `run` stands for it.
@@ -137,6 +139,7 @@ export const activate: Control = {
 
 export const refresh: Control = {
   name: "refresh",
+  starts: true,
   messages: ["refresh"],
   state(s, t) {
     if (!refreshable(s)) return hiddenState;

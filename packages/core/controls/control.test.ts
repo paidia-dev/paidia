@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, expectTypeOf, test, vi } from "vitest";
 import { createTranslator, type MessageKey } from "../i18n.ts";
 import type { PlaygroundCore } from "../facade.ts";
 import { english } from "../../data/messages.ts";
@@ -11,6 +11,7 @@ import { pressControl, strokeOf } from "./control.ts";
 import {
   ACKNOWLEDGED_MS,
   acknowledgement,
+  type Control,
   type ControlSnapshot,
   control,
   controlNamed,
@@ -98,6 +99,12 @@ const stateOf = (name: string, s: ControlSnapshot) => {
 };
 
 describe("the built-in definitions", () => {
+  test("the controls whose press starts the workers say so (D141)", () => {
+    expectTypeOf<Control["starts"]>().toEqualTypeOf<true | undefined>();
+    const starting = CONTROLS.filter((row) => "starts" in row && row.starts === true);
+    expect(starting.map((row) => row.name)).toEqual(["activate", "refresh", "run"]);
+  });
+
   test("one table names every built-in control, none with a dot, and each message key exists", () => {
     expect(CONTROLS.map((row) => row.name)).toEqual([
       "activate",
@@ -480,6 +487,7 @@ describe("defineControl", () => {
     ["Escape", wrong({ key: "Escape" }), /key: .*types or moves/],
     ["Tab", wrong({ key: "Tab" }), /key: .*types or moves/],
     ["a command that is not true", wrong({ command: "yes" }), /command: expected true/],
+    ["a starts that is not true", wrong({ starts: false }), /starts: expected true/],
     ["messages that are no strings", wrong({ messages: [1] }), /messages\[0\]: /],
     ["needs that are no list", wrong({ needs: "editor" }), /needs: expected an array/],
     ["a member Control does not have", wrong({ label: "Go" }), /label: unexpected key/],
@@ -494,6 +502,7 @@ describe("defineControl", () => {
       name: "acme.full",
       key: "Shift-Alt-F9",
       command: true as const,
+      starts: true as const,
       messages: [],
       needs: [],
       state,
