@@ -495,22 +495,29 @@ test("a page that produces HTML: its markup stays, a move keeps the editor, its 
     expect(await light()).toBe(before);
   });
 
-  await test.step("a removal and reinsertion in one task keeps the editor and its undo history", async () => {
-    await g.evaluate((e) => {
-      (window as unknown as { kept: Element | null }).kept =
-        e.shadowRoot?.querySelector(".cm-content") ?? null;
+  await test.step("a removal and reinsertion in one task, across awaits, keeps the editor and its undo history", async () => {
+    await g.evaluate(async (e) => {
+      Object.assign(window, {
+        kept: e.shadowRoot?.querySelector(".cm-content") ?? null,
+        view: e.shadowRoot?.firstElementChild ?? null,
+      });
       const parent = e.parentNode as Node;
       e.remove();
+      // A framework's commit may resolve promises between the removal and the insertion.
+      await Promise.resolve();
+      await Promise.resolve();
       parent.appendChild(e);
     });
     await page.waitForTimeout(300);
     expect(
-      await g.evaluate(
-        (e) =>
-          (window as unknown as { kept: Element }).kept ===
-          e.shadowRoot?.querySelector(".cm-content"),
-      ),
-    ).toBe(true);
+      await g.evaluate((e) => {
+        const w = window as unknown as { kept: Element; view: Element };
+        return [
+          w.kept === e.shadowRoot?.querySelector(".cm-content"),
+          w.view === e.shadowRoot?.firstElementChild,
+        ];
+      }),
+    ).toEqual([true, true]);
     await content.click();
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(value).toBe('echo "g"');

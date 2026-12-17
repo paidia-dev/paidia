@@ -973,10 +973,16 @@ the code at once and returns a promise that waits for it.
 These hold for any page, however it is made (a static generator, a framework that re-renders, a
 script) (docs/plan.md D118):
 
-1. An element never changes its light DOM, its attributes or its siblings. The one wrap is
-   \`upgrade()\`'s.
-2. Removing an element and putting it back in the same task (a framework moving a node) keeps its
-   editor, its selection and its undo history; a removal that lasts past the task tears it down.
+1. An element never changes its light DOM, its attributes or its siblings, with these exceptions,
+   which a framework that renders those nodes must leave to the element: \`upgrade()\`'s one wrap;
+   a \`<paidia-control>\`'s own \`data-pg-act\` and \`data-pg-disabled\`, the \`disabled\`,
+   \`aria-busy\` and \`aria-pressed\` of the site's element it wraps (only those it set itself), and
+   the \`<span data-pg-view>\` it appends for a site control's \`view\`; and the
+   \`<div slot="…" data-pg-item>\` a \`<paidia-output>\` or \`<paidia-items>\` appends for each item
+   a site's item view draws.
+2. Removing an element and putting it back in the same task (a framework moving a node, also
+   across \`await\`s of promises) keeps its editor, its selection and its undo history; a removal
+   that lasts past the task tears it down.
 3. The page's text is live: a change to the code in the light DOM (the \`<pre><code>\`, a
    \`<template>\` part, the attached \`<pre>\`) after the start is the site's new text, as a write of
    \`value\`. The same text keeps the reader's edits. Nothing runs by itself.
@@ -991,8 +997,9 @@ script) (docs/plan.md D118):
    a share link's text: a foreign text gives the form no state to restore. A \`<label>\`
    focuses the editor. \`input\` fires per change by the reader, \`change\` when the reader leaves the
    editor with the code changed, both after \`value\` holds the text.
-6. Event names are lowercase ASCII with dashes; each event bubbles and is composed; every detail
-   is JSON.
+6. The framework's event names are lowercase ASCII with dashes (a site feature's have a dot,
+   \`acme.graded\`); each event bubbles and is composed; every detail is JSON but
+   \`playground-bind\`'s, which holds the model.
 
 ## Extending
 

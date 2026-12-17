@@ -714,14 +714,14 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     const model = this.#model;
     if (!model) return;
     // A removal and reinsertion in one task keeps the editor, its selection and its undo: the
-    // view goes at the end of the task, if the element is still out of the page.
+    // view goes after the task, its microtasks included, if the element is still out of the page.
     this.#leaving = true;
-    queueMicrotask(() => {
+    setTimeout(() => {
       if (!this.#leaving) return;
       this.#leaving = false;
       if (this.#host.isConnected) return;
       this.#leave(model);
-    });
+    }, 0);
   }
 
   #leave(model: Model): void {

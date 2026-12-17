@@ -20,10 +20,38 @@ const problems = (page: Page) => {
   return found;
 };
 
+/**
+ * Records every write to the light DOM of the views and controls after the page has loaded (the
+ * observer sees no shadow root), as `<element> <what>`.
+ */
+const recordLightWrites = () => {
+  const writes: string[] = [];
+  Object.assign(window, { lightWrites: writes });
+  const watch = () =>
+    new MutationObserver((records) => {
+      for (const r of records) {
+        const target = r.target as Element;
+        const owner = target.closest?.("paidia-control, paidia-output, paidia-items");
+        if (!owner) continue;
+        // What a site's view draws in its host is the site's own.
+        if (target.closest("[data-pg-view], [data-pg-item]")) continue;
+        const where = target === owner ? owner.localName : `${owner.localName}>${target.localName}`;
+        if (r.type === "attributes") writes.push(`${where} @${r.attributeName}`);
+        for (const node of r.addedNodes)
+          if (node instanceof Element) {
+            const mark = ["data-pg-view", "data-pg-item"].find((a) => node.hasAttribute(a));
+            writes.push(`${where} +${node.localName}${mark ? `[${mark}]` : ""}`);
+          }
+      }
+    }).observe(document.documentElement, { subtree: true, childList: true, attributes: true });
+  addEventListener("DOMContentLoaded", watch);
+};
+
 test("a third party's control, feature, item view and words work on a strict page", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   const found = problems(page);
+  await page.addInitScript(recordLightWrites);
   await page.goto(`${FRAMEWORKS}/ext/`);
   await expect(page.locator("html")).toHaveAttribute("data-ready", "");
   const marked = page.locator("paidia-playground#marked");
@@ -110,6 +138,21 @@ test("a third party's control, feature, item view and words work on a strict pag
     await expect(page.locator("paidia-output[for=late] .acme-item")).toHaveText(
       'acme|echo|echo "late"',
     );
+  });
+
+  await test.step("the elements write only the documented exceptions to their light DOM (D118)", async () => {
+    const writes = await page.evaluate(
+      () => (window as unknown as { lightWrites: string[] }).lightWrites,
+    );
+    const documented = [
+      "paidia-control @data-pg-act",
+      "paidia-control @data-pg-disabled",
+      "paidia-control +span[data-pg-view]",
+      "paidia-output +div[data-pg-item]",
+      "paidia-items +div[data-pg-item]",
+    ];
+    expect(writes.length).toBeGreaterThan(0);
+    expect([...new Set(writes)].filter((w) => !documented.includes(w))).toEqual([]);
   });
 
   expect(found, found.join("\n")).toEqual([]);
