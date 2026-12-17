@@ -71,7 +71,7 @@ export function App(): JSX.Element {
       examples: [{ id: "one", label: "One", code: 'echo "one"' }],
       runIcon: h("b", null, "R"),
     }),
-    createComponent(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
+    createComponent(PlaygroundOutput, { for: "lesson", output: "run", controls: true }),
     // A site's item view, written as Solid component, is on the page of ViewsApp (`/<name>-views/`), so that this page registers nothing (D124).
     h(
       "button",

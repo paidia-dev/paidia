@@ -270,8 +270,24 @@ function host(spec: Spec, props: Record<string, any>): JSX.Element {
 }
 `;
 
+/**
+ * Solid 2's JSX spells `readonly` and `for` as the attributes are (and `class`), not as the DOM
+ * properties React's do (`readOnly`, `htmlFor`): the props follow it (D127). Every other prop
+ * is the attribute in camel case.
+ */
+export const SOLID_SPELLING = new Set(["readonly", "for"]);
+
+function solidElements(): ElementModel[] {
+  return elements().map((e) => ({
+    ...e,
+    attributes: e.attributes.map((a) =>
+      SOLID_SPELLING.has(a.attribute) ? { ...a, prop: a.attribute } : a,
+    ),
+  }));
+}
+
 export function solidComponents(): string {
-  const all = elements();
+  const all = solidElements();
   // Every type comes through the generated interfaces: an adapter imports nothing else of the package.
   const { names } = allImports(all);
   const elementImport = `import type { ${[

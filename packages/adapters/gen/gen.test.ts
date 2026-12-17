@@ -35,6 +35,28 @@ describe("files printed from the elements' API (docs/plan.md D87)", () => {
     );
   });
 
+  // Each JSX wrapper spells `readonly`, `for` and the class as its framework's own JSX does (D127).
+  test.each([
+    ["react", "node_modules/@types/react/index.d.ts"],
+    ["preact", "node_modules/preact/src/dom.d.ts"],
+    ["solid", "node_modules/@solidjs/web/types/jsx.d.ts"],
+  ])("%s: the props for readonly, for and the class are its JSX's attributes", (name, types) => {
+    const wrapper = readFileSync(
+      join(root, "packages", "adapters", name, "generated", "components.ts"),
+      "utf8",
+    );
+    const jsx = readFileSync(join(root, types), "utf8");
+    const spelt = [
+      /\n\s+(\w+): "readonly",/.exec(wrapper)?.[1],
+      /\n\s+(\w+): "for",/.exec(wrapper)?.[1],
+      /\n\s+(class|className)\?: string;/.exec(wrapper)?.[1],
+    ];
+    expect(spelt.every((n) => n !== undefined)).toBe(true);
+    for (const n of spelt) expect(jsx).toMatch(new RegExp(`\\n\\s+${n}\\?:`));
+    // One convention in a package: the names of Solid are the attributes' own.
+    if (name === "solid") expect(spelt).toEqual(["readonly", "for", "class"]);
+  });
+
   test("what the generators do not know throws, with its name", () => {
     const row = { type: "string", live: "view" } as const;
     expect(() => attributeType({ ...row, type: "date" } as never)).toThrow("date");
