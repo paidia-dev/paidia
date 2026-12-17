@@ -142,6 +142,12 @@ export { type MarksApi, marks as marksFeature } from "./features/marks.ts";
 export { type RemoteApi, remote as remoteFeature } from "./features/remote.ts";
 export { type SessionApi, session as sessionFeature } from "./features/session.ts";
 export { type ShareApi, share as shareFeature } from "./features/share.ts";
+export {
+  type Inspected,
+  type StepsApi,
+  type StepTo,
+  steps as stepsFeature,
+} from "./features/steps.ts";
 export { type StorageApi, storage as storageFeature } from "./features/stored.ts";
 export { type CoreSnapshot, createModel, type Model } from "./model/model.ts";
 export { addStyleSheet, setDefaultStyles } from "./styles.ts";

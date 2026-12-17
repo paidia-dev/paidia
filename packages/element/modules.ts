@@ -545,6 +545,17 @@ export const MODULES = {
     entry: "core/features/input-live.ts",
     reach: "page",
   },
+  steps: {
+    holds:
+      "the `steps` feature (D95): stepping, what the worker still checks, the lines in view, a tag's detail; `snapshot.checked`, `snapshot.checking`",
+    by: [
+      "a package whose workers have a variant that declares `steps`, `checking` or `inspect`, once its connection is made",
+    ],
+    loads: "near",
+    needs: ["playground"],
+    entry: "core/features/steps.ts",
+    reach: "page",
+  },
   "input-line": {
     holds:
       "a region: the line below the output a running program waits on, its End of input button and its layout (D97, D140)",

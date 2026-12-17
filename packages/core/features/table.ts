@@ -142,6 +142,20 @@ export const FEATURES: readonly AnyFeatureRow[] = [
     load: () => import("./share.ts").then((m) => m.share),
   },
   {
+    name: "steps",
+    // A variant of the package's workers steps, says what it checks or gives a tag's detail (D95).
+    // In before the first start, so the host names `checking` at `initialize`.
+    when: {
+      manifest: (m) =>
+        m.workers.some((w) =>
+          w.variants.some((v) =>
+            v.features?.some((f) => f === "steps" || f === "checking" || f === "inspect"),
+          ),
+        ),
+    },
+    load: () => import("./steps.ts").then((m) => m.steps),
+  },
+  {
     name: "storage",
     when: { option: (o) => o.storage !== undefined && o.storage !== "none" },
     load: () => import("./stored.ts").then((m) => m.storage),

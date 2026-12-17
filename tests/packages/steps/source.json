@@ -1,0 +1,35 @@
+{
+  "id": "steps",
+  "name": "Steps",
+  "version": "1.0.0",
+  "description": "Checks its document a sentence at a time: steps, says what it still checks, shows goals with tags and gives a tag's detail.",
+  "aliases": [],
+  "extensions": [".steps"],
+  "grammar": { "scopeName": "source.steps", "path": "steps.tmLanguage.json" },
+  "workers": [
+    {
+      "id": "prover",
+      "serves": ["outputs"],
+      "variants": [
+        {
+          "runtime": "js",
+          "entry": "worker.js",
+          "files": ["worker.js"],
+          "policy": "wasm",
+          "features": ["checking", "inspect", "steps", "viewRange"]
+        }
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "goals",
+      "title": "Goals",
+      "triggers": ["demand"],
+      "needs": "position",
+      "kinds": ["application/vnd.playground.goals+json", "text/plain"]
+    }
+  ],
+  "examples": [{ "name": "sum", "path": "examples/sum.steps" }],
+  "license": "MIT OR Apache-2.0"
+}

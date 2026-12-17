@@ -1,0 +1,191 @@
+/**
+ * The `steps` feature over a real worker (docs/plan.md D95): the steps test package checks its
+ * document a sentence at a time. Driven as a site's feature would drive it: `feature("steps")` and
+ * the snapshot. Each test tells the worker the document first with a run of `goals`: a step on a
+ * playground with no language-server session does not tell it by itself.
+ */
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readerToken } from "../../kernel/node.ts";
+import type * as CodeRanges from "../code-range.ts";
+import { fakeRegistry } from "../kernel-fake.ts";
+import { createModel, type Model } from "../model/model.ts";
+import type { StepsKeys } from "../model/types.ts";
+import { languageFrom } from "./node-rig.ts";
+import { type StepsApi, steps, VIEW_DELAY } from "./steps.ts";
+import { FEATURES } from "./table.ts";
+
+const fakes = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("../../kernel/registry.ts", () => ({
+  registry: (_base: unknown, scope: string) => fakes.get(scope),
+}));
+// The `checking` handler converts each set of ranges it is handed once: its calls are counted.
+const handed = vi.hoisted(() => ({ calls: 0 }));
+vi.mock("../code-range.ts", async (original) => {
+  const real = await original<typeof CodeRanges>();
+  return {
+    ...real,
+    toCodeRanges: (...args: Parameters<typeof real.toCodeRanges>) => {
+      handed.calls++;
+      return real.toCodeRanges(...args);
+    },
+  };
+});
+
+const prover = join(import.meta.dirname, "..", "..", "..", "tests", "packages", "steps");
+const models: Model[] = [];
+afterEach(() => {
+  for (const m of models.splice(0)) m.dispose();
+});
+
+const CODE = "intro n.\nintro m.\nsimpl.\n";
+
+let scopes = 0;
+async function stepping(code = CODE, provenance?: "foreign") {
+  const scope = `steps-${++scopes}`;
+  const language = languageFrom(prover);
+  fakes.set(
+    scope,
+    fakeRegistry(() => language),
+  );
+  const model = createModel({ language: "steps", scope, code });
+  models.push(model);
+  const api: StepsApi = model.use(steps);
+  if (provenance) model.loadText(code, { provenance });
+  await model.ready;
+  return { model, api };
+}
+const keys = (model: Model) => model.snapshot as unknown as StepsKeys;
+const goals = async (model: Model, by?: ReturnType<typeof readerToken>) => {
+  await model.run("goals", by ? { by } : {});
+  return JSON.stringify(model.output("goals").items);
+};
+
+describe("the steps feature", () => {
+  it("is loaded for a package whose variant steps, says what it checks or gives a tag's detail", () => {
+    const when = FEATURES.find((row) => row.name === "steps")?.when.manifest;
+    const options = Object.freeze({ language: "toy" });
+    const manifest = (features?: string[]) =>
+      ({ workers: [{ variants: [{}, features ? { features } : {}] }] }) as never;
+    for (const feature of ["steps", "checking", "inspect"])
+      expect(when?.(manifest([feature]), options)).toBe(true);
+    expect(when?.(manifest(["input", "viewRange"]), options)).toBe(false);
+    expect(when?.(manifest(), options)).toBe(false);
+  });
+
+  it("steps on, back and to a place; says what the worker still checks; an edit before the step moves it back", async () => {
+    const { model, api } = await stepping();
+    expect(keys(model).checked).toBeUndefined();
+    expect(await goals(model)).toContain('"sum 0"');
+    await api.step("next");
+    expect(keys(model).checked).toMatchObject({ from: 0, to: 8 });
+    // The worker said what it checks, then that nothing is left: the host named `checking`.
+    await vi.waitFor(() => expect(keys(model).checking).toEqual([]));
+    await api.step("next");
+    expect(keys(model).checked?.to).toBe(17);
+    expect(await goals(model)).toContain('"names":["m"]');
+    await api.step("previous");
+    expect(keys(model).checked?.to).toBe(8);
+    // A place: an offset of the reader's code, or a position; the last sentence before it.
+    await api.step(20);
+    expect(keys(model).checked?.to).toBe(17);
+    await api.step({ line: 2, character: 6 });
+    expect(keys(model).checked?.to).toBe(24);
+    // An edit inside the checked text moves its end back to the edit; one after it moves nothing.
+    model.applyChanges([{ from: 5, to: 5, insert: "x" }]);
+    expect(keys(model).checked).toMatchObject({ from: 0, to: 5 });
+    model.applyChanges([{ from: 20, to: 20, insert: "y" }]);
+    expect(keys(model).checked?.to).toBe(5);
+    // Code set whole keeps what it starts with.
+    model.code = "intro z.\n";
+    expect(keys(model).checked?.to).toBe(5);
+    api.leave();
+    expect(keys(model).checked).toBeUndefined();
+  }, 30000);
+
+  it("supersedes a step that waits, which then moves nothing", async () => {
+    const { model, api } = await stepping();
+    await goals(model);
+    const first = api.step("next");
+    const second = api.step({ line: 1, character: 8 });
+    await Promise.all([first, second]);
+    expect(keys(model).checked?.to).toBe(17);
+  }, 30000);
+
+  it("keeps the newest of a flood of checking notifications, so the last word arrives", async () => {
+    const { model, api } = await stepping("flood.\nintro n.\n");
+    await goals(model);
+    handed.calls = 0;
+    const start = performance.now();
+    await api.step("next");
+    await new Promise((r) => setTimeout(r, Math.max(0, 900 - (performance.now() - start))));
+    // 201 notifications in a moment, past the row's 30 a second: no more than 30 and the
+    // newest held are handed on in the first second, and the last one, none left, counts.
+    expect(handed.calls).toBeGreaterThan(0);
+    expect(handed.calls).toBeLessThanOrEqual(31);
+    await vi.waitFor(() => expect(keys(model).checking).toEqual([]), { timeout: 5000 });
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(keys(model).checking).toEqual([]);
+  }, 30000);
+
+  it("never shows as checked text that changed while the step waited", async () => {
+    // `slow` makes the worker answer a step after 300 ms.
+    const code = "slow.\nintro n.\nintro m.\n";
+    const { model, api } = await stepping(code);
+    await goals(model);
+    const late = async (change: () => void) => {
+      api.leave();
+      const asked = api.step({ line: 2, character: 8 });
+      await new Promise((r) => setTimeout(r, 100));
+      change();
+      // Foreign text stops the engine, and the step with it.
+      await asked.catch(() => {});
+      return keys(model).checked?.to ?? 0;
+    };
+    // The reader's own edit before the step's place: checked up to the edit.
+    const own = { as: "reader" } as const;
+    expect(await late(() => model.applyChanges([{ from: 0, to: 0, insert: "EDIT " }], own))).toBe(
+      0,
+    );
+    // An edit past the step's place moves nothing.
+    expect(await late(() => model.applyChanges([{ from: 29, to: 29, insert: "x" }], own))).toBe(28);
+    // Foreign text loaded meanwhile: none of it checked.
+    expect(await late(() => model.loadText("z".repeat(28), { provenance: "foreign" }))).toBe(0);
+  }, 30000);
+
+  // The HTML, and words only for foreign code, are a browser's: `tests/hostile-methods.spec.ts`.
+  it("gives a tag's detail, with where the tag stands; null for none", async () => {
+    const { model, api } = await stepping();
+    await goals(model);
+    await api.step({ line: 1, character: 8 });
+    const detail = await api.inspect("goals", "goal", "t-m");
+    expect(detail?.text).toContain("natural numbers");
+    expect(detail?.text).toContain("of m");
+    expect(detail?.definition).toMatchObject({ from: 9, to: 17 });
+    expect(await api.inspect("goals", "goal", "sum")).toBeNull();
+    const signal = AbortSignal.abort();
+    await expect(api.inspect("goals", "goal", "t-m", { signal })).rejects.toThrow();
+  }, 30000);
+
+  it("tells the worker the lines in view once calls rest", async () => {
+    const { model, api } = await stepping();
+    await goals(model);
+    api.viewRange({ from: 0, to: 8 });
+    api.viewRange({ from: 9, to: 24 });
+    await new Promise((r) => setTimeout(r, VIEW_DELAY + 100));
+    expect(await goals(model)).toContain("in view: lines 1 to 2");
+  }, 30000);
+
+  it("steps a foreign document only once the reader's press admitted it", async () => {
+    const { model, api } = await stepping(CODE, "foreign");
+    await expect(api.step("next")).rejects.toMatchObject({ code: "foreign-code" });
+    expect(keys(model).checked).toBeUndefined();
+    await goals(model, readerToken());
+    await api.step({ line: 1, character: 8 });
+    expect(keys(model).checked?.to).toBe(17);
+    // Foreign text the reader has not admitted: the kernel's admission refuses the step itself.
+    model.loadText(`${CODE}intro k.\n`, { provenance: "foreign" });
+    await expect(api.step("next")).rejects.toMatchObject({ code: "foreign-code" });
+    expect(keys(model).checked?.to).toBe(17);
+  }, 30000);
+});

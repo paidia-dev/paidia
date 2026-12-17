@@ -1,0 +1,5 @@
+{
+  "scopeName": "source.steps",
+  "name": "Steps",
+  "patterns": [{ "match": "\\b[a-z]+\\b", "name": "keyword.other.steps" }]
+}

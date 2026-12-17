@@ -5,6 +5,7 @@ import {
   firstLineOf,
   resolveRange,
   toCodeRange,
+  toCodeRanges,
   toDocumentRange,
 } from "./code-range.ts";
 
@@ -103,5 +104,33 @@ describe("code ranges", () => {
     expect(codeRangesOverlap(a, codeRangeOf("hello world", 5, 8))).toBe(false);
     expect(codeRangesOverlap(a, codeRangeOf("hello world", 2, 2))).toBe(true);
     expect(codeRangesOverlap(a, codeRangeOf("hello world", 3, 8, "setup"))).toBe(false);
+  });
+
+  it("converts many ranges at once as one at a time does, in time linear in code and ranges (D95)", () => {
+    const ranges = [
+      { start: { line: 0, character: 2 }, end: { line: 1, character: 1 } },
+      { start: { line: 3, character: 0 }, end: { line: 3, character: 99 } },
+      { start: { line: 5, character: 1 }, end: { line: 6, character: 0 } },
+      { start: { line: 6, character: 4 }, end: { line: 40, character: 0 } },
+      { start: { line: 2, character: 0 }, end: { line: 5, character: 3 } },
+      { start: { line: -1, character: 2 }, end: { line: 4, character: -1 } },
+    ];
+    const used = { ...layout, usesLines: 1 };
+    expect(toCodeRanges(ranges, used)).toEqual(ranges.map((r) => toCodeRange(r, used)));
+    expect(toCodeRanges(ranges, used, 4)).toEqual(ranges.map((r) => toCodeRange(r, used, 4)));
+    // 1000 ranges on 10000 lines: once through the code, not once a range.
+    const code = Array.from(
+      { length: 10_000 },
+      (_, i) => `Lemma l${i} : forall n, n + 0 = n.`,
+    ).join("\n");
+    const many = Array.from({ length: 1000 }, (_, i) => ({
+      start: { line: 9_999 - (i % 50), character: 0 },
+      end: { line: 9_999, character: 10 },
+    }));
+    const big = { code };
+    const t = performance.now();
+    const got = toCodeRanges(many, big);
+    expect(performance.now() - t).toBeLessThan(25);
+    expect(got.slice(0, 3)).toEqual(many.slice(0, 3).map((r) => toCodeRange(r, big)));
   });
 });

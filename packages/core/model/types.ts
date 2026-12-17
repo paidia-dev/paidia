@@ -303,6 +303,17 @@ export interface DegradationsKeys {
   readonly degraded: readonly string[];
 }
 
+/**
+ * The keys of the `steps` feature (D95): absent while it is not loaded, as for a package that
+ * declares no stepping.
+ */
+export interface StepsKeys {
+  /** The reader's code before the step position, from its start; none while nobody steps. */
+  readonly checked?: CodeRange | undefined;
+  /** The ranges of the reader's code the worker is still checking (`playground/checking`). */
+  readonly checking?: readonly CodeRange[];
+}
+
 /** What an output can ask the reader for up front (D91). */
 export type InputKind = "stdin" | "argv" | "options";
 
@@ -388,7 +399,8 @@ export type PlaygroundSnapshot = ModelSnapshot &
   DegradationsKeys &
   InputKeys &
   SessionKeys &
-  AskingKeys;
+  AskingKeys &
+  StepsKeys;
 
 /**
  * A run: awaitable (it settles with the `RunResult`, as `run()` always did),

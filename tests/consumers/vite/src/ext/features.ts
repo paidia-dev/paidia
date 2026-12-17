@@ -27,6 +27,7 @@ const NAMES: Record<keyof FeatureApis, true> = {
   remote: true,
   session: true,
   share: true,
+  steps: true,
   storage: true,
 };
 

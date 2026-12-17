@@ -38,6 +38,7 @@ const CORE_EXPORTS = [
   "setDefaultStyles",
   "shareFeature",
   "splitArgv",
+  "stepsFeature",
   "storageFeature",
   "webStorage",
 ];
