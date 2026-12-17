@@ -248,10 +248,6 @@ internal PageHooks.autorun	autorun?: Autorun;
 internal PageHooks.launcher	launcher?(inner: FrameOpener): FrameOpener;
 internal PageHooks.markup	markup?: MarkupText;
 internal PageHooks.renderer	renderer?(packageId: string): boolean;
-internal Placement	interface Placement { }
-internal Placement.lacks	readonly lacks: readonly string[];
-internal Placement.remote	readonly remote: boolean;
-internal Placement.variant	readonly variant: number;
 internal PluralBase	type PluralBase<K extends string> = K extends `${infer B}_${"one" | "other"}` ? B : never;
 internal Prefix	interface Prefix { }
 internal Prefix.prelude	prelude?: string;
@@ -537,6 +533,7 @@ name . FeatureApis.storage	storage: StorageApi;
 name . FeatureDeclarations	interface FeatureDeclarations { }
 name . FeatureDeclarations.attributes	readonly attributes: ReadonlyMap<string, string>;
 name . FeatureDeclarations.language	readonly language: string;
+name . FeatureDeclarations.options	readonly options: Readonly<Record<string, unknown>>;
 name . FeatureHost	interface FeatureHost { }
 name . FeatureHost.document	readonly document: {};
 name . FeatureHost.document.composed	composed(): ComposedDocument;
@@ -1403,6 +1400,10 @@ name . PackageInfo.negotiated.host	host: readonly string[];
 name . PackageInfo.negotiated.worker	worker: readonly string[];
 name . PackageInfo.variant	readonly variant: number;
 name . Phase	type Phase = "static" | "mounted" | "active" | "running" | "ended";
+name . Placement	interface Placement { }
+name . Placement.lacks	readonly lacks: readonly string[];
+name . Placement.remote	readonly remote: boolean;
+name . Placement.variant	readonly variant: number;
 name . Playground	interface Playground extends PlaygroundCore { }
 name . Playground.getSnapshot	readonly getSnapshot: () => PlaygroundSnapshot;
 name . Playground.select	select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T>;
@@ -1608,7 +1609,11 @@ name . ShareApi	interface ShareApi { }
 name . ShareApi.shareLink	shareLink(): Promise<string>;
 name . SiteFeatureOptions	interface SiteFeatureOptions { }
 name . SiteFeatureOptions.load	load(): Promise<unknown>;
-name . SiteFeatureOptions.when	when(declarations: FeatureDeclarations): boolean;
+name . SiteFeatureOptions.when	when?: SiteFeatureWhen;
+name . SiteFeatureWhen	interface SiteFeatureWhen { }
+name . SiteFeatureWhen.manifest	manifest?(manifest: Manifest, declarations: FeatureDeclarations): boolean;
+name . SiteFeatureWhen.option	option?(declarations: FeatureDeclarations): boolean;
+name . SiteFeatureWhen.placement	placement?(placement: Placement, declarations: FeatureDeclarations): boolean;
 name . Slice	interface Slice<T extends object> { }
 name . Slice.get	get(): T;
 name . Slice.set	set(next: Partial<T>): void;
@@ -1791,6 +1796,7 @@ name ./controls failureText	function failureText(snapshot: { status: string; err
 name ./controls formatBytes	function formatBytes(bytes: number, t?: Translator): string;
 name ./controls formatSeconds	function formatSeconds(ms: number, t?: Translator): string;
 name ./controls isBuiltIn	const isBuiltIn: (name: string) => boolean
+name ./controls isReaderPress	function isReaderPress(by: unknown): boolean;
 name ./controls keyOf	function keyOf(name: string): string | undefined;
 name ./controls keyed	function keyed(): readonly KeyedControl[];
 name ./controls loadControl	function loadControl(name: string): Promise<Control | undefined>;
@@ -2108,6 +2114,7 @@ name ./element ExampleItem.label	label: string;
 name ./element FeatureDeclarations	interface FeatureDeclarations { }
 name ./element FeatureDeclarations.attributes	readonly attributes: ReadonlyMap<string, string>;
 name ./element FeatureDeclarations.language	readonly language: string;
+name ./element FeatureDeclarations.options	readonly options: Readonly<Record<string, unknown>>;
 name ./element FrameDocument	type FrameDocument = (kind: FrameKind) => Promise<string>;
 name ./element FrameKind	type FrameKind = Policy | "render";
 name ./element FramesOption	type FramesOption = "auto" | "inline" | (string & {});
@@ -2316,6 +2323,10 @@ name ./element PaidiaPlaygroundEventMap."playground-link".origin	origin: "hover"
 name ./element PaidiaPlaygroundEventMap."playground-link".ranges	ranges: CodeRange[] | null;
 name ./element PaidiaPlaygroundEventMap."playground-state"	"playground-state": CustomEvent<PlaygroundState>;
 name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "session" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "attach" | "load">>;
+name ./element Placement	interface Placement { }
+name ./element Placement.lacks	readonly lacks: readonly string[];
+name ./element Placement.remote	readonly remote: boolean;
+name ./element Placement.variant	readonly variant: number;
 name ./element PlaygroundEventMap	type PlaygroundEventMap = { [K in keyof PlaygroundEvents]: CustomEvent<PlaygroundEvents[K]>; };
 name ./element PlaygroundModel	interface Playground extends PlaygroundCore { }
 name ./element PlaygroundModel.getSnapshot	readonly getSnapshot: () => PlaygroundSnapshot;
@@ -2359,7 +2370,11 @@ name ./element SandboxOptions	interface SandboxOptions extends SwitchOptions { }
 name ./element SandboxOptions.consent	consent?: Consent;
 name ./element SiteFeatureOptions	interface SiteFeatureOptions { }
 name ./element SiteFeatureOptions.load	load(): Promise<unknown>;
-name ./element SiteFeatureOptions.when	when(declarations: FeatureDeclarations): boolean;
+name ./element SiteFeatureOptions.when	when?: SiteFeatureWhen;
+name ./element SiteFeatureWhen	interface SiteFeatureWhen { }
+name ./element SiteFeatureWhen.manifest	manifest?(manifest: Manifest, declarations: FeatureDeclarations): boolean;
+name ./element SiteFeatureWhen.option	option?(declarations: FeatureDeclarations): boolean;
+name ./element SiteFeatureWhen.placement	placement?(placement: Placement, declarations: FeatureDeclarations): boolean;
 name ./element SiteItem	type SiteItem<T> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<T>; };
 name ./element SiteItemCtx	type SiteItemCtx = Pick<ItemCtx, "language" | "translator" | "linker" | "act">;
 name ./element SiteItemViewHandle	interface SiteItemViewHandle<T> extends Omit<ItemView, "update"> { }
@@ -2403,6 +2418,7 @@ name ./element/define EditorExtensionsSource	type EditorExtensionsSource = reado
 name ./element/define FeatureDeclarations	interface FeatureDeclarations { }
 name ./element/define FeatureDeclarations.attributes	readonly attributes: ReadonlyMap<string, string>;
 name ./element/define FeatureDeclarations.language	readonly language: string;
+name ./element/define FeatureDeclarations.options	readonly options: Readonly<Record<string, unknown>>;
 name ./element/define FrameDocument	type FrameDocument = (kind: FrameKind) => Promise<string>;
 name ./element/define FrameKind	type FrameKind = Policy | "render";
 name ./element/define FramesOption	type FramesOption = "auto" | "inline" | (string & {});
@@ -2522,6 +2538,10 @@ name ./element/define PaidiaPlaygroundEventMap."playground-link"	"playground-lin
 name ./element/define PaidiaPlaygroundEventMap."playground-link".origin	origin: "hover" | "mark";
 name ./element/define PaidiaPlaygroundEventMap."playground-link".ranges	ranges: CodeRange[] | null;
 name ./element/define PaidiaPlaygroundEventMap."playground-state"	"playground-state": CustomEvent<PlaygroundState>;
+name ./element/define Placement	interface Placement { }
+name ./element/define Placement.lacks	readonly lacks: readonly string[];
+name ./element/define Placement.remote	readonly remote: boolean;
+name ./element/define Placement.variant	readonly variant: number;
 name ./element/define RemoteConfig	interface RemoteConfig { }
 name ./element/define RemoteConfig.limits	limits?: PageLimits;
 name ./element/define RemoteConfig.prefer	prefer?: "local" | "remote";
@@ -2532,7 +2552,11 @@ name ./element/define SandboxOptions	interface SandboxOptions extends SwitchOpti
 name ./element/define SandboxOptions.consent	consent?: Consent;
 name ./element/define SiteFeatureOptions	interface SiteFeatureOptions { }
 name ./element/define SiteFeatureOptions.load	load(): Promise<unknown>;
-name ./element/define SiteFeatureOptions.when	when(declarations: FeatureDeclarations): boolean;
+name ./element/define SiteFeatureOptions.when	when?: SiteFeatureWhen;
+name ./element/define SiteFeatureWhen	interface SiteFeatureWhen { }
+name ./element/define SiteFeatureWhen.manifest	manifest?(manifest: Manifest, declarations: FeatureDeclarations): boolean;
+name ./element/define SiteFeatureWhen.option	option?(declarations: FeatureDeclarations): boolean;
+name ./element/define SiteFeatureWhen.placement	placement?(placement: Placement, declarations: FeatureDeclarations): boolean;
 name ./element/define Source	interface Source { }
 name ./element/define Source.base	base: string;
 name ./element/define Source.integrity	integrity?: string;

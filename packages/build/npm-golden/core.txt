@@ -18,7 +18,6 @@ cdn/element/controls.js
 cdn/element/copy-HASH.js
 cdn/element/core.argv-HASH.js
 cdn/element/core.controls.hold-HASH.js
-cdn/element/core.controls.press-HASH.js
 cdn/element/core.graph-HASH.js
 cdn/element/core.highlight-translate-HASH.js
 cdn/element/dagre-HASH.js
@@ -130,7 +129,6 @@ cdn/mapped/controls.js
 cdn/mapped/copy-HASH.js
 cdn/mapped/core.argv-HASH.js
 cdn/mapped/core.controls.hold-HASH.js
-cdn/mapped/core.controls.press-HASH.js
 cdn/mapped/core.graph-HASH.js
 cdn/mapped/core.highlight-translate-HASH.js
 cdn/mapped/dagre-HASH.js
@@ -255,7 +253,6 @@ dist/core/controls/copy.js
 dist/core/controls/download.js
 dist/core/controls/hold.js
 dist/core/controls/pin.js
-dist/core/controls/press.js
 dist/core/controls/server.js
 dist/core/controls/session-reset.js
 dist/core/controls/status.js
