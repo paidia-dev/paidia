@@ -6,9 +6,9 @@
  * section reads its value once, as a copy that inherits nothing, checks that copy and keeps it
  * frozen. A call sets all of its values or, when one is refused, none.
  *
- * When the first engine starts (`freezeSandbox`), what decides where code runs and what it
- * may reach stops changing: `sandbox`, `remotes`, `sources`, `base`, `frames`,
- * `frameDocument` and `integrity` (D105). A later call may repeat a value, and it may make a
+ * At the first admitted start, before the engine's code loads (`freezeSandbox`, D141), what
+ * decides where code runs and what it may reach stops changing: `sandbox`, `remotes`, `sources`,
+ * `base`, `frames`, `frameDocument` and `integrity` (D105). A later call may repeat a value, and it may make a
  * switch stricter, as the switch says (D119: `stricter` of its `validate.ts`; the build must have
  * been given the stricter value too, else the next engine is a `sandbox-mismatch`), and `consent`
  * along `site`, `notice`, `ask`; any other change is `sandbox-frozen`.
@@ -886,7 +886,7 @@ export function sandboxSettings(): KernelSandbox {
   return now.sandbox;
 }
 
-/** Called when the first engine starts: the sandbox, the remotes and where packages and frames come from no longer change. */
+/** Called at the first admitted start, before the engine's code loads: the sandbox, the remotes and where packages and frames come from no longer change. */
 export function freezeSandbox(): void {
   frozen = true;
 }

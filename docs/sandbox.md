@@ -111,7 +111,7 @@ script only. A fence, a `data-pg-*` attribute, an element attribute, `upgrade()`
 `data-*`, `index.json`, a package's manifest, a message, the URL and stored data cannot set or
 change it: a page that shows other people's Markdown or merges third parties' indexes could
 otherwise lower its own sandbox. The call is validated (a bad value or an unknown key is a `TypeError` naming it)
-and frozen when the first engine starts: a later call may only make a setting stricter (a
+and frozen at the first admitted start, before the engine's code loads (D141): a later call may only make a setting stricter (a
 shorter `network` list, fewer `renderers`, `autorun: "off"`, `markup: "text"`, which the build
 must have been given too, else the next engine is a `sandbox-mismatch`; `consent` toward `"ask"`,
 which no build records), and any other change throws `sandbox-frozen`. A shorter `network`

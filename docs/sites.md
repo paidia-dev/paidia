@@ -187,7 +187,9 @@ code on the clipboard, or an output's text for `<paidia-control name="copy" outp
 "Copied" for about 2 s; `Download` saves a ZIP of the
 code and the package's project files, named after the element's `title`; name them in `toolbar`,
 or press them from any button with `command="--copy"` or `--download`: every control is a
-command, `command="--<name>"`, and a site's control is one if its definition says `command: true`. Download is not there for
+command, `command="--<name>"`, and a site's control is one if its definition says `command: true`.
+One whose press starts the workers says `starts: true`, as Run does: the pointer or the focus on it
+fetches the engine's code first (D141). Download is not there for
 a package from outside the site's sources.
 
 A site that draws its own buttons in script reads the toolbar's logic from `@paidia/core/controls`: Run's
@@ -287,7 +289,7 @@ near. None of it needs configuration.
 `renderers` (a package's own renderers), `autorun` (`"off"` refuses every mark) and `markup`
 (`"text"` shows a language server's Markdown as text). Markdown, an attribute, a manifest, an
 index, a message or the URL never set it ([below](#content-and-configuration)). The setting
-freezes when the first engine starts; [sandbox.md](sandbox.md#the-sandbox-setting) has each key.
+freezes at the first admitted start, before the engine's code loads; [sandbox.md](sandbox.md#the-sandbox-setting) has each key.
 
 **Engines and scopes.** Playgrounds of one language share an engine: one download and start of the runtime and one
 language server, which sees every document and runs every playground's code in the same

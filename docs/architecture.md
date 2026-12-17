@@ -120,7 +120,8 @@ output through `host.model.run()` (D115, D137, D150).
 
 `configure()` takes a closed list of keys (`kernel/config.ts`) and throws a `TypeError` for
 another. What decides where code runs (`sandbox`, `remotes`, `sources`, `base`, `frames`,
-`frameDocument`, `integrity`) freezes when the first engine starts (D105). The default sandbox
+`frameDocument`, `integrity`) freezes at the first admitted start, before the engine's code
+loads (D105, D141). The default sandbox
 is D109's table; a site lowers it only through `configure({ sandbox })` and the matching build
 flag ([sandbox.md](sandbox.md), `.claude/rules/sandbox.md`).
 
@@ -174,10 +175,14 @@ A site adds the same kinds of things from its own script, through public functio
    whatever a CDN redirects; the build fails for an `import()` that is not guarded
    (`element/loader.ts`, D88, D151). `cdn/element/`, for a page's own origin, has neither.
 5. **The engine.** The catalogue (the index, a package's manifest, its grammar as data) loads
-   when a playground needs its language (`kernel/catalog.ts`). On the reader's Run or Activate
-   the kernel opens the frame document of the elements' own release (never a package's), and
-   starts the workers by role: `outputs` for a run, `lsp` for the language server (D113). Nothing
-   runs without the reader's action unless the page marks a playground `autorun` (D123).
+   when a playground needs its language (`kernel/catalog.ts`). Until the first start the page
+   holds the engine's handle (`kernel/engine/handle.ts`): Run's download, the documents' text,
+   the handlers. On the reader's Run or Activate, once admitted, the engine's code loads as one
+   chunk (`kernel/engine/start.ts`, D141; the pointer or the focus on Run fetches it a little
+   earlier), the kernel opens the frame document of the elements' own release (never a
+   package's), and starts the workers by role: `outputs` for a run, `lsp` for the language server
+   (D113). Nothing runs without the reader's action unless the page marks a playground `autorun`
+   (D123).
 
 ## A language package
 

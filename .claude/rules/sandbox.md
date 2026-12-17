@@ -150,7 +150,7 @@ of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key a
 - The setting comes only from `configure({ sandbox })` and the matching build flags, never from
   an attribute, `data-pg-*`, a fence, `upgrade()`, `embed.js`'s `data-*`, `index.json`, a
   manifest, a message, the URL or storage (unit tests in `packages/kernel/config.test.ts` hold each). It
-  is validated at the call and frozen when the first engine starts (`sandbox-frozen`), with
+  is validated at the call and frozen at the first admitted start, before the engine's code loads (`sandbox-frozen`), with
   `remotes`, `sources`, `base`, `frames`, `frameDocument` and `integrity`; after that a call may
   only make a switch stricter (or `consent` toward `"ask"`), and every stricter value of a switch
   has a build flag and a record.
