@@ -183,6 +183,12 @@ export interface LogEvent {
 export interface RemoteOptions {
   /** Directories of `<id>.<build>/` (./engines.ts). */
   engines: string[];
+  /**
+   * The host paths a jail may mount read-only from (default: the Nix store): an engine whose
+   * closure entry resolves elsewhere is refused at start. Each entry is absolute, written
+   * plainly and no symlink (`checkMounts`, ./engines.ts).
+   */
+  mounts?: string[];
   /** Exact origins; `*` is refused. A client that sends no Origin (not a browser) is let in. */
   origins: string[];
   sandbox: Sandbox;
@@ -269,7 +275,10 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
         Math.floor((await memoryBudget()) / (limits.defaults.memoryMiB * MiB)),
       ),
     );
-  const engines = await loadEngines(options.engines);
+  const engines = await loadEngines(
+    options.engines,
+    options.mounts ? { mounts: options.mounts } : {},
+  );
   const trusted = options.trustedProxies ? trustedList(options.trustedProxies) : undefined;
   const source = options.source === false ? undefined : (options.source ?? SOURCE);
   const path = options.path ?? "/";

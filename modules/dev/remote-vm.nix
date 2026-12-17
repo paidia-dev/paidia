@@ -20,6 +20,11 @@
 # hostile worker's own probes in program mode, so everything the jail refuses a worker it
 # refuses a program the worker started; the limits end the session from there too.
 #
+# The start refuses what the operator got wrong before it opens a socket: a mount list entry that
+# is a planted symlink to `/` or not written plainly, a list that lacks an engine's closure, and a
+# limits file with an unknown key, a negative number or a string; a list narrowed to exactly the
+# engines' closures starts.
+#
 # A second unit, `paidia-remote-nofilter`, is the same remote whose seccomp
 # filter does not stop sockets. The network probes run against it too: they
 # show the empty network namespace and the unit's `IPAddressDeny=` hold without
@@ -139,6 +144,12 @@
               --closure ${nativeClosure}/store-paths
           '';
 
+      engines = [
+        hosted
+        attackEngine
+        nativeAttackEngine
+      ];
+
       hosted = self.lib.mkRemoteEngines pkgs [
         config.packages.echo
         # The native template (D99): a native tool runs in the jail on the reader's code.
@@ -177,6 +188,8 @@
             "@abstractScript@"
             "@node@"
             "@kit@"
+            "@remote@"
+            "@engines@"
           ]
           [
             "${config.packages.echo-kit-options}"
@@ -198,6 +211,8 @@
             ''}"
             "${nodejs}/bin/node"
             "${config.packages.remote-kit}/bin/paidia"
+            "${config.packages.remote}/bin/paidia-remote"
+            (lib.concatMapStringsSep " " toString engines)
           ]
           (builtins.readFile (vm + "/test.py"));
     in
@@ -231,11 +246,7 @@
 
               services.paidia-remote = {
                 enable = true;
-                engines = [
-                  hosted
-                  attackEngine
-                  nativeAttackEngine
-                ];
+                inherit engines;
                 origins = [ "https://example.org" ];
                 publicUrl = "ws://server/remote/";
                 tokenSecretFile = "/etc/paidia-ticket-secret";

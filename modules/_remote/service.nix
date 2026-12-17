@@ -124,6 +124,10 @@ let
           "--trusted-proxy"
           p
         ]) cfg.trustedProxies
+        ++ lib.concatMap (m: [
+          "--mount"
+          m
+        ]) cfg.mounts
         ++ lib.optionals (limits != { }) [
           "--limits-file"
           "${limitsFile}"
@@ -197,6 +201,17 @@ in
       description = ''
         Directories of `<id>.<build>/` (`lib.mkRemoteEngines`, `paidia engines`).
         Several may be given, so that the old build stays while a site switches.
+      '';
+    };
+
+    mounts = mkOption {
+      type = types.nonEmptyListOf (types.strMatching "/.*");
+      default = [ "/nix/store" ];
+      example = [ "/nix/store" ];
+      description = ''
+        The host paths a jail may mount read-only from: an engine whose closure entry resolves
+        anywhere else is refused at start. Each is an absolute path written plainly and no
+        symlink, or the start fails naming it. A jail mounts only its own closure from them.
       '';
     };
 

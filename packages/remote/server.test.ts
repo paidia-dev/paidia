@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { connect } from "node:net";
-import { cp, mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -16,7 +16,7 @@ import {
   signRemoteToken,
   workerBuild,
 } from "../protocol/index.ts";
-import { loadEngines } from "./engines.ts";
+import { checkMounts, loadEngines } from "./engines.ts";
 import { listen } from "./listen.ts";
 import { unsafeProcess } from "./sandbox.ts";
 import { serveEngines } from "./server.ts";
@@ -755,6 +755,39 @@ describe("setup", () => {
     );
     const real = await withClosure(`/nix/store/${hash("b")}-real`);
     expect((await loadEngines([real.dir], { storeRoot: store })).size).toBe(1);
+    // The operator's mount list: the entry itself, or a path above it, admits it; another does not.
+    const storeDir = await realpath(store);
+    const entry = join(storeDir, `${hash("b")}-real`);
+    expect((await loadEngines([real.dir], { storeRoot: store, mounts: [entry] })).size).toBe(1);
+    await mkdir(join(storeDir, `${hash("c")}-other`));
+    const either = [join(storeDir, `${hash("c")}-other`), entry];
+    expect((await loadEngines([real.dir], { storeRoot: store, mounts: either })).size).toBe(1);
+    await expect(
+      loadEngines([real.dir], { storeRoot: store, mounts: [join(storeDir, `${hash("c")}-other`)] }),
+    ).rejects.toThrow(new RegExp(`${real.name}/remote.json.*outside the mount list`, "s"));
+  });
+
+  it("refuses a mount list entry that is not a plain absolute path on disk, naming it", async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), "remote-mounts-")));
+    await mkdir(join(dir, "real"));
+    await symlink("/", join(dir, "planted"));
+    await symlink(join(dir, "real"), join(dir, "through"));
+    for (const [entry, why] of [
+      ["relative/path", "is not an absolute path"],
+      [`${dir}/real/`, "is not an absolute path"],
+      [`${dir}/real/../real`, "is not an absolute path"],
+      [`${dir}//real`, "is not an absolute path"],
+      [`${dir}/real\0`, "holds a NUL"],
+      ["/", "is the whole file system"],
+      [`${dir}/missing`, "does not exist"],
+      [`${dir}/planted`, "is or passes through a symlink (it resolves to /)"],
+      [`${dir}/through`, "is or passes through a symlink"],
+    ] as const)
+      await expect(checkMounts([entry]), entry).rejects.toThrow(
+        `mounts: ${JSON.stringify(entry)} ${why}`,
+      );
+    await expect(checkMounts([])).rejects.toThrow("the list is empty");
+    expect(await checkMounts([`${dir}/real`])).toEqual([`${dir}/real`]);
   });
 
   it("closing the remote ends an open session with 1001", async () => {

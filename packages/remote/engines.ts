@@ -7,7 +7,7 @@
  * spec and the manifest's own bytes agree.
  */
 import { readdir, readFile, realpath } from "node:fs/promises";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, normalize, resolve, sep } from "node:path";
 import {
   checkRemoteSpec,
   formatIssues,
@@ -32,11 +32,45 @@ const STORE = join(sep, "nix", "store");
 const STORE_NAME = /^[0-9a-z]{32}-[A-Za-z0-9+._?=-]+$/;
 
 /**
+ * The jail's mount list as the operator gives it (`mounts` of `serveEngines`, `--mount`): the
+ * host paths a jail may mount read-only from. Each entry is an absolute path written plainly (no
+ * `.`, `..`, empty part or trailing `/`), holds no NUL, is not `/`, and is itself on disk:
+ * `realpath` gives it back, so no part of it is a symlink. Entries are only compared with the
+ * closures' resolved paths, never mounted: the refusal names the real directory, so the list
+ * means what it says. Returns the entries; throws naming the first that is wrong.
+ */
+export async function checkMounts(mounts: readonly string[]): Promise<string[]> {
+  if (mounts.length === 0)
+    throw new Error("mounts: the list is empty, so no jail could mount its closure");
+  for (const entry of mounts) {
+    const name = `mounts: ${JSON.stringify(entry)}`;
+    if (entry.includes("\0")) throw new Error(`${name} holds a NUL`);
+    if (entry === sep) throw new Error(`${name} is the whole file system`);
+    if (!isAbsolute(entry) || normalize(entry) !== entry || entry.endsWith(sep))
+      throw new Error(`${name} is not an absolute path written plainly`);
+    const real = await realpath(entry).catch(() => undefined);
+    if (real === undefined) throw new Error(`${name} does not exist`);
+    if (real !== entry)
+      throw new Error(
+        `${name} is or passes through a symlink (it resolves to ${real}); name the path it resolves to`,
+      );
+  }
+  return [...mounts];
+}
+
+/** Whether `path` is `root` or lies beneath it. */
+const within = (path: string, root: string) => path === root || path.startsWith(`${root}${sep}`);
+
+/**
  * Each closure entry of `spec` as the file system resolves it: a store path a symlink leads out
  * of (`ln -s / $out`) would otherwise choose what a jail mounts. Returns the entries that do not
- * resolve to a path directly under the store.
+ * resolve to a path directly under the store, or that lie outside the mount list.
  */
-async function strayClosure(spec: RemoteSpec, storeRoot: string): Promise<string[]> {
+async function strayClosure(
+  spec: RemoteSpec,
+  storeRoot: string,
+  mounts: readonly string[],
+): Promise<string[]> {
   const root = await realpath(storeRoot).catch(() => storeRoot);
   const stray: string[] = [];
   for (const [worker, entry] of Object.entries(spec.workers))
@@ -44,6 +78,8 @@ async function strayClosure(spec: RemoteSpec, storeRoot: string): Promise<string
       const real = await realpath(join(storeRoot, path.slice(STORE.length))).catch(() => undefined);
       if (real === undefined || dirname(real) !== root || !STORE_NAME.test(basename(real)))
         stray.push(`worker ${worker}: closure entry ${basename(path)} is not a store path on disk`);
+      else if (!mounts.some((mount) => within(real, mount)))
+        stray.push(`worker ${worker}: closure entry ${basename(path)} is outside the mount list`);
     }
   return stray;
 }
@@ -59,8 +95,17 @@ export async function loadEngines(
      * store directory; resolved itself, so a store behind a symlink holds).
      */
     storeRoot?: string;
+    /**
+     * The host paths a jail may mount read-only from (`checkMounts`); each closure entry must
+     * resolve to one of them or beneath one. Default: the store directory, resolved.
+     */
+    mounts?: readonly string[];
   } = {},
 ): Promise<Map<string, Engine>> {
+  const storeRoot = options.storeRoot ?? STORE;
+  const mounts = options.mounts
+    ? await checkMounts(options.mounts)
+    : [await realpath(storeRoot).catch(() => storeRoot)];
   const engines = new Map<string, Engine>();
   for (const root of dirs) {
     for (const entry of (await readdir(root, { withFileTypes: true })).sort((a, b) =>
@@ -91,7 +136,7 @@ export async function loadEngines(
         JSON.parse(new TextDecoder().decode(await read("remote.json"))),
       );
       if (!spec.ok) throw new Error(`${dir}/remote.json:\n${formatIssues(spec.issues)}`);
-      const stray = await strayClosure(spec.value, options.storeRoot ?? STORE);
+      const stray = await strayClosure(spec.value, storeRoot, mounts);
       if (stray.length > 0) throw new Error(`${dir}/remote.json:\n${stray.join("\n")}`);
       if (manifest.value.id !== id)
         throw new Error(`${dir}: the manifest is for ${manifest.value.id}`);

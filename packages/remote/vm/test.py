@@ -8,6 +8,8 @@ SECRET = "--secret-file /etc/paidia-ticket-secret"
 UNIT_CGROUP = "/sys/fs/cgroup/system.slice/paidia-remote.service"
 PLAYGROUNDS = "@kit@"
 CONTROL = "/run/paidia-remote/control.sock"
+REMOTE = "@remote@"
+ENGINES = "@engines@"
 
 
 def results(machine, command, timeout=900):
@@ -58,6 +60,38 @@ with subtest("a jail starts first: the unit's hardening leaves bubblewrap workin
         assert option not in unit, f"the unit sets {option}"
     for option in ["CapabilityBoundingSet=", "IPAddressDeny=any", "DynamicUser=true", "DelegateSubgroup=supervisor"]:
         assert option in unit, f"the unit lacks {option}"
+
+with subtest("the start refuses a wrong mount list or limits file; a narrowed list starts"):
+    start = f"{REMOTE} {ENGINES} --sandbox bubblewrap --listen 127.0.0.1:0 --origin https://example.org"
+    server.succeed("ln -sfn / /run/planted")
+    for name, text in [("unknown", '{"perCleint": 4}'), ("negative", '{"jails": -1}'), ("string", '{"caps": {"memoryMiB": "512"}}')]:
+        server.succeed(f"printf '%s' '{text}' > /tmp/limits-{name}.json")
+    closures = sorted({
+        path
+        for directory in ENGINES.split()
+        for file in server.succeed(f"ls {directory}/*/remote.json").split()
+        for worker in json.loads(server.succeed(f"cat {file}"))["workers"].values()
+        for path in worker["closure"]
+    })
+    for args, says in [
+        ("--mount /run/planted", 'mounts: "/run/planted" is or passes through a symlink (it resolves to /)'),
+        ("--mount /nix/store/", 'mounts: "/nix/store/" is not an absolute path written plainly'),
+        ("--mount /", 'mounts: "/" is the whole file system'),
+        ("--mount @outside@", "is outside the mount list"),
+        ("--limits-file /tmp/limits-unknown.json", "/tmp/limits-unknown.json: perCleint: unexpected key"),
+        ("--limits-file /tmp/limits-negative.json", "/tmp/limits-negative.json: jails:"),
+        ("--limits-file /tmp/limits-string.json", "/tmp/limits-string.json: caps.memoryMiB:"),
+    ]:
+        status, out = server.execute(f"{start} {args} 2>&1")
+        print(f"{args}: exit {status}: {out.strip()}")
+        assert status == 1 and says in out and "listening" not in out, (args, status, out)
+    narrowed = " ".join(f"--mount {path}" for path in closures)
+    server.succeed(f"systemd-run --unit=narrowed --property=StandardOutput=file:/tmp/narrowed.log --property=StandardError=file:/tmp/narrowed.log {start} {narrowed}")
+    try:
+        server.wait_until_succeeds("grep -q '^listening ' /tmp/narrowed.log", timeout=120)
+    finally:
+        print(f"a list narrowed to {len(closures)} closure entries: {server.succeed('cat /tmp/narrowed.log; systemctl status narrowed || true')}")
+    server.succeed("systemctl stop narrowed")
 
 with subtest("the kit through nginx: the echo fixture, hosted"):
     client.succeed(f"{PLAYGROUNDS} check @echo@ @echoOptions@ --remote {URL} {SECRET}", timeout=1800)

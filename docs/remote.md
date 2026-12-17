@@ -86,8 +86,9 @@ cannot live with (`modules/_remote/service.nix` lists it); do not add it, and ex
 `checks.remote-vm` to fail when you do. `nginx.virtualHost` adds the proxy location below.
 
 Options: `listen` (default `127.0.0.1:8081`), `trustedProxies` (CIDRs whose `X-Forwarded-For`
-is believed; loopback by default), `limits` (below), `maintenance` (start refusing new
-sessions), `extraInstances` (more instances of the service on other addresses).
+is believed; loopback by default), `limits` (below), `mounts` (where a jail may mount its closure
+from, below), `maintenance` (start refusing new sessions), `extraInstances` (more instances of the
+service on other addresses).
 
 ## Without NixOS
 
@@ -125,7 +126,7 @@ An engine need not be a package's browser code run under Node. A package whose w
 (`paidia worker exec`), a language server (`paidia worker lsp`), or any program that speaks the
 protocol on stdio. `lib.mkLanguage`'s `remote` writes the entry, `lib.mkRemoteEngines` and `paidia
 engines --native <entries.json>` put it in the engines directory, and the jail binds the entry's
-`closure` read-only and nothing else. The remote refuses at start an engine whose closure entry is not `/nix/store/<hash>-<name>`, or is a symlink that resolves anywhere but directly under the operator's store directory (`/nix/store`, itself resolved, so a store behind a symlink holds).
+`closure` read-only and nothing else. The remote refuses at start an engine whose closure entry is not `/nix/store/<hash>-<name>`, is a symlink that resolves anywhere but directly under the operator's store directory (`/nix/store`, itself resolved, so a store behind a symlink holds), or resolves outside the mount list (below).
 
 Nothing changes for the operator but what the closure holds, and what to expect of it:
 
@@ -165,6 +166,15 @@ One per connection, made for the session and gone with it. bubblewrap makes:
   `/tmp`, whose pages count against the memory limit. Nothing of the host's `/etc`, home,
   sockets or other store paths is there;
 - no capabilities, `no_new_privs`, a session of its own, and `--die-with-parent`.
+
+**The mount list** is yours: `mounts` of the module, `--mount <path>` (repeated) of
+`paidia-remote`, `mounts` of `serveEngines()`. It names the host paths a jail may mount read-only
+from, `/nix/store` by default. An engine whose closure entry resolves anywhere else is refused at
+start, naming the entry, so a list narrowed to the toolchains you vetted refuses every other
+engine. Each entry is an absolute path written plainly (no `.`, `..`, doubled or trailing `/`),
+holds no NUL, is not `/`, and is no symlink nor passes through one: a link planted where an entry
+points (say to `/`) stops the start. A jail still mounts only its own closure from the list,
+never the whole of it, and the build's directory, which you name in `engines`.
 
 Then a seccomp filter (`seccomp-gen.c`) that allows what Node, WebAssembly and native
 compilers use and refuses the rest: namespaces (`unshare`, `setns`, `clone` with namespace

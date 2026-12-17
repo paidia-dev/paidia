@@ -20,6 +20,8 @@
  *   --public-url <url>   where readers reach it (a ticket's audience)
  *   --limits-file <file>   `RemoteLimits`' fields as JSON, checked at start
  *                          (./limits.ts, docs/remote.md)
+ *   --mount <path>…   where a jail may mount its closure from (default
+ *                          the Nix store): absolute, no symlink; checked at start
  *   --control <socket>   the control socket (mode 0600) `paidia remote
  *                          status|drain|resume` talks to
  *   --maintenance   start refusing new sessions (4503 `maintenance`)
@@ -29,7 +31,7 @@ import { listen } from "./listen.ts";
 import { readLimits, readSecretFile, sandboxFromFlags } from "./sandboxes.ts";
 
 const USAGE =
-  "usage: cli.ts <engines-dir>… --sandbox bubblewrap|unsafe-process [--seccomp <file>] [--bwrap <path>] [--cgroup <dir>] [--origin <origin>]… [--listen <host:port>] [--secret-file <file>] [--tickets required|optional] [--trusted-proxy <cidr>]… [--public-url <url>] [--limits-file <file>] [--control <socket>] [--maintenance]";
+  "usage: cli.ts <engines-dir>… --sandbox bubblewrap|unsafe-process [--seccomp <file>] [--bwrap <path>] [--cgroup <dir>] [--origin <origin>]… [--listen <host:port>] [--secret-file <file>] [--tickets required|optional] [--trusted-proxy <cidr>]… [--public-url <url>] [--limits-file <file>] [--mount <path>]… [--control <socket>] [--maintenance]";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -46,6 +48,7 @@ const { positionals, values } = parseArgs({
     "trusted-proxy": { type: "string", multiple: true },
     "public-url": { type: "string" },
     "limits-file": { type: "string" },
+    mount: { type: "string", multiple: true },
     control: { type: "string" },
     maintenance: { type: "boolean" },
   },
@@ -78,6 +81,7 @@ try {
     ...(secret ? { token: { secret, required: values.tickets !== "optional" } } : {}),
     ...(values["public-url"] ? { publicUrl: values["public-url"] } : {}),
     ...(values["trusted-proxy"] ? { trustedProxies: values["trusted-proxy"] } : {}),
+    ...(values.mount ? { mounts: values.mount } : {}),
     ...(values.control ? { control: values.control } : {}),
     ...(values.maintenance ? { maintenance: true } : {}),
     ...(values["limits-file"] ? { limits: await readLimits(values["limits-file"]) } : {}),
