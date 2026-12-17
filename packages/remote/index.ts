@@ -16,4 +16,5 @@ export * from "./listen.ts";
 export * from "./sandbox.ts";
 export * from "./sandboxes.ts";
 export * from "./server.ts";
+export * from "./session.ts";
 export * from "./testing.ts";

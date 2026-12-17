@@ -128,7 +128,7 @@ describe("the words of a limit that ended a session (4507)", () => {
     expectTypeOf<Limit>().toEqualTypeOf<(typeof CLOSE_WORDS)[4507][number]>();
     // Where a limit is named: the session's own clocks and output, and the jail's cgroup.
     const sources = await Promise.all(
-      ["server.ts", "bubblewrap.ts"].map((name) =>
+      ["session.ts", "bubblewrap.ts"].map((name) =>
         readFile(join(import.meta.dirname, name), "utf8"),
       ),
     );
