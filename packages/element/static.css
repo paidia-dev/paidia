@@ -8,6 +8,32 @@
     min-width: 0;
     max-width: 100%;
   }
+  /* The code, as `.pg-static` draws it. */
+  paidia-playground:not(:state(mounted)) > pre,
+  pre:has(+ paidia-playground[attach]:not(:state(mounted))) {
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    padding: var(--_py) var(--_px);
+    background: var(--_code-bg);
+    font-family: var(
+      --pg-font-mono,
+      var(
+        --pgd-font-mono,
+        ui-monospace,
+        "SF Mono",
+        SFMono-Regular,
+        "Cascadia Code",
+        Menlo,
+        Consolas,
+        monospace
+      )
+    );
+    font-size: var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em));
+    line-height: var(--pg-line-height, var(--pgd-line-height, 1.5));
+    white-space: pre;
+  }
   paidia-playground[attach]:not(:state(mounted)),
   pre:has(+ paidia-playground[attach]:state(mounted)) {
     display: none;
@@ -60,51 +86,8 @@
     border-bottom: var(--_line);
     box-sizing: border-box;
   }
-  /* The code, as `.pg-static` draws it. */
-  paidia-playground:not(:state(mounted)) > pre,
-  pre:has(+ paidia-playground[attach]:not(:state(mounted))) {
-    margin: 0;
-    min-width: 0;
-    max-width: 100%;
-    overflow-x: auto;
-    padding: var(--_py) var(--_px);
-    background: var(--_code-bg);
-    font-family: var(
-      --pg-font-mono,
-      var(
-        --pgd-font-mono,
-        ui-monospace,
-        "SF Mono",
-        SFMono-Regular,
-        "Cascadia Code",
-        Menlo,
-        Consolas,
-        monospace
-      )
-    );
-    font-size: var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em));
-    line-height: var(--pg-line-height, var(--pgd-line-height, 1.5));
-    white-space: pre;
-  }
-  /* The rungs that wrap (`none`, `plain`) wrap; the editors that scroll (`basic`, `full`) do not. */
-  paidia-playground:is([editor="none"], [editor="plain"]):not(:state(mounted)) > pre,
-  pre:has(+ paidia-playground[attach]:is([editor="none"], [editor="plain"]):not(:state(mounted))) {
-    white-space: pre-wrap;
-  }
   paidia-playground:not(:state(mounted)) > pre > code {
     font: inherit;
-  }
-  /*
-   * A cell that builds on others (depends-on) gets a line above its code for the prelude's
-   * toggle once its dependencies resolve: keep one line free from the start, as the editor does,
-   * so nothing moves (D106). One line is `1lh` of the code.
-   */
-  paidia-playground[depends-on]:not(:state(mounted)) > pre,
-  pre:has(+ paidia-playground[attach][depends-on]:not(:state(mounted))) {
-    padding-top: calc(var(--_py) + 1lh);
-  }
-  pre:has(+ paidia-playground[attach][depends-on]:not(:state(mounted)))::before {
-    margin-top: calc(-1 * (var(--_py) + 1lh));
   }
   /* An attached block carries the frame and the toolbar's place itself. */
   pre:has(+ paidia-playground[attach]:not(:state(mounted))) {
@@ -120,6 +103,28 @@
     height: var(--_bar);
     margin: calc(-1 * var(--_py)) calc(-1 * var(--_px)) var(--_py);
     border-bottom: var(--_line);
+  }
+  /* The rungs that wrap (`none`, `plain`) wrap; the editors that scroll (`basic`, `full`) do not. */
+  paidia-playground:is([editor="none"], [editor="plain"]):not(:state(mounted)) > pre {
+    white-space: pre-wrap;
+  }
+  /*
+   * A cell that builds on others (depends-on) gets a line above its code for the prelude's
+   * toggle once its dependencies resolve: keep one line free from the start, as the editor does,
+   * so nothing moves (D106). One line is `1lh` of the code.
+   */
+  paidia-playground[depends-on]:not(:state(mounted)) > pre {
+    padding-top: calc(var(--_py) + 1lh);
+  }
+  /* The same two for an attached block, whose selectors weigh one class more. */
+  pre:has(+ paidia-playground[attach]:is([editor="none"], [editor="plain"]):not(:state(mounted))) {
+    white-space: pre-wrap;
+  }
+  pre:has(+ paidia-playground[attach][depends-on]:not(:state(mounted))) {
+    padding-top: calc(var(--_py) + 1lh);
+  }
+  pre:has(+ paidia-playground[attach][depends-on]:not(:state(mounted)))::before {
+    margin-top: calc(-1 * (var(--_py) + 1lh));
   }
   /* Marks (docs/fences.md) and precomputed outputs, as a build writes them. */
   .pg-static .pg-line-mark,

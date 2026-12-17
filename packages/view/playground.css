@@ -359,16 +359,6 @@
       padding-inline: var(--pg-space-2, var(--pgd-space-2));
     }
   }
-  .pg-reset:hover,
-  .pg-stop:hover,
-  .pg-examples:hover,
-  .pg-keymap:hover,
-  .pg-action:hover:not(:disabled),
-  .pg-graph-save:hover,
-  .pg-session-button:hover {
-    color: var(--pg-fg, var(--pgd-fg));
-    background: var(--pg-hover, var(--pgd-hover));
-  }
   /* In a narrow toolbar the chip's texts are cut before its button, which is cut last. */
   .pg-session {
     display: flex;
@@ -397,18 +387,6 @@
   .pg-session-button:focus-visible {
     outline-offset: -2px;
   }
-  .pg-run {
-    color: var(--pg-accent-fg, var(--pgd-accent-fg));
-    background: var(--pg-accent, var(--pgd-accent));
-    font-weight: 500;
-  }
-  .pg-run:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--pg-accent, var(--pgd-accent)) 86%, currentColor);
-  }
-  .pg-run:disabled {
-    opacity: 0.55;
-    cursor: progress;
-  }
   /* A button's pieces (D106): a slotted icon, the label and, for Run, the size, in one line. */
   .pg-run,
   .pg-reset,
@@ -417,6 +395,18 @@
     align-items: center;
     justify-content: center;
     gap: var(--pg-space-1, var(--pgd-space-1));
+  }
+  .pg-run {
+    color: var(--pg-accent-fg, var(--pgd-accent-fg));
+    background: var(--pg-accent, var(--pgd-accent));
+    font-weight: 500;
+  }
+  .pg-run:disabled {
+    opacity: 0.55;
+    cursor: progress;
+  }
+  .pg-run:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--pg-accent, var(--pgd-accent)) 86%, currentColor);
   }
   /* A control that may say something (D143) stacks its label and the texts it may say in one
      cell, the hidden ones invisible: it is as wide as the widest in every language (D106). */
@@ -701,6 +691,16 @@
   .pg-action:disabled {
     color: var(--pg-muted, var(--pgd-muted));
     cursor: default;
+  }
+  .pg-reset:hover,
+  .pg-stop:hover,
+  .pg-examples:hover,
+  .pg-keymap:hover,
+  .pg-action:hover:not(:disabled),
+  .pg-graph-save:hover,
+  .pg-session-button:hover {
+    color: var(--pg-fg, var(--pgd-fg));
+    background: var(--pg-hover, var(--pgd-hover));
   }
 
   /* ANSI colours (protocol/ansi.ts): the 16 terminal colours, as tokens. */
