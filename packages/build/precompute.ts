@@ -1,8 +1,8 @@
 /**
  * Outputs computed at build time (docs/plan.md D41): for each
  * `<paidia-playground precompute>` in a built site's HTML, runs its code once
- * under Node.js, with the package's own workers (the conformance kit's
- * host), and writes the outputs into the element as
+ * under Node.js, with the package's own workers (`startPackage` of the conformance kit,
+ * D155), and writes the outputs into the element as
  * `<template data-outputs>{ "<output>": [items…] }</template>` and a static copy
  * of each in a slotted `<div class="pg-static-output">`, as `renderStatic` writes it (D86), so
  * the box does not grow when the element mounts. The element shows them as seeded outputs at once, before any engine downloads; a
@@ -13,40 +13,29 @@
  * documents come before its own, as in the editor (`composeChain`, D92).
  *
  * Outputs that run on Run or on change are produced; demand outputs, which
- * need the reader's selection, are not. An output that fails or takes longer
- * than `timeoutMs` is left out (and its workers started again for the next).
+ * need the reader's selection, are not. An output that fails, or one of whose
+ * steps takes longer than `timeoutMs`, is left out (and its workers started
+ * again for the next).
  *
  *   node packages/build/precompute.ts <site-dir> <playgrounds-dir>
  */
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startNodeWorker, type NodeWorker } from "../conformance/node-host.ts";
 import { materialize } from "./blobs.ts";
 import { dedent } from "../core/dedent.ts";
-import { Client, Router } from "../conformance/index.ts";
+import { type PackageClient, startPackage } from "../conformance/index.ts";
 import { composeChain, dependencyOrder } from "../data/chain.ts";
 import { itemsToHtml } from "../data/items-html.ts";
 import type { DocumentParts } from "../data/prefix.ts";
-import {
-  applyItems,
-  checkItem,
-  formatIssues,
-  type Item,
-  KINDS,
-  type Manifest,
-  METHODS,
-  manifestSchema,
-  type ProduceResult,
-  validate,
-} from "../protocol/index.ts";
+import { applyItems, type Item, type Manifest, PlaygroundError } from "../protocol/index.ts";
 
 export type Outputs = Record<string, Item[]>;
 
 export interface PrecomputeOptions {
   /** The built playgrounds directory (`packages.playgrounds`): its index.json and packages. */
   playgrounds: string;
-  /** How long one output may take (default 60 s). */
+  /** How long each step of one output may take, in ms, as on a page (default 60 s). */
   timeoutMs?: number;
   /** Where to say what could not be computed (default `console.warn`). */
   warn?: (message: string) => void;
@@ -216,88 +205,18 @@ interface Entry {
 /** One package's workers under Node, kept for every block of that language. */
 class Session {
   #next = 0;
-  readonly manifest: Manifest;
-  readonly client: Client;
-  readonly workers: NodeWorker[];
-  readonly streamed: Map<string | number, Item[]>;
+  readonly #pkg: PackageClient;
 
-  private constructor(
-    manifest: Manifest,
-    client: Client,
-    workers: NodeWorker[],
-    streamed: Map<string | number, Item[]>,
-  ) {
-    this.manifest = manifest;
-    this.client = client;
-    this.workers = workers;
-    this.streamed = streamed;
+  private constructor(pkg: PackageClient) {
+    this.#pkg = pkg;
+  }
+
+  get manifest(): Manifest {
+    return this.#pkg.manifest;
   }
 
   static async start(dir: string, timeoutMs: number): Promise<Session> {
-    const result = validate(
-      manifestSchema,
-      JSON.parse(await readFile(join(dir, "manifest.json"), "utf8")),
-    );
-    if (!result.ok) throw new Error(formatIssues(result.issues));
-    const manifest = result.value;
-    const workers: NodeWorker[] = [];
-    const routed = [];
-    try {
-      for (const worker of manifest.workers) {
-        let started: NodeWorker | undefined;
-        let failure: unknown;
-        // The first variant that starts here, as a browser takes the first its probes allow.
-        for (const variant of worker.variants) {
-          const node = startNodeWorker(dir, variant);
-          try {
-            await node.ready;
-            started = node;
-            break;
-          } catch (error) {
-            failure = error;
-            await node.terminate();
-          }
-        }
-        if (!started)
-          throw new Error(`worker ${worker.id}: no variant starts (${String(failure)})`);
-        workers.push(started);
-        routed.push({ id: worker.id, serves: worker.serves, channel: started.channel });
-      }
-    } catch (error) {
-      await Promise.all(workers.map((w) => w.terminate()));
-      throw error;
-    }
-    const client = new Client(new Router(routed));
-    const streamed = new Map<string | number, Item[]>();
-    client.onNotification(METHODS.items, (p) => {
-      const params = p as { request?: string | number; items?: unknown[] };
-      if (params.request === undefined) return;
-      const list = streamed.get(params.request) ?? [];
-      for (const raw of params.items ?? []) {
-        const item = checkItem(raw);
-        if (typeof item !== "string") list.push(item);
-      }
-      streamed.set(params.request, list);
-    });
-    const session = new Session(manifest, client, workers, streamed);
-    try {
-      await client.request(
-        "initialize",
-        {
-          processId: null,
-          rootUri: null,
-          capabilities: {
-            experimental: { playground: { version: 1, kinds: Object.keys(KINDS) } },
-          },
-        },
-        { timeoutMs },
-      ).result;
-    } catch (error) {
-      await session.close();
-      throw error;
-    }
-    client.notify("initialized", {});
-    return session;
+    return new Session(await startPackage(dir, { timeoutMs }));
   }
 
   /** Every Run and change output of `code`; throws if one timed out (the session is then spent). */
@@ -307,61 +226,46 @@ class Session {
     warn: (m: string) => void,
     firstLine = 0,
   ): Promise<Outputs> {
-    const uri = `playground:///precompute/${++this.#next}${this.manifest.extensions[0] ?? ""}`;
-    this.client.notify("textDocument/didOpen", {
-      textDocument: {
-        uri,
-        languageId: this.manifest.languageId ?? this.manifest.id,
-        version: 1,
-        text: code,
-      },
+    const { manifest } = this;
+    const uri = this.#pkg.open(code, {
+      uri: `playground:///precompute/${++this.#next}${manifest.extensions[0] ?? ""}`,
     });
     const outputs: Outputs = {};
     try {
-      for (const output of this.manifest.outputs) {
+      for (const output of manifest.outputs) {
         const trigger = output.triggers.includes("run")
           ? "run"
           : output.triggers.includes("change")
             ? "change"
             : undefined;
         if (!trigger) continue;
-        const pending = this.client.request<ProduceResult>(
-          METHODS.produce,
-          {
-            output: output.id,
-            textDocument: { uri },
-            trigger,
-            ...(firstLine > 0 ? { firstLine } : {}),
-          },
-          { timeoutMs },
-        );
-        let result: ProduceResult;
+        let items: Item[];
         try {
-          result = await pending.result;
+          ({ items } = await this.#pkg.produce(
+            {
+              output: output.id,
+              textDocument: { uri },
+              trigger,
+              ...(firstLine > 0 ? { firstLine } : {}),
+            },
+            { timeoutMs },
+          ));
         } catch (error) {
-          this.streamed.delete(pending.id);
-          warn(`${this.manifest.id}: ${output.id}: ${String(error)}`);
-          if (/took longer/.test(String(error))) throw error;
+          warn(`${manifest.id}: ${output.id}: ${String(error)}`);
+          if (error instanceof PlaygroundError && error.code === "timeout") throw error;
           continue;
-        }
-        const items = [...(this.streamed.get(pending.id) ?? [])];
-        this.streamed.delete(pending.id);
-        for (const raw of result.items ?? []) {
-          const item = checkItem(raw);
-          if (typeof item !== "string") items.push(item);
         }
         const shown = applyItems([], items);
         if (shown.length > 0) outputs[output.id] = shown;
       }
     } finally {
-      this.client.notify("textDocument/didClose", { textDocument: { uri } });
+      this.#pkg.notify("textDocument/didClose", { textDocument: { uri } });
     }
     return outputs;
   }
 
-  async close(): Promise<void> {
-    this.client.close();
-    await Promise.all(this.workers.map((w) => w.terminate()));
+  close(): Promise<void> {
+    return this.#pkg.close();
   }
 }
 
