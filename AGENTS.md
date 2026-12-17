@@ -34,7 +34,8 @@ and not built:
 
 - `frameSite`, the frames on another site (D105, D109);
 - lazy files: a worker's file fetched when it is first read (D69);
-- a contribution's `after` and `files`, an editor part's `lines` (D137);
+- what reads D152's options (`notes`, `after` and `files` as attributes, `followDelay`,
+  `features`), and `notes` narrowed to the notes feature's `Note` type before 1.0.0 (D152);
 - for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image,
   `verify --online` (D71); the jail's check of a native language server (D99); `paidia verify`
   refusing a rule a host's own pattern limits break (D142);
@@ -45,7 +46,7 @@ and not built:
   start (D141; until then `kernel/registry.ts` keeps its `import()` outside a `load` property);
   the rare item views (table, tree, verdicts) behind one shared chunk (D140); the command line as
   a table, with its `--help` printed from it (D142); the catalogues in 19 languages (D103); the
-  snapshot seam (D100); a `stdin` part's template filling the stdin field (D150).
+  snapshot seam (D100).
 
 Next: 1.0.0, after the reviews' fix-ups of security (D149) and of the public API (D150). The release candidate is checked
 (D102: `checks.api-diff`, the publish dry run in `checks.npm`); publishing is the author's. The
@@ -134,7 +135,7 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 | `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only `index.ts` (D111, D141); engines, the peer that sends and serves each method by its row, the router, connections, the catalogue (D133) |
 | `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists the kernel and the build loop over (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
-| `packages/core/` | the model without a framework (`model/`, D137), the features and their table (`features/`, D117), the editor and its one extension point (`extend()`, D138), the controls as data (`controls/`, D116), the highlighter (D112), the language-server session (D114), `createPlayground()`, translation (D103, D136) |
+| `packages/core/` | the model without a framework (`model/`, D137), the features and their table (`features/`, D117), the editor and its one extension point (`extend()`, D138; a part's `lines` also on the `plain` and `none` rungs, D152), the controls as data (`controls/`, D116), the highlighter (D112), the language-server session (D114), `createPlayground()`, translation (D103, D136) |
 | `packages/view/` | the views in plain DOM: parts that each watch their slice of the model, the regions and the item views as tables, the default sheets (D118, D126, D140) |
 | `packages/element/` | the custom elements, a small surface over the model (D139): shells, implementations on `packages/view`, the API (`api.ts`) and the modules (`modules.ts`) as data, the build (`cdn/element/` for a page's own origin; `pinned.ts`'s `writeMapped`, the same chunks as `cdn/mapped/`, importing each other through the page's import map), the loader and the embed for a CDN (D69, D108, D88, D135, D151); the notices of the code it bundles, as Markdown and JSON beside `element/` (`notices.ts`, D150) |
 | `packages/adapters/` | a wrapper per framework (D87, D89, D127, D154), and `gen/`, which prints every generated file and holds what checks all six together: the export lists against a table of reasons (`gen.test.ts`), every export that runs imported by a consumer page (`consumers.test.ts`), the model hooks' types (`model-hooks.check.ts`) |
