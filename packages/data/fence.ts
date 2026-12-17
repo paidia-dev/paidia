@@ -48,7 +48,6 @@ export interface Fence {
   /** The word `bands`: the playground colours the source ranges its outputs map to (D90). */
   bands: boolean;
   precompute: boolean;
-  twoslash: boolean;
   /** `prelude`, `setup`, `tests` or `stdin`; the first one named. */
   role?: FenceRole;
   /** Every `name=value` that is not a marker (`id`, `title`, `lang`, …): names as written, last one wins. */
@@ -219,7 +218,6 @@ export function parseFence(meta: string, options: { regex?: boolean } = {}): Fen
     diff: false,
     bands: false,
     precompute: false,
-    twoslash: false,
     attributes: {},
     markers: [],
     flags: [],
@@ -279,7 +277,6 @@ export function parseFence(meta: string, options: { regex?: boolean } = {}): Fen
     else if (word === "diff") fence.diff = true;
     else if (word === "bands") fence.bands = true;
     else if (word === "precompute") fence.precompute = true;
-    else if (word === "twoslash") fence.twoslash = true;
     else if (word === "inputs") fence.attributes["inputs"] ??= "";
     else if ((FENCE_ROLES as readonly string[]).includes(word)) {
       fence.role ??= word as FenceRole;
@@ -317,7 +314,6 @@ export function printFence(fence: Fence): string {
   if (fence.diff) words.push("diff");
   if (fence.bands) words.push("bands");
   if (fence.precompute) words.push("precompute");
-  if (fence.twoslash) words.push("twoslash");
   if (fence.role) words.push(fence.role);
   words.push(...fence.flags);
   for (const [name, value] of Object.entries(fence.attributes))

@@ -78,12 +78,13 @@ describe("parseFence", () => {
       "setup tests twoslash readonly autorun diff bands extra extra lang=python",
     );
     expect(f.role).toBe("setup");
-    expect(f.twoslash).toBe(true);
     expect(f.readonly).toBe(true);
     expect(f.autorun).toBe(true);
     expect(f.diff).toBe(true);
     expect(f.bands).toBe(true);
-    expect(f.flags).toEqual(["extra"]);
+    // `twoslash` is no word of the framework's: a flag like any other.
+    expect(f.flags).toEqual(["twoslash", "extra"]);
+    expect("twoslash" in f).toBe(false);
     expect(f.attributes).toEqual({ lang: "python" });
   });
 

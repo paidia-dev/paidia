@@ -27,8 +27,8 @@ closes skips to the next white space. Nothing throws.
 | Word | Meaning |
 |---|---|
 | `playground` | The block becomes a playground. |
-| `readonly`, `precompute`, `twoslash`, `autorun` | Flags. `precompute`: outputs are computed when the site builds. `autorun`: the playground runs its own text when it comes near the viewport (docs/sandbox.md, "Autorun"). |
-| `prelude`, `setup`, `tests`, `stdin` | Without `playground`: the block's code goes to the next playground of its language, as a child template, and the block is removed. |
+| `readonly`, `precompute`, `autorun` | Flags. `precompute`: outputs are computed when the site builds. `autorun`: the playground runs its own text when it comes near the viewport (docs/sandbox.md, "Autorun"). |
+| `prelude`, `setup`, `tests`, `stdin` | Without `playground`: the block's code goes to the next playground of its language, as a child template, and the block is removed. The element reads `prelude`, `setup` and `tests`; it does not read a `stdin` template yet. |
 | `name=value` | An attribute. The value is bare (`id=area`) or quoted (`title="A & B"`; `\"` and `\\` escape). |
 | `{3}`, `{5-7}`, `{1,3-5}` | Marked lines, counted from 1 in the reader's code. A reversed range is turned round; a range that names line 0 is dropped. |
 | `ins={3}`, `del={2}`, `mark={4}` | The same, typed. `mark` is the default. |
