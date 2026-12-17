@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, expectTypeOf, it } from "vitest";
+import { MAX_CHECKING_RANGES, type Range } from "../protocol/index.ts";
 import { type ProduceContext, serve } from "./index.ts";
 
 /** A worker on an in-memory endpoint: what the host sends, and what comes back. */
@@ -497,5 +498,117 @@ describe("input during a run (D97)", () => {
     stopped.send({ method: "$/cancelRequest", params: { id: 2 } });
     await stopped.tick();
     expect(stopped.out.find((m) => m["id"] === 2)).toMatchObject({ error: { code: -32800 } });
+  });
+});
+
+describe("stepping, checking, the lines in view and a tag's detail (D95)", () => {
+  /** A worker that steps a line at a time and has one tag's detail, under a host naming `features`. */
+  function stepper(features: string[]) {
+    const out: Record<string, unknown>[] = [];
+    const views: unknown[] = [];
+    let receive: (text: string) => void = () => {};
+    const serving = serve(
+      {
+        name: "toy",
+        outputs: [{ id: "goals", title: "Goals", triggers: ["demand"], kinds: ["text/plain"] }],
+        step: ({ from, to }) =>
+          to === "next"
+            ? { line: (from?.line ?? -1) + 1, character: 0 }
+            : { line: 0, character: 0 },
+        inspect: ({ tag }) => (tag === "t1" ? { contents: "`nat`" } : null),
+        viewRange: (_document, range) => void views.push(range),
+      },
+      {
+        post: (m) => out.push(JSON.parse(m) as Record<string, unknown>),
+        listen: (h) => {
+          receive = h;
+        },
+      },
+    );
+    const send = (message: object) => receive(JSON.stringify({ jsonrpc: "2.0", ...message }));
+    send({
+      id: 1,
+      method: "initialize",
+      params: {
+        capabilities: { experimental: { playground: { version: 1, kinds: [], features } } },
+      },
+    });
+    send({
+      method: "textDocument/didOpen",
+      params: { textDocument: { uri, languageId: "toy", version: 3, text: "a\nb\n" } },
+    });
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    return { out, views, serving, send, tick };
+  }
+
+  it("names the features of the handlers it has, answers a step and a tag, and hears the lines in view", async () => {
+    const { out, views, send, tick } = stepper([]);
+    const at = { line: 1, character: 0 };
+    send({
+      id: 2,
+      method: "playground/step",
+      params: { textDocument: { uri }, from: at, to: "next" },
+    });
+    send({ id: 3, method: "playground/step", params: { textDocument: { uri }, to: "previous" } });
+    send({ id: 4, method: "playground/step", params: { textDocument: { uri }, to: "last" } });
+    const asked = { output: "goals", textDocument: { uri }, item: "g" };
+    send({ id: 5, method: "playground/inspect", params: { ...asked, tag: "t1" } });
+    send({ id: 6, method: "playground/inspect", params: { ...asked, tag: "t2" } });
+    const range = { start: at, end: { line: 2, character: 0 } };
+    send({ method: "playground/viewRange", params: { textDocument: { uri }, range } });
+    send({ method: "playground/viewRange", params: { textDocument: { uri: "other" }, range } });
+    await tick();
+    const answer = (id: number) => out.find((m) => m["id"] === id);
+    expect(answer(1)).toMatchObject({
+      result: {
+        capabilities: {
+          experimental: { playground: { features: ["inspect", "steps", "viewRange"] } },
+        },
+      },
+    });
+    expect(answer(2)).toMatchObject({ result: { position: { line: 2, character: 0 } } });
+    expect(answer(3)).toMatchObject({ result: { position: { line: 0, character: 0 } } });
+    expect(answer(4)).toMatchObject({ error: { code: -32602 } });
+    expect(answer(5)).toMatchObject({ result: { contents: "`nat`" } });
+    expect(answer(6)).toMatchObject({ result: { contents: "" } });
+    expect(views).toEqual([range]);
+  });
+
+  it("says what it still checks only to a host that named checking", async () => {
+    const doc = { uri, languageId: "toy", version: 3, text: "a\nb\n" };
+    const ranges = [{ start: { line: 1, character: 0 }, end: { line: 2, character: 0 } }];
+    const deaf = stepper([]);
+    deaf.serving.checking(doc, ranges);
+    expect(deaf.out.some((m) => m["method"] === "playground/checking")).toBe(false);
+    const named = stepper(["checking"]);
+    named.serving.checking(doc, ranges);
+    expect(named.out.find((m) => m["method"] === "playground/checking")).toMatchObject({
+      params: { textDocument: { uri, version: 3 }, ranges },
+    });
+  });
+
+  it("joins ranges that touch or overlap, and keeps within the cap", () => {
+    const at = (line: number, character = 0) => ({ line, character });
+    const r = (a: number, b: number) => ({ start: at(a), end: at(b) });
+    const doc = { uri, languageId: "toy", version: 3, text: "" };
+    const merged = (ranges: Range[]) => {
+      const named = stepper(["checking"]);
+      named.serving.checking(doc, ranges);
+      const sent = named.out.find((m) => m["method"] === "playground/checking");
+      return (sent?.["params"] as { ranges: Range[] } | undefined)?.ranges ?? [];
+    };
+    // Out of order, backwards, overlapping, touching, apart.
+    expect(merged([r(5, 6), { start: at(2), end: at(1) }, r(1, 3), r(3, 4), r(8, 9)])).toEqual([
+      r(1, 4),
+      r(5, 6),
+      r(8, 9),
+    ]);
+    // 150 ranges apart: 99 as they were, the 100th reaching to the end of the last.
+    const apart = Array.from({ length: 150 }, (_, i) => r(2 * i, 2 * i + 1));
+    const capped = merged(apart);
+    expect(capped).toHaveLength(MAX_CHECKING_RANGES);
+    expect(capped.slice(0, 99)).toEqual(apart.slice(0, 99));
+    expect(capped[99]).toEqual(r(198, 299));
+    expect(merged([])).toEqual([]);
   });
 });

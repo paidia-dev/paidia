@@ -14,10 +14,12 @@
  */
 import type {
   ContextFile as WireContextFile,
+  InspectResult,
   Item,
   OutputDecl,
   Position,
   Range,
+  StepParams,
   Trigger,
 } from "../protocol/public.ts";
 import {
@@ -34,6 +36,7 @@ import {
   isNotification,
   isRequest,
   isResponse,
+  MAX_CHECKING_RANGES,
   METHOD,
   type Method,
   notification,
@@ -172,6 +175,42 @@ export interface ActionContext
   args: unknown;
 }
 
+/** What `playground/step` asks (D95): move the checked text, which ends at `from`, as `to` says. */
+export interface StepContext {
+  document: Document;
+  /** Where the host holds the end of the checked text; absent when nothing is checked yet. */
+  from?: Position;
+  /** One step on or back, or the place of the document to check up to. */
+  to: StepParams["to"];
+  host: HostInfo;
+  /** Aborted when the host cancels the step, or a newer one supersedes it. */
+  signal: AbortSignal;
+}
+
+/** What `playground/inspect` asks (D95): the detail of one tag of an item this worker produced. */
+export interface InspectContext {
+  document: Document;
+  output: string;
+  /** The item's id. */
+  item: string;
+  /** The tag's id. */
+  tag: string;
+  host: HostInfo;
+  signal: AbortSignal;
+}
+
+/** What `serve()` gives back: what a worker sends of its own accord. */
+export interface Serving {
+  /**
+   * The ranges of `document` the worker has not finished checking (`playground/checking`, D95);
+   * none when all is checked. Sent only where the host named `checking`. The host keeps the newest
+   * of at most 30 a second, so a worker may say it as often as it likes; the last one counts.
+   * Ranges that touch or overlap are sent as one, and past `MAX_CHECKING_RANGES` the rest as one
+   * span with the last: what is still checked is never said to be checked.
+   */
+  checking(document: Document, ranges: Range[]): void;
+}
+
 export type Status = "ok" | "error";
 /** What a produce or an action handler returns: a status, or a status with the items to show. */
 export type Produced = Status | { status: Status; items?: Item[] };
@@ -182,9 +221,9 @@ export interface Server {
   /** The outputs, exactly as in the manifest. */
   outputs?: OutputDecl[];
   /**
-   * Features to name (D84): the additions this worker understands (docs/protocol.md §4.1
-   * reserves the names; version 1 defines none). Left out of the capability when empty, so a worker that
-   * names none is as version 1 was.
+   * Features to name (D84): the additions this worker understands (docs/protocol.md §4.1). `steps`,
+   * `inspect` and `viewRange` are named for the server that has `step`, `inspect` or `viewRange`.
+   * Left out of the capability when empty, so a worker that names none is as version 1 was.
    */
   features?: string[];
   /** More LSP server capabilities (hover and completion are set when handled). */
@@ -196,6 +235,18 @@ export interface Server {
   /** One function per output id. */
   produce?: Record<string, (ctx: ProduceContext) => Produced | Promise<Produced>>;
   action?(ctx: ActionContext): Produced | Promise<Produced>;
+  /**
+   * `playground/step` (feature `steps`, D95): where the checked text ends after the step, as a
+   * position of the document; the start of the document when nothing is checked.
+   */
+  step?(ctx: StepContext): Position | Promise<Position>;
+  /**
+   * `playground/inspect` (feature `inspect`, D95): the Markdown for a tag, and the range of the
+   * document it stands for; `null` for a tag with nothing to say.
+   */
+  inspect?(ctx: InspectContext): InspectResult | null | Promise<InspectResult | null>;
+  /** `playground/viewRange` (feature `viewRange`, D95): the lines of `document` the reader sees. */
+  viewRange?(document: Document, range: Range): void;
   /** The page no longer shows items holding `refs`, nor holds the `sessions` (D98). */
   release?(refs: string[], sessions: string[]): void;
   /** Forget the session named, or every one when none is (D98). */
@@ -282,8 +333,8 @@ interface Handling {
   readonly handle: (params: never, run: Run) => unknown;
 }
 
-/** Runs `server` on `endpoint` until the worker ends. */
-export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): void {
+/** Runs `server` on `endpoint` until the worker ends; gives what it sends of its own accord. */
+export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Serving {
   const documents = new Map<string, Document>();
   const running = new Map<Id, AbortController>();
   const send = (message: object) => endpoint.post(JSON.stringify(message));
@@ -381,7 +432,12 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
   on(METHOD.initialize, false, (params) => {
     initialized = true;
     host = hostNegotiation(params);
-    const features = [...new Set(server.features ?? [])];
+    const implied = [
+      ...(server.inspect ? ["inspect"] : []),
+      ...(server.step ? ["steps"] : []),
+      ...(server.viewRange ? ["viewRange"] : []),
+    ];
+    const features = [...new Set([...(server.features ?? []), ...implied])];
     const capabilities: Record<string, unknown> = {
       textDocumentSync: 1,
       ...(server.hover ? { hoverProvider: true } : {}),
@@ -407,6 +463,9 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
   const hover = server.hover?.bind(server);
   const completion = server.completion?.bind(server);
   const action = server.action?.bind(server);
+  const step = server.step?.bind(server);
+  const inspect = server.inspect?.bind(server);
+  const viewRange = server.viewRange?.bind(server);
   if (hover)
     on(METHOD.hover, true, async (params) => {
       const value = await hover(doc(params), params.position);
@@ -457,6 +516,29 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
         signal,
       });
       return settle(produced);
+    });
+  if (step)
+    on(METHOD.step, true, async (p, { signal }) => {
+      const position = await step({
+        document: doc(p),
+        ...(p.from ? { from: p.from } : {}),
+        to: p.to,
+        host,
+        signal,
+      });
+      return { position };
+    });
+  if (inspect)
+    on(METHOD.inspect, true, async (p, { signal }) => {
+      const { output, item, tag } = p;
+      const answer = await inspect({ document: doc(p), output, item, tag, host, signal });
+      // Nothing to say is no Markdown.
+      return answer ?? { contents: "" };
+    });
+  if (viewRange)
+    on(METHOD.viewRange, true, ({ textDocument, range }) => {
+      const document = documents.get(textDocument.uri);
+      if (document) viewRange(document, range);
     });
   // Checked by the row: absent parameters forget every session, as an older host sends them.
   on(METHOD.reset, true, async (params) => {
@@ -568,6 +650,40 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): voi
       )
       .finally(() => running.delete(message.id));
   });
+
+  return {
+    checking(document, ranges) {
+      if (!host.features.includes("checking")) return;
+      send(
+        notification(METHOD.checking.name, {
+          textDocument: { uri: document.uri, version: document.version },
+          ranges: merged(ranges),
+        }),
+      );
+    },
+  };
+}
+
+/** Whether position `a` comes before `b`. */
+const before = (a: Position, b: Position) =>
+  a.line < b.line || (a.line === b.line && a.character < b.character);
+
+/**
+ * Ranges in order, those that touch or overlap joined, at most `MAX_CHECKING_RANGES` (the last
+ * one reaching to the end of the rest): what a `playground/checking` may carry.
+ */
+function merged(ranges: readonly Range[]): Range[] {
+  const sorted = ranges
+    .map((r) => (before(r.end, r.start) ? { start: r.end, end: r.start } : r))
+    .sort((a, b) => (before(a.start, b.start) ? -1 : before(b.start, a.start) ? 1 : 0));
+  const out: Range[] = [];
+  for (const r of sorted) {
+    const last = out.at(-1);
+    if (last && (!before(last.end, r.start) || out.length === MAX_CHECKING_RANGES))
+      out[out.length - 1] = { start: last.start, end: before(last.end, r.end) ? r.end : last.end };
+    else out.push({ start: r.start, end: r.end });
+  }
+  return out;
 }
 
 /** An error with a JSON-RPC code, for a handler to throw. */
