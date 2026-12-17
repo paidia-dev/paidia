@@ -84,7 +84,7 @@ name . Deferred.validate	validate<T>(schema: Schema<T>): Result<T>;
 name . Diagnostic	type Diagnostic = Infer<typeof diagnostic>;
 name . DirectoryIndex	type DirectoryIndex = Infer<typeof directoryIndex>;
 name . ENCODINGS	const ENCODINGS: readonly [ "gzip" ]
-name . ERROR_CODES	const ERROR_CODES: readonly [ "package-not-found", "package-invalid", "network", "integrity", "integrity-required", "frame-headers", "frame-blocked", "frame-silent", "frame-policy", "worker-failed", "timeout", "cancelled", "protocol", "foreign-code", "sandbox-frozen", "sandbox-mismatch", "two-copies", "dependency-cycle", "dependency-language", "dependency-missing", "remote-unknown", "remote-unavailable", "remote-consent", "remote-refused", "remote-failed" ]
+name . ERROR_CODES	const ERROR_CODES: readonly [ "package-not-found", "package-invalid", "network", "integrity", "integrity-required", "frame-headers", "frame-blocked", "frame-silent", "frame-policy", "worker-failed", "timeout", "cancelled", "protocol", "foreign-code", "foreign-engine", "sandbox-frozen", "sandbox-mismatch", "two-copies", "dependency-cycle", "dependency-language", "dependency-missing", "remote-unknown", "remote-unavailable", "remote-consent", "remote-refused", "remote-failed" ]
 name . Encoding	type Encoding = (typeof ENCODINGS)[number];
 name . ErrorCodes	const ErrorCodes: Readonly<{}>
 name . ErrorCodes.ContentModified	readonly ContentModified: -32801;
@@ -911,6 +911,7 @@ name . METHODS.produce	produce: "playground/produce";
 name . METHODS.progress	progress: "playground/progress";
 name . METHODS.release	release: "playground/release";
 name . METHODS.reset	reset: "playground/reset";
+name . MIN_SECRET_BYTES	const MIN_SECRET_BYTES = 16
 name . Manifest	type Manifest = Infer<typeof manifestSchema>;
 name . Message	type Message = RequestMessage | NotificationMessage | ResponseMessage;
 name . Method	interface Method<P = unknown, R = unknown> { }
@@ -1504,7 +1505,7 @@ name ./directory directoryPath	const directoryPath: Schema<string>
 name ./directory indexPackage	const indexPackage: Schema<{ aliases: string[]; outputs: { triggers: string[]; id: string; title: string; }[]; id: string; variants: { runtime: "wasm" | "js"; probes: string[]; bytes: number; runBytes: number; roles?: { outputs?: number; lsp?: number; }; }[]; name: string; path: string; license: string; hash?: string; remote?: "fallback" | "prefer" | "only"; }>
 name ./directory renderersKey	function renderersKey(value: Renderers | "built-in" | undefined): string;
 name ./directory validateIndex	function validateIndex(value: unknown): DirectoryIndex;
-name ./error ERROR_CODES	const ERROR_CODES: readonly [ "package-not-found", "package-invalid", "network", "integrity", "integrity-required", "frame-headers", "frame-blocked", "frame-silent", "frame-policy", "worker-failed", "timeout", "cancelled", "protocol", "foreign-code", "sandbox-frozen", "sandbox-mismatch", "two-copies", "dependency-cycle", "dependency-language", "dependency-missing", "remote-unknown", "remote-unavailable", "remote-consent", "remote-refused", "remote-failed" ]
+name ./error ERROR_CODES	const ERROR_CODES: readonly [ "package-not-found", "package-invalid", "network", "integrity", "integrity-required", "frame-headers", "frame-blocked", "frame-silent", "frame-policy", "worker-failed", "timeout", "cancelled", "protocol", "foreign-code", "foreign-engine", "sandbox-frozen", "sandbox-mismatch", "two-copies", "dependency-cycle", "dependency-language", "dependency-missing", "remote-unknown", "remote-unavailable", "remote-consent", "remote-refused", "remote-failed" ]
 name ./error PlaygroundError	class PlaygroundError extends Error { }
 name ./error PlaygroundError.code	readonly code: PlaygroundErrorCode;
 name ./error PlaygroundError.ms	readonly ms?: number;
@@ -1539,6 +1540,7 @@ name ./finding Finding	interface Finding { }
 name ./finding Finding.check	check: string;
 name ./finding Finding.message	message?: string;
 name ./finding Finding.ok	ok: boolean;
+name ./finding Finding.warning	warning?: boolean;
 name ./framing FrameDecoder	class FrameDecoder { }
 name ./framing FrameDecoder.#private	#private;
 name ./framing FrameDecoder.new()	constructor(maxBytes: number);
@@ -2878,6 +2880,7 @@ name ./remote Hello	type Hello = Infer<typeof helloSchema>;
 name ./remote Info	type Info = Infer<typeof infoSchema>;
 name ./remote LimitsDecl	type LimitsDecl = Infer<typeof limitsSchema>;
 name ./remote MAX_TOKEN_SECONDS	const MAX_TOKEN_SECONDS = 300
+name ./remote MIN_SECRET_BYTES	const MIN_SECRET_BYTES = 16
 name ./remote PageLimits	type PageLimits = Infer<typeof pageLimitsSchema>;
 name ./remote Queued	type Queued = Infer<typeof queuedSchema>;
 name ./remote REMOTE_PROTOCOL	const REMOTE_PROTOCOL = 1

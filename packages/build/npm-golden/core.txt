@@ -22,6 +22,7 @@ cdn/element/core.controls.press-HASH.js
 cdn/element/core.graph-HASH.js
 cdn/element/core.highlight-translate-HASH.js
 cdn/element/dagre-HASH.js
+cdn/element/data.items-html-HASH.js
 cdn/element/define.js
 cdn/element/degradations-HASH.js
 cdn/element/diagnose-HASH.js

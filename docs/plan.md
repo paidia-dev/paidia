@@ -162,3 +162,4 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D146](decisions/D146.md). The browser tests run as checks side by side, each on the files it reads (2026-12-16)
 - [D147](decisions/D147.md). A worker that keeps failing pauses its restarts; the stores keep the input (2026-12-16)
 - [D148](decisions/D148.md). Twelve npm packages: `@paidia/core`, one per framework, and the four scoped ones (2026-12-17)
+- [D149](decisions/D149.md). Security fix-ups before 1.0.0: admission, the renderer frame, the remote, the release (2026-12-17)

@@ -44,7 +44,7 @@ internal Answer	interface Answer { }
 internal Answer.items	items: Item[];
 internal Answer.status	status: string;
 internal AnyRules	type AnyRules = readonly SwitchRules<unknown>[];
-internal Asking	type Asking = Pick<Sending, "signal" | "timeoutMs" | "during" | "owner">;
+internal Asking	type Asking = Pick<Sending, "signal" | "timeoutMs" | "during" | "owner"> & { readonly admit?: ((held: string | undefined) => void) | undefined; };
 internal AskingKeys	interface AskingKeys { }
 internal AskingKeys.asking	readonly asking: Asking | null;
 internal Autorun	interface Autorun { }
@@ -270,6 +270,7 @@ internal InputValues.stdin	readonly stdin: string;
 internal ItemCtx	interface ItemCtx { }
 internal ItemCtx.act	readonly act: ((action: string, args?: unknown, event?: Event) => void) | undefined;
 internal ItemCtx.catalog	readonly catalog: CatalogView;
+internal ItemCtx.foreign	readonly foreign: boolean;
 internal ItemCtx.language	readonly language: string | undefined;
 internal ItemCtx.linker	readonly linker: Linker | undefined;
 internal ItemCtx.translator	readonly translator: Translator;

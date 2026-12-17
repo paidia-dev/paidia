@@ -4,9 +4,9 @@ internal LimitSettings	type LimitSettings = Infer<typeof limitSettingsSchema>;
 internal limitSettingsSchema	const limitSettingsSchema: import("@paidia/protocol/schema").Schema<{ up?: number; down?: number; idleMs?: number; sessionMs?: number; caps?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; }; defaults?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; }; floors?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; }; jails?: number; perClient?: number; perMinute?: number; queueMax?: number; queueMs?: number; preauthPerAddress?: number; preauthTotal?: number; helloMs?: number; pingMs?: number; framesPerSecond?: number; backlogBytes?: number; outputPerSecond?: number; outputSeconds?: number; outputBurstBytes?: number; monitorMs?: number; maintenanceRetrySeconds?: number; }>
 name . Admission	class Admission { }
 name . Admission.#private	#private;
-name . Admission.enter	enter(client: string): Entry | Refusal;
+name . Admission.enter	enter(client: string, memoryMiB?: number): Entry | Refusal;
 name . Admission.limits	readonly limits: AdmissionLimits;
-name . Admission.new()	constructor(limits: AdmissionLimits);
+name . Admission.new()	constructor(limits: AdmissionLimits, budgetMiB?: number);
 name . Admission.preauth	preauth(address: string): (() => void) | undefined;
 name . Admission.running	get running(): number;
 name . Admission.waiting	get waiting(): number;
@@ -159,6 +159,7 @@ name . RemoteOptions.token.required	required: boolean;
 name . RemoteOptions.token.secret	secret: Uint8Array;
 name . RemoteOptions.trustedProxies	trustedProxies?: string[];
 name . SANDBOX_NAMES	const SANDBOX_NAMES: readonly [ "bubblewrap", "unsafe-process" ]
+name . SECRET_FILE_MIN_BYTES	const SECRET_FILE_MIN_BYTES = 32
 name . SOURCE	const SOURCE = "https://github.com/paidia-dev/paidia"
 name . SUPERVISOR_LEAF	const SUPERVISOR_LEAF = "supervisor"
 name . Sandbox	interface Sandbox { }
@@ -170,7 +171,7 @@ name . SandboxFlags.bwrap	bwrap?: string | undefined;
 name . SandboxFlags.cgroup	cgroup?: string | undefined;
 name . SandboxFlags.sandbox	sandbox?: string | undefined;
 name . SandboxFlags.seccomp	seccomp?: string | undefined;
-name . VERSION	const VERSION = "0.1.0"
+name . VERSION	const VERSION: string
 name . bubblewrap	function bubblewrap(options: BubblewrapOptions): Sandbox;
 name . bubblewrapArgs	function bubblewrapArgs(spec: JailSpec, options: Pick<BubblewrapOptions, "workMiB" | "tmpMiB">, seccompFd: number): string[];
 name . checkFloors	function checkFloors(limits: Pick<RemoteLimits, "caps" | "floors" | "sessionMs" | "idleMs">): void;
@@ -182,12 +183,14 @@ name . isLoopbackAddress	function isLoopbackAddress(address: string): boolean;
 name . isLoopbackHost	function isLoopbackHost(host: string | undefined): boolean;
 name . listen	function listen(options: ListenOptions): Promise<Listening>;
 name . listenControl	function listenControl(path: string, remote: Remote): Promise<Control>;
-name . loadEngines	function loadEngines(dirs: readonly string[]): Promise<Map<string, Engine>>;
+name . loadEngines	function loadEngines(dirs: readonly string[], options?: { storeRoot?: string; }): Promise<Map<string, Engine>>;
 name . memoryBudget	function memoryBudget(): Promise<number>;
 name . ownCgroup	function ownCgroup(mount?: string): Promise<string>;
 name . plainAddress	function plainAddress(address: string): string;
 name . prepareCgroupRoot	function prepareCgroupRoot(given?: string): Promise<string>;
 name . readLimits	function readLimits(file: string): Promise<LimitSettings>;
+name . readSecretFile	function readSecretFile(file: string): Promise<Uint8Array>;
+name . requestPath	function requestPath(target: string | undefined): string | undefined;
 name . sandboxFromFlags	function sandboxFromFlags(flags: SandboxFlags): Sandbox;
 name . serveEngines	function serveEngines(options: RemoteOptions): Promise<Remote>;
 name . startEngineServer	function startEngineServer(options: EngineServerOptions): Promise<EngineServer>;

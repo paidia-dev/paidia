@@ -270,6 +270,7 @@
                 "type": "array",
                 "items": {
                   "type": "string",
+                  "pattern": "^[^\\0]*$",
                   "minLength": 1,
                   "maxLength": 4096
                 },
@@ -279,6 +280,7 @@
                 "type": "object",
                 "additionalProperties": {
                   "type": "string",
+                  "pattern": "^[^\\0]*$",
                   "maxLength": 4096
                 }
               },
@@ -286,6 +288,7 @@
                 "type": "array",
                 "items": {
                   "type": "string",
+                  "pattern": "^\\/nix\\/store\\/[0-9a-z]{32}-[A-Za-z0-9+._?=-]+$",
                   "minLength": 1,
                   "maxLength": 4096
                 },
