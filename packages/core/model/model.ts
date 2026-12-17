@@ -115,6 +115,7 @@ import type {
   PlaygroundUpdate,
   Run,
   RunOptions,
+  StaticLines,
 } from "./types.ts";
 
 let nextId = 0;
@@ -497,9 +498,13 @@ export class Model extends EventTarget {
 
   // ---- the editor
 
+  /**
+   * The editor goes into `host`; `defer` only says where, and it loads when first needed. `lines`
+   * are those of the static code the page shows in `host` on `none` (D152), as `Playground.attach`.
+   */
   attach(
     host: HTMLElement,
-    options: { defer?: boolean; editor?: EditorFactory } = {},
+    options: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines } = {},
   ): Promise<void> {
     return attach(this.#m, host, options);
   }

@@ -57,6 +57,10 @@ describe("a script's playground (D152)", () => {
     expectTypeOf<NonNullable<Parameters<Playground["attach"]>[1]>["lines"]>().toEqualTypeOf<
       StaticLines | undefined
     >();
+    // A bare model takes them as the playground does.
+    expectTypeOf<Parameters<Model["attach"]>[1]>().toEqualTypeOf<
+      Parameters<Playground["attach"]>[1]
+    >();
     // A site's own editor supplies none: the core makes them from its own field.
     expectTypeOf<EditorAdapter>().not.toHaveProperty("lines");
   });
