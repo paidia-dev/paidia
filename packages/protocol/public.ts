@@ -24,8 +24,20 @@ export {
   type PlaygroundErrorCode,
   type PlaygroundErrorDetails,
 } from "./error.ts";
-export { HOST_FEATURES, type HostFeature } from "./features.ts";
+export {
+  HOST_FEATURES,
+  type HostFeature,
+  WORKER_FEATURES,
+  type WorkerFeature,
+} from "./features.ts";
 export { encodeFrame, FrameDecoder, FramingError } from "./framing.ts";
+export {
+  type Goal,
+  type Goals,
+  MAX_TAGS,
+  type Tag,
+  type TaggedText,
+} from "./goals.ts";
 export { type ItemIssue, type ItemsCheck, validateItems } from "./items.ts";
 export { itemsToText } from "./items-text.ts";
 export {
@@ -123,6 +135,15 @@ export {
   verifyRemoteToken,
   type Welcome,
 } from "./remote.ts";
+export {
+  type CheckingParams,
+  type InspectParams,
+  type InspectResult,
+  MAX_CHECKING_RANGES,
+  type StepParams,
+  type StepResult,
+  type ViewRangeParams,
+} from "./steps.ts";
 export { applyChanges, offsetAt, type Position } from "./text.ts";
 export {
   formatIssues,

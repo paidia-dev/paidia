@@ -5,6 +5,7 @@
  * clipboard. A module of its own: a page that never prints items as text does not load it.
  */
 import { parseAnsi } from "./ansi.ts";
+import type { Goals } from "./goals.ts";
 import { applyItems } from "./items.ts";
 import type { Diagnostic, Item, KindData, Tree } from "./outputs.ts";
 
@@ -44,6 +45,17 @@ function printed(item: Item): string {
         ...nodes.filter((n) => !linked.has(n.id)).map((n) => `${n.label}\n`),
       ].join("");
     }
+    case "application/vnd.playground.goals+json":
+      // A line per hypothesis, a rule, the conclusion; a blank line between goals. Tags print as nothing.
+      return (item.data as Goals).goals
+        .map((g) =>
+          [
+            ...g.hypotheses.map((h) => line(`${h.names.join(" ")} : ${h.type.text}`)),
+            "====\n",
+            line(g.conclusion.text),
+          ].join(""),
+        )
+        .join("\n");
     case "application/vnd.playground.diagnostics+json":
       return (item.data as Diagnostic[])
         .map(

@@ -35,6 +35,14 @@ import {
 } from "./outputs.ts";
 import type { Role } from "./roles.ts";
 import {
+  checkingParams,
+  inspectParams,
+  inspectResult,
+  stepParams,
+  stepResult,
+  viewRangeParams,
+} from "./steps.ts";
+import {
   array,
   boolean,
   type Infer,
@@ -422,6 +430,58 @@ export const METHOD = Object.freeze({
     result: inputResult,
   }),
 
+  // Stepping, checking, the lines in view and a tag's detail (§5.2.1, D95), each negotiated.
+  // A step checks the document up to a place: a foreign one only after the reader's press.
+  step: method({
+    name: "playground/step",
+    from: "host",
+    kind: "request",
+    role: "outputs",
+    admits: "check",
+    document: itsDocument,
+    feature: { side: "worker", name: "steps" },
+    limits: { timeoutMs: 30_000 },
+    params: stepParams,
+    result: stepResult,
+  }),
+  // A tag's detail carries no text and runs nothing; the reader waits for it, so five seconds.
+  inspect: method({
+    name: "playground/inspect",
+    from: "host",
+    kind: "request",
+    role: "outputs",
+    admits: "none",
+    idle: "fail",
+    document: itsDocument,
+    feature: { side: "worker", name: "inspect" },
+    limits: { timeoutMs: 5000 },
+    params: inspectParams,
+    result: inspectResult,
+  }),
+  viewRange: method({
+    name: "playground/viewRange",
+    from: "host",
+    kind: "notification",
+    role: "outputs",
+    admits: "none",
+    idle: "skip",
+    document: itsDocument,
+    feature: { side: "worker", name: "viewRange" },
+    params: viewRangeParams,
+  }),
+  // Each set replaces the last: the newest is kept, so the last word (all checked) arrives. A
+  // gutter bar needs no more than a screen's refresh.
+  checking: method({
+    name: "playground/checking",
+    from: "worker",
+    kind: "notification",
+    role: "outputs",
+    document: itsDocument,
+    feature: { side: "host", name: "checking" },
+    limits: { perSecond: 30 },
+    params: checkingParams,
+  }),
+
   // What the editor asks of a language server (§4.1.1): questions about a document. None carries
   // its text, and none makes a worker run it.
   hover: method({ ...ofDocument, name: "textDocument/hover", params: atPosition }),
@@ -603,4 +663,8 @@ export const METHODS = Object.freeze({
   action: METHOD.action.name,
   release: METHOD.release.name,
   reset: METHOD.reset.name,
+  step: METHOD.step.name,
+  inspect: METHOD.inspect.name,
+  viewRange: METHOD.viewRange.name,
+  checking: METHOD.checking.name,
 });

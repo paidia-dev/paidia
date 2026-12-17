@@ -15,10 +15,15 @@
  *   playground/input     → host     a running produce asks the reader for text
  *   playground/release   notification  the host dropped items holding state or sessions
  *   playground/reset     request    forget sessions; the next run is fresh
- *   $/cancelRequest      notification  LSP's own, on produce and action
+ *   playground/step      request    move the checked text (worker feature `steps`, `steps.ts`)
+ *   playground/inspect   request    the detail of a tag (worker feature `inspect`)
+ *   playground/viewRange notification  → worker  the lines in view (worker feature `viewRange`)
+ *   playground/checking  notification  → host    ranges still being checked (host feature `checking`)
+ *   $/cancelRequest      notification  LSP's own, on produce, action, step and inspect
  */
 import { featureList, isLocaleTag, localeTag, MAX_FEATURES, RUN_INPUT_LIMITS } from "./features.ts";
 import { member } from "./freeze.ts";
+import { checkTags, GOALS_KIND, goals, tags, taggedTexts } from "./goals.ts";
 import { FRAMEWORK_KIND_PREFIX, VENDOR_KIND, VENDOR_KIND_MAX } from "./kinds.ts";
 import {
   array,
@@ -59,7 +64,7 @@ export const diagnostic = object({
 });
 export type Diagnostic = Infer<typeof diagnostic>;
 
-const outputId = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
+export const outputId = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
 
 /**
  * A session's name as the worker hears it (D145): the page's name, with `:foreign` appended while
@@ -134,6 +139,8 @@ export const KINDS = Object.freeze({
     rows: array(array(union([string(), number(), boolean(), literal(null)]))),
   }),
   "application/vnd.playground.diagnostics+json": array(diagnostic),
+  /** The goals of a proof (D95): hypotheses over a conclusion, each text with its tags (`goals.ts`). */
+  [GOALS_KIND]: goals,
   "application/vnd.playground.verdicts+json": array(
     object({ name: string(), ok: boolean(), message: optional(string()) }),
   ),
@@ -261,6 +268,8 @@ export const item = object({
   actions: optional(array(action, { maxItems: 64 })),
   /** The part of the document it came from. */
   source: optional(range),
+  /** Spans of a `text/plain` or code item's text the reader can point at (D95, `goals.ts`). */
+  tags: optional(tags),
 });
 export type Item = Infer<typeof item>;
 
@@ -275,6 +284,16 @@ export function checkItem(value: unknown): Item | string {
   try {
     if (schema && !schema.check(it.data, "data", issues))
       return issues.map((i) => `${i.path}: ${i.message}`).join("; ");
+    // Tags lie inside the text they mark (D95); the goals kind's own are checked with its data.
+    const texts = taggedTexts(it);
+    if (it.tags !== undefined) {
+      if (it.kind !== "text/plain" && it.kind !== "application/vnd.playground.code+json")
+        return "tags: only a text/plain or code item has tags of its own";
+      const wrong = checkTags(texts);
+      if (wrong !== undefined) return wrong;
+    }
+    if (it.id === undefined && texts.some((t) => (t.tags?.length ?? 0) > 0))
+      return "tags: the item needs an id, which inspect names it by";
   } catch (error) {
     // A tree nested thousands deep overflows the validator's stack.
     if (error instanceof RangeError) return "data: nested too deeply";

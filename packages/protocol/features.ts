@@ -8,7 +8,7 @@
  */
 import { array, refine, type Schema, string } from "./schema.ts";
 
-/** A feature's name: letters and digits, camel case (`fileProgress`). */
+/** A feature's name: letters and digits, camel case (`viewRange`). */
 export const featureName = string({ pattern: /^[A-Za-z][A-Za-z0-9]{0,31}$/ });
 
 /** A list of feature names with none twice. */
@@ -18,12 +18,22 @@ export const featureList = (maxItems: number): Schema<string[]> =>
   );
 
 /**
- * The names the host may list (docs/protocol.md §4.1): `input` (the worker may ask the reader for
- * a line, `playground/input`). A name is in this list once the host serves its method; the names
- * `docs/protocol.md` reserves are not.
+ * The names the host may list (docs/protocol.md §4.1): `checking` (the host takes the ranges a
+ * worker is still checking, `playground/checking`, D95) and `input` (the worker may ask the reader
+ * for a line, `playground/input`). A name is in this list once the host serves its method; the
+ * names `docs/protocol.md` reserves are not.
  */
-export const HOST_FEATURES = ["input"] as const;
+export const HOST_FEATURES = ["checking", "input"] as const;
 export type HostFeature = (typeof HOST_FEATURES)[number];
+
+/**
+ * The names a worker may list that the host acts on (docs/protocol.md §4.1): `files` (a run is
+ * sent the files beside the reader's code and the text after it as context, D152), `inspect` (a
+ * tag's detail, `playground/inspect`), `steps` (`playground/step`) and `viewRange` (the lines in
+ * view, `playground/viewRange`; D95). A name is in this list once the host sends what it asks for.
+ */
+export const WORKER_FEATURES = ["files", "inspect", "steps", "viewRange"] as const;
+export type WorkerFeature = (typeof WORKER_FEATURES)[number];
 
 /** The most features a list may name. */
 export const MAX_FEATURES = 64;

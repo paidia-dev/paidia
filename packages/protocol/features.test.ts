@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Negotiation and the first additions (docs/plan.md D84).
 import { describe, expect, it } from "vitest";
-import { HOST_FEATURES, isLocaleTag, RUN_INPUT_LIMITS } from "./features.ts";
+import { HOST_FEATURES, isLocaleTag, RUN_INPUT_LIMITS, WORKER_FEATURES } from "./features.ts";
+import { METHOD } from "./methods.ts";
 import { toyManifest } from "./fixtures.ts";
 import { manifestSchema } from "./manifest.ts";
 import {
@@ -20,9 +21,18 @@ import { formatIssues, is, validate } from "./schema.ts";
 // biome-ignore lint/suspicious/noExplicitAny: these tests build shapes no type allows, on purpose.
 type Loose = any;
 
-describe("the host's feature names (D150)", () => {
-  it("hold the features the host serves, not the names the protocol reserves", () => {
-    expect(HOST_FEATURES).toEqual(["input"]);
+describe("the feature names (D150, D95)", () => {
+  it("hold every feature a row of the table needs, each side's apart", () => {
+    const named = (side: "host" | "worker") =>
+      [
+        ...new Set(
+          Object.values(METHOD).flatMap((row) =>
+            "feature" in row && row.feature.side === side ? [row.feature.name] : [],
+          ),
+        ),
+      ].sort();
+    expect(HOST_FEATURES).toEqual(expect.arrayContaining(named("host")));
+    expect(WORKER_FEATURES).toEqual(expect.arrayContaining(named("worker")));
   });
 });
 

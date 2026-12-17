@@ -158,8 +158,9 @@ export const variant = refine(
     /** A module worker (`type: "module"`), or classic. */
     module: optional(boolean()),
     /**
-     * Host features this variant uses (D84; `input`: it asks the reader for a
-     * line while it runs, which a variant without it does not). The host picks
+     * Features this variant uses (D84; `input`: it asks the reader for a line
+     * while it runs, which a variant without it does not; `steps`, `checking`,
+     * `inspect`, `viewRange`: it checks in steps, D95). The host picks
      * the variant by probes as before; the list says what the variant does
      * with the features the host names.
      */

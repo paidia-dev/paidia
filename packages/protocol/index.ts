@@ -18,6 +18,7 @@ export * from "./directory.ts";
 export * from "./error.ts";
 export * from "./features.ts";
 export * from "./framing.ts";
+export * from "./goals.ts";
 export * from "./items.ts";
 export * from "./items-text.ts";
 export * from "./jsonrpc.ts";
@@ -37,6 +38,7 @@ export {
 export * from "./outputs.ts";
 export * from "./remote.ts";
 export * from "./roles.ts";
+export * from "./steps.ts";
 export * from "./text.ts";
 export {
   formatIssues,

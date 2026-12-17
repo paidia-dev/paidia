@@ -84,6 +84,30 @@ const SAMPLES: Record<keyof typeof METHOD, { params: Sample; answer?: Sample }> 
     },
     answer: { takes: { eof: true }, refuses: { text: "x".repeat(65_537) } },
   },
+  step: {
+    params: {
+      takes: { textDocument, from: position, to: "next" },
+      refuses: { textDocument, to: "last" },
+    },
+    answer: { takes: { position }, refuses: { position: { line: -1, character: 0 } } },
+  },
+  inspect: {
+    params: {
+      takes: { output: "goals", textDocument, item: "g1", tag: "t1" },
+      refuses: { output: "goals", textDocument, item: "g1", tag: "" },
+    },
+    answer: {
+      takes: { contents: "`nat`", definition: range },
+      refuses: { contents: "x".repeat(65_537) },
+    },
+  },
+  viewRange: { params: { takes: { textDocument, range }, refuses: { textDocument } } },
+  checking: {
+    params: {
+      takes: { textDocument: { uri, version: 3 }, ranges: [range] },
+      refuses: { textDocument, ranges: Array.from({ length: 101 }, () => range) },
+    },
+  },
   hover: { params: at },
   completion: {
     params: {
@@ -264,6 +288,10 @@ describe("the table of methods", () => {
       action: "playground/action",
       release: "playground/release",
       reset: "playground/reset",
+      step: "playground/step",
+      inspect: "playground/inspect",
+      viewRange: "playground/viewRange",
+      checking: "playground/checking",
     });
     expectTypeOf(METHODS).toEqualTypeOf<{
       readonly produce: "playground/produce";
@@ -273,6 +301,10 @@ describe("the table of methods", () => {
       readonly action: "playground/action";
       readonly release: "playground/release";
       readonly reset: "playground/reset";
+      readonly step: "playground/step";
+      readonly inspect: "playground/inspect";
+      readonly viewRange: "playground/viewRange";
+      readonly checking: "playground/checking";
     }>();
   });
 
