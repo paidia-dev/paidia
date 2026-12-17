@@ -34,7 +34,7 @@ import type { Asking } from "../engine.ts";
 import { RpcError, type Sending, type Sent, Timeout } from "../peer.ts";
 import { until } from "./generation.ts";
 import type { EngineParts } from "./parts.ts";
-import { NOT_RUNNING, serves } from "./workers.ts";
+import { NOT_RUNNING, serves, workersFaulted } from "./workers.ts";
 
 /** The roles whose workers take a message of `row`. */
 const rolesOf = ({ role }: Method): readonly Role[] => (role === "every" ? ROLES : [role]);
@@ -54,10 +54,9 @@ export function watchRequest(me: EngineParts, id: Id, method: string): void {
     id,
     setTimeout(() => {
       me.runs.watch.delete(id);
+      // A fault of the workers, counted as a crash is (D147).
       if (me.state.kind === "ready")
-        void me.engine.restart(
-          `the language server did not answer ${method} within ${ms / 1000} s`,
-        );
+        workersFaulted(me, `the language server did not answer ${method} within ${ms / 1000} s`);
     }, ms),
   );
 }
@@ -189,7 +188,9 @@ export async function runRequest<P extends { output: string }>(
       sent.restart();
       return { ...progress, step };
     },
-    stuck: () => void me.engine.restart("an output timed out"),
+    stuck: () => {
+      if (me.state.kind === "ready") workersFaulted(me, "an output timed out");
+    },
   };
   const sent: Sent<ProduceResult> = await onceRunning(me, row as Method, options.signal, () =>
     me.peer.call(row, params, sending),

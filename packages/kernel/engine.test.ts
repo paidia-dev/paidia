@@ -16,7 +16,7 @@ import { applyChanges } from "../protocol/text.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
 import { open } from "./connection.ts";
 import { Engine, type EngineState, MALFORMED_WARNINGS } from "./engine.ts";
-import { FAILURES_BEFORE_PAUSE, WORKER_START_MS } from "./engine/workers.ts";
+import { FAILURES_BEFORE_PAUSE, STAYED_UP_MS, WORKER_START_MS } from "./engine/workers.ts";
 import { readerToken } from "./node.ts";
 import { Client, Timeout } from "./rpc.ts";
 import type { Launched, Launcher } from "./sandbox.ts";
@@ -663,6 +663,14 @@ describe("engine", () => {
       code: ErrorCodes.ContentModified,
       message: expect.stringContaining("did not answer textDocument/hover"),
     });
+
+    // A third with no running a while between counts as a third crash would: no restart (D147).
+    await vi.waitFor(() => expect(engine.state.kind).toBe("ready"));
+    await expect(editor.request("test/wait", {}).result).rejects.toMatchObject({
+      code: ErrorCodes.ContentModified,
+    });
+    expect(engine.state).toMatchObject({ kind: "failed", reason: /did not answer test\/wait/ });
+    expect(log.filter((l) => l.startsWith("start"))).toHaveLength(3);
     engine.close();
   });
 
@@ -2005,9 +2013,9 @@ describe("a worker's faults and the restarts (D147)", () => {
     return Object.assign(spoke, { rig });
   };
 
-  /** Workers that fail right after they start while `dies` says so; `starts` counts the starts. */
-  function dying() {
-    const state = { dies: true, starts: 0 };
+  /** Workers that fail `after` ms after they start while `dies` says so; `starts` counts the starts. */
+  function dying(after = 0) {
+    const state = { dies: true, starts: 0, after };
     const launch = async (): Promise<Launcher> => ({
       start() {
         state.starts++;
@@ -2025,7 +2033,7 @@ describe("a worker's faults and the restarts (D147)", () => {
           channel: host,
           ready: Promise.resolve(),
           onFailed: (handler) => {
-            if (dies) setTimeout(() => stopped || handler("out of memory"));
+            if (dies) setTimeout(() => stopped || handler("out of memory"), state.after);
           },
           refused: [],
           stop: () => {
@@ -2096,6 +2104,32 @@ describe("a worker's faults and the restarts (D147)", () => {
     await engine.activate();
     expect(engine.state.kind).toBe("ready");
     expect(state.starts).toBe(FAILURES_BEFORE_PAUSE + 1);
+  });
+
+  it("stops restarting a worker that fails a while after each start: only running a while clears the count", async () => {
+    vi.useFakeTimers();
+    try {
+      // A failure 6 s after each start: never three within any 10 s, yet a loop with no press.
+      const { engine, state } = dying(6000);
+      await engine.activate();
+      for (const started of [1, 2, 3]) {
+        await vi.waitUntil(() => state.starts === started && engine.state.kind === "ready");
+        await vi.advanceTimersByTimeAsync(6000);
+      }
+      await vi.waitUntil(() => engine.state.kind === "failed");
+      expect(state.starts).toBe(FAILURES_BEFORE_PAUSE);
+      // Workers that ran long enough before each fault start the count again: no pause.
+      state.after = STAYED_UP_MS;
+      await engine.activate();
+      for (const started of [4, 5, 6, 7]) {
+        await vi.waitUntil(() => state.starts === started && engine.state.kind === "ready");
+        await vi.advanceTimersByTimeAsync(STAYED_UP_MS);
+      }
+      await vi.waitUntil(() => state.starts === 8 && engine.state.kind === "ready");
+      engine.close();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("starts an engine that stopped restarting only as admission lets a run start: foreign code waits for the reader", async () => {

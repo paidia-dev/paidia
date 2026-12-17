@@ -11,9 +11,10 @@
  * - **A start ends with its generation** (`generation.ts`): a restart or `close()` stops its workers
  *   and ends each of its waits. A role that was starting begins again after the restart.
  * - **A worker that fails is restarted at once** (D147), and the restart replays `initialize` and
- *   the documents before anything else reaches the new workers. A worker that failed
- *   `FAILURES_BEFORE_PAUSE` times within `FAILURE_WINDOW_MS` is not: the engine is `failed`, and
- *   the next run or activation starts it again.
+ *   the documents before anything else reaches the new workers; so are workers that leave a
+ *   request unanswered past its watchdog (`runs.ts`). Each counts as a fault, and after
+ *   `FAILURES_BEFORE_PAUSE` faults with no `STAYED_UP_MS` of running between them the workers are
+ *   not restarted: the engine is `failed`, and the next run or activation starts it again.
  * - **What a start holds to.** `startWorkers` freezes the page's sandbox settings (D105), and
  *   places no worker on a remote unless `allowed()` says so, whoever asks (D93).
  */
@@ -55,14 +56,18 @@ import { placementOf, takenByRemote } from "./placement.ts";
 export const NOT_RUNNING = ErrorCodes.ServerNotInitialized;
 
 /**
- * How many failures of running workers within `FAILURE_WINDOW_MS` end the restarts (D147): one
- * can be a program the reader ran, two a press again; a third with no pause is a worker that dies
- * at each start.
+ * How many faults of running workers, with no `STAYED_UP_MS` of running between them, end the
+ * restarts (D147): one can be a program the reader ran, two a press again; a third is a worker
+ * that dies at each start, or a document that makes it die or hang after each replay.
  */
 export const FAILURES_BEFORE_PAUSE = 3;
 
-/** The time in which `FAILURES_BEFORE_PAUSE` failures end the restarts, in ms (D147). */
-export const FAILURE_WINDOW_MS = 10_000;
+/**
+ * How long the workers must run after they got ready for the count of their faults to start again
+ * at zero, in ms (D147). Longer than the language server's watchdog (60 s), so that a request that
+ * hangs after each replay counts as a loop does.
+ */
+export const STAYED_UP_MS = 120_000;
 
 /**
  * How long a worker in the browser has to say it started, in ms (D147): a backstop against a
@@ -91,8 +96,10 @@ export class WorkersState {
   restarting: Promise<void> | undefined;
   /** Whether the workers ever ran: only then can a failed restart be retried. */
   started = false;
-  /** When running workers failed lately (`performance.now()`): too many end the restarts (D147). */
-  failures: number[] = [];
+  /** The faults since the workers last stayed up `STAYED_UP_MS`: too many end the restarts (D147). */
+  failures = 0;
+  /** When the workers last got ready (`performance.now()`); undefined while they start or restart. */
+  readySince: number | undefined;
   initialize: unknown;
   /** The limit the page gave its `initialize`, which a restart's replay keeps (D147). */
   initializeTimeoutMs: number | undefined;
@@ -153,6 +160,7 @@ async function startRoles(
   if (asked.length === 0 && !first) return;
   const refused = me.placement.refusals.size;
   const refusal = await startEach(me, mine, asked, first ? "first" : "late", initialize);
+  if (first) me.workers.readySince = performance.now();
   // Ready already, and said again once a refusal is gone: every playground of the engine showed it.
   if (first || me.placement.refusals.size < refused)
     setState(me, { kind: "ready", variant: me.files.variant, ...fallbackFields(me) });
@@ -498,6 +506,7 @@ function receive(me: EngineParts, message: Message, from?: Speaker): void {
  */
 export async function restartEngine(me: EngineParts, reason: string): Promise<void> {
   const before = me.workers.generation;
+  me.workers.readySince = undefined;
   setState(me, { kind: "restarting", reason });
   if (me.workers.generation !== before) return;
   const done = restartWorkers(me, reason);
@@ -506,26 +515,33 @@ export async function restartEngine(me: EngineParts, reason: string): Promise<vo
   if (me.workers.restarting === done) me.workers.restarting = undefined;
 }
 
-/**
- * A worker of `mine` that ran failed (D147). The workers restart at once, also during a restart's
- * replay, unless running workers failed `FAILURES_BEFORE_PAUSE` times within `FAILURE_WINDOW_MS`:
- * then they stop, the engine is `failed` with the reason, and the next run or activation starts
- * them again with the count at zero.
- */
+/** A worker of `mine` that ran failed (D147): a fault of the workers, also during a restart's replay. */
 function workerFailed(me: EngineParts, mine: Generation, reason: string): void {
   // A worker of a generation that ended is no news: a restart or `close()` stopped it.
   if (me.workers.generation !== mine) return;
-  const now = performance.now();
-  const failures = [...me.workers.failures.filter((t) => now - t < FAILURE_WINDOW_MS), now];
-  if (failures.length < FAILURES_BEFORE_PAUSE) {
-    me.workers.failures = failures;
+  workersFaulted(me, reason);
+}
+
+/**
+ * The workers that run failed, or left a request unanswered past its watchdog (D147). They restart
+ * at once, unless this is the `FAILURES_BEFORE_PAUSE`th fault since they last ran `STAYED_UP_MS`
+ * after getting ready: then they stop, the engine is `failed` with the reason, and the next run
+ * or activation starts them again with the count at zero.
+ */
+export function workersFaulted(me: EngineParts, reason: string): void {
+  const { readySince } = me.workers;
+  if (readySince !== undefined && performance.now() - readySince >= STAYED_UP_MS)
+    me.workers.failures = 0;
+  const failures = ++me.workers.failures;
+  if (failures < FAILURES_BEFORE_PAUSE) {
     void restartEngine(me, reason);
     return;
   }
-  me.workers.failures = [];
+  me.workers.failures = 0;
+  me.workers.readySince = undefined;
   const error = new PlaygroundError(
     "worker-failed",
-    `${reason}; it failed ${failures.length} times within ${FAILURE_WINDOW_MS / 1000} s and is not restarted until the next run`,
+    `${reason}; it failed ${failures} times without running ${STAYED_UP_MS / 1000} s between and is not restarted until the next run`,
   );
   stopWorkers(me, error);
   me.failure = error;
@@ -576,6 +592,7 @@ async function restartWorkers(me: EngineParts, reason: string): Promise<void> {
     }
     for (const opened of openDocuments(me)) me.peer.tell(METHOD.didOpen, opened);
     mine.replaying = false;
+    me.workers.readySince = performance.now();
     setState(me, {
       kind: "ready",
       variant: me.files.variant,
@@ -635,7 +652,8 @@ export function closeEngine(me: EngineParts): void {
   me.workers.activations.clear();
   me.workers.restarting = undefined;
   me.workers.started = false;
-  me.workers.failures = [];
+  me.workers.failures = 0;
+  me.workers.readySince = undefined;
   // A later activation is a fresh start: its language client initialises and opens its documents.
   me.workers.initialize = undefined;
   me.documents.open.clear();
