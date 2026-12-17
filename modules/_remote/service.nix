@@ -26,10 +26,12 @@
 # in the unit's runtime directory, /run/<unit name>/control.sock, mode 0600 in a
 # 0700 directory the service's user owns (D93).
 #
-# `Delegate=yes` with `DelegateSubgroup=supervisor` gives the supervisor the
-# unit's cgroup to divide: it lives in the leaf `supervisor`, and each jail gets
-# a cgroup beside it (cgroup v2 allows a cgroup that holds processes no
-# children that share a controller). `DynamicUser` owns that subtree.
+# `Delegate=memory pids cpu` with `DelegateSubgroup=supervisor` gives the
+# supervisor the unit's cgroup to divide, with the three controllers its jails
+# are limited by (packages/remote/cgroup.ts): it lives in the leaf
+# `supervisor`, and each jail gets a cgroup beside it (cgroup v2 allows a
+# cgroup that holds processes no children that share a controller).
+# `DynamicUser` owns that subtree.
 { self }:
 {
   config,
