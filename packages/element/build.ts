@@ -10,10 +10,12 @@
  * - `chunks.json`, every script's SHA-384 and static imports, by which the loader checks each file
  *   before it runs (D88): `pinned.ts`. The last step reads the directory back and checks it.
  *
+ * `--notices <dir>` also writes the licences of the packages the files bundle (`notices.ts`).
+ *
  * `<graph>`, if given, is a JSON file for the tools: which modules the bundler put in which file
  * (`Graph` in chunks.ts). It goes in no package and no built directory.
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join, relative } from "node:path";
 import { build, type Plugin, type Rolldown } from "vite";
 import { hasSideEffects } from "./side-effects.ts";
@@ -24,10 +26,17 @@ import { MODULES, type ModuleSpec } from "./modules.ts";
 import { unnamed } from "./named.ts";
 import { noFramework } from "./no-framework.ts";
 import { noNodeEntry } from "./no-node-entry.ts";
+import { type Licence, notices as noticesOf, renderNotices } from "./notices.ts";
 import { checkPinned, importsOf, pinned } from "./pinned.ts";
 import { minifyCss, minifyRawCss } from "./sheets.ts";
 
 const PACKAGES = join(import.meta.dirname, "..");
+
+/**
+ * Where the bundler writes the licences of the packages it bundled, in the output directory; the
+ * build moves it out (`buildElement`), since the chunk table pins every file of the directory.
+ */
+const BUNDLED = "licenses.json";
 
 const ROWS: readonly ModuleSpec[] = Object.values(MODULES);
 
@@ -133,6 +142,8 @@ async function bundle(output?: Output): Promise<Graph> {
     define: constantsOf("cdn"),
     build: {
       ...(output ? { outDir: output.dir, emptyOutDir: false } : { write: false }),
+      // The licence text and copyright of each package the files bundle (D150).
+      license: { fileName: BUNDLED },
       // Vite's default CSS minifier is Lightning CSS (MPL-2.0); the repository uses esbuild (D130).
       cssMinify: "esbuild",
       minify,
@@ -186,9 +197,22 @@ async function bundle(output?: Output): Promise<Graph> {
   return graph;
 }
 
-/** Builds the elements into `out`; returns what the bundler put in each file. */
-export async function buildElement(out: string): Promise<Graph> {
+/**
+ * Builds the elements into `out`; returns what the bundler put in each file. `notices`, a
+ * directory, receives `licenses.md` and `licenses.json` (`notices.ts`): the packages the files
+ * bundle, with their licences.
+ */
+export async function buildElement(out: string, notices?: string): Promise<Graph> {
   const graph = await bundle({ dir: out, groups: groupsOf(await bundle(), MODULES) });
+  const bundled = join(out, BUNDLED);
+  const licences = JSON.parse(await readFile(bundled, "utf8")) as Licence[];
+  await rm(bundled);
+  if (notices !== undefined) {
+    const list = noticesOf(licences, graph);
+    await mkdir(notices, { recursive: true });
+    await writeFile(join(notices, "licenses.json"), `${JSON.stringify(list, null, 2)}\n`);
+    await writeFile(join(notices, "licenses.md"), renderNotices(list));
+  }
   // The sheets are written in a readable source and shipped minified (D130).
   for (const { file, source } of FILES.filter(({ file }) => file.endsWith(".css")))
     await writeFile(join(out, file), await minifyCss(await readFile(source, "utf8")));
@@ -197,11 +221,15 @@ export async function buildElement(out: string): Promise<Graph> {
 }
 
 if (import.meta.main) {
-  const [out, graphFile] = process.argv.slice(2);
-  if (!out) {
-    console.error("usage: build.ts <out> [<graph>]");
+  const args = process.argv.slice(2);
+  const flag = args.indexOf("--notices");
+  const notices = flag < 0 ? undefined : args[flag + 1];
+  if (flag >= 0) args.splice(flag, 2);
+  const [out, graphFile] = args;
+  if (!out || (flag >= 0 && !notices)) {
+    console.error("usage: build.ts <out> [<graph>] [--notices <dir>]");
     process.exit(2);
   }
-  const graph = await buildElement(out);
+  const graph = await buildElement(out, notices);
   if (graphFile) await writeFile(graphFile, `${JSON.stringify(graph, null, 1)}\n`);
 }

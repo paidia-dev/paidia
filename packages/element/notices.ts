@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+/**
+ * The notices of the third-party code the built elements bundle (docs/plan.md D150): each npm
+ * package that a file of `element/` holds, with its licence text and the files that hold it. The
+ * bundler lists the packages (`build.license` of Vite); the build's graph says which file holds
+ * which. `licenses.md` is the file a reader opens; `licenses.json` is the same as data, for the
+ * package's `REUSE.toml` and the checks. Both go beside `element/` (`cdn/`), never in it: the
+ * chunk table pins every file of `element/`.
+ */
+import type { Graph } from "./chunks.ts";
+
+/** What the bundler says of a package it bundled. */
+export interface Licence {
+  name: string;
+  version: string;
+  /** The SPDX identifier of its licence. */
+  identifier: string;
+  /** Its licence text, with the copyright line. */
+  text: string;
+}
+
+export interface Notice extends Licence {
+  /** The files of `element/` that hold code of it. */
+  files: string[];
+}
+
+/** The npm package a module of the graph belongs to, if it is one. */
+export const packageOfModule = (module: string): string | undefined =>
+  /^node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(module)?.[1];
+
+/** Each bundled package with the files that hold it, sorted by name. A package no file holds is left out. */
+export function notices(licences: readonly Licence[], graph: Graph): Notice[] {
+  const holding = new Map<string, Set<string>>();
+  for (const [file, { modules }] of Object.entries(graph))
+    for (const module of modules) {
+      const name = packageOfModule(module);
+      if (name !== undefined) holding.set(name, (holding.get(name) ?? new Set()).add(file));
+    }
+  return licences
+    .flatMap((licence) => {
+      const files = holding.get(licence.name);
+      return files === undefined ? [] : [{ ...licence, files: [...files].sort() }];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The notices as Markdown: a section for each package, its files, then its licence text. */
+export function renderNotices(list: readonly Notice[]): string {
+  return [
+    "# Third-party notices",
+    "",
+    "The scripts of `element/` bundle the packages below, each under the licence given.",
+    ...list.flatMap(({ name, version, identifier, text, files }) => [
+      "",
+      `## ${name} ${version} (${identifier})`,
+      "",
+      `Bundled in: ${files.map((f) => `\`element/${f}\``).join(", ")}`,
+      "",
+      text.trim(),
+    ]),
+    "",
+  ].join("\n");
+}
