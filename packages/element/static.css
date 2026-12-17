@@ -177,6 +177,21 @@
       text-decoration: line-through;
     }
   }
+  /*
+   * A box after a line whose note a build answered (docs/fences.md "Notes"): empty, its text drawn
+   * from `data-text`, so that the code's text stays what it was.
+   */
+  .pg-static .pg-note {
+    display: block;
+    margin-inline: calc(-1 * var(--_px));
+    padding-inline: var(--_px);
+    border-inline-start: 3px solid var(--pg-info, var(--pgd-info, currentColor));
+    opacity: 0.8;
+  }
+  .pg-static .pg-note::after {
+    content: attr(data-text);
+    white-space: pre-wrap;
+  }
   .pg-static [data-pg-label]::after {
     content: " " attr(data-pg-label);
     opacity: 0.7;

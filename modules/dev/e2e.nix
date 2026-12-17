@@ -123,6 +123,8 @@
             ../../packages/build
           ]
         ))
+        # The notes page answers its notes as `paidia annotate` does (D96).
+        ../../packages/build/annotate.ts
         ../../packages/build/assemble.ts
         ../../packages/build/blobs.ts
         ../../packages/build/grammar-compile.ts

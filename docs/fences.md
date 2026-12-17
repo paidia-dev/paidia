@@ -113,10 +113,24 @@ kept in it), the setup a cut hides (after a `setup` part fence's), and child tem
 `<template data-notes>`, the notes' places. A highlight is a word mark. `upgrade()` never reads
 notes.
 
+The answers come from the language's own workers, under Node, after the site is built:
+`paidia annotate <site> <playgrounds>`, `annotateSite(site, { playgrounds })` of
+`@paidia/core/build`, or the Astro integration's `annotate: true` (which also allows the flag in
+its fences), each before `precompute`. For each `<paidia-playground notes>` it asks the language
+server for each hover and completion in the document a run sees (setup, prelude, code, the text
+after), awaits its diagnostics, and writes the answers into `<template data-notes>` and as a box
+after the note's line in the static view: `<small class="pg-note">`, empty, its text in
+`data-text` and drawn by the sheet, so that the code's text stays what it was and no answer
+reaches the page as markup. The build fails, naming the page, the playground and the line of the
+code, for an error the notes do not expect (only severity 1; `@errors` is exact, `@noErrors`
+allows any), an `@errors` code not reported, a note with no answer, and files beside the code with
+a package whose workers do not name the feature `files`. A page whose notes all have answers is
+left as it is.
+
 ## `allow` and `defaults`
 
 The remark, rehype and markdown-it plugins take two more options (docs/plan.md D124); the Astro
-integration passes neither. Both are the site's build; no fence can set them.
+integration passes neither (its `annotate: true` gives `allow: ["notes"]`). Both are the site's build; no fence can set them.
 
 ```ts
 .use(remarkPlaygrounds, {

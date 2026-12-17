@@ -6,6 +6,7 @@
  *   assembleSite(options)       a playgrounds directory: blobs, index.json, headers.json
  *   verifySite(site, options)   a site that holds one, as its host serves it
  *   precomputeSite(site, …)     outputs computed at build time (D41)
+ *   annotateSite(site, …)       a page's notes answered at build time (D96)
  *   formatFindings(findings)    findings of verifySite as text, failures and warnings first
  *   copyInto(from, site, base)  a playgrounds directory copied into a site's output at a base
  *   joinUrlPath(...parts)       URL paths joined with one slash at each end: `/a/b/`
@@ -16,6 +17,7 @@
  * The Astro integration (`@paidia/astro`) builds on these (D148).
  */
 export { report as formatFindings } from "../conformance/findings.ts";
+export { type AnnotateOptions, annotateSite } from "./annotate.ts";
 export { assemble, type ManifestSource } from "./assemble.ts";
 export { copyInto, joinBase as joinUrlPath } from "./copy-site.ts";
 export { type ImportMap, importMap, inlineScriptHashes } from "./inline-scripts.ts";

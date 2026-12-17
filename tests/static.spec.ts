@@ -44,6 +44,26 @@ test.describe("with scripts off", () => {
   });
 });
 
+test("notes a build answered show as boxes, their text drawn, the code's text unchanged (D96)", {
+  tag: "@cross-browser",
+}, async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(`${FULL}/static-notes.html`);
+  const box = page.locator("#noted .pg-note-hover");
+  await expect(box).toBeVisible();
+  // The answer is text in an attribute, drawn by the sheet: no element of its markup is made.
+  expect(await box.getAttribute("data-text")).toBe('<b id="injected">bold</b>');
+  expect(await page.locator("#injected").count()).toBe(0);
+  expect(await box.evaluate((e) => getComputedStyle(e, "::after").content)).toContain("<b id=");
+  // The code's text is the code: the boxes are empty, the directive lines gone.
+  await expect(page.locator("#noted pre code")).toHaveText("echo one\necho hidden\necho two\n");
+  // The file beside the code and the text after it are templates, not shown.
+  await expect(page.locator('#noted template[data-file="lib.echo"]')).toHaveCount(1);
+  await expect(page.locator("#noted template[data-after]")).toHaveCount(1);
+  await context.close();
+});
+
 /** Where each paragraph after a playground sits, in every frame from the first until the editors are there. */
 async function watchPositions(page: Page, ids: string[] = AFTER): Promise<void> {
   await page.addInitScript((ids) => {

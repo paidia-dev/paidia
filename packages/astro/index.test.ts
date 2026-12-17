@@ -8,6 +8,7 @@ import { echoDirectory } from "../build/fixtures.ts";
 import { verifySite } from "../build/verify.ts";
 import { copyInto, joinBase } from "../build/copy-site.ts";
 import { remarkPlaygrounds } from "../markdown/remark.ts";
+import { renderStatic } from "../static/index.ts";
 import paidia from "./index.ts";
 
 /** A playgrounds directory with the echo language. */
@@ -269,6 +270,27 @@ describe("the build hook", () => {
     };
     expect(await given({ script: false })).toBe(false);
     expect(await given({})).toBeUndefined();
+  });
+
+  it("with annotate, allows a fence's notes and answers them before precompute (D96)", async () => {
+    const dir = await echoDirectory();
+    const remarkPlugins: unknown[] = [];
+    const hooks = paidia({ dir, annotate: true, precompute: false, verify: false }).hooks;
+    await hooks["astro:config:setup"]({
+      config: { markdown: { processor: { name: "unified", options: { remarkPlugins } } } },
+      updateConfig: () => {},
+    } as never);
+    expect((remarkPlugins[0] as [unknown, { allow?: string[] }])[1].allow).toEqual(["notes"]);
+    const site = await mkdtemp(join(tmpdir(), "pg-site-"));
+    const page = renderStatic(
+      { language: "echo", code: "abc\n// ^?" },
+      { notes: { comment: "//" } },
+    );
+    await writeFile(join(site, "index.html"), page);
+    await hooks["astro:build:done"]({ dir: pathToFileURL(`${site}/`) });
+    expect(await readFile(join(site, "index.html"), "utf8")).toContain(
+      'data-text="echo: 3 characters"',
+    );
   });
 });
 

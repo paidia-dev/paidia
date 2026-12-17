@@ -219,6 +219,13 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
     expect(download.suggestedFilename()).toBe("My-demo.zip");
   });
 
+  await test.step("a static view with notes a build answered (D96)", async () => {
+    await page.goto(`${server.url}/static-notes.html`);
+    await expect(page.locator("#noted .pg-note-hover")).toHaveCount(1);
+    await expect(page.locator("#noted .cm-editor")).toBeVisible();
+    expect(await page.locator("#injected").count()).toBe(0);
+  });
+
   await test.step("rename and code actions", async () => {
     await page.goto(`${server.url}/tt-requests.html`);
     const r = page.locator("#r");

@@ -1,0 +1,189 @@
+import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { renderStatic } from "../static/index.ts";
+import { annotatePage, annotateSite, withBoxes } from "./annotate.ts";
+import { assemble, type ManifestSource } from "./assemble.ts";
+
+/** A playgrounds directory with the echo fixture as its one package, and a site of one page. */
+type Block = string | { code: string; language?: string; attributes?: Record<string, string> };
+
+async function site(blocks: Block[], server?: (text: string) => string) {
+  const dir = await mkdtemp(join(tmpdir(), "annotate-"));
+  const pkg = join(dir, "packages", "echo");
+  await cp(join(import.meta.dirname, "..", "conformance", "fixtures", "echo"), pkg, {
+    recursive: true,
+  });
+  const source = JSON.parse(await readFile(join(pkg, "source.json"), "utf8")) as ManifestSource;
+  if (server)
+    await writeFile(join(pkg, "server.js"), server(await readFile(join(pkg, "server.js"), "utf8")));
+  await assemble(pkg, source);
+  await writeFile(
+    join(dir, "index.json"),
+    JSON.stringify({ packages: [{ id: "echo", aliases: [], path: "packages/echo/" }] }),
+  );
+  const out = join(dir, "site");
+  await mkdir(out);
+  const html = blocks
+    .map((block, i) => {
+      const {
+        code,
+        language = "echo",
+        attributes = {},
+      } = typeof block === "string" ? { code: block } : block;
+      return renderStatic(
+        { language, code, attributes: { id: `p${i + 1}`, ...attributes } },
+        { notes: { comment: "//" } },
+      );
+    })
+    .join("\n");
+  await writeFile(join(out, "index.html"), html);
+  return { dir, out, page: join(out, "index.html") };
+}
+
+const quiet = { warn: () => {}, diagnosticsMs: 500 };
+
+describe("notes answered at build time (D96)", () => {
+  it("writes hover and completion answers into the notes and under the lines, once", async () => {
+    const { dir, out, page } = await site(["alpha\n// ^?\nbeta e\n//    ^|\n// ^^^"]);
+    expect(await annotateSite(out, { playgrounds: dir, ...quiet })).toEqual({
+      pages: 1,
+      playgrounds: 1,
+    });
+    const html = await readFile(page, "utf8");
+    const json = /<template data-notes>([\s\S]*?)<\/template>/.exec(html)?.[1] ?? "";
+    const notes = JSON.parse(json) as { kind: string; text?: string; items?: string[] }[];
+    // The echo package says how long its document is: the code, without the directive lines.
+    expect(notes.find((n) => n.kind === "hover")?.text).toBe("echo: 12 characters");
+    expect(notes.find((n) => n.kind === "completion")?.items).toEqual(["echo", "echo-back"]);
+    // The code's own text is what it was, and a box follows each answered line.
+    expect(html).toMatch(
+      /<small class="pg-note pg-note-hover"[^>]*data-text="echo: 12 characters">/,
+    );
+    expect(html).toMatch(/\n<small class="pg-note pg-note-completion"/);
+    expect(await annotateSite(out, { playgrounds: dir, ...quiet })).toEqual({
+      pages: 0,
+      playgrounds: 0,
+    });
+    expect(await readFile(page, "utf8")).toBe(html);
+  });
+
+  it("fails for an error no note expects, naming the page, the playground and the line", async () => {
+    const { dir, out, page } = await site(["fine\n!bang\n// ^?"]);
+    const escaped = page.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await expect(annotateSite(out, { playgrounds: dir, ...quiet })).rejects.toThrow(
+      new RegExp(`${escaped}: playground "p1", line 2 of the code: unexpected error: a bang`),
+    );
+  });
+
+  it("lets @noErrors through, and fails a note with no answer or an @errors not reported", async () => {
+    const ok = await site(["// @noErrors\n!bang\n// ^?"]);
+    await expect(annotateSite(ok.out, { playgrounds: ok.dir, ...quiet })).resolves.toEqual({
+      pages: 1,
+      playgrounds: 1,
+    });
+    // The echo package offers three labels: a word none of them starts with has no completion.
+    const none = await site(["zzz\n// ^|"]);
+    await expect(annotateSite(none.out, { playgrounds: none.dir, ...quiet })).rejects.toThrow(
+      /playground "p1", line 1 of the code: no completion after "zzz"/,
+    );
+    const missing = await site(["// @errors: E9\nfine\n// ^?"]);
+    await expect(annotateSite(missing.out, { playgrounds: missing.dir, ...quiet })).rejects.toThrow(
+      /@errors names E9, which the package did not report/,
+    );
+  });
+
+  it("keeps a file beside the code, and refuses it with a package that does not name files", async () => {
+    const block = "// @filename: lib.echo\nx\n// @filename: main.echo\nyyyy\n// ^?";
+    const { dir, out, page } = await site([block]);
+    await annotateSite(out, { playgrounds: dir, ...quiet });
+    expect(await readFile(page, "utf8")).toContain('<template data-file="lib.echo">x\n</template>');
+    const bare = await site([block], (text) => text.replace('features: ["files"]', "features: []"));
+    await expect(annotateSite(bare.out, { playgrounds: bare.dir, ...quiet })).rejects.toThrow(
+      /playground "p1": @filename needs a package whose workers name the feature "files"/,
+    );
+  });
+
+  it("fails a hover the server does not answer, and only warns for a language with no package", async () => {
+    const silent = await site(["abc\n// ^?"], (text) =>
+      text.replace(
+        'result: { contents: "echo: " + documents[m.params.textDocument.uri].length + " characters" }',
+        "result: null",
+      ),
+    );
+    await expect(annotateSite(silent.out, { playgrounds: silent.dir, ...quiet })).rejects.toThrow(
+      /playground "p1", line 1 of the code: no hover at column 4/,
+    );
+    const warned: string[] = [];
+    const none = await site([{ code: "abc\n// ^?", language: "nope" }]);
+    await expect(
+      annotateSite(none.out, {
+        playgrounds: none.dir,
+        diagnosticsMs: 500,
+        warn: (m) => warned.push(m),
+      }),
+    ).resolves.toEqual({ pages: 0, playgrounds: 0 });
+    expect(warned.join("\n")).toMatch(/no package for nope/);
+  });
+
+  it("gives the server the cells depends-on names and each file beside the code (D92, D152)", async () => {
+    // The cell the notes build on comes first in the document: "abc", a line break, then "xyzw".
+    const cells = await site(["abc", { code: "xyzw\n// ^?", attributes: { "depends-on": "p1" } }]);
+    await annotateSite(cells.out, { playgrounds: cells.dir, ...quiet });
+    const length = Number(
+      /data-text="echo: (\d+) characters"/.exec(await readFile(cells.page, "utf8"))?.[1],
+    );
+    expect(length).toBeGreaterThanOrEqual("abc\nxyzw".length);
+    // A server that counts its open documents: the code and the file beside it.
+    const files = await site(
+      ["// @filename: lib.echo\nlib\n// @filename: main.echo\nxyzw\n// ^?"],
+      (text) =>
+        text.replace(
+          'result: { contents: "echo: " + documents[m.params.textDocument.uri].length + " characters" }',
+          'result: { contents: Object.keys(documents).length + " documents" }',
+        ),
+    );
+    await annotateSite(files.out, { playgrounds: files.dir, ...quiet });
+    expect(await readFile(files.page, "utf8")).toContain('data-text="2 documents"');
+  });
+
+  it("puts a box after the closers of a marked line, and takes the old boxes out", () => {
+    const inner =
+      '<pre class="pg-static"><code><mark class="pg-line-mark">a\n</mark>b\n</code></pre>';
+    const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+    const boxed = withBoxes(inner, [{ kind: "hover", range, text: "hi" }]);
+    expect(boxed).toContain('a\n</mark><small class="pg-note pg-note-hover"');
+    expect(withBoxes(boxed, [])).toBe(inner);
+  });
+
+  it("a box holds its answer in escaped attributes only: no markup reaches the page", () => {
+    const inner = '<pre class="pg-static"><code>a\n</code></pre>';
+    const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+    const text = '"><img src=x onerror=alert(1)><script>x</script>&';
+    const boxed = withBoxes(inner, [
+      { kind: "hover", range, text },
+      { kind: "completion", range, items: ["<b>", '"q'] },
+    ]);
+    expect(boxed).not.toMatch(/<(img|script|b)\b/);
+    expect(boxed).toContain(
+      'data-text="&quot;&gt;&lt;img src=x onerror=alert(1)&gt;&lt;script&gt;x&lt;/script&gt;&amp;"',
+    );
+    // The boxes are empty: the code's text is what it was.
+    expect(boxed.replace(/<[^>]*>/g, "")).toBe("a\n");
+  });
+
+  it("an answer that closes the notes' template stays inside it", async () => {
+    const page = renderStatic(
+      { language: "echo", code: "abcd\n// ^?" },
+      { notes: { comment: "//" } },
+    );
+    const text = "</template><img src=x>";
+    const html = await annotatePage(page, async (_, __, notes) =>
+      notes.map((n) => (n.kind === "hover" ? { ...n, text } : n)),
+    );
+    expect(html).not.toMatch(/<img\b/);
+    expect(html.match(/<\/template>/g)).toHaveLength(1);
+    expect(html).toContain("\\u003c/template\\u003e\\u003cimg src=x\\u003e");
+  });
+});

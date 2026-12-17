@@ -160,7 +160,7 @@ catalogue and its checks; D132); `./i18n` (`registerLocale`, `registerMessages`,
 `createTranslator`) and `./locales/<language>` (a message catalogue to register); `./headers`;
 `./serve` (`serveDirectory`, a built directory with its headers); `./build` (`assembleSite`,
 `verifySite`, and for a site's own integration `copyInto`, `joinUrlPath`, `checkSandboxRecord`,
-`formatFindings`, `inlineScriptHashes`), `./precompute` and `./exercises`; `./testing` (a server and a handle for browser
+`formatFindings`, `inlineScriptHashes`; `annotateSite`, a page's notes answered), `./precompute` and `./exercises`; `./testing` (a server and a handle for browser
 tests, [guide.md](guide.md#browser-tests-of-your-package)) and `./testing/node` (under Node only:
 an engine with a launcher you inject, and a stand-in for the reader's action in tests);
 `./conformance` (under Node only: the conformance kit and `startPackage`, a language's own
@@ -254,6 +254,10 @@ React):
    it), so the playground does not grow when it mounts. Other static sites run
    `paidia precompute <site> <playgrounds>` on `<paidia-playground precompute>`
    elements (D41).
+3. With `annotate: true` in the integration's options, a fence's flag `notes` is read and its
+   notes (a hover, completions, hidden lines, files beside the code) are answered by the package's
+   workers when the site builds, before `precompute`; elsewhere `paidia annotate <site>
+   <playgrounds>` does it ([fences.md](fences.md#notes), D96).
 
 `tests/consumer` is such a site, built by `checks.consumer` and run in three browsers. A site
 that uses Astro's `security.csp` and has an inline script Astro does not hash, such as the

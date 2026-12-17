@@ -36,6 +36,7 @@ import { execFileSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { annotatePage } from "../packages/build/annotate.ts";
 import { assemble, type ManifestSource } from "../packages/build/assemble.ts";
 import { precomputeSite } from "../packages/build/precompute.ts";
 import { assembleSite } from "../packages/build/site.ts";
@@ -513,6 +514,48 @@ await writeFile(
       async () => ({ run: [{ kind: "text/plain", data: "filled ahead" }] }),
     ),
     '<p id="after-filled">after the precomputed one</p>',
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
+// A playground with notes (D96), written by `renderStatic` and answered as `paidia annotate`
+// answers, here by a stand-in whose hover is markup: the box shows it as text.
+await writeFile(
+  join(out, "static-notes.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds static notes test</title>',
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    await annotatePage(
+      renderStatic(
+        {
+          language: "echo",
+          code: [
+            "// @filename: lib.echo",
+            "lib",
+            "// @filename: main.echo",
+            "echo one",
+            "//   ^?",
+            "// ---cut-start---",
+            "echo hidden",
+            "// ---cut-end---",
+            "echo two",
+            "// ---cut-after---",
+            "echo after",
+          ].join("\n"),
+          attributes: { id: "noted" },
+        },
+        { base: "/", notes: { comment: "//" } },
+      ),
+      async (_, __, notes) =>
+        notes.map((n) => (n.kind === "hover" ? { ...n, text: '<b id="injected">bold</b>' } : n)),
+    ),
+    '<p id="after-noted">after the playground</p>',
     "</main></body>",
     "</html>",
     "",
