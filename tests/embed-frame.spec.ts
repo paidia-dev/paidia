@@ -1,0 +1,481 @@
+/**
+ * The framed embed in real browsers (docs/plan.md D101): a page on one origin frames the
+ * `embed/` page of a playgrounds directory on another, through `embedFrame()`. Run by
+ * `checks.embed` (and the dev shell's `embed`), which set `E2E_EMBED` to the directory
+ * `tests/embed-prepare.ts` built; skipped without it. Three origins: the framing page's (A), the
+ * playgrounds' (B, the directory at `/play/` with its headers, the page framable by A alone) and
+ * another (C).
+ *
+ * - the client pins the page, and calls, events and the frame's attributes are as documented;
+ * - the parent's `run()` on foreign code is refused until the reader pressed Run in the frame;
+ * - a message from another window, one from the parent's window with another origin after the
+ *   first, and each wrong shape: nothing happens, on either side;
+ * - the page takes no remote, base or other key from its fragment;
+ * - its header names A in `frame-ancestors`: C cannot frame it;
+ * - the escape package's attempts, from a frame of the embed page, come to the default's table.
+ */
+import { readFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { join } from "node:path";
+import { expect, type Frame, type Page, test } from "@playwright/test";
+import { serveDirectory, toNodeHandler } from "../packages/serve/index.ts";
+import { checkAttempts, escapeTable } from "./escape-table.ts";
+
+const dir = process.env["E2E_EMBED"];
+test.skip(dir === undefined, "E2E_EMBED names the directory tests/embed-prepare.ts built");
+
+const listen = (server: Server) =>
+  new Promise<string>((resolve) =>
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      resolve(`http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`);
+    }),
+  );
+
+const servers: Server[] = [];
+let A = "";
+let B = "";
+let C = "";
+/** The embed page on B. */
+let PAGE = "";
+/** Requests B answered, by path. */
+let playHits: string[] = [];
+
+/**
+ * A framing page's server: `/` loads `/client.js` (the CDN's `embed-frame.js`) and exposes
+ * `embedFrame` as `window.embedFrame`; `/sibling` is a frame that posts what its fragment says
+ * to its parent and to the parent's first frame.
+ */
+function framingServer(client: string): Server {
+  const files: Record<string, [string, string]> = {
+    "/": [
+      "text/html",
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>host</title><script type="module" src="/host.js"></script></head><body><main id="here"></main></body></html>',
+    ],
+    "/host.js": [
+      "text/javascript",
+      'import { embedFrame, EmbedError } from "/client.js"; Object.assign(window, { embedFrame, EmbedError }); document.body.dataset.ready = "1";',
+    ],
+    "/client.js": ["text/javascript", client],
+    "/sibling": [
+      "text/html",
+      '<!doctype html><html><head><meta charset="utf-8"><title>sibling</title><script type="module" src="/sibling.js"></script></head><body></body></html>',
+    ],
+    "/sibling.js": [
+      "text/javascript",
+      [
+        "const { toPage, toParent } = JSON.parse(decodeURIComponent(location.hash.slice(1)));",
+        'for (const m of toPage) parent.frames[0].postMessage(m, "*");',
+        'for (const m of toParent) parent.postMessage(m, "*");',
+        'document.title = "sent";',
+      ].join("\n"),
+    ],
+  };
+  return createServer((req, res) => {
+    const file = files[new URL(req.url ?? "/", "http://x").pathname];
+    if (file === undefined) res.writeHead(404).end();
+    else res.writeHead(200, { "content-type": file[0] }).end(file[1]);
+  });
+}
+
+test.beforeAll(async () => {
+  if (dir === undefined) return;
+  const client = readFileSync(join(dir, "cdn-root", "paidia", "cdn", "embed-frame.js"), "utf8");
+  const [a, c] = [framingServer(client), framingServer(client)];
+  A = await listen(a);
+  C = await listen(c);
+  const handle = toNodeHandler(
+    serveDirectory(join(dir, "site"), { base: "/play/", embedAncestors: A }),
+  );
+  const b = createServer((req, res) => {
+    const path = new URL(req.url ?? "/", "http://x").pathname;
+    playHits.push(path);
+    // A page that moved to another origin, whose page says ready as the embed page would.
+    if (path === "/moved/") {
+      const ready = { toPage: [], toParent: [{ type: "ready", id: 0, version: 1 }] };
+      res.writeHead(302, { location: `${C}/sibling#${encodeURIComponent(JSON.stringify(ready))}` });
+      res.end();
+      return;
+    }
+    handle(req, res);
+  });
+  B = await listen(b);
+  PAGE = `${B}/play/embed/`;
+  servers.push(a, b, c);
+});
+
+test.afterAll(() => {
+  for (const server of servers) server.close();
+});
+
+test.beforeEach(() => {
+  playHits = [];
+});
+
+/** What a page and its frames log. */
+function logged(page: Page): string[] {
+  const messages: string[] = [];
+  page.on("console", (m) => messages.push(m.text()));
+  page.on("pageerror", (e) => messages.push(e.message));
+  return messages;
+}
+
+/** An attacker's host: every request to it is recorded and refused. */
+async function attacker(page: Page): Promise<string[]> {
+  const hits: string[] = [];
+  await page.route("https://evil.example/**", (route) => {
+    hits.push(route.request().url());
+    return route.abort();
+  });
+  return hits;
+}
+
+interface Options {
+  language?: string;
+  code?: string;
+}
+
+/**
+ * Origin A's page with one framed embed of `options` as `window.pg`, ready; each message the
+ * frame's window posts is kept in `window.said`, and each event in `window.events`.
+ */
+async function framed(page: Page, options: Options = {}): Promise<Frame> {
+  await page.goto(`${A}/`);
+  await expect(page.locator("body[data-ready]")).toHaveCount(1);
+  await page.evaluate(
+    ([page, { language = "echo", code = 'echo "hi"' }]) => {
+      const w = window as unknown as Record<string, unknown> & {
+        embedFrame(t: string, o: object): EventTarget & { frame: HTMLIFrameElement };
+      };
+      w["said"] = [];
+      w["events"] = [];
+      const pg = w.embedFrame("#here", { page, language, code });
+      w["pg"] = pg;
+      addEventListener("message", (e) => {
+        if (e.source === pg.frame.contentWindow) (w["said"] as unknown[]).push(e.data);
+      });
+      for (const name of ["input", "output"])
+        pg.addEventListener(name, (e) =>
+          (w["events"] as unknown[]).push({ name, ...(e as CustomEvent).detail }),
+        );
+    },
+    [PAGE, options] as const,
+  );
+  return embedFrameOf(page);
+}
+
+async function embedFrameOf(page: Page): Promise<Frame> {
+  await expect.poll(() => page.frames().some((f) => f.url().startsWith(PAGE))).toBe(true);
+  return page.frames().find((f) => f.url().startsWith(PAGE)) as Frame;
+}
+
+/** `window.pg.<call>(...args)` on the framing page: its value, or `{ error: code }`. */
+function call(page: Page, name: string, ...args: unknown[]): Promise<unknown> {
+  return page.evaluate(
+    async ([name, args]) => {
+      const pg = (
+        window as unknown as Record<string, Record<string, (...a: unknown[]) => unknown>>
+      )["pg"];
+      try {
+        return await pg?.[name]?.(...args);
+      } catch (error) {
+        return { error: (error as { code?: string }).code ?? String(error) };
+      }
+    },
+    [name, args] as const,
+  );
+}
+
+const ready = (page: Page) =>
+  page.evaluate(() => (window as unknown as { pg: { ready: Promise<void> } }).pg.ready);
+
+test("embedFrame() frames the page without a sandbox attribute, its calls and events answered @cross-browser", async ({
+  page,
+}) => {
+  const frame = await framed(page);
+  await ready(page);
+  const iframe = page.locator("#here iframe");
+  expect(await iframe.getAttribute("sandbox")).toBeNull();
+  expect(await iframe.getAttribute("title")).toBe("echo");
+  expect(await iframe.getAttribute("src")).toBe(`${PAGE}#language=echo&code=echo+%22hi%22&lang=en`);
+  // The page made the playground of the fragment, with no remote and Run and Stop.
+  const element = frame.locator("paidia-playground");
+  await expect(element).toHaveAttribute("remote", "off");
+  await expect(element).toHaveAttribute("toolbar", "run stop");
+  expect(await frame.evaluate(() => document.documentElement.lang)).toBe("en");
+  expect(await call(page, "getCode")).toBe('echo "hi"');
+  expect(await call(page, "setCode", 'echo "bye"')).toBeUndefined();
+  expect(await call(page, "getCode")).toBe('echo "bye"');
+  // The reader's edit is told; the parent's own `setCode` is not.
+  expect(await page.evaluate(() => (window as unknown as { events: unknown[] }).events)).toEqual(
+    [],
+  );
+  await frame.locator("paidia-playground .cm-content").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { events: unknown[] }).events))
+    .toEqual([{ name: "input", value: 'echo "bye"!' }]);
+  // A wrong argument is a TypeError, and the client's bundle names no allow-same-origin.
+  const client = readFileSync(
+    join(dir ?? "", "cdn-root", "paidia", "cdn", "embed-frame.js"),
+    "utf8",
+  );
+  expect(client).not.toContain("allow-same-origin");
+  expect(
+    await page.evaluate(() => {
+      const w = window as unknown as { embedFrame(t: string, o: object): unknown };
+      return ["#nowhere", "#here"].map((target) => {
+        try {
+          w.embedFrame(target, { page: "javascript:alert(1)", language: "echo" });
+          return "made";
+        } catch (error) {
+          return (error as Error).name;
+        }
+      });
+    }),
+  ).toEqual(["TypeError", "TypeError"]);
+});
+
+test("the parent's run() of foreign code is refused until the reader pressed Run in the frame @cross-browser", async ({
+  page,
+}) => {
+  const frame = await framed(page);
+  await ready(page);
+  expect(await call(page, "run")).toEqual({ error: "foreign-code" });
+  await expect(frame.locator("paidia-playground .pg-output")).not.toContainText("hello");
+  // The reader runs it: the page tells the output, and the parent may run it again.
+  await frame.locator("paidia-playground .pg-run").click();
+  await expect(frame.locator("paidia-playground .pg-output")).toContainText('hello, echo "hi"');
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { events: unknown[] }).events))
+    .toContainEqual({ name: "output", output: "run", status: "ok" });
+  expect(await call(page, "run")).toEqual({ outputs: { run: { status: "ok" } } });
+  // One output by its id, as the element's `run(output)`.
+  expect(await call(page, "run", "run")).toEqual({ outputs: { run: { status: "ok" } } });
+  // New foreign code is refused again.
+  await call(page, "setCode", 'echo "other"');
+  expect(await call(page, "run")).toEqual({ error: "foreign-code" });
+});
+
+test("a message from another window is ignored on both sides @cross-browser", async ({ page }) => {
+  const messages = logged(page);
+  await framed(page);
+  await ready(page);
+  // A sibling frame (C) posts calls to the embed page and a forged event and answer to the parent.
+  const sent = {
+    toPage: [
+      { type: "setCode", id: 1, code: "pwned" },
+      { type: "getCode", id: 2 },
+    ],
+    toParent: [
+      { type: "event", id: 3, name: "input", detail: { value: "forged" } },
+      { type: "ready", id: 0 },
+    ],
+  };
+  await page.evaluate(
+    (src) => {
+      const sibling = document.createElement("iframe");
+      sibling.src = src;
+      document.body.append(sibling);
+    },
+    `${C}/sibling#${encodeURIComponent(JSON.stringify(sent))}`,
+  );
+  await expect
+    .poll(() =>
+      page
+        .frames()
+        .find((f) => f.url().startsWith(`${C}/sibling`))
+        ?.title(),
+    )
+    .toBe("sent");
+  expect(await call(page, "getCode")).toBe('echo "hi"');
+  const events = await page.evaluate(() => (window as unknown as { events: unknown[] }).events);
+  expect(events).toEqual([]);
+  // Silently: another window's message is for someone else.
+  expect(messages.filter((m) => /dropped/.test(m))).toEqual([]);
+});
+
+test("after the first, a message from the frame's or the parent's window with another origin is dropped @cross-browser", async ({
+  page,
+  browserName,
+}) => {
+  const messages = logged(page);
+  const frame = await framed(page);
+  await ready(page);
+  // The page: what the browser would deliver were the parent's document of another origin. A
+  // parent keeps its origin while it holds the frame, so the event is made in the frame; Firefox
+  // takes no cross-origin window as a made event's `source`.
+  if (browserName !== "firefox") {
+    await frame.evaluate(() =>
+      dispatchEvent(
+        new MessageEvent("message", {
+          data: { type: "setCode", id: 9, code: "pwned" },
+          origin: "https://evil.example",
+          source: window.parent,
+        }),
+      ),
+    );
+    expect(await call(page, "getCode")).toBe('echo "hi"');
+    expect(messages).toContain(
+      "embed page: dropped a message from another origin than the parent's first",
+    );
+  }
+  // The client: its frame goes to another origin (C), whose page posts a forged event.
+  const forged = {
+    type: "event",
+    id: 4,
+    name: "input",
+    detail: { value: "forged" },
+  };
+  await page.evaluate(
+    (src) => {
+      (window as unknown as { pg: { frame: HTMLIFrameElement } }).pg.frame.src = src;
+    },
+    `${C}/sibling#${encodeURIComponent(JSON.stringify({ toPage: [], toParent: [forged] }))}`,
+  );
+  await expect
+    .poll(() =>
+      page
+        .frames()
+        .find((f) => f.url().startsWith(`${C}/sibling`))
+        ?.title(),
+    )
+    .toBe("sent");
+  await expect
+    .poll(() => messages)
+    .toContain("embed-frame: dropped a message from another origin than the page's");
+  expect(await page.evaluate(() => (window as unknown as { events: unknown[] }).events)).toEqual(
+    [],
+  );
+});
+
+test("a message of a wrong shape gets no answer and changes nothing @cross-browser", async ({
+  page,
+}) => {
+  const messages = logged(page);
+  await framed(page);
+  await ready(page);
+  const wrong: unknown[] = [
+    "getCode",
+    null,
+    { type: "eval", id: 1, code: "x" },
+    { type: "result", id: 2, value: 1 },
+    { type: "setCode", id: 3, code: 5 },
+    { type: "setCode", id: 4, code: "pwned", base: "https://evil.example/" },
+    { type: "getCode", id: -5 },
+    { type: "run" },
+  ];
+  await page.evaluate(
+    ([wrong, origin]) => {
+      const pg = (window as unknown as { pg: { frame: HTMLIFrameElement } }).pg;
+      for (const message of wrong) pg.frame.contentWindow?.postMessage(message, origin);
+      pg.frame.contentWindow?.postMessage({ type: "getCode", id: 777 }, origin);
+    },
+    [wrong, B] as const,
+  );
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { said: { id: number }[] }).said.at(-1)))
+    .toEqual({ type: "result", id: 777, value: 'echo "hi"' });
+  // Nothing but the handshake's answer and the last one.
+  const said = await page.evaluate(
+    () => (window as unknown as { said: { type: string; id: number }[] }).said,
+  );
+  expect(said.filter((m) => m.type !== "ready").map((m) => m.id)).toEqual([1, 777]);
+  expect(messages.filter((m) => m.startsWith("embed page: dropped")).sort()).toEqual(
+    [
+      "embed page: dropped a message of no known type",
+      "embed page: dropped a message of type result from the wrong side",
+      "embed page: dropped a message of type setCode of the wrong shape",
+      "embed page: dropped a message of type getCode of the wrong shape",
+      "embed page: dropped a message of type run of the wrong shape",
+    ].sort(),
+  );
+});
+
+test("the page configures nothing from its fragment @cross-browser", async ({ page }) => {
+  const messages = logged(page);
+  const hits = await attacker(page);
+  for (const fragment of [
+    "language=echo&code=x&remote=https://evil.example/",
+    "language=echo&code=x&base=https://evil.example/",
+    "language=echo&language=escape",
+  ]) {
+    // A new document each: a change of the fragment alone loads none.
+    await page.goto("about:blank");
+    await page.goto(`${PAGE}#${fragment}`);
+    await expect(page.locator("paidia-playground")).toHaveCount(0);
+  }
+  expect(messages.filter((m) => /fragment is refused/.test(m))).toHaveLength(3);
+  expect(hits).toEqual([]);
+});
+
+test("a page that redirects to another origin fails ready and every call, with origin @cross-browser", async ({
+  page,
+}) => {
+  await page.goto(`${A}/`);
+  await expect(page.locator("body[data-ready]")).toHaveCount(1);
+  const codes = await page.evaluate(async (moved) => {
+    const w = window as unknown as {
+      embedFrame(t: string, o: object): { ready: Promise<void>; getCode(): Promise<string> };
+    };
+    const pg = w.embedFrame("#here", { page: moved, language: "echo" });
+    const code = (p: Promise<unknown>) =>
+      p.then(
+        () => "resolved",
+        (e: { code?: string }) => e.code,
+      );
+    return Promise.all([code(pg.ready), code(pg.getCode())]);
+  }, `${B}/moved/`);
+  expect(codes).toEqual(["origin", "origin"]);
+});
+
+test("its header lets the origin it names frame it, and no other @cross-browser", async ({
+  page,
+  request,
+}) => {
+  const response = await request.get(PAGE);
+  const policy = response.headers()["content-security-policy"] ?? "";
+  expect(policy).toMatch(new RegExp(`; frame-ancestors ${A}$`));
+  expect(policy).not.toMatch(/unsafe|sandbox/);
+  // On C, the browser refuses to show it: the page never says ready.
+  await page.goto(`${C}/`);
+  await expect(page.locator("body[data-ready]")).toHaveCount(1);
+  await page.evaluate((page) => {
+    const w = window as unknown as { embedFrame(t: string, o: object): unknown; pg: unknown };
+    w.pg = w.embedFrame("#here", { page, language: "echo" });
+  }, PAGE);
+  const answer = await page.evaluate(() =>
+    Promise.race([
+      (window as unknown as { pg: { ready: Promise<void> } }).pg.ready.then(() => "ready"),
+      new Promise((resolve) => setTimeout(() => resolve("none"), 3000)),
+    ]),
+  );
+  expect(answer).toBe("none");
+});
+
+test("a hostile package cannot get out of a frame of the embed page @cross-browser", async ({
+  page,
+  context,
+}) => {
+  await context.addCookies([
+    { name: "secret", value: "1", url: A },
+    { name: "secret", value: "1", url: B },
+  ]);
+  const frame = await framed(page, { language: "escape", code: "go" });
+  await ready(page);
+  await frame.locator("paidia-playground .pg-run").click();
+  const output = frame.locator("paidia-playground .pg-output tr");
+  await expect(output.nth(10)).toBeVisible({ timeout: 20_000 });
+  const rows = (await output.allInnerTexts())
+    .filter((row) => !/^attempt\b/i.test(row))
+    .map((row): [string, string] => {
+      const [attempt = "", ...outcome] = row.split("\t");
+      return [attempt.trim(), outcome.join(" ").trim()];
+    });
+  // The default's table, as for a page of the site's own (D105).
+  checkAttempts(rows, escapeTable("frame"));
+  const inner = frame.locator("iframe");
+  expect(await inner.getAttribute("sandbox")).toBe("allow-scripts");
+  expect(playHits.filter((h) => /\/api|\/steal/.test(h))).toEqual([]);
+});
