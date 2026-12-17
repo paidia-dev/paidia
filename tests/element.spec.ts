@@ -388,10 +388,14 @@ test("draws HTML in a renderer frame, where scripts stay put; a package's own ki
   await expect(second.locator(".pg-item-unknown")).toContainText("needs a renderer");
   await expect(frames.nth(0)).toHaveAttribute("sandbox", "allow-scripts");
   await expect(
-    page.frameLocator("#second iframe.pg-render-frame >> nth=0").locator("b"),
+    page
+      .frameLocator("#second iframe.pg-render-frame >> nth=0")
+      .frameLocator("iframe")
+      .locator("b"),
   ).toHaveText("bold");
   const ran = await page
     .frameLocator("#second iframe.pg-render-frame >> nth=0")
+    .frameLocator("iframe")
     .locator("body")
     .evaluate(() => (window as unknown as { ran?: boolean }).ran ?? false);
   expect(ran).toBe(false);

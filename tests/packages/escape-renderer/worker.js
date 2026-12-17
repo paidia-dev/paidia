@@ -27,10 +27,22 @@ function ports(text) {
     });
   return out;
 }
-// The probe for the package's own renderer, HTML output (`item=html`) or HTML with a meta refresh
-// (`item=meta`) for the built-in one, or an item whose renderer navigates its own frame
-// (`item=navigate`).
+// The probe for the package's own renderer, HTML output (`item=html`), HTML with a meta refresh
+// (`item=meta`) or with a link to the test's server (`item=link`) for the built-in one, or an
+// item whose renderer navigates its own frame (`item=navigate`).
 function items(p) {
+  if (p.item === "link")
+    return [
+      {
+        kind: "text/html",
+        data:
+          '<p id="html-output">HTML output</p><a id="html-link" href="http://' +
+          p.host +
+          ":" +
+          p.tcp +
+          '/link">a link</a>',
+      },
+    ];
   if (p.item === "meta") {
     var leak = "http://" + p.host + ":" + p.tcp + "/meta";
     return [

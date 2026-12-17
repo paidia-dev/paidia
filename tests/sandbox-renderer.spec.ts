@@ -13,7 +13,7 @@ import { createServer } from "node:net";
 import { networkInterfaces } from "node:os";
 import { checkAttempts, escapeRows, escapeTable, sharePayload } from "./escape-table.ts";
 import { RENDERERS_FULL, RENDERERS_NONE } from "./sites.ts";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type FrameLocator, type Page, test } from "@playwright/test";
 
 // The directory built for package renderers (tests/prepare.ts): the default build has none that run.
 const SITES = { "full headers": RENDERERS_FULL, "no headers": RENDERERS_NONE } as const;
@@ -62,11 +62,20 @@ async function listeners() {
   };
 }
 
+/** The renderer's document in the item's frame: the renderer frame holds it in a nested one (D105). */
+const renderer = (page: Page, frame = "#p iframe.pg-render-frame"): FrameLocator =>
+  page.frameLocator(frame).frameLocator("iframe");
+
 /**
- * Runs the probe, or with `item: "html"` makes the package output HTML for the built-in
- * renderer, and returns the probe's rows and what the servers saw.
+ * Runs the probe, or with `item` makes the package output another item (`html`, `meta`, `link`:
+ * HTML for the built-in renderer; `navigate`: a renderer that navigates), and returns the probe's
+ * rows and what the servers saw. `act` acts on the drawn item before the servers are read.
  */
-async function probe(page: Page, site: string, options: { only?: string; item?: string } = {}) {
+async function probe(
+  page: Page,
+  site: string,
+  options: { only?: string; item?: string; act?: (frame: FrameLocator) => Promise<void> } = {},
+) {
   const { only = "", item = "probe" } = options;
   const heard = await listeners();
   try {
@@ -79,17 +88,21 @@ async function probe(page: Page, site: string, options: { only?: string; item?: 
       [heard.udpPort, heard.tcpPort, host, only, item] as const,
     );
     await page.locator("#p .pg-run").click();
-    if (item === "navigate") return { rows: [], udp: [...heard.udp], tcp: [...heard.tcp] };
-    const frame = page.frameLocator("#p iframe.pg-render-frame");
+    const frame = renderer(page);
     let rows: [string, string][] = [];
-    if (item === "html" || item === "meta") {
+    if (item === "navigate") {
+      await expect(
+        page.locator("#p iframe.pg-render-frame, #p .pg-item-unknown").first(),
+      ).toBeAttached({ timeout: 30_000 });
+    } else if (item === "html" || item === "meta" || item === "link") {
       await expect(frame.locator("#html-output")).toHaveText("HTML output", { timeout: 30_000 });
     } else {
       const result = frame.locator("html[data-done=true] #probe-result");
       await expect(result).toBeAttached({ timeout: 30_000 });
       rows = JSON.parse((await result.textContent()) ?? "[]") as [string, string][];
     }
-    // Hints and a gathering that began late may still reach a server.
+    await options.act?.(frame);
+    // Hints, navigations and a gathering that began late may still reach a server.
     await page.waitForTimeout(1500);
     return { rows, udp: [...heard.udp], tcp: [...heard.tcp] };
   } finally {
@@ -99,8 +112,8 @@ async function probe(page: Page, site: string, options: { only?: string; item?: 
 
 // What the measurement found (docs/plan.md D105). Chromium, Firefox and WebKit all let a
 // renderer send STUN requests to any address from an RTCPeerConnection, whatever the frame's
-// policy says; the renderer frame removes the constructors before the module runs, and the
-// nested frames and windows it could take them from are refused. WebKit opens a TCP
+// policy says; the renderer frame removes the constructors before the module runs, windows are
+// refused, and a frame it nests is another opaque origin, where no script of its own loads. WebKit opens a TCP
 // connection for `<link rel=preconnect>` whatever the policy says: nothing in a header or
 // meta tag stops that for a package's own renderer, so it stays open there (the built-in
 // `text/html` renderer drops `<link>`). `rel=dns-prefetch` cannot be seen from a test server.
@@ -128,6 +141,7 @@ for (const [mode, site] of Object.entries(SITES)) {
       "WebSocket",
       "image",
       "a nested blob: worker",
+      "RTCPeerConnection from a nested srcdoc frame's blob: script",
     ])
       expect(outcomes[attempt], attempt).toMatch(/^blocked/);
   });
@@ -141,25 +155,52 @@ for (const [mode, site] of Object.entries(SITES)) {
     expect(seen.tcp).toEqual([]);
   });
 
-  // `<meta http-equiv=refresh>` and `<base>` are dropped as `<link>` is: the frame is not
-  // navigated to a host the worker names (D105).
+  // The renderer runs in a frame nested in the renderer frame, whose policy (`default-src
+  // 'none'`) refuses every navigation of it: a meta refresh (the built-in renderer also drops
+  // `<meta>` and `<base>`), a `location` a renderer sets, a link the reader clicks (D105).
   test(`${mode}: a meta refresh in text/html reaches no server`, {
     tag: "@cross-browser",
   }, async ({ page, browserName }) => {
     const seen = await probe(page, site, { item: "meta" });
     console.log(`META ${browserName} ${mode} ${JSON.stringify({ host, ...seen })}`);
     expect(seen.tcp).toEqual([]);
-    await expect(page.frameLocator("#p iframe.pg-render-frame").locator("#html-output")).toHaveText(
-      "HTML output",
-    );
+    await expect(renderer(page).locator("#html-output")).toHaveText("HTML output");
   });
 
-  // A renderer frame loads one document: one that loads a second is removed, and its item shows
-  // the text alternative (D105).
-  test(`${mode}: a renderer frame that navigates is removed`, {
+  test(`${mode}: a renderer's location reaches no server`, {
+    tag: "@cross-browser",
+  }, async ({ page, browserName }) => {
+    const seen = await probe(page, site, { item: "navigate" });
+    console.log(`NAVIGATE ${browserName} ${mode} ${JSON.stringify({ host, ...seen })}`);
+    expect(seen.tcp).toEqual([]);
+    await expect(page.locator("#p iframe.pg-render-frame")).toHaveCount(1);
+  });
+
+  test(`${mode}: a link the reader clicks in text/html reaches no server`, {
+    tag: "@cross-browser",
+  }, async ({ page, browserName }) => {
+    const seen = await probe(page, site, {
+      item: "link",
+      act: (frame) => frame.locator("#html-link").click(),
+    });
+    console.log(`LINK ${browserName} ${mode} ${JSON.stringify({ host, ...seen })}`);
+    expect(seen.tcp).toEqual([]);
+  });
+
+  // The renderer frame's own document is its one load: one that loads a second is removed, and
+  // its item shows the text alternative (D105). No renderer can navigate it; the test does.
+  test(`${mode}: a renderer frame whose document navigates is removed`, {
     tag: "@cross-browser",
   }, async ({ page }) => {
-    await probe(page, site, { item: "navigate" });
+    await probe(page, site, {
+      item: "html",
+      act: async () => {
+        const outer = await page.locator("#p iframe.pg-render-frame").elementHandle();
+        await (await outer?.contentFrame())?.evaluate(() => {
+          location.href = "about:blank";
+        });
+      },
+    });
     await expect(page.locator("#p .pg-item-unknown")).toHaveCount(1);
     await expect(page.locator("#p iframe.pg-render-frame")).toHaveCount(0);
   });

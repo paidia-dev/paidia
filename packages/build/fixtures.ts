@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { documentFor, policies, renderPolicy } from "../frame/build.ts";
+import { documentFor, NESTED_FRAME, policies, renderPolicy } from "../frame/build.ts";
 import type { Rule } from "../headers/index.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { assembleSite, type SiteOptions } from "./site.ts";
@@ -30,7 +30,8 @@ export async function fakeFrames(): Promise<string> {
   };
   const entries: Record<string, { path: string; meta: string; header: string }> = {};
   for (const [policy, c] of Object.entries(csp)) {
-    const html = documentFor(policy === "render" ? render : worker, c.meta);
+    const html =
+      policy === "render" ? documentFor(render, c.meta, NESTED_FRAME) : documentFor(worker, c.meta);
     const path = `frame/${policy}/${sha256(html, "hex").slice(0, 12)}.html`;
     await mkdir(join(dir, "frame", policy), { recursive: true });
     await writeFile(join(dir, path), html);

@@ -383,6 +383,8 @@ const frameDocumentsCheck: Check = async ({ dir, index }) => {
 const SCRIPT_BLOCK = /<script>([\s\S]*?)<\/script>/g;
 /** The elements a frame document holds (`documentFor` in `packages/frame/build.ts`). */
 const FRAME_TAGS = new Set(["html", "head", "meta", "title", "body", "script"]);
+/** The renderer document's one element more: its nested frame, as `NESTED_FRAME` writes it. */
+const NESTED = /<iframe sandbox="allow-scripts" title="[^"<>&]*"><\/iframe>/g;
 
 /**
  * Each frame document is the framework's (D68): named by its content (the sha256's first
@@ -428,7 +430,14 @@ const frameReleaseCheck: Check = async ({ dir, index }) => {
         .replace(/<!--[\s\S]*?-->/g, "")
         .matchAll(/<([a-zA-Z][^\s>/]*)/g),
     ].map((m) => (m[1] ?? "").toLowerCase());
-    const extra = [...new Set(tags.filter((t) => !FRAME_TAGS.has(t)))];
+    if (
+      kind === "render" &&
+      ((html.match(NESTED) ?? []).length !== 1 || tags.filter((t) => t === "iframe").length !== 1)
+    )
+      problems.push('it holds other than one <iframe sandbox="allow-scripts">');
+    const extra = [
+      ...new Set(tags.filter((t) => !FRAME_TAGS.has(t) && !(kind === "render" && t === "iframe"))),
+    ];
     if (extra.length > 0) problems.push(`it holds <${extra.join(">, <")}>`);
     if (problems.length > 0)
       findings.push(

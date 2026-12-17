@@ -5,11 +5,20 @@
  * renderer module. The frame's policy allows no network, no eval and no
  * WebAssembly; styles inside it are free, since nothing there is the page's.
  *
- * It takes one `connect` with a MessagePort, then one `render` message:
- * `{ module: Blob, data, tokens, texts? }`. It imports the module from a blob: URL
- * and calls its `render(data, element, host)`. It tells the page only its
- * height, an item's actions, and the document ranges it links to (D53);
- * the page tells it the ranges linked and marked now (`links`).
+ * The renderer runs one frame deeper: the renderer document holds a nested
+ * `<iframe sandbox="allow-scripts">` and gives it a copy of itself, marked
+ * (`data-renderer`), as its document. The renderer document's policy
+ * (`default-src 'none'`) refuses every navigation of the nested frame (a meta
+ * refresh, a `location` set, a link clicked), and a sandboxed frame cannot
+ * navigate its parent; the nested document is another opaque origin, so it
+ * reaches nothing of the renderer document.
+ *
+ * The renderer document tells the page it is listening once the nested one is,
+ * and hands the page's port on unopened. The nested document takes one `connect`
+ * with that port, then one `render` message: `{ module: Blob, data, tokens, texts? }`.
+ * It imports the module from a blob: URL and calls its `render(data, element, host)`.
+ * It tells the page only its height, an item's actions, and the document ranges it
+ * links to (D53); the page tells it the ranges linked and marked now (`links`).
  */
 import { range, type Range } from "../protocol/outputs.ts";
 import {
@@ -23,7 +32,7 @@ import {
   string,
   unknown,
 } from "../protocol/schema.ts";
-import { FRAME_PROTOCOL, frameTexts, policyOf } from "./messages.ts";
+import { FRAME_PROTOCOL, frameTexts, listening, policyOf } from "./messages.ts";
 
 const connect = object(
   { type: literal("connect"), protocol: literal(FRAME_PROTOCOL) },
@@ -72,8 +81,9 @@ export interface Host {
 /**
  * WebRTC is outside Content-Security-Policy in every engine (D105): a renderer that builds
  * an RTCPeerConnection sends STUN requests to any address. The frame's policy refuses workers
- * (`worker-src 'none'`), nested frames and windows, so the renderer has no pristine constructor
- * to take: removing them here, before its module is imported, closes the channel.
+ * (`worker-src 'none'`) and windows, and a frame nested in a sandboxed one is another opaque
+ * origin, so the renderer has no pristine constructor to take: removing them here, before its
+ * module is imported, closes the channel.
  */
 export function closeWebRtc(frame: Window): void {
   for (const name of [
@@ -90,9 +100,74 @@ export function closeWebRtc(frame: Window): void {
     }
 }
 
+/** The attribute that marks the nested document, the one that draws. */
+const MARK = "data-renderer";
+
 export function serveRenderer(frame: Window): void {
   if (frame.origin !== "null" || frame.parent === frame) return;
   closeWebRtc(frame);
+  if (frame.document.documentElement.hasAttribute(MARK)) draw(frame);
+  else hold(frame);
+}
+
+/**
+ * The nested document: the renderer document's own policy and script, marked. Built as nodes,
+ * so the script's text is the same and its hash still the one the policy pins.
+ */
+function nestedDocument(doc: Document, policy: string, code: string): string {
+  const nested = doc.implementation.createHTMLDocument("");
+  nested.documentElement.lang = "en";
+  nested.documentElement.setAttribute(MARK, "");
+  const charset = nested.createElement("meta");
+  charset.setAttribute("charset", "utf-8");
+  const csp = nested.createElement("meta");
+  csp.httpEquiv = "Content-Security-Policy";
+  csp.content = policy;
+  nested.head.prepend(charset, csp);
+  const script = nested.createElement("script");
+  script.text = code;
+  nested.body.append(script);
+  return `<!doctype html>${nested.documentElement.outerHTML}`;
+}
+
+/**
+ * The renderer document: gives its nested frame the nested document, and the page's port to it
+ * once both are there. Only the page's `connect` and the nested document's `listening`, under
+ * this document's policy, are taken; nothing else is read.
+ */
+function hold(frame: Window): void {
+  const doc = frame.document;
+  const nested = doc.querySelector("iframe");
+  const code = doc.querySelector("script")?.text;
+  if (nested?.getAttribute("sandbox") !== "allow-scripts" || !code) return;
+  const page = frame.parent;
+  const policy = policyOf(doc);
+  let port: MessagePort | undefined;
+  let connected = false;
+  let ready = false;
+  const handOn = () => {
+    if (!port || !ready) return;
+    nested.contentWindow?.postMessage({ type: "connect", protocol: FRAME_PROTOCOL }, "*", [port]);
+    port = undefined;
+  };
+  frame.addEventListener("message", (event: MessageEvent) => {
+    if (event.source === page && !connected) {
+      if (!is(connect, event.data) || event.ports.length !== 1) return;
+      connected = true;
+      port = event.ports[0] as MessagePort;
+      handOn();
+    } else if (event.source === nested.contentWindow && !ready) {
+      if (!is(listening, event.data) || event.data.policy !== policy) return;
+      ready = true;
+      handOn();
+      page.postMessage({ type: "listening", protocol: FRAME_PROTOCOL, policy }, "*");
+    }
+  });
+  nested.srcdoc = nestedDocument(doc, policy, code);
+}
+
+/** The nested document: takes the page's port and draws the item. */
+function draw(frame: Window): void {
   const parent = frame.parent;
   let port: MessagePort | undefined;
   let rendered = false;

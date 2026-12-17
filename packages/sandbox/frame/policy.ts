@@ -45,7 +45,8 @@ export function policies(
  * The renderer frame's policy: its script and the renderer module (blob:);
  * styles, images and fonts from inside it; no worker (`worker-src` would fall
  * back to `script-src`'s `blob:`); nothing over the network, no eval, no
- * WebAssembly.
+ * WebAssembly. `default-src 'none'` is also the frame's `frame-src`: it refuses
+ * every navigation of the nested frame the renderer runs in (`frame/render.ts`).
  */
 export function renderPolicy(scriptHash: string): { meta: string; header: string } {
   const meta = [

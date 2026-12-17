@@ -227,7 +227,7 @@ test("a package's own renderer links ranges and hears what is linked and marked 
   page,
 }) => {
   const el = await run(page);
-  const frame = page.frameLocator("#links iframe.pg-render-frame");
+  const frame = page.frameLocator("#links iframe.pg-render-frame").frameLocator("iframe");
   const row = (n: number) => frame.locator(".row", { hasText: `step ${n}` });
   await expect(row(2)).toBeAttached();
 

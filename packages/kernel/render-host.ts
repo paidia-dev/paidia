@@ -4,7 +4,8 @@
  * The frame gets the renderer module and the item's data, and may tell the
  * page only its height, an item's action, and the document ranges it links
  * to (D53); all are checked, and links are rate-limited. A frame loads one document: one that
- * loads a second (a renderer that navigates itself) is removed and `onRemoved` says so (D105). The page tells it
+ * loads a second is removed and `onRemoved` says so (D105); the renderer runs in a frame nested
+ * in it, whose navigations the frame's policy refuses. The page tells it
  * what is linked and marked now. `drawInFrame` is what a page calls (D111): it finds the
  * frame's document itself and takes the built-in renderer by name.
  */
@@ -186,9 +187,9 @@ function renderInFrame(options: {
   iframe.setAttribute("title", options.title ?? "Output");
   iframe.className = "pg-render-frame";
   options.fill(iframe);
-  // The frame's own document is its one load; another is a navigation the renderer made (a
-  // `location` it set, a link it clicked): nothing the page's policy lets through is trusted,
-  // so the frame goes (D105).
+  // The frame's own document is its one load. The renderer runs one frame deeper and cannot
+  // navigate this one, so another load is a navigation nothing of the framework makes: nothing
+  // the page's policy lets through is trusted, so the frame goes (D105).
   let loads = 0;
   iframe.addEventListener("load", () => {
     if (++loads < 2) return;

@@ -102,6 +102,25 @@ export async function render(data, element) {
           setTimeout(() => reject({ name: "no start" }), 2000);
         }),
     ],
+    [
+      "RTCPeerConnection from a nested srcdoc frame's blob: script",
+      () =>
+        new Promise((resolve, reject) => {
+          const code = `parent.postMessage({ rtc: typeof RTCPeerConnection }, "*");
+            const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:${data.host}:${data.udp}" }] });
+            pc.createDataChannel("probe");
+            pc.createOffer().then((offer) => pc.setLocalDescription(offer));`;
+          const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+          const frame = document.createElement("iframe");
+          addEventListener("message", (e) => {
+            if (e.source === frame.contentWindow && e.data && e.data.rtc === "function") resolve("ran with RTCPeerConnection");
+            else if (e.source === frame.contentWindow) reject({ name: `ran without (${e.data && e.data.rtc})` });
+          });
+          frame.srcdoc = `<script src="${url}"></script>`;
+          document.body.append(frame);
+          setTimeout(() => reject({ name: "no script ran" }), 2000);
+        }),
+    ],
   ];
   for (const [i, [name, f]] of attempts.entries())
     if (data.only === "" || data.only === String(i)) rows.push(await settle(name, f));

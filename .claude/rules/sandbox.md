@@ -126,8 +126,8 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
 - **Renderer frames are measured, not assumed.** `tests/packages/escape-renderer` tries
   WebRTC, resource hints, windows and nested frames in three browsers
   (`tests/sandbox-renderer.spec.ts`). The renderer frame removes the WebRTC constructors
-  before its module runs and its policy refuses nested frames; the built-in `text/html`
-  renderer drops `<link>`. A new channel found there gets a row in that spec first.
+  before its module runs; the renderer runs in a frame nested in the renderer document, whose
+  policy refuses every navigation of it; the built-in `text/html` renderer drops `<link>`. A new channel found there gets a row in that spec first.
 - **Frame documents are served with a deny-all `Permissions-Policy`** (`packages/headers`).
 
 ## Switches (D105, D108)

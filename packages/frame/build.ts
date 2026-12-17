@@ -69,7 +69,14 @@ export async function bundle(entry = "main.ts"): Promise<string> {
 const sha256 = (text: string, encoding: "base64" | "hex") =>
   createHash("sha256").update(text).digest(encoding);
 
-export function documentFor(code: string, meta: string): string {
+/**
+ * The renderer document's nested frame, where the renderer runs (`./render.ts`): the renderer
+ * document's policy refuses each of its navigations.
+ */
+export const NESTED_FRAME = '<iframe sandbox="allow-scripts" title="Output"></iframe>';
+
+/** A frame document: its policy, then `body` (the renderer's `NESTED_FRAME`) and its one script. */
+export function documentFor(code: string, meta: string, body = ""): string {
   if (/<\/script|<!--/i.test(code))
     throw new Error("the frame's script contains </script or <!--, which would end it early");
   return [
@@ -81,6 +88,7 @@ export function documentFor(code: string, meta: string): string {
     "<title>Playground sandbox</title>",
     "</head>",
     "<body>",
+    ...(body ? [body] : []),
     `<script>${code}</script>`,
     "</body>",
     "</html>",
@@ -104,7 +112,7 @@ export async function buildFrames(out: string): Promise<Frames> {
   }
   const renderCode = await bundle("render-main.ts");
   const render = renderPolicy(sha256(renderCode, "base64"));
-  const renderHtml = documentFor(renderCode, render.meta);
+  const renderHtml = documentFor(renderCode, render.meta, NESTED_FRAME);
   const renderPath = `frame/render/${sha256(renderHtml, "hex").slice(0, 12)}.html`;
   await mkdir(join(out, "frame", "render"), { recursive: true });
   await writeFile(join(out, renderPath), renderHtml);

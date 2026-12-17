@@ -137,7 +137,10 @@ test("a renderer frame gets the page's tokens where its item is shown, each at m
   await expect(p.locator(".pg-output")).toContainText("echo");
   await p.locator(".pg-tab", { hasText: "Rich" }).click();
   await expect(p.locator("iframe.pg-render-frame")).toHaveCount(1);
-  const root = page.frameLocator("#p iframe.pg-render-frame").locator("html");
+  const root = page
+    .frameLocator("#p iframe.pg-render-frame")
+    .frameLocator("iframe")
+    .locator("html");
   await expect(root.locator("b")).toHaveText("bold");
   const tokens = await root.evaluate((el) => ({
     accent: el.style.getPropertyValue("--pg-accent").trim(),
@@ -155,7 +158,7 @@ test("a renderer frame gets only the reader's own text values, and none if the r
   // The list of names is the kernel's: a reader that pushes to it throws, and changes nothing.
   expect(seen).toEqual({ pushes: 12, own: 12 });
   const tokens = async (reader: string) => {
-    const root = page.frameLocator(`#tok-${reader} iframe`).locator("html");
+    const root = page.frameLocator(`#tok-${reader} iframe`).frameLocator("iframe").locator("html");
     await expect(root.locator("b")).toHaveText("bold");
     return root.evaluate((el) => ({
       accent: el.style.getPropertyValue("--pg-accent").trim(),

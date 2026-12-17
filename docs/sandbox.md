@@ -202,9 +202,11 @@ under "Residual risks"; the cost is that package renderers do not draw until you
 foreign package's renderer never runs, and no package's renderer draws an item of foreign code
 (a share link, a loaded program), whatever `renderers` says: such an item reaches only the
 framework's views and the built-in `text/html` renderer, and a package's kind shows its text
-alternative. The built-in renderer also drops `<meta>` and `<base>`, so a worker's HTML cannot
-refresh the frame to another address. A renderer frame loads one document: the page removes one
-that loads a second and shows the item's text alternative.
+alternative. A renderer runs in a frame nested in the renderer frame, and the renderer frame's
+policy refuses every navigation of it: a meta refresh, a `location` a renderer sets and a link the
+reader clicks in `text/html` reach no host, whatever the page's policy, at the default and with
+`renderers` lowered. The built-in renderer also drops `<meta>` and `<base>`, and the page removes a
+renderer frame that loads a second document and shows the item's text alternative.
 
 ## Autorun
 
@@ -415,17 +417,9 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
 - **WebKit and `<link rel=preconnect>`.** A package's own renderer draws into a document, and in
   WebKit that document opens a TCP connection for a `<link rel=preconnect>` it contains. No
   header or meta tag stops it. What can leak is a host name (an address the connection goes to),
-  not data. WebRTC is closed (the frame removes its constructors), and the policy refuses
-  nested frames, windows, workers and requests. The built-in HTML renderer drops `<link>`, so only
-  package renderers are open to it.
-- **A renderer frame that navigates.** A package renderer (with `renderers` lowered) can set its
-  frame's `location`, and a link the reader clicks in a frame's HTML navigates it too. The page
-  removes a frame that loads a second document, but the request for it has gone by then: the
-  address and what is in it reach that host. A page whose policy has `frame-src` (or `child-src`,
-  or `default-src`) without that host refuses the request; the headers `paidia headers` writes
-  have `frame-src 'self'`, and a page with no such directive has no guard here. The frame's own
-  document cannot cancel it: the Navigation API fires no `navigate` event in a document with no
-  origin (measured in Chromium, Firefox and WebKit, 2026-12-17).
+  not data. WebRTC is closed (the frame removes its constructors, and a frame the renderer nests
+  is another opaque origin), and the policy refuses windows, workers, navigations and requests.
+  The built-in HTML renderer drops `<link>`, so only package renderers are open to it.
 - **The default closes it** (`sandbox.renderers: "built-in"`): package renderers show their text
   alternative instead (see "Renderers"). A page that lets packages' renderers draw and cannot
   accept the leak uses no third-party language package, or pins the ones it uses (`integrity`).

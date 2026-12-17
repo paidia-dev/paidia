@@ -218,24 +218,41 @@ describe("a host that sends no headers", () => {
 });
 
 describe("the frame documents an index names (D68)", () => {
-  /** A site whose index names `html` as its `wasm` frame, at `frame/wasm/<name>`. */
-  async function naming(html: (own: string) => string, name?: (text: string) => string) {
+  /** A site whose index names `html` as its `kind` frame, at `frame/<kind>/<name>`. */
+  async function naming(
+    html: (own: string) => string,
+    name?: (text: string) => string,
+    kind = "wasm",
+  ) {
     const root = await site();
     const dir = join(root, "paidia");
     const index = JSON.parse(await readFile(join(dir, "index.json"), "utf8")) as {
       frames: Record<string, string>;
     };
-    const text = html(await readFile(join(dir, index.frames["wasm"] ?? ""), "utf8"));
+    const text = html(await readFile(join(dir, index.frames[kind] ?? ""), "utf8"));
     const hash = createHash("sha256").update(text).digest("hex").slice(0, 12);
-    const path = `frame/wasm/${name?.(text) ?? hash}.html`;
+    const path = `frame/${kind}/${name?.(text) ?? hash}.html`;
     await writeFile(join(dir, path), text);
-    index.frames["wasm"] = path;
+    index.frames[kind] = path;
     await writeFile(join(dir, "index.json"), JSON.stringify(index));
-    return (await failures(root)).filter((f) => f.check === "frame wasm document");
+    return (await failures(root)).filter((f) => f.check === `frame ${kind} document`);
   }
 
   it("passes the framework's own", async () => {
     expect(await naming((own) => own)).toEqual([]);
+    expect(await naming((own) => own, undefined, "render")).toEqual([]);
+  });
+
+  it.each([
+    ["no nested frame", (own: string) => own.replace(/<iframe[^>]*><\/iframe>/, "")],
+    [
+      "a nested frame sandboxed otherwise",
+      (own: string) =>
+        own.replace('sandbox="allow-scripts"', 'sandbox="allow-scripts allow-popups"'),
+    ],
+  ])("fails a renderer document with %s", async (_, html) => {
+    const found = await naming(html, undefined, "render");
+    expect(found[0]?.message).toMatch(/one <iframe sandbox="allow-scripts">/);
   });
 
   it.each([

@@ -104,9 +104,9 @@ for (const [server, site] of Object.entries(SITES))
       await expect(renderers).toHaveCount(1);
       for (const frame of await renderers.all())
         expect(own).toContain(await frame.getAttribute("src"));
-      await expect(page.frameLocator("#p iframe.pg-render-frame >> nth=0").locator("b")).toHaveText(
-        "bold",
-      );
+      await expect(
+        page.frameLocator("#p iframe.pg-render-frame >> nth=0").frameLocator("iframe").locator("b"),
+      ).toHaveText("bold");
       expect(hits).toEqual([]);
     });
   }
