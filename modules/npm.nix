@@ -33,7 +33,13 @@
 #                           lists, licences, `reuse lint' per tarball, no store
 #                           path, size budgets, each package's boundaries, a consumer
 #                           that imports every export, no export that names the kernel
-#                           or is a pattern
+#                           or is a pattern; with the name and the version of its train,
+#                           the licence, the repository and `publishConfig' npm reads, this is
+#                           the publish dry run (D102: `npm publish --dry-run' asks the registry)
+#   checks.api-diff         the public surface of the tarballs (each package's export map and the
+#                           names of its `.d.ts', the elements, the theme tokens, the catalogue's
+#                           keys, the attribute tables) against packages/build/api-golden/
+#                           (packages/build/api-surface.ts, D102)
 {
   perSystem =
     {
@@ -69,8 +75,14 @@
         [
           config.fileSets.npm
           # Not the remote (packages.npm-remote): `@paidia/core' holds none of it, so a change
-          # there rebuilds no site that installs the core.
-          (lib.fileset.difference config.fileSets.packages ../packages/remote)
+          # there rebuilds no site that installs the core. Not the API baseline, which the
+          # packages do not hold.
+          (lib.fileset.difference config.fileSets.packages (
+            lib.fileset.unions [
+              ../packages/remote
+              ../packages/build/api-golden
+            ]
+          ))
           ../locales
           ../tsconfig.npm.json
           ../tsconfig.angular.json
@@ -227,6 +239,19 @@
             '';
       }
       // lib.genAttrs (map (id: "npm-${id}") frameworks) (name: fromBuild (lib.removePrefix "npm-" name));
+
+      # A removed or changed name fails, as an added one does: the baseline moves on purpose
+      # (`node packages/build/api-surface.ts <tarballs> --update`).
+      checks.api-diff = config.npmTask {
+        name = "api-diff";
+        sources = lib.fileset.unions [
+          config.fileSets.npm
+          config.fileSets.packages
+          ../locales/en.json
+          ../packages/build/api-golden
+        ];
+        script = "node packages/build/api-surface.ts ${config.packages.npm-tarballs}";
+      };
 
       checks.npm = config.npmTask {
         name = "npm-lint";

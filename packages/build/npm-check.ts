@@ -6,7 +6,7 @@
  * - its golden file list (`npm-golden/<id>.txt`; declaration files are left
  *   out and chunk hashes are `HASH`), so a file that appears or goes is a
  *   change someone made on purpose,
- * - its `package.json` (name, `license`, `engines`, the dependencies it may
+ * - its `package.json` (name, version (its train's), `license`, `engines`, the dependencies it may
  *   have, every export's files present, none of them the kernel's (D111), no export a pattern
  *   (D148), and `publishConfig` and `repository` as `publishing()` gives them),
  * - its boundaries: no relative import of a `.js`, `.d.ts`, `.svelte` or `.astro` file leaves the
@@ -66,7 +66,9 @@ import {
   PACKAGES,
   packageOfTarball,
   publishing,
+  readRepo,
   row,
+  versionOf,
 } from "./npm-common.ts";
 import { targets } from "./npm-exports.ts";
 
@@ -203,6 +205,7 @@ const packageOf = (specifier: string) =>
 
 interface Manifest {
   name: string;
+  version?: string;
   license: string;
   engines?: { node?: string };
   repository?: unknown;
@@ -311,6 +314,7 @@ if (import.meta.main) {
     ? (JSON.parse(readFileSync(budgetFile, "utf8")) as Budget)
     : {};
   const measured: Budget = {};
+  const repo = await readRepo();
 
   // One node_modules: the packages unpacked, everything else linked from the project's.
   const consumer = join(work, "consumer");
@@ -365,6 +369,8 @@ if (import.meta.main) {
 
     // The manifest.
     if (manifest.name !== names[id]) fail(id, `name ${manifest.name}`);
+    if (manifest.version !== versionOf(repo, id))
+      fail(id, `version ${manifest.version}, its train's is ${versionOf(repo, id)}`);
     if (manifest.license !== licenses[id].expression) fail(id, `license ${manifest.license}`);
     if (!manifest.engines?.node) fail(id, "no engines.node");
     const publish = publishing(id);
