@@ -37,13 +37,14 @@ and not built:
 - what reads D152's options (`notes`, `after` and `files` as attributes, `followDelay`), and
   `notes` narrowed to the notes feature's `Note` type before 1.0.0 (D152; `features` is read
   since D153);
+- the editor's half of notes on code: the element reading its templates, the model's feature,
+  the boxes in the editor (D96);
 - for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image,
   `verify --online` (D71); the jail's check of a native language server (D99); `paidia verify`
   refusing a rule a host's own pattern limits break (D142);
 - deferred on 2026-12-11 until after the release candidate, or until someone needs it (D108):
   what draws stepping (the stepper, the gutter bar, the goals view with its tags, their controls)
-  and the cursor's follow (D95); notes on code (D96); the framed embed, `embed.html` (D78, D88,
-  D101);
+  and the cursor's follow (D95); the framed embed, `embed.html` (D78, D88, D101);
 - deferred on 2026-12-11 until after 1.0.0 (D108): the rare item views (table, tree, verdicts)
   behind one shared chunk (D140); the catalogues in 19 languages (D103); the snapshot seam (D100).
 
@@ -130,7 +131,7 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 | `flake.nix`, `modules/` | the Nix flake, one concern per module; `modules/templates/` and `modules/dev/` are the partition `full` (D70, `.claude/rules/nix.md`) |
 | `nix/inputs/` | the partition's inputs and their lock (D70) |
 | `packages/protocol/` | the wire: the manifest, JSON-RPC, every method as a frozen row (`methods.ts`), the items, their kinds and tags (D95); `schema.ts`, the one validator library; what a language package depends on (D77, D133); the root `@paidia/protocol` is `public.ts`, its names listed by hand, and `internal.ts` the rest, `@paidia/protocol/internal`, outside semver (D150) |
-| `packages/data/` | pure data over the protocol: the fence notation, the elements' attributes and what content may set (`attributes.ts`, D139; also the twelve `disable` words and the session name's pattern, D150), snapshots, items as Markdown and HTML, the composed document, the message catalogue; also the npm package `@paidia/data` (D67, D132, D135) |
+| `packages/data/` | pure data over the protocol: the fence notation, the notes notation read in a language's line comment (`notes.ts`, D96), the elements' attributes and what content may set (`attributes.ts`, D139; also the twelve `disable` words and the session name's pattern, D150), snapshots, items as Markdown and HTML, the composed document, the message catalogue; also the npm package `@paidia/data` (D67, D132, D135) |
 | `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only `index.ts` (D111, D141); engines (until the first admitted start an engine's handle, `engine/handle.ts`, whose code is one lazy chunk, `engine/start.ts`, named by `engine/load.ts`, which also gives `prepareEngine`, D141), the peer that sends and serves each method by its row, the router, connections, the catalogue (D133) |
 | `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists the kernel and the build loop over (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
@@ -144,9 +145,9 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 | `packages/testing/` | helpers for browser tests, for any project (`@paidia/core/testing`, D69); the kernel's Node entry for a package's own tests (`@paidia/core/testing/node`, D148); `serve-cli.ts`, the bin `paidia-test-server` (D150) |
 | `packages/worker/` | the library for a worker written in TypeScript, `serve()` and the `Serving` it gives back (D77, D95, D133) |
 | `packages/remote/` | the server that runs a site's engines in jails (D71, D142, D156): `server.ts` the remote, `session.ts` one connection, `bubblewrap.ts` the jail, `jail/` its seccomp filter's and Landlock launcher's C sources; `public.ts`, the root's names by hand, and `testing.ts`, `@paidia/remote/testing`, outside semver (D150). AGPL-3.0-or-later |
-| `packages/build/` | the `paidia` command (`cli.ts`: `COMMANDS`, a row per command, read by `cli-table.ts`; `worker-commands.ts`, the `worker` rows the remote's jail programs share, D142) and what it runs: packages, playgrounds directories, engines; the twelve npm packages from one table (`PACKAGES` in `npm-common.ts`), their builders (`npm-mapped.ts` writes the core's `cdn/mapped/`, D151) and `npm-check.ts`; `api-surface.ts`, the public API against `api-golden/`; `release-notes.ts` (D67, D68, D82, D102, D135, D148) |
+| `packages/build/` | the `paidia` command (`cli.ts`: `COMMANDS`, a row per command, read by `cli-table.ts`; `worker-commands.ts`, the `worker` rows the remote's jail programs share, D142) and what it runs: packages, playgrounds directories, engines, a page's notes answered by its package's workers under Node (`annotate.ts`, D96); the twelve npm packages from one table (`PACKAGES` in `npm-common.ts`), their builders (`npm-mapped.ts` writes the core's `cdn/mapped/`, D151) and `npm-check.ts`; `api-surface.ts`, the public API against `api-golden/`; `release-notes.ts` (D67, D68, D82, D102, D135, D148) |
 | `packages/headers/`, `packages/serve/` | headers as data, rendered per host; a built directory served with them (D68, D75, D142) |
-| `packages/conformance/` | the conformance kit (D20; stepping is its section 9, D95) and `startPackage`, a language's own checks on its workers behind the page's engine: `@paidia/core/conformance`, under semver (D155); its echo fixture is 0BSD |
+| `packages/conformance/` | the conformance kit (D20; stepping is its section 9, D95) and `startPackage`, a language's own checks on its workers behind the page's engine: `@paidia/core/conformance`, under semver (D155); a run with a file beside the code and text after it, for a worker that names `files` (`checks/files.ts`, D96); its echo fixture is 0BSD |
 | `locales/` | the translators' files and the catalogues; a locale ships once an agent other than its translator checked it (D103) |
 | `schemas/` | JSON Schemas printed from `packages/protocol` |
 | `tests/` | the Playwright specs, their pages and packages, the golden files (`golden/`: the configurations, the sandbox's default, what content may set, D108, D109, D139), and the sites that install the npm packages (`consumer/`, `consumers/`) |
@@ -176,7 +177,7 @@ own commands: `tests`, `lint`, `check`, `e2e`, `embed`, `configurations`, `mutat
 | `node packages/protocol/write-schemas.ts` | regenerate `schemas/` after a protocol change (a method's schemas are its row's; `methods.v1.json` holds those with no file of their own) |
 | `node packages/adapters/gen/write.ts --write` | regenerate what is printed from `packages/element/api.ts` and `modules.ts` (docs, manifests, wrappers, types), from the first lines of `docs/decisions/` (`docs/plan.md`), from the rows of `packages/protocol/methods.ts` (the tables of methods in `docs/protocol.md`) and from `COMMANDS` in `packages/build/cli.ts` (`docs/cli.md`), after changing one |
 | `node packages/element/sizes.ts <element-dir> [--write\|--check <graph>]` | the size report, with each change against `docs/sizes.md`; `<graph>` is what `build.ts <element-dir> <graph>` writes; the file's header has the rest (D131, D135) |
-| `paidia <command>` | the framework's command: `check`, `exercises`, `site`, `headers`, `verify`, `serve`, `engines`, `remote`, `theme` and the rest. `paidia --help` lists them, `paidia <command> --help` describes one, and `docs/cli.md` is the same reference, printed from `COMMANDS` in `packages/build/cli.ts` (a command or an option is a row there, D142). The engine server of `serve --engines` is AGPL, `@paidia/remote`, and not in `@paidia/core` |
+| `paidia <command>` | the framework's command: `check`, `exercises`, `site`, `annotate`, `headers`, `verify`, `serve`, `engines`, `remote`, `theme` and the rest. `paidia --help` lists them, `paidia <command> --help` describes one, and `docs/cli.md` is the same reference, printed from `COMMANDS` in `packages/build/cli.ts` (a command or an option is a row there, D142). The engine server of `serve --engines` is AGPL, `@paidia/remote`, and not in `@paidia/core` |
 | `node packages/remote/cli.ts <engines-dir> --sandbox unsafe-process` | the same remote on its own, for harnesses |
 | `e2e [file]` | Playwright: Chromium runs every test, Firefox and WebKit the ones tagged `@cross-browser`, in one go (`--project <browser>` or `--shard=<i>/<n>` narrows it, as the gate's checks do); builds the templates' packages, the consumer site and the wrappers' site first (`PLAYGROUND_PACKAGES`, `E2E_CONSUMER`, `E2E_FRAMEWORKS` skip that); serves on ten free ports unless `E2E_PORT` is set |
 | `embed [file]` | Playwright on the one-script embed from two local origins (`tests/embed*.spec.ts`), in three browsers |
