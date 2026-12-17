@@ -1,10 +1,8 @@
 /**
- * The files an engine's workers run (docs/plan.md D8, D68, D113): which variant of the package, its
- * files fetched, checked against the manifest's sha256 and kept, and what a download costs.
+ * The files an engine's workers run (docs/plan.md D8, D68, D113): the variant in use, and its files
+ * fetched, checked against the manifest's sha256 and kept. Which variant, and what a download
+ * costs, are `./placement.ts`'s.
  *
- * - **Variant.** The first index whose probes all pass, for every worker
- *   (a worker with fewer variants keeps its last). If a worker turns out
- *   unavailable while starting, the next index, for the rest of the page.
  * - **Once each.** A piece two files share, and a file two workers list, are fetched once, by hash.
  */
 
@@ -14,16 +12,11 @@ import {
   blobName,
   type FileEntry,
   PlaygroundError,
-  type Role,
-  roleBytes,
   storedPieces,
-  type Variant,
-  workersFor,
+  variantsAt,
 } from "../../protocol/index.ts";
 import { sha256 } from "../hash.ts";
-import { missingProbes } from "../probes.ts";
 import { type EngineParts, setState } from "./parts.ts";
-import { placementOf } from "./placement.ts";
 
 const TYPES: Record<string, string> = {
   js: "text/javascript",
@@ -54,44 +47,6 @@ export function fallbackFields(me: EngineParts): { fallback?: string; fallbackIn
   };
 }
 
-/** How many variants the package offers (the most of any worker; one, for a package of remote workers only). */
-export function variantCount(me: EngineParts): number {
-  return Math.max(1, ...me.engine.manifest.workers.map((w) => w.variants.length));
-}
-
-/** Each worker's variant at `index`; undefined for a worker with none, which runs only on a remote. */
-export function variantsAt(me: EngineParts, index: number): (Variant | undefined)[] {
-  return me.engine.manifest.workers.map((w) => w.variants[Math.min(index, w.variants.length - 1)]);
-}
-
-/** The first index from `from` whose probes all pass; the last if none does. */
-export function chooseVariant(me: EngineParts, from: number): number {
-  const missing = me.options.missing ?? ((p: readonly string[]) => missingProbes(p as never));
-  for (let i = from; i < variantCount(me); i++) {
-    const probes = variantsAt(me, i).flatMap((v) => v?.probes ?? []);
-    if (missing(probes).length === 0) return i;
-  }
-  return variantCount(me) - 1;
-}
-
-export function downloadOf(
-  me: EngineParts,
-  roles: readonly Role[],
-): { variant: number; runtime: string; bytes: number } {
-  const placement = placementOf(me);
-  const variants = variantsAt(me, me.files.variant);
-  const local = workersFor(me.engine.manifest, roles).flatMap((i) => {
-    const v = variants[i];
-    return v !== undefined && !placement[i] ? [v] : [];
-  });
-  return {
-    variant: me.files.variant,
-    runtime: local.length === 0 ? "remote" : local.map((v) => v.runtime).join("+"),
-    bytes: roleBytes(me.engine.manifest, me.files.variant, roles, (i) => placement[i] === true)
-      .bytes,
-  };
-}
-
 /**
  * The files of the variant at `index` for the `wanted` workers that run here, `{}` for the
  * others (they run on the remote, which holds the package, or are not wanted). Each stored
@@ -106,7 +61,7 @@ export async function fetchFiles(
   wanted: number[],
   report: boolean,
 ): Promise<Record<string, Blob>[]> {
-  const variants = variantsAt(me, index).map((v, i) =>
+  const variants = variantsAt(me.engine.manifest, index).map((v, i) =>
     wanted.includes(i) && !placement[i] ? v : undefined,
   );
   const key = (f: FileEntry) =>

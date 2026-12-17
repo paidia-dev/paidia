@@ -12,9 +12,10 @@
  * engine's state (`engine/parts.ts`), each taking it first, as `me`; no other file imports them:
  *
  * - `engine/documents.ts`: the text of the open documents, for a restart to replay;
- * - `engine/files.ts`: which variant runs, and its files;
+ * - `engine/files.ts`: the variant in use, and its files;
  * - `engine/generation.ts`: the workers that run together, until a restart or `close()`;
- * - `engine/placement.ts`: which workers run on the site's remote;
+ * - `engine/placement.ts`: which variant, which workers run on the site's remote, and what Run
+ *   downloads;
  * - `engine/runs.ts`: a request under its limit, and the watchdog;
  * - `engine/workers.ts`: the workers started by role, joined, restarted and stopped.
  */
@@ -36,7 +37,6 @@ import {
   type Method,
   PlaygroundError,
   type Policy,
-  type Probe,
   type ProduceParams,
   type ProduceResult,
   parseMessage,
@@ -47,9 +47,16 @@ import {
 } from "../protocol/index.ts";
 import type { Channel } from "./channel.ts";
 import { DocumentsState, trackDocument } from "./engine/documents.ts";
-import { chooseVariant, downloadOf, FilesState, variantsAt } from "./engine/files.ts";
+import { FilesState } from "./engine/files.ts";
 import { type EngineParts, setState } from "./engine/parts.ts";
-import { PlacementState, remoteWorkers, takenByRemote } from "./engine/placement.ts";
+import {
+  downloadOf,
+  firstPlacement,
+  missingHere,
+  PlacementState,
+  placementOf,
+  remoteWorkers,
+} from "./engine/placement.ts";
 import { callWorkers, RunsState, runRequest, watchRequest } from "./engine/runs.ts";
 import {
   activateRoles,
@@ -69,7 +76,6 @@ import {
   serve,
 } from "./engine/rows.ts";
 import { Peer, type Sending } from "./peer.ts";
-import { missingProbes } from "./probes.ts";
 import type { Launcher } from "./sandbox.ts";
 
 export type EngineState =
@@ -193,18 +199,10 @@ export class Engine {
       runs: new RunsState(),
     };
     this.#m = me;
-    me.placement.away = takenByRemote(me).map(
-      (taken) => taken && options.remote?.prefer === "remote",
-    );
-    me.files.variant = chooseVariant(me, 0);
-    if (me.files.variant > 0) {
-      const probes = variantsAt(me, 0).flatMap((v) => v?.probes ?? []);
-      const missing = (options.missing ?? ((p: readonly string[]) => missingProbes(p as never)))(
-        probes,
-      );
-      if (missing.length > 0)
-        me.files.fallbackInfo = { kind: "missing", probes: [...missing] as Probe[] };
-    }
+    const first = firstPlacement(options.manifest, options.remote, options.missing ?? missingHere);
+    me.placement.away = first.away;
+    me.files.variant = first.variant;
+    me.files.fallbackInfo = first.fallbackInfo;
   }
 
   get state(): EngineState {
@@ -232,7 +230,7 @@ export class Engine {
 
   /** The ids of the workers that run on the remote now, or would at the next start. */
   get remoteWorkers(): string[] {
-    return remoteWorkers(this.#m);
+    return remoteWorkers(this.manifest, this.#m.placement.away);
   }
 
   /** The remote this engine may use, if the site named one for it. */
@@ -257,7 +255,13 @@ export class Engine {
    * counted once. Run's label says the `outputs` role's, or both when the editor has a server.
    */
   downloadOf(roles: readonly Role[]): { variant: number; runtime: string; bytes: number } {
-    return downloadOf(this.#m, roles);
+    const { files, placement } = this.#m;
+    return downloadOf(
+      this.manifest,
+      files.variant,
+      placementOf(this.manifest, placement.away),
+      roles,
+    );
   }
 
   /**
@@ -318,7 +322,7 @@ export class Engine {
         this.#m.runs.pending.add(message.id);
         if (row?.role !== "every") watchRequest(this.#m, message.id, message.method);
       } else if (isNotification(message)) {
-        trackDocument(this.#m, rowOf(message.method), message.params);
+        trackDocument(this.#m.documents, this.manifest, rowOf(message.method), message.params);
         // A restart's replay tells the documents as they are now.
         if (this.#m.workers.generation.replaying) return;
       }
@@ -334,7 +338,7 @@ export class Engine {
    * throwing: undefined where a change starts from a text nobody told.
    */
   sync<P>(row: Method<P>, params: P, admit?: (text: string | undefined) => void): void {
-    trackDocument(this.#m, row as Method, params, admit);
+    trackDocument(this.#m.documents, this.manifest, row as Method, params, admit);
     this.tell(row, params);
   }
 

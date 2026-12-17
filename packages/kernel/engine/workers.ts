@@ -36,6 +36,7 @@ import {
   type Policy,
   type Role,
   type Variant,
+  variantsAt,
   workerFeatures,
   workersFor,
 } from "../../protocol/index.ts";
@@ -48,10 +49,16 @@ import { RpcError } from "./rows.ts";
 import { type RoutedWorker, Router } from "../router.ts";
 import type { Launched, Launcher } from "../sandbox.ts";
 import { openDocuments } from "./documents.ts";
-import { chooseVariant, fallbackFields, fetchFiles, variantCount, variantsAt } from "./files.ts";
+import { fallbackFields, fetchFiles } from "./files.ts";
 import { Generation, Restarted, until } from "./generation.ts";
 import { type EngineParts, setState } from "./parts.ts";
-import { placementOf, takenByRemote } from "./placement.ts";
+import {
+  chooseVariant,
+  missingHere,
+  placementOf,
+  takenByRemote,
+  variantCount,
+} from "./placement.ts";
 
 /** The code of an error that says no worker runs for this. */
 export const NOT_RUNNING = ErrorCodes.ServerNotInitialized;
@@ -203,7 +210,7 @@ async function tryEach(
   /** The workers of this start that run only on the remote, once it refused them. */
   let refused: { workers: number[]; error: PlaygroundError } | undefined;
   for (;;) {
-    const placement = placementOf(me);
+    const placement = placementOf(me.engine.manifest, me.placement.away);
     const wanted = asked.filter((i) => !refused?.workers.includes(i));
     // The state says what loads: a first start's files, or those of a worker that a restart finds
     // refused and brings here. The files that were here are kept, so most restarts load none.
@@ -246,10 +253,11 @@ async function tryEach(
       }
       // A role that starts later fails on its own: what runs goes on.
       if (!first) throw error;
-      if (me.files.variant + 1 >= variantCount(me)) {
+      if (me.files.variant + 1 >= variantCount(me.engine.manifest)) {
         // No browser variant runs here: the remote is on offer for the roles it takes at the next
         // press, which asks first.
-        if (me.options.remote) me.placement.away = takenByRemote(me);
+        if (me.options.remote)
+          me.placement.away = takenByRemote(me.engine.manifest, me.options.remote);
         return failStart(me, error);
       }
       // Unavailable here: the next variant, for the rest of the page's life.
@@ -261,7 +269,11 @@ async function tryEach(
             ? error
             : new PlaygroundError("worker-failed", reason, {}, { cause: error }),
       };
-      me.files.variant = chooseVariant(me, me.files.variant + 1);
+      me.files.variant = chooseVariant(
+        me.engine.manifest,
+        me.files.variant + 1,
+        me.options.missing ?? missingHere,
+      );
       continue;
     }
     mine.signal.throwIfAborted();
@@ -302,7 +314,7 @@ async function startWorkers(
 ): Promise<void> {
   // The page's sandbox settings stop changing with the first engine (D105).
   freezeSandbox();
-  const variants = variantsAt(me, me.files.variant);
+  const variants = variantsAt(me.engine.manifest, me.files.variant);
   const remote = me.options.remote;
   const away = wanted.filter((i) => placement[i]);
   if (away.length > 0) {
@@ -455,7 +467,7 @@ async function joinWorkers(
       const joined = router.join(worker, me.workers.initialize, timeoutMs);
       await until(mine.signal, Promise.race([failed, joined]));
       mine.signal.throwIfAborted();
-      for (const opened of openDocuments(me))
+      for (const opened of openDocuments(me.documents))
         router.sendTo([worker], notification(METHOD.didOpen.name, opened));
     }
   } catch (error) {
@@ -591,7 +603,7 @@ async function restartWorkers(me: EngineParts, reason: string): Promise<void> {
       readFeatures(me, answer);
       me.peer.tell(METHOD.initialized, {});
     }
-    for (const opened of openDocuments(me)) me.peer.tell(METHOD.didOpen, opened);
+    for (const opened of openDocuments(me.documents)) me.peer.tell(METHOD.didOpen, opened);
     mine.replaying = false;
     me.workers.readySince = performance.now();
     setState(me, {
