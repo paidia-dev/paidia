@@ -1,0 +1,380 @@
+# The paidia command
+
+<!-- Printed from the rows of packages/build/cli.ts by `node packages/adapters/gen/write.ts --write`: change them there. -->
+
+`paidia` is the command of the npm package `@paidia/core` (and of the dev shell): it checks a
+language package, builds and checks a playgrounds directory, prints the headers it needs, and runs
+a remote's engines. `paidia --help` lists the commands, `paidia <command> --help` says what one
+does and takes.
+
+An unknown option, or a command line the command cannot take, prints the command's usage and exits
+2; a check that fails exits 1.
+
+| Command | Does |
+|---|---|
+| [`paidia check`](#paidia-check) | Checks a built language package with the conformance kit. |
+| [`paidia compose`](#paidia-compose) | Prints the document a host sends the package for some code. |
+| [`paidia engines`](#paidia-engines) | Writes a package as an engine: what a remote serves. |
+| [`paidia exercises`](#paidia-exercises) | Checks a site's cells and exercises on a built package. |
+| [`paidia frames`](#paidia-frames) | Copies the frame documents, for a page that serves them itself. |
+| [`paidia headers`](#paidia-headers) | Prints the headers a playgrounds directory needs, or what a page adds to its policy. |
+| [`paidia precompute`](#paidia-precompute) | Fills each `<paidia-playground precompute>` of a built site with its outputs. |
+| [`paidia remote status`](#paidia-remote-status) | Asks a running remote whether it takes new sessions, and how many run. |
+| [`paidia remote drain`](#paidia-remote-drain) | Turns a running remote's maintenance on: new sessions are refused with 4503, the ones that run finish. |
+| [`paidia remote resume`](#paidia-remote-resume) | Turns a running remote's maintenance off. |
+| [`paidia serve`](#paidia-serve) | Serves a playgrounds directory with its headers, and a remote's engines beside it. |
+| [`paidia site`](#paidia-site) | Builds a playgrounds directory from built and npm language packages. |
+| [`paidia theme`](#paidia-theme) | Prints the CSS of a theme: a preset with tokens of your own. |
+| [`paidia verify`](#paidia-verify) | Checks a built site that holds a playgrounds directory, as its host serves it. |
+| [`paidia worker exec`](#paidia-worker-exec) | Runs the reader's code as native programs, on a remote. |
+| [`paidia worker lsp`](#paidia-worker-lsp) | Runs a native language server behind the wire, on a remote. |
+| [`paidia worker world`](#paidia-worker-world) | Runs a package's browser worker under Node, on stdin and stdout. |
+
+## paidia check
+
+```sh
+paidia check <package-dir> [options.json] [options]
+```
+
+Checks a built language package with the conformance kit.
+
+The JSON file after the package directory holds the kit's options (docs/guide.md). A worker with no browser variant is
+checked only through a remote: --engines or --remote.
+
+| Option | Does |
+|---|---|
+| `--update <examples-dir>` | Write the expected files the manifest names into &lt;examples-dir>, instead of comparing them. |
+| `--remote <url>` | Run every worker through the remote at &lt;url> (`ws://…`, docs/remote.md) instead of in this process. |
+| `--secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
+| `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`) and run every worker through it. Needs packages/remote, which @paidia/core does not include. |
+| `--modules` | Also print the modules of the elements a playground of the package loads, with their sizes (D124). |
+| `--json` | With --modules: print them as JSON. |
+| `--element <dir>` | With --modules: the elements' directory (default: this npm package's). |
+
+## paidia compose
+
+```sh
+paidia compose <package-dir> --code <file> [options]
+paidia compose <package-dir> --exercise <dir> [options]
+```
+
+Prints the document a host sends the package for some code.
+
+The hidden parts, each closed by the manifest's terminator, then the code, and the line where the
+code starts.
+
+| Option | Does |
+|---|---|
+| `--code <file>` | The code. |
+| `--setup <file>` | With --code: the hidden setup. |
+| `--prelude <file>` | With --code: the hidden prelude. |
+| `--exercise <dir>` | An exercise's directory, whose files say each part. |
+| `--part template\|solution` | With --exercise: the code it takes (default `template`). |
+| `--json` | Print `{ text, firstLine, codeStart }` as JSON. |
+
+## paidia engines
+
+```sh
+paidia engines <package-dir> <engines-dir> [options]
+```
+
+Writes a package as an engine: what a remote serves.
+
+Writes `<engines-dir>/<id>.<build>/`: the package and its `remote.json` (D71). A hosted worker
+runs `worker world` through --node and --cli.
+
+| Option | Does |
+|---|---|
+| `--node <path>` | The Node.js a hosted worker runs on (default: this process's). |
+| `--cli <path>` | The program a hosted worker runs, given `worker world …` (default: this command; `packages/conformance/world-cli.ts` holds the world alone). |
+| `--closure <file>` | A file of store paths, one to a line (what `closureInfo` writes), that a jail binds read-only. |
+| `--native <file>` | A JSON file of the entries of the workers that declare `remote` (their command, closure and limits, by worker id), whose hashes the manifest lists (D99). |
+
+## paidia exercises
+
+```sh
+paidia exercises <package-dir> <dir> [options]
+```
+
+Checks a site's cells and exercises on a built package.
+
+Each cell (a file with one of the package's extensions) and each exercise (a directory with
+`template`, `solution` and `tests` files) under `<dir>`, in each browser variant of the package's
+workers, or through a remote with --engines or --remote (docs/guide.md). It names each failure and
+exits 1.
+
+| Option | Does |
+|---|---|
+| `--output <id>` | The output that answers an exercise's tests (default `check`). |
+| `--mode tests\|gaps` | `tests` (default): the template fails the tests and the solution passes them; `gaps`: both run clean, with no tests file. |
+| `--remote <url>` | Run every worker through the remote at &lt;url> (`ws://…`, docs/remote.md) instead of in this process. |
+| `--secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
+| `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`) and run every worker through it. Needs packages/remote, which @paidia/core does not include. |
+
+## paidia frames
+
+```sh
+paidia frames <out-dir> [options]
+```
+
+Copies the frame documents, for a page that serves them itself.
+
+Copies the frame documents (`<policy>/<hash>.html`) of the framework's npm package into
+`<out-dir>`: serve it as `text/html`, call `configure({ frames: "<its URL>" })`, and give the
+page's policy `frame-src 'self'`. A switch's flag also writes the frames made for its value
+(D105).
+
+| Option | Does |
+|---|---|
+| `--from <dir>` | The framework's `cdn/` directory (default: this npm package's). |
+| `--network <origin>…` | The pages' `sandbox.network`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
+
+## paidia headers
+
+```sh
+paidia headers <dir> --base <base> --for <host> [options]
+paidia headers --cdn <url>… [--importmap <url>] [--trusted-types] [options]
+paidia headers --importmap <url> [--trusted-types] [options]
+paidia headers --trusted-types [options]
+```
+
+Prints the headers a playgrounds directory needs, or what a page adds to its policy.
+
+With a directory: the header file for the directory served under `<base>` (D68), from its
+`headers.json`, on the standard output.
+
+With --cdn: what a page that loads the elements and languages from a CDN adds to its policy
+(D88): `script-src` and `connect-src` for the CDN's prefixes, and what the flags below add.
+Never `'unsafe-eval'`.
+
+With --importmap: the import map of a page that loads the elements from a CDN (D151), `<url>`
+the core package's URL there: the `<script type="importmap">` line, then its hash in
+`script-src`, alone or with the rest of a CDN page's additions.
+
+With --trusted-types: the two directives of a page that enforces Trusted Types (D122),
+`require-trusted-types-for 'script'` and `trusted-types paidia paidia-loader`. A page's own
+scripts that use a sink add their policies by hand; an inline frame cannot run under them
+(serve the frames).
+
+| Option | Does |
+|---|---|
+| `--base <base>` | With a directory: the URL path the site serves it under. |
+| `--for cloudflare\|netlify\|nginx\|caddy\|json` | With a directory: the host's syntax; `json` is the path, name and value of each header, for a server framework's own settings. |
+| `--frame-ancestors <sources>` | Who may embed a frame, as `frame-ancestors` sources (default `'self'`). |
+| `--x-frame-options keep\|detach` | `keep` (default) leaves the site's own `X-Frame-Options` on the frames; `detach` removes it there, so `frame-ancestors` decides. |
+| `--cdn <url>…` | A CDN prefix the page loads the elements and languages from. |
+| `--connect <source>…` | With --cdn: another source for `connect-src`. |
+| `--served-frames` | With --cdn: the frames are copied to the site (`frame-src 'self'`). |
+| `--styles` | With --cdn: the page links a theme preset (`style-src`). |
+| `--network <origin>…` | With --cdn: an origin of the page's `sandbox.network` (D105), in `connect-src` for an inline frame, which inherits the page's policy. |
+| `--trusted-types` | The directives of a page that enforces Trusted Types. |
+| `--importmap <url>` | The page's import map for the core package at &lt;url> on a CDN, and its hash. |
+| `--from <dir>` | With --importmap: the `cdn/` directory whose table of mapped chunks names the map's key (default: this npm package's). |
+
+## paidia precompute
+
+```sh
+paidia precompute <site-dir> <playgrounds-dir>
+```
+
+Fills each `<paidia-playground precompute>` of a built site with its outputs.
+
+## paidia remote status
+
+```sh
+paidia remote status [options]
+```
+
+Asks a running remote whether it takes new sessions, and how many run.
+
+Over the remote's control socket (D93): `--socket`, else `$PAIDIA_REMOTE_SOCKET`, else
+`/run/paidia-remote/control.sock`.
+
+| Option | Does |
+|---|---|
+| `--socket <path>` | The control socket. |
+
+## paidia remote drain
+
+```sh
+paidia remote drain [options]
+```
+
+Turns a running remote's maintenance on: new sessions are refused with 4503, the ones that run finish.
+
+Over the remote's control socket (D93): `--socket`, else `$PAIDIA_REMOTE_SOCKET`, else
+`/run/paidia-remote/control.sock`.
+
+| Option | Does |
+|---|---|
+| `--socket <path>` | The control socket. |
+
+## paidia remote resume
+
+```sh
+paidia remote resume [options]
+```
+
+Turns a running remote's maintenance off.
+
+Over the remote's control socket (D93): `--socket`, else `$PAIDIA_REMOTE_SOCKET`, else
+`/run/paidia-remote/control.sock`.
+
+| Option | Does |
+|---|---|
+| `--socket <path>` | The control socket. |
+
+## paidia serve
+
+```sh
+paidia serve <dir> [options]
+paidia serve [<dir>] --engines <dir>… --sandbox bubblewrap|unsafe-process [options]
+```
+
+Serves a playgrounds directory with its headers, and a remote's engines beside it.
+
+The directory is served by packages/serve. --engines also runs the engine
+server of packages/remote over directories of engines (`paidia engines`), on the same port: the
+wire's upgrades and `GET /info` are its, everything else is the directory's. With no `<dir>` it is
+the engine server alone.
+
+packages/remote is AGPL-3.0-or-later and not in @paidia/core: from the npm packages, --engines
+fails; run paidia-remote of @paidia/remote instead, and check a package with --remote &lt;url>.
+
+| Option | Does |
+|---|---|
+| `--base <base>` | The URL path the directory is served under (default `/`). |
+| `--port <n>` | The port (default 8080). |
+| `--html-handling none\|cloudflare` | `cloudflare` serves `<name>.html` at `<name>` as Cloudflare does (default `none`). |
+| `--precompressed` | Serve a `<file>.br` beside a file to a client that takes brotli. |
+| `--engines <dir>…` | A directory of engines for the engine server (D71). |
+| `--origin <origin>…` | A page origin whose sessions the remote takes. |
+| `--listen <host:port>` | Where the whole server listens (default `127.0.0.1:<--port>`). |
+| `--sandbox bubblewrap\|unsafe-process` | How a worker is held: `bubblewrap` is the jail (docs/remote.md), which needs --seccomp and a delegated cgroup; `unsafe-process` contains nothing and listens on loopback only. |
+| `--seccomp <file>` | The jail's seccomp filter (`packages.remote-seccomp`). |
+| `--bwrap <path>` | The bubblewrap program. |
+| `--cgroup <dir>` | The delegated cgroup the jails go in. |
+| `--trusted-proxy <cidr>…` | A proxy whose forwarded client address is believed. |
+| `--limits-file <file>` | The remote's limits, as JSON (docs/remote.md); an unknown key is refused. |
+| `--public-url <url>` | The URL pages use, when a proxy stands in front. |
+| `--secret-file <file>` | The ticket secret (hex, at least 32 bytes): tickets are then required. Without it, `unsafe-process` makes one at start and prints it once as `secret <hex>`. |
+| `--control <socket>` | Make the control socket (mode 0600) that `paidia remote` talks to. |
+| `--maintenance` | Start refusing new sessions (`paidia remote resume` ends it). |
+
+## paidia site
+
+```sh
+paidia site <out> <package>… [options]
+```
+
+Builds a playgrounds directory from built and npm language packages.
+
+A playgrounds directory (D68) from built package directories and from npm language packages (a
+package's `cdn/` directory), with the framework's frame documents and elements. A switch's
+flag (or --sandbox) is the pages' `sandbox` setting (D105): the build makes frames for it,
+records it in `index.json` and writes `element/sandbox.js`, which a page loads in place of
+`define.js` to configure the same values.
+
+| Option | Does |
+|---|---|
+| `--base <base>` | Where the site serves the directory: also writes `headers/` for that base. |
+| `--precompress` | Write `<file>.br` beside each file a host would compress, and headers that serve them from nginx and Caddy. |
+| `--messages <dir>` | A directory of message catalogues, `<tag>.json` each (D81). |
+| `--frames <dir>` | The frame documents: the frame build's output, or the framework's `cdn/` (default: this npm package's). |
+| `--element <dir>` | The elements' directory (default: this npm package's). |
+| `--network <origin>…` | The pages' `sandbox.network`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
+| `--renderers package\|<ids>` | The pages' `sandbox.renderers`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
+| `--autorun off` | The pages' `sandbox.autorun`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
+| `--markup text` | The pages' `sandbox.markup`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
+| `--sandbox <json>` | Every switch's value as one JSON object, as `configure({ sandbox })` takes it, a default spelled out too (what `lib.mkPlaygrounds` passes, D134); not with a switch's flag. |
+| `--modules` | Also print, for each package, the modules of the elements a playground loads and their sizes (D124). |
+| `--json` | With --modules: print them as JSON. |
+
+## paidia theme
+
+```sh
+paidia theme [<preset>] [options]
+```
+
+Prints the CSS of a theme: a preset with tokens of your own.
+
+A preset (default `native`; --list names them) with tokens set from --set or --values. It sets
+`--pgt-*` in the layer `paidia.themes`, for the whole page, or with --name behind
+`[data-pg-theme="<name>"]` and `.pg-theme-<name>`. A value that is not a colour, a length, a
+number or a font-family list is refused (docs/styling.md).
+
+| Option | Does |
+|---|---|
+| `--list` | Name the presets. |
+| `--set <token>=<value>…` | A token's value (no `--pg-` prefix needed). |
+| `--values <file.json>` | A JSON object of token names to values (`{"blue": "#0a7"}`). |
+| `--name <name>` | Scope the theme to that name: lower-case letters, digits and hyphens. |
+| `--out <file>` | Write the CSS there, not to the standard output. |
+
+## paidia verify
+
+```sh
+paidia verify <site-dir> --base <base> [options]
+```
+
+Checks a built site that holds a playgrounds directory, as its host serves it.
+
+Reads the site's header file and applies it as the host does (packages/build/verify.ts,
+docs/hosts.md). It fails on a frame with no policy or two, a frame document that is not the
+framework's, a page policy that does not allow the sources `headers.json` lists for pages or that
+limits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), a
+missing blob, and a rule the host would refuse.
+
+| Option | Does |
+|---|---|
+| `--base <base>` | The URL path the site serves the directory under. |
+| `--host cloudflare\|netlify\|nginx\|caddy\|none` | The host (default `cloudflare`); `none` sends no headers, so each page carries its policy in a meta element (D75). |
+| `--frame-ancestors <sources>` | Who may embed a frame, as `frame-ancestors` sources (default `'self'`). |
+| `--x-frame-options keep\|detach` | `keep` (default) leaves the site's own `X-Frame-Options` on the frames; `detach` removes it there, so `frame-ancestors` decides. |
+
+## paidia worker exec
+
+```sh
+paidia worker exec <package-dir> <worker> [options]
+```
+
+Runs the reader's code as native programs, on a remote.
+
+A worker that runs the document natively, on a remote (D99): each step is a command run in the
+jail's working directory with the document saved as the file `--file` names; its output becomes
+items. An output whose id is a step's name runs the steps up to that one, any other output runs
+them all. The worker ends when its standard input does.
+
+| Option | Does |
+|---|---|
+| `--file <name>` | The name the document is saved as: letters, digits, dots and dashes, no path. |
+| `--step <name>=<json argv>…` | A step, in order: its name and its command as a JSON array of strings (`build=["cc","{file}"]`); `{file}` stands for the saved document. |
+| `--diagnostics <step>…` | Show that step's `file:line:column: severity: message` lines as diagnostics on the document. |
+| `--max-output <bytes>` | The output a run may produce in all before it is stopped (default 262144). |
+
+## paidia worker lsp
+
+```sh
+paidia worker lsp <package-dir> <worker> [options] -- <server command…>
+```
+
+Runs a native language server behind the wire, on a remote.
+
+A native language server behind the wire (D99): the host's documents become files in the working
+directory and their URIs are rewritten both ways. A request that names a place outside that
+directory gets an error, and the server goes on.
+
+| Option | Does |
+|---|---|
+| `--root <dir>` | The working directory (default `$PLAYGROUND_WORK`, else the current one). |
+
+## paidia worker world
+
+```sh
+paidia worker world <package-dir> <worker>
+```
+
+Runs a package's browser worker under Node, on stdin and stdout.
+
+The worker's browser variant under Node, JSON-RPC with LSP framing on stdin and stdout: what a
+remote starts for a hosted worker (D71).

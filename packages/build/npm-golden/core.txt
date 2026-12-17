@@ -219,6 +219,7 @@ cdn/mapped/view.tokens-HASH.js
 cdn/mapped/w3c-keyname-HASH.js
 dist/build/assemble.js
 dist/build/blobs.js
+dist/build/cli-table.js
 dist/build/cli.js
 dist/build/copy-site.js
 dist/build/engines.js
@@ -233,6 +234,7 @@ dist/build/remote-control.js
 dist/build/sandbox-record.js
 dist/build/site.js
 dist/build/verify.js
+dist/build/worker-commands.js
 dist/conformance/exercises.js
 dist/conformance/findings.js
 dist/conformance/index.js

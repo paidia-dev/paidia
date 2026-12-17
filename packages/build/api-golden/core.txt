@@ -259,6 +259,10 @@ internal ProgramInput.options	options?: Record<string, string>;
 internal ProgramInput.stdin	stdin?: string;
 internal ReaderToken	interface ReaderToken { }
 internal ReaderToken.reader	readonly reader: true;
+internal RemoteTarget	interface RemoteTarget { }
+internal RemoteTarget.WebSocket	WebSocket?: typeof WebSocket;
+internal RemoteTarget.token	token?: () => Promise<string>;
+internal RemoteTarget.url	url: string;
 internal RenderersOption	interface RenderersOption { }
 internal RenderersOption.renderers	renderers?: "built-in" | Renderers;
 internal ResolvedConfig	interface ResolvedConfig { }
@@ -2569,6 +2573,7 @@ name ./exercises ExerciseOptions	interface ExerciseOptions { }
 name ./exercises ExerciseOptions.checkOutput	checkOutput?: string;
 name ./exercises ExerciseOptions.mode	mode?: ExerciseMode;
 name ./exercises ExerciseOptions.patienceMs	patienceMs?: number;
+name ./exercises ExerciseOptions.remote	remote?: RemoteTarget;
 name ./exercises Found	interface Found { }
 name ./exercises Found.cells	cells: string[];
 name ./exercises Found.exercises	exercises: {}[];
