@@ -855,7 +855,7 @@ export function manifest(): object {
     modules: [
       {
         kind: "javascript-module",
-        path: "element/index.js",
+        path: "dist/element/index.js",
         declarations: API.map((e) => ({
           kind: "class",
           name: e.className,
@@ -900,12 +900,12 @@ export function manifest(): object {
           ...API.map((e) => ({
             kind: "js",
             name: e.className,
-            declaration: { name: e.className, module: "element/index.js" },
+            declaration: { name: e.className, module: "dist/element/index.js" },
           })),
           ...API.map((e) => ({
             kind: "custom-element-definition",
             name: e.tag,
-            declaration: { name: e.className, module: "element/index.js" },
+            declaration: { name: e.className, module: "dist/element/index.js" },
           })),
         ],
       },
