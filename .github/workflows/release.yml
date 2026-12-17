@@ -1,17 +1,31 @@
-# Publishes the npm packages (docs/plan.md D82). Not run yet: the author
+# Publishes the npm packages (docs/plan.md D82, D102). Not run yet: the author
 # publishes the first version of each name by hand, then sets a trusted
-# publisher on each package (npmjs.com: this repository, this file's name) and
-# "require two-factor authentication and disallow tokens".
+# publisher on each package (npmjs.com: this repository, this file's name, the
+# environment `npm') and "require two-factor authentication and disallow tokens".
 #
-# Starts on a tag the author pushes:
-#   v<version>        the framework train: @paidia/core, the framework packages (@paidia/react,
-#                     /preact, /vue, /svelte, /solid, /angular, /astro), @paidia/data, @paidia/remote
+# Starts on a tag the author pushes, and on nothing else:
+#   v<version>            the framework train: @paidia/core, the framework packages (@paidia/react,
+#                         /preact, /vue, /svelte, /solid, /angular, /astro), @paidia/data, @paidia/remote
 #   protocol-v<version>   the protocol train: @paidia/protocol, /worker
 # The table of packages, and so each train's list, is PACKAGES in packages/build/npm-common.ts.
-# A version with a prerelease part (1.0.0-rc.1) goes under the `next` dist-tag,
-# a plain one under `latest`. Each package is staged (`npm stage publish`): the
-# version waits until a maintainer approves it on npmjs.com with two-factor
-# authentication. Provenance is attached by npm for a trusted publisher.
+# The version must be its train's in package.json (paidia.version, paidia.protocolVersion). A
+# version with a prerelease part (1.0.0-rc.1) goes under the `next' dist-tag, a plain one under
+# `latest'. Each package is staged (`npm stage publish'): the version waits until a maintainer
+# approves it on npmjs.com with two-factor authentication. npm attaches provenance for a trusted
+# publisher. The release text is the version's section of CHANGES.md, which the release commit
+# folded (packages/build/release-notes.ts --fold).
+#
+# Three jobs, each with the least it needs:
+#   build     no token: checks that the tag's commit is on main and is its train's version, builds
+#             the tarballs, runs their checks, and uploads the train's tarballs, SHA512SUMS and
+#             the release text as an artifact
+#   publish   the OIDC token, in the environment `npm' (required reviewers, set by the author):
+#             downloads the artifact, checks the sums, and stages each tarball with npm; it checks
+#             out nothing and runs no code of the repository
+#   release   `contents: write': the GitHub release from the artifact; no code of the repository
+# Every action is pinned to a commit, its version in a comment. npm is the dev shell's
+# (flake.lock): `build' passes its store path, and `publish' fetches it from cache.nixos.org,
+# which Nix checks by its signature.
 name: release
 
 on:
@@ -22,78 +36,174 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
-  publish:
-    runs-on: ubuntu-latest
-    environment: npm
+  build:
+    name: Build and check the train's tarballs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     permissions:
-      contents: write # the GitHub release
-      id-token: write # trusted publishing (OIDC)
+      contents: read
+    outputs:
+      train: ${{ steps.train.outputs.train }}
+      version: ${{ steps.train.outputs.version }}
+      dist_tag: ${{ steps.train.outputs.dist_tag }}
+      npm: ${{ steps.npm.outputs.npm }}
+      node: ${{ steps.npm.outputs.node }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24 # npm 11.5.1 or later and Node 22.14 or later are needed
 
-      - name: Which train, which version, which tag
+      - name: Which train, which version, which dist-tag
         id: train
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          tag="${GITHUB_REF_NAME}"
-          case "$tag" in
-            protocol-v*) train=protocol; version="${tag#protocol-v}" ;;
-            v*) train=framework; version="${tag#v}" ;;
+          case "$TAG" in
+            protocol-v*) train=protocol; version="${TAG#protocol-v}" ;;
+            v*) train=framework; version="${TAG#v}" ;;
+            *) echo "not a release tag: $TAG" >&2; exit 1 ;;
           esac
+          printf '%s\n' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?' \
+            || { echo "not a version: $version" >&2; exit 1; }
           case "$version" in
             *-*) dist_tag=next ;;
             *) dist_tag=latest ;;
           esac
-          echo "train=$train" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "dist_tag=$dist_tag" >> "$GITHUB_OUTPUT"
+          {
+            echo "train=$train"
+            echo "version=$version"
+            echo "dist_tag=$dist_tag"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: The tag matches the version of its train
+      - name: The tag's commit is on main
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "the tag's commit $GITHUB_SHA is not on main" >&2; exit 1; }
+
+      - name: The tag is the version of its train, and npm can stage
+        id: npm
         env:
           TRAIN: ${{ steps.train.outputs.train }}
           VERSION: ${{ steps.train.outputs.version }}
         run: |
           field=version
           [ "$TRAIN" = protocol ] && field=protocolVersion
-          have=$(node -p "require('./package.json').paidia.$field")
+          have=$(nix develop -c node -p "require('./package.json').paidia.$field")
           [ "$have" = "$VERSION" ] || { echo "package.json says $have, the tag $VERSION" >&2; exit 1; }
+          # Trusted publishing needs npm 11.5.1 or later; staging, `npm stage'.
+          npm=$(nix develop -c npm --version)
+          [ "$(printf '%s\n' 11.5.1 "$npm" | sort -V | head -n 1)" = 11.5.1 ] \
+            || { echo "npm $npm is older than 11.5.1" >&2; exit 1; }
+          nix develop -c npm stage --help > /dev/null
+          # The store paths of the dev shell's npm and Node.js, for the job that stages.
+          store() { nix develop -c sh -c "readlink -f \"\$(command -v $1)\"" | cut -d/ -f1-4; }
+          {
+            echo "npm=$(store npm)"
+            echo "node=$(store node)"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Build the tarballs and run the checks
+      - name: Build the tarballs and run their checks
         run: |
           nix build .#npm-tarballs --out-link tarballs
-          nix build .#checks.x86_64-linux.npm --no-link
+          nix build --no-link .#checks.x86_64-linux.npm .#checks.x86_64-linux.api-diff \
+            .#checks.x86_64-linux.dependency-licences
 
-      - name: Stage the packages of this train
+      - name: The train's tarballs, their checksums and the release text
         env:
           TRAIN: ${{ steps.train.outputs.train }}
-          DIST_TAG: ${{ steps.train.outputs.dist_tag }}
+          VERSION: ${{ steps.train.outputs.version }}
+          TAG: ${{ github.ref_name }}
         run: |
+          mkdir release
           # The train's packages are their rows of PACKAGES (packages/build/npm-common.ts).
-          files=$(node packages/build/npm-common.ts train "$TRAIN" tarballs)
-          for f in $files; do
-            npm stage publish "$f" --tag "$DIST_TAG" --access public
+          for f in $(nix develop -c node packages/build/npm-common.ts train "$TRAIN" tarballs); do
+            cp "$f" release/
+          done
+          (cd release && LC_ALL=C sha512sum -- *.tgz > SHA512SUMS)
+          nix develop -c node packages/build/release-notes.ts "$VERSION" --section \
+            --links "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/" > release/release-notes.md
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Stage the train's packages
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: npm
+    permissions:
+      id-token: write # trusted publishing (OIDC)
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+
+      - name: The tarballs are the ones built
+        working-directory: release
+        run: |
+          export LC_ALL=C
+          sha512sum --check --strict SHA512SUMS
+          [ "$(ls -- *.tgz)" = "$(awk '{ print $2 }' SHA512SUMS | sort)" ] \
+            || { echo "the tarballs are not those SHA512SUMS lists" >&2; exit 1; }
+
+      - name: Stage each package
+        working-directory: release
+        env:
+          NPM: ${{ needs.build.outputs.npm }}
+          NODE: ${{ needs.build.outputs.node }}
+          DIST_TAG: ${{ needs.build.outputs.dist_tag }}
+        run: |
+          for p in "$NPM" "$NODE"; do
+            printf '%s\n' "$p" | grep -Eqx '/nix/store/[0-9a-z]{32}-[0-9A-Za-z+._?=-]+' \
+              || { echo "not a store path: $p" >&2; exit 1; }
+          done
+          nix-store --realise "$NPM" "$NODE" > /dev/null
+          export PATH="$NODE/bin:$NPM/bin:$PATH"
+          npm=$(npm --version)
+          [ "$(printf '%s\n' 11.5.1 "$npm" | sort -V | head -n 1)" = 11.5.1 ] \
+            || { echo "npm $npm is older than 11.5.1" >&2; exit 1; }
+          npm stage --help > /dev/null
+          awk '{ print $2 }' SHA512SUMS | while read -r f; do
+            npm stage publish "./$f" --tag "$DIST_TAG" --access public
           done
 
-      - name: The release notes
-        env:
-          VERSION: ${{ steps.train.outputs.version }}
-        run: node packages/build/release-notes.ts "$VERSION" > release-notes.md
-
+  release:
+    name: The GitHub release
+    needs: [build, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # the GitHub release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
       - name: The GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.train.outputs.version }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           prerelease=""
           case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" $prerelease --title "$GITHUB_REF_NAME" \
-            --notes-file release-notes.md tarballs/SHA512SUMS
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag $prerelease \
+            --title "$TAG" --notes-file release/release-notes.md release/SHA512SUMS

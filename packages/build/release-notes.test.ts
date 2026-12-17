@@ -1,5 +1,17 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type Fragment, parseFragment, renderNotes } from "./release-notes.ts";
+import {
+  type Fragment,
+  fold,
+  absoluteLinks,
+  parseArgs,
+  parseFragment,
+  parseSizes,
+  renderNotes,
+  renderSizes,
+  sectionOf,
+} from "./release-notes.ts";
 
 const fragment = (slug: string, audience: string, kind: string, text: string) =>
   parseFragment(slug, `---\naudience: ${audience}\nkind: ${kind}\n---\n${text}\n`);
@@ -39,5 +51,67 @@ describe("renderNotes", () => {
 
   it("says so when there is nothing", () => {
     expect(renderNotes("1.0.0", [])).toContain("No changes");
+  });
+});
+
+describe("the release text", () => {
+  it("is the section the fold wrote, which the workflow prints", () => {
+    const notes = renderNotes("1.0.0-rc.1", [fragment("a", "sites", "fix", "A fix.")], "### Sizes");
+    const older = "# Changes\n\n## 0.5.0\n\n- Old.\n";
+    const changes = fold(older, notes);
+    expect(sectionOf(changes, "1.0.0-rc.1")).toBe(notes);
+    expect(sectionOf(changes, "0.5.0")).toBe("## 0.5.0\n\n- Old.\n");
+    expect(sectionOf(changes, "1.0.0")).toBeUndefined();
+    const workflow = readFileSync(
+      join(import.meta.dirname, "../../.github/workflows/release.yml"),
+      "utf8",
+    );
+    expect(workflow).toContain('node packages/build/release-notes.ts "$VERSION" --section');
+    expect(workflow).toContain('--links "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/"');
+  });
+});
+
+describe("the command line", () => {
+  it("takes the version first, with or without the sizes of an earlier release", () => {
+    expect(parseArgs(["1.0.0-rc.1", "--fold"])).toEqual({
+      version: "1.0.0-rc.1",
+      since: undefined,
+      links: undefined,
+      fold: true,
+      section: false,
+    });
+    expect(parseArgs(["1.0.0", "--section", "--links", "https://x/blob/v1.0.0/"])).toMatchObject({
+      version: "1.0.0",
+      links: "https://x/blob/v1.0.0/",
+    });
+    expect(parseArgs(["--sizes-since", "old=a.md", "1.0.0"])).toMatchObject({
+      version: "1.0.0",
+      since: "old=a.md",
+    });
+    expect(parseArgs(["1.0.0", "--section"])).toMatchObject({ version: "1.0.0", section: true });
+  });
+});
+
+describe("the release body", () => {
+  it("links to the repository's files at the tag", () => {
+    const base = "https://github.com/paidia-dev/paidia/blob/v1.0.0/";
+    expect(
+      absoluteLinks("a ([migrating](docs/migrating.md)), [b](https://x.org/b), [c](#c)", base),
+    ).toBe(`a ([migrating](${base}docs/migrating.md)), [b](https://x.org/b), [c](#c)`);
+  });
+});
+
+describe("the size report", () => {
+  const sizes = (run: number) =>
+    `# Sizes\n\n## Tested configurations\n\n| Configuration | parse | near | active | edit | total |\n|---|---:|---:|---:|---:|---:|\n| \`run\` | ${run} | – | 0 | – | ${run} |\n| \`headless\` | – | – | – | – | – |\n\n## Modules\n\n| \`run\` | 1 |\n`;
+
+  it("gives each configuration at parse and in total, its target and its growth", () => {
+    expect(parseSizes(sizes(81750)).get("run")).toEqual({ parse: 81750, total: 81750 });
+    const report = renderSizes(parseSizes(sizes(81750)), {
+      label: "before",
+      sizes: parseSizes(sizes(74847)),
+    });
+    expect(report).toContain("| `run` | 81.8 kB | 81.8 kB | 48 kB | 74.8 kB | +9.2 % |");
+    expect(report).toContain("| `headless` | – | – | 34 kB | – | – |");
   });
 });

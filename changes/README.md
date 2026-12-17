@@ -31,6 +31,9 @@ One or two plain sentences: what changed for the reader of the notes, and what t
 ## Release notes
 
 `node packages/build/release-notes.ts <version>` prints the release notes (grouped by audience,
-breaking changes first, each breaking change linking to `docs/migrating.md`); `--fold` also
-prepends them to `CHANGES.md` and removes the fragments. The release workflow does that
-(`.github/workflows/release.yml`, docs/plan.md D82).
+breaking changes first, each breaking change linking to `docs/migrating.md`), then the size report
+from `docs/sizes.md` against D108's targets (`--sizes-since <label>=<an older sizes.md>` adds the
+growth); `--fold` also prepends them to `CHANGES.md` and removes the fragments: the release commit
+does that. The release workflow (`.github/workflows/release.yml`) publishes the section of
+`CHANGES.md` for the tag's version, `release-notes.ts <version> --section --links <base-url>`,
+its relative links made absolute at the tag (docs/plan.md D82, D102).

@@ -1,13 +1,18 @@
 /**
- * Release notes from the change fragments in `changes/` (docs/plan.md D82):
- * each `changes/<slug>.md` has front matter `audience: sites | languages |
- * operators` and `kind: breaking | feature | fix`, then the text.
+ * Release notes from the change fragments in `changes/` (docs/plan.md D82, D102): each
+ * `changes/<slug>.md` has front matter `audience: sites | languages | operators` and
+ * `kind: breaking | feature | fix`, then the text.
  *
- *   node packages/build/release-notes.ts <version> [--fold]
+ *   node packages/build/release-notes.ts <version> [--fold] [--sizes-since <label>=<sizes.md>]
+ *   node packages/build/release-notes.ts <version> --section [--links <base-url>]
  *
- * Prints the notes, grouped by audience and, in each, breaking changes first.
- * A breaking change links to `docs/migrating.md`. `--fold` also prepends the
- * notes to `CHANGES.md` and removes the fragments.
+ * The first form prints the notes, grouped by audience and, in each, breaking changes first (a
+ * breaking change links to `docs/migrating.md`), then the size report: the bytes of each tested
+ * configuration at parse and in total from `docs/sizes.md`, against D108's targets, and against
+ * an earlier `docs/sizes.md` with `--sizes-since`. `--fold` also prepends the notes to
+ * `CHANGES.md` and removes the fragments: the release commit does that. `--section` prints the
+ * section of `CHANGES.md` for that version, the release workflow's text, and fails if there is
+ * none; `--links` makes its relative links absolute under the repository's files at the tag.
  */
 import { existsSync } from "node:fs";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -45,8 +50,80 @@ export function parseFragment(slug: string, source: string): Fragment {
   return { slug, audience, kind, text };
 }
 
-/** The notes of a release, as Markdown. */
-export function renderNotes(version: string, fragments: Fragment[]): string {
+/** The bytes of one tested configuration, from `docs/sizes.md`. */
+export interface Size {
+  parse: number | undefined;
+  total: number | undefined;
+}
+
+/** The table of tested configurations in a `docs/sizes.md`, by configuration. */
+export function parseSizes(markdown: string): Map<string, Size> {
+  const out = new Map<string, Size>();
+  const section = markdown.split(/^## /m).find((s) => s.startsWith("Tested configurations"));
+  for (const line of (section ?? "").split("\n")) {
+    const cells = line.split("|").map((c) => c.trim());
+    const name = /^`([a-z-]+)`$/.exec(cells[1] ?? "")?.[1];
+    if (name === undefined) continue;
+    const number = (cell: string | undefined) => (cell && /^\d+$/.test(cell) ? +cell : undefined);
+    out.set(name, { parse: number(cells[2]), total: number(cells[6]) });
+  }
+  return out;
+}
+
+/** D108's targets for each tested configuration: guidance, never a gate (D131). */
+const TARGETS: Readonly<Record<string, string>> = {
+  static: "0",
+  "below-fold": "6 kB until near",
+  upgrade: "21 kB until near",
+  run: "48 kB",
+  parts: "`run` + 1 kB",
+  "readonly-none": "`run` until Edit",
+  plain: "51 kB",
+  basic: "172 kB (157 kB with a precompiled grammar)",
+  full: "196 kB",
+  headless: "34 kB",
+  embed: "`basic` + 4 kB",
+  wrappers: "`full` + 2 kB of wrapper",
+};
+
+const kB = (n: number | undefined) => (n === undefined ? "–" : `${(n / 1000).toFixed(1)} kB`);
+
+/** The size report: each configuration at parse and in total, its target, and its growth. */
+export function renderSizes(
+  now: ReadonlyMap<string, Size>,
+  since?: { label: string; sizes: ReadonlyMap<string, Size> },
+): string {
+  const head = ["Configuration", "at parse", "in total", "D108's target"];
+  if (since) head.push(`in total, ${since.label}`, "change");
+  const out = [
+    "### Sizes",
+    "",
+    "What a page downloads of the elements, in brotli bytes with the package `echo`, from " +
+      "`docs/sizes.md`: a report, not a gate (docs/plan.md D131). `headless` and `wrappers` are " +
+      "bundled by the site; the `configurations` test prints their bytes.",
+    "",
+    `| ${head.join(" | ")} |`,
+    `|---|${head
+      .slice(1)
+      .map(() => "---:")
+      .join("|")}|`,
+  ];
+  for (const [name, size] of now) {
+    const cells = [`\`${name}\``, kB(size.parse), kB(size.total), TARGETS[name] ?? "–"];
+    if (since) {
+      const before = since.sizes.get(name)?.total;
+      cells.push(kB(before));
+      const change =
+        before && size.total !== undefined ? ((size.total - before) / before) * 100 : undefined;
+      cells.push(change === undefined ? "–" : `${change >= 0 ? "+" : ""}${change.toFixed(1)} %`);
+    }
+    out.push(`| ${cells.join(" | ")} |`);
+  }
+  return out.join("\n");
+}
+
+/** The notes of a release, as Markdown, with the size report when there is one. */
+export function renderNotes(version: string, fragments: Fragment[], sizes?: string): string {
   const out = [`## ${version}`];
   for (const audience of audiences) {
     const mine = fragments.filter((f) => f.audience === audience);
@@ -65,7 +142,24 @@ export function renderNotes(version: string, fragments: Fragment[]): string {
     }
   }
   if (out.length === 1) out.push("", "No changes for users of the packages.");
+  if (sizes !== undefined) out.push("", sizes);
   return `${out.join("\n")}\n`;
+}
+
+/** `CHANGES.md` with the notes of a release prepended below its title. */
+export function fold(changes: string | undefined, notes: string): string {
+  const [title = "# Changes", ...rest] = (changes ?? "# Changes\n").split("\n");
+  return `${title}\n\n${notes}${rest.join("\n")}`;
+}
+
+/** The section of `CHANGES.md` for a version, up to the next version's heading. */
+export function sectionOf(changes: string, version: string): string | undefined {
+  const lines = changes.split("\n");
+  const start = lines.indexOf(`## ${version}`);
+  if (start < 0) return undefined;
+  const rest = lines.slice(start);
+  const end = rest.findIndex((l, i) => i > 0 && l.startsWith("## "));
+  return `${(end < 0 ? rest : rest.slice(0, end)).join("\n").trimEnd()}\n`;
 }
 
 export async function readFragments(dir: string): Promise<Fragment[]> {
@@ -76,22 +170,82 @@ export async function readFragments(dir: string): Promise<Fragment[]> {
   );
 }
 
+/**
+ * Each relative link of Markdown text made absolute under `base` (the repository's files at a tag,
+ * `https://github.com/<owner>/<repo>/blob/<tag>/`): a release's text is read outside the tree.
+ */
+export function absoluteLinks(text: string, base: string): string {
+  return text.replace(/\]\(([^)\s]+)\)/g, (all, target: string) =>
+    /^(?:[a-z][a-z0-9+.-]*:|#|\/)/i.test(target) ? all : `](${base}${target})`,
+  );
+}
+
+/** The command line: the version, the flags, and the values of `--sizes-since` and `--links`. */
+export function parseArgs(args: readonly string[]) {
+  const after = (flag: string) => {
+    const at = args.indexOf(flag);
+    return at < 0 ? undefined : args[at + 1];
+  };
+  const values = new Set(
+    ["--sizes-since", "--links"]
+      .map((f) => args.indexOf(f))
+      .filter((i) => i >= 0)
+      .map((i) => i + 1),
+  );
+  const version = args.find((a, i) => !a.startsWith("--") && !values.has(i));
+  return {
+    version,
+    since: after("--sizes-since"),
+    links: after("--links"),
+    fold: args.includes("--fold"),
+    section: args.includes("--section"),
+  };
+}
+
 if (import.meta.main) {
-  const [version] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+  const {
+    version,
+    since: sinceArg,
+    links,
+    fold: folding,
+    section: printSection,
+  } = parseArgs(process.argv.slice(2));
   if (!version) {
-    console.error("usage: release-notes.ts <version> [--fold]");
+    console.error(
+      "usage: release-notes.ts <version> [--fold] [--sizes-since <label>=<sizes.md>] | <version> --section [--links <base-url>]",
+    );
     process.exit(2);
   }
   const root = join(import.meta.dirname, "..", "..");
-  const dir = join(root, "changes");
-  const fragments = await readFragments(dir);
-  const notes = renderNotes(version, fragments);
-  process.stdout.write(notes);
-  if (process.argv.includes("--fold")) {
-    const file = join(root, "CHANGES.md");
-    const before = existsSync(file) ? await readFile(file, "utf8") : "# Changes\n";
-    const [title = "# Changes", ...rest] = before.split("\n");
-    await writeFile(file, `${title}\n\n${notes}${rest.join("\n")}`);
-    for (const f of fragments) await rm(join(dir, `${f.slug}.md`));
+  const changesFile = join(root, "CHANGES.md");
+  if (printSection) {
+    const section = existsSync(changesFile)
+      ? sectionOf(await readFile(changesFile, "utf8"), version)
+      : undefined;
+    if (section === undefined) {
+      console.error(`release-notes: CHANGES.md has no section ${version}: fold it first`);
+      process.exit(1);
+    }
+    process.stdout.write(links === undefined ? section : absoluteLinks(section, links));
+  } else {
+    const dir = join(root, "changes");
+    const fragments = await readFragments(dir);
+    let since: { label: string; sizes: Map<string, Size> } | undefined;
+    if (sinceArg !== undefined) {
+      const eq = sinceArg.indexOf("=");
+      const sizes = parseSizes(await readFile(sinceArg.slice(eq + 1), "utf8"));
+      since = { label: sinceArg.slice(0, eq), sizes };
+    }
+    const sizesFile = join(root, "docs", "sizes.md");
+    const sizes = existsSync(sizesFile)
+      ? renderSizes(parseSizes(await readFile(sizesFile, "utf8")), since)
+      : undefined;
+    const notes = renderNotes(version, fragments, sizes);
+    process.stdout.write(notes);
+    if (folding) {
+      const before = existsSync(changesFile) ? await readFile(changesFile, "utf8") : undefined;
+      await writeFile(changesFile, fold(before, notes));
+      for (const f of fragments) await rm(join(dir, `${f.slug}.md`));
+    }
   }
 }
