@@ -99,7 +99,7 @@ integration passes neither. Both are the site's build; no fence can set them.
 ## What a plugin writes
 
 ```html
-<script type="module" src="/paidia/element/define.js"></script>   <!-- once per page; sandbox.js for a directory built with a sandbox -->
+<script type="module" src="/paidia/element/define.js"></script>   <!-- once per page, none with script: false; sandbox.js for a directory built with a sandbox -->
 <paidia-playground language="python" base="/paidia/" id="area" title="Area" precompute markers="{2} ins={3} &quot;math&quot;">
   <pre class="pg-static"><code>…</code></pre>
   <template data-setup>…</template>        <!-- a part fence before it -->
@@ -127,6 +127,13 @@ in `paidia/static`).
 
 `dir` is the built playgrounds directory and `base` where the site serves it. The three plugins
 write the same HTML for the same Markdown (a test holds them equal).
+
+`script: false` leaves out the script tag. Give it when the page's own bundle imports
+`paidia/element/define`: beside the tag that second copy fails with `two-copies`. A wrapper
+(`paidia/react`, …) is the exception: it uses the elements the tag defined, so its page may keep
+the tag ([sites.md](sites.md)). A page without the tag calls `configure({ base })` if the
+directory is not at `/paidia/`, and `configure({ sandbox })` with the values the directory was
+built for, which the tag's script would have set. The Astro integration takes the same option.
 
 ## Static HTML without a plugin
 

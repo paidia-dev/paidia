@@ -10,6 +10,7 @@
  *   The plugin joins the Markdown processor's own list: the unified
  *   processor's `remarkPlugins`, Sätteri's `mdastPlugins` (./satteri.ts); only
  *   where the processor has neither does it fall back to `markdown.remarkPlugins`.
+ *   `script: false` reaches the plugin: no fence writes the element's script tag.
  * - Build: copies the playgrounds directory (`packages.playgrounds`) into
  *   the output at `base`, writable, renders its `headers.json` for the site's
  *   own base (`url`) and appends the rules to the output's `_headers` (created
@@ -89,6 +90,11 @@ export interface Options {
    * default), for every fence (`"all"`), or not at all (`false`).
    */
   precompute?: boolean | "all";
+  /**
+   * Write the element's script tag before a page's first playground fence (default true). `false`
+   * for a site whose own bundle loads the elements (packages/markdown/fences.ts, docs/fences.md).
+   */
+  script?: boolean;
   /**
    * The inline scripts of the site's pages that Astro's CSP does not hash, such as the hydration
    * script of `@astrojs/solid-js`: each the script's text (what is between its tags), or its
@@ -182,7 +188,12 @@ export default function paidia(options: Options) {
         updateConfig({
           vite: { plugins: [configModule({ dir: options.dir, base: url })] },
         } as never);
-        const plugin = { dir: options.dir, base: url, precomputeAll: options.precompute === "all" };
+        const plugin = {
+          dir: options.dir,
+          base: url,
+          precomputeAll: options.precompute === "all",
+          ...(options.script === false ? { script: false } : {}),
+        };
         const processor = config.markdown?.processor;
         const mdast = processor?.options?.mdastPlugins;
         const remark = processor?.options?.remarkPlugins;

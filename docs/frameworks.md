@@ -179,7 +179,11 @@ A site built with nixpkgs' `importNpmLock` by hand installs it from the store so
    Other Markdown pipelines have a plugin each: `paidia/remark`, `/rehype`,
    `/markdown-it`, and `/vite` serves and copies the built directory; `paidia/static`
    renders a playground as HTML on any server. The fence notation (marked lines and words, ids,
-   titles) is in [fences.md](fences.md).
+   titles) is in [fences.md](fences.md). A plugin writes the element's script before a page's
+   first playground; give it `script: false` (to the integration, or to a plugin) when the page's
+   own bundle imports `paidia/element/define`, since beside the tag that copy fails with
+   `two-copies`. A wrapper beside the tag works: it uses the tag's elements
+   ([sites.md](sites.md)).
 2. Add `precompute` to a fence (` ```my-language playground precompute `), or `precompute: "all"` to
    the integration's options, and its outputs are computed when the site builds: readers see
    them before any engine downloads, in a static copy of each output (as `paidia/static` writes

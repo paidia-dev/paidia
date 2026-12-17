@@ -256,6 +256,20 @@ describe("the build hook", () => {
     } as never);
     expect(updates.filter((u) => !isVite(u))).toHaveLength(1);
   });
+
+  it("gives the plugin script: false, so that no fence writes the element's script tag", async () => {
+    const dir = await echoDirectory();
+    const given = async (options: { script?: boolean }) => {
+      const remarkPlugins: unknown[] = [];
+      await paidia({ dir, ...options }).hooks["astro:config:setup"]({
+        config: { markdown: { processor: { name: "unified", options: { remarkPlugins } } } },
+        updateConfig: () => {},
+      } as never);
+      return (remarkPlugins[0] as [unknown, { script?: boolean }])[1].script;
+    };
+    expect(await given({ script: false })).toBe(false);
+    expect(await given({})).toBeUndefined();
+  });
 });
 
 describe("the integration's helpers", () => {

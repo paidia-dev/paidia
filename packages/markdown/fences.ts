@@ -13,7 +13,8 @@
  * says, so the page reads well before the element's script runs, and
  * without it. The first playground of a document also emits the element's
  * script: `define.js`, or `sandbox.js` when the directory was built for a `sandbox`
- * (D105), which loads `define.js` and configures the page the same way. A block for a language the playgrounds do not have is left as it
+ * (D105), which loads `define.js` and configures the page the same way; none with
+ * `script: false`, for a page that loads the elements itself. A block for a language the playgrounds do not have is left as it
  * is. `precompute` in the meta (or the option `precomputeAll`) marks the
  * element for outputs computed at build time (D41). A fence marked
  * `prelude`, `setup`, `tests` or `stdin` instead of `playground` is removed
@@ -47,6 +48,13 @@ export interface MarkdownOptions {
   base: string;
   /** Mark every playground for outputs computed at build time, not only `precompute` blocks. */
   precomputeAll?: boolean;
+  /**
+   * Write the element's script before a document's first playground (default true). `false` for
+   * a page whose own bundle imports `paidia/element/define`: beside the tag that copy fails with
+   * `two-copies`; a wrapper is the exception and uses the tag's elements (docs/sites.md). Such a
+   * page configures its own `base` and `sandbox`.
+   */
+  script?: boolean;
   /**
    * The options a fence's content may use besides the default list (`id`, `depends-on`, `argv`,
    * `title`, `label`, `tabs`, `editor` and the flags `readonly`, `autorun`, `precompute`): any of
@@ -250,9 +258,10 @@ export class Document {
         attributes: more,
       },
     );
-    const script = this.#first
-      ? `<script type="module" src="${escapeAttr(`${base}element/${this.#fences.script}`)}"></script>\n`
-      : "";
+    const script =
+      this.#first && options.script !== false
+        ? `<script type="module" src="${escapeAttr(`${base}element/${this.#fences.script}`)}"></script>\n`
+        : "";
     this.#first = false;
     return script + html;
   }
@@ -320,6 +329,7 @@ export function fencesFor(options: MarkdownOptions): Fences {
     options.dir,
     options.base,
     options.precomputeAll === true,
+    options.script !== false,
     options.allow ?? [],
     options.defaults ?? {},
   ]);

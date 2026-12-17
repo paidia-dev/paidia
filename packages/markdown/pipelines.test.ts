@@ -68,7 +68,7 @@ const elements = (html: string) =>
     ),
   ].map((m) => m[0].trim());
 
-async function viaRemark(options: { dir: string; base: string }) {
+async function viaRemark(options: { dir: string; base: string; script?: boolean }) {
   const out = await unified()
     .use(remarkParse)
     .use(remarkPlaygrounds, options)
@@ -77,7 +77,7 @@ async function viaRemark(options: { dir: string; base: string }) {
     .process(FIXTURE);
   return String(out);
 }
-async function viaRehype(options: { dir: string; base: string }) {
+async function viaRehype(options: { dir: string; base: string; script?: boolean }) {
   const out = await unified()
     .use(remarkParse)
     .use(remarkRehype, { allowDangerousHtml: true })
@@ -86,7 +86,7 @@ async function viaRehype(options: { dir: string; base: string }) {
     .process(FIXTURE);
   return String(out);
 }
-function viaMarkdownIt(options: { dir: string; base: string }) {
+function viaMarkdownIt(options: { dir: string; base: string; script?: boolean }) {
   const md = new MarkdownIt({ html: true });
   md.use(playgroundsPlugin as never, options);
   return md.render(FIXTURE);
@@ -128,6 +128,18 @@ describe("the three pipelines", () => {
       '<paidia-playground language="echo" base="/paidia/" depends-on="first" readonly precompute>',
     );
     expect(two).not.toContain("<template");
+  });
+
+  test("each writes the element's script once, and none with script: false", async () => {
+    const dir = await playgroundsDir();
+    const tag = '<script type="module" src="/paidia/element/define.js"></script>';
+    for (const via of [viaRemark, viaRehype, viaMarkdownIt]) {
+      const html = await via({ dir, base: "/paidia/" });
+      expect(html.split(tag)).toHaveLength(2);
+      const bundled = await via({ dir, base: "/paidia/", script: false });
+      expect(bundled).not.toContain("<script");
+      expect(elements(bundled)).toEqual(elements(html).map((e) => e.replace(tag, "").trim()));
+    }
   });
 
   test("rehype reads meta and attributes a generator left as data-*", async () => {
