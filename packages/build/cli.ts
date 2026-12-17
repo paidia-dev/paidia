@@ -11,11 +11,8 @@
  *       `--modules [--json] [--element <dir>]` also prints the modules of the elements a
  *       playground of the package loads and their sizes (D124).
  *   paidia exercises <package-dir> <dir> [--output <id>] [--mode tests|gaps]
- *       The cells and exercises under `<dir>`, on the package.
- *       `--remote <url>` runs every worker through a running remote instead
- *       (`--secret-file <file>`: its ticket secret, hex); `--engines <dir>`
- *       starts a remote of its own on loopback over a directory of engines
- *       (`paidia engines`) and runs them through it (docs/plan.md D71).
+ *       The cells and exercises under `<dir>`, on the package, in the page's own workers
+ *       (`paidia check` takes `--remote` and `--engines`; this command does not).
  *   paidia engines <package-dir> <engines-dir> [--node <path>] [--cli <path>] [--closure <file>] [--native <file>]
  *       Writes `<engines-dir>/<id>.<build>/`: the package and its `remote.json`,
  *       what a remote serves. A hosted worker runs `worker world` through
@@ -89,8 +86,8 @@
  *       and a delegated cgroup, and listens wherever `--listen` says (default
  *       `127.0.0.1:<--port>`). `unsafe-process` contains nothing: loopback only,
  *       and the ticket secret is made at start and printed once as
- *       `secret <hex>`. `--secret-file` reads a secret (hex) and makes tickets
- *       required.
+ *       `secret <hex>`. `--secret-file` reads a secret (hex, at least 32 bytes) and makes
+ *       tickets required.
  *       `--control` makes the control socket (mode 0600) that `paidia remote` talks
  *       to; `--maintenance` starts the remote refusing new sessions.
  *       packages/remote is AGPL-3.0-or-later and not in `@paidia/core`: from the npm
