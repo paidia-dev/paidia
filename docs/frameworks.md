@@ -138,18 +138,35 @@ installs the `paidia` command as a bin.
 
 For a site's own npm build (an Astro site, say), `lib.npmOverrides pkgs` and
 `lib.mkNodeModules pkgs { npmRoot = ./.; }` give `node_modules` that install this flake's npm
-package (`packages.npm`) from the store, as `file:.paidia` in the site's lock
-([guide.md](guide.md#a-sites-own-npm-build)). `lib.npmWorkerOverrides pkgs` installs `@paidia/protocol` and `/worker`
+package (`packages.npm`) and the two scoped packages it depends on, `@paidia/protocol` and
+`@paidia/worker` (`packages.npm-protocol`, `npm-worker`), from the store, as `file:.paidia`,
+`file:.paidia-protocol` and `file:.paidia-worker` in the site's lock
+([guide.md](guide.md#a-sites-own-npm-build)). They are not on the npm registry: a lock that
+names `paidia` alone has npm fetch the two from there, which fails. `lib.npmWorkerOverrides pkgs` installs `@paidia/protocol` and `/worker`
 alone, for the builds that make a language's workers (D82).
 
 A site built with nixpkgs' `importNpmLock` by hand installs it from the store so:
 
-1. Link `nix build .#npm` to `.paidia` in the site (git-ignored), add
-   `"paidia": "file:.paidia"` to its `package.json`, set `install-links=true` in its
-   `.npmrc`, and update the lock with `npm install --install-links=false`, then
-   `npm install`. The first reads the linked package again (a plain `npm install` keeps the
-   lock's entry from an earlier build); the second writes the entry back as a copy.
-2. Build `node_modules` with the store path in place of that entry:
+1. Link the three packages into the site (git-ignored), add each to its `package.json`, set
+   `install-links=true` in its `.npmrc`, and update the lock with
+   `npm install --install-links=false`, then `npm install`. The first reads the linked packages
+   again (a plain `npm install` keeps the lock's entries from an earlier build); the second
+   writes the entries back as copies.
+
+   ```sh
+   nix build paidia#npm --out-link .paidia
+   nix build paidia#npm-protocol --out-link .paidia-protocol
+   nix build paidia#npm-worker --out-link .paidia-worker
+   ```
+
+   ```json
+   "dependencies": {
+     "@paidia/protocol": "file:.paidia-protocol",
+     "@paidia/worker": "file:.paidia-worker",
+     "paidia": "file:.paidia"
+   }
+   ```
+2. Build `node_modules` with the store paths in place of those entries:
 
    ```nix
    pkgs.importNpmLock.buildNodeModules {
@@ -158,7 +175,11 @@ A site built with nixpkgs' `importNpmLock` by hand installs it from the store so
      derivationArgs = {
        npmDeps = pkgs.importNpmLock {
          npmRoot = ./site;
-         packageSourceOverrides."node_modules/paidia" = inputs'.paidia.packages.npm;
+         packageSourceOverrides = {
+           "node_modules/paidia" = inputs'.paidia.packages.npm;
+           "node_modules/@paidia/protocol" = inputs'.paidia.packages.npm-protocol;
+           "node_modules/@paidia/worker" = inputs'.paidia.packages.npm-worker;
+         };
        };
        env.npm_config_install_links = "true";
      };

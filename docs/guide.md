@@ -374,8 +374,10 @@ whose `languageId` keeps the id the language server knows the language by.
 
 ### A site's own npm build
 
-A site built with npm (Astro, say) installs the framework's npm package from the store:
-`"paidia": "file:.paidia"` in its `package.json`, and in the flake
+A site built with npm (Astro, say) installs the framework's npm package from the store, with the
+two scoped packages it depends on, which are not on the npm registry:
+`"paidia": "file:.paidia"`, `"@paidia/protocol": "file:.paidia-protocol"` and
+`"@paidia/worker": "file:.paidia-worker"` in its `package.json`, and in the flake
 
 ```nix
 nodeModules = inputs.paidia.lib.mkNodeModules pkgs { npmRoot = ./.; };
@@ -390,14 +392,13 @@ installed as a copy (`npm_config_install_links`; a link into the store would fin
 language's workers with it and a framework change to the UI leaves the language's derivation,
 and its binary-cache entry, as it was (docs/plan.md D77, D82).
 `lib.checkLanguageInputs pkgs [ package… ]` is the check that a package reaches no other framework
-file. To refresh the lock, link `nix build
-.#npm` to `.paidia` and run `npm install --install-links=false`, then
-`npm install --install-links=true` (the lock only): the first reads the linked package again,
-which a plain `npm install` does not, and the second writes its entry back as a copy, which
-`lib.npmOverrides` replaces. The link is a build input,
-not source: put `.paidia` in the ignore lists of the site's linters, formatters and
-version control (Biome: `"!!.paidia"` in `files.includes`; `tsconfig.json`:
-`"exclude": [".paidia"]`).
+file. To refresh the lock, link `nix build .#npm`, `.#npm-protocol` and `.#npm-worker` to
+`.paidia`, `.paidia-protocol` and `.paidia-worker` and run `npm install --install-links=false`,
+then `npm install --install-links=true` (the lock only): the first reads the linked packages
+again, which a plain `npm install` does not, and the second writes their entries back as copies,
+which `lib.npmOverrides` replaces. The links are build inputs, not source: put them in the
+ignore lists of the site's linters, formatters and version control (Biome: `"!!.paidia*"` in
+`files.includes`; `tsconfig.json`: `"exclude": [".paidia*"]`).
 
 ## 7. A toolchain that runs on a remote
 

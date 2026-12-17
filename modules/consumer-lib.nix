@@ -15,7 +15,8 @@
 #       the npm package `paidia' from `packages.npm', installed as a
 #       copy (`npm_config_install_links'), which a store link would break:
 #       its imports would find no node_modules. A site's lock names the
-#       package `file:.paidia' (docs/guide.md).
+#       package `file:.paidia', and the scoped ones it depends on
+#       `file:.paidia-protocol' and `file:.paidia-worker' (docs/guide.md).
 #   lib.npmWorkerOverrides pkgs
 #       The scoped packages alone (D82): `@paidia/protocol' and
 #       `/worker' from `packages.npm-protocol' and `npm-worker', the node_modules
