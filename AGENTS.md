@@ -47,8 +47,9 @@ and not built:
   a table, with its `--help` printed from it (D142); the catalogues in 19 languages (D103); the
   snapshot seam (D100).
 
-Next: the release candidate; a review of security and of the public API; 1.0.0. The npm
-packages are `@paidia/core`, one per framework and the four scoped ones (D148).
+Next: a review of security and of the public API, then 1.0.0. The release candidate is checked
+(D102: `checks.api-diff`, the publish dry run in `checks.npm`); publishing is the author's. The
+npm packages are `@paidia/core`, one per framework and the four scoped ones (D148).
 
 ## Hard rules
 
@@ -143,7 +144,7 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 | `packages/testing/` | helpers for browser tests, for any project (`@paidia/core/testing`, D69); the kernel's Node entry for a package's own tests (`@paidia/core/testing/node`, D148) |
 | `packages/worker/` | the library for a worker written in TypeScript, `serve()` (D77, D133) |
 | `packages/remote/` | the server that runs a site's engines in jails (D71, D142). AGPL-3.0-or-later |
-| `packages/build/` | the `paidia` command (`cli.ts`) and what it runs: packages, playgrounds directories, engines; the twelve npm packages from one table (`PACKAGES` in `npm-common.ts`), their builders and `npm-check.ts` (D67, D68, D82, D135, D148) |
+| `packages/build/` | the `paidia` command (`cli.ts`) and what it runs: packages, playgrounds directories, engines; the twelve npm packages from one table (`PACKAGES` in `npm-common.ts`), their builders and `npm-check.ts`; `api-surface.ts`, the public API against `api-golden/`; `release-notes.ts` (D67, D68, D82, D102, D135, D148) |
 | `packages/headers/`, `packages/serve/` | headers as data, rendered per host; a built directory served with them (D68, D75, D142) |
 | `packages/conformance/` | the conformance kit (D20); its echo fixture is 0BSD |
 | `locales/` | the translators' files and the catalogues; a locale ships once an agent other than its translator checked it (D103) |
@@ -182,7 +183,7 @@ own commands: `tests`, `lint`, `check`, `e2e`, `embed`, `configurations`, `mutat
 | `e2e [file]` | Playwright: Chromium runs every test, Firefox and WebKit the ones tagged `@cross-browser`, in one go (`--project <browser>` or `--shard=<i>/<n>` narrows it, as the gate's checks do); builds the templates' packages, the consumer site and the wrappers' site first (`PLAYGROUND_PACKAGES`, `E2E_CONSUMER`, `E2E_FRAMEWORKS` skip that); serves on ten free ports unless `E2E_PORT` is set |
 | `embed [file]` | Playwright on the one-script embed from two local origins (`tests/embed*.spec.ts`), in three browsers |
 | `configurations [file]` | the tested configurations in three browsers (`tests/configurations.spec.ts`, `checks.configurations-<browser>`): files per phase against the golden lists; prints each page's bytes; `UPDATE_GOLDEN=1 configurations --project chromium` rewrites the lists |
-| `node packages/build/npm-check.ts <tarballs> <node_modules> --update` | rewrite the npm packages' golden lists and size budgets after `nix build .#npm-tarballs` (D82, D148) |
+| `node packages/build/npm-check.ts <tarballs> <node_modules> --update`, `node packages/build/api-surface.ts <tarballs> --update` | after `nix build .#npm-tarballs`: rewrite the npm packages' golden lists and size budgets (D82, D148); move the API baseline `packages/build/api-golden/` after a meant change, then read its diff (D102) |
 | `nix run .#logos` | rewrite `docs/logo/*.svg` from `docs/logo/make.py` |
 | `node tests/sandbox-default.ts <dir> [--update]` | compare a built directory's frame documents and header files with the default's goldens (the `sandbox-default` check does it); `--update` rewrites them: only with the author's approval |
 | `mutate [files]` | StrykerJS mutation testing of the unit tests over the files (default: all of `packages/`); slow, never in `check`: run it on the package whose tests you changed |
