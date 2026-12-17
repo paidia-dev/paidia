@@ -62,4 +62,14 @@ defineItemView({
   },
 });
 
+// A control the site defines after its playground mounted: the toolbar draws it then (D124).
+Object.assign(window, {
+  defineLate: () =>
+    defineControl({
+      name: "acme.late",
+      state: () => ({ label: "Late" }),
+      press: (pg, event) => void pg.run("rich", { by: event as Event }),
+    }),
+});
+
 document.documentElement.setAttribute("data-ready", "");

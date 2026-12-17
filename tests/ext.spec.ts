@@ -97,6 +97,21 @@ test("a third party's control, feature, item view and words work on a strict pag
     await expect(marked).toBeVisible();
   });
 
+  await test.step("the toolbar draws a site's control by its name, also one defined after it mounted", async () => {
+    const shout = plain.locator(".pg-toolbar button", { hasText: "Shout" });
+    await expect(shout).toHaveCount(1);
+    const late = page.locator("paidia-playground#late");
+    await expect(late.locator(".pg-toolbar .pg-run")).toBeVisible();
+    await expect(late.locator(".pg-toolbar button", { hasText: "Late" })).toHaveCount(0);
+    await page.evaluate(() => (window as unknown as { defineLate(): void }).defineLate());
+    const button = late.locator(".pg-toolbar button", { hasText: "Late" });
+    await expect(button).toHaveCount(1);
+    await button.click();
+    await expect(page.locator("paidia-output[for=late] .acme-item")).toHaveText(
+      'acme|echo|echo "late"',
+    );
+  });
+
   expect(found, found.join("\n")).toEqual([]);
 
   // The page does enforce: assigning markup to a sink throws (last, it is itself a violation).

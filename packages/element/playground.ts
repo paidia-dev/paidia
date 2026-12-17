@@ -627,7 +627,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     const coloured = colouredOf(host);
     const list = this.#exampleList ?? exampleTemplates(host);
     const model = this.#model as Model;
-    const toolbar = (this.#value("toolbar") ?? []).filter((w) => isBuiltIn(w));
+    // Built-in names and a site's, drawn once defined (D124); the view warns of any other.
+    const toolbar = this.#value("toolbar") ?? [];
     return {
       chrome: this.#value("chrome") === "none" ? "none" : "full",
       tabs: tabsOf(this.#value("tabs")),

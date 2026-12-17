@@ -20,7 +20,6 @@ import {
   acknowledgement,
   type Activity,
   controlNamed,
-  isBuiltIn,
   loadControl,
   onAcknowledgement,
   playgroundActivity,
@@ -87,6 +86,9 @@ export interface PlaygroundView {
 const DEFAULT_TOOLBAR = ["run", "stop", "reset"] as const;
 
 /** The places of the regions the playground draws; the pane draws those of its start. */
+/** The toolbar's names that no control can have, each warned of once per page. */
+const unknownNames = new Set<string>();
+
 const PLACES: readonly RegionPlace[] = ["toolbar-end", "below-code", "below-output"];
 
 let nextId = 0;
@@ -166,11 +168,23 @@ export function mountPlayground(
     return found;
   }
 
-  /** A control that loads on demand is drawn once its chunk is in (D91). */
+  /**
+   * A control that loads on demand is drawn once its chunk is in (D91), a site's once the site
+   * defines it (D124); a name nothing can define is left out, with one warning per name.
+   */
   function ready(name: string): boolean {
     if (controlNamed(name)) return true;
     void loadControl(name).then(
-      () => destroyed || parts.toolbar.draw(),
+      (found) => {
+        if (found) {
+          if (!destroyed) parts.toolbar.draw();
+        } else if (!unknownNames.has(name)) {
+          unknownNames.add(name);
+          console.warn(
+            `paidia: toolbar names "${name}", which is no built-in control and no site control's name (a site's has a dot: acme.submit); it is left out.`,
+          );
+        }
+      },
       () => {},
     );
     return false;
@@ -365,7 +379,7 @@ export function mountPlayground(
     }
     // A control that does not apply now is not in the DOM. The toolbar's line is kept while one
     // loads (the base sheet), so the code does not move when it comes.
-    const names = toolbarItems().filter((name) => isBuiltIn(name) && ready(name));
+    const names = toolbarItems().filter((name) => ready(name));
     for (const [name, drawnControl] of drawn)
       if (!names.includes(name)) {
         drawnControl.destroy();

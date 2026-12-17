@@ -253,9 +253,11 @@ for (const [name, body, client] of pages) {
 const extBody = `<paidia-playground id="marked" language="echo" base="/paidia/" data-acme-mark><pre><code class="language-echo">echo "marked"</code></pre></paidia-playground>
 <paidia-control for="marked" name="acme.shout"></paidia-control>
 <paidia-output for="marked" output="rich"></paidia-output>
-<paidia-playground id="plain" language="echo" base="/paidia/"><pre><code class="language-echo">echo "plain"</code></pre></paidia-playground>
+<paidia-playground id="plain" language="echo" base="/paidia/" toolbar="run acme.shout"><pre><code class="language-echo">echo "plain"</code></pre></paidia-playground>
 <paidia-control for="plain" name="acme.shout"></paidia-control>
-<paidia-output for="plain" output="rich"></paidia-output>`;
+<paidia-output for="plain" output="rich"></paidia-output>
+<paidia-playground id="late" language="echo" base="/paidia/" toolbar="run acme.late"><pre><code class="language-echo">echo "late"</code></pre></paidia-playground>
+<paidia-output for="late" output="rich"></paidia-output>`;
 await mkdir(join(out, "ext"), { recursive: true });
 await writeFile(
   join(out, "ext", "index.html"),

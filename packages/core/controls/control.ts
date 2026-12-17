@@ -223,10 +223,28 @@ const registry = new Map<string, Control>(
 /** Whether a built-in control has the name, loaded or not: the names a view draws itself, and the names a site cannot take. */
 export const isBuiltIn = (name: string): boolean => rows.has(name);
 
-/** The definition by name, loading a lazy built-in one first; undefined for a name nothing defines. */
+/** What waits for a site's control that is not defined yet, by its name. */
+const awaited = new Map<string, { promise: Promise<Control>; resolve: (c: Control) => void }>();
+
+/**
+ * The definition by name: a lazy built-in one loaded first; a site's name (with a dot) once the
+ * site defines it, which may be after the call; undefined for any other name nothing defines.
+ */
 export async function loadControl(name: string): Promise<Control | undefined> {
   const known = registry.get(name);
   const row = rows.get(name);
+  if (!known && !row && NAME.test(name)) {
+    let wait = awaited.get(name);
+    if (!wait) {
+      let resolve: (c: Control) => void = () => {};
+      const promise = new Promise<Control>((r) => {
+        resolve = r;
+      });
+      wait = { promise, resolve };
+      awaited.set(name, wait);
+    }
+    return wait.promise;
+  }
   if (known || !row || !isLazy(row)) return known;
   const loaded = await row.load();
   const definition = freeze(row.key === undefined ? loaded : { ...loaded, key: row.key });
@@ -436,7 +454,10 @@ export function defineControl(control: Control): void {
   if (!definitionSchema.check(definition, "", issues))
     throw new TypeError(`defineControl(): ${formatIssues(issues)}`);
   const { name, key } = definition;
-  registry.set(name, freeze(definition));
+  const frozen = freeze(definition);
+  registry.set(name, frozen);
+  awaited.get(name)?.resolve(frozen);
+  awaited.delete(name);
   if (key === undefined) return;
   keys = freeze([...keys, { name, key }]);
   for (const listener of [...keyListeners]) {

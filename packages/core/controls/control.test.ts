@@ -433,6 +433,13 @@ describe("defineControl", () => {
     );
   });
 
+  test("loadControl waits for a site's name until the site defines it; any other unknown name is undefined", async () => {
+    const later = loadControl("acme.later");
+    expect(await loadControl("nonesuch")).toBeUndefined();
+    defineControl({ name: "acme.later", state: () => ({ label: "Later" }) });
+    expect((await later)?.name).toBe("acme.later");
+  });
+
   const state = () => ({ label: "x" });
   const wrong = (over: Record<string, unknown>) => ({ name: "acme.wrong", state, ...over });
   test.each([
