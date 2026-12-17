@@ -94,7 +94,7 @@ added without a new version.
 | Field | Meaning |
 |---|---|
 | `manifest` | `1` |
-| `id` | `[a-z][a-z0-9-]*`: the package's name, and what code fences say |
+| `id` | `[a-z][a-z0-9-]*`, at most 64 characters: the package's name, and what code fences say |
 | `name`, `version`, `description?`, `license` | for people; `license` is an SPDX expression, or `NOASSERTION` for a package that states none |
 | `languageId?` | what `textDocument/didOpen` says as `languageId`, and what the package's own `code` items may name; default `id`. A package published under another id stays the same language to its server. |
 | `aliases` | more code-fence labels (`ml` for OCaml) |
@@ -130,9 +130,9 @@ added without a new version.
   start, the host takes the next one for the rest of the page's life.
 - **`remote?`** `{ build, startMs? }` says the worker can also run on a remote with a program of
   its own (§3.2). With it, `variants` may be empty. `build` is the sha256 (hex) of the worker's
-  entry in `remote.json` (§8.2). `startMs` (at least 1000) is how long a host waits for a cold
-  start of the engine behind it, in place of its default (60 s): a prover that loads libraries
-  before it answers `initialize`. A worker with no `remote` needs at least one variant.
+  entry in `remote.json` (§8.2). `startMs` (at least 1000) is how long a host waits for the
+  remote's `welcome` (§8.1) from the socket's open, the queue included, in place of its default
+  (30 s): an engine that is slow to start. A worker with no `remote` needs at least one variant.
 - **A variant** has these fields:
   - `runtime`: `wasm` or `js`.
   - `entry`: the worker script.
@@ -146,7 +146,9 @@ added without a new version.
   - `features?`: the host features this variant uses, by the names of §4.1 (`input`: it asks
     the reader for a line while it runs, which a fallback variant without it does not). The
     host still chooses by `probes`; the list says what the variant does with the features the
-    host names, and a host that does not know it ignores it. When the host runs a variant
+    host names, and a host that does not know it ignores it. At most 16 names. A host that
+    finds `input` in a variant's list loads what answers `playground/input` before the first
+    start, so it names `input` at `initialize` (§4.1, §5.2; D97). When the host runs a variant
     after the first, it says once, in the output's pane below the code, which features the
     first declares that the one it runs lacks (docs/plan.md D94).
   - `policy`:
@@ -198,8 +200,9 @@ You need no library for this. In TypeScript, `serve({ … })` gives you the loop
 (the npm package `@paidia/worker`, `packages/worker` here). It handles each method by the
 protocol's table: a request whose parameters do not fit the method's schema is answered with
 `InvalidParams` (-32602) before your handler sees it, and such a notification is dropped.
-`templates/rust` shows it by hand in Rust; `languages/koka` and `languages/rocq` drive an
-existing server from a worker of their own.
+`templates/rust` shows it by hand in Rust; in the languages repository
+(`github.com/paidia-dev/languages`), `languages/koka` and `languages/rocq` drive an existing
+server from a worker of their own.
 
 ### 3.2 A worker on a remote
 
@@ -321,14 +324,16 @@ The conformance kit checks that these equal the manifest's.
 "experimental": { "playground": { "version": 1, "outputs": [ … ], "features": ["steps"] } }
 ```
 
-A name is letters and digits (`fileProgress`), a list holds each name once and at most 64. A
-side sends nothing whose feature the other did not name: an old host names none and gets
-version 1 as it was, and an old worker names none and is asked nothing new. A name a side
-does not know is ignored, and a list that is not valid counts as none. The host names a feature
-only while it serves the method that needs it: `input` while the page answers
-`playground/input` (§5.2), and `fileProgress` is reserved; a worker may name `steps`, `viewRange`, `inspect`, `files`
-and `snapshots`. A feature is named only once the side implements it. The additions of §7.1 that a package or an
-output declares (`takes`, `options`, `follow`, `session`, `project`, `l10n`) need no feature: the
+A name is a letter, then letters and digits, at most 32 (`fileProgress`); a list holds each
+name once and at most 64. A side sends nothing whose feature the other did not name: an old
+host names none and gets version 1 as it was, and an old worker names none and is asked
+nothing new. A name a side does not know is ignored, and a list that is not valid counts as
+none. The host names a feature only while it serves the method that needs it: `input` while
+the page answers `playground/input` (§5.2). The other names are reserved for additions no
+method of version 1 carries yet: `fileProgress` (the host's), `steps`, `viewRange`, `inspect`,
+`files` and `snapshots` (a worker's). A feature is named only once the side implements it. The
+capabilities of both sides have the schema `schemas/capabilities.v1.json`. The additions of §7.1
+that a package or an output declares (`takes`, `options`, `follow`, `session`, `project`, `l10n`) need no feature: the
 declaration is the offer.
 
 **The page's language.** The params also carry LSP's own `locale` (an IETF tag such as `de`
@@ -405,13 +410,13 @@ The host times every `playground/produce` and `playground/action` request:
 
 A worker that announces its steps (`playground/progress`, §5.2) gets the limit for each step:
 every notice starts the time again. While the host answers a request the worker sent during the
-run (`playground/input`), the time stops, for at most that row's hold in all across the run's requests; a site's ceiling on the
-whole run (`runTimeout`) does not stop.
+run (`playground/input`), the time stops, for at most ten minutes in all across the run's
+requests; a site's ceiling on the whole run (`runTimeout`) does not stop.
 
 When the time is up, the host:
 1. sends `$/cancelRequest`;
 2. waits 250 ms;
-3. if there is still no answer, terminates the worker and starts it again;
+3. if there is still no answer, terminates the package's workers and starts them again;
 4. replays `initialize` and every open document.
 
 A run that is cancelled (Stop, a newer run, an edit) has the rest of its time to end. Its steps
@@ -425,6 +430,14 @@ A worker that computes without yielding cannot see a cancel, and that is fine: t
 is the cancel. Keep nothing a reader would miss in a worker's memory beyond what replay
 restores.
 
+A worker that fails once it runs (an error it does not catch, a process that ends) is restarted
+at once, also during a replay. When the workers fail three times within ten seconds, the host
+does not restart them: it stops them and says the failure (`worker-failed`), and the next run or
+activation starts them again. Until the replay is done, nothing else reaches the new workers: a
+request the page asks meanwhile waits for it within its own limit, and fails with
+`ContentModified` (-32801) if its document changed meanwhile. The replayed `initialize` has the
+limit the page gave the first, else 120 s (D147).
+
 ### 4.5 What the host checks
 
 The host knows the methods of this document, each with its schema (`packages/protocol/methods.ts`),
@@ -437,13 +450,13 @@ and judges each message a worker sends before it uses it.
 | a method of a role it does not serve: diagnostics from a worker that serves only `outputs`, items from one that serves only `lsp` | answers a request with `MethodNotFound` (-32601), drops a notification |
 | a request whose parameters do not fit | answers `InvalidParams` (-32602) |
 | a notification the host does not have, or whose parameters do not fit | drops it |
-| `playground/items` or `playground/progress` with a `request` that does not run: settled, cancelled, sent to another worker, or never sent | drops it (one that is not an id the worker was sent is also reported) |
+| `playground/items` or `playground/progress` with a `request` that does not run: settled, cancelled, sent to another worker, or never sent | drops it (one whose `request` is no number is also reported: every id a worker is sent is an integer) |
 | more than 1000 `playground/items` a second for one run | holds the rest and hands them on together in the next second, or before the run's answer; past 16 MiB held, fails the run (`protocol`) with its output cut there |
 | more than 100 `playground/progress` a second for one run, or 30 `textDocument/publishDiagnostics` for one document | keeps the newest for the next second and drops the rest |
-| more than 16 of its own requests waiting at once (4 `workspace/applyEdit`) | answers `InvalidRequest` (-32600) |
+| more requests of one method waiting at once than it may have: 16 of each of a language server's own, 4 `workspace/applyEdit`, 1 `playground/input` | answers `InvalidRequest` (-32600) |
 | an answer to `initialize`, `produce`, `action` or `reset` that does not fit | fails the request, with the reason; of several workers' answers to `initialize`, each is judged |
 | an item that does not fit its kind (§5.3) | leaves out that item and keeps the others |
-| a message longer than 16 MiB, or that is no JSON-RPC message (an `id` is a string or a safe integer, at most 2^53 − 1 either way) | drops it |
+| a message longer than 16 MiB (16,777,216 characters of JSON), or that is no JSON-RPC message (an `id` is a string of at most 256 characters, or an integer from −(2^53 − 1) to 2^53 − 1) | drops it |
 
 A request gets one answer. Members the schemas do not name are ignored, as everywhere in version 1.
 
@@ -466,11 +479,11 @@ sent, or a foreign change held back until the reader's press, is not one).
 
 | Field | Meaning |
 |---|---|
-| `id` | `[a-z][a-z0-9-]*`. By convention, `run` is the program's output and `check` is exercises' verdicts. |
+| `id` | `[a-z][a-z0-9-]*`, at most 64 characters. By convention, `run` is the program's output and `check` is exercises' verdicts. |
 | `title` | the tab's label |
 | `triggers` | when the host asks for it; at least one. `run` (the Run button, which produces every output with this trigger, in order), `change` (after a pause in typing), `demand` (when the reader asks, such as a selection's tree). The table below says what each does. |
 | `needs?` | for `demand`: `selection` or `position`, which is then sent as `range`. A manifest with `needs` and no `demand` trigger is refused. |
-| `timeoutMs?` | the host's limit (§4.4) |
+| `timeoutMs?` | the host's limit (§4.4), from 100 to 600,000 ms |
 | `kinds` | the item kinds it may produce |
 | `replaces?` | ids this output had before. A host that holds snapshots stored under one of them maps them to this output; ids the manifest lists as `retired` are dropped. Neither may be a declared id. |
 | `takes?` | `["stdin"]`, `["argv"]` or both: the output reads the reader's input text, and the program's arguments. The host sends `produce.stdin` and `produce.argv` only to an output that lists them (§5.2). |
@@ -575,7 +588,12 @@ result: { status: "ok" | "error"; items?: Item[] }
   in `:foreign` holds code from outside the page (a link's), kept apart from the page's own
   session. A run with a session evaluates in it the context `document`
   when it is sent, else the whole document, and the worker makes the session on its first run.
-  A run without one, and every `change` run, is fresh. `reset` and `release` forget sessions.
+  The host sends the context `document` with the parts that did not run in that session yet, and
+  `firstLine` then counts in that text. A run without one, and every `change` run, is fresh.
+  `reset` and `release` forget sessions, and a restart of the worker (§4.4) loses them: the
+  host's next run starts a new one. In `serve()`, a run gets `ctx.session` and the context
+  `document` as its text, and the server's `reset(session?)` and `release(refs, sessions)` get
+  the names.
 
 **`playground/input`** (request, worker → host, during a produce; host feature `input`)
 
@@ -589,8 +607,12 @@ to a host that named `input` (§4.1), only while the produce it names runs, and 
 the host answers another with `InvalidRequest` (-32600). The answer is at most 80 KiB of JSON. While
 the host waits, the produce's clock stops, for at most ten minutes in all across the run's
 requests; then the clock runs on with the produce's own limit (§4.4), and the request may still be
-answered. `eof` means the reader closed the input. A worker of a host that does not name
-`input` reads `produce.stdin`.
+answered. `eof` means the reader closed the input. When the run ends or is stopped, or the
+worker cancels the request (`$/cancelRequest`), the host answers `RequestCancelled` (-32800). A
+worker of a host that does not name `input` reads `produce.stdin`. In `serve()`,
+`ctx.input(prompt?)` does either: it gives the reader's line, or the next line of `stdin`, and
+`null` at the end. The conformance kit's option `input` (a list of lines) names `input` and
+answers each request with the next line, then `eof`.
 
 **`playground/items`** (notification, worker → host)
 
@@ -604,7 +626,7 @@ streamed ones.
 **`playground/progress`** (notification, worker → host)
 
 ```ts
-params: { request: number | string; step: string }   // step: "the phrase at line 3"
+params: { request: number | string; step: string }   // step: "the phrase at line 3", at most 200 characters
 ```
 
 A step of the request begins. Once a worker sends one, the host's limit (§4.4) applies to
@@ -704,7 +726,7 @@ search. The items' ops are applied first. Then:
 
 Text and ANSI carry their own line breaks; every other form is whole lines. `validateItems` is in
 the same package. `itemsToMarkdown` (Markdown for a host's own document), `validateSnapshot` and
-`toStorable` are in `packages/data` (`paidia/data`).
+`toStorable` are in `packages/data` (`paidia/data`, or `@paidia/data` alone).
 
 ### 5.4 Renderers of your own
 
@@ -831,8 +853,9 @@ none. Each later addition adds its row.
 | variant features | `variants[].features?` (§3) | declared | ignores it | ignores it |
 | wire `.2` | the subprotocol `paidia-remote.2`; `hello.limits?`, `welcome.limits.memoryMiB?`, `cpuSeconds?`; close 4503 `maintenance` (§8.4) | the subprotocol, offered beside `.1` | speaks `.1` | speaks `.1` |
 | manifest hash | `index.json` entries' `hash?`, the sha256 of `manifest.json` (§1) | declared | does not check the manifest | has none: the host reads the manifest unchecked, as before |
-| sessions | `outputs[].session?: true`; `produce.session`, the context role `document`, `reset { session? }`, `release { sessions? }` (§5.1, §5.2) | declared | sends no session: every run is fresh | declares none, is sent none |
-| interactive input | the request `playground/input` (worker to host, during a produce; §5.2) | host feature `input` | names none: the worker reads its `stdin` | never asks |
+| sessions | `outputs[].session?: true`; `produce.session`, the context role `document`, `reset { session? }`, `release { sessions? }` (§5.1, §5.2) | declared | sends no session: every run is fresh, and its `reset` (no parameters) forgets every session | declares none, is sent none |
+| interactive input | the request `playground/input` (worker to host, during a produce; §5.2); `variants[].features: ["input"]` (§3) | host feature `input` | names none: the worker reads its `stdin` | never asks |
+| compiled grammar | manifest `grammar.compiled` (§2, §6) | declared | ignores it, fetches the grammar and translates it | has none: the host translates the grammar |
 
 ## 8. The wire to a remote
 
@@ -844,8 +867,8 @@ check the shapes; this section says what each side does with them.
 
 A host opens a WebSocket offering the subprotocols `paidia-remote.2` and `paidia-remote.1`, in
 that order; the remote picks the newest it knows, and a client that offers neither fails the
-handshake. `paidia` in every frame is the version the handshake settled (§8.4 says what `.2`
-adds). The socket's life is the worker's: opening starts a process,
+handshake. `paidia` in the hello, `queued` and the welcome is the version the handshake settled
+(§8.4 says what `.2` adds). The socket's life is the worker's: opening starts a process,
 closing ends it. Text frames only, no compression.
 
 1. **`Hello`**, the client's first frame, within 5 s of the open (strict; any other key is
@@ -879,7 +902,7 @@ between the hello and the welcome is a protocol error (4400 `protocol`).
 | 4429 | this client's caps | `client-limit`, `rate`, `busy-sockets` |
 | 4500 | the process could not start, or exited | `start`, `exited` |
 | 4503 | the queue is full, the wait passed its limit, or the remote is in maintenance | `queue-full`, `queue-timeout`, `maintenance` |
-| 4507 | a limit ended the process | `memory`, `cpu`, `processes`, `disk`, `output`, `time`, `idle` |
+| 4507 | a limit ended the process | `memory`, `cpu`, `processes`, `output`, `time`, `idle` |
 | 4512 | the remote is ending its sessions for a deploy or a shutdown | `draining` |
 
 A close reason is a word from this list, or `<word>; retry=<seconds>`. It never holds a
@@ -888,10 +911,13 @@ not listed and closes at once with 4403, having read nothing: a page cannot read
 handshake's status, and a wrong origin is the commonest setup error. A client that sends no
 `Origin` (not a browser) is not refused for it.
 
-The remote pings every 25 s and closes a socket that missed two pongs; a session ends after
-10 minutes with no frame either way (4507 `idle`) and after 30 minutes in all (4507 `time`).
-Limits an engine asks for in `remote.json` are held to the operator's caps. A remote closes a
-worker that writes a frame over `down`, or that breaks the framing (4507 `output`).
+The remote pings every 25 s and closes a socket that missed two pongs; by default a session ends
+after 10 minutes with no frame either way (4507 `idle`), after 30 minutes in all, and after 60 s
+of more than half a CPU with no frame sent (`busyMs`; both 4507 `time`). Limits an engine asks
+for in `remote.json` are held to the operator's caps. A remote closes a worker that writes a frame over `down`, that breaks
+the framing, or that writes too much (4507 `output`). Disk and open-file limits end no session:
+a write or an open past them fails inside the jail, and the session goes on (`docs/remote.md`,
+"Limits").
 
 ### 8.2 What a remote holds: `remote.json`
 
@@ -945,8 +971,9 @@ and a remote that knows only `.1` answers `.1`, whose frames are exactly as befo
 - **`welcome.limits`** says what applies: `memoryMiB` and `cpuSeconds` of the jail (version 2
   only), and, as before, `sessionMs` (the wall clock) and `idleMs`. A page reads them and
   shows what a run may use.
-- **Maintenance.** While the remote is in maintenance (`maintenance = true`, or `paidia remote
-  drain` at run time), a new connection is closed 4503 `maintenance; retry=<seconds>` and
+- **Maintenance.** While the remote is in maintenance (`maintenance = true` in the NixOS module
+  or `--maintenance` at start, or `paidia remote drain` at run time), a new connection is
+  closed 4503 `maintenance; retry=<seconds>` and
   `GET info` says `maintenance: true`; sessions that run finish. A page tells the reader and,
   where a browser variant fits, uses it. This is not a deploy's end: `4512 draining` closes the
   sessions that remain when the remote stops.
@@ -962,7 +989,8 @@ starts a remote of its own on loopback over an engines directory and does the sa
 
 `paidia serve [<dir>] --engines <dir> --sandbox bubblewrap|unsafe-process [--origin <origin>]…
 [--listen <host:port>] [--secret-file <file>] [--seccomp <file>] [--bwrap <path>] [--cgroup <dir>]
-[--trusted-proxy <cidr>]… [--public-url <url>] [--limits-file <file>]` runs a remote over engines directories on one
+[--trusted-proxy <cidr>]… [--public-url <url>] [--limits-file <file>] [--control <socket>]
+[--maintenance]` runs a remote over engines directories on one
 port: the upgrade and `GET /info` are the remote's, every other request is the built directory's
 (none without `<dir>`). `bubblewrap` is the jail (`docs/remote.md`); `unsafe-process` contains
 nothing, so a `--listen` beyond loopback is refused for it alone. The remote's code (`packages/remote`) is
