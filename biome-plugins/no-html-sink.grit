@@ -3,7 +3,8 @@ language js
 // One HTML sink on the page (docs/plan.md D111): markup becomes nodes only through the
 // kernel's `toNodes`, a frame's inline document only through `setFrameDocument`
 // (packages/kernel/html.ts). Every other way to parse a string as HTML is refused, also
-// inside a string that generates a framework's template.
+// inside a string that generates a framework's template. A sink is caught by its spelling in
+// the syntax tree: a member, a computed key, `Reflect.set`, `Object.assign`, a global's `DOMParser`.
 //
 // Files exempt (biome.json, the plugin's `includes`), each with its reason:
 // - packages/kernel/html.ts: the sink itself.
@@ -26,6 +27,15 @@ or {
   `document.write($a)`,
   `document.writeln($a)`,
   `new DOMParser()`,
+  `new $g.DOMParser()` where { $g <: or { `window`, `globalThis`, `self`, `top`, `parent`, `frames` } },
+  `$x[$k] = $y` where { $k <: r"[\x22\x27`](?:innerHTML|outerHTML|srcdoc)[\x22\x27`]" },
+  `$x[$k] += $y` where { $k <: r"[\x22\x27`](?:innerHTML|outerHTML|srcdoc)[\x22\x27`]" },
+  `$x[$k]($a)` where { $k <: r"[\x22\x27`](?:insertAdjacentHTML|createContextualFragment|setHTMLUnsafe|parseHTMLUnsafe|write|writeln)[\x22\x27`]" },
+  `$x[$k]($a, $b)` where { $k <: r"[\x22\x27`](?:insertAdjacentHTML)[\x22\x27`]" },
+  `Object.assign($o, $p)` where { $p <: r"(?s)\{.*[\x22\x27`]?\b(?:innerHTML|outerHTML|srcdoc)[\x22\x27`]?\s*:.*" },
+  `Reflect.set($o, $k, $v)` where { $k <: r"[\x22\x27`](?:innerHTML|outerHTML|srcdoc)[\x22\x27`]" },
+  `Reflect.defineProperty($o, $k, $d)` where { $k <: r"[\x22\x27`](?:innerHTML|outerHTML|srcdoc)[\x22\x27`]" },
+  `Object.defineProperty($o, $k, $d)` where { $k <: r"[\x22\x27`](?:innerHTML|outerHTML|srcdoc)[\x22\x27`]" },
   `$x.setAttribute($n, $v)` where { $n <: r"[\x22\x27`](?:srcdoc|innerHTML|outerHTML)[\x22\x27`]" },
   JsxAttribute() as $a where {
     $a <: r"(?s)(?:innerHTML|outerHTML|srcdoc|dangerouslySetInnerHTML)\b.*"
