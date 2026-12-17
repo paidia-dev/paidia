@@ -160,6 +160,7 @@ internal InputKeys.input	readonly input: Readonly<Record<string, InputValues>>;
 internal ItemCtx	interface ItemCtx { }
 internal ItemCtx.act	readonly act: ((action: string, args?: unknown, event?: Event) => void) | undefined;
 internal ItemCtx.catalog	readonly catalog: CatalogView;
+internal ItemCtx.feature	readonly feature: <K extends keyof FeatureApis>(name: K) => FeatureApis[K] | undefined;
 internal ItemCtx.foreign	readonly foreign: boolean;
 internal ItemCtx.language	readonly language: string | undefined;
 internal ItemCtx.linker	readonly linker: Linker | undefined;
@@ -208,7 +209,7 @@ internal ModelSnapshot	interface ModelSnapshot { }
 internal ModelSnapshot.code	readonly code: string;
 internal ModelSnapshot.disable	readonly disable: readonly EditorFeature[];
 internal ModelSnapshot.examples	readonly examples: number;
-internal ModelSnapshot.ext	readonly ext?: Readonly<Record<string, object>>;
+internal ModelSnapshot.ext	readonly ext?: { readonly [K in keyof FeatureSlices]?: Readonly<FeatureSlices[K]>; };
 internal ModelSnapshot.keymap	readonly keymap: Keymap | undefined;
 internal ModelSnapshot.language	readonly language: LanguageInfo | undefined;
 internal ModelSnapshot.outputs	readonly outputs: Readonly<Record<string, OutputSnapshot>>;
@@ -317,6 +318,11 @@ internal Use	interface Use { }
 internal Use.id	id: string;
 internal Use.label	label: string;
 internal WebStore	type WebStore = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
+name . AfterPart	interface AfterPart { }
+name . AfterPart.code	readonly code: string;
+name . AfterPart.name	readonly name: string;
+name . AfterPart.provenance	readonly provenance?: Provenance | undefined;
+name . AfterPart.since	readonly since?: number | undefined;
 name . ArgvApi	type ArgvApi = Record<never, never>;
 name . AskDetail	interface AskDetail { }
 name . AskDetail.output	readonly output: string;
@@ -381,6 +387,11 @@ name . CodeChange	interface CodeChange { }
 name . CodeChange.by	readonly by: "reader" | "host" | "remote";
 name . CodeChange.code	readonly code: string;
 name . CodeChange.from	readonly from: "editor" | "model";
+name . CodeLines	interface CodeLines { }
+name . CodeLines.elements	elements(): readonly HTMLElement[];
+name . CodeLines.hide	hide(from: number, to: number): Disposer;
+name . CodeLines.number	number(line: number): number | undefined;
+name . CodeLines.onChange	onChange(listener: () => void): Disposer;
 name . CodeRange	interface CodeRange { }
 name . CodeRange.end	end: Position;
 name . CodeRange.from	from: number;
@@ -388,6 +399,7 @@ name . CodeRange.part	part?: HiddenPart;
 name . CodeRange.start	start: Position;
 name . CodeRange.to	to: number;
 name . ComposedDocument	interface ComposedDocument { }
+name . ComposedDocument.codeEnd	readonly codeEnd: number;
 name . ComposedDocument.codeStart	readonly codeStart: number;
 name . ComposedDocument.firstLine	readonly firstLine: number;
 name . ComposedDocument.hash	readonly hash: string;
@@ -433,8 +445,10 @@ name . DiffLine.kind	kind: DiffKind;
 name . DiffLine.text	text: string;
 name . Disposer	type Disposer = () => void;
 name . DocumentContribution	interface DocumentContribution { }
+name . DocumentContribution.after	readonly after?: readonly AfterPart[] | undefined;
 name . DocumentContribution.before	readonly before?: readonly DocumentPart[] | undefined;
 name . DocumentContribution.error	readonly error?: PlaygroundError | undefined;
+name . DocumentContribution.files	readonly files?: readonly FilePart[] | undefined;
 name . DocumentPart	interface DocumentPart { }
 name . DocumentPart.code	readonly code: string;
 name . DocumentPart.inSession	readonly inSession?: boolean | undefined;
@@ -487,6 +501,7 @@ name . EditorOptions.unavailable	unavailable?: () => MessageKey;
 name . EditorOptions.wordChars	wordChars?: string;
 name . EditorPart	interface EditorPart { }
 name . EditorPart.codemirror	readonly codemirror?: { load(): Promise<(context: EditorContext) => Extension>; } | undefined;
+name . EditorPart.lines	readonly lines?: { load(): Promise<(lines: CodeLines, context: LinesContext) => Disposer>; } | undefined;
 name . EditorRung	type EditorRung = "none" | "plain" | "basic" | "full";
 name . EngineCallOptions	interface EngineCallOptions { }
 name . EngineCallOptions.by	readonly by?: By | undefined;
@@ -551,6 +566,12 @@ name . FeatureHost.run.session	session(): string | undefined;
 name . FeatureHost.slice	slice<T extends object>(initial: T, derive?: () => Partial<T>): Slice<T>;
 name . FeatureHost.state	state(name: string, holds: () => boolean): Disposer;
 name . FeatureParams	type FeatureParams<P> = P extends { readonly textDocument: infer D; } ? Omit<P, "textDocument"> & { readonly textDocument?: Omit<D, "uri">; } : P;
+name . FeatureSlices	interface FeatureSlices extends Record<never, never> { }
+name . FilePart	interface FilePart { }
+name . FilePart.name	readonly name: string;
+name . FilePart.provenance	readonly provenance?: Provenance | undefined;
+name . FilePart.since	readonly since?: number | undefined;
+name . FilePart.text	readonly text: string;
 name . FrameDocument	type FrameDocument = (kind: FrameKind) => Promise<string>;
 name . FrameKind	type FrameKind = Policy | "render";
 name . FramesOption	type FramesOption = "auto" | "inline" | (string & {});
@@ -592,6 +613,9 @@ name . LineDiff	interface LineDiff { }
 name . LineDiff.deleted	readonly deleted: number;
 name . LineDiff.inserted	readonly inserted: number;
 name . LineDiff.lines	readonly lines: readonly DiffLine[];
+name . LinesContext	interface LinesContext { }
+name . LinesContext.disabled	readonly disabled: ReadonlySet<EditorFeature>;
+name . LinesContext.rung	readonly rung: "plain" | "none";
 name . Live	type Live = "shown" | "all" | "none" | readonly string[];
 name . LoadMode	type LoadMode = "visible" | "idle" | "click" | "eager";
 name . LspApi	interface LspApi { }
@@ -1088,7 +1112,7 @@ name . METHOD.produce.params.args	args?: unknown;
 name . METHOD.produce.params.argv	argv?: string[];
 name . METHOD.produce.params.context	context?: {}[];
 name . METHOD.produce.params.context.name	name: string;
-name . METHOD.produce.params.context.role	role: "prelude" | "setup" | "tests" | "document";
+name . METHOD.produce.params.context.role	role: "prelude" | "setup" | "tests" | "document" | "file" | "after";
 name . METHOD.produce.params.context.text	text: string;
 name . METHOD.produce.params.firstLine	firstLine?: number;
 name . METHOD.produce.params.options	options?: Record<string, string>;
@@ -1388,7 +1412,7 @@ name . PlaygroundCore.act	act(output: string, item: string, action: string, args
 name . PlaygroundCore.activate	activate(options?: { by?: By; }): Promise<void>;
 name . PlaygroundCore.addEventListener	addEventListener<K extends keyof PlaygroundEventMap>(type: K, listener: (event: PlaygroundEventMap[K]) => void, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
 name . PlaygroundCore.applyChanges	applyChanges(changes: readonly TextChange[], options?: { as?: "host" | "reader"; }): void;
-name . PlaygroundCore.attach	attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory; }): Promise<void>;
+name . PlaygroundCore.attach	attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines; }): Promise<void>;
 name . PlaygroundCore.cancel	cancel(output?: string): void;
 name . PlaygroundCore.catalog	readonly catalog: CatalogView;
 name . PlaygroundCore.code	code: string;
@@ -1467,6 +1491,7 @@ name . PlaygroundEvents."playground-link".origin	origin: "hover" | "mark";
 name . PlaygroundEvents."playground-link".ranges	ranges: CodeRange[] | null;
 name . PlaygroundEvents."playground-state"	"playground-state": PlaygroundState;
 name . PlaygroundOptions	interface PlaygroundOptions { }
+name . PlaygroundOptions.after	after?: string;
 name . PlaygroundOptions.argv	argv?: string;
 name . PlaygroundOptions.autorun	autorun?: {};
 name . PlaygroundOptions.autorun.hash	readonly hash: string;
@@ -1482,6 +1507,9 @@ name . PlaygroundOptions.editorExtensions	editorExtensions?: EditorExtensionsSou
 name . PlaygroundOptions.element	element?: {};
 name . PlaygroundOptions.element.getAttribute	getAttribute(name: string): string | null;
 name . PlaygroundOptions.element.getAttributeNames	getAttributeNames(): string[];
+name . PlaygroundOptions.features	features?: readonly string[];
+name . PlaygroundOptions.files	files?: readonly { readonly name: string; readonly text: string; }[];
+name . PlaygroundOptions.followDelay	followDelay?: number;
 name . PlaygroundOptions.id	id?: string;
 name . PlaygroundOptions.inputs	inputs?: boolean | readonly InputKind[];
 name . PlaygroundOptions.keymap	keymap?: Keymap;
@@ -1491,6 +1519,7 @@ name . PlaygroundOptions.live	live?: Live;
 name . PlaygroundOptions.load	load?: LoadMode;
 name . PlaygroundOptions.locale	locale?: string;
 name . PlaygroundOptions.markers	markers?: string | readonly Marker[] | undefined;
+name . PlaygroundOptions.notes	notes?: readonly unknown[];
 name . PlaygroundOptions.prelude	prelude?: string;
 name . PlaygroundOptions.readOnly	readOnly?: boolean;
 name . PlaygroundOptions.remote	remote?: string;
@@ -1501,6 +1530,7 @@ name . PlaygroundOptions.session	session?: string;
 name . PlaygroundOptions.setup	setup?: string;
 name . PlaygroundOptions.share	share?: string;
 name . PlaygroundOptions.start	start?: "run" | "edit" | "focus";
+name . PlaygroundOptions.stdin	stdin?: string;
 name . PlaygroundOptions.storage	storage?: StorageOption;
 name . PlaygroundOptions.storageKey	storageKey?: string;
 name . PlaygroundOptions.tests	tests?: string;
@@ -1520,7 +1550,7 @@ name . PlaygroundState.stale	stale: readonly string[];
 name . PlaygroundState.variant	variant?: {};
 name . PlaygroundState.variant.fallback	fallback?: Fallback;
 name . PlaygroundState.variant.runtime	runtime: "wasm" | "js";
-name . PlaygroundUpdate	type PlaygroundUpdate = { [K in "start" | "label" | "share" | "storage" | "storageKey" | "runTimeout" | "readOnly" | "editor" | "disable" | "keymap" | "live" | "markers" | "bands" | "removed" | "argv" | "inputs" | "session"]?: PlaygroundOptions[K] | undefined; };
+name . PlaygroundUpdate	type PlaygroundUpdate = { [K in "start" | "label" | "share" | "storage" | "storageKey" | "runTimeout" | "readOnly" | "editor" | "disable" | "keymap" | "live" | "markers" | "bands" | "removed" | "argv" | "inputs" | "stdin" | "notes" | "after" | "files" | "followDelay" | "session"]?: PlaygroundOptions[K] | undefined; };
 name . Program	interface Program { }
 name . Program.files	files: {}[];
 name . Program.files.name	name: string;
@@ -1589,6 +1619,9 @@ name . Source.integrity	integrity?: string;
 name . StartQuestion	interface StartQuestion { }
 name . StartQuestion.check	readonly check: boolean;
 name . StartQuestion.kind	readonly kind: "reader" | "host" | "auto";
+name . StaticLines	interface StaticLines { }
+name . StaticLines.elements	elements(): readonly HTMLElement[];
+name . StaticLines.onDraw	onDraw(listener: () => void): Disposer;
 name . Storage	interface Storage { }
 name . Storage.delete	delete(key: string): Promise<void>;
 name . Storage.list	list(query?: { prefix?: string; cursor?: string; }): Promise<{ entries: Entry[]; cursor?: string; }>;
@@ -1780,8 +1813,11 @@ name ./data AttributeColumns.values	readonly values?: readonly string[];
 name ./data Attributes	type Attributes = { readonly [K in PlaygroundAttribute]: AttributeColumns; };
 name ./data Catalogue	type Catalogue = Translation<keyof Messages> & { $lang: string; "@name"?: string; "@dir"?: "ltr" | "rtl"; };
 name ./data ChainDocument	interface ChainDocument extends ComposedDocument { }
+name ./data ChainDocument.codeEnd	codeEnd: number;
 name ./data ChainDocument.usesEnd	usesEnd: number;
 name ./data ChainDocument.usesLines	usesLines: number;
+name ./data ChainPart	interface ChainPart extends DocumentParts { }
+name ./data ChainPart.after	after?: string | undefined;
 name ./data CodeRange	interface CodeRange { }
 name ./data CodeRange.end	end: Position;
 name ./data CodeRange.from	from: number;
@@ -2005,7 +2041,7 @@ name ./data WordMark.start	start: number;
 name ./data WordMark.type	type: MarkType;
 name ./data catalogueWarnings	function catalogueWarnings(catalogue: Catalogue): string[];
 name ./data checkCatalogue	function checkCatalogue(catalogue: Texts & { readonly $lang: string; }, options?: { maxLength?: Readonly<Record<string, number>>; source?: Texts; }): string[];
-name ./data composeChain	function composeChain(parts: readonly DocumentParts[], manifest?: DocumentRules): ChainDocument;
+name ./data composeChain	function composeChain(parts: readonly ChainPart[], manifest?: DocumentRules): ChainDocument;
 name ./data composeDocument	function composeDocument(parts: DocumentParts, manifest?: DocumentRules): ComposedDocument;
 name ./data documentHash	function documentHash(text: string): string;
 name ./data english	const english: Readonly<Messages>

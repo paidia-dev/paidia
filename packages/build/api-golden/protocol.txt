@@ -60,7 +60,7 @@ internal clientCapability.version	version: 1;
 internal compiledGrammarSchema	const compiledGrammarSchema: Schema<{ compiled: 1; patterns: Record<string, { source: string; flags: string; }>; templates: { flags: string; segments: string[]; refs: number[]; parts: string[]; }[]; definition: Record<string, unknown>; grammar: string; }>
 internal contextFile	const contextFile: Schema<{}>
 internal contextFile.name	name: string;
-internal contextFile.role	role: "prelude" | "setup" | "tests" | "document";
+internal contextFile.role	role: "prelude" | "setup" | "tests" | "document" | "file" | "after";
 internal contextFile.text	text: string;
 internal diagnostic	const diagnostic: Schema<{}>
 internal diagnostic.code	code?: string | number;
@@ -179,7 +179,7 @@ internal produceParams.args	args?: unknown;
 internal produceParams.argv	argv?: string[];
 internal produceParams.context	context?: {}[];
 internal produceParams.context.name	name: string;
-internal produceParams.context.role	role: "prelude" | "setup" | "tests" | "document";
+internal produceParams.context.role	role: "prelude" | "setup" | "tests" | "document" | "file" | "after";
 internal produceParams.context.text	text: string;
 internal produceParams.firstLine	firstLine?: number;
 internal produceParams.options	options?: Record<string, string>;
@@ -929,7 +929,7 @@ name . METHOD.produce.params.args	args?: unknown;
 name . METHOD.produce.params.argv	argv?: string[];
 name . METHOD.produce.params.context	context?: {}[];
 name . METHOD.produce.params.context.name	name: string;
-name . METHOD.produce.params.context.role	role: "prelude" | "setup" | "tests" | "document";
+name . METHOD.produce.params.context.role	role: "prelude" | "setup" | "tests" | "document" | "file" | "after";
 name . METHOD.produce.params.context.text	text: string;
 name . METHOD.produce.params.firstLine	firstLine?: number;
 name . METHOD.produce.params.options	options?: Record<string, string>;

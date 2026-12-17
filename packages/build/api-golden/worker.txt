@@ -19,7 +19,7 @@ name . CompletionItem.textEdit	textEdit?: {};
 name . CompletionItem.textEdit.newText	newText: string;
 name . CompletionItem.textEdit.range	range: Range;
 name . ContextFile	interface ContextFile extends WireContextFile { }
-name . ContextFile.role	role: Exclude<WireContextFile["role"], "document">;
+name . ContextFile.role	role: Exclude<WireContextFile["role"], "document" | "file" | "after">;
 name . Diagnostic	interface Diagnostic { }
 name . Diagnostic.code	code?: string | number;
 name . Diagnostic.message	message: string;

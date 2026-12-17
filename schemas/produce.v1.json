@@ -90,7 +90,9 @@
                   "prelude",
                   "setup",
                   "tests",
-                  "document"
+                  "document",
+                  "file",
+                  "after"
                 ]
               }
             },

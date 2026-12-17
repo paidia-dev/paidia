@@ -16,8 +16,11 @@ name . AttributeColumns.values	readonly values?: readonly string[];
 name . Attributes	type Attributes = { readonly [K in PlaygroundAttribute]: AttributeColumns; };
 name . Catalogue	type Catalogue = Translation<keyof Messages> & { $lang: string; "@name"?: string; "@dir"?: "ltr" | "rtl"; };
 name . ChainDocument	interface ChainDocument extends ComposedDocument { }
+name . ChainDocument.codeEnd	codeEnd: number;
 name . ChainDocument.usesEnd	usesEnd: number;
 name . ChainDocument.usesLines	usesLines: number;
+name . ChainPart	interface ChainPart extends DocumentParts { }
+name . ChainPart.after	after?: string | undefined;
 name . CodeRange	interface CodeRange { }
 name . CodeRange.end	end: Position;
 name . CodeRange.from	from: number;
@@ -241,7 +244,7 @@ name . WordMark.start	start: number;
 name . WordMark.type	type: MarkType;
 name . catalogueWarnings	function catalogueWarnings(catalogue: Catalogue): string[];
 name . checkCatalogue	function checkCatalogue(catalogue: Texts & { readonly $lang: string; }, options?: { maxLength?: Readonly<Record<string, number>>; source?: Texts; }): string[];
-name . composeChain	function composeChain(parts: readonly DocumentParts[], manifest?: DocumentRules): ChainDocument;
+name . composeChain	function composeChain(parts: readonly ChainPart[], manifest?: DocumentRules): ChainDocument;
 name . composeDocument	function composeDocument(parts: DocumentParts, manifest?: DocumentRules): ComposedDocument;
 name . documentHash	function documentHash(text: string): string;
 name . english	const english: Readonly<Messages>

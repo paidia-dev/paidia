@@ -54,6 +54,7 @@ cdn/element/kernel.config-HASH.js
 cdn/element/kernel.diagnosis-HASH.js
 cdn/element/keys-HASH.js
 cdn/element/launch-remote-HASH.js
+cdn/element/lines-HASH.js
 cdn/element/loader.js
 cdn/element/lsp-HASH.js
 cdn/element/lsp.editor-HASH.js
@@ -165,6 +166,7 @@ cdn/mapped/kernel.config-HASH.js
 cdn/mapped/kernel.diagnosis-HASH.js
 cdn/mapped/keys-HASH.js
 cdn/mapped/launch-remote-HASH.js
+cdn/mapped/lines-HASH.js
 cdn/mapped/loader.js
 cdn/mapped/lsp-HASH.js
 cdn/mapped/lsp.editor-HASH.js
@@ -273,6 +275,7 @@ dist/core/editor/highlights.js
 dist/core/editor/hover.js
 dist/core/editor/index.js
 dist/core/editor/keys.js
+dist/core/editor/lines.js
 dist/core/editor/link.js
 dist/core/editor/markers.css.js
 dist/core/editor/markers.js
