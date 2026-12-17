@@ -35,6 +35,12 @@
 #               names the worker files that remote starts (D99)
 #   remote-license   the AGPL's SPDX header on every file of packages/remote,
 #               and its LICENSE
+#   host-configs   `nginx -t' and `caddy validate' on the proxy snippets of docs/hosts.md as
+#               the page prints them, and on the nginx and Caddy files packages/headers renders
+#               (its golden files; the precompressed ones need ngx_brotli, which nixpkgs' nginx
+#               lacks), each inside the smallest server block (D102)
+#   workflows   actionlint (with shellcheck) and zizmor (offline, the pedantic persona) over
+#               .github/workflows/: no finding, or one suppressed in place with its reason (D102)
 #
 # Elsewhere: claude-hooks (claude-hooks.nix), the browser tests (e2e-*, embed and
 # configurations-*, e2e.nix),
@@ -287,6 +293,72 @@ in
               || { echo "packages/remote/LICENSE is not the AGPL"; fail=1; }
             [ $fail = 0 ] && touch $out
           '';
+
+        # What docs/hosts.md tells an operator to paste, and what `paidia headers' writes, is
+        # configuration each server accepts (docs/plan.md D102).
+        host-configs =
+          pkgs.runCommand "check-host-configs"
+            {
+              nativeBuildInputs = [
+                pkgs.caddy
+                pkgs.nginx
+              ];
+            }
+            ''
+              src=${
+                lib.fileset.toSource {
+                  root = ../../.;
+                  fileset = lib.fileset.unions [
+                    ../../docs/hosts.md
+                    ../../packages/headers/golden/nginx.conf
+                    ../../packages/headers/golden/Caddyfile
+                  ];
+                }
+              }
+              export HOME=$TMPDIR XDG_DATA_HOME=$TMPDIR XDG_CONFIG_HOME=$TMPDIR
+              # The fenced block of a language in docs/hosts.md, exactly one.
+              fence() {
+                awk -v lang="$1" '$0 == "```" lang { on = 1; n++; next } on && $0 == "```" { on = 0; next } on' \
+                  $src/docs/hosts.md > "$2"
+                [ -s "$2" ] || { echo "docs/hosts.md has no $1 block" >&2; exit 1; }
+                [ "$(grep -c '^```'"$1"'$' $src/docs/hosts.md)" = 1 ] || { echo "docs/hosts.md: more than one $1 block" >&2; exit 1; }
+              }
+              fence nginx proxy.conf
+              fence caddyfile proxy.caddy
+              mkdir -p nginx/logs
+              for part in proxy.conf $src/packages/headers/golden/nginx.conf; do
+                printf 'pid %s/nginx.pid;\nerror_log stderr;\nevents {}\nhttp {\n  access_log off;\n  client_body_temp_path %s/t;\n  proxy_temp_path %s/t;\n  fastcgi_temp_path %s/t;\n  uwsgi_temp_path %s/t;\n  scgi_temp_path %s/t;\n  server {\n    listen 8080;\n    root %s;\n    include %s;\n  }\n}\n' \
+                  "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$(realpath "$part")" > nginx.conf
+                nginx -t -p "$PWD/nginx" -c "$PWD/nginx.conf"
+              done
+              for part in proxy.caddy $src/packages/headers/golden/Caddyfile; do
+                { echo ':8080 {'; cat "$part"; echo '}'; } > Caddyfile
+                caddy validate --config Caddyfile --adapter caddyfile
+              done
+              touch $out
+            '';
+
+        # The release workflow holds the OIDC token that publishes (docs/plan.md D102).
+        workflows =
+          pkgs.runCommand "check-workflows"
+            {
+              nativeBuildInputs = [
+                pkgs.actionlint
+                pkgs.shellcheck
+                pkgs.zizmor
+              ];
+            }
+            ''
+              cd ${
+                lib.fileset.toSource {
+                  root = ../../.;
+                  fileset = ../../.github/workflows;
+                }
+              }
+              actionlint .github/workflows/*.yml
+              zizmor --offline --persona=pedantic .github/workflows
+              touch $out
+            '';
 
         deadnix = pkgs.runCommand "check-deadnix" { nativeBuildInputs = [ pkgs.deadnix ]; } ''
           cd ${nixSources}
