@@ -201,6 +201,19 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
     scoped("paidia/core", "@paidia/core"),
   ],
   "sed -i -E 's#\\bjoinBase\\b#joinUrlPath#g'": [["joinBase(a, b)", "joinUrlPath(a, b)"]],
+  "sed -i 's/host\\.outputs\\.produce(/host.model.run(/'": [
+    ["void host.outputs.produce(id, { range });", "void host.model.run(id, { range });"],
+  ],
+  "sed -i -E 's/\\bhtmlFor=/for=/g; s/\\breadOnly=/readonly=/g'": [
+    ['<PaidiaControl htmlFor="p" readOnly={true} />', '<PaidiaControl for="p" readonly={true} />'],
+  ],
+  "sed -i 's#node node_modules/@paidia/core/dist/testing/serve\\.js#node_modules/.bin/paidia-test-server#'":
+    [
+      [
+        'command: "node node_modules/@paidia/core/dist/testing/serve.js dist 4310 full",',
+        'command: "node_modules/.bin/paidia-test-server dist 4310 full",',
+      ],
+    ],
   "sed -i -E '/paidia\\/cdn\\//!s#(^|[^-./@[:alnum:]_])paidia/#\\1@paidia/core/#g'": [
     scoped("paidia/element/define", "@paidia/core/element/define"),
     [

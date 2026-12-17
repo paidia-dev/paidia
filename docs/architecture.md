@@ -116,7 +116,7 @@ an engine, sync a document, `initialize`, admission, the remote's consent (`allo
 them as `CorePort`, the second argument of its `install` (`core/model/core-port.ts`); no package
 entry exports its type, and a new member is read a second time for security. A feature's
 `host.engine.call` makes the `Why` itself and refuses a row that admits a run: a feature runs an
-output through `host.outputs.produce()` (D115, D137).
+output through `host.model.run()` (D115, D137, D150).
 
 `configure()` takes a closed list of keys (`kernel/config.ts`) and throws a `TypeError` for
 another. What decides where code runs (`sandbox`, `remotes`, `sources`, `base`, `frames`,
