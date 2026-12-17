@@ -306,7 +306,7 @@ export const API: ElementApi[] = [
       ),
     ],
     forwards:
-      "Every other event of the model reaches the element as the model dispatched it, bubbling and composed: `playground-input` (the reader changed an output's fields, D91) and each event a site's feature emits (a name with a dot, `acme.graded`). A feature's event that may be cancelled is cancelled for it by `preventDefault()` on the element. A site declares its events in `PlaygroundEvents` of `paidia/core`, and the element's listeners are typed by them.",
+      "Every other event of the model reaches the element as the model dispatched it, bubbling and composed: `playground-input` (the reader changed an output's fields, D91) and each event a site's feature emits (a name with a dot, `acme.graded`). A feature's event that may be cancelled is cancelled for it by `preventDefault()` on the element. A site declares its events in `PlaygroundEvents` of `@paidia/core`, and the element's listeners are typed by them.",
     states: [
       m(
         "static",
@@ -866,15 +866,15 @@ export function markdown(): string {
     `# Elements
 
 The reference of the four custom elements, generated from \`packages/element/api.ts\` (do not
-edit it by hand: \`node packages/adapters/gen/write.ts --write\`). \`paidia/element/define\` defines
-them under these names; \`paidia/element\` exports the classes alone. How to use them is in
+edit it by hand: \`node packages/adapters/gen/write.ts --write\`). \`@paidia/core/element/define\` defines
+them under these names; \`@paidia/core/element\` exports the classes alone. How to use them is in
 [sites.md](sites.md); the look, with every custom property and how to add a stylesheet, is in
 [styling.md](styling.md); what the sandbox holds, and that the site's \`run()\` of a link's
 program waits for the reader, is in [sandbox.md](sandbox.md). A member that is not listed here is not
 part of the API.
 
-The same description prints the wrappers (\`paidia/react\`, \`/preact\`, \`/vue\`, \`/svelte\`, \`/solid\`, \`/angular\`), the JSX and
-template types of the bare elements (\`/types/solid\`, \`/types/vue\`, \`/types/svelte\`) and the editors'
+The same description prints the wrappers (\`@paidia/react\`, \`@paidia/preact\`, \`@paidia/vue\`, \`@paidia/svelte\`, \`@paidia/solid\`, \`@paidia/angular\`), the JSX and
+template types of the bare elements (\`@paidia/solid/types\`, \`@paidia/vue/types\`, \`@paidia/svelte/types\`) and the editors'
 data (\`custom-elements.json\`, \`html-custom-data.json\`, \`web-types.json\`). In the React, Preact and Solid
 wrappers an attribute is a camelCase prop (\`storageKey\`, \`readOnly\`, \`htmlFor\`), the code is \`value\` and
 \`defaultValue\`, \`setup\`, \`prelude\`, \`tests\` and \`examples\` are props set as properties, a slot is a prop
@@ -882,9 +882,9 @@ wrappers an attribute is a camelCase prop (\`storageKey\`, \`readOnly\`, \`htmlF
 The Vue and Svelte wrappers keep the attributes' names, camelCased (\`readonly\`, \`storageKey\`, \`for\`): a Vue
 event is \`@x\` (\`@change\`, \`v-model\`) and a Svelte one the prop \`onx\` (\`onchange\`, \`bind:value\`). Angular's
 components (Angular 19 or later) take signal inputs and outputs (\`[(value)]\`, \`[formField]\`, \`(edited)\`), and
-\`paidia/angular\` reads the model as signals; only \`[formField]\` needs \`@angular/forms\` 21.1 or later. [frameworks.md](frameworks.md) has the rest.
+\`@paidia/angular\` reads the model as signals; only \`[formField]\` needs \`@angular/forms\` 21.1 or later. [frameworks.md](frameworks.md) has the rest.
 
-\`upgrade(selector?, options?)\` (from \`paidia/element\`; or \`data-upgrade="<selector>"\` on the
+\`upgrade(selector?, options?)\` (from \`@paidia/core/element\`; or \`data-upgrade="<selector>"\` on the
 one script in \`<head>\` that loads \`define.js\`) wraps plain \`<pre><code class="language-x">\` blocks, the default
 selector, in a \`<paidia-playground>\`. A block gives the element its text, its language (a class
 \`language-x\`, \`lang-x\` or \`highlight-x\`, \`data-lang\` or \`data-language\`, or Pandoc's \`sourceCode x\`, on the
@@ -938,8 +938,8 @@ site's view.
 **An item view** draws one of your own kinds, \`application/vnd.<package>.<name>+json\`:
 
 \`\`\`ts
-import { defineItemView } from "paidia/element";
-import { schema } from "paidia/items";
+import { defineItemView } from "@paidia/core/element";
+import { schema } from "@paidia/core/items";
 
 defineItemView({
   kind: "application/vnd.acme.chart+json",
@@ -967,8 +967,8 @@ defineItemView({
 - An item of foreign code or a foreign package is never given to a view.
 
 **In a framework**, write the view as a component of it: \`itemView(Component)\` and
-\`controlView(Component)\` of \`paidia/react\`, \`/preact\`, \`/vue\`, \`/svelte\`, \`/solid\` and
-\`/angular\` return the \`view\` for \`defineItemView({ view })\` or \`defineControl({ view })\`. The
+\`controlView(Component)\` of \`@paidia/react\`, \`@paidia/preact\`, \`@paidia/vue\`, \`@paidia/svelte\`, \`@paidia/solid\` and
+\`@paidia/angular\` return the \`view\` for \`defineItemView({ view })\` or \`defineControl({ view })\`. The
 component gets the props \`item\` and \`ctx\` (a control: \`control\`, \`context\`, \`version\`) and is
 drawn through the wrapper that owns the element (React and Preact \`createPortal\`, Vue
 \`<Teleport>\`, Svelte \`mount\` with the owner's contexts, Solid \`<Portal>\`, Angular
@@ -980,7 +980,7 @@ built-in view.
 **A feature** adds behaviour to the playgrounds that ask for it, by id (with a dot):
 
 \`\`\`ts
-import { configure } from "paidia/element/define";
+import { configure } from "@paidia/core/element/define";
 
 configure({
   features: {
@@ -993,7 +993,7 @@ configure({
 \`\`\`
 
 \`when\` gets \`{ language, attributes }\` (plain data) and decides per playground; \`load\` is a lazy
-import of a module whose default export, or \`feature\`, is a \`Feature\` of \`paidia/core\` named the same.
+import of a module whose default export, or \`feature\`, is a \`Feature\` of \`@paidia/core\` named the same.
 \`load\` is the site's own import, like any script of the page: what it loads, and that file's
 integrity, are the site's.
 Features see the public model only (\`FeatureHost\`) and are not stable yet. A feature's events
@@ -1006,7 +1006,7 @@ array or a lazy import of a module whose default export or \`extensions\` are th
 keys and marks keep their precedence. A bundler must give the site and Paidia one copy of
 \`@codemirror/state\` and \`@codemirror/view\`; a failed load leaves the editor without them.
 
-**Words:** \`registerMessages\` of \`paidia/i18n\` takes the texts of your controls, features and views,
+**Words:** \`registerMessages\` of \`@paidia/core/i18n\` takes the texts of your controls, features and views,
 by language; their \`t\` and \`ctx.translator\` say them in the page's language
 ([styling.md](styling.md#strings-and-languages)).
 

@@ -1,12 +1,12 @@
 /**
- * A Vite plugin (`paidia/vite`; docs/plan.md D86): the built
+ * A Vite plugin (`@paidia/core/vite`; docs/plan.md D86): the built
  * playgrounds directory (`packages.playgrounds`, or `paidia site`'s
  * output) in a Vite site. The dev server serves it at `base` with its
  * headers; a build copies it into the output, writable, and renders its
  * header rules for the site, as the Astro integration does.
  *
  *   // vite.config.ts
- *   import paidia from "paidia/vite";
+ *   import paidia from "@paidia/core/vite";
  *   export default { plugins: [paidia({ dir: "./public-playgrounds" })] };
  *
  * `sandbox: { network, renderers, autorun, markup }` (D105) says what the site expects of the

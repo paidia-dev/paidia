@@ -59,7 +59,7 @@ import type { Parts } from "./parts.ts";
 import type { PlaygroundOptions, PlaygroundUpdate, RemoteState } from "./types.ts";
 
 // A site's events and feature, declared as a site does: on the package's entry.
-declare module "paidia/core" {
+declare module "@paidia/core" {
   interface PlaygroundEvents {
     "acme.counted": { n: number };
   }
@@ -68,7 +68,7 @@ declare module "paidia/core" {
   }
 }
 
-describe("a site's augmentation of `paidia/core`", () => {
+describe("a site's augmentation of `@paidia/core`", () => {
   it("reaches emit, onEvent, addEventListener, feature() and a map built on the entry's", () => {
     const site = async (host: FeatureHost, pg: Playground) => {
       expectTypeOf(host.emit("acme.counted", { n: 1 })).toBeBoolean();
@@ -471,7 +471,7 @@ describe("the core's own features", () => {
     expectTypeOf(install).toBeFunction();
   });
 
-  it("the port is no export of `paidia/core`; the rows are", () => {
+  it("the port is no export of `@paidia/core`; the rows are", () => {
     // @ts-expect-error the core's port stays inside the model.
     type Port = core.CorePort;
     expectTypeOf<core.FeatureHost>().toEqualTypeOf<FeatureHost>();

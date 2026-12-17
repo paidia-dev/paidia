@@ -518,7 +518,7 @@ describe("the remote feature on the model core", () => {
 });
 
 describe("the built-in features as exports", () => {
-  it("are named by `paidia/core`, one each, and install on a bare model", async () => {
+  it("are named by `@paidia/core`, one each, and install on a bare model", async () => {
     const all = await import("../index.ts");
     const names = {
       cellsFeature: "cells",

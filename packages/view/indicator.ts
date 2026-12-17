@@ -3,7 +3,7 @@
  * The status indicator (docs/plan.md D106, D118): one small ring on the Run button's line for
  * what used to be a line above the code. Its box is always there, so the toolbar never changes
  * size; it draws only after a short delay and stays a minimum time (`createHold` in
- * `paidia/controls`), so a quick download shows nothing and a slow one does not blink. Its words
+ * `@paidia/core/controls`), so a quick download shows nothing and a slow one does not blink. Its words
  * are its accessible name and its tooltip, and the view's live region says them; a failure is a
  * cross in the error colour. An inline SVG with presentation attributes, `currentColor` and no
  * file: the page's policy needs no allowance. Part `indicator`; `docs/styling.md`.

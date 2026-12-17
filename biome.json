@@ -146,6 +146,10 @@
                   "{react,react-dom,preact,vue,svelte,@angular}/**"
                 ],
                 "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+              },
+              {
+                "group": ["paidia", "paidia/**"],
+                "message": "The npm packages are @paidia/core and one for each framework, @paidia/<name> (docs/plan.md D148): no package is named paidia."
               }
             ]
           }
@@ -167,7 +171,17 @@
       "linter": {
         "rules": {
           "style": {
-            "noRestrictedImports": "off"
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["paidia", "paidia/**"],
+                    "message": "The npm packages are @paidia/core and one for each framework, @paidia/<name> (docs/plan.md D148): no package is named paidia."
+                  }
+                ]
+              }
+            }
           }
         }
       }
@@ -190,11 +204,15 @@
                   },
                   {
                     "group": ["**/kernel/**", "!**/../kernel/index.ts"],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and @paidia/core/testing/node also kernel/node.ts."
                   },
                   {
                     "group": ["**/core/model/**", "!**/core/model/{feature,events,types,model}.ts"],
                     "message": "The model's record holds the kernel's connection (docs/plan.md D137): outside packages/core/model, code imports only its model.ts, feature.ts, events.ts and types.ts."
+                  },
+                  {
+                    "group": ["paidia", "paidia/**", "@paidia/core", "@paidia/core/**"],
+                    "message": "The core imports its own files by their path; only the framework packages and the Astro integration import @paidia/core, and no package is named paidia (docs/plan.md D148)."
                   }
                 ]
               }
@@ -221,11 +239,15 @@
                   },
                   {
                     "group": ["**/kernel/**", "!**/../kernel/{index,node}.ts"],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and @paidia/core/testing/node also kernel/node.ts."
                   },
                   {
                     "group": ["**/core/model/**", "!**/core/model/{feature,events,types,model}.ts"],
                     "message": "The model's record holds the kernel's connection (docs/plan.md D137): outside packages/core/model, code imports only its model.ts, feature.ts, events.ts and types.ts."
+                  },
+                  {
+                    "group": ["paidia", "paidia/**", "@paidia/core", "@paidia/core/**"],
+                    "message": "The core imports its own files by their path; only the framework packages and the Astro integration import @paidia/core, and no package is named paidia (docs/plan.md D148)."
                   }
                 ]
               }
@@ -260,11 +282,15 @@
                   },
                   {
                     "group": ["**/kernel/**", "!**/../kernel/index.ts"],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and @paidia/core/testing/node also kernel/node.ts."
                   },
                   {
                     "group": ["**/model/**", "!**/model/{feature,events,types,model}.ts"],
                     "message": "The model's record holds the kernel's connection (docs/plan.md D137): outside packages/core/model, code imports only its model.ts, feature.ts, events.ts and types.ts."
+                  },
+                  {
+                    "group": ["paidia", "paidia/**", "@paidia/core", "@paidia/core/**"],
+                    "message": "The core imports its own files by their path; only the framework packages and the Astro integration import @paidia/core, and no package is named paidia (docs/plan.md D148)."
                   }
                 ]
               }
@@ -299,11 +325,15 @@
                   },
                   {
                     "group": ["**/kernel/**", "!**/../kernel/index.ts"],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and @paidia/core/testing/node also kernel/node.ts."
                   },
                   {
                     "group": ["**/model/**", "!**/model/{feature,events,types,model,core-port}.ts"],
                     "message": "The model's record holds the kernel's connection (docs/plan.md D137): a feature reaches the model through FeatureHost and CorePort; of packages/core/model it imports only model.ts, feature.ts, events.ts, types.ts and core-port.ts (cells.ts also since.ts)."
+                  },
+                  {
+                    "group": ["paidia", "paidia/**", "@paidia/core", "@paidia/core/**"],
+                    "message": "The core imports its own files by their path; only the framework packages and the Astro integration import @paidia/core, and no package is named paidia (docs/plan.md D148)."
                   }
                 ]
               }
@@ -338,7 +368,7 @@
                   },
                   {
                     "group": ["**/kernel/**", "!**/../kernel/index.ts"],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and @paidia/core/testing/node also kernel/node.ts."
                   },
                   {
                     "group": [
@@ -346,6 +376,10 @@
                       "!**/model/{feature,events,types,model,core-port,since}.ts"
                     ],
                     "message": "The model's record holds the kernel's connection (docs/plan.md D137): a feature reaches the model through FeatureHost and CorePort; of packages/core/model it imports only model.ts, feature.ts, events.ts, types.ts and core-port.ts (cells.ts also since.ts)."
+                  },
+                  {
+                    "group": ["paidia", "paidia/**", "@paidia/core", "@paidia/core/**"],
+                    "message": "The core imports its own files by their path; only the framework packages and the Astro integration import @paidia/core, and no package is named paidia (docs/plan.md D148)."
                   }
                 ]
               }
@@ -380,7 +414,11 @@
                   },
                   {
                     "group": ["**/kernel/**", "!**/../kernel/index.ts"],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and @paidia/core/testing/node also kernel/node.ts."
+                  },
+                  {
+                    "group": ["paidia", "paidia/**", "@paidia/core", "@paidia/core/**"],
+                    "message": "The core imports its own files by their path; only the framework packages and the Astro integration import @paidia/core, and no package is named paidia (docs/plan.md D148)."
                   }
                 ]
               }
@@ -415,11 +453,15 @@
                   },
                   {
                     "group": ["**/kernel/**", "!**/../kernel/index.ts"],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and @paidia/core/testing/node also kernel/node.ts."
                   },
                   {
                     "group": ["**/core/model/**", "!**/core/model/{feature,events,types,model}.ts"],
                     "message": "The model's record holds the kernel's connection (docs/plan.md D137): outside packages/core/model, code imports only its model.ts, feature.ts, events.ts and types.ts."
+                  },
+                  {
+                    "group": ["paidia", "paidia/**", "@paidia/core", "@paidia/core/**"],
+                    "message": "The core imports its own files by their path; only the framework packages and the Astro integration import @paidia/core, and no package is named paidia (docs/plan.md D148)."
                   }
                 ]
               }
@@ -454,11 +496,15 @@
                   },
                   {
                     "group": ["**/kernel/**", "!**/../kernel/index.ts"],
-                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and paidia/testing also kernel/node.ts."
+                    "message": "The kernel's wall (docs/plan.md D111): outside packages/kernel, code imports only kernel/index.ts; the conformance kit and @paidia/core/testing/node also kernel/node.ts."
                   },
                   {
                     "group": ["**/core/model/**", "!**/core/model/{feature,events,types,model}.ts"],
                     "message": "The model's record holds the kernel's connection (docs/plan.md D137): outside packages/core/model, code imports only its model.ts, feature.ts, events.ts and types.ts."
+                  },
+                  {
+                    "group": ["paidia", "paidia/**", "@paidia/core", "@paidia/core/**"],
+                    "message": "The core imports its own files by their path; only the framework packages and the Astro integration import @paidia/core, and no package is named paidia (docs/plan.md D148)."
                   }
                 ]
               }
@@ -496,6 +542,10 @@
                   {
                     "group": ["**/rpc.ts"],
                     "message": "kernel/rpc.ts is the Node side's raw JSON-RPC driver: only kernel/node.ts and tests import it (docs/plan.md D133)."
+                  },
+                  {
+                    "group": ["paidia", "paidia/**", "@paidia/core", "@paidia/core/**"],
+                    "message": "The core imports its own files by their path; only the framework packages and the Astro integration import @paidia/core, and no package is named paidia (docs/plan.md D148)."
                   }
                 ]
               }
@@ -529,6 +579,10 @@
                       "{paidia,@codemirror,@lezer,shiki,@shikijs,marked}/**"
                     ],
                     "message": "Layers (docs/plan.md D108, D111): the kernel imports packages/protocol, packages/data, the frame's messages and the switches of packages/sandbox, never the model, a feature, the editor, the highlighter or the view."
+                  },
+                  {
+                    "group": ["paidia", "paidia/**", "@paidia/core", "@paidia/core/**"],
+                    "message": "The core imports its own files by their path; only the framework packages and the Astro integration import @paidia/core, and no package is named paidia (docs/plan.md D148)."
                   }
                 ]
               }
@@ -556,6 +610,37 @@
                       "{react,react-dom,preact,vue,svelte,@angular}/**"
                     ],
                     "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": ["paidia", "paidia/**"],
+                    "message": "The npm packages are @paidia/core and one for each framework, @paidia/<name> (docs/plan.md D148): no package is named paidia."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/astro/**", "!packages/astro/**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "{react,react-dom,preact,vue,svelte,solid-js}",
+                      "{react,react-dom,preact,vue,svelte,solid-js,@angular,@solidjs}/**"
+                    ],
+                    "message": "A framework's code lives only in packages/adapters/<name> (docs/plan.md D78, D118, D127)."
+                  },
+                  {
+                    "group": ["../**", "paidia", "paidia/**", "@paidia/**", "!@paidia/core/**"],
+                    "message": "The Astro integration imports the core only through its exports, @paidia/core/… (docs/plan.md D148)."
                   }
                 ]
               }
@@ -585,7 +670,9 @@
                       "../../**",
                       "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
                       "paidia",
-                      "paidia/**"
+                      "paidia/**",
+                      "@paidia/core",
+                      "@paidia/core/**"
                     ],
                     "message": "The protocol layer imports nothing from another package of this repository: the scoped packages stand alone (docs/plan.md D77)."
                   }
@@ -618,7 +705,9 @@
                       "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
                       "!**/../protocol/**",
                       "paidia",
-                      "paidia/**"
+                      "paidia/**",
+                      "@paidia/core",
+                      "@paidia/core/**"
                     ],
                     "message": "Layers (docs/plan.md D132): packages/data is pure data over the protocol and imports only packages/protocol from this repository."
                   }
@@ -651,7 +740,9 @@
                       "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
                       "!**/../protocol/**",
                       "paidia",
-                      "paidia/**"
+                      "paidia/**",
+                      "@paidia/core",
+                      "@paidia/core/**"
                     ],
                     "message": "The worker library imports only packages/protocol from this repository: the scoped packages stand alone (docs/plan.md D77)."
                   }
@@ -685,7 +776,9 @@
                       "!**/../protocol/**",
                       "!**/../sandbox/{frame,network}/policy.ts",
                       "paidia",
-                      "paidia/**"
+                      "paidia/**",
+                      "@paidia/core",
+                      "@paidia/core/**"
                     ],
                     "message": "Layers (docs/plan.md D132): packages/frame imports only packages/protocol and the policies of packages/sandbox (frame/policy.ts, network/policy.ts) from this repository."
                   }
@@ -718,7 +811,9 @@
                       "../{adapters,astro,build,conformance,core,data,element,frame,headers,kernel,markdown,protocol,remote,sandbox,serve,static,testing,themes,view,worker}/**",
                       "!**/../protocol/**",
                       "paidia",
-                      "paidia/**"
+                      "paidia/**",
+                      "@paidia/core",
+                      "@paidia/core/**"
                     ],
                     "message": "Layers (docs/plan.md D132): packages/sandbox imports only packages/protocol from this repository; switch.ts also takes the types that the kernel lends a switch."
                   }
@@ -752,7 +847,9 @@
                       "!**/../protocol/**",
                       "!../frame/**",
                       "paidia",
-                      "paidia/**"
+                      "paidia/**",
+                      "@paidia/core",
+                      "@paidia/core/**"
                     ],
                     "message": "Layers (docs/plan.md D132): packages/sandbox imports only packages/protocol from this repository; switch.ts also takes the types that the kernel lends a switch."
                   }
@@ -786,7 +883,9 @@
                       "!**/../protocol/**",
                       "!../kernel/{admit,frames,sandbox}.ts",
                       "paidia",
-                      "paidia/**"
+                      "paidia/**",
+                      "@paidia/core",
+                      "@paidia/core/**"
                     ],
                     "message": "Layers (docs/plan.md D132): packages/sandbox imports only packages/protocol from this repository; switch.ts also takes the types that the kernel lends a switch."
                   }
@@ -809,12 +908,11 @@
                   {
                     "group": [
                       "../**",
-                      "!**/../element/generated/**",
                       "{paidia,preact,vue,svelte,solid-js,rxjs}",
                       "{paidia,@paidia,@codemirror,@lezer,preact,vue,svelte,solid-js,rxjs,@angular,@solidjs}/**",
-                      "!paidia/{element/define,loader}"
+                      "!@paidia/core/{element,element/define,loader}"
                     ],
-                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89, D127)."
+                    "message": "A framework package imports its framework, @paidia/core/element (the elements and their types), @paidia/core/element/define and @paidia/core/loader, nothing else (docs/plan.md D87, D89, D127, D148)."
                   }
                 ]
               }
@@ -835,12 +933,11 @@
                   {
                     "group": [
                       "../**",
-                      "!**/../element/generated/**",
                       "{paidia,react,react-dom,vue,svelte,solid-js,rxjs}",
                       "{paidia,@paidia,@codemirror,@lezer,react,react-dom,vue,svelte,solid-js,rxjs,@angular,@solidjs}/**",
-                      "!paidia/{element/define,loader}"
+                      "!@paidia/core/{element,element/define,loader}"
                     ],
-                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89, D127)."
+                    "message": "A framework package imports its framework, @paidia/core/element (the elements and their types), @paidia/core/element/define and @paidia/core/loader, nothing else (docs/plan.md D87, D89, D127, D148)."
                   }
                 ]
               }
@@ -861,12 +958,11 @@
                   {
                     "group": [
                       "../**",
-                      "!**/../element/generated/**",
                       "{paidia,react,react-dom,preact,svelte,solid-js,rxjs}",
                       "{paidia,@paidia,@codemirror,@lezer,react,react-dom,preact,svelte,solid-js,rxjs,@angular,@solidjs}/**",
-                      "!paidia/{element/define,loader}"
+                      "!@paidia/core/{element,element/define,loader}"
                     ],
-                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89, D127)."
+                    "message": "A framework package imports its framework, @paidia/core/element (the elements and their types), @paidia/core/element/define and @paidia/core/loader, nothing else (docs/plan.md D87, D89, D127, D148)."
                   }
                 ]
               }
@@ -887,12 +983,11 @@
                   {
                     "group": [
                       "../**",
-                      "!**/../element/generated/**",
                       "{paidia,react,react-dom,preact,vue,solid-js,rxjs}",
                       "{paidia,@paidia,@codemirror,@lezer,react,react-dom,preact,vue,solid-js,rxjs,@angular,@solidjs}/**",
-                      "!paidia/{element/define,loader}"
+                      "!@paidia/core/{element,element/define,loader}"
                     ],
-                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89, D127)."
+                    "message": "A framework package imports its framework, @paidia/core/element (the elements and their types), @paidia/core/element/define and @paidia/core/loader, nothing else (docs/plan.md D87, D89, D127, D148)."
                   }
                 ]
               }
@@ -913,12 +1008,11 @@
                   {
                     "group": [
                       "../**",
-                      "!**/../element/generated/**",
                       "{paidia,react,react-dom,preact,vue,svelte,solid-js}",
                       "{paidia,@paidia,@codemirror,@lezer,react,react-dom,preact,vue,svelte,solid-js,@solidjs}/**",
-                      "!paidia/{element/define,loader}"
+                      "!@paidia/core/{element,element/define,loader}"
                     ],
-                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89, D127)."
+                    "message": "A framework package imports its framework, @paidia/core/element (the elements and their types), @paidia/core/element/define and @paidia/core/loader, nothing else (docs/plan.md D87, D89, D127, D148)."
                   }
                 ]
               }
@@ -939,12 +1033,11 @@
                   {
                     "group": [
                       "../**",
-                      "!**/../element/generated/**",
                       "{paidia,react,react-dom,preact,vue,svelte,rxjs}",
                       "{paidia,@paidia,@codemirror,@lezer,react,react-dom,preact,vue,svelte,rxjs,@angular}/**",
-                      "!paidia/{element/define,loader}"
+                      "!@paidia/core/{element,element/define,loader}"
                     ],
-                    "message": "A wrapper imports its framework, the element's generated types, paidia/element/define and paidia/loader, nothing else (docs/plan.md D87, D89, D127)."
+                    "message": "A framework package imports its framework, @paidia/core/element (the elements and their types), @paidia/core/element/define and @paidia/core/loader, nothing else (docs/plan.md D87, D89, D127, D148)."
                   }
                 ]
               }

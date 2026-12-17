@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 "use client";
 /**
- * `paidia/react` (docs/plan.md D87, D127, D124): the four elements as React
+ * `@paidia/react` (docs/plan.md D87, D127, D124): the four elements as React
  * components (`Playground`, `PlaygroundOutput`, `PlaygroundItems`, `PlaygroundControl`), typed props,
  * events and slots (`runIcon`, `toolbarSlot`, …), the hooks, `itemView` and `controlView` (a React
  * component as the view of an item kind or a control), and the JSX types of the bare elements. The components
@@ -10,7 +10,7 @@
  *   <Playground language="python" value={code} onChange={setCode} />
  *
  * React 19 or later; the file is a client module, so a server component imports
- * it and passes `<StaticCode>` (`paidia/react/server`) as children.
+ * it and passes `<StaticCode>` (`@paidia/react/server`) as children.
  */
 import "./generated/jsx.ts";
 
@@ -23,4 +23,4 @@ export {
   itemView,
   type SiteItem,
 } from "./views.ts";
-export type { PlaygroundModel, PlaygroundSnapshot } from "../../element/generated/elements.ts";
+export type { PlaygroundModel, PlaygroundSnapshot } from "@paidia/core/element";

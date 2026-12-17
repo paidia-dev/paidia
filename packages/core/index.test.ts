@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as core from "./index.ts";
 
 /**
- * `paidia/core`'s export list (D69, D137). The core's port is no export: no function that makes
+ * `@paidia/core`'s export list (D69, D137). The core's port is no export: no function that makes
  * a feature the core's own, and not its type. A built-in feature exported here is the core's own
  * object, so a site that bundles it and calls `use()` installs the same feature.
  */
@@ -35,7 +35,7 @@ const CORE_EXPORTS = [
   "webStorage",
 ];
 
-describe("paidia/core's entry (D137)", () => {
+describe("@paidia/core's entry (D137)", () => {
   it("exports exactly its list, nothing of the core's port among it", () => {
     expect(Object.keys(core).sort()).toEqual(CORE_EXPORTS);
     expect(Object.keys(core).filter((name) => /^(core|isCore)/.test(name))).toEqual([]);

@@ -75,7 +75,7 @@ ${manifest.name} as a Paidia language package: a built directory in \`cdn/\`
 (\`index.json\`, the package's manifest, grammar and examples, its worker files under
 \`blobs/\`). Serve \`cdn/\` from a site, or put the package in a site's build with
 \`paidia site <out> node_modules/${name}\`, or point \`data-sources\` of
-\`paidia/embed\` at \`https://cdn.jsdelivr.net/npm/${name}@${version}/cdn/\`.
+\`@paidia/core/embed\` at \`https://cdn.jsdelivr.net/npm/${name}@${version}/cdn/\`.
 Licence: ${manifest.license}.
 `,
   );

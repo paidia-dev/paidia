@@ -1,5 +1,5 @@
 /**
- * `paidia/static` (docs/plan.md D86): a playground as HTML, for a
+ * `@paidia/core/static` (docs/plan.md D86): a playground as HTML, for a
  * server, a build or an edge runtime. Pure strings: no DOM, no window, no
  * files. The element upgrades what this writes, and the page reads well
  * before it does, and without it:
@@ -11,7 +11,7 @@
  *   </paidia-playground>
  *
  * The code is coloured by the tokens of a highlighter the caller passes
- * (`Highlighter.tokenize` of `paidia/highlight`), marked as
+ * (`Highlighter.tokenize` of `@paidia/core/highlight`), marked as
  * `parseFence` and `resolveMarkers` say, in classes, never `style`
  * attributes. Precomputed outputs go in a template (JSON the HTML parser
  * reads as no markup, for the element to seed) and, as `itemsToHtml` draws

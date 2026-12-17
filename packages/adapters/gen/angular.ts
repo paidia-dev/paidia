@@ -171,7 +171,7 @@ let defined: Promise<unknown> | undefined;
  */
 export function defineElements(): Promise<void> {
   if (typeof customElements === "undefined") return Promise.resolve();
-  defined ??= import("paidia/element/define");
+  defined ??= import("@paidia/core/element/define");
   return defined.then(() => undefined);
 }
 
@@ -187,7 +187,7 @@ export function angularComponents(): string {
   const elementImport = `import type { ${[
     ...all.flatMap((e) => [e.element, `${e.className}EventMap`]),
     ...names,
-  ].join(", ")} } from "../../../element/generated/elements.ts";`;
+  ].join(", ")} } from "@paidia/core/element";`;
   return `${HEADER("the Angular component of each element")}
 import {
   afterNextRender,

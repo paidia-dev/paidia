@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * `paidia/angular` (docs/plan.md D89, D127): the four elements as standalone components on
+ * `@paidia/angular` (docs/plan.md D89, D127): the four elements as standalone components on
  * their own selectors (`Playground`, `PlaygroundOutput`, `PlaygroundItems`,
  * `PlaygroundControl`), with signal inputs, `output()`s and `value = model<string>()`, so a
  * template needs no `CUSTOM_ELEMENTS_SCHEMA`, is type-checked and works zoneless; signals
@@ -26,7 +26,7 @@ import type {
   PaidiaPlaygroundElement,
   PlaygroundModel,
   PlaygroundSnapshot,
-} from "../../element/generated/elements.ts";
+} from "@paidia/core/element";
 
 export * from "./generated/components.ts";
 export {
@@ -39,7 +39,7 @@ export {
 
 // The elements' interfaces and the maps of their events come with the components:
 // `event as PaidiaPlaygroundEventMap["playground-change"]` types a handler in a template.
-export type { PlaygroundModel, PlaygroundSnapshot } from "../../element/generated/elements.ts";
+export type { PlaygroundModel, PlaygroundSnapshot } from "@paidia/core/element";
 
 /** What names a playground: its model, its element, or a view child's `ElementRef`. */
 export type PlaygroundSource =

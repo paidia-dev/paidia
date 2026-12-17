@@ -18,7 +18,7 @@
  * when the view is destroyed. The item is frozen and checked by its schema first.
  */
 import { type Component, createApp, h, type Raw, type ShallowRef, shallowRef, Teleport } from "vue";
-import type { Item } from "../../element/generated/elements.ts";
+import type { Item } from "@paidia/core/element";
 import { ownerOf } from "./portals.ts";
 
 /** An item as the view gets it: frozen, its data as the schema says. */

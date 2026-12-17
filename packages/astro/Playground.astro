@@ -1,22 +1,22 @@
 ---
 /**
- * `paidia/astro/Playground.astro` (docs/plan.md D86): a playground
+ * `@paidia/astro/Playground.astro` (docs/plan.md D86): a playground
  * written in a page, rendered at build time as the static view (the code
  * coloured by the language's grammar, marked, with its precomputed outputs)
  * for the element to upgrade. No island, no framework runtime.
  *
  *   <Playground language="python" code={"print(1)"} markers={"{1}"} id="one" />
  *
- * Needs the integration (`paidia/astro`), which tells it where the
+ * Needs the integration (`@paidia/astro`), which tells it where the
  * playgrounds directory is. `code` and `markers` are the fence's own, and the
  * other props are what a fence may set (`StaticAttributes`, the attribute
  * table's `content.static`; docs/fences.md), `editor` one of its row's `values`;
  * `outputs` are snapshots computed in advance.
  */
 import config from "virtual:paidia";
-import type { ATTRIBUTES } from "paidia/data";
-import { fencesFor } from "paidia/remark";
-import type { StaticAttributes } from "paidia/static";
+import type { ATTRIBUTES } from "@paidia/core/data";
+import { fencesFor } from "@paidia/core/remark";
+import type { StaticAttributes } from "@paidia/core/static";
 
 interface Props extends StaticAttributes {
   language: string;

@@ -1,6 +1,6 @@
 // What an import of packages/ may name, held by `biome.json` and the no-*-import.grit rules beside
-// this file: the kernel's wall (docs/plan.md D111), the layers (D132), a wrapper's imports (D87)
-// and the closed model (D137).
+// this file: the kernel's wall (docs/plan.md D111), the layers (D132), a wrapper's imports (D87),
+// the closed model (D137) and the npm packages' names (D148).
 // One run of Biome, with the repository's own configuration, over files that hold only imports: no
 // other test shows that a path is refused, and the wall is a part of the sandbox.
 import { readdirSync, readFileSync } from "node:fs";
@@ -50,6 +50,8 @@ const files: Record<string, { passes: string[]; refused: string[] }> = {
     ],
     refused: [
       ...["../kernel/x.ts", "../kernel/node.ts", "react", ...crooked("../"), ...computed],
+      // The core imports its own files by their path, and no package is named paidia (D148).
+      ...["@paidia/core", "@paidia/core/headers", "paidia", "paidia/build"],
       ...["./y.test.ts", "../core/kernel-fake.ts", "../core/features/node-rig.ts"],
       'export * from "../kernel/x.ts";',
       'export type { T } from "../kernel/x.ts";',
@@ -59,9 +61,27 @@ const files: Record<string, { passes: string[]; refused: string[] }> = {
       'export const x = require("../kernel/x.ts");',
     ],
   },
+  // The Astro integration: the core through its exports alone (D148), its tests through paths.
   "packages/astro/X.astro": {
-    passes: ["../kernel/index.ts"],
-    refused: ["../kernel/x.ts", "./../kernel/x.ts"],
+    passes: ["@paidia/core/remark", "@paidia/core/static", "virtual:paidia", "./satteri.ts"],
+    refused: [
+      ...["../kernel/index.ts", "../kernel/x.ts", "./../kernel/x.ts", "../markdown/remark.ts"],
+      ...["paidia/astro", "@paidia/protocol", "@paidia/solid", "solid-js"],
+    ],
+  },
+  "packages/astro/x.ts": {
+    passes: ["@paidia/core/build", "@paidia/core/headers", "./satteri.ts", "node:http"],
+    refused: ["../build/verify.ts", "../protocol/schema.ts", "paidia", "@paidia/react", "react"],
+  },
+  "packages/astro/x.test.ts": { passes: ["../build/verify.ts", "./index.ts"], refused: [] },
+  // Outside packages/: the npm packages by their names, none named paidia (D148).
+  "tests/x.ts": {
+    passes: ["@paidia/core/testing", "@paidia/core/element"],
+    refused: ["paidia", "paidia/testing"],
+  },
+  "tests/consumers/vite/x.ts": {
+    passes: ["@paidia/react", "@paidia/core/element/define", "react"],
+    refused: ["paidia/react", "paidia/element/define"],
   },
   "packages/conformance/x.ts": {
     passes: ["../kernel/node.ts", "../kernel/index.ts"],
@@ -170,12 +190,10 @@ for (const [layer, may] of Object.entries(LAYERS)) {
         "solid-js",
         "@angular/core",
         ...(layer === "kernel"
-          ? [
-              ...["paidia/core", "@codemirror/view"],
-              ...(driver ? [] : [up === "../" ? "./rpc.ts" : "../rpc.ts"]),
-            ]
+          ? ["@codemirror/view", ...(driver ? [] : [up === "../" ? "./rpc.ts" : "../rpc.ts"])]
           : []),
-        ...(["kernel", ...ENTRY].includes(layer) ? [] : ["paidia/data"]),
+        // Inside the core, a file of it by its path; no package is named paidia (D148).
+        ...["@paidia/core", "@paidia/core/data", "paidia/data"],
         ...crooked(up).map((path) =>
           // From the kernel the wall is the other way round.
           layer === "kernel" ? path.replaceAll("core", "data").replaceAll("kernel", "core") : path,
@@ -196,16 +214,17 @@ const own: Record<string, string[]> = {
 for (const [name, framework] of Object.entries(own)) {
   files[`packages/adapters/${name}/x.ts`] = {
     passes: [
-      ...["../../element/generated/elements.ts", "./generated/x.ts", "./y.ts"],
-      ...["paidia/element/define", "paidia/loader", ...framework],
+      ...["./generated/x.ts", "./y.ts", "@paidia/core/element"],
+      ...["@paidia/core/element/define", "@paidia/core/loader", ...framework],
     ],
     refused: [
       ...["../../element/playground.ts", "../../kernel/index.ts", "../gen/x.ts"],
-      "../../element/generated/../playground.ts",
+      ...["../../element/generated/elements.ts", "../../element/generated/../playground.ts"],
       "./generated/../../../kernel/x.ts",
       "./../../kernel/x.ts",
       name === "preact" ? "./../react/index.ts" : "./../preact/index.ts",
-      ...["paidia", "paidia/element", "@paidia/protocol", "@codemirror/view"],
+      ...["paidia", "paidia/element", "@paidia/core", "@paidia/core/build"],
+      ...["@paidia/core/element/../../dist/kernel/x.js", "@paidia/protocol", "@codemirror/view"],
       ...Object.entries(own).flatMap(([other, names]) => (other === name ? [] : names)),
     ],
   };

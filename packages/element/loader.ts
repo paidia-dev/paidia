@@ -2,9 +2,9 @@
 /**
  * Loads the elements from a CDN with every file checked (docs/plan.md D88):
  *
- *   import { defineFrom } from "paidia/loader";
+ *   import { defineFrom } from "@paidia/core/loader";
  *   const { configure } = await defineFrom(
- *     "https://cdn.jsdelivr.net/npm/paidia@1.0.0/cdn/element/",
+ *     "https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/cdn/element/",
  *     { integrity: "sha384-…" },   // of element/chunks.json
  *   );
  *

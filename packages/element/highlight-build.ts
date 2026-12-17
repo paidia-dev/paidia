@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * `paidia/highlight` (docs/plan.md D112, D121), for a build or a bundler: `highlight()`, the
+ * `@paidia/core/highlight` (docs/plan.md D112, D121), for a build or a bundler: `highlight()`, the
  * ranges, and the `Highlighter` that colours code at build time. A page loads `highlight.ts`
  * instead, whose chunks hold no translator. Here `new Highlighter(grammars)` translates a
  * grammar's patterns when it is given neither compiled patterns nor a `translate` function,

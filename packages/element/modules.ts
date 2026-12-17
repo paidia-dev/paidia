@@ -89,7 +89,7 @@ export const MODULES = {
   },
   controls: {
     holds:
-      "`paidia/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116)",
+      "`@paidia/core/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116)",
     by: [
       "a view with controls (`<paidia-playground>`, `<paidia-output controls>`)",
       "a page's script that imports `controls.js`",
@@ -153,7 +153,7 @@ export const MODULES = {
     reach: "kernel",
   },
   control: {
-    holds: "`<paidia-control>`: one control drawn or wrapped, on `paidia/controls`",
+    holds: "`<paidia-control>`: one control drawn or wrapped, on `@paidia/core/controls`",
     by: ["`<paidia-control>`"],
     loads: "near",
     needs: ["define", "controls"],
@@ -283,7 +283,7 @@ export const MODULES = {
       "the editor",
       "uncoloured static code in a mounted view (`tokens()`)",
       "a code item",
-      "`paidia/highlight`",
+      "`@paidia/core/highlight`",
     ],
     loads: "mount",
     needs: ["pane"],
@@ -303,7 +303,7 @@ export const MODULES = {
     holds: "the translator (D121): Oniguruma patterns to JavaScript expressions, `oniguruma-to-es`",
     by: [
       "a package whose manifest lists no usable compiled grammar",
-      "`new Highlighter(grammars)` from `paidia/highlight`, given no `compiled` or `translate`",
+      "`new Highlighter(grammars)` from `@paidia/core/highlight`, given no `compiled` or `translate`",
     ],
     loads: "mount",
     needs: ["highlighter"],
@@ -728,7 +728,7 @@ export const MODULES = {
     reach: "page",
   },
   index: {
-    holds: "`paidia/element`: the classes without defining them, `configure`, `upgrade()`",
+    holds: "`@paidia/core/element`: the classes without defining them, `configure`, `upgrade()`",
     by: ["a page's script that imports `index.js`"],
     loads: "parse",
     needs: [],
@@ -748,7 +748,7 @@ export const MODULES = {
   },
   "highlight-build": {
     holds:
-      "`paidia/highlight`, for a build or a bundler: the same, and the `Highlighter` that colours code at build time, translating a grammar's patterns itself (D121)",
+      "`@paidia/core/highlight`, for a build or a bundler: the same, and the `Highlighter` that colours code at build time, translating a grammar's patterns itself (D121)",
     by: ["a page's script that imports `highlight-build.js`"],
     loads: "parse",
     needs: [],
@@ -757,7 +757,7 @@ export const MODULES = {
     reach: "page",
   },
   "items-api": {
-    holds: "`paidia/items`: items checked and printed, no DOM",
+    holds: "`@paidia/core/items`: items checked and printed, no DOM",
     by: ["a page's script that imports `items.js`"],
     loads: "parse",
     needs: ["define"],

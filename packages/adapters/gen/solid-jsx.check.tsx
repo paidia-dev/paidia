@@ -1,5 +1,5 @@
 // Type check only (`tsc`): the bare elements are known to Solid's JSX, with their attributes.
-import "../../element/generated/solid.d.ts";
+import "../solid/generated/elements.d.ts";
 
 export const accepted = (
   <>

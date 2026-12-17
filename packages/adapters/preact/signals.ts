@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * `paidia/preact/signals` (docs/plan.md D127): the model's `select()` slices as
+ * `@paidia/preact/signals` (docs/plan.md D127): the model's `select()` slices as
  * `@preact/signals-core` signals, for a Preact site already on signals. A signal listens to the
  * model only while something watches it (the signal's `watched` and `unwatched` options), so an
  * unread one costs nothing and a component or effect that reads `.value` re-runs on the slice
@@ -13,7 +13,7 @@ import type {
   PaidiaPlaygroundElement,
   PlaygroundModel,
   PlaygroundSnapshot,
-} from "../../element/generated/elements.ts";
+} from "@paidia/core/element";
 
 /** A model, or a signal of one (`elementPlayground` gives one). */
 export type ModelSource = PlaygroundModel | ReadonlySignal<PlaygroundModel | undefined>;

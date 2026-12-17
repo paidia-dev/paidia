@@ -3,7 +3,7 @@
  * D65): HTML whose spans carry the `pg-t-*` classes, which `playground.css`
  * colours inside an element of class `pg-code` (or `pg`). Loads the package's
  * manifest and grammar only, never an engine (D5). This is the entry a page loads
- * (`highlight.js`); `paidia/highlight`, for a build or a bundler, is `highlight-build.ts`.
+ * (`highlight.js`); `@paidia/core/highlight`, for a build or a bundler, is `highlight-build.ts`.
  */
 import { highlighterOf, type Token } from "../core/highlight.ts";
 import { catalog } from "../kernel/index.ts";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * `paidia/svelte` (docs/plan.md D89, D127): the four elements as Svelte 5
+ * `@paidia/svelte` (docs/plan.md D89, D127): the four elements as Svelte 5
  * components (`Playground`, `PlaygroundOutput`, `PlaygroundItems`, `PlaygroundControl`), shipped as
  * source (the site's build compiles them), their props, the helpers that
  * read the model's snapshot, and `itemView` and `controlView` (a Svelte component as the view of an
@@ -9,7 +9,7 @@
  *
  *   <Playground language="python" bind:value onitems={(d) => log(d)} />
  *
- * `paidia/types/svelte` types the bare elements instead.
+ * `@paidia/svelte/types` types the bare elements instead.
  */
 export { default as Playground } from "./generated/Playground.svelte";
 export { default as PlaygroundControl } from "./generated/PlaygroundControl.svelte";
@@ -29,4 +29,4 @@ export {
   itemView,
   type SiteItem,
 } from "./views.ts";
-export type { PlaygroundModel, PlaygroundSnapshot } from "../../element/generated/elements.ts";
+export type { PlaygroundModel, PlaygroundSnapshot } from "@paidia/core/element";

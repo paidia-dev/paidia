@@ -1,10 +1,10 @@
 /**
- * `paidia/testing` under Node (the `node` export condition, docs/plan.md D111): the browser
- * tests' helpers (./index.ts), and the kernel's Node entry for a package's own tests of its
- * workers: an `Engine` with a `Launcher` the test injects, and `readerToken()`, which stands
- * for the reader's action and is refused wherever `document` exists. No browser chunk holds it.
+ * `@paidia/core/testing/node` (docs/plan.md D111, D148): the kernel's Node entry, for a package's
+ * own tests of its workers: an `Engine` with a `Launcher` the test injects, and `readerToken()`,
+ * which stands for the reader's action and is refused wherever `document` exists. Its export has
+ * the `node` condition and no `default`, so a browser build cannot resolve it, and no browser
+ * chunk holds it. The browser tests' helpers are `@paidia/core/testing` (./index.ts).
  */
-export * from "./index.ts";
 export {
   Engine,
   type EngineOptions,

@@ -20,7 +20,7 @@
 import { type ComponentType, createElement } from "react";
 import { createPortal } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import type { Item } from "../../element/generated/elements.ts";
+import type { Item } from "@paidia/core/element";
 import { ownerOf } from "./portals.ts";
 
 /** What a view gives back to the framework. */

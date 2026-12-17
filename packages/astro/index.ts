@@ -1,7 +1,7 @@
 /**
  * The Astro integration (docs/plan.md §5, D68):
  *
- *   import paidia from "paidia/astro";
+ *   import paidia from "@paidia/astro";
  *   export default defineConfig({
  *     integrations: [paidia({ dir: process.env.PLAYGROUNDS, base: "/paidia/" })],
  *   });
@@ -46,18 +46,21 @@
  * hooks' parameters are loose enough that Astro's own contexts fit them
  * (`astro check` over tests/consumer, in `checks.consumer`).
  */
-import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
-import { copyInto, joinBase } from "../build/copy-site.ts";
-import { checkSandboxRecord, type SandboxBuild } from "../build/sandbox-record.ts";
-import { precomputeSite } from "../build/precompute.ts";
-import { verifySite } from "../build/verify.ts";
-import { report } from "../conformance/findings.ts";
-import type { Host, RenderOptions } from "../headers/index.ts";
-import { remarkPlaygrounds } from "../markdown/remark.ts";
-import { array, formatIssues, refine, string, validate } from "../protocol/schema.ts";
-import { serveDirectory, toNodeHandler } from "../serve/index.ts";
+import {
+  checkSandboxRecord,
+  copyInto,
+  formatFindings,
+  inlineScriptHashes,
+  joinUrlPath,
+  precomputeSite,
+  type SandboxBuild,
+  verifySite,
+} from "@paidia/core/build";
+import type { Host, RenderOptions } from "@paidia/core/headers";
+import { remarkPlaygrounds } from "@paidia/core/remark";
+import { serveDirectory, toNodeHandler } from "@paidia/core/serve";
 import { satteriPlaygrounds } from "./satteri.ts";
 
 export interface Options {
@@ -127,40 +130,6 @@ interface BuildDoneContext {
 }
 type Handler = (request: IncomingMessage, response: ServerResponse, next: () => void) => void;
 
-/** A hash as Astro's `scriptDirective.hashes` takes it: the only source this option writes. */
-const SHA256 = /^sha256-[A-Za-z0-9+/]{43}=$/;
-
-/**
- * `inlineScripts`: a script's text or its `sha256-` hash; never its element, a source or another
- * hash, which a policy would read as something else or not at all. A text holds no carriage return:
- * the HTML parser makes it a line feed, so the browser's hash would not be this one.
- */
-const INLINE_SCRIPTS = array(
-  refine(string({ minLength: 1 }), (text) => {
-    if (SHA256.test(text)) return undefined;
-    const first = text.trimStart().split(/\s/, 1)[0] ?? "";
-    return /^sha\d+-/i.test(first)
-      ? "a hash is sha256- and 44 characters of base64"
-      : /^'[^'\s]*'$|^nonce-/i.test(first)
-        ? "a script's text or its sha256- hash, not a source of the policy"
-        : text.includes("\r")
-          ? "a script's text without a carriage return: the HTML parser makes it a line feed, and the hash would not match"
-          : /<\/?script\b/i.test(text)
-            ? "the script's text, not its <script> element"
-            : undefined;
-  }),
-);
-
-/** The `sha256-` source of each of `inlineScripts`: a hash as given, a text hashed. */
-function inlineScriptHashes(scripts: unknown): string[] {
-  const checked = validate(INLINE_SCRIPTS, scripts);
-  if (!checked.ok)
-    throw new TypeError(`paidia({ inlineScripts }): ${formatIssues(checked.issues)}`);
-  return checked.value.map((text) =>
-    SHA256.test(text) ? text : `sha256-${createHash("sha256").update(text).digest("base64")}`,
-  );
-}
-
 /** The Vite plugin behind `virtual:paidia`: the directory and its URL base. */
 function configModule(value: { dir: string; base: string }) {
   const id = "virtual:paidia";
@@ -173,15 +142,17 @@ function configModule(value: { dir: string; base: string }) {
 }
 
 export default function paidia(options: Options) {
-  const base = joinBase(options.base ?? "/paidia/");
+  const base = joinUrlPath(options.base ?? "/paidia/");
   const hashes =
-    options.inlineScripts === undefined ? [] : inlineScriptHashes(options.inlineScripts);
+    options.inlineScripts === undefined
+      ? []
+      : inlineScriptHashes(options.inlineScripts, "paidia({ inlineScripts })");
   let url = base;
   return {
     name: "paidia",
     hooks: {
       "astro:config:setup": async ({ config, updateConfig }: SetupContext) => {
-        url = joinBase(config.base ?? "/", base);
+        url = joinUrlPath(config.base ?? "/", base);
         // The directory and the site must hold the same sandbox, or the page would refuse its frames.
         checkSandboxRecord(options.dir, options.sandbox);
         // `<Playground>` (./Playground.astro) learns where the directory is from this module.
@@ -236,10 +207,10 @@ export default function paidia(options: Options) {
         const findings = await verifySite(site, { ...render, host, directory: base });
         const failed = findings.filter((f) => !f.ok);
         if (failed.length === 0) logger?.info(`verified for ${host}: ${findings.length} checks`);
-        else if (options.verify === "warn") logger?.warn(report(failed));
+        else if (options.verify === "warn") logger?.warn(formatFindings(failed));
         else
           throw new Error(
-            `the site does not serve the playgrounds as ${host === "none" ? "a host with no headers" : host} would:\n${report(failed)}`,
+            `the site does not serve the playgrounds as ${host === "none" ? "a host with no headers" : host} would:\n${formatFindings(failed)}`,
           );
       },
     },

@@ -75,7 +75,8 @@ export function webTypes(): string {
   return `${JSON.stringify(
     {
       $schema: "https://json.schemastore.org/web-types",
-      name: "paidia",
+      // The npm package that ships the file (docs/plan.md D148).
+      name: "@paidia/core",
       version: version(),
       "description-markup": "markdown",
       contributions: {

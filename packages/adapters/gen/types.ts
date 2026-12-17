@@ -2,7 +2,7 @@
  * The JSX and framework types of the bare elements (docs/plan.md D87): what a
  * site's type checker needs to accept `<paidia-playground language="x">` in React,
  * Preact, Solid, Vue templates and Svelte. Printed from the elements' API;
- * the files import the generated interfaces (`packages/element/generated/elements.ts`).
+ * the files import the generated interfaces from `@paidia/core/element` (D148).
  */
 import { HEADER } from "./element-types.ts";
 import { allImports, type ElementModel, elements } from "./model.ts";
@@ -36,7 +36,7 @@ export function reactJsx(): string {
   const all = elements();
   return `${HEADER("React's JSX types of the bare elements")}
 import type { DetailedHTMLProps, HTMLAttributes } from "react";
-${importFrom(all, "../../../element/generated/elements.ts", { element: true, attributes: true })}
+${importFrom(all, "@paidia/core/element", { element: true, attributes: true })}
 
 type Tag<E extends HTMLElement, A> = DetailedHTMLProps<HTMLAttributes<E>, E> & A;
 
@@ -55,7 +55,7 @@ export function preactJsx(): string {
   const all = elements();
   return `${HEADER("Preact's JSX types of the bare elements")}
 import type { HTMLAttributes } from "preact";
-${importFrom(all, "../../../element/generated/elements.ts", { element: true, attributes: true })}
+${importFrom(all, "@paidia/core/element", { element: true, attributes: true })}
 
 declare module "preact" {
   namespace JSX {
@@ -67,12 +67,12 @@ ${tags(all, (e) => `HTMLAttributes<${e.element}> & ${e.className}Attributes`, " 
 `;
 }
 
-/** `packages/element/generated/solid.d.ts`, exported as `paidia/types/solid`. */
+/** `packages/adapters/solid/generated/elements.d.ts`, exported as `@paidia/solid/types`. */
 export function solidJsx(): string {
   const all = elements();
   return `${HEADER("Solid's JSX types of the bare elements")}
 import type { JSX } from "@solidjs/web";
-${importFrom(all, "./elements.js", { element: true, attributes: true })}
+${importFrom(all, "@paidia/core/element", { element: true, attributes: true })}
 
 declare module "@solidjs/web" {
   namespace JSX {
@@ -90,7 +90,7 @@ const pascalEvent = (event: string) =>
     .map((p) => (p[0] ?? "").toUpperCase() + p.slice(1))
     .join("");
 
-/** `packages/element/generated/vue.d.ts`, exported as `paidia/types/vue`. */
+/** `packages/adapters/vue/generated/elements.d.ts`, exported as `@paidia/vue/types`. */
 export function vueTypes(): string {
   const all = elements();
   const events = (e: ElementModel) =>
@@ -99,7 +99,7 @@ export function vueTypes(): string {
       .join("");
   return `${HEADER("Vue's global components for the bare elements")}
 import type { DefineComponent } from "vue";
-${importFrom(all, "./elements.js", { attributes: true, properties: true, details: true })}
+${importFrom(all, "@paidia/core/element", { attributes: true, properties: true, details: true })}
 
 declare module "vue" {
   interface GlobalComponents {
@@ -109,7 +109,7 @@ ${tags(all, (e) => `DefineComponent<${e.className}Attributes & ${e.className}Pro
 `;
 }
 
-/** `packages/element/generated/svelte.d.ts`, exported as `paidia/types/svelte`. */
+/** `packages/adapters/svelte/generated/elements.d.ts`, exported as `@paidia/svelte/types`. */
 export function svelteTypes(): string {
   const all = elements();
   const events = (e: ElementModel) =>
@@ -118,7 +118,7 @@ export function svelteTypes(): string {
       .join("");
   return `${HEADER("Svelte's element types of the bare elements")}
 import type { HTMLAttributes } from "svelte/elements";
-${importFrom(all, "./elements.js", { element: true, attributes: true, details: true })}
+${importFrom(all, "@paidia/core/element", { element: true, attributes: true, details: true })}
 
 declare module "svelte/elements" {
   interface SvelteHTMLElements {

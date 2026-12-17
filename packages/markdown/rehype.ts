@@ -1,5 +1,5 @@
 /**
- * A rehype plugin (`paidia/rehype`; docs/plan.md D86): a
+ * A rehype plugin (`@paidia/core/rehype`; docs/plan.md D86): a
  * `<pre><code class="language-x">` becomes a `<paidia-playground>` when its
  * meta says `playground`. For HTML a generator already wrote, and for the
  * unified pipeline after `remark-rehype`, which keeps a fence's meta in the

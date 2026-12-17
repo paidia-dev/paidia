@@ -49,7 +49,7 @@ export interface SiteItemViewHandle<T> extends Omit<ItemView, "update"> {
 export interface ItemViewSpec<T> {
   /** `application/vnd.<package>.<name>+json`. */
   kind: string;
-  /** Checks the item's data (`schema` of `paidia/items`); required. */
+  /** Checks the item's data (`schema` of `@paidia/core/items`); required. */
   schema: Schema<T>;
   /** Draws the item into `host`. */
   view(host: HTMLElement, item: SiteItem<T>, ctx: SiteItemCtx): SiteItemViewHandle<T>;
@@ -73,7 +73,7 @@ const specSchema = object(
     schema: refine(unknown(), (value) =>
       typeof (value as Partial<Schema<unknown>> | null)?.check === "function"
         ? undefined
-        : "expected a schema of `paidia/items`: it checks the item's data before the view sees it",
+        : "expected a schema of `@paidia/core/items`: it checks the item's data before the view sees it",
     ),
     view: func("a function, view(host, item, ctx)"),
   },

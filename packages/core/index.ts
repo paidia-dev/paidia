@@ -1,5 +1,5 @@
 /**
- * `paidia/core` (docs/plan.md D69): the framework-free model and what it
+ * `@paidia/core` (docs/plan.md D69): the framework-free model and what it
  * stands on, for a page or a framework that draws its own interface.
  *
  *   const pg = createPlayground({ language: "ocaml", code });

@@ -1,5 +1,5 @@
 /**
- * A remark plugin (`paidia/remark`; docs/plan.md D86): a fenced
+ * A remark plugin (`@paidia/core/remark`; docs/plan.md D86): a fenced
  * code block whose meta says `playground` becomes a `<paidia-playground>` for
  * its language, in the notation of docs/fences.md. For unified, MDX,
  * Docusaurus, Starlight and Astro's unified processor (Sätteri's is

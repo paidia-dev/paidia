@@ -18,7 +18,7 @@ describe("the paths a document names (docs/plan.md D144)", () => {
   });
 
   test("a pattern, an entry of a package, a path from the root and an extension pass", () => {
-    expect(unknown("`kernel/<id>.ts` `*.ts` `paidia/nope.css` `/x.js` `.d.ts`")).toEqual([]);
+    expect(unknown("`kernel/<id>.ts` `*.ts` `@paidia/core/nope.css` `/x.js` `.d.ts`")).toEqual([]);
   });
 
   test.each(Object.keys(ELSEWHERE))("%s passes only because ELSEWHERE lists it", (name) => {

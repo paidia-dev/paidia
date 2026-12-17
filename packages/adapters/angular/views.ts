@@ -27,7 +27,7 @@ import {
   type InputSignal,
   type Type,
 } from "@angular/core";
-import type { Item } from "../../element/generated/elements.ts";
+import type { Item } from "@paidia/core/element";
 import { ownerOf } from "./portals.ts";
 
 /** An item as the view gets it: frozen, its data as the schema says. */

@@ -2,7 +2,7 @@
  * Highlighting from a package's TextMate grammar (docs/plan.md D9), with
  * Shiki's tokenizer primitives (`@shikijs/primitive`: no HTML printer, no `hast`) and its
  * JavaScript regex engine: no WebAssembly, no eval, so it runs on a page under a strict
- * policy, before anything is activated. It is `paidia/highlight` (D112), off the static
+ * policy, before anything is activated. It is `@paidia/core/highlight` (D112), off the static
  * path: `upgrade()` and the static view never load it.
  *
  * Colours are classes, never inline styles: Shiki's CSS-variables theme maps

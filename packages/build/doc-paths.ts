@@ -23,8 +23,9 @@
  * - blocks of code;
  * - a pattern (`<id>.json`, `*.ts`) and a URL;
  * - a word that starts with `/`: the path of a URL (`/paidia/`), of a server (`/tmp`) or of an
- *   entry of an npm package (`/types/vue`);
- * - an entry of a package by its full name (`paidia/astro`, `@paidia/worker`);
+ *   entry of an npm package (`/static.css`);
+ * - an entry of a package by its full name (`@paidia/astro`, `@paidia/vue/types`), and one of
+ *   the names before D148 (`paidia/astro`), which docs/migrating.md maps to the new ones;
  * - a dot and letters alone: an extension (`.ts`) or a file such as `.npmrc`;
  * - a link with a scheme (`https:`, `mailto:`), one from the root (`/docs`), and the links of
  *   raw HTML (`<a href>`, `<img src>`);

@@ -86,7 +86,7 @@ export function svelteProps(): string {
   return `${HEADER("the Svelte components' props")}
 import type { Snippet } from "svelte";
 import type { HTMLAttributes } from "svelte/elements";
-import type { ${[...all.map((e) => e.element), ...names].join(", ")} } from "../../../element/generated/elements.ts";
+import type { ${[...all.map((e) => e.element), ...names].join(", ")} } from "@paidia/core/element";
 
 ${all.map(propsInterface).join("\n")}`;
 }
@@ -227,7 +227,7 @@ ${first}  const attrs = $derived({ ${markup.join(", ")} });
 ${slotted}
   onMount(() => {
     // The elements' definition, in the browser only.
-    void import("paidia/element/define");
+    void import("@paidia/core/element/define");
   });
 
   // The views a site registered (itemView, controlView) mount with this component's contexts.

@@ -17,7 +17,7 @@
  * destroyed. The item is frozen and checked by its schema before the component sees it.
  */
 import { type ComponentType, createElement, createPortal, Fragment, render } from "preact";
-import type { Item } from "../../element/generated/elements.ts";
+import type { Item } from "@paidia/core/element";
 import { ownerOf } from "./portals.ts";
 
 /** What a view gives back to the framework. */

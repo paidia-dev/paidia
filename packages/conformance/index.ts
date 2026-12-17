@@ -1,5 +1,5 @@
 /**
- * `paidia/conformance`: what a language package's own checks need to
+ * `@paidia/core/conformance`: what a language package's own checks need to
  * drive its workers under Node.js, as the conformance kit does (docs/plan.md
  * D72): start a worker from a package directory, speak JSON-RPC to it, run an
  * engine over it (with a `Launcher` of its own), and read what it printed.

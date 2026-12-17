@@ -10,7 +10,7 @@ import type {
   PaidiaPlaygroundElement,
   PlaygroundModel,
   PlaygroundSnapshot,
-} from "../../element/generated/elements.ts";
+} from "@paidia/core/element";
 
 const elementSubscribers = new WeakMap<object, () => void>();
 

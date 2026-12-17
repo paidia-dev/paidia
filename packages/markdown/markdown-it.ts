@@ -1,5 +1,5 @@
 /**
- * A markdown-it plugin (`paidia/markdown-it`; docs/plan.md D86), for
+ * A markdown-it plugin (`@paidia/core/markdown-it`; docs/plan.md D86), for
  * VitePress, Eleventy and anything else on markdown-it: a fence whose info
  * string says `playground` becomes a `<paidia-playground>` for its language, in
  * the notation of docs/fences.md.

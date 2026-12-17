@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * `paidia/react/server` (docs/plan.md D87, D127): the static view as a
+ * `@paidia/react/server` (docs/plan.md D87, D127): the static view as a
  * server component. Pass it as the children of `<Playground>`: the code reaches
  * the page as HTML and none of it as JavaScript.
  *
  *   <Playground language="python"><StaticCode language="python" code={src} tokens={tokens} /></Playground>
  *
  * `tokens` are the highlighter's for `code` (`highlightRanges` or `Highlighter.tokenize` of
- * `paidia/highlight`): the component draws them as `<span class>`s with React's own elements,
+ * `@paidia/core/highlight`): the component draws them as `<span class>`s with React's own elements,
  * so no markup is parsed. The element reads the text of the `<code>`, so the plain `code` stays
  * the program either way.
  */

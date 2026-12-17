@@ -9,7 +9,7 @@ import type {
   PaidiaPlaygroundElement,
   PlaygroundModel,
   PlaygroundSnapshot,
-} from "../../element/generated/elements.ts";
+} from "@paidia/core/element";
 
 /**
  * The model's snapshot, or the part `pick` returns (kept identical while that

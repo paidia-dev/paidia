@@ -332,7 +332,7 @@ test("editor=plain: the browser's own field, named, run by its key, Tab and Esca
 });
 
 /**
- * Defines a site's control `test.keyed` with the key `Mod-Shift-9`, through `paidia/controls` of
+ * Defines a site's control `test.keyed` with the key `Mod-Shift-9`, through `@paidia/core/controls` of
  * the page's own build. Each press is recorded in
  * `window.pressed`; with `run`, `test.keyed` also asks the playground to run, as the site's own
  * call, and records "ran" or the refusal's code.

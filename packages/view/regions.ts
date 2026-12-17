@@ -36,7 +36,7 @@ export interface ViewContext {
   /** The words of the view's language now. */
   readonly translator: Translator;
   /**
-   * Presses a control of `paidia/controls` (`run`, `activate`) with the reader's event, which is
+   * Presses a control of `@paidia/core/controls` (`run`, `activate`) with the reader's event, which is
    * the press's `by` (D115).
    */
   press(control: string, event: Event): void;

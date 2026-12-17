@@ -1,5 +1,5 @@
 /**
- * `paidia/testing`: a test drives a page's playground through the
+ * `@paidia/core/testing`: a test drives a page's playground through the
  * handle alone (no selector of the element's insides), against the echo
  * fixture. This is how a language's own repository tests its package.
  */

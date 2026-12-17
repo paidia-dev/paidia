@@ -1,6 +1,6 @@
 /**
  * The sandbox a built playgrounds directory was given (docs/plan.md D105), compared with
- * the one a site's integration (`paidia/astro`, `paidia/vite`) is told: the two must be the
+ * the one a site's integration (`@paidia/astro`, `@paidia/core/vite`) is told: the two must be the
  * same values, so the headers, the frames and the page's `configure` cannot differ. The
  * directory records its sandbox in `index.json`; the integration's `sandbox` option says what
  * the site expects, and a difference fails the build with the flag to change.

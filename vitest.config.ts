@@ -3,6 +3,9 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  // `@paidia/core/…` as tsconfig.json's paths name it: the framework packages' sources import the
+  // core by its name (docs/plan.md D148).
+  resolve: { tsconfigPaths: true },
   test: {
     include: ["packages/**/*.test.ts", "biome-plugins/*.test.ts"],
     // `nix flake check` runs this beside VM tests and builds on a loaded machine: five

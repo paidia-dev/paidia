@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * Draws a built-in control from its definition (`paidia/controls`, docs/plan.md D116, D118): a
+ * Draws a built-in control from its definition (`@paidia/core/controls`, docs/plan.md D116, D118): a
  * button with its pieces named (D106), the examples menu, the Vim keys checkbox. The toolbar
  * and `<paidia-control>` both draw through here, so a control looks and acts the same in both.
  *

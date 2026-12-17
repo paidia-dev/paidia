@@ -107,11 +107,11 @@ let defined: Promise<unknown> | undefined;
 
 /**
  * Loads the elements' definition, in the browser only; a wrapper calls it, so a
- * page need not import \`paidia/element/define\`. Resolves when they are defined.
+ * page need not import \`@paidia/core/element/define\`. Resolves when they are defined.
  */
 export function defineElements(): Promise<void> {
   if (typeof customElements === "undefined") return Promise.resolve();
-  defined ??= import("paidia/element/define");
+  defined ??= import("@paidia/core/element/define");
   return defined.then(() => undefined);
 }
 
@@ -258,7 +258,7 @@ export function wrapperComponents(fw: Framework): string {
   const elementImport = `import type { ${[
     ...all.flatMap((e) => [e.element, `${e.className}EventMap`]),
     ...names,
-  ].join(", ")} } from "../../../element/generated/elements.ts";`;
+  ].join(", ")} } from "@paidia/core/element";`;
   const framework =
     fw === "react"
       ? `import { createElement, useCallback, useLayoutEffect, useRef } from "react";

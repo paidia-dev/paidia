@@ -2,7 +2,7 @@
 // `playgroundSignal` listens to the model only while something watches it (D127).
 import { effect } from "@preact/signals-core";
 import { expect, test } from "vitest";
-import type { PlaygroundModel } from "../../element/generated/elements.ts";
+import type { PlaygroundModel } from "@paidia/core/element";
 import { playgroundSignal } from "./signals.ts";
 
 /** A model with a phase, counting its subscriptions. */

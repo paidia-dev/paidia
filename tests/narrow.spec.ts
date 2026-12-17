@@ -122,7 +122,7 @@ test.describe("with a coarse pointer", () => {
 /**
  * A page's reset sets `pre { white-space: pre; overflow: visible }` outside any layer,
  * which beats the default look's layer (D76). The static code (the copy a build writes
- * beside the element, and the Solid wrapper's before the editor loads) still scrolls inside its own box (`paidia/static.css`).
+ * beside the element, and the Solid wrapper's before the editor loads) still scrolls inside its own box (`@paidia/core/static.css`).
  */
 test.describe("on a page with a reset", () => {
   for (const scripts of [true, false]) {

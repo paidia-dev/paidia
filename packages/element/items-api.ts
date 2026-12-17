@@ -1,5 +1,5 @@
 /**
- * Items without a DOM (docs/plan.md D69; `paidia/items`): checking,
+ * Items without a DOM (docs/plan.md D69; `@paidia/core/items`): checking,
  * applying and turning them into text, Markdown and standalone SVG, in Node
  * as in a browser. Nothing here starts an engine or draws.
  */

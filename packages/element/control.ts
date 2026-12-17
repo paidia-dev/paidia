@@ -8,7 +8,7 @@
  * Three ways to look:
  * - it wraps the site's own element (a `<button>` is the usual one): the control's presses go
  *   through it, its `disabled` and `aria-busy` follow the control, and `:state()` says the rest;
- * - empty, it draws the stock button (`paidia/controls`'s definition, the toolbar's own code);
+ * - empty, it draws the stock button (`@paidia/core/controls`'s definition, the toolbar's own code);
  * - a control that is not built in and has a `view` gets an element of the control's own in its
  *   light DOM (a child, `data-pg-view`), so the site's stylesheet reaches what the view draws.
  *

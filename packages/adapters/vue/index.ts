@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * `paidia/vue` (docs/plan.md D89, D127): the four elements as Vue components
+ * `@paidia/vue` (docs/plan.md D89, D127): the four elements as Vue components
  * (`Playground`, `PlaygroundOutput`, `PlaygroundItems`, `PlaygroundControl`), typed props, events
  * and named slots, the composables, and `itemView` and `controlView` (a Vue component as the view
  * of an item kind or a control, docs/plan.md D124). The components are printed from the elements'
@@ -9,7 +9,7 @@
  *
  *   <Playground language="python" v-model="code" @items="log" />
  *
- * `paidia/types/vue` types the bare elements in a template instead.
+ * `@paidia/vue/types` types the bare elements in a template instead.
  */
 export * from "./generated/components.ts";
 export { useElementPlayground, usePlaygroundState } from "./hooks.ts";
@@ -20,4 +20,4 @@ export {
   itemView,
   type SiteItem,
 } from "./views.ts";
-export type { PlaygroundModel, PlaygroundSnapshot } from "../../element/generated/elements.ts";
+export type { PlaygroundModel, PlaygroundSnapshot } from "@paidia/core/element";

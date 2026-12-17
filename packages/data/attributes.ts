@@ -26,7 +26,7 @@ export interface ContentNotations {
   readonly fence?: "default" | "allow";
   /** `upgrade()`'s `data-pg-*` of a `<pre>` or its `<code>`. */
   readonly upgrade?: true;
-  /** The static renderer's `input` (`paidia/static`), and so the Astro component's props. */
+  /** The static renderer's `input` (`@paidia/core/static`), and so the Astro component's props. */
   readonly static?: true;
 }
 

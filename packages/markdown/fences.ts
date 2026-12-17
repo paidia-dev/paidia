@@ -50,7 +50,7 @@ export interface MarkdownOptions {
   precomputeAll?: boolean;
   /**
    * Write the element's script before a document's first playground (default true). `false` for
-   * a page whose own bundle imports `paidia/element/define`: beside the tag that copy fails with
+   * a page whose own bundle imports `@paidia/core/element/define`: beside the tag that copy fails with
    * `two-copies`; a wrapper is the exception and uses the tag's elements (docs/sites.md). Such a
    * page configures its own `base` and `sandbox`.
    */

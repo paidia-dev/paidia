@@ -18,7 +18,7 @@
  */
 import { createComponent, createSignal, type Component } from "solid-js";
 import { render, type JSX } from "@solidjs/web";
-import type { Item } from "../../element/generated/elements.ts";
+import type { Item } from "@paidia/core/element";
 import { ownerOf } from "./portals.ts";
 
 /** An item as the view gets it: frozen, its data as the schema says. */

@@ -6,7 +6,7 @@
  * way to set anything, and the engine stays behind a `Connection`.
  *
  * Under Node, `node.ts` adds the engine with an injected launcher, for the conformance kit
- * and `paidia/testing`; no browser chunk holds it.
+ * and `@paidia/core/testing/node`; no browser chunk holds it.
  */
 export type { By, Why, WhyDocument } from "./admit.ts";
 export {

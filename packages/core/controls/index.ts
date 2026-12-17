@@ -1,5 +1,5 @@
 /**
- * `paidia/controls` (docs/plan.md D116, D143): what the toolbar's buttons show and do, as data
+ * `@paidia/core/controls` (docs/plan.md D116, D143): what the toolbar's buttons show and do, as data
  * without a DOM, what a press says back (`acknowledgement`), and the words and the timing of the
  * status indicator.
  *

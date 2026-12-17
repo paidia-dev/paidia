@@ -1,7 +1,7 @@
 /**
  * The kernel's Node entry (docs/plan.md D111): what drives workers outside a browser. The
- * conformance kit and `paidia/testing` (under the `node` export condition) import it; no
- * other package does, and the element build fails a chunk that holds it.
+ * conformance kit and `@paidia/core/testing/node` (whose export has only the `node` condition)
+ * import it; no other package does, and the element build fails a chunk that holds it.
  *
  * - `Engine`, with a launcher the caller injects (`Launcher`), and the JSON-RPC pieces it
  *   stands on (`Client`, `Router`, a channel's `Listeners`).

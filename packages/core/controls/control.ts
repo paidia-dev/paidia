@@ -590,7 +590,7 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
  * A control by name, bound to a playground. `view` gives what only the view knows (the
  * `keymap` it was given, how many `examples`, `readOnly`, the `output` it stands for), read at
  * every call so a changing prop is followed. Reads go through the playground passed in, so a
- * tracked playground (`paidia/solid`) makes a read in a reactive scope follow the model.
+ * tracked playground (`@paidia/solid`) makes a read in a reactive scope follow the model.
  */
 export function control(
   pg: PlaygroundCore,

@@ -10,20 +10,20 @@ import { propertyOf } from "../../data/attributes.ts";
 import { API, type AttributeMember, type ElementApi, type Member } from "../../element/api.ts";
 import { paidiaControl, paidiaItems, paidiaOutput, paidiaPlayground } from "../../element/specs.ts";
 
-/** A name of the API's documented types, the type it is, and where it comes from (a package specifier, or a path from `packages/element/generated/`; none: printed in `elements.ts` itself). */
+/** A name of the API's documented types, the type it is, and where it comes from (a path from `packages/element/generated/`; none: printed in `elements.ts` itself). */
 const TYPES: Record<string, { name: string; from?: string }> = {
   // The model's type; `Playground` is also the name of the wrappers' component.
-  Playground: { name: "PlaygroundModel", from: "paidia/core" },
-  PlaygroundState: { name: "PlaygroundState", from: "paidia/core" },
-  Diagnostic: { name: "Diagnostic", from: "paidia/core" },
-  Hover: { name: "Hover", from: "paidia/core" },
-  InlayHint: { name: "InlayHint", from: "paidia/core" },
-  Live: { name: "Live", from: "paidia/core" },
-  StorageOption: { name: "StorageOption", from: "paidia/core" },
-  RunOptions: { name: "RunOptions", from: "paidia/core" },
-  PlaygroundEventMap: { name: "PlaygroundEventMap", from: "paidia/core" },
-  Token: { name: "Token", from: "paidia/core" },
-  MessageOverrides: { name: "MessageOverrides", from: "paidia/i18n" },
+  Playground: { name: "PlaygroundModel", from: "../../core/index.ts" },
+  PlaygroundState: { name: "PlaygroundState", from: "../../core/index.ts" },
+  Diagnostic: { name: "Diagnostic", from: "../../core/index.ts" },
+  Hover: { name: "Hover", from: "../../core/index.ts" },
+  InlayHint: { name: "InlayHint", from: "../../core/index.ts" },
+  Live: { name: "Live", from: "../../core/index.ts" },
+  StorageOption: { name: "StorageOption", from: "../../core/index.ts" },
+  RunOptions: { name: "RunOptions", from: "../../core/index.ts" },
+  PlaygroundEventMap: { name: "PlaygroundEventMap", from: "../../core/index.ts" },
+  Token: { name: "Token", from: "../../core/index.ts" },
+  MessageOverrides: { name: "MessageOverrides", from: "../../core/i18n.ts" },
   RunInfo: { name: "RunInfo", from: "../../data/snapshot.ts" },
   Item: { name: "Item", from: "../../protocol/index.ts" },
   Range: { name: "CodeRange", from: "../../data/snapshot.ts" },
@@ -271,7 +271,7 @@ export const oneLine = (text: string): string =>
 export function allImports(all: ElementModel[]): { imports: Imports; names: string[] } {
   const imports = newImports();
   // The hooks read the model's snapshot.
-  imports.map.set("paidia/core", new Set(["PlaygroundSnapshot"]));
+  imports.map.set("../../core/index.ts", new Set(["PlaygroundSnapshot"]));
   for (const e of all)
     for (const [from, names] of e.imports.map) {
       const have = imports.map.get(from) ?? new Set<string>();
