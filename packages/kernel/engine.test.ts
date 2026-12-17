@@ -2139,7 +2139,12 @@ describe("a worker's faults and the restarts (D147)", () => {
       "paused",
       fakeRegistry(async () => language),
     );
-    const conn = await open("toy", { scope: "paused", uri: () => "playground:///1/main.toy" });
+    // A foreign document's connection: the same fake engine, in a registry of its own.
+    const conn = await open("toy", {
+      scope: "paused",
+      uri: () => "playground:///1/main.toy",
+      trust: "foreign",
+    });
     const document = { provenance: "page" as const, since: 0, text: "a" };
     await conn.start("run", { by: "host", document });
     await vi.waitFor(() => expect(engine.state.kind).toBe("failed"));

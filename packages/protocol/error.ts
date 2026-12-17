@@ -21,6 +21,7 @@ export const ERROR_CODES = [
   "cancelled",
   "protocol",
   "foreign-code",
+  "foreign-engine",
   "sandbox-frozen",
   "sandbox-mismatch",
   "two-copies",

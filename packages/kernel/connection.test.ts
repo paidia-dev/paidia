@@ -200,7 +200,7 @@ describe("a connection (D111)", () => {
   });
 
   it("starts the engine once, and admits a run there (D105)", async () => {
-    const { conn, engine } = await connection();
+    const { conn, engine } = await connection("foreign");
     const foreign = { provenance: "foreign" as const, text: "evil()" };
     await expect(conn.start("run", why("host", foreign))).rejects.toMatchObject({
       code: "foreign-code",
@@ -220,7 +220,7 @@ describe("a connection (D111)", () => {
   });
 
   it("refuses a produce the reader did not consent to, and lets the reader's", async () => {
-    const { conn, engine } = await connection();
+    const { conn, engine } = await connection("foreign");
     const foreign = { provenance: "foreign" as const, text: "evil()" };
     await expect(conn.call(METHOD.produce, produce, asks("host", foreign))).rejects.toMatchObject({
       code: "foreign-code",
@@ -265,7 +265,7 @@ describe("a connection (D111)", () => {
   });
 
   it("syncs its own document only, and nothing once closed", async () => {
-    const { conn, engine } = await connection();
+    const { conn, engine } = await connection("foreign");
     const open = {
       method: "textDocument/didOpen" as const,
       params: { textDocument: { uri: conn.uri, languageId: "toy", version: 1, text: "a()" } },
@@ -315,6 +315,26 @@ describe("a connection (D111)", () => {
   });
 });
 
+describe("the page's engine and foreign code (D109 row 7, D115)", () => {
+  it("refuses a foreign document on a connection to the page's engine before anything is sent", async () => {
+    const { conn, engine } = await connection("page");
+    expect(conn.foreign).toBe(false);
+    const evil = why(reader, { provenance: "foreign", text: "evil()" });
+    const refused = { code: "foreign-engine" };
+    await expect(conn.start("run", evil)).rejects.toMatchObject(refused);
+    const opened = {
+      method: "textDocument/didOpen" as const,
+      params: { textDocument: { uri: conn.uri, languageId: "toy", version: 1, text: "evil()" } },
+    };
+    expect(() => conn.sync(opened, evil)).toThrow(expect.objectContaining(refused));
+    await expect(
+      conn.initialize({ processId: null, capabilities: {} }, evil),
+    ).rejects.toMatchObject(refused);
+    await expect(conn.call(METHOD.produce, produce, { why: evil })).rejects.toMatchObject(refused);
+    expect([engine.activations, engine.sent, engine.produced]).toEqual([0, [], []]);
+  });
+});
+
 describe("the methods a connection takes (D133)", () => {
   const foreign = { provenance: "foreign" as const, text: "evil()" };
   const at = { textDocument: produce.textDocument, position: { line: 0, character: 0 } };
@@ -341,7 +361,7 @@ describe("the methods a connection takes (D133)", () => {
   });
 
   it("admit inside the call, before anything else happens, and send what was admitted", async () => {
-    const { conn, engine } = await connection();
+    const { conn, engine } = await connection("foreign");
     await expect(conn.call(METHOD.produce, produce, {} as never)).rejects.toThrow(/needs why/);
     await expect(conn.call(METHOD.produce, produce, asks("host", foreign))).rejects.toMatchObject({
       code: "foreign-code",
@@ -360,7 +380,7 @@ describe("the methods a connection takes (D133)", () => {
   });
 
   it("admit the text the workers hold too; an item's action, that one alone", async () => {
-    const { conn, engine } = await connection();
+    const { conn, engine } = await connection("foreign");
     conn.admission.admit(why(reader, foreign));
     engine.held = "stale()";
     const host = { why: why("host", foreign) };
@@ -450,7 +470,7 @@ describe("the methods a connection takes (D133)", () => {
   });
 
   it("start with initialize, which names only the features something serves", async () => {
-    const { conn, engine } = await connection();
+    const { conn, engine } = await connection("foreign");
     const playground = { version: 1, kinds: [], features: ["input"] };
     const params = { processId: null, capabilities: { experimental: { playground } } };
     await expect(conn.initialize(params, why("host", foreign))).rejects.toMatchObject({

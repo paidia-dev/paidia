@@ -11,6 +11,9 @@
  * - `initialize(params, why)`: the start of a session with the workers.
  * - `call`, `tell`, `on`: what the page asks, what it tells, what it serves.
  *
+ * A connection of the page's engine refuses a foreign document in each of these paths
+ * (`foreign-engine`): foreign code runs in an engine of its own (D109 row 7).
+ *
  * The rest is in three groups: `package` (the catalogue's entry and what the reader downloads),
  * `admission` (the reader's admission of the document, alone) and `remote` (the site's remote and
  * the reader's agreement to send code there). Nothing in a connection is a port, a frame or a
@@ -373,6 +376,18 @@ function connect(
     live();
     lastWhy = why;
   };
+  /**
+   * The page's engine takes no foreign document (D109 row 7, D115): `start`, `sync`, `initialize`
+   * and an admitting `call` refuse it before anything is sent. The model opens a connection of its
+   * own for it (`trust: "foreign"`, `follows` this one).
+   */
+  const ownEngineFor = (why: Why): void => {
+    if (!foreign && why.document.provenance === "foreign")
+      throw new PlaygroundError(
+        "foreign-engine",
+        'this connection is to the page\'s engine, which runs no foreign code: open one with trust: "foreign" that follows it',
+      );
+  };
   /** Whose calls and handlers the engine takes these for. */
   const owner: Owner = Object.freeze({ uri });
   /** What this connection serves, taken back when it closes. */
@@ -534,6 +549,7 @@ function connect(
     let given = params;
     if (row.admits !== "none") {
       if (!why) throw new TypeError(`${row.name} needs why: who asks, about which document`);
+      ownEngineFor(why);
       noted(why);
       // The workers may start before this is sent: it is what was admitted, whatever becomes of the caller's object.
       given = structuredClone(params);
@@ -568,6 +584,7 @@ function connect(
 
   const initialize: Handshake["initialize"] = async (params, why, options = {}) => {
     const { roles = ["lsp"], timeoutMs } = own(options);
+    ownEngineFor(why);
     noted(why);
     admission.admit("check", why);
     toRemote(consentKey(why.document), ROLES);
@@ -601,6 +618,7 @@ function connect(
     onState: (handler) => l.engine.onState(handler),
     autorun: () => autorunGate(),
     start: async (role, why, options = {}) => {
+      ownEngineFor(why);
       noted(why);
       admission.admit(role === "lsp" ? "check" : "run", why);
       const roles = own(options).roles ?? [role === "lsp" ? "lsp" : "outputs"];
@@ -610,9 +628,11 @@ function connect(
     sync: (message, why) => {
       // A closed connection's document is gone with it: a late `didClose` has nowhere to go.
       if (closed) return;
-      noted(why);
       const row = synced.get(message.method);
       if (!row) throw new TypeError(`${String(message.method)} is not document sync`);
+      // A `didClose` sends no text: the page's engine may forget a document that became foreign.
+      if (row !== METHOD.didClose) ownEngineFor(why);
+      noted(why);
       const admits = row !== METHOD.didClose && why.document.provenance === "foreign";
       // Admission and the remote's consent judge the text the workers will hold, not the model's.
       l.engine.sync(
