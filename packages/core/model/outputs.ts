@@ -32,6 +32,7 @@ import {
   documentLayout,
   makeWhy,
   prefixNow,
+  runContext,
   runDocument,
 } from "./document.ts";
 import { asError } from "./errors.ts";
@@ -670,13 +671,14 @@ async function produce(
     // `document`.
     const session = keeps ? sessionName(me) : undefined;
     const sent = session === undefined ? undefined : runDocument(me);
+    const { context, admitted } = runContext(me, sent);
     const firstLine = (sent ?? doc).firstLine;
     state.firstLine = firstLine;
     const range = decl.needs ? needsRange(me, options.range, selection, decl) : undefined;
     // The kernel admits the produce (D105), the run's own text with it, and makes a worker's
     // timeout the error `timeout`.
     const asking = {
-      why: makeWhy(me, by, sent && [sent.text]),
+      why: makeWhy(me, by, admitted),
       signal,
       during,
       ...(limit === undefined ? {} : { timeoutMs: limit }),
@@ -700,13 +702,13 @@ async function produce(
             textDocument: { uri: conn.uri },
             trigger: kind,
             ...(range ? { range } : {}),
-            ...(me.document.tests || sent
+            ...(me.document.tests || context.length > 0
               ? {
                   context: [
                     ...(me.document.tests
                       ? [{ name: "tests", text: me.document.tests, role: "tests" as const }]
                       : []),
-                    ...(sent ? [{ name: "run", text: sent.text, role: "document" as const }] : []),
+                    ...context,
                   ],
                 }
               : {}),

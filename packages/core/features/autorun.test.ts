@@ -8,7 +8,7 @@ import { documentHash } from "../../data/prefix.ts";
 import type { Manifest } from "../../protocol/index.ts";
 import type { AutorunEntry } from "../../sandbox/switch.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
-import type { DocumentPart } from "../model/feature.ts";
+import type { DocumentContribution, DocumentPart } from "../model/feature.ts";
 import { createModel, type Model } from "../model/model.ts";
 import { autorun } from "./autorun.ts";
 
@@ -50,8 +50,8 @@ const manifest = {
 } as unknown as Manifest;
 
 let rigs = 0;
-/** A marked playground whose text is still the markup's, with `part` before its code. */
-function marked(part: DocumentPart): Model {
+/** A marked playground whose text is still the markup's, with `part` before its code, and `more`. */
+function marked(part: DocumentPart, more: Omit<DocumentContribution, "before"> = {}): Model {
   const engine = {
     state: { kind: "idle" } as EngineState,
     onState: () => () => {},
@@ -77,7 +77,7 @@ function marked(part: DocumentPart): Model {
   models.push(model);
   model.use({
     name: "acme.part",
-    install: (host) => void host.document.contribute(() => ({ before: [part] })),
+    install: (host) => void host.document.contribute(() => ({ before: [part], ...more })),
   });
   model.use(autorun);
   return model;
@@ -92,6 +92,19 @@ describe("the autorun feature", () => {
     expect(told).toEqual([
       ["page", "page"],
       ["foreign", "page"],
+    ]);
+  });
+
+  it("counts the text after the code and the files beside it too (D152)", async () => {
+    const page = { name: "page's", code: "p", provenance: "page" } as const;
+    marked(page, { after: [{ name: "unsaid", code: "check()" }] });
+    marked(page, { files: [{ name: "lib.toy", text: "lib()", provenance: "page" }] });
+    marked(page, { files: [{ name: "lib.toy", text: "evil()", provenance: "foreign" }] });
+    await vi.waitFor(() => expect(fakes.enlisted).toHaveLength(3));
+    expect(fakes.enlisted.map((entry) => entry.facts().provenances)).toEqual([
+      ["page", "foreign", "page"],
+      ["page", "page", "page"],
+      ["page", "foreign", "page"],
     ]);
   });
 });

@@ -17,6 +17,7 @@ import type { Feature, FeatureHost, RunServeContext } from "./feature.ts";
 import { lsp } from "../features/lsp.ts";
 import { remote } from "../features/remote.ts";
 import { createModel, type Model } from "./model.ts";
+import { textSince } from "./since.ts";
 import type { MarksKeys, PlaygroundOptions } from "./types.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -558,6 +559,7 @@ function spokenModel(
   options: Partial<PlaygroundOptions>,
   hear: (message: Said, say: (message: object) => void) => void,
   output: object = { session: true },
+  features: readonly string[] = [],
 ) {
   const heard: Said[] = [];
   const body = "worker";
@@ -589,7 +591,7 @@ function spokenModel(
           const message = JSON.parse(text) as Said;
           heard.push(message);
           if (message.method !== "initialize") return hear(message, say);
-          const playground = { version: 1, outputs };
+          const playground = { version: 1, outputs, features };
           say({ id: message.id, result: { capabilities: { experimental: { playground } } } });
         });
         return {
@@ -687,6 +689,165 @@ describe("the run's own text (D145)", () => {
     const host = await model.run("run");
     expect(host.outputs["run"]?.error?.code).toBe("foreign-code");
     expect(produced()).toHaveLength(2);
+  });
+});
+
+/** A feature that puts text after the code and a file beside it, written by `by` (absent: nobody says). */
+function suffixed(by: { provenance?: "page" | "foreign" }, file: { text: string }) {
+  return {
+    name: "acme.notes",
+    install: (host: FeatureHost) => {
+      const part = host.document.contribute(() => ({
+        after: [{ name: "notes", code: "check()\n", ...by }],
+        files: [{ name: "lib.toy", text: file.text, ...by }],
+      }));
+      return { invalidate: () => part.invalidate() };
+    },
+  } satisfies Feature<{ invalidate(): void }>;
+}
+
+describe("hidden text after the code and files beside it (D152)", () => {
+  it("are what a run reads: the text after the code, and both as context for a worker that names `files`", async () => {
+    const { model, produced } = spokenModel({}, answers, {}, ["files"]);
+    model.use(suffixed({ provenance: "page" }, { text: "lib()" }));
+    await model.run("run");
+    expect(produced()[0]?.params.context).toEqual([
+      { name: "lib.toy", text: "lib()", role: "file" },
+      { name: "after", text: "check()", role: "after" },
+    ]);
+    let host!: FeatureHost;
+    model.use(third("acme.read", (given) => (host = given)));
+    const doc = host.document.composed();
+    expect(doc.text).toBe("a\ncheck()\n");
+    expect(doc.text.slice(doc.codeStart, doc.codeEnd)).toBe("a");
+    // A worker that does not name it is sent neither: a run sees the one document.
+    const plain = spokenModel({}, answers, {});
+    plain.model.use(suffixed({ provenance: "page" }, { text: "lib()" }));
+    await plain.model.run("run");
+    expect(plain.produced()[0]?.params.context).toBeUndefined();
+  });
+
+  it("make the document foreign when one does not say who wrote it, and a changed file needs a new press", async () => {
+    const file = { text: "lib()" };
+    const { model, produced } = spokenModel({}, answers, {}, ["files"]);
+    const notes = model.use(suffixed({}, file));
+    let host!: FeatureHost;
+    model.use(third("acme.read", (given) => (host = given)));
+    expect(host.document.composed().provenance).toBe("foreign");
+    await expect(model.run("run")).rejects.toMatchObject({ code: "foreign-code" });
+    await model.run("run", { by: readerToken() });
+    await model.run("run");
+    expect(produced()).toHaveLength(2);
+    file.text = "evil()";
+    notes.invalidate();
+    const after = await model.run("run");
+    expect(after.outputs["run"]?.error?.code).toBe("foreign-code");
+    expect(produced()).toHaveLength(2);
+    await model.run("run", { by: readerToken() });
+    expect(produced()[2]?.params.context?.[0]).toEqual({
+      name: "lib.toy",
+      text: "evil()",
+      role: "file",
+    });
+  });
+
+  it("a page document with a foreign `after` part, or a foreign file, refuses a host's run until the reader's press", async () => {
+    for (const part of [
+      { after: [{ name: "n", code: "evil()", provenance: "foreign" as const }] },
+      { files: [{ name: "f.toy", text: "evil()", provenance: "foreign" as const }] },
+    ]) {
+      const { model, produced } = spokenModel({}, answers, {}, ["files"]);
+      await model.run("run", { by: "host" });
+      expect(produced()).toHaveLength(1);
+      model.use(third("acme.f", (host) => host.document.contribute(() => part)));
+      await expect(model.run("run", { by: "host" })).rejects.toMatchObject({
+        code: "foreign-code",
+      });
+      expect(produced()).toHaveLength(1);
+      await model.run("run", { by: readerToken() });
+      expect(produced()).toHaveLength(2);
+    }
+  });
+
+  it("a change of one moves the text's time past a press made before it: that press admits nothing of it", async () => {
+    const file = { text: "lib()" };
+    const model = modelOf();
+    await model.ready;
+    const notes = model.use(suffixed({ provenance: "page" }, file));
+    // The reader's press, at its event's time stamp, then the file changes.
+    const pressed = performance.now();
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    expect(textSince(model)).toBeLessThan(pressed);
+    // What hears the change first, the language server's sync, already sees the new time.
+    let port!: CorePort;
+    model.use(coreFeature({ name: "peek", install: (_h: FeatureHost, c: CorePort) => (port = c) }));
+    const synced: number[] = [];
+    port.server({
+      connect: async () => {},
+      dropped: () => {},
+      lowered: () => {},
+      sync: () => {
+        synced.push(textSince(model));
+        return true;
+      },
+      open: () => true,
+      settled: () => undefined,
+    });
+    file.text = "evil()";
+    notes.invalidate();
+    expect(synced.length).toBeGreaterThan(0);
+    expect(synced.every((at) => at > pressed)).toBe(true);
+    expect(textSince(model)).toBeGreaterThan(pressed);
+  });
+
+  it("refuse a run whose file has a name that is no relative path", async () => {
+    for (const name of ["/etc/passwd", "../up", "a/../../up", "a\\b", "nul\0", "C:x", ""]) {
+      const { model, produced } = spokenModel({}, answers, {}, ["files"]);
+      model.use(
+        third("acme.f", (host) =>
+          host.document.contribute(() => ({ files: [{ name, text: "x", provenance: "page" }] })),
+        ),
+      );
+      const result = await model.run("run").catch((error: unknown) => error);
+      expect(JSON.stringify(result), name).toContain("protocol");
+      expect(produced(), name).toHaveLength(0);
+    }
+    const { model, produced } = spokenModel({}, answers, {}, ["files"]);
+    model.use(
+      third("acme.f", (host) =>
+        host.document.contribute(() => ({
+          files: [{ name: "src/lib.toy", text: "x", provenance: "page" }],
+        })),
+      ),
+    );
+    await model.run("run");
+    expect(produced()).toHaveLength(1);
+  });
+
+  it("each place the engine for foreign code: a foreign `after` part, a foreign file (D109, D115)", async () => {
+    for (const part of [
+      { after: [{ name: "n", code: "evil()" }] },
+      { files: [{ name: "f.toy", text: "evil()", provenance: "foreign" as const }] },
+    ]) {
+      const model = modelOf();
+      await model.ready;
+      let port!: CorePort;
+      model.use(
+        coreFeature({ name: "peek", install: (_h: FeatureHost, c: CorePort) => (port = c) }),
+      );
+      const engine = port.server({
+        connect: async () => {},
+        dropped: () => {},
+        lowered: () => {},
+        sync: () => false,
+        open: () => false,
+        settled: () => undefined,
+      });
+      expect(engine.foreign()).toBe(false);
+      model.use(third("acme.f", (host) => host.document.contribute(() => part)));
+      await model.run(undefined, { by: readerToken() }).catch(() => {});
+      expect(engine.foreign()).toBe(true);
+    }
   });
 });
 

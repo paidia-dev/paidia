@@ -5,11 +5,11 @@
  * request is made (`makeWhy`, D115): the kernel's connection decides on it.
  */
 
-import { composeChain, usedDocuments } from "../../data/chain.ts";
+import { type ChainPart, composeChain, usedDocuments } from "../../data/chain.ts";
 import { documentHash, type Prefix } from "../../data/prefix.ts";
 import type { By, Why, WhyDocument } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
-import type { PlaygroundError } from "../../protocol/index.ts";
+import { type ContextFile, contextKey, PlaygroundError } from "../../protocol/index.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import { type DocumentLayout, layoutFrom } from "../code-range.ts";
 import type { PlaygroundCore } from "../facade.ts";
@@ -17,10 +17,12 @@ import type { Provenance } from "../storage.ts";
 import { needEditor, readOnly, remakeEditor } from "./editor-attach.ts";
 import type { StoredSource } from "./core-port.ts";
 import type {
+  AfterPart,
   CodeChange,
   ComposedDocument,
   DocumentContribution,
   DocumentPart,
+  FilePart,
 } from "./feature.ts";
 import { installed } from "./hosts.ts";
 import type { Parts } from "./parts.ts";
@@ -72,25 +74,44 @@ export class DocumentState {
 
 /**
  * The composed document's provenance: its most foreign part (D109 row 8, D115). The cells it
- * builds on count, so a page cell that builds on a link's code runs where that code does.
+ * builds on, the text after the code and the files beside it count (D152), so a page cell that
+ * builds on a link's code runs where that code does.
  */
 export function trust(me: Parts): Provenance {
-  return trustOf(me, contributed(me).before);
+  return trustOf(me, contributed(me));
 }
 
-function trustOf(me: Parts, before: readonly DocumentPart[]): Provenance {
+/** Every part features contribute, before the code, after it and beside it: what decides with the code. */
+const partsOf = (parts: Contributions): readonly Contributed[] => [
+  ...parts.before,
+  ...parts.after,
+  ...parts.files,
+];
+
+function trustOf(me: Parts, parts: Contributions): Provenance {
   if (me.document.provenance === "foreign") return "foreign";
   // A part that does not say who wrote it is foreign (D117).
-  for (const part of before)
+  for (const part of partsOf(parts))
     if (part.provenance === undefined || part.provenance === "foreign") return "foreign";
   return me.document.provenance;
 }
 
-/** When the composed text, or what it builds on, last changed: the latest over the cells. */
+/** When the composed text, or what goes with it, last changed: the latest over the parts. */
 function sinceNow(me: Parts): number {
   let latest = me.document.since;
-  for (const part of contributed(me).before) latest = Math.max(latest, part.since ?? 0);
+  for (const part of partsOf(contributed(me))) latest = Math.max(latest, part.since ?? 0);
   return latest;
+}
+
+/** What each contributed part says of itself, wherever it sits. */
+type Contributed = Pick<DocumentPart, "provenance" | "since">;
+
+/** What features contribute to the document, each part as its own keys say it. */
+interface Contributions {
+  readonly before: DocumentPart[];
+  readonly after: AfterPart[];
+  readonly files: FilePart[];
+  readonly error?: PlaygroundError;
 }
 
 /**
@@ -99,7 +120,9 @@ function sinceNow(me: Parts): number {
  */
 export function trackText(me: Parts): { before: string; after: string } {
   const doc = composedDocument(me);
-  const key = JSON.stringify([doc.text, me.document.provenance]);
+  // The files go with the text a run evaluates (D152): a change of one is a change of the text.
+  const files = contributed(me).files.map((file) => [file.name, file.text]);
+  const key = JSON.stringify([doc.text, doc.provenance, files]);
   const before = me.document.composed;
   if (key !== me.document.textKey) {
     me.document.textKey = key;
@@ -169,32 +192,45 @@ export function documentLayout(me: Parts): DocumentLayout {
 
 /**
  * What the document is made of: the parts features put before the reader's own (the cells it
- * builds on), each with who wrote it, and the error that keeps them from joining.
+ * builds on), after it (hidden text) and beside it (files), each with who wrote it, and the error
+ * that keeps them from joining.
  */
-export function contributed(me: Parts): { before: DocumentPart[]; error?: PlaygroundError } {
+export function contributed(me: Parts): Contributions {
   const before: DocumentPart[] = [];
+  const after: AfterPart[] = [];
+  const files: FilePart[] = [];
   let error: PlaygroundError | undefined;
   for (const contribute of me.document.contributions) {
     const given = contribute();
     if (given === undefined) continue;
     // Own keys only, of the contribution and of each part: a `before`, `provenance`, `since` or
     // `setup` on `Object.prototype` adds no part and says nothing of one (D115).
-    const { before: parts = [], error: failed } = own(given);
-    before.push(...parts.map((part) => own(part)));
+    const { before: b = [], after: a = [], files: f = [], error: failed } = own(given);
+    before.push(...b.map((part) => own(part)));
+    after.push(...a.map((part) => own(part)));
+    files.push(...f.map((part) => own(part)));
     error ??= failed;
   }
-  return { before, ...(error ? { error } : {}) };
+  return { before, after, files, ...(error ? { error } : {}) };
 }
 
-/** The parts in order, the reader's own last, as the composition reads them. */
-function composable(
-  me: Parts,
-  before: readonly DocumentPart[] = contributed(me).before,
-): { setup: string | undefined; prelude: string | undefined; code: string }[] {
+/** The `after` parts' texts as one, in order: what follows the reader's code; none without any. */
+function afterText(parts: readonly AfterPart[]): string | undefined {
+  const texts = parts.map((part) => String(part.code).replace(/\n$/, "")).filter((t) => t !== "");
+  return texts.length > 0 ? texts.join("\n") : undefined;
+}
+
+/** The parts in order, the reader's own last with the text after it, as the composition reads them. */
+function composable(me: Parts, parts: Contributions = contributed(me)): ChainPart[] {
   return [
-    ...before,
-    { setup: me.document.setup, prelude: me.document.prelude, code: me.document.code },
-  ].map((p) => ({ setup: p.setup, prelude: p.prelude, code: p.code }));
+    ...parts.before.map((p) => ({ setup: p.setup, prelude: p.prelude, code: p.code })),
+    {
+      setup: me.document.setup,
+      prelude: me.document.prelude,
+      code: me.document.code,
+      after: afterText(parts.after),
+    },
+  ];
 }
 
 /**
@@ -203,21 +239,75 @@ function composable(
  * the run evaluates the composed document.
  */
 export function runDocument(me: Parts): { text: string; firstLine: number } | undefined {
-  const { before } = contributed(me);
-  if (!before.some((part) => part.inSession === true)) return undefined;
-  const left = before.filter((part) => part.inSession !== true);
+  const parts = contributed(me);
+  if (!parts.before.some((part) => part.inSession === true)) return undefined;
+  const left = { ...parts, before: parts.before.filter((part) => part.inSession !== true) };
   const { text, firstLine } = composeChain(composable(me, left), me.session.conn?.package.manifest);
   return { text, firstLine };
 }
 
+/** The worker feature that takes the files beside the code and the text after it as context (D152). */
+const FILES = "files";
+
+/**
+ * What a run sends as context beside the document of the roles a foreign document's admission
+ * covers (D145, D152), in order: the text it evaluates in its session (`sent`, the role
+ * `document`), then, for a worker that names the feature `files`, each file and the text after the
+ * code. `admitted` is their texts, which the run's `Why` names: the reader's press admits them with
+ * the document, and a run that sends other text is refused.
+ */
+/**
+ * A file's name as a run sends it: a relative path (D152). One that is absolute, climbs out with
+ * `..`, or holds a backslash or NUL is refused, so a worker that resolves it in its own directory
+ * stays there.
+ */
+function fileName(name: string): string {
+  if (
+    name === "" ||
+    name.startsWith("/") ||
+    name.includes("\\") ||
+    name.includes("\0") ||
+    /^[A-Za-z]:/.test(name) ||
+    name.split("/").includes("..")
+  )
+    throw new PlaygroundError(
+      "protocol",
+      `a file beside the code has a name that is no relative path: ${JSON.stringify(name)}`,
+    );
+  return name;
+}
+
+export function runContext(
+  me: Parts,
+  sent: { text: string } | undefined,
+): { context: ContextFile[]; admitted: string[] | undefined } {
+  const parts = contributed(me);
+  const takes = me.session.conn?.negotiated.worker.includes(FILES) === true;
+  const after = takes ? afterText(parts.after) : undefined;
+  const context: ContextFile[] = [
+    ...(sent ? [{ name: "run", text: sent.text, role: "document" as const }] : []),
+    ...(takes
+      ? parts.files.map((file) => ({
+          name: fileName(String(file.name)),
+          text: String(file.text),
+          role: "file" as const,
+        }))
+      : []),
+    ...(after === undefined ? [] : [{ name: "after", text: after, role: "after" as const }]),
+  ];
+  return {
+    context,
+    admitted: context.length > 0 ? context.map(contextKey) : undefined,
+  };
+}
+
 export function composedDocument(me: Parts): ComposedDocument {
-  const { before } = contributed(me);
-  const composed = composeChain(composable(me, before), me.session.conn?.package.manifest);
+  const parts = contributed(me);
+  const composed = composeChain(composable(me, parts), me.session.conn?.package.manifest);
   return {
     ...composed,
-    codeEnd: composed.text.length,
     hash: documentHash(composed.text),
-    provenance: trustOf(me, before),
+    provenance: trustOf(me, parts),
   };
 }
 

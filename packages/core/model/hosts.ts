@@ -26,6 +26,7 @@ import {
   loadStored,
   makeWhy,
   prefixSoon,
+  trackText,
 } from "./document.ts";
 import { editorPartsChanged } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
@@ -278,6 +279,8 @@ export function heard(me: Parts, event: Event): boolean {
 
 /** A feature's part of the document changed: what follows the document follows it. */
 function documentMoved(me: Parts): void {
+  // A press before the change admits nothing of it (D115).
+  trackText(me);
   placeEngine(me);
   scheduleLive(me);
   void syncHeadless(me).catch(() => {});
@@ -537,15 +540,19 @@ function port(me: Parts): CorePort {
       await me.session.ready;
       const gate = await me.session.conn?.autorun();
       if (!gate) return undefined;
-      const facts = (): AutorunFacts => ({
-        hash: documentHash(me.model.code),
-        originalHash,
-        provenances: [
-          ...contributed(me).before.map((part) => part.provenance ?? "foreign"),
-          me.document.provenance,
-        ],
-        remote: (me.session.conn?.remote.workers.length ?? 0) > 0,
-      });
+      const facts = (): AutorunFacts => {
+        const { before, after, files } = contributed(me);
+        return {
+          hash: documentHash(me.model.code),
+          originalHash,
+          // Every part counts, wherever it sits: a part that does not say is foreign (D152).
+          provenances: [
+            ...[...before, ...after, ...files].map((part) => part.provenance ?? "foreign"),
+            me.document.provenance,
+          ],
+          remote: (me.session.conn?.remote.workers.length ?? 0) > 0,
+        };
+      };
       return Object.freeze({
         permits: () => gate.permits(facts()),
         enlist: (near: Element, start: (by: By) => Promise<unknown>) =>

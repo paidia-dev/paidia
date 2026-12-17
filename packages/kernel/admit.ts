@@ -30,7 +30,7 @@
  * it there, D109 row 4). It is not a press and admits nothing foreign.
  */
 import { own } from "../protocol/freeze.ts";
-import { type ContextFile, PlaygroundError } from "../protocol/index.ts";
+import { type ContextFile, contextKey, PlaygroundError } from "../protocol/index.ts";
 import { sandboxSettings } from "./config.ts";
 import { eventOf, inspect, type Act, type Press } from "./reader.ts";
 
@@ -71,7 +71,7 @@ export interface WhyDocument {
   since: number;
   /** The composed document (setup, prelude, the cells it builds on, the code), as it will be sent. */
   text: string;
-  /** The texts a run sends as context beside it, of the roles in `ADMITTED_ROLES`, in order. */
+  /** The keys of the context a run sends beside it, of the roles in `ADMITTED_ROLES`, in order (`contextKey`). */
   context?: readonly string[];
 }
 
@@ -239,8 +239,8 @@ const refusal = (cls: Class) =>
   );
 
 /**
- * Refuses a run of a foreign document that sends context its admission does not cover: each entry
- * of `roles` is one of the texts `why.document.context` names.
+ * Refuses a run of a foreign document that sends context its admission does not cover: the key of
+ * each entry of `roles` (`contextKey`) is one `why.document.context` names.
  */
 export function admitContext(
   why: Why,
@@ -249,7 +249,7 @@ export function admitContext(
 ): void {
   if (why.document.provenance !== "foreign") return;
   const covered = contextOf(why.document);
-  if (context.some((file) => roles.includes(file.role) && !covered.includes(file.text)))
+  if (context.some((file) => roles.includes(file.role) && !covered.includes(contextKey(file))))
     throw refusal("run");
 }
 
@@ -261,8 +261,14 @@ export class Admission {
   /** Hashes the reader admitted to run (a run includes a check), and to check. */
   readonly #ran = new Set<string>();
   readonly #checked = new Set<string>();
-  /** The hash the reader last admitted in this stretch of a foreign document, and for what. */
-  #carry: { hash: string; run: boolean; context: readonly string[] } | undefined;
+  /**
+   * The text the reader last admitted in this stretch of a foreign document (its key with no
+   * context), and each context admitted with it, for what: a run with the files beside the code
+   * and the language server's check without them both follow the reader's typing.
+   */
+  #carry:
+    | { text: string; with: Map<string, { context: readonly string[]; run: boolean }> }
+    | undefined;
   readonly #presses = new WeakMap<object, Press | undefined>();
 
   /**
@@ -323,8 +329,10 @@ export class Admission {
       (press.chord || press.acts.has("run") || (cls === "check" && press.acts.has("activate")));
     if (!press || !names || !(d.since < press.stamp)) throw refusal(cls);
     (cls === "run" ? this.#ran : this.#checked).add(hash);
-    const run = cls === "run" || (this.#carry?.hash === hash && this.#carry.run);
-    this.#carry = { hash, run, context };
+    const key = admissionKey(text, []);
+    if (this.#carry?.text !== key) this.#carry = { text: key, with: new Map() };
+    const run = cls === "run" || this.#carry.with.get(hash)?.run === true;
+    this.#carry.with.set(hash, { context, run });
   }
 
   /**
@@ -335,14 +343,18 @@ export class Admission {
   carry(before: string, after: string): void {
     const from = this.#carry;
     if (!from) return;
-    if (from.hash !== admissionKey(before, from.context)) {
+    if (from.text !== admissionKey(before, [])) {
       this.#carry = undefined;
       return;
     }
-    const hash = admissionKey(after, from.context);
-    this.#checked.add(hash);
-    if (from.run) this.#ran.add(hash);
-    this.#carry = { ...from, hash };
+    const next = new Map<string, { context: readonly string[]; run: boolean }>();
+    for (const { context, run } of from.with.values()) {
+      const hash = admissionKey(after, context);
+      this.#checked.add(hash);
+      if (run) this.#ran.add(hash);
+      next.set(hash, { context, run });
+    }
+    this.#carry = { text: admissionKey(after, []), with: next };
   }
 
   /** A change that is not the reader's typing: the admission no longer follows the text. */

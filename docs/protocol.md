@@ -332,9 +332,10 @@ name once and at most 64. A side sends nothing whose feature the other did not n
 host names none and gets version 1 as it was, and an old worker names none and is asked
 nothing new. A name a side does not know is ignored, and a list that is not valid counts as
 none. The host names a feature only while it serves the method that needs it: `input` while
-the page answers `playground/input` (§5.2). The other names are reserved for additions no
-method of version 1 carries yet: `fileProgress` (the host's), `steps`, `viewRange`, `inspect`,
-`files` and `snapshots` (a worker's). A feature is named only once the side implements it. The
+the page answers `playground/input` (§5.2). A worker that names `files` is sent the files beside
+the reader's code and the hidden text after it as context (§5.2). The other names are reserved
+for additions no method of version 1 carries yet: `fileProgress` (the host's), `steps`,
+`viewRange`, `inspect` and `snapshots` (a worker's). A feature is named only once the side implements it. The
 capabilities of both sides have the schema `schemas/capabilities.v1.json`. The additions of §7.1
 that a package or an output declares (`takes`, `options`, `follow`, `session`, `project`, `l10n`) need no feature: the
 declaration is the offer.
@@ -390,10 +391,20 @@ first, each composed as above, in dependency order, each once, and each followed
 terminator if there is one. They are in the document and in `firstLine`; a package sees one
 ordinary document. No protocol change.
 
+**A hidden suffix.** A playground may also have hidden text after the reader's code (`after`,
+D152). It follows the code after a line break, and after the terminator on a line of its own if
+the manifest declares one, so the reader's last phrase and the suffix are never one phrase; a
+trailing line break of the suffix is not significant. In a chain (`composeChain`) each cell's
+suffix follows its own code; the host's cells feature does not pass an earlier cell's suffix yet
+(D152), so a cell built on carries none there. The language server and a run read it in the document; the editor
+does not show it, and positions past the reader's code are not the reader's. A worker that
+names `files` is also sent the suffix as a context file of the role `after` (§5.2).
+
 `composeDocument(parts, rules)` takes `DocumentParts` (`setup`, `prelude`, `code`) and
 `DocumentRules` (the manifest's `document.terminator`) and gives a `ComposedDocument`: the `text`,
-`firstLine` and `codeStart`. `composeChain(parts, rules)` gives a `ChainDocument`, which adds
-`usesEnd` and `usesLines`, where the dependencies' documents end. `documentHash(text)` is the
+`firstLine` and `codeStart`. `composeChain(parts, rules)` takes `ChainPart`s (`DocumentParts` and
+an `after` text) and gives a `ChainDocument`, which adds `usesEnd` and `usesLines`, where the
+dependencies' documents end, and `codeEnd`, where the cell's code ends and its suffix starts. `documentHash(text)` is the
 `documentHash` of an `OutputSnapshot`: a hash for telling documents apart, not cryptographic, and
 never a proof of anything.
 
@@ -546,7 +557,7 @@ params: {
   textDocument: { uri: string };
   trigger: "run" | "change" | "demand";
   range?: Range;                        // when the output needs one
-  context?: { name: string; text: string; role: "prelude" | "setup" | "tests" | "document" }[];
+  context?: { name: string; text: string; role: "prelude" | "setup" | "tests" | "document" | "file" | "after" }[];
   args?: unknown;                       // the page's parameters for this run (a seed, a count)
   firstLine?: number;                   // the line (from 0) where the reader's code starts
   stdin?: string;                       // the reader's input text, at most 1 MiB; output `takes` it
@@ -576,7 +587,16 @@ result: { status: "ok" | "error"; items?: Item[] }
   - a `setup` runs before the document, and the reader does not see it;
   - `tests` run after the document, for a `check` output;
   - a `document` is the text a run in a session evaluates in place of the document: what the
-    session has not run yet (see **Sessions** below).
+    session has not run yet (see **Sessions** below);
+  - a `file` is a file beside the reader's code (`name` is its path; the earlier files come
+    first, and the document is the last file), and an `after` is the hidden text that follows
+    the code (already in the document, §4.2). Both are sent only to a worker that names the
+    feature `files` (§4.1): without it a run sees the one document. A file's `name` is a
+    relative path: the host refuses a run with a name that is absolute or holds `..`, a backslash
+    or NUL, and a worker resolves a name inside its own directory, never outside it. A foreign
+    document's admission covers them as it covers the document, a file by its path and text: a
+    file changed or renamed after the reader's press is not run before another press. `serve()`
+    (`@paidia/worker`) leaves both roles out of a run's `context` for now.
 
   The host this repository builds puts a page's setup and prelude at the start of the
   document instead (§4.2, D49), so the language server sees them too: a package needs nothing
@@ -876,6 +896,7 @@ none. Each later addition adds its row.
 | sessions | `outputs[].session?: true`; `produce.session`, the context role `document`, `reset { session? }`, `release { sessions? }` (§5.1, §5.2) | declared | sends no session: every run is fresh, and its `reset` (no parameters) forgets every session | declares none, is sent none |
 | interactive input | the request `playground/input` (worker to host, during a produce; §5.2); `variants[].features: ["input"]` (§3) | host feature `input` | names none: the worker reads its `stdin` | never asks |
 | compiled grammar | manifest `grammar.compiled` (§2, §6) | declared | ignores it, fetches the grammar and translates it | has none: the host translates the grammar |
+| files and a hidden suffix | `produce.context[]` entries with `role: "file"` (`name` is the path) and `role: "after"` (§5.2); the suffix is in the document too (§4.2) | the worker's feature `files` (§4.1) | sends no file: a run sees the one document | is sent neither entry |
 
 ## 8. The wire to a remote
 

@@ -300,6 +300,13 @@ export const contextFile = object({
 });
 export type ContextFile = Infer<typeof contextFile>;
 
+/**
+ * What an admission covers of a context file (D152): its text; for a `file`, its path and text, so
+ * that a file renamed after the reader's press needs another.
+ */
+export const contextKey = (file: ContextFile): string =>
+  file.role === "file" ? JSON.stringify([file.name, file.text]) : file.text;
+
 const utf8Bytes = (text: string) => new TextEncoder().encode(text).length;
 
 export const produceParams = refine(

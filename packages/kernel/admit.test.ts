@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { documentHash } from "../data/prefix.ts";
-import { CONTEXT_ROLES } from "../protocol/index.ts";
+import { CONTEXT_ROLES, contextKey } from "../protocol/index.ts";
 import {
   ADMITTED_ROLES,
   Admission,
@@ -150,6 +150,32 @@ describe("admission (D105, D111, D115)", () => {
       expect(sha256(text)).toBe(createHash("sha256").update(text).digest("hex"));
   });
 
+  it("covers the files beside the code, by path and text, and the text after it: a changed or renamed file needs a new press (D152)", () => {
+    const a = new Admission();
+    const link = foreign("main()");
+    const sent = (text: string, name = "lib.toy") => [
+      { name, text, role: "file" as const },
+      { name: "after", text: "check()", role: "after" as const },
+    ];
+    const keys = (files: ReturnType<typeof sent>) => files.map(contextKey);
+    const pressed = { ...link, context: keys(sent("lib()")) };
+    expect(pressed.context).toEqual([JSON.stringify(["lib.toy", "lib()"]), "check()"]);
+    a.admit("run", why(mintToken(), pressed));
+    expect(() => admitContext(why("host", pressed), sent("lib()"))).not.toThrow();
+    // The file changed, or was renamed, after the press: neither what it sends nor its key was admitted.
+    for (const files of [sent("evil()"), sent("lib()", "other.toy")]) {
+      expect(() => admitContext(why("host", pressed), files)).toThrow(
+        expect.objectContaining({ code: "foreign-code" }),
+      );
+      expect(() => a.admit("run", why("host", { ...link, context: keys(files) }))).toThrow(
+        expect.objectContaining({ code: "foreign-code" }),
+      );
+    }
+    const changed = { ...link, context: keys(sent("evil()")) };
+    a.admit("run", why(mintToken(), changed));
+    expect(() => admitContext(why("host", changed), sent("evil()"))).not.toThrow();
+  });
+
   it("classifies every role of context: admitted with the document, or the page's own (D145)", () => {
     // A role added to the protocol fails here until it is put in one of the two lists.
     const pages = ["prelude", "setup", "tests"];
@@ -206,6 +232,22 @@ describe("admission (D105, D111, D115)", () => {
     expect(may(a, "run", "zzzz")).toBe(false);
     a.carry("abc", "abcd");
     expect(may(a, "run", "abcd")).toBe(false);
+  });
+
+  it("carries every context admitted with the text: the check without the files and the run with them (D152)", () => {
+    const a = new Admission();
+    const files = ["lib()"];
+    // The language server's check and the run's own text, then the run with the files beside it.
+    a.admit("run", why(mintToken(), foreign("t")));
+    a.admit("run", why(mintToken(), { ...foreign("t"), context: files }));
+    a.carry("t", "t2");
+    expect(may(a, "check", "t2")).toBe(true);
+    expect(may(a, "run", "t2")).toBe(true);
+    expect(() => a.admit("run", why("host", { ...foreign("t2"), context: files }))).not.toThrow();
+    // A file the press did not see is still not carried.
+    expect(() => a.admit("run", why("host", { ...foreign("t2"), context: ["evil()"] }))).toThrow(
+      expect.objectContaining({ code: "foreign-code" }),
+    );
   });
 
   it("carries only what was admitted: a check does not become a run", () => {
