@@ -122,7 +122,7 @@ describe("itemsToHtml", () => {
     expect(html).toContain('class="pg-kind-imgsrcxonerroralert1"');
   });
 
-  test("kinds that need a renderer frame draw nothing; a graph draws as text", () => {
+  test("kinds that need a renderer frame draw nothing; a graph and goals draw as text", () => {
     expect(itemsToHtml([{ kind: "text/html", data: "<script>x</script>" }])).toBe("");
     expect(itemsToHtml([{ kind: "image/svg+xml", data: "<svg onload=x />" }])).toBe("");
     expect(itemsToHtml([{ kind: "application/vnd.acme.thing+json", data: {} }])).toBe("");
@@ -134,6 +134,23 @@ describe("itemsToHtml", () => {
         },
       ]),
     ).toBe('<pre class="pg-item pg-item-text">A&lt;\n</pre>');
+    const goals = {
+      id: "g",
+      kind: "application/vnd.playground.goals+json",
+      data: {
+        goals: [
+          {
+            hypotheses: [
+              { names: ["n", "m"], type: { text: "nat", tags: [{ id: "t", from: 0, to: 3 }] } },
+            ],
+            conclusion: { text: "n + m = m + n<b>" },
+          },
+        ],
+      },
+    };
+    expect(itemsToHtml([goals])).toBe(
+      '<pre class="pg-item pg-item-text">n m : nat\n====\nn + m = m + n&lt;b&gt;\n</pre>',
+    );
   });
 
   test("an item that does not fit its kind draws nothing", () => {

@@ -6,7 +6,8 @@
  * Only text and ANSI (as classes), code, tables, diagnostics, verdicts and
  * trees are drawn: kinds whose HTML is made of escaped text and fixed tags.
  * `text/html` and SVG need a renderer frame (D13), so they, and a package's
- * own kinds, draw nothing; a graph draws as the text `itemsToText` gives.
+ * own kinds, draw nothing; a graph and goals draw as the text `itemsToText` gives (a goal's
+ * tags as nothing).
  * Item data is never put in markup: every string is escaped, and the classes
  * and attribute values the data would reach are cut to `[A-Za-z0-9_-]`.
  * The result is for an element's light DOM, and for a `<div>` of a page.
@@ -221,6 +222,7 @@ function itemHtml(item: Item, options: ItemsHtmlOptions): string {
     case "application/vnd.playground.tree+json":
       return `<ul class="pg-item pg-item-tree">${treeHtml(item.data as Tree, 0)}</ul>`;
     case "application/vnd.playground.graph+json":
+    case "application/vnd.playground.goals+json":
       return `<pre class="pg-item pg-item-text">${preText(escapeText(itemsToText([item])))}</pre>`;
     default:
       // An image, HTML, or a package's own kind: a renderer frame draws it.
