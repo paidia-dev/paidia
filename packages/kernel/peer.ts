@@ -192,6 +192,15 @@ const told = (issues: readonly Issue[]): string =>
       .map(({ path, message }) => ({ path: path.slice(0, 200), message: message.slice(0, 200) })),
   );
 
+/** The length in bytes of a value a worker sent, as JSON; none for one nested too deep to serialize. */
+function measured(value: unknown): number | undefined {
+  try {
+    return new TextEncoder().encode(JSON.stringify(value)).length;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The start of a value a worker sent, as text. */
 function shown(value: unknown): string {
   try {
@@ -322,8 +331,9 @@ class Pace {
       this.#held = [params];
       return;
     }
-    const bytes = new TextEncoder().encode(JSON.stringify(params)).length;
-    if (this.#bytes + bytes > this.#keep.bytes) {
+    const bytes = measured(params);
+    // What cannot be measured (nested too deep to serialize) does not fit (D133).
+    if (bytes === undefined || this.#bytes + bytes > this.#keep.bytes) {
       this.#cut = true;
       this.#keep.cut(from);
       return;

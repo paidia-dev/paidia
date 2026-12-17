@@ -519,6 +519,21 @@ describe("what the peer serves", () => {
     peer.receive(success(flood.id, { status: "ok", items: [] }));
     vi.advanceTimersByTime(1000);
     expect(items.length).toBeLessThan(1017);
+
+    // Data too deep to measure does not fit: the run fails cut, as above, and nothing is thrown.
+    vi.advanceTimersByTime(1000);
+    const deep = peer.call(METHOD.produce, run, { during, timeoutMs: 60_000 });
+    const cut = expect(deep.result).rejects.toMatchObject({ code: "protocol" });
+    for (let n = 1; n <= 1000; n++)
+      says("playground/items", { request: deep.id, items: [text(`${n}`)] });
+    const nested = JSON.parse(`${"[".repeat(100_000)}${"]".repeat(100_000)}`) as unknown;
+    expect(() =>
+      says("playground/items", {
+        request: deep.id,
+        items: [{ kind: "application/vnd.acme.deep+json", data: nested, text: "x" }],
+      }),
+    ).not.toThrow();
+    await cut;
   });
 
   it("a server's own requests: so many wait at once, and an answer so long, then a refusal", async () => {
