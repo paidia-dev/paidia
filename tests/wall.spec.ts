@@ -2,8 +2,8 @@
  * The kernel's wall in real browsers (docs/plan.md D111, D137, D140): after a run in a real
  * frame, no `MessagePort`, `HTMLIFrameElement` or window is reachable through properties and
  * getters from a connection, a model, an element's `playground`, the host a site's feature gets,
- * the API of any feature, a region's context or what a site's handler of a run's request is given
- * (D97); and from all but the connection, nothing of the kernel's: no connection, no `sync`,
+ * the API of any feature, a region's context, the features an item view reaches (D152) or what a
+ * site's handler of a run's request is given (D97); and from all but the connection, nothing of the kernel's: no connection, no `sync`,
  * `allowRemote`, `autorun`, admission or the core's port.
  */
 import { expect, test } from "@playwright/test";
@@ -73,7 +73,7 @@ function walk(given: { roots: Record<string, unknown> }): string[] {
   return found;
 }
 
-test("a connection, a model, a feature's host, every feature's API, a region's context and a run's request's context reach nothing of the wall", {
+test("a connection, a model, a feature's host, every feature's API, a region's context, an item view's features and a run's request's context reach nothing of the wall", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   // The asking package's first variant needs JSPI, which belongs to its runtime; the protocol is what is tested.
@@ -85,12 +85,13 @@ test("a connection, a model, a feature's host, every feature's API, a region's c
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   const wall = await page.evaluateHandle(() => window.harness.wall("echo", 'echo "wall"'));
   const found = await wall.evaluate(walk);
-  const { produced, ran, asked, context, roots } = await wall.evaluate((w) => ({
+  const { produced, ran, asked, context, roots, viewed } = await wall.evaluate((w) => ({
     produced: w.produced,
     ran: w.ran,
     asked: w.asked,
     context: w.context,
     roots: Object.keys(w.roots),
+    viewed: w.viewed,
   }));
   await wall.evaluate((w) => w.close());
   expect({ found, produced, ran, asked }).toEqual({
@@ -99,6 +100,12 @@ test("a connection, a model, a feature's host, every feature's API, a region's c
     ran: "ok",
     asked: "ok",
   });
+  // An item view reaches each built-in feature's API, and only a frozen API (D152).
+  expect(viewed.length).toBeGreaterThan(1);
+  expect(viewed.filter(([, frozen]) => !frozen)).toEqual([]);
+  // A site's frozen API too; its API that is not frozen, never.
+  expect(viewed.map(([name]) => name)).toContain("acme.frozen");
+  expect(viewed.map(([name]) => name)).not.toContain("acme.open");
   // A site's handler of a request for a line learns these four, frozen, and never the press (D97).
   expect(context).toEqual({ keys: ["kind", "output", "run", "signal"], frozen: true });
   // The walk went through the host, each row of the core's table, a region's context and a handler's.
@@ -109,6 +116,7 @@ test("a connection, a model, a feature's host, every feature's API, a region's c
       "feature(storage)",
       "feature(input-live)",
       "region",
+      "item(feature)",
       "serve(input)",
     ]),
   );

@@ -25,6 +25,7 @@ import { createModel, type Model } from "../../packages/core/model/model.ts";
 import type { PlaygroundUpdate } from "../../packages/core/model/types.ts";
 import { createTranslator } from "../../packages/core/i18n.ts";
 import { regionContext } from "../../packages/view/regions.ts";
+import { frozenFeature } from "../../packages/view/item.ts";
 import {
   type CallOptions,
   type Calls,
@@ -371,8 +372,8 @@ const harness = {
   /**
    * The kernel's wall (D111, D137): what a page reaches, after a run in a real frame: a
    * connection, a model, the host a site's feature gets, the API of each feature of the core's
-   * table, what a region's view is given (D140), and what a site's handler of a run's request for a
-   * line is given (D97). `tests/wall.spec.ts` walks them through every property and getter;
+   * table, what a region's view is given (D140), the features an item view reaches (D152), and
+   * what a site's handler of a run's request for a line is given (D97). `tests/wall.spec.ts` walks them through every property and getter;
    * `close()` ends them.
    */
   async wall(id: string, code: string) {
@@ -402,6 +403,20 @@ const harness = {
     const region = regionContext(pg, () => createTranslator("en"));
     const roots: Record<string, unknown> = { connection: conn, model: pg, host, region };
     for (const row of FEATURES) roots[`feature(${row.name})`] = await pg.feature(row.name);
+    // What an item view's `ctx.feature` gives (D152): each installed API that is frozen, a site's too.
+    (pg as unknown as Model).use({ name: "acme.open", install: () => ({ open: true }) });
+    (pg as unknown as Model).use({
+      name: "acme.frozen",
+      install: () => Object.freeze({ frozen: true }),
+    });
+    const viewed = Object.fromEntries(
+      [...FEATURES.map((row) => row.name), "acme.open", "acme.frozen"].map((name) => [
+        name,
+        frozenFeature(pg, name),
+      ]),
+    );
+    // An array: a feature's name is no key of the walk's (`autorun` is a kernel's).
+    roots["item(feature)"] = Object.values(viewed);
     // A site's feature that answers a running program's request for a line (D97): what its handler is given.
     const asker = createModel({ language: "degrade", code: "Name?" });
     let given: object | undefined;
@@ -421,6 +436,9 @@ const harness = {
       produced: produced.status,
       ran: ran.outputs["run"]?.status,
       asked: asked.outputs["run"]?.status,
+      viewed: Object.entries(viewed)
+        .filter(([, api]) => api !== undefined)
+        .map(([name, api]) => [name, Object.isFrozen(api)]),
       context: given && {
         keys: Reflect.ownKeys(given).map(String).sort(),
         frozen: Object.isFrozen(given),
