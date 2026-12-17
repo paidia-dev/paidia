@@ -17,8 +17,8 @@ package of its own, beside `@paidia/core` (D148).
 | Preact 11 | `npm i @paidia/core @paidia/preact` | `import { Playground } from "@paidia/preact"`; signals: `@paidia/preact/signals` (`@preact/signals-core`) |
 | Solid 2 | `npm i @paidia/core @paidia/solid` | `import { Playground } from "@paidia/solid"` |
 | Vue 3.5; Nuxt | `npm i @paidia/core @paidia/vue` | `import { Playground } from "@paidia/vue"` |
-| Svelte 5; SvelteKit | `npm i @paidia/core @paidia/svelte` | `import { Playground } from "@paidia/svelte"` (components as source: your build compiles them) |
-| Angular 19 and later | `npm i @paidia/core @paidia/angular` (`@angular/forms` 21.1 or later for `[formField]`) | `import { Playground } from "@paidia/angular"` (standalone, signals, no zone.js) |
+| Svelte 5.7 and later; SvelteKit | `npm i @paidia/core @paidia/svelte` | `import { Playground } from "@paidia/svelte"` (components as source: your build compiles them) |
+| Angular 22 and later | `npm i @paidia/core @paidia/angular` (`@angular/forms` to match, for `[formField]`) | `import { Playground } from "@paidia/angular"` (standalone, signals, no zone.js) |
 | Astro 5 and later | `npm i @paidia/core @paidia/astro` | `import paidia from "@paidia/astro"`, the integration ([below](#astro-and-the-markdown-plugins)) |
 | a bundled page with no framework | `npm i @paidia/core` | `import "@paidia/core/element/define"` |
 | any HTML (Hugo, MkDocs, Sphinx, Jekyll, Zola, mdBook, Pandoc; Rails, Django, Phoenix, Laravel, ASP.NET Core; htmx, Turbo; Leptos, Blazor, Elm) | the script tag, no package | [sites.md](sites.md) |
@@ -38,8 +38,9 @@ definition in the browser, so a page need not import `@paidia/core/element/defin
 `onChange` binds the code both ways: the wrapper writes the element only when the prop changed,
 a write of the page's own does not come back as an edit, and the reader's text stays (the element
 ignores an echo of a text it reported); `defaultValue` is the uncontrolled form. Handlers are
-`onChange(value, detail)`, `onState`, `onItems`, `onDiagnostics`, `onLink`, `onBind` and `onRender`,
-typed from the element's API. Every other event of the model (`playground-input`, a site feature's) reaches
+`onChange(value, detail)`, `onState`, `onItems`, `onDiagnostics`, `onLink`, `onAsk`, `onBind` and
+`onRender`, typed from the element's API; a handler of a cancelable event (`onAsk`) is called with
+the event beside the detail, so it can `preventDefault()`. Every other event of the model (`playground-input`, a site feature's) reaches
 the element, not a prop: listen on `element`. A named slot (`run-icon`) is a prop (`runIcon`, a node) drawn in a
 `<span slot>`. A bundled page whose playgrounds directory is not `/paidia/` calls
 `configure({ base: "/…/" })` from `@paidia/core/element/define` before any Run: the frame documents
@@ -47,11 +48,14 @@ come from that directory, never from an element's `base`, which names packages o
 `usePlaygroundState(model, pick?)` and `useElementPlayground(ref)` read the model, and a component
 that reads one slice renders when the slice changes. In a React Server Component, pass
 `<StaticCode language code tokens? />` from `@paidia/react/server` as the children of `<Playground>`:
-the code reaches the page as spans, none of it as JavaScript. A wrapper renders no `style`
+the code reaches the page as spans, none of it as JavaScript (rendered where it hydrates, it is in
+the bundle too). A wrapper renders no `style`
 attribute and no HTML of its own, so a strict page policy holds.
 
-The others are the same wrapper in their own spelling (D89, D127). Props keep the
-attributes' names, camelCased (`readonly`, `storageKey`, `for`), as a template spells them.
+The others are the same wrapper in their own spelling (D89, D127). Each spells a prop as its
+framework spells the attribute: React and Preact the DOM property (`readOnly`, `htmlFor`,
+`className`), Solid, Vue and Svelte the attribute's name,
+camelCased (`readonly`, `storageKey`, `for`, `class`), and Angular's inputs the same.
 
 ```vue
 <script setup lang="ts">
@@ -73,11 +77,11 @@ const code = ref('print("hi")');
 ```
 
 In Vue, `v-model` with `@change(value, detail)` is the same binding, `@state`, `@items`,
-`@diagnostics`, `@link`, `@bind` and `@render` are the other events, the default slot is the static
+`@diagnostics`, `@link`, `@ask`, `@bind` and `@render` are the other events, the default slot is the static
 view, a named slot is `#run-icon`, and `usePlaygroundState(model, pick?)` (a `ShallowRef`) and
 `useElementPlayground(ref)` read the model; a component exposes its `element`. In Svelte the
 handlers are the props `onchange(value, detail)`, `onstate`, `onitems`, `ondiagnostics`, `onlink`,
-`onbind` and `onrender`, a slot is a snippet prop (`runIcon`), `bind:element` is the custom element,
+`onask`, `onbind` and `onrender`, a slot is a snippet prop (`runIcon`), `bind:element` is the custom element,
 and `playgroundState(() => model, pick?)` (`.current` follows the slice in an effect or a template)
 and `elementPlayground(() => element)` read the model. The Svelte components ship as source, as
 Svelte libraries do; their types are in the package. Server rendering (Nuxt, SvelteKit) prints
@@ -91,7 +95,8 @@ its hydration script to the page: a strict policy admits it by hash.
 Angular has a standalone component per element (`Playground`, `PlaygroundOutput`, …) with signal
 inputs and outputs: `[(value)]` binds the code, `[formField]` binds a field of a signal form
 (`FormValueControl<string>`; there is no `ControlValueAccessor`), `(edited)` carries the detail of a
-change, `(touch)` marks the field touched, and the static view and a slot (`slot="run-icon"`) are
+change, `(touch)` marks the field touched, `(ask)` emits the `CustomEvent` itself (`event.detail`,
+`event.preventDefault()`: the page draws its own line and answers through `input-live`), and the static view and a slot (`slot="run-icon"`) are
 the element's children. `@paidia/angular` also has `playgroundSignal(source, pick?)` (a `Signal` of
 the snapshot or a part, in an injection context), `elementPlayground(source)` and the elements'
 types. It needs no zone.js and works with Angular's prerendering and server rendering. The package
@@ -109,9 +114,9 @@ peers, so a page holds one copy of the core; `@paidia/core` has no framework amo
 | `@paidia/react` | the React wrapper; `./server` (`StaticCode`, for a server component) | `react`, `react-dom` 19 or later |
 | `@paidia/preact` | the Preact wrapper; `./signals` (signals over the model) | `preact` 11 or later; `@preact/signals-core`, optional |
 | `@paidia/vue` | the Vue wrapper; `./types` (the bare elements' types for Vue's templates) | `vue` 3.5 or later |
-| `@paidia/svelte` | the Svelte components, as source; `./types` | `svelte` 5 or later |
+| `@paidia/svelte` | the Svelte components, as source; `./types` | `svelte` 5.7 or later |
 | `@paidia/solid` | the Solid wrapper; `./types` | `solid-js`, `@solidjs/web` 2 or later |
-| `@paidia/angular` | the Angular components, in Angular's partial format | `@angular/core` 19 or later; `@angular/forms`, optional |
+| `@paidia/angular` | the Angular components, in Angular's partial format | `@angular/core` 22 or later; `@angular/forms` 22 or later, optional |
 | `@paidia/astro` | the Astro integration; `./Playground.astro` | `astro` 5 or later |
 | `@paidia/protocol` | the package protocol's types and validators, what a language's own build imports | |
 | `@paidia/worker` | `serve()`, for a language's worker | |
@@ -224,9 +229,9 @@ React):
    `dir` the built playgrounds directory. Fences such as ` ```my-language playground ` become
    playgrounds, with Sätteri (Astro 7's default) or the unified processor. In a Solid island
    (Solid 2: `solid-js`, `@solidjs/web` and `@astrojs/solid-js` 8), `<Playground>` of `@paidia/solid`:
-   `<Playground client:visible language="my-language" code="…" />`. Its `base` prop sets where
-   the playgrounds are (default `/paidia/`). The props that make the playground
-   (language, code, files) are read once.
+   `<Playground client:visible language="my-language" value="…" />`, with the code as `value` (or
+   a `<pre><code>` child). Its `base` prop sets where the playgrounds are (default `/paidia/`).
+   The props that make the playground (language, the code, files) are read once.
    Without Solid, `<Playground language="my-language" code="…" />` from
    `@paidia/astro/Playground.astro` renders the static view at build time.
    Other Markdown pipelines have a plugin each: `@paidia/core/remark`, `/rehype`,

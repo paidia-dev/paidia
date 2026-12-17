@@ -224,8 +224,8 @@ elements' API (D87, D89, D127):
 | Preact 11 | `npm i @paidia/core @paidia/preact` | `import { Playground } from "@paidia/preact"` |
 | Solid 2 | `npm i @paidia/core @paidia/solid` | `import { Playground } from "@paidia/solid"` |
 | Vue 3.5; Nuxt | `npm i @paidia/core @paidia/vue` | `import { Playground } from "@paidia/vue"` |
-| Svelte 5; SvelteKit | `npm i @paidia/core @paidia/svelte` | `import { Playground } from "@paidia/svelte"` |
-| Angular 19 and later | `npm i @paidia/core @paidia/angular` | `import { Playground } from "@paidia/angular"` |
+| Svelte 5.7 and later; SvelteKit | `npm i @paidia/core @paidia/svelte` | `import { Playground } from "@paidia/svelte"` |
+| Angular 22 and later | `npm i @paidia/core @paidia/angular` | `import { Playground } from "@paidia/angular"` |
 | Astro | `npm i @paidia/core @paidia/astro` | the integration `paidia()` from `@paidia/astro`: fences become playgrounds |
 | a bundled page with no framework | `npm i @paidia/core` | `import "@paidia/core/element/define"` |
 | any HTML (Hugo, MkDocs, Sphinx, Jekyll, Zola, mdBook, Pandoc; Rails, Django, Phoenix, Laravel, ASP.NET Core; htmx, Turbo; Leptos, Blazor, Elm) | the script tag, no package | [below](#content-and-configuration) |

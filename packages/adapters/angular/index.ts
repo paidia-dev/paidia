@@ -7,7 +7,7 @@
  * over the model; and `itemView` and `controlView` (an Angular component as the view of an item
  * kind or a control, docs/plan.md D124). The components are printed from the elements' API
  * (`packages/adapters/gen`) and compiled by `ngc` in partial mode, Angular's library format.
- * Angular 19 and later; `[formField]` of a signal form needs `@angular/forms` 21.1 or later.
+ * Angular 22 or later; `[formField]` of a signal form needs `@angular/forms` 22 or later.
  *
  *   <paidia-playground language="python" [(value)]="code" (items)="log($event)" />
  *   <paidia-playground language="python" [formField]="form.code" />

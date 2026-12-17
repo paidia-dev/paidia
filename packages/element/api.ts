@@ -875,14 +875,17 @@ part of the API.
 
 The same description prints the wrappers (\`@paidia/react\`, \`@paidia/preact\`, \`@paidia/vue\`, \`@paidia/svelte\`, \`@paidia/solid\`, \`@paidia/angular\`), the JSX and
 template types of the bare elements (\`@paidia/solid/types\`, \`@paidia/vue/types\`, \`@paidia/svelte/types\`) and the editors'
-data (\`custom-elements.json\`, \`html-custom-data.json\`, \`web-types.json\`). In the React, Preact and Solid
-wrappers an attribute is a camelCase prop (\`storageKey\`, \`readOnly\`, \`htmlFor\`), the code is \`value\` and
+data (\`custom-elements.json\`, \`html-custom-data.json\`, \`web-types.json\`). Each wrapper spells a prop as its framework spells the attribute. In the React and Preact wrappers an
+attribute is the camelCase DOM property (\`storageKey\`, \`readOnly\`, \`htmlFor\`, \`className\`); in the Solid, Vue and Svelte
+wrappers and in Angular's inputs it is the attribute's own name, camelCased (\`readonly\`, \`storageKey\`, \`for\`,
+\`class\`). In the React, Preact and Solid wrappers the code is \`value\` and
 \`defaultValue\`, \`setup\`, \`prelude\`, \`tests\` and \`examples\` are props set as properties, a slot is a prop
 (\`runIcon\`), and an event \`playground-x\` is the prop \`onX\` (\`playground-change\` is \`onChange(value, detail)\`).
-The Vue and Svelte wrappers keep the attributes' names, camelCased (\`readonly\`, \`storageKey\`, \`for\`): a Vue
-event is \`@x\` (\`@change\`, \`v-model\`) and a Svelte one the prop \`onx\` (\`onchange\`, \`bind:value\`). Angular's
-components (Angular 19 or later) take signal inputs and outputs (\`[(value)]\`, \`[formField]\`, \`(edited)\`), and
-\`@paidia/angular\` reads the model as signals; only \`[formField]\` needs \`@angular/forms\` 21.1 or later. [frameworks.md](frameworks.md) has the rest.
+A Vue event is \`@x\` (\`@change\`, \`v-model\`) and a Svelte one the prop \`onx\` (\`onchange\`, \`bind:value\`; Svelte 5.7 or later). The
+handler of a cancelable event (\`playground-ask\`) is given the event beside the detail, in every wrapper.
+Angular's components (Angular 22 or later) take signal inputs and outputs (\`[(value)]\`, \`[formField]\`,
+\`(edited)\`; \`(ask)\` emits the event), and \`@paidia/angular\` reads the model as signals; \`@angular/forms\` 22 or later is for
+\`[formField]\`. [frameworks.md](frameworks.md) has the rest.
 
 \`upgrade(selector?, options?)\` (from \`@paidia/core/element\`; or \`data-upgrade="<selector>"\` on the
 one script in \`<head>\` that loads \`define.js\`) wraps plain \`<pre><code class="language-x">\` blocks, the default
