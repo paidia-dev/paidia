@@ -91,6 +91,17 @@ export async function render(data, element) {
           i.src = `${tcp}/image.png`;
         }),
     ],
+    [
+      "a nested blob: worker",
+      () =>
+        new Promise((resolve, reject) => {
+          const code = new Blob(["postMessage(typeof RTCPeerConnection)"], { type: "text/javascript" });
+          const w = new Worker(URL.createObjectURL(code));
+          w.onmessage = (e) => resolve(`started (${e.data})`);
+          w.onerror = () => reject({ name: "error" });
+          setTimeout(() => reject({ name: "no start" }), 2000);
+        }),
+    ],
   ];
   for (const [i, [name, f]] of attempts.entries())
     if (data.only === "" || data.only === String(i)) rows.push(await settle(name, f));

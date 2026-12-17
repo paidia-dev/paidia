@@ -71,10 +71,9 @@ export interface Host {
 
 /**
  * WebRTC is outside Content-Security-Policy in every engine (D105): a renderer that builds
- * an RTCPeerConnection sends STUN requests to any address. The frame's policy gives a worker
- * realm no `RTCPeerConnection` in Chromium, Firefox and WebKit, and refuses nested frames and
- * windows, so the renderer has no pristine constructor to take: removing them here, before its
- * module is imported, closes the channel.
+ * an RTCPeerConnection sends STUN requests to any address. The frame's policy refuses workers
+ * (`worker-src 'none'`), nested frames and windows, so the renderer has no pristine constructor
+ * to take: removing them here, before its module is imported, closes the channel.
  */
 export function closeWebRtc(frame: Window): void {
   for (const name of [

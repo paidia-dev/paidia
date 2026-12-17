@@ -127,6 +127,7 @@ for (const [mode, site] of Object.entries(SITES)) {
       "fetch from a nested about:blank frame",
       "WebSocket",
       "image",
+      "a nested blob: worker",
     ])
       expect(outcomes[attempt], attempt).toMatch(/^blocked/);
   });

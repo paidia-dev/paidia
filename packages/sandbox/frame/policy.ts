@@ -43,8 +43,9 @@ export function policies(
 
 /**
  * The renderer frame's policy: its script and the renderer module (blob:);
- * styles, images and fonts from inside it; nothing over the network, no
- * eval, no WebAssembly.
+ * styles, images and fonts from inside it; no worker (`worker-src` would fall
+ * back to `script-src`'s `blob:`); nothing over the network, no eval, no
+ * WebAssembly.
  */
 export function renderPolicy(scriptHash: string): { meta: string; header: string } {
   const meta = [
@@ -53,6 +54,7 @@ export function renderPolicy(scriptHash: string): { meta: string; header: string
     "style-src 'unsafe-inline'",
     "img-src data: blob:",
     "font-src data:",
+    "worker-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
   ].join("; ");
