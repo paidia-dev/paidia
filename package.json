@@ -98,5 +98,10 @@
     "@shikijs/primitive": "4.6.1",
     "marked": "18.4.2",
     "w3c-keyname": "2.2.8"
+  },
+  "overrides": {
+    "typed-rest-client": {
+      "qs": "6.16.3"
+    }
   }
 }
