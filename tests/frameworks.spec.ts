@@ -235,6 +235,38 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
   });
 }
 
+// The rest of each package's exports on its views page (docs/plan.md D154): `PlaygroundItems`
+// follows an output of the playground, and `defineElements()` resolves once the elements are
+// defined. React's page also reads a bare model of `createModel()` with the hook, and Preact's the
+// phase through `@paidia/preact/signals`.
+for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"] as const) {
+  test(`${framework}: PlaygroundItems and defineElements, as a page uses them`, async ({
+    page,
+  }) => {
+    const found = problems(page);
+    await page.goto(`${FRAMEWORKS}/${framework}-views/`);
+    await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
+    await expect(page.locator("html")).toHaveAttribute("data-defined", "true");
+    await page.locator("#run").click();
+    await expect(page.locator("paidia-items#items")).toContainText(framework);
+    if (framework === "react")
+      await test.step("the hook reads a bare model, and renders when its slice changes", async () => {
+        await expect(page.locator("#bare")).toHaveText('echo "bare"');
+        await page.locator("#bare-set").click();
+        await expect(page.locator("#bare")).toHaveText('echo "bare, set"');
+      });
+    if (framework === "preact")
+      await test.step("@paidia/preact/signals gives the same slice as the hook", async () => {
+        const phase = page.locator("#phase");
+        await expect(phase).not.toHaveText("none");
+        await expect
+          .poll(async () => page.locator("#signal-phase").textContent())
+          .toBe(await phase.textContent());
+      });
+    expect(found, found.join("\n")).toEqual([]);
+  });
+}
+
 // React 19 and Preact 11 call the cleanup a callback ref returns when the element goes, in place
 // of the ref with `null`: the wrapper's own ref hands the page's cleanup on.
 for (const framework of ["react", "preact"] as const) {

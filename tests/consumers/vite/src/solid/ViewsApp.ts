@@ -9,6 +9,7 @@ import {
   createPlaygroundState,
   Playground,
   PlaygroundControl,
+  PlaygroundItems,
   PlaygroundOutput,
 } from "@paidia/solid";
 import type { SiteItemCtx } from "@paidia/core/element";
@@ -132,6 +133,7 @@ function Page(): JSX.Element {
     createComponent(PlaygroundOutput, { for: "lesson", output: "run", controls: true }),
     createComponent(PlaygroundOutput, { for: "lesson", output: "rich" }),
     createComponent(PlaygroundControl, { for: "lesson", name: "site.rich" }),
+    createComponent(PlaygroundItems, { id: "items", for: "lesson", output: "run" }),
     createComponent(Dynamic, {
       component: "button",
       type: "button",

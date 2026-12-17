@@ -3,7 +3,7 @@ import { defineItemView } from "@paidia/core/element";
 import { bootstrapApplication } from "@angular/platform-browser";
 import { App } from "./app";
 import { schema } from "@paidia/core/items";
-import { controlView, itemView } from "@paidia/angular";
+import { controlView, defineElements, itemView } from "@paidia/angular";
 import { appConfig } from "../app/app.config";
 import { RichButton } from "../app/rich";
 import { Shout } from "../app/shout";
@@ -25,3 +25,11 @@ defineControl({
   press: (pg, event) => void pg.run("rich", { by: event as Event }),
   view: controlView(RichButton),
 });
+// The wrapper loads the elements' definition itself; `defineElements()` resolves once they are
+// defined, which the page records for the test.
+void defineElements().then(() =>
+  document.documentElement.setAttribute(
+    "data-defined",
+    String(customElements.get("paidia-items") !== undefined),
+  ),
+);

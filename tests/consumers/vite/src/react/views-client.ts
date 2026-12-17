@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { schema } from "@paidia/core/items";
 import { App, richView, shout } from "./ViewsApp.ts";
+import { defineElements } from "@paidia/react";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("no #root");
@@ -26,3 +27,11 @@ defineControl({
   press: (pg, event) => void pg.run("rich", { by: event as Event }),
   view: richView,
 });
+// The wrapper loads the elements' definition itself; `defineElements()` resolves once they are
+// defined, which the page records for the test.
+void defineElements().then(() =>
+  document.documentElement.setAttribute(
+    "data-defined",
+    String(customElements.get("paidia-items") !== undefined),
+  ),
+);

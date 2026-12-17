@@ -1,7 +1,7 @@
 import { defineControl } from "@paidia/core/controls";
 import { defineItemView } from "@paidia/core/element";
 import { schema } from "@paidia/core/items";
-import { controlView, itemView } from "@paidia/svelte";
+import { controlView, defineElements, itemView } from "@paidia/svelte";
 import { hydrate } from "svelte";
 import App from "./ViewsApp.svelte";
 import RichButton from "./RichButton.svelte";
@@ -27,3 +27,11 @@ defineControl({
   press: (pg, event) => void pg.run("rich", { by: event as Event }),
   view: controlView(RichButton),
 });
+// The wrapper loads the elements' definition itself; `defineElements()` resolves once they are
+// defined, which the page records for the test.
+void defineElements().then(() =>
+  document.documentElement.setAttribute(
+    "data-defined",
+    String(customElements.get("paidia-items") !== undefined),
+  ),
+);

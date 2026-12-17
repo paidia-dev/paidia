@@ -1,6 +1,12 @@
 <script setup lang="ts">
 // A Vue page that uses `@paidia/vue` as a site would: the server renders it, the client hydrates it.
-import { Playground, PlaygroundControl, PlaygroundOutput, useElementPlayground } from "@paidia/vue";
+import {
+  Playground,
+  PlaygroundControl,
+  PlaygroundItems,
+  PlaygroundOutput,
+  useElementPlayground,
+} from "@paidia/vue";
 import { provide, ref } from "vue";
 import PhaseReader from "./PhaseReader.vue";
 
@@ -41,6 +47,7 @@ const heard = (name: string) => events.value.push(name);
     <PlaygroundOutput for="lesson" output="run" controls />
     <PlaygroundOutput for="lesson" output="rich" />
     <PlaygroundControl for="lesson" name="site.rich" />
+    <PlaygroundItems id="items" for="lesson" output="run" />
     <!-- A press before the element has made its model would be lost: the button waits for it. -->
     <button type="button" id="rich" :disabled="!model" @click="void model?.run('rich')">
       Rich

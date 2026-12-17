@@ -8,15 +8,18 @@ import {
   type PaidiaPlaygroundElement,
   Playground,
   PlaygroundControl,
+  PlaygroundItems,
   PlaygroundOutput,
   type PlaygroundModel,
   useElementPlayground,
   usePlaygroundState,
 } from "@paidia/preact";
+import { elementPlayground, playgroundSignal } from "@paidia/preact/signals";
 import type { SiteItemCtx } from "@paidia/core/element";
-import { createContext, h } from "preact";
+import { effect, signal } from "@preact/signals-core";
+import { createContext, h, type RefObject } from "preact";
 import { memo } from "preact/compat";
-import { useCallback, useContext, useRef, useState } from "preact/hooks";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 const MESSAGES = { downloadSize: "[{size}]" };
 
@@ -34,6 +37,21 @@ const Phase = memo(function Phase(props: { model: PlaygroundModel | undefined })
   renders["phase"] = (renders["phase"] ?? 0) + 1;
   return h("p", { id: "phase" }, phase ?? "none");
 });
+
+/**
+ * The same slice through `@paidia/preact/signals`: a signal of the element, its model's signal,
+ * the phase's signal, and an effect that writes it into the page.
+ */
+function SignalPhase(props: { element: RefObject<PaidiaPlaygroundElement | null> }) {
+  const element = useMemo(() => signal<PaidiaPlaygroundElement | null>(null), []);
+  const phase = useMemo(() => playgroundSignal(elementPlayground(element), (s) => s.phase), []);
+  const [shown, setShown] = useState("none");
+  useEffect(() => {
+    element.value = props.element.current;
+    return effect(() => setShown(phase.value ?? "none"));
+  }, []);
+  return h("p", { id: "signal-phase" }, shown);
+}
 
 /** The site's own context: the item view below reads it through the wrapper's portal. */
 const Theme = createContext("none");
@@ -110,6 +128,8 @@ export function App() {
       h(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
       h(PlaygroundOutput, { htmlFor: "lesson", output: "rich" }),
       h(PlaygroundControl, { htmlFor: "lesson", name: "site.rich" }),
+      h(PlaygroundItems, { id: "items", htmlFor: "lesson", output: "run" }),
+      h(SignalPhase, { element: ref }),
       kept ? h(PlaygroundOutput, { htmlFor: "lesson", output: "lines", ref: tracked }) : null,
       h("button", { type: "button", id: "drop", onClick: () => setKept(false) }, "Drop"),
       h(

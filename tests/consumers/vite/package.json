@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "A site that installs @paidia/core and the packages @paidia/react, /preact, /vue, /svelte and /solid, rendered on a server and hydrated (docs/plan.md D87, D89, D127, D148)",
+  "description": "A site that installs @paidia/core and the packages @paidia/react, /preact (and its signals), /vue, /svelte and /solid, rendered on a server and hydrated (docs/plan.md D87, D89, D127, D148)",
   "dependencies": {
     "@paidia/core": "file:.paidia-core",
     "@paidia/preact": "file:.paidia-preact",
@@ -11,6 +11,7 @@
     "@paidia/solid": "file:.paidia-solid",
     "@paidia/svelte": "file:.paidia-svelte",
     "@paidia/vue": "file:.paidia-vue",
+    "@preact/signals-core": "1.15.0",
     "@solidjs/web": "2.0.5",
     "preact": "11.3.0",
     "preact-render-to-string": "6.8.4",

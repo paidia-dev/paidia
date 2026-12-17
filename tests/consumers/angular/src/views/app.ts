@@ -10,6 +10,7 @@ import {
   elementPlayground,
   Playground,
   PlaygroundControl,
+  PlaygroundItems,
   PlaygroundOutput,
 } from "@paidia/angular";
 import { Phase } from "../app/phase";
@@ -17,7 +18,7 @@ import { THEME } from "../app/shout";
 
 @Component({
   selector: "app-root",
-  imports: [Playground, PlaygroundControl, PlaygroundOutput, FormField, Phase],
+  imports: [Playground, PlaygroundControl, PlaygroundItems, PlaygroundOutput, FormField, Phase],
   providers: [{ provide: THEME, useValue: "ocean" }],
   template: `
     <main>
@@ -44,6 +45,7 @@ import { THEME } from "../app/shout";
       <paidia-output for="lesson" output="run" controls />
       <paidia-output for="lesson" output="rich" />
       <paidia-control for="lesson" name="site.rich" />
+      <paidia-items id="items" for="lesson" output="run" />
       <!-- A press before the element has made its model would be lost: the button waits for it. -->
       <button type="button" id="rich" [disabled]="!model()" (click)="model()?.run('rich')">
         Rich

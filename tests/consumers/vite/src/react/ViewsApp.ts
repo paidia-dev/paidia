@@ -9,11 +9,13 @@ import {
   type PaidiaPlaygroundElement,
   Playground,
   PlaygroundControl,
+  PlaygroundItems,
   PlaygroundOutput,
   type PlaygroundModel,
   useElementPlayground,
   usePlaygroundState,
 } from "@paidia/react";
+import { createModel } from "@paidia/core";
 import type { SiteItemCtx } from "@paidia/core/element";
 import {
   createContext,
@@ -21,6 +23,7 @@ import {
   memo,
   useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -41,6 +44,30 @@ const Phase = memo(function Phase(props: { model: PlaygroundModel | undefined })
   renders["phase"] = (renders["phase"] ?? 0) + 1;
   return h("p", { id: "phase" }, phase ?? "none");
 });
+
+/**
+ * A model of the page's own, from `createModel()`, which no element shows: the hook reads it as it
+ * reads an element's, typed by its snapshot. Made in the browser, after hydration.
+ */
+function Bare() {
+  const [model, setModel] = useState<ReturnType<typeof createModel>>();
+  useEffect(() => setModel(createModel({ language: "echo", code: 'echo "bare"' })), []);
+  const code = usePlaygroundState(model, (s) => s.code);
+  return h(
+    "p",
+    null,
+    h("span", { id: "bare" }, code ?? "none"),
+    h(
+      "button",
+      {
+        type: "button",
+        id: "bare-set",
+        onClick: () => model?.loadText('echo "bare, set"'),
+      },
+      "Set the bare model",
+    ),
+  );
+}
 
 /** The site's own context: the item view below reads it through the wrapper's portal. */
 const Theme = createContext("none");
@@ -119,6 +146,8 @@ export function App() {
       h(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
       h(PlaygroundOutput, { htmlFor: "lesson", output: "rich" }),
       h(PlaygroundControl, { htmlFor: "lesson", name: "site.rich" }),
+      h(PlaygroundItems, { id: "items", htmlFor: "lesson", output: "run" }),
+      h(Bare, null),
       kept ? h(PlaygroundOutput, { htmlFor: "lesson", output: "lines", ref: tracked }) : null,
       h("button", { type: "button", id: "drop", onClick: () => setKept(false) }, "Drop"),
       h(
