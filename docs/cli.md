@@ -171,8 +171,9 @@ scripts that use a sink add their policies by hand; an inline frame cannot run u
 |---|---|
 | `--base <base>` | With a directory: the URL path the site serves it under. |
 | `--for cloudflare\|netlify\|nginx\|caddy\|json` | With a directory: the host's syntax; `json` is the path, name and value of each header, for a server framework's own settings. |
-| `--frame-ancestors <sources>` | Who may embed a frame, as `frame-ancestors` sources (default `'self'`). |
-| `--x-frame-options keep\|detach` | `keep` (default) leaves the site's own `X-Frame-Options` on the frames; `detach` removes it there, so `frame-ancestors` decides. |
+| `--frame-ancestors <sources>` | Who may embed a frame, as `frame-ancestors` sources (default `'self'`). A directory with the framed embed's page (`embed/`) adds the page's ancestors to every frame document: `*`, which overrides this list, unless --embed-ancestors is given. |
+| `--x-frame-options keep\|detach` | `keep` (default) leaves the site's own `X-Frame-Options` on the frames and the embed page; `detach` removes it there, so `frame-ancestors` decides. |
+| `--embed-ancestors <sources>` | Who may frame the framed embed's page, `embed/` (`site --embed-page`, D101), as `frame-ancestors` sources (default `*`); every frame document of the directory allows them too. |
 | `--cdn <url>…` | A CDN prefix the page loads the elements and languages from. |
 | `--connect <source>…` | With --cdn: another source for `connect-src`. |
 | `--served-frames` | With --cdn: the frames are copied to the site (`frame-src 'self'`). |
@@ -291,6 +292,7 @@ records it in `index.json` and writes `element/sandbox.js`, which a page loads i
 | `--base <base>` | Where the site serves the directory: also writes `headers/` for that base. |
 | `--precompress` | Write `<file>.br` beside each file a host would compress, and headers that serve them from nginx and Caddy. |
 | `--messages <dir>` | A directory of message catalogues, `<tag>.json` each (D81). |
+| `--embed-page` | Also write the framed embed's page, `embed/`, for `embedFrame()` (D101); only at the default sandbox. |
 | `--frames <dir>` | The frame documents: the frame build's output, or the framework's `cdn/` (default: this npm package's). |
 | `--element <dir>` | The elements' directory (default: this npm package's). |
 | `--network <origin>…` | The pages' `sandbox.network`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
@@ -340,8 +342,9 @@ missing blob, and a rule the host would refuse.
 |---|---|
 | `--base <base>` | The URL path the site serves the directory under. |
 | `--host cloudflare\|netlify\|nginx\|caddy\|none` | The host (default `cloudflare`); `none` sends no headers, so each page carries its policy in a meta element (D75). |
-| `--frame-ancestors <sources>` | Who may embed a frame, as `frame-ancestors` sources (default `'self'`). |
-| `--x-frame-options keep\|detach` | `keep` (default) leaves the site's own `X-Frame-Options` on the frames; `detach` removes it there, so `frame-ancestors` decides. |
+| `--frame-ancestors <sources>` | Who may embed a frame, as `frame-ancestors` sources (default `'self'`). A directory with the framed embed's page (`embed/`) adds the page's ancestors to every frame document: `*`, which overrides this list, unless --embed-ancestors is given. |
+| `--x-frame-options keep\|detach` | `keep` (default) leaves the site's own `X-Frame-Options` on the frames and the embed page; `detach` removes it there, so `frame-ancestors` decides. |
+| `--embed-ancestors <sources>` | Who may frame the framed embed's page, `embed/` (`site --embed-page`, D101), as `frame-ancestors` sources (default `*`); every frame document of the directory allows them too. |
 
 ## paidia worker exec
 

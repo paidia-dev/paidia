@@ -94,6 +94,8 @@ What each weighs: [`sizes.md`](sizes.md).
 | `highlight-sheet` | the colours of `highlight()`'s HTML | the page's `<link>` | parse | – | `packages/view/playground.css` | data |
 | `loader` | `defineFrom()`: the elements from a CDN, every file checked by hash (D88), its script elements typed by the `paidia-loader` Trusted Types policy (D122) | the page's script | parse | – | `packages/element/loader.ts` | kernel |
 | `embed` | the one-script embed: the loader with the chunk table inside (D88), in `cdn/` | the page's script | parse | – | `packages/element/embed.ts` | kernel |
+| `embed-frame` | the framed embed's client: a frame of a built directory's `embed/` page and its calls (D101), in `cdn/` | the framing page's script | parse | – | `packages/element/embed-frame.ts` | page |
+| `embed-page` | the framed embed's page script: a playground from the URL's fragment, its parent's calls (D101), in `cdn/` | `embed/index.html` of a built directory | parse | – | `packages/element/embed-page.ts` | page |
 
 **Loads:** `parse` with the page's script; `near` when its element comes within one
 viewport of the visible area; `mount` when the view draws; `edit` when the editor is

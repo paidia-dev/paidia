@@ -24,7 +24,7 @@ with the elements inside; the `configurations` test prints its bytes.
 | `basic` | 199534 | – | 12757 | – | 212291 |
 | `full` | 199534 | – | 28480 | – | 228014 |
 | `headless` | – | – | – | – | – |
-| `embed` | 212432 | – | 14761 | – | 227193 |
+| `embed` | 212503 | – | 14761 | – | 227264 |
 | `wrappers` | – | – | – | – | – |
 
 ## Modules
@@ -115,4 +115,6 @@ What each module of [`modules.md`](modules.md#every-module) adds to the modules 
 | `items-api` | 7520 |
 | `highlight-sheet` | 3541 |
 | `loader` | 2258 |
-| `embed` | 12032 |
+| `embed` | 12103 |
+| `embed-frame` | 5625 |
+| `embed-page` | 4830 |

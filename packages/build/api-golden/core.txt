@@ -9,6 +9,7 @@ export ./data	"./dist/data/index.js"
 export ./element	"./dist/element/index.js"
 export ./element/define	"./dist/element/define.js"
 export ./embed	"./cdn/embed.js"
+export ./embed-frame	"./dist/element/embed-frame.js"
 export ./exercises	{"types":"./dist/conformance/exercises.d.ts","node":"./dist/conformance/exercises.js"}
 export ./fences	{"types":"./dist/markdown/fences.d.ts","node":"./dist/markdown/fences.js"}
 export ./headers	"./dist/headers/index.js"
@@ -68,6 +69,8 @@ internal Band	interface Band { }
 internal Band.n	readonly n: number;
 internal Band.range	readonly range: Range;
 internal CONSENTS	const CONSENTS: readonly [ "site", "notice", "ask" ]
+internal CallResult	type CallResult<T extends CallType> = Infer<Table[T]["result"]>;
+internal CallType	type CallType = { [K in EmbedType]: Table[K] extends { result: Schema<unknown>; } ? K : never; }[EmbedType];
 internal Capabilities	interface Capabilities { }
 internal Capabilities.codeActions	codeActions: boolean;
 internal Capabilities.completion	completion: boolean;
@@ -115,6 +118,7 @@ internal Directory.site	readonly site: boolean;
 internal DirectoryOptions	interface DirectoryOptions { }
 internal DirectoryOptions.base	base?: string;
 internal DirectoryOptions.element	element?: string;
+internal DirectoryOptions.embedPage	embedPage?: string;
 internal DirectoryOptions.frames	frames: string;
 internal DirectoryOptions.headers	headers?: boolean;
 internal DirectoryOptions.messages	messages?: string;
@@ -126,7 +130,62 @@ internal DocumentHighlight	interface DocumentHighlight { }
 internal DocumentHighlight.kind	kind: "text" | "read" | "write";
 internal DocumentHighlight.range	range: CodeRange;
 internal EDITOR_FEATURES	const EDITOR_FEATURES: readonly [ "semantic-tokens", "signature-help", "inlay-hints", "completion", "hover", "definition", "format", "rename", "references", "highlight", "folding", "code-actions" ]
+internal EMBED_EVENTS	const EMBED_EVENTS: {}
+internal EMBED_EVENTS.input	input: Schema<{}>;
+internal EMBED_EVENTS.input.value	value: string;
+internal EMBED_EVENTS.output	output: Schema<{}>;
+internal EMBED_EVENTS.output.output	output: string;
+internal EMBED_EVENTS.output.status	status: "ok" | "error" | "timeout" | "cancelled" | "idle" | "failed" | "running";
+internal EMBED_MESSAGES	const EMBED_MESSAGES: {}
+internal EMBED_MESSAGES.error	readonly error: {};
+internal EMBED_MESSAGES.error.from	readonly from: "page";
+internal EMBED_MESSAGES.error.message	readonly message: Schema<{}>;
+internal EMBED_MESSAGES.error.message.code	code: string;
+internal EMBED_MESSAGES.error.message.id	id: number;
+internal EMBED_MESSAGES.error.message.message	message: string;
+internal EMBED_MESSAGES.error.message.type	type: "error";
+internal EMBED_MESSAGES.event	readonly event: {};
+internal EMBED_MESSAGES.event.from	readonly from: "page";
+internal EMBED_MESSAGES.event.message	readonly message: Schema<{ type: "event"; id: number; name: "input"; detail: { value: string; }; } | { type: "event"; id: number; name: "output"; detail: { output: string; status: "ok" | "error" | "timeout" | "cancelled" | "idle" | "failed" | "running"; }; }>;
+internal EMBED_MESSAGES.getCode	readonly getCode: {};
+internal EMBED_MESSAGES.getCode.from	readonly from: "parent";
+internal EMBED_MESSAGES.getCode.message	readonly message: Schema<{}>;
+internal EMBED_MESSAGES.getCode.message.id	id: number;
+internal EMBED_MESSAGES.getCode.message.type	type: "getCode";
+internal EMBED_MESSAGES.getCode.result	readonly result: Schema<string>;
+internal EMBED_MESSAGES.ready	readonly ready: {};
+internal EMBED_MESSAGES.ready.from	readonly from: "page";
+internal EMBED_MESSAGES.ready.message	readonly message: Schema<{}>;
+internal EMBED_MESSAGES.ready.message.id	id: 0;
+internal EMBED_MESSAGES.ready.message.type	type: "ready";
+internal EMBED_MESSAGES.ready.message.version	version: number;
+internal EMBED_MESSAGES.result	readonly result: {};
+internal EMBED_MESSAGES.result.from	readonly from: "page";
+internal EMBED_MESSAGES.result.message	readonly message: Schema<{}>;
+internal EMBED_MESSAGES.result.message.id	id: number;
+internal EMBED_MESSAGES.result.message.type	type: "result";
+internal EMBED_MESSAGES.result.message.value	value: unknown;
+internal EMBED_MESSAGES.run	readonly run: {};
+internal EMBED_MESSAGES.run.from	readonly from: "parent";
+internal EMBED_MESSAGES.run.message	readonly message: Schema<{}>;
+internal EMBED_MESSAGES.run.message.id	id: number;
+internal EMBED_MESSAGES.run.message.output	output?: string | string[];
+internal EMBED_MESSAGES.run.message.type	type: "run";
+internal EMBED_MESSAGES.run.result	readonly result: Schema<{}>;
+internal EMBED_MESSAGES.run.result.outputs	outputs: Record<string, {}>;
+internal EMBED_MESSAGES.run.result.outputs.error	error?: {};
+internal EMBED_MESSAGES.run.result.outputs.error.code	code: string;
+internal EMBED_MESSAGES.run.result.outputs.error.message	message: string;
+internal EMBED_MESSAGES.run.result.outputs.status	status: "ok" | "error" | "timeout" | "cancelled" | "idle" | "failed" | "running";
+internal EMBED_MESSAGES.setCode	readonly setCode: {};
+internal EMBED_MESSAGES.setCode.from	readonly from: "parent";
+internal EMBED_MESSAGES.setCode.message	readonly message: Schema<{}>;
+internal EMBED_MESSAGES.setCode.message.code	code: string;
+internal EMBED_MESSAGES.setCode.message.id	id: number;
+internal EMBED_MESSAGES.setCode.message.type	type: "setCode";
+internal EMBED_MESSAGES.setCode.result	readonly result: Schema<null>;
 internal Each	type Each<Tail extends unknown[]> = { [K in keyof PlaygroundEvents]: [ name: K, detail: PlaygroundEvents[K], ...tail: Tail ]; }[keyof PlaygroundEvents];
+internal EmbedType	type EmbedType = keyof Table;
 internal Env	type Env = Record<PropertyKey, unknown>;
 internal ExtraCategory	type ExtraCategory = "zero" | "two" | "few" | "many";
 internal FENCE_ROLES	const FENCE_ROLES: readonly [ "prelude", "setup", "tests", "stdin" ]
@@ -315,6 +374,7 @@ internal SwitchRules.loads	loads(value: S): boolean;
 internal SwitchRules.remedy	readonly remedy: string;
 internal SwitchRules.stricter	stricter(next: S, current: S): boolean;
 internal SwitchRules.validate	validate(value: unknown, what?: string): S;
+internal Table	type Table = typeof EMBED_MESSAGES;
 internal Texts	type Texts = Readonly<Record<string, string | undefined>>;
 internal Token	interface Token { }
 internal Token.content	content: string;
@@ -1850,7 +1910,7 @@ name ./build Loaded.site	site: string;
 name ./build ManifestSource	type ManifestSource = Omit<Manifest, "manifest" | "workers"> & { workers: SourceWorker[]; };
 name ./build SandboxBuild	type SandboxBuild = SwitchOptions;
 name ./build SiteOptions	interface SiteOptions extends DirectoryOptions, SwitchOptions { }
-name ./build VerifyOptions	interface VerifyOptions extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions"> { }
+name ./build VerifyOptions	interface VerifyOptions extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors"> { }
 name ./build VerifyOptions.base	base: string;
 name ./build VerifyOptions.directory	directory?: string;
 name ./build VerifyOptions.host	host?: Host;
@@ -2826,6 +2886,33 @@ name ./element/define addStyleSheet	function addStyleSheet(sheet: CSSStyleSheet 
 name ./element/define configure	function configure(given: ConfigureOptions): void;
 name ./element/define setDefaultStyles	function setDefaultStyles(on: boolean): void;
 name ./embed *	no types
+name ./embed-frame EmbedCallOptions	interface EmbedCallOptions { }
+name ./embed-frame EmbedCallOptions.timeoutMs	timeoutMs?: number;
+name ./embed-frame EmbedError	class EmbedError extends Error { }
+name ./embed-frame EmbedError.code	readonly code: string;
+name ./embed-frame EmbedError.new()	constructor(code: string, message: string);
+name ./embed-frame EmbedEventDetail	type EmbedEventDetail<N extends EmbedEventName> = Infer<(typeof EMBED_EVENTS)[N]>;
+name ./embed-frame EmbedEventName	type EmbedEventName = keyof typeof EMBED_EVENTS;
+name ./embed-frame EmbedFrame	class EmbedFrame extends EventTarget { }
+name ./embed-frame EmbedFrame.#private	#private;
+name ./embed-frame EmbedFrame.addEventListener	addEventListener<K extends EmbedEventName>(type: K, listener: (this: EmbedFrame, event: EmbedFrameEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions): void;
+name ./embed-frame EmbedFrame.destroy	destroy(): void;
+name ./embed-frame EmbedFrame.frame	readonly frame: HTMLIFrameElement;
+name ./embed-frame EmbedFrame.getCode	getCode(options?: EmbedCallOptions): Promise<string>;
+name ./embed-frame EmbedFrame.new()	constructor(frame: HTMLIFrameElement, origin: string);
+name ./embed-frame EmbedFrame.ready	readonly ready: Promise<void>;
+name ./embed-frame EmbedFrame.removeEventListener	removeEventListener<K extends EmbedEventName>(type: K, listener: (this: EmbedFrame, event: EmbedFrameEventMap[K]) => unknown, options?: boolean | EventListenerOptions): void; ; removeEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions): void;
+name ./embed-frame EmbedFrame.run	run(output?: string | readonly string[], options?: EmbedCallOptions): Promise<EmbedRunResult>;
+name ./embed-frame EmbedFrame.setCode	setCode(code: string, options?: EmbedCallOptions): Promise<void>;
+name ./embed-frame EmbedFrameEventMap	type EmbedFrameEventMap = { [N in EmbedEventName]: CustomEvent<EmbedEventDetail<N>>; };
+name ./embed-frame EmbedFrameOptions	interface EmbedFrameOptions { }
+name ./embed-frame EmbedFrameOptions.code	code?: string;
+name ./embed-frame EmbedFrameOptions.lang	lang?: string;
+name ./embed-frame EmbedFrameOptions.language	language: string;
+name ./embed-frame EmbedFrameOptions.page	page: string | URL;
+name ./embed-frame EmbedFrameOptions.title	title?: string;
+name ./embed-frame EmbedRunResult	type EmbedRunResult = CallResult<"run">;
+name ./embed-frame embedFrame	function embedFrame(target: Element | string, options: EmbedFrameOptions): EmbedFrame;
 name ./exercises ExerciseMode	type ExerciseMode = "tests" | "gaps";
 name ./exercises ExerciseOptions	interface ExerciseOptions { }
 name ./exercises ExerciseOptions.checkOutput	checkOutput?: string;
@@ -2854,6 +2941,8 @@ name ./headers CdnOptions.styles	styles?: boolean;
 name ./headers DENY_ALL_FEATURES	const DENY_ALL_FEATURES: string[]
 name ./headers DataOptions	interface DataOptions { }
 name ./headers DataOptions.connectSrc	connectSrc?: string[];
+name ./headers DataOptions.embed	embed?: {};
+name ./headers DataOptions.embed.header	header: string;
 name ./headers DataOptions.frames	frames: Record<string, {}>;
 name ./headers DataOptions.frames.header	header: string;
 name ./headers DataOptions.precompressed	precompressed?: boolean;
@@ -2868,10 +2957,12 @@ name ./headers PageOptions	interface PageOptions { }
 name ./headers PageOptions.connectSrc	connectSrc?: string[];
 name ./headers RenderOptions	interface RenderOptions { }
 name ./headers RenderOptions.base	base: string;
+name ./headers RenderOptions.embedAncestors	embedAncestors?: string;
 name ./headers RenderOptions.frameAncestors	frameAncestors?: string;
 name ./headers RenderOptions.xFrameOptions	xFrameOptions?: "keep" | "detach";
 name ./headers Rule	interface Rule { }
 name ./headers Rule.detach	detach: string[];
+name ./headers Rule.embed	embed?: boolean;
 name ./headers Rule.frame	frame?: boolean;
 name ./headers Rule.pattern	pattern: string;
 name ./headers Rule.precompressed	precompressed?: boolean;
@@ -3217,6 +3308,7 @@ name ./remark remarkPlaygrounds	function remarkPlaygrounds(options: MarkdownOpti
 name ./serve Handler	type Handler = (request: Request) => Promise<Response | undefined>;
 name ./serve ServeOptions	interface ServeOptions { }
 name ./serve ServeOptions.base	base?: string;
+name ./serve ServeOptions.embedAncestors	embedAncestors?: string;
 name ./serve ServeOptions.frameAncestors	frameAncestors?: string;
 name ./serve ServeOptions.headers	headers?: false;
 name ./serve ServeOptions.htmlHandling	htmlHandling?: "none" | "cloudflare";

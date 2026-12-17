@@ -113,6 +113,8 @@ cdn/element/view.items.links-HASH.js
 cdn/element/view.site-views-HASH.js
 cdn/element/view.tokens-HASH.js
 cdn/element/w3c-keyname-HASH.js
+cdn/embed-frame.js
+cdn/embed-page.js
 cdn/embed.js
 cdn/frames/eval/HASH.html
 cdn/frames/plain/HASH.html
@@ -380,6 +382,8 @@ dist/element/custom-elements.json
 dist/element/define.js
 dist/element/diff-host.js
 dist/element/early.js
+dist/element/embed-frame.js
+dist/element/embed-messages.js
 dist/element/highlight-build.js
 dist/element/highlight.js
 dist/element/html-custom-data.json
