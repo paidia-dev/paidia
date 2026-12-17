@@ -340,8 +340,8 @@ export async function defineWith(base: string | URL, table: ChunkTable): Promise
 
 /**
  * Fetches `chunks.json` from `base` with `integrity` and loads the elements as it
- * says (`defineWith`). `integrity` is required, as the build prints it: one whole
- * `sha384-<base64>`. A table nobody checked would pin nothing, and a browser checks
+ * says (`defineWith`). `integrity` is required, as the release's text gives it for
+ * `cdn/element/chunks.json` (docs/sites.md): one whole `sha384-<base64>`. A table nobody checked would pin nothing, and a browser checks
  * nothing for some other spellings (`SHA384-…`).
  */
 export async function defineFrom(
@@ -350,7 +350,7 @@ export async function defineFrom(
 ): Promise<Loaded> {
   if (!/^sha384-[A-Za-z0-9+/]{64}$/.test(String(options?.integrity)))
     throw new TypeError(
-      'defineFrom needs { integrity: "sha384-<base64>" } of chunks.json, as the build prints it',
+      'defineFrom needs { integrity: "sha384-<base64>" } of chunks.json, as the release notes give it (docs/sites.md)',
     );
   const root = new URL(base, globalThis.location?.href);
   if (!root.pathname.endsWith("/")) root.pathname += "/";

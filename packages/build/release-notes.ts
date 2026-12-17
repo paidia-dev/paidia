@@ -5,6 +5,7 @@
  *
  *   node packages/build/release-notes.ts <version> [--fold] [--sizes-since <label>=<sizes.md>]
  *   node packages/build/release-notes.ts <version> --section [--links <base-url>]
+ *     [--integrity <tarballs-dir>]
  *
  * The first form prints the notes, grouped by audience and, in each, breaking changes first (a
  * breaking change links to `docs/migrating.md`), then the size report: the bytes of each tested
@@ -12,11 +13,16 @@
  * an earlier `docs/sizes.md` with `--sizes-since`. `--fold` also prepends the notes to
  * `CHANGES.md` and removes the fragments: the release commit does that. `--section` prints the
  * section of `CHANGES.md` for that version, the release workflow's text, and fails if there is
- * none; `--links` makes its relative links absolute under the repository's files at the tag.
+ * none; `--links` makes its relative links absolute under the repository's files at the tag;
+ * `--integrity` adds the SHA-384 of each file a page pins by hand (`PINNED`, D88), read from
+ * `@paidia/core`'s tarball in that directory: the one place a site takes them from (docs/sites.md).
  */
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { sri } from "../element/chunks.ts";
+import { names, packageOfTarball } from "./npm-common.ts";
 
 export const audiences = ["sites", "languages", "operators"] as const;
 export const kinds = ["breaking", "feature", "fix"] as const;
@@ -180,6 +186,42 @@ export function absoluteLinks(text: string, base: string): string {
   );
 }
 
+/** The files of `@paidia/core` that a page pins by hand, with the integrity attribute (D88). */
+export const PINNED = [
+  "cdn/embed.js",
+  "cdn/element/chunks.json",
+  "cdn/element/static.css",
+] as const;
+
+/** The integrity section of a release's text: each pinned file and its SHA-384. */
+export function renderIntegrity(integrity: Readonly<Record<string, string>>): string {
+  return [
+    "### Integrity",
+    "",
+    `The SHA-384 of each file of \`${names.core}\` that a page pins by hand (\`integrity\` of the script and the style sheet, \`defineFrom\`'s option):`,
+    "",
+    "| File | `integrity` |",
+    "|---|---|",
+    ...Object.entries(integrity).map(([file, value]) => `| \`${file}\` | \`${value}\` |`),
+    "",
+  ].join("\n");
+}
+
+/** The integrity of each pinned file, read from the core's tarball in `dir`. */
+export async function integrityOf(dir: string): Promise<Record<string, string>> {
+  const tarball = (await readdir(dir)).find((f) => packageOfTarball(f) === "core");
+  if (tarball === undefined) throw new Error(`no tarball of ${names.core} in ${dir}`);
+  return Object.fromEntries(
+    PINNED.map((file) => {
+      const read = spawnSync("tar", ["-xzOf", join(dir, tarball), `package/${file}`], {
+        maxBuffer: 1 << 28,
+      });
+      if (read.status !== 0) throw new Error(`${tarball} has no ${file}`);
+      return [file, sri(new Uint8Array(read.stdout))];
+    }),
+  );
+}
+
 /** The command line: the version, the flags, and the values of `--sizes-since` and `--links`. */
 export function parseArgs(args: readonly string[]) {
   const after = (flag: string) => {
@@ -187,7 +229,7 @@ export function parseArgs(args: readonly string[]) {
     return at < 0 ? undefined : args[at + 1];
   };
   const values = new Set(
-    ["--sizes-since", "--links"]
+    ["--sizes-since", "--links", "--integrity"]
       .map((f) => args.indexOf(f))
       .filter((i) => i >= 0)
       .map((i) => i + 1),
@@ -197,6 +239,7 @@ export function parseArgs(args: readonly string[]) {
     version,
     since: after("--sizes-since"),
     links: after("--links"),
+    integrity: after("--integrity"),
     fold: args.includes("--fold"),
     section: args.includes("--section"),
   };
@@ -207,12 +250,13 @@ if (import.meta.main) {
     version,
     since: sinceArg,
     links,
+    integrity,
     fold: folding,
     section: printSection,
   } = parseArgs(process.argv.slice(2));
   if (!version) {
     console.error(
-      "usage: release-notes.ts <version> [--fold] [--sizes-since <label>=<sizes.md>] | <version> --section [--links <base-url>]",
+      "usage: release-notes.ts <version> [--fold] [--sizes-since <label>=<sizes.md>] | <version> --section [--links <base-url>] [--integrity <tarballs-dir>]",
     );
     process.exit(2);
   }
@@ -226,7 +270,10 @@ if (import.meta.main) {
       console.error(`release-notes: CHANGES.md has no section ${version}: fold it first`);
       process.exit(1);
     }
-    process.stdout.write(links === undefined ? section : absoluteLinks(section, links));
+    const text = links === undefined ? section : absoluteLinks(section, links);
+    process.stdout.write(
+      integrity === undefined ? text : `${text}\n${renderIntegrity(await integrityOf(integrity))}`,
+    );
   } else {
     const dir = join(root, "changes");
     const fragments = await readFragments(dir);

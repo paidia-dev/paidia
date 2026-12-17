@@ -1,13 +1,19 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { sri } from "../element/chunks.ts";
 import {
   type Fragment,
   fold,
   absoluteLinks,
+  integrityOf,
+  PINNED,
   parseArgs,
   parseFragment,
   parseSizes,
+  renderIntegrity,
   renderNotes,
   renderSizes,
   sectionOf,
@@ -113,5 +119,40 @@ describe("the size report", () => {
     });
     expect(report).toContain("| `run` | 81.8 kB | 81.8 kB | 48 kB | 74.8 kB | +9.2 % |");
     expect(report).toContain("| `headless` | – | – | 34 kB | – | – |");
+  });
+});
+
+describe("the integrity of the files a page pins by hand (D88)", () => {
+  it("is in the release text, from the core's tarball, equal to sri() of each file", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "release-integrity-"));
+    const files: Record<string, string> = {
+      "cdn/embed.js": "export {};\n",
+      "cdn/element/chunks.json": '{"chunks":{}}\n',
+      "cdn/element/static.css": "a { color: red }\n",
+    };
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(join(dir, "package", file, ".."), { recursive: true });
+      writeFileSync(join(dir, "package", file), text);
+    }
+    const made = spawnSync("tar", [
+      "-czf",
+      join(dir, "paidia-core-1.0.0.tgz"),
+      "-C",
+      dir,
+      "package",
+    ]);
+    expect(made.status).toBe(0);
+    const integrity = await integrityOf(dir);
+    expect(Object.keys(integrity)).toEqual([...PINNED]);
+    for (const [file, text] of Object.entries(files)) expect(integrity[file]).toBe(sri(text));
+    const text = renderIntegrity(integrity);
+    for (const file of PINNED) expect(text).toContain(`| \`${file}\` | \`${integrity[file]}\` |`);
+  });
+
+  it("is where docs/sites.md sends a site, and the loader names it", () => {
+    const sites = readFileSync(join(import.meta.dirname, "../../docs/sites.md"), "utf8");
+    expect(sites).toContain("release-notes.ts <version> --section --integrity");
+    const loader = readFileSync(join(import.meta.dirname, "../element/loader.ts"), "utf8");
+    expect(loader).not.toContain("as the build prints it");
   });
 });

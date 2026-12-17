@@ -72,6 +72,12 @@ the code blocks it names become playgrounds:
 <pre><code class="language-x">…</code></pre>
 ```
 
+Each release states the SHA-384 of the three files a page pins by hand, `cdn/embed.js`,
+`cdn/element/chunks.json` (`defineFrom`'s `integrity`) and `cdn/element/static.css`, computed from
+the tarball; `node packages/build/release-notes.ts <version> --section --integrity <tarballs-dir>`
+prints them, and `openssl dgst -sha384 -binary <file> | openssl base64 -A` on an installed
+`@paidia/core` gives the same, prefixed with `sha384-`.
+
 The `<link>` draws the code block before any script runs, so the page links it itself. `data-sources`
 is a list: the directory of a language's packages and, after a space, the hash of its `index.json`,
 repeated for each language package (a name two have is the first's); `data-frames`, `data-lang` (message catalogues) and `data-theme` (a preset) are the
