@@ -34,7 +34,8 @@ A wrapper renders the element with its attributes and the code as a `<pre><code>
 view, made once from the first value, so the server's HTML has it). It sets the properties that are
 not text (`messages`, `setup`, `prelude`, `tests`, `examples`) and listens to the events in an
 effect, so it works while hydrating and before the element is defined; it loads the elements'
-definition in the browser, so a page need not import `@paidia/core/element/define`. `value` with
+definition in the browser, so a page need not import `@paidia/core/element/define`
+(`defineElements()`, in every package, loads it and resolves once the elements are defined). `value` with
 `onChange` binds the code both ways: the wrapper writes the element only when the prop changed,
 a write of the page's own does not come back as an edit, and the reader's text stays (the element
 ignores an echo of a text it reported); `defaultValue` is the uncontrolled form. Handlers are
@@ -45,14 +46,18 @@ the element, not a prop: listen on `element`. A named slot (`run-icon`) is a pro
 `<span slot>`. A bundled page whose playgrounds directory is not `/paidia/` calls
 `configure({ base: "/…/" })` from `@paidia/core/element/define` before any Run: the frame documents
 come from that directory, never from an element's `base`, which names packages only.
-`usePlaygroundState(model, pick?)` and `useElementPlayground(ref)` read the model, and a component
-that reads one slice renders when the slice changes. In a React Server Component, pass
+`usePlaygroundState(model, pick?)` reads any model, an element's, `createPlayground()`'s or
+`createModel()`'s, and types the slice by that model's snapshot; `useElementPlayground(ref)` gives
+an element's model. A component that reads one slice renders when the slice changes. In a React Server Component, pass
 `<StaticCode language code tokens? />` from `@paidia/react/server` as the children of `<Playground>`:
 the code reaches the page as spans, none of it as JavaScript (rendered where it hydrates, it is in
 the bundle too). A wrapper renders no `style`
 attribute and no HTML of its own, so a strict page policy holds.
 
-The others are the same wrapper in their own spelling (D89, D127). Each spells a prop as its
+The others are the same wrapper in their own spelling (D89, D127), and each package exports the
+same names for the same things: the four components, `defineElements`, the elements' types,
+`itemView`, `controlView`, `SiteItemViewHandle` (what `itemView` returns, the core's type) and
+`Selectable` (what a model hook takes: any model). Where a name differs, D154 says why. Each spells a prop as its
 framework spells the attribute: React and Preact the DOM property (`readOnly`, `htmlFor`,
 `className`), Solid, Vue and Svelte the attribute's name,
 camelCased (`readonly`, `storageKey`, `for`, `class`), and Angular's inputs the same.
