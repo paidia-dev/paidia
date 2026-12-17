@@ -75,7 +75,20 @@ describe("what content may set", () => {
       start: { fence: "allow", values: ["run", "edit", "focus"] },
       disable: {
         fence: "allow",
-        values: ["semantic-tokens", "signature-help", "inlay-hints", "completion", "hover"],
+        values: [
+          "semantic-tokens",
+          "signature-help",
+          "inlay-hints",
+          "completion",
+          "hover",
+          "definition",
+          "format",
+          "rename",
+          "references",
+          "highlight",
+          "folding",
+          "code-actions",
+        ],
       },
       session: { fence: "allow" },
     });

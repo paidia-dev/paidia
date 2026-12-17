@@ -197,6 +197,7 @@ function coreSlices(me: Parts): CoreSlices {
     editor: slice(() => ({
       readOnly: readOnly(me),
       keymap: me.options.keymap,
+      disable: me.options.disable ?? [],
       language: me.model.language,
     })),
   };

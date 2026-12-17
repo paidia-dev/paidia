@@ -16,6 +16,8 @@ import {
 import type { Cell } from "../cells.ts";
 import type { Control } from "../controls/control.ts";
 import type { EditorFeature } from "../editor.ts";
+import type { ATTRIBUTES, EDITOR_FEATURES, EditorFeature as Word } from "../../data/attributes.ts";
+import type { SessionFeature } from "../editor/index.ts";
 import type { createPlayground, Playground } from "../facade.ts";
 import type { AnyFeatureRow, FeatureRow, FeatureWhen, Placement } from "../features/table.ts";
 import { FEATURES } from "../features/table.ts";
@@ -56,7 +58,12 @@ import type {
 import type { HostsState } from "./hosts.ts";
 import type { Model } from "./model.ts";
 import type { Parts } from "./parts.ts";
-import type { PlaygroundOptions, PlaygroundUpdate, RemoteState } from "./types.ts";
+import type {
+  PlaygroundOptions,
+  PlaygroundSnapshot,
+  PlaygroundUpdate,
+  RemoteState,
+} from "./types.ts";
 
 // A site's events and feature, declared as a site does: on the package's entry.
 declare module "@paidia/core" {
@@ -112,6 +119,19 @@ describe("the editor's extension point", () => {
     }>();
     expectTypeOf<HostsState["editorParts"]>().toEqualTypeOf<Set<EditorPart>>();
     expectTypeOf<typeof editorPartsChanged>().toEqualTypeOf<(me: Parts) => void>();
+  });
+});
+
+describe("the words `disable` takes", () => {
+  it("are one list: the attribute's values, the model's option, the session's and the feature's", () => {
+    type Values = (typeof ATTRIBUTES.disable.values)[number];
+    expectTypeOf<Values>().toEqualTypeOf<(typeof EDITOR_FEATURES)[number]>();
+    expectTypeOf<EditorFeature>().toEqualTypeOf<Values>();
+    expectTypeOf<Word>().toEqualTypeOf<Values>();
+    expectTypeOf<SessionFeature>().toEqualTypeOf<Values>();
+    expectTypeOf<NonNullable<PlaygroundOptions["disable"]>[number]>().toEqualTypeOf<Values>();
+    expectTypeOf<EditorContext["disabled"]>().toEqualTypeOf<ReadonlySet<Values>>();
+    expectTypeOf<PlaygroundSnapshot["disable"]>().toEqualTypeOf<readonly Values[]>();
   });
 });
 

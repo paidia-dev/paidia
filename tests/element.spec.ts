@@ -922,3 +922,39 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
     await early.close();
   });
 });
+
+test.describe("disable", () => {
+  test("every word reaches the session: rename off removes its key and its button, the others stay (D69)", async ({
+    page,
+  }) => {
+    await page.route(`${SITE}/disable.html`, (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: [
+          "<!doctype html>",
+          '<html lang="en"><head><meta charset="utf-8"><title>disable</title>',
+          '<link rel="stylesheet" href="/element/static.css">',
+          '<script type="module" src="/element/define.js"></script></head><body><main>',
+          '<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" disable="rename folding" toolbar="format rename code-actions"><pre><code>let foo = 1\nfn {\n  foo\n}</code></pre></paidia-playground>',
+          "</main></body></html>",
+        ].join("\n"),
+      }),
+    );
+    await page.goto(`${SITE}/disable.html`);
+    const r = page.locator("#r");
+    await expect(r.locator(".cm-editor")).toBeVisible();
+    await r.locator(".cm-content").click();
+    for (const name of ["format", "code-actions"])
+      await expect(r.locator(`button[part=${name}]`)).toBeEnabled({ timeout: 15000 });
+    await expect(r.locator("button[part=rename]")).toHaveCount(0);
+    await page.keyboard.press("ControlOrMeta+Home");
+    await page.keyboard.press("F2");
+    await page.waitForTimeout(300);
+    await expect(r.locator(".pg-rename-input")).toHaveCount(0);
+    // Folding is off: the key folds nothing.
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Control+Shift+{");
+    await expect(r.locator(".cm-foldPlaceholder")).toHaveCount(0);
+  });
+});

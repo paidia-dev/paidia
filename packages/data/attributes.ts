@@ -56,13 +56,27 @@ const FENCE_FLAG = { fence: "default", static: true } as const;
 /** What a fence may set only where the site's build allows it. */
 const ALLOW = { fence: "allow" } as const;
 
-const EDITOR_FEATURES = [
+/**
+ * What `disable` may name: the editor's features, the language server's requests and the
+ * toolbar's buttons that ask for them. The one list: the model's `EditorFeature` and the
+ * element's property read it.
+ */
+export const EDITOR_FEATURES = [
   "semantic-tokens",
   "signature-help",
   "inlay-hints",
   "completion",
   "hover",
+  "definition",
+  "format",
+  "rename",
+  "references",
+  "highlight",
+  "folding",
+  "code-actions",
 ] as const;
+/** A word `disable` takes. */
+export type EditorFeature = (typeof EDITOR_FEATURES)[number];
 const LOAD = ["visible", "idle", "click", "eager"] as const;
 const CHROME = ["full", "none"] as const;
 

@@ -3,16 +3,17 @@
  * actions. They load when a toolbar, a `<paidia-control>` or a `commandfor` button first names
  * one; a page that names none pays for the names only.
  *
- * A control here is not there when the manifest says the package has no server, or the server
- * is up and cannot do it; until the server has answered it is there and cannot be pressed, so
+ * A control here is not there when `disable` names it, the manifest says the package has no
+ * server, or the server is up and cannot do it; until the server has answered it is there and cannot be pressed, so
  * that no control comes late and the toolbar keeps its line. A read-only editor refuses it.
  */
+import type { EditorFeature } from "../../data/attributes.ts";
 import type { MessageKey } from "../i18n.ts";
 import type { Capabilities } from "../queries/capabilities.ts";
 import type { Control } from "./control.ts";
 
 function serverControl(
-  name: string,
+  name: EditorFeature,
   message: MessageKey,
   capability: keyof Capabilities,
   press: Control["press"],
@@ -22,6 +23,7 @@ function serverControl(
     messages: [message],
     state(s, t) {
       const server = s.state.server;
+      if (s.disable?.includes(name)) return { label: "", hidden: true };
       if (server === "none" || server === "failed") return { label: "", hidden: true };
       if (server === "ready" && s.capabilities?.[capability] !== true)
         return { label: "", hidden: true };

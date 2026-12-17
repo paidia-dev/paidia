@@ -69,6 +69,8 @@ export type ControlSnapshot = Pick<
 > & {
   /** What the language server answers; none on a model without the `lsp` feature. */
   readonly capabilities?: PlaygroundSnapshot["capabilities"] | undefined;
+  /** What `disable` turned off: a server control it names is not drawn. */
+  readonly disable?: PlaygroundSnapshot["disable"] | undefined;
   readonly language: ControlLanguage | undefined;
   /** The outputs a reader pinned (D90). */
   readonly pinned?: readonly string[] | undefined;
@@ -560,6 +562,7 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
     keymap,
     examples,
     capabilities,
+    disable,
   } = pg.snapshot;
   return {
     phase,
@@ -568,6 +571,7 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
     progress,
     usesError,
     capabilities,
+    disable,
     language: language && {
       name: language.name,
       download: language.download,

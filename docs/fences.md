@@ -80,7 +80,7 @@ integration passes neither. Both are the site's build; no fence can set them.
 |---|---|
 | `toolbar` | Choose the toolbar's controls by name (`toolbar="run reset"`), a site's own included (`acme.submit`). |
 | `keymap` | Choose the editor's keys: `default` or `vim`. |
-| `disable` | Turn editor features off (`semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`). |
+| `disable` | Turn editor features and server requests off (`semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`). |
 | `start` | Decide when the playground gets ready: `edit` makes the reader's browser download and start the engine on the first edit, `focus` when the editor is focused, `run` (the default) only on Run. |
 | `live` | Name the outputs that run again after every change the reader types. |
 | `session` | Join the site's session of that name (`session=nb`; letters, digits, `.`, `_` and `-`, up to 64): the playground runs in the environment the site's own playgrounds of that name share, and sees what they defined (D98). |

@@ -464,21 +464,8 @@ export interface EditorDecorations {
   readonly removed?: readonly RemovedLine[];
 }
 
-/** What `disable` may name (docs/plan.md D69). `semantic-tokens` keeps the grammar's colours. */
-export type EditorFeature =
-  | "semantic-tokens"
-  | "signature-help"
-  | "inlay-hints"
-  | "completion"
-  | "hover";
-
-export const EDITOR_FEATURES: readonly EditorFeature[] = [
-  "semantic-tokens",
-  "signature-help",
-  "inlay-hints",
-  "completion",
-  "hover",
-];
+/** What `disable` may name (docs/plan.md D69): the words of the attribute's row, `EDITOR_FEATURES`. */
+export type { EditorFeature } from "../data/attributes.ts";
 
 /** Reads the hover at the cursor as text for a screen reader; the language-server extensions provide it. */
 export const hoverReader = Facet.define<

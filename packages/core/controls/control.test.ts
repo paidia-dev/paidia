@@ -245,6 +245,13 @@ describe("the built-in definitions", () => {
       expect(stateOf(name, ready({})).hidden).toBe(true);
       expect(stateOf(name, ready({ [capability]: true }))).toMatchObject({ disabled: false });
       expect(stateOf(name, ready({ [capability]: true }, true))).toMatchObject({ disabled: true });
+      // `disable` names it: never drawn, even while the server has not answered.
+      expect(stateOf(name, snap({ disable: [name], state: { server: "starting" } })).hidden).toBe(
+        true,
+      );
+      expect(stateOf(name, { ...ready({ [capability]: true }), disable: [name] }).hidden).toBe(
+        true,
+      );
     }
   });
 

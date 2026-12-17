@@ -5,12 +5,13 @@
  * it. `disable` still turns each off.
  */
 import type { Extension } from "@codemirror/state";
+import type { EditorFeature } from "../../data/attributes.ts";
 import type { Capabilities } from "../queries/capabilities.ts";
 import { foldingExtension } from "./folding.ts";
 import { highlightExtension } from "./highlights.ts";
 
 /** The extensions for the capabilities the server has, but those `disable` names. */
-export const capable = (caps: Capabilities, disable: ReadonlySet<string>): Extension => [
+export const capable = (caps: Capabilities, disable: ReadonlySet<EditorFeature>): Extension => [
   caps.highlight && !disable.has("highlight") ? highlightExtension : [],
   caps.folding && !disable.has("folding") ? foldingExtension : [],
 ];

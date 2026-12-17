@@ -7,6 +7,7 @@
  */
 import { linter } from "@codemirror/lint";
 import type { Extension } from "@codemirror/state";
+import type { EditorFeature } from "../../data/attributes.ts";
 import { hoverReader } from "../editor.ts";
 import type { LspSession } from "../lsp-session.ts";
 import { actionsExtension } from "./actions.ts";
@@ -20,26 +21,14 @@ import { hintsExtension, tokensExtension } from "./tokens.ts";
 export { hoverTextAtCursor } from "./hover.ts";
 export { runCommand } from "./actions.ts";
 
-/** The features `disable` may name that the session's extensions draw. */
-export type SessionFeature =
-  | "semantic-tokens"
-  | "signature-help"
-  | "inlay-hints"
-  | "completion"
-  | "hover"
-  | "definition"
-  | "format"
-  | "rename"
-  | "references"
-  | "highlight"
-  | "folding"
-  | "code-actions";
+/** The features `disable` may name that the session's extensions draw: all of its words. */
+export type SessionFeature = EditorFeature;
 
 /** The extensions of an editor whose document the session owns; `codeStart` is where the reader's code begins. */
 export function sessionExtensions(
   session: LspSession,
   codeStart: number,
-  disable: ReadonlySet<string>,
+  disable: ReadonlySet<EditorFeature>,
 ): Extension {
   return [
     // Diagnostics come from the session, not from a source: this holds the lint state, so that

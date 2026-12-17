@@ -242,6 +242,8 @@ export interface ModelSnapshot {
   readonly readOnly: boolean;
   /** The editor's key bindings, when the site named them. */
   readonly keymap: Keymap | undefined;
+  /** The words `disable` names: the editor features and server requests turned off. */
+  readonly disable: readonly EditorFeature[];
   /** How many examples the package offers. */
   readonly examples: number;
   /** A feature of a third party keeps its keys here, under its name (D117). */
