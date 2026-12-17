@@ -26,6 +26,9 @@ class FakeSocket {
     this.sent.push(data);
   }
   close(code?: number) {
+    // What a browser's WebSocket does with a code a script may not send.
+    if (code !== undefined && code !== 1000 && !(code >= 3000 && code <= 4999))
+      throw new DOMException("invalid close code", "InvalidAccessError");
     this.readyState = 3;
     this.closed = { code: code ?? 1005 };
   }
@@ -161,7 +164,7 @@ describe("a worker on the remote", () => {
       await tick();
       setup(socket);
       await expect(launched.ready).rejects.toThrow(message);
-      expect(socket.closed).toBeDefined();
+      expect(socket.closed).toEqual({ code: 4002 });
     };
     await expectRefused((s) => s.say('{"jsonrpc":"2.0","id":1}'), /spoke out of turn/);
     await expectRefused((s) => s.say("not json"), /spoke out of turn/);
@@ -284,7 +287,7 @@ describe("a worker on the remote", () => {
     expect((FakeSocket.all[0] as FakeSocket).sent).toEqual([]);
   });
 
-  it("ends a worker whose message is over what the remote takes (1009), before sending it", async () => {
+  it("ends a worker whose message is over what the remote takes (4002), before sending it", async () => {
     const launcher = remoteLauncher(remote(), { package: { id: "toy", build }, socket: Socket });
     const launched = launcher.start("server", "", false, {});
     const socket = FakeSocket.all[0] as FakeSocket;
@@ -296,7 +299,7 @@ describe("a worker on the remote", () => {
     launched.onFailed((m) => failures.push(m));
     launched.channel.send("x".repeat(1001));
     expect(socket.sent).toHaveLength(1);
-    expect(socket.closed).toEqual({ code: 1009 });
+    expect(socket.closed).toEqual({ code: 4002 });
     expect(failures[0]).toMatch(/over its limit of 1000 bytes/);
   });
 });

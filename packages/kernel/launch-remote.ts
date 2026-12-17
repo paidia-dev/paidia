@@ -135,6 +135,20 @@ export interface RemoteLauncherOptions {
 
 const OPEN = 1;
 const CONNECTING = 0;
+/**
+ * The code of a close the page makes because the remote broke the wire or a limit: a WebSocket
+ * takes only 1000 and 3000 to 4999 from a script, and throws on any other.
+ */
+const CLOSE_WIRE = 4002;
+
+/** Closes a socket; one that throws on the close is already gone. */
+function closeSocket(socket: InstanceType<SocketConstructor>, code: number): void {
+  try {
+    if (socket.readyState === OPEN || socket.readyState === CONNECTING) socket.close(code);
+  } catch {
+    // The failure handlers and `ready` settle on the launcher's own state, not on this.
+  }
+}
 
 /**
  * The launcher of one package's workers on `remote`. A worker's `start` opens its WebSocket;
@@ -165,8 +179,7 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
         phase = "closed";
         clearTimeout(timer);
         running.delete(handle);
-        if (socket.readyState === OPEN || socket.readyState === CONNECTING)
-          socket.close(code ?? 1000);
+        closeSocket(socket, code ?? 1000);
         if (was === "connecting") settle.reject(error ?? new RemoteRefusal(remote.host, 0, ""));
         else if (error) for (const h of failedHandlers) h(error.message);
       };
@@ -191,7 +204,7 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
                 "remote-failed",
                 `the remote ${remote.host} chose a protocol this page did not offer`,
               ),
-              1002,
+              CLOSE_WIRE,
             );
           let token: string | undefined;
           try {
@@ -229,7 +242,7 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
         if (typeof event.data !== "string")
           return end(
             new PlaygroundError("remote-failed", `the remote ${remote.host} sent a binary frame`),
-            1003,
+            CLOSE_WIRE,
           );
         if (phase === "open") return void listeners.emit(event.data);
         const before = readBefore(event.data);
@@ -239,7 +252,7 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
               "remote-failed",
               `the remote ${remote.host} spoke out of turn before its welcome`,
             ),
-            1002,
+            CLOSE_WIRE,
           );
         // The remote's own key: a `queued` on `Object.prototype` holds no welcome back.
         if (Object.hasOwn(before, "queued"))
@@ -261,14 +274,14 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
       const channel: Channel = {
         send: (message) => {
           if (phase !== "open" || socket.readyState !== OPEN) return;
-          // A frame over what the remote takes ends the worker, as it would there (1009).
+          // A frame over what the remote takes ends the worker, as it would there.
           if (message.length * 3 > upLimit && encoder.encode(message).byteLength > upLimit)
             return end(
               new PlaygroundError(
                 "remote-failed",
                 `a message to the remote ${remote.host} is over its limit of ${upLimit} bytes`,
               ),
-              1009,
+              CLOSE_WIRE,
             );
           socket.send(message);
         },
@@ -282,7 +295,7 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
           phase = "closed";
           clearTimeout(timer);
           running.delete(handle);
-          if (socket.readyState === OPEN || socket.readyState === CONNECTING) socket.close(1000);
+          closeSocket(socket, 1000);
           if (was === "connecting") settle.reject(new Error("stopped"));
         },
       };

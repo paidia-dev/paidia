@@ -898,6 +898,7 @@ between the hello and the welcome is a protocol error (4400 `protocol`).
 |---|---|---|
 | 1000 | the client ended the worker | |
 | 1001, 4001 | the page went away, or is hidden | |
+| 4002 | the page ended the worker: the remote sent a binary frame, spoke out of turn or chose a protocol the page did not offer, or a message of the page's was over the welcome's `up` limit | |
 | 1003, 1009 | a binary frame; a frame over the size | |
 | 4400 | a bad or late hello, a message out of turn | `bad-hello`, `late-hello`, `protocol` |
 | 4401 | the ticket is missing, expired or wrong | `ticket` |
