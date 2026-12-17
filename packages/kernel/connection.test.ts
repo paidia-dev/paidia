@@ -8,7 +8,8 @@ import { object, string } from "../protocol/schema.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
 import { admissionKey, mintAutorun, type Why, type WhyDocument } from "./admit.ts";
 import { configure } from "./config.ts";
-import type { EngineState } from "./engine.ts";
+import type { Engine, EngineState } from "./engine.ts";
+import { EngineHandle } from "./engine/handle.ts";
 import { open } from "./connection.ts";
 import { readerToken } from "./node.ts";
 import type * as Reader from "./reader.ts";
@@ -27,11 +28,27 @@ vi.mock("./registry.ts", () => ({
 const questions = vi.hoisted(() => [] as boolean[]);
 /** Presses a test made, by their event: the stamp is the test's. */
 const presses = vi.hoisted(() => new Map<object, Reader.Press>());
+/** What a press's inspection and the engine's code did, in order. */
+const order = vi.hoisted(() => [] as string[]);
+/** The engine's code, while it loads: the test settles it. */
+const loading = vi.hoisted(() => [] as ((code: unknown) => void)[]);
+vi.mock("./engine/load.ts", () => ({
+  ENGINE_CODE: {
+    load: () => {
+      order.push("load");
+      return new Promise((resolve) => loading.push(resolve));
+    },
+  },
+  prepareEngine: () => {},
+}));
 vi.mock("./reader.ts", async (original) => {
   const real = await original<typeof Reader>();
   return {
     ...real,
-    inspect: (by: unknown, now?: number) => presses.get(by as object) ?? real.inspect(by, now),
+    inspect: (by: unknown, now?: number) => {
+      order.push("inspect");
+      return presses.get(by as object) ?? real.inspect(by, now);
+    },
     nameHost: (element: Element, host: string, question?: boolean) => {
       questions.push(question === true);
       return real.nameHost(element, host, question);
@@ -312,6 +329,98 @@ describe("a connection (D111)", () => {
     const again = await open("toy", { scope, uri: conn.uri, trust: "foreign", follows: back });
     expect(engines).toHaveLength(2);
     for (const c of [moved, back, again]) c.close();
+  });
+});
+
+describe("the engine's code (D141)", () => {
+  /** A package whose worker runs in the browser. */
+  const local = {
+    ...manifest,
+    workers: [
+      {
+        id: "w",
+        serves: ["lsp", "outputs"],
+        variants: [{ runtime: "wasm", entry: "w.js", module: true, probes: [], files: [] }],
+      },
+    ],
+  } as unknown as Manifest;
+
+  /** A connection over the kernel's own handle, whose engine answers a run. */
+  async function handled() {
+    const made: string[] = [];
+    const engine = {
+      state: { kind: "idle" } as EngineState,
+      onState: () => () => {},
+      sync: () => {},
+      serve: () => () => {},
+      text: () => undefined,
+      activate: async (roles: string[]) => {
+        made.push(`activate ${roles.join()}`);
+        engine.state = { kind: "ready", variant: 0 };
+      },
+      call: async (row: { name: string }) => {
+        made.push(row.name);
+        return { status: "ok", items: [] };
+      },
+    };
+    const make = (): ReturnType<typeof fakeRegistry> =>
+      fakeRegistry(
+        async () =>
+          fakeLanguage({
+            manifest: local,
+            engine: new EngineHandle({ manifest: local, make: () => engine as unknown as Engine }),
+          }),
+        make,
+      );
+    const scope = `c-${++scopes}`;
+    fakes.set(scope, make());
+    const conn = await open("toy", {
+      scope,
+      uri: () => produce.textDocument.uri,
+      trust: "foreign",
+    });
+    return { conn, made };
+  }
+
+  it("loads after admission: a refused start fetches nothing", async () => {
+    const { conn } = await handled();
+    order.length = 0;
+    const foreign = { provenance: "foreign" as const, text: "evil()" };
+    await expect(conn.start("run", why("host", foreign))).rejects.toMatchObject({
+      code: "foreign-code",
+    });
+    await expect(
+      conn.call(METHOD.produce, produce, asks(new Event("click"), foreign)),
+    ).rejects.toMatchObject({ code: "foreign-code" });
+    await expect(conn.start("lsp", why("host", foreign))).rejects.toMatchObject({
+      code: "foreign-code",
+    });
+    expect(order).not.toContain("load");
+  });
+
+  it("inspects the press before the import begins, and not again however long it takes", async () => {
+    const { conn, made } = await handled();
+    const click = new Event("click");
+    const none = new Set<string>();
+    presses.set(click, {
+      event: click,
+      stamp: 10,
+      acts: new Set(["run"]),
+      chord: false,
+      hosts: none,
+      asked: none,
+    });
+    const foreign = { provenance: "foreign" as const, text: "evil()" };
+    order.length = 0;
+    const started = conn.start("run", why(click, foreign));
+    // The press was inspected and the start admitted before the chunk was asked for, in one turn.
+    expect(order).toEqual(["inspect", "load"]);
+    loading.shift()?.({});
+    await started;
+    await conn.call(METHOD.produce, produce, asks(click, foreign));
+    expect(order).toEqual(["inspect", "load"]);
+    expect(made).toEqual(["activate outputs", "playground/produce"]);
+    presses.delete(click);
   });
 });
 

@@ -5,7 +5,8 @@
  *
  * `embed.spec.ts` has the same for a chunk of the first graph and for the playground itself, and
  * the refusals that are not about a file's bytes; here, a chunk that `index.js` and the playground
- * share stands for the chunks the first scripts import. Run with it, by `checks.embed` (`embed`).
+ * share stands for the chunks the first scripts import. The engine's chunk, refused, is a run that
+ * failed with its reason (D141). Run with it, by `checks.embed` (`embed`).
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -28,6 +29,7 @@ const KINDS = {
   "what every item view is given": "host",
   "the diagnosis of a frame": "diagnose",
   "the HTML sink": "html",
+  "the engine": "start",
 };
 
 /** A chunk that `index.js` and the playground import statically: refused, it stops both. */
@@ -160,6 +162,17 @@ for (const [kind, name] of Object.entries(KINDS))
     expect(await ran(page)).toEqual([]);
     await expect(page.locator("#p")).toContainText('echo "hi"');
   });
+
+test("with the loader, a changed engine chunk fails each run with its reason", async ({ page }) => {
+  await open(page, ["start"], true);
+  // The engine's code (D141): the start that needed it says why, and nothing of it ran. The next
+  // press asks again, and the loader, which keeps what it refused, refuses it again.
+  await expect(page.locator("#p")).toContainText("the engine's code did not load");
+  await page.locator("#p .pg-run").click();
+  await page.waitForTimeout(500);
+  await expect(page.locator("#p")).toContainText("the engine's code did not load");
+  expect(await ran(page)).toEqual([]);
+});
 
 test("with the loader, nothing of a changed chunk that the first scripts share runs", async ({
   page,

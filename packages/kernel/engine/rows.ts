@@ -74,10 +74,11 @@ export interface Owner {
 export const byName = (table: Readonly<Record<string, Method>>): ReadonlyMap<string, Method> =>
   new Map(Object.values(table).map((row) => [row.name, row]));
 
-const known = /* @__PURE__ */ byName(METHOD);
+/** The protocol's rows by their names. */
+export const METHODS: ReadonlyMap<string, Method> = /* @__PURE__ */ byName(METHOD);
 
 /** The row of a method by its name. */
-export const rowOf = (name: string): Method | undefined => known.get(name);
+export const rowOf = (name: string): Method | undefined => METHODS.get(name);
 
 /** Throws unless `row` is itself one of `rows` that `from` sends as a `kind`. */
 export function ownRow(

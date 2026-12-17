@@ -228,6 +228,24 @@ test("notice: the drawn Run names the host and its press sends; a site's button 
   await expect(a.locator(".pg-run")).toHaveText("Run");
 });
 
+test("notice: the drawn Run's press sends without the question though the engine's code takes 6 s", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // The press is inspected before the engine's code loads (D141): a slow chunk outlives the 5 s a
+  // press counts for, and the press still holds.
+  await page.route(/\/start-[\w-]{8}\.js$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 6_000));
+    await route.continue();
+  });
+  const sockets = await open(page, "notice");
+  const a = page.locator("#a");
+  await expect(a.locator(".pg-run")).toContainText(`Run on ${new URL(server.url).host}`);
+  await a.locator(".pg-run").click();
+  await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok", { timeout: 20_000 });
+  await expect(a.locator(".pg-remote")).toHaveCount(0);
+  expect(sockets).toHaveLength(1);
+});
+
 test("site: the site asked the reader itself, so the element says and asks nothing", {
   tag: "@cross-browser",
 }, async ({ page }) => {

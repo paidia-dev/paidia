@@ -682,11 +682,23 @@ export const MODULES = {
     entry: "@replit/codemirror-vim",
     reach: "page",
   },
+  engine: {
+    holds:
+      "the engine (D141): its files, workers, runs and restarts, the peer, the router, and the sandbox frame's launch",
+    by: [
+      "when a playground first starts (Run, Activate, the editor's server, `autorun`)",
+      "the pointer or the focus on a control that starts the workers",
+    ],
+    loads: "active",
+    needs: ["playground"],
+    entry: "kernel/engine/start.ts",
+    reach: "kernel",
+  },
   "launch-remote": {
     holds: "the launcher of a worker on the site's remote (D93)",
     by: ["`configure({ remotes })` and a worker with `remote`"],
     loads: "active",
-    needs: ["playground"],
+    needs: ["engine"],
     entry: "kernel/launch-remote.ts",
     reach: "kernel",
   },

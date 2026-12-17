@@ -78,7 +78,9 @@ test("a framework package imports the core by its exports, and no file of it by 
 
 test("`createModel` alone starts with no element, no view and no editor", () => {
   const { files, packages } = reached(["core/model/model.js"], STATIC);
-  expect(files).toContain("kernel/engine.js");
+  // The engine's code loads at the first start (D141).
+  expect(files).toContain("kernel/engine/handle.js");
+  expect(files).not.toContain("kernel/engine.js");
   expect(files.filter((file) => /^(?:element|view|core\/editor)\b/.test(file))).toEqual([]);
   expect(packages.filter((name) => !name.startsWith("@paidia/"))).toEqual([]);
 });

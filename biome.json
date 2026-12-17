@@ -28,8 +28,7 @@
         "packages/{protocol,data,kernel,core,view,element,sandbox}/**",
         "!packages/element/loader-core.ts",
         "!packages/**/*.test.ts",
-        "!packages/core/{locales-gen,strings-gen,tokens-gen}.ts",
-        "!packages/kernel/registry.ts"
+        "!packages/core/{locales-gen,strings-gen,tokens-gen}.ts"
       ]
     },
     {

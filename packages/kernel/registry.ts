@@ -28,19 +28,26 @@ import { own } from "../protocol/freeze.ts";
 import { mintAutorun } from "./admit.ts";
 import type { FrameOpener } from "../sandbox/switch.ts";
 import { type RemoteSettings, sandboxSettings } from "./config.ts";
-import { Engine } from "./engine.ts";
+import { type EngineCode, EngineHandle } from "./engine/handle.ts";
+import { ENGINE_CODE } from "./engine/load.ts";
 import { frameSource } from "./frames.ts";
-import { openFrame, openInlineFrame } from "./sandbox.ts";
 import { autorunGate as gate, networkHooks, rendererAllowed, rendererHooks } from "./switches.ts";
 import type { PageHost } from "../sandbox/switch.ts";
 
 useRendererGate(rendererAllowed);
 
-/** What a switch's page side may use of the kernel: the frames, nothing else (D119). */
+/** The remote's launcher, loaded on the first worker that goes to the remote (D93). */
+const REMOTE_LAUNCH = Object.freeze({ load: () => import("./launch-remote.ts") });
+
+/**
+ * What a switch's page side may use of the kernel: the frames, nothing else (D119). Opening one
+ * is the engine's code, loaded by then (D141).
+ */
 const host: PageHost = {
   frameSource: async (kind, variant) => frameSource(kind, await releaseFrames(), variant),
-  openFrame,
-  openInlineFrame,
+  openFrame: async (url, options) => (await ENGINE_CODE.load()).openFrame(url, options),
+  openInlineFrame: async (html, options) =>
+    (await ENGINE_CODE.load()).openInlineFrame(html, options),
   autorunBy: mintAutorun,
 };
 
@@ -49,8 +56,8 @@ export const autorunGate = (): ReturnType<typeof gate> => gate(host);
 
 /** A package as a registry knows it: the catalog's entry and its engine, made when first read. */
 export interface Language extends CatalogEntry {
-  /** The package's engine, made on first read (this registry's scope). */
-  readonly engine: Engine;
+  /** The package's engine, made on first read (this registry's scope); its code loads at its first start (D141). */
+  readonly engine: EngineHandle;
   /**
    * The reader agreed that code goes to this registry's remote (the connection calls this after a
    * press through an element that names the host, D115): the engine may then start workers
@@ -213,7 +220,7 @@ export class Registry {
     // The directory that lists the package: its blobs (D88). Its frames are never read.
     const { blobs } = entry.index;
     const root = new URL(".", entry.root);
-    let engine: Engine | undefined;
+    let engine: EngineHandle | undefined;
     let remoteAgreed = false;
     const agreedTo = new Set<string>();
     /** The consent key of each foreign text the engine holds, by document. */
@@ -230,29 +237,10 @@ export class Registry {
       string,
       { value: unknown; close?: ((value: never) => void) | undefined }
     >();
-    const made = (): Engine => {
+    const made = (): EngineHandle => {
       if (!engine) {
-        const e = new Engine({
+        const e = new EngineHandle({
           manifest,
-          base,
-          ...(blobs === undefined ? {} : { blobs: new URL(blobs, root) }),
-          launch: async (policy) => {
-            await this.#current(entry);
-            // The elements' own frame documents, whatever directory lists the package (D68).
-            const byDefault: FrameOpener = async (kind) => {
-              const source = await frameSource(kind, await releaseFrames());
-              return Object.hasOwn(source, "url")
-                ? openFrame((source as { url: string }).url, { policy: kind })
-                : openInlineFrame((source as { srcdoc: string }).srcdoc, { policy: kind });
-            };
-            // Foreign code runs at the default: no network, whatever the page lists (D105).
-            if (isForeign) return byDefault(policy);
-            // The page's switches (D119); one that cannot load fails the start.
-            // A switch that cannot load stops the start, never runs it without (D119).
-            await rendererHooks();
-            const { launcher } = await networkHooks(host);
-            return (launcher ? launcher(byDefault) : byDefault)(policy);
-          },
           ...(remote
             ? {
                 remote: {
@@ -260,27 +248,10 @@ export class Registry {
                   host: remote.host,
                   prefer: remote.prefer,
                   roles: remote.roles,
-                  allowed: () => remoteAllowed(),
-                  launcher: async () => {
-                    await this.#current(entry);
-                    // The remote holds a build, named by the hash of the manifest the page read.
-                    if (entry.build === undefined)
-                      throw new PlaygroundError(
-                        "remote-unavailable",
-                        `the build of ${manifest.name} is unknown, so no remote can be asked for it: this page has no crypto.subtle (use https) and index.json pins no hash`,
-                      );
-                    // Loaded on the first worker that goes to the remote (D93).
-                    const { remoteLauncher } = await import("./launch-remote.ts");
-                    return remoteLauncher(remote, {
-                      package: { id: manifest.id, build: entry.build },
-                      startMs: (worker) =>
-                        manifest.workers.find((w) => w.id === worker)?.remote?.startMs,
-                      onQueued: (place) => made().noteQueued(place),
-                    });
-                  },
                 },
               }
             : {}),
+          make: (code) => engineOf(code),
         });
         // What was kept for the engine goes with it: the next activation makes it again.
         e.onState((state) => {
@@ -294,9 +265,60 @@ export class Registry {
       }
       return engine;
     };
+    /** The engine, once its code is here (`EngineHandle`). */
+    const engineOf = ({ Engine, openFrame, openInlineFrame }: EngineCode) =>
+      new Engine({
+        manifest,
+        base,
+        ...(blobs === undefined ? {} : { blobs: new URL(blobs, root) }),
+        launch: async (policy) => {
+          await this.#current(entry);
+          // The elements' own frame documents, whatever directory lists the package (D68).
+          const byDefault: FrameOpener = async (kind) => {
+            const source = await frameSource(kind, await releaseFrames());
+            return Object.hasOwn(source, "url")
+              ? openFrame((source as { url: string }).url, { policy: kind })
+              : openInlineFrame((source as { srcdoc: string }).srcdoc, { policy: kind });
+          };
+          // Foreign code runs at the default: no network, whatever the page lists (D105).
+          if (isForeign) return byDefault(policy);
+          // The page's switches (D119); one that cannot load fails the start.
+          // A switch that cannot load stops the start, never runs it without (D119).
+          await rendererHooks();
+          const { launcher } = await networkHooks(host);
+          return (launcher ? launcher(byDefault) : byDefault)(policy);
+        },
+        ...(remote
+          ? {
+              remote: {
+                name: remote.name,
+                host: remote.host,
+                prefer: remote.prefer,
+                roles: remote.roles,
+                allowed: () => remoteAllowed(),
+                launcher: async () => {
+                  await this.#current(entry);
+                  // The remote holds a build, named by the hash of the manifest the page read.
+                  if (entry.build === undefined)
+                    throw new PlaygroundError(
+                      "remote-unavailable",
+                      `the build of ${manifest.name} is unknown, so no remote can be asked for it: this page has no crypto.subtle (use https) and index.json pins no hash`,
+                    );
+                  const { remoteLauncher } = await REMOTE_LAUNCH.load();
+                  return remoteLauncher(remote, {
+                    package: { id: manifest.id, build: entry.build },
+                    startMs: (worker) =>
+                      manifest.workers.find((w) => w.id === worker)?.remote?.startMs,
+                    onQueued: (place) => made().noteQueued(place),
+                  });
+                },
+              },
+            }
+          : {}),
+      });
     return {
       ...entry,
-      get engine(): Engine {
+      get engine(): EngineHandle {
         return made();
       },
       allowRemote: (hash) => {
