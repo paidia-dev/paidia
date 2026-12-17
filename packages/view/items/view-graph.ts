@@ -6,6 +6,7 @@
  * of its size; a wider one scrolls in its own box (`pg-graph-wide`), so its labels stay
  * readable on a phone (D34).
  */
+import { classToken } from "../../data/items-html.ts";
 import { edgePath, graphSvg, labelPoint, type Layout, layoutGraph } from "../../core/graph.ts";
 import type { KindData } from "../../protocol/index.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
@@ -13,6 +14,28 @@ import { h, s, set, setText } from "../dom.ts";
 import { createLinks } from "./links.ts";
 import type { ItemViewFactory } from "./types.ts";
 import css from "./view-graph.css?raw";
+
+/** A worker's `kind` as at most one class token (D105): the item's data never adds a class. */
+export function kindClass(kind: string | undefined): string | undefined {
+  const token = kind ? classToken(kind) : "";
+  return token ? `pg-kind-${token}` : undefined;
+}
+
+/** One node of the laid-out graph as SVG; its `kind` is at most one class token. */
+export function graphNode(n: Layout["nodes"][number]): SVGGElement {
+  return s(
+    "g",
+    { class: ["pg-graph-node", kindClass(n.kind)].filter(Boolean).join(" ") },
+    s("rect", {
+      x: n.x - n.width / 2,
+      y: n.y - n.height / 2,
+      width: n.width,
+      height: n.height,
+      rx: 4,
+    }),
+    s("text", { x: n.x, y: n.y, "text-anchor": "middle", "dominant-baseline": "central" }, n.label),
+  );
+}
 
 let nextArrow = 0;
 
@@ -62,22 +85,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       );
     });
     const nodes = laid.nodes.map((n) => {
-      const g = s(
-        "g",
-        { class: n.kind ? `pg-graph-node pg-kind-${n.kind}` : "pg-graph-node" },
-        s("rect", {
-          x: n.x - n.width / 2,
-          y: n.y - n.height / 2,
-          width: n.width,
-          height: n.height,
-          rx: 4,
-        }),
-        s(
-          "text",
-          { x: n.x, y: n.y, "text-anchor": "middle", "dominant-baseline": "central" },
-          n.label,
-        ),
-      );
+      const g = graphNode(n);
       links.add(g, n.range);
       return g;
     });
