@@ -6,7 +6,7 @@
  */
 import { FULL } from "./sites.ts";
 import { expect, test } from "@playwright/test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { markup } from "./markup-arbitrary.ts";
 
 const SITE = FULL;

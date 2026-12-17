@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { importMap } from "../packages/build/inline-scripts.ts";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
 import { markup } from "./markup-arbitrary.ts";
 

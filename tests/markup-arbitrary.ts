@@ -2,7 +2,7 @@
  * Markup a server could send, for property tests of the HTML sink (`toNodes`, docs/plan.md D111,
  * D122): nested tags of every kind the parser treats apart, attributes and awkward text.
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 export const markup: fc.Arbitrary<string> = (() => {
   const tags = fc.constantFrom(
