@@ -41,6 +41,8 @@ const workers: Record<string, RemoteWorker> = {
   crash: script("process.exit(1)"),
   // Says nothing and lives until it is killed; writes its pid for the test.
   silent: script("setInterval(() => {}, 1000)"),
+  // Asks for two default jails' memory.
+  heavy: { ...script("setInterval(() => {}, 1000)"), limits: { memoryMiB: 1024 } },
   // Writes a frame that breaks the framing.
   garbage: script('process.stdout.write("x".repeat(2000)); setInterval(() => {}, 1000)'),
   // Writes a message over the remote's cap.
@@ -463,6 +465,32 @@ describe("limits", () => {
     await small.close();
   });
 
+  it("counts the memory a jail applies for: one that asks for two defaults leaves no room for a second", async () => {
+    const small = await startEngineServer({ engines: [engines], limits: { jails: 2 } });
+    const hello = async (worker: string) =>
+      JSON.stringify({
+        paidia: 1,
+        package: "native",
+        build: nativeBuild,
+        worker,
+        token: await small.ticket(),
+      });
+    const first = new Client(small.url);
+    await first.opened();
+    first.send(await hello("heavy"));
+    await first.frame(0);
+    const second = new Client(small.url);
+    await second.opened();
+    second.send(await hello("silent"));
+    expect(JSON.parse(await second.frame(0))).toEqual({ paidia: 1, queued: 1 });
+    first.ws.close(1000);
+    await first.closed;
+    expect(JSON.parse(await second.frame(1))).toMatchObject({ resumed: false });
+    second.ws.close(1000);
+    await second.closed;
+    await small.close();
+  });
+
   it("refuses with 4503 when the queue is full or the wait is over", async () => {
     const small = await startEngineServer({
       engines: [engines],
@@ -604,6 +632,21 @@ describe("the sandbox that contains nothing", () => {
     } finally {
       await beside.close();
     }
+  });
+
+  it("takes no proxy: a request that says it was forwarded is refused, and so is trustedProxies", async () => {
+    for (const header of ["X-Forwarded-For", "Forwarded"]) {
+      const client = new Client(server.url, { headers: { [header]: "for=203.0.113.9" } });
+      expect((await client.closed).code).toBe(-1);
+    }
+    await expect(
+      listen({
+        engines: [engines],
+        origins: [],
+        sandbox: unsafeProcess(),
+        trustedProxies: ["127.0.0.1/32"],
+      }),
+    ).rejects.toThrow(/trustedProxies/);
   });
 
   it("is refused without a ticket secret", async () => {
@@ -832,8 +875,11 @@ describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
     const remote = await listen({
       engines: [engines],
       origins: [],
+      // Not `unsafe`, so that the welcome states the limits a jail would have.
+      token: { secret: new Uint8Array(32), required: true },
       sandbox: {
         ...base,
+        unsafe: false,
         spawn: async (spec, jailLimits) => {
           seen.push({ ...jailLimits });
           return base.spawn(spec, jailLimits);
@@ -861,6 +907,18 @@ describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
     expect(old.ws.protocol).toBe("paidia-remote.1");
     old.ws.close();
     await old.closed;
+  });
+
+  it("states no jail limit in the welcome of a sandbox that enforces none", async () => {
+    const plain = new Client(server.url, { protocols: ["paidia-remote.2"] });
+    await plain.opened();
+    plain.send(await hello2(server));
+    const welcome = await welcomeOf(plain);
+    expect(welcome.limits).toHaveProperty("idleMs");
+    expect(welcome.limits).not.toHaveProperty("memoryMiB");
+    expect(welcome.limits).not.toHaveProperty("cpuSeconds");
+    plain.ws.close();
+    await plain.closed;
   });
 
   it("refuses a hello whose version is not the handshake's, and limits in a version 1 hello", async () => {

@@ -36,6 +36,32 @@ describe("pre-auth sockets", () => {
   });
 });
 
+describe("the memory budget", () => {
+  it("counts each jail's applied memory: a jail of two defaults takes two slots, first in first out", async () => {
+    const a = new Admission(limits({ jails: 4, queueMax: 4 }), 1024);
+    const take = (client: string, memoryMiB: number) => {
+      const e = a.enter(client, memoryMiB);
+      if ("refused" in e) throw new Error(`refused: ${e.refused}`);
+      return e;
+    };
+    const big = take("a", 1024);
+    await big.ready;
+    const small = take("b", 512);
+    const other = take("c", 512);
+    expect([small.place(), other.place()]).toEqual([1, 2]);
+    big.release();
+    await small.ready;
+    await other.ready;
+    expect(a.running).toBe(2);
+    // Larger than the budget: it runs alone, not forever in the queue.
+    small.release();
+    other.release();
+    const huge = take("d", 4096);
+    await huge.ready;
+    expect(take("e", 512).place()).toBe(1);
+  });
+});
+
 describe("hellos", () => {
   it("run up to the jail limit, then wait in order with their places", async () => {
     const a = new Admission(limits());

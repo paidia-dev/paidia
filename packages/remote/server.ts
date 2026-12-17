@@ -5,7 +5,8 @@
  * admits it (the queue and the caps, ./admission.ts), starts one process in a
  * sandbox (./sandbox.ts), sends the welcome, and then relays text frames to
  * the process's stdin and its stdout back, as JSON-RPC with LSP framing. It
- * parses no JSON-RPC, runs no package code and keeps no reader's code.
+ * parses no JSON-RPC, runs no package code and keeps no message of the page; its log line holds
+ * the close reason and up to 4 KiB of what the process wrote to stderr (`LogEvent`).
  *
  * Origin, ticket, limits and close codes are the protocol layer's
  * (`packages/protocol/remote.ts`); this file is the machine around them.
@@ -177,7 +178,12 @@ export function checkFloors(
   }
 }
 
-/** One line per session: never an address, a ticket, a session id or a message's content. */
+/**
+ * One line per session: never an address, a ticket, a session id or a message of the page. It does
+ * hold the close reason (a word of the fixed list, or the page's own, cut to 64 characters when the
+ * page closed first) and what the process wrote to stderr, up to 4 KiB, which can quote a
+ * reader's program.
+ */
 export interface LogEvent {
   package: string;
   build: string;
@@ -189,6 +195,7 @@ export interface LogEvent {
   bytesDown: number;
   /** The close code sent or received. */
   code: number;
+  /** A word of the fixed list; the page's own reason, cut to 64 characters, if it closed first. */
   reason: string;
   /** What the process wrote to stderr, up to 4 KiB: the operator's log. */
   stderr: string;
@@ -265,6 +272,10 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
   const { sandbox, token } = options;
   if (sandbox.unsafe && !token?.required)
     throw new Error(`the ${sandbox.name} sandbox needs a ticket secret (token.required)`);
+  if (sandbox.unsafe && options.trustedProxies?.length)
+    throw new Error(
+      `the ${sandbox.name} sandbox takes no trustedProxies: it listens on loopback only`,
+    );
   if (token && token.secret.byteLength < MIN_SECRET_BYTES)
     throw new Error(`token.secret is shorter than ${MIN_SECRET_BYTES} bytes`);
   if (token && options.audience === undefined)
@@ -288,7 +299,8 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
   const trusted = options.trustedProxies ? trustedList(options.trustedProxies) : undefined;
   const source = options.source === false ? undefined : (options.source ?? SOURCE);
   const path = options.path ?? "/";
-  const admission = new Admission(limits);
+  // The running jails' memory sums to what the default jail's takes at `jails` places.
+  const admission = new Admission(limits, limits.jails * limits.defaults.memoryMiB);
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: limits.up,
@@ -453,7 +465,29 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
       this.#engine = engine;
       this.#worker = worker;
 
-      const entry = admission.enter(subject === undefined ? this.#client : `sub:${subject}`);
+      // Each limit is `max(floor, min(page, engine, cap))`; the engine's value is what it
+      // asked for, or the default (D93). Admission counts the memory a jail applies.
+      const asked = spec.limits ?? {};
+      const page: Partial<JailLimits> = hello.value.limits ?? {};
+      const ask = <K extends keyof JailLimits>(key: K, requested: number | undefined) =>
+        applyLimit({
+          floor: limits.floors[key],
+          page: page[key],
+          engine: requested ?? limits.defaults[key],
+          cap: limits.caps[key],
+        });
+      const jailLimits: JailLimits = {
+        memoryMiB: ask("memoryMiB", asked.memoryMiB),
+        cpuSeconds: ask("cpuSeconds", asked.cpuSeconds),
+        wallSeconds: ask("wallSeconds", asked.wallSeconds),
+        idleSeconds: ask("idleSeconds", asked.idleSeconds),
+        busyMs: ask("busyMs", asked.busyMs),
+      };
+
+      const entry = admission.enter(
+        subject === undefined ? this.#client : `sub:${subject}`,
+        jailLimits.memoryMiB,
+      );
       if ("refused" in entry)
         return this.#close(
           entry.refused === "queue-full" ? CloseCodes.full : CloseCodes.clientLimit,
@@ -480,24 +514,6 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
       if (this.#isClosed()) return;
       this.#state = "starting";
 
-      // Each limit is `max(floor, min(page, engine, cap))`; the engine's value is what it
-      // asked for, or the default (D93).
-      const asked = spec.limits ?? {};
-      const page: Partial<JailLimits> = hello.value.limits ?? {};
-      const ask = <K extends keyof JailLimits>(key: K, requested: number | undefined) =>
-        applyLimit({
-          floor: limits.floors[key],
-          page: page[key],
-          engine: requested ?? limits.defaults[key],
-          cap: limits.caps[key],
-        });
-      const jailLimits: JailLimits = {
-        memoryMiB: ask("memoryMiB", asked.memoryMiB),
-        cpuSeconds: ask("cpuSeconds", asked.cpuSeconds),
-        wallSeconds: ask("wallSeconds", asked.wallSeconds),
-        idleSeconds: ask("idleSeconds", asked.idleSeconds),
-        busyMs: ask("busyMs", asked.busyMs),
-      };
       let jail: Jail;
       try {
         jail = await sandbox.spawn(
@@ -527,8 +543,8 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
           idleMs: Math.min(limits.idleMs, jailLimits.idleSeconds * 1000),
           sessionMs: Math.min(limits.sessionMs, jailLimits.wallSeconds * 1000),
           resumeMs: 0,
-          // What applies to the jail: version 2 says it.
-          ...(this.version >= REMOTE_PROTOCOL_2
+          // What applies to the jail: version 2 says it, unless the sandbox enforces none of it.
+          ...(this.version >= REMOTE_PROTOCOL_2 && !sandbox.unsafe
             ? { memoryMiB: jailLimits.memoryMiB, cpuSeconds: jailLimits.cpuSeconds }
             : {}),
         },
@@ -710,6 +726,14 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
       }
       // A plain process runs what a worker runs: a page on another name must not reach it (DNS rebinding).
       if (sandbox.unsafe && !isLoopbackHost(headerOf(request, "host"))) {
+        abort(socket, "403 Forbidden");
+        return true;
+      }
+      // A proxy on this machine would make every client loopback: the plain process takes none.
+      if (
+        sandbox.unsafe &&
+        (headerOf(request, "x-forwarded-for") || headerOf(request, "forwarded"))
+      ) {
         abort(socket, "403 Forbidden");
         return true;
       }

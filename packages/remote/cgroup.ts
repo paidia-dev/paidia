@@ -18,8 +18,11 @@ import { basename, dirname, join } from "node:path";
 /**
  * The memory this service may use: the smaller of the host's and the
  * `memory.max` of its cgroup or the one above its leaf (`MemoryMax=` of the
- * unit). Jails are admitted against it, so that the sum of their limits never
- * exceeds what exists.
+ * unit). The default number of jails is this over a default jail's memory, and admission
+ * keeps the memory the running jails apply for under that count times the default
+ * (./admission.ts). An operator who sets `jails` or `defaults.memoryMiB` higher, or a single
+ * jail asking above the whole of it, can take the sum over `MemoryMax`: the kernel then kills
+ * by the unit's limit, not the jail's.
  */
 export async function memoryBudget(): Promise<number> {
   let budget = totalmem();

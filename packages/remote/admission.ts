@@ -8,8 +8,10 @@
  * - A hello is one decision. A client's queued and running hellos count
  *   against its cap, and its hellos in a minute against its rate, so a script
  *   cannot park sockets in the queue.
- * - Jails are limited in all; a hello over the limit waits in a bounded
- *   queue, first in, first out, until `queueMs` passes.
+ * - Jails are limited in all, and, when a memory budget is given, by the memory
+ *   each applies for (its `memoryMiB`): a hello that would take the running
+ *   jails over either waits in a bounded queue, first in, first out, until
+ *   `queueMs` passes.
  */
 
 export interface AdmissionLimits {
@@ -46,6 +48,8 @@ export class QueueTimeout extends Error {}
 const MINUTE = 60_000;
 
 interface Waiter {
+  /** The memory this hello's jail takes, in MiB (0 without a budget). */
+  memoryMiB: number;
   admit: () => void;
   fail: (error: Error) => void;
   changed: () => void;
@@ -54,13 +58,25 @@ interface Waiter {
 export class Admission {
   readonly limits: AdmissionLimits;
   #running = 0;
+  #usedMiB = 0;
+  /** What the running jails' memory may sum to, in MiB; undefined: only their count is limited. */
+  readonly #budgetMiB: number | undefined;
   readonly #queue: Waiter[] = [];
   readonly #clients = new Map<string, { active: number; hellos: number[] }>();
   readonly #preauth = new Map<string, number>();
   #preauthTotal = 0;
 
-  constructor(limits: AdmissionLimits) {
+  constructor(limits: AdmissionLimits, budgetMiB?: number) {
     this.limits = limits;
+    this.#budgetMiB = budgetMiB;
+  }
+
+  /** Whether a jail of `memoryMiB` may start beside the running ones. */
+  #fits(memoryMiB: number): boolean {
+    return (
+      this.#running < this.limits.jails &&
+      (this.#budgetMiB === undefined || this.#usedMiB + memoryMiB <= this.#budgetMiB)
+    );
   }
 
   get running(): number {
@@ -89,8 +105,12 @@ export class Admission {
     };
   }
 
-  /** Decides one hello from `client`. */
-  enter(client: string): Entry | Refusal {
+  /**
+   * Decides one hello from `client`. `memoryMiB` is what its jail will apply for; it counts
+   * against the budget, at most the whole budget (a jail larger than it runs alone).
+   */
+  enter(client: string, memoryMiB = 0): Entry | Refusal {
+    const weight = Math.min(memoryMiB, this.#budgetMiB ?? 0);
     const now = Date.now();
     // Addresses are kept in memory for the rate windows only.
     if (this.#clients.size > 1024)
@@ -106,19 +126,20 @@ export class Admission {
     }
     state.hellos.push(now);
     if (state.active >= this.limits.perClient) return { refused: "client-limit", retrySeconds: 10 };
-    if (this.#running >= this.limits.jails && this.#queue.length >= this.limits.queueMax)
+    if (!this.#fits(weight) && this.#queue.length >= this.limits.queueMax)
       return { refused: "queue-full", retrySeconds: 10 };
     state.active++;
 
     let status: "waiting" | "running" | "done" = "waiting";
     let handler: ((place: number) => void) | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const waiter = {} as Waiter;
+    const waiter = { memoryMiB: weight } as Waiter;
     const ready = new Promise<void>((resolve, reject) => {
       waiter.admit = () => {
         clearTimeout(timer);
         status = "running";
         this.#running++;
+        this.#usedMiB += weight;
         resolve();
       };
       waiter.fail = reject;
@@ -128,8 +149,10 @@ export class Admission {
     const place = () => (status === "waiting" ? this.#queue.indexOf(waiter) + 1 : 0);
     const release = () => {
       if (status === "done") return;
-      if (status === "running") this.#running--;
-      else {
+      if (status === "running") {
+        this.#running--;
+        this.#usedMiB -= weight;
+      } else {
         const at = this.#queue.indexOf(waiter);
         if (at >= 0) this.#queue.splice(at, 1);
         clearTimeout(timer);
@@ -141,7 +164,7 @@ export class Admission {
       this.#forgetIdle(client);
       this.#drain();
     };
-    if (this.#running < this.limits.jails && this.#queue.length === 0) waiter.admit();
+    if (this.#queue.length === 0 && this.#fits(weight)) waiter.admit();
     else {
       this.#queue.push(waiter);
       timer = setTimeout(() => {
@@ -163,9 +186,9 @@ export class Admission {
   }
 
   #drain(): void {
-    while (this.#running < this.limits.jails) {
-      const next = this.#queue.shift();
-      if (!next) return;
+    // First in, first out: a head that does not fit holds the ones behind it.
+    for (let next = this.#queue[0]; next && this.#fits(next.memoryMiB); next = this.#queue[0]) {
+      this.#queue.shift();
       next.admit();
       for (const w of this.#queue) w.changed();
     }

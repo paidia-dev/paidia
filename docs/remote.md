@@ -110,7 +110,10 @@ into a `supervisor` leaf, and makes `jail-<id>` siblings for the jails; before i
 removes any `jail-*` left by a crashed predecessor.
 
 `--sandbox unsafe-process` runs a plain process: it contains nothing, so it listens on
-loopback only and is for developing against the wire.
+loopback only and is for developing against the wire. It takes no proxy: a request with
+`X-Forwarded-For` or `Forwarded` is refused (403), and `--trusted-proxy` stops the start, because
+a proxy on the same machine would make every client look like loopback. Its welcome states no
+`memoryMiB` or `cpuSeconds`, as nothing enforces them.
 
 No check runs a remote outside NixOS: `checks.remote-vm` (below) starts the NixOS module. The
 commands and the unit above follow what the module sets, untested on other distributions.
@@ -217,14 +220,23 @@ welcome tells the page what applies
 gets what the engine does.
 
 Admission is one decision per hello: `jails` at once (default the lesser of twice the CPU
-count and the memory over 512 MiB, and never more than `MemoryMax` allows), `perClient` 8 and
+count and the memory over 512 MiB, and never more than `MemoryMax` allows), and the memory the
+running jails apply for (their `memoryMiB`, after the engine's request, the page's and the caps)
+at most `jails` times `defaults.memoryMiB`: a jail that asks for two defaults takes two places,
+and a hello that would not fit waits in the queue, in order. A jail above the whole budget runs
+alone. If you set `jails` or `defaults.memoryMiB` higher than `MemoryMax` holds, the sum can
+exceed it, and then the unit's limit, not the jail's, ends a process. `perClient` 8 and
 `perMinute` 30 per address, a queue of 16 that waits at most 20 s (the page is told its place),
 and sockets before their hello capped per address and in all. Set any of them in `limits`
 (NixOS) or `--limits-file`: the fields of `RemoteLimits` in `packages/remote/server.ts`, with
-`caps`, `defaults` and `floors` as partial objects. Each is a whole number, 0 or more; the
-bounds of each, with their reasons, are in `packages/remote/limits.ts` (the durations a timer
-holds up to 2^31 - 1 ms, a jail's `cpuSeconds`, `wallSeconds` and `idleSeconds` up to 2147483,
-`pingMs` 1000 or more, `monitorMs` 10 to 250, `memoryMiB` 1 to 2^33).
+`caps`, `defaults` and `floors` as partial objects. Each is a whole number. The least of
+`jails`, `perClient`, `perMinute`, `preauthPerAddress`, `preauthTotal`, `up`, `down`,
+`framesPerSecond`, `outputSeconds` and a jail's `memoryMiB` and `cpuSeconds` is 1, of `pingMs`
+1000, of `monitorMs` 10; the rest (`queueMax`, `queueMs`, `helloMs`, `idleMs`, `sessionMs`,
+`backlogBytes`, `outputPerSecond`, `outputBurstBytes`, `maintenanceRetrySeconds` and a jail's
+`wallSeconds`, `idleSeconds` and `busyMs`) take 0. The most: a timer holds up to 2^31 - 1 ms, a
+jail's `cpuSeconds`, `wallSeconds` and `idleSeconds` up to 2147483, `monitorMs` 250, `memoryMiB`
+2^33. The reasons are in `packages/remote/limits.ts`.
 A key the remote does not know, or a number out of its range, stops the start before a socket
 opens, naming the file and the key (`limits.json: perCleint: unexpected key`); a file that is
 not JSON is named and not quoted. The NixOS option refuses the same when the system is
@@ -281,8 +293,10 @@ package's own checks decide that it runs hosted (`paidia check <dir> --engines`)
 ## Running it well
 
 - **Logs** are one line per session: package, build, worker, time, CPU, peak memory, bytes each way,
-  how it ended and what the process wrote to stderr (the engine's, up to 4 KiB). Never an
-  address, a ticket, a session id or a message. `GET /info` says what the remote serves.
+  how it ended (the close code and reason: a word of the list, or the page's own reason cut to 64
+  characters when the page closed first) and what the process wrote to stderr (up to 4 KiB, which
+  can quote a reader's program, so treat the log as holding reader text). Never an address, a
+  ticket, a session id or a message of the page. `GET /info` says what the remote serves.
 - **Updates.** `paidia remote drain` first (above); `systemctl stop` then drains: no new
   sessions, then 4512 to the rest after a few seconds. A new build of an engine is a new directory; list both while pages that name the old
   build exist.
