@@ -1,26 +1,47 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   boundaryProblems,
+  declaredVersions,
   ESCAPES,
   escapes,
+  exportProblems,
+  floorOf,
   forbiddenImports,
   goldenList,
   identifiers,
+  isNodeOnly,
   kernelExports,
+  listedExports,
+  manifestFiles,
   moduleEffects,
+  nodeImports,
+  noticeProblems,
   normalize,
+  peerFloorProblems,
+  scripts,
+  thirdPartyImports,
 } from "./npm-check.ts";
 import {
-  moduleExports,
+  bundledLicences,
   names,
+  OUTSIDE_SEMVER,
   PACKAGES,
   packageOfTarball,
   publishing,
   rewriteImports,
   root,
+  row,
   trainTarballs,
 } from "./npm-common.ts";
 import { coreExports, EXPORTS, targets } from "./npm-exports.ts";
@@ -40,11 +61,8 @@ function fixture(name: string, files: Record<string, string>) {
 
 describe("rewriteImports", () => {
   it("names the scoped packages for the protocol layer's relative imports", () => {
-    expect(rewriteImports('import { a } from "../protocol/index.js";')).toBe(
-      'import { a } from "@paidia/protocol";',
-    );
     expect(rewriteImports("export * from '../../protocol/text.ts';")).toBe(
-      "export * from '@paidia/protocol/text';",
+      "export * from '@paidia/protocol/internal';",
     );
     expect(rewriteImports('import("../worker/index.js")')).toBe('import("@paidia/worker")');
   });
@@ -109,7 +127,7 @@ describe("boundaryProblems (D148)", () => {
 
   it("fails a bare import the package does not declare, a framework in the core too", () => {
     const dir = fixture("undeclared", {
-      "dist/index.js": 'import "preact";\nimport "@paidia/protocol/schema";',
+      "dist/index.js": 'import "preact";\nimport "@paidia/protocol/internal";',
     });
     expect(boundaryProblems(dir, manifest)).toEqual([
       "dist/index.js: imports preact, which the package does not declare",
@@ -236,7 +254,7 @@ describe("moduleEffects", () => {
       '"use client";\nexport const a = () => globalThis.x();',
       "export class A { static b = c(); }",
       "if (import.meta.main) run();",
-      'import { object } from "@paidia/protocol/schema";\nobject({});',
+      'import { object } from "@paidia/protocol/internal";\nobject({});',
       'import * as i0 from "@angular/core";\ni0.ɵɵngDeclareClassMetadata({});',
     ])
       expect(moduleEffects(code)).toEqual([]);
@@ -281,12 +299,203 @@ describe("the check's helpers", () => {
   });
 });
 
-describe("moduleExports", () => {
-  it("exports the barrel as `.` and each other module as a subpath", () => {
-    expect(Object.keys(moduleExports(["index", "text", "ansi"]))).toEqual([
+describe("the exports of each package (D150)", () => {
+  it("lists a scoped package's exports in its row, the protocol's schemas beside them", () => {
+    expect(listedExports("protocol", ["schemas/items.v1.json", "index.js"])).toEqual([
       ".",
-      "./text",
-      "./ansi",
+      "./internal",
+      "./schemas/items.v1.json",
     ]);
+    expect(listedExports("remote", [])).toEqual([".", "./testing"]);
+    expect(listedExports("core", [])).toBeUndefined();
+  });
+
+  it("fails an export the row does not list, and a listed one the package lacks", () => {
+    expect(exportProblems([".", "./internal"], { ".": "x", "./schema": "y" })).toEqual([
+      "export ./schema is not listed in PACKAGES",
+      "listed export ./internal is missing",
+    ]);
+    expect(exportProblems(["."], { ".": "x" })).toEqual([]);
+  });
+
+  it("names the subpaths outside the semver guarantee, each an export, and each in the docs", () => {
+    for (const { id, subpath } of OUTSIDE_SEMVER) {
+      const exported = id === "core" ? Object.keys(EXPORTS) : Object.keys(row(id).exports ?? {});
+      expect(exported).toContain(subpath);
+      const doc = readFileSync(join(root, "docs", "building.md"), "utf8");
+      expect(doc).toContain(`${names[id]}${subpath.slice(1)}`);
+    }
+  });
+
+  it("imports the protocol layer's modules as the internal subpath, its root as the package", () => {
+    expect(rewriteImports('import { a } from "../protocol/public.js";')).toBe(
+      'import { a } from "@paidia/protocol";',
+    );
+    expect(rewriteImports('import { a } from "../../protocol/schema.ts";')).toBe(
+      'import { a } from "@paidia/protocol/internal";',
+    );
+    expect(rewriteImports('import { a } from "../protocol/index.js";')).toBe(
+      'import { a } from "@paidia/protocol/internal";',
+    );
+  });
+});
+
+describe("what the docs tell a user to run (D150)", () => {
+  it("is a bin or an export of a package, never a file of its dist/", () => {
+    for (const doc of readdirSync(join(root, "docs")).filter(
+      (f) => f.endsWith(".md") && f !== "migrating.md" && f !== "plan.md",
+    ))
+      expect(readFileSync(join(root, "docs", doc), "utf8"), doc).not.toMatch(
+        /node_modules\/@paidia\/[a-z-]+\/dist/,
+      );
+    const guide = readFileSync(join(root, "docs", "guide.md"), "utf8");
+    expect(guide).toContain("paidia-test-server");
+  });
+});
+
+describe("Node-only exports (D148)", () => {
+  it("finds the modules of Node's a script imports, through its own files and lazily", () => {
+    const dir = fixture("node-imports", {
+      "dist/a.js": 'import "./b.js";\nimport { x } from "react";',
+      "dist/b.js": 'export const load = () => import("node:fs");\nexport * from "./c.js";',
+      "dist/c.js": 'import { join } from "node:path";\nimport "./a.js";',
+      "dist/pure.js": 'import "./c2.js";',
+      "dist/c2.js": "export {};",
+    });
+    expect(nodeImports(dir, "./dist/a.js")).toEqual(["node:fs", "node:path"]);
+    expect(nodeImports(dir, "./dist/pure.js")).toEqual([]);
+  });
+
+  it("is `types` first and `node` alone", () => {
+    expect(isNodeOnly({ types: "./a.d.ts", node: "./a.js" })).toBe(true);
+    expect(isNodeOnly({ types: "./a.d.ts", node: "./a.js", default: "./a.js" })).toBe(false);
+    expect(isNodeOnly({ node: "./a.js", types: "./a.d.ts" })).toBe(false);
+    expect(isNodeOnly("./a.js")).toBe(false);
+  });
+
+  it("takes the script of each export, a stylesheet or a catalogue aside", () => {
+    expect(
+      scripts({
+        ".": "./dist/a.js",
+        "./x": { types: "./dist/x.d.ts", node: "./dist/x.js" },
+        "./s": "./dist/s.css",
+        "./e": "./cdn/embed.js",
+      }),
+    ).toEqual([
+      [".", "./dist/a.js"],
+      ["./x", "./dist/x.js"],
+    ]);
+  });
+
+  it("names the core's Node-only exports as such, which the packed package is held to", () => {
+    for (const key of ["./build", "./serve", "./vite", "./remark", "./fences", "./precompute"])
+      expect(isNodeOnly(EXPORTS[key as keyof typeof EXPORTS]), key).toBe(true);
+    for (const key of [".", "./data", "./element", "./static", "./headers", "./loader"])
+      expect(isNodeOnly(EXPORTS[key as keyof typeof EXPORTS]), key).toBe(false);
+  });
+});
+
+describe("the notices of bundled code (D150)", () => {
+  const notice = {
+    name: "crelt",
+    version: "1.0.7",
+    identifier: "MIT",
+    text: "MIT License",
+    files: ["a.js"],
+  };
+
+  it("finds the packages a script imports by name, through its own files", () => {
+    const dir = fixture("third-party", {
+      "dist/a.js":
+        'import "./b.js";\nimport "@codemirror/state";\nimport "@paidia/protocol/internal";',
+      "dist/b.js": 'import "marked";\nimport "marked/x";\nimport "node:fs";\nimport "crelt";',
+    });
+    expect(thirdPartyImports(dir, "./dist/a.js")).toEqual(["@codemirror/state", "crelt", "marked"]);
+  });
+
+  it("holds each package to its text, its section and its files, and the imports to the list", () => {
+    const dir = fixture("notices", { "cdn/element/a.js": "export {};" });
+    const markdown = "## crelt 1.0.7 (MIT)\n";
+    expect(noticeProblems(dir, [notice], markdown, ["crelt"])).toEqual([]);
+    expect(noticeProblems(dir, [notice], markdown, ["crelt", "marked"])).toEqual([
+      "cdn/licenses.json lacks marked, which the scripts import",
+    ]);
+    expect(
+      noticeProblems(dir, [{ ...notice, text: " ", files: ["gone.js"] }], "", ["crelt"]),
+    ).toEqual([
+      "cdn/licenses.json: crelt has no licence text",
+      "cdn/licenses.md has no section for crelt 1.0.7",
+      "cdn/licenses.json: crelt is in cdn/element/gone.js, not in the package",
+    ]);
+  });
+
+  it("annotates each script with its own licence and the bundled ones", () => {
+    expect(
+      bundledLicences([
+        { identifier: "MIT", files: ["a.js", "b.js"] },
+        { identifier: "MIT", files: ["b.js"] },
+      ]),
+    ).toEqual([
+      { path: ["cdn/element/a.js", "cdn/element/b.js"], license: "(MIT OR Apache-2.0) AND MIT" },
+    ]);
+    expect(() => bundledLicences([{ identifier: "ISC", files: ["a.js"] }])).toThrow(/ISC/);
+  });
+});
+
+describe("peer floors (D148)", () => {
+  it("reads a floor", () => {
+    expect(floorOf(">=22")).toEqual([22, 0, 0]);
+    expect(floorOf(">=5.7")).toEqual([5, 7, 0]);
+    expect(floorOf("^5")).toBeUndefined();
+  });
+
+  it("holds an Angular peer between the declarations' major and their version", () => {
+    const declared = declaredVersions([
+      'i0.ɵɵngDeclareComponent({ minVersion: "17.1.0", version: "22.3.3" });',
+      'const version: "9.9.9" = 1;',
+    ]);
+    expect(declared).toEqual(["22.3.3"]);
+    expect(peerFloorProblems({ "@angular/core": ">=22" }, declared, [])).toEqual([]);
+    expect(peerFloorProblems({ "@angular/core": ">=19" }, declared, [])).toEqual([
+      "peer @angular/core >=19 is below the declarations' major 22",
+    ]);
+    expect(peerFloorProblems({ "@angular/core": ">=22.4" }, declared, [])).toEqual([
+      "peer @angular/core >=22.4 is above the declarations' 22.3.3",
+    ]);
+  });
+
+  it("holds a peer at the release of the newest API the package uses", () => {
+    const uses = ["import { createSubscriber } from 'svelte/reactivity';"];
+    expect(peerFloorProblems({ svelte: ">=5" }, [], uses)).toEqual([
+      "peer svelte >=5 is below 5.7.0, which has createSubscriber",
+    ]);
+    expect(peerFloorProblems({ svelte: ">=5.7" }, [], uses)).toEqual([]);
+    expect(peerFloorProblems({ svelte: ">=5" }, [], ["export {};"])).toEqual([]);
+    expect(peerFloorProblems({ svelte: "^5" }, [], uses)).toEqual([
+      "peer svelte ^5 is not a floor (>=x.y)",
+    ]);
+    // A peer with no newest API in use, or no Angular, is not held to a floor.
+    expect(peerFloorProblems({ "@codemirror/state": "^6.7.6" }, [], uses)).toEqual([]);
+  });
+
+  it("is what the table says", () => {
+    expect(row("angular").frameworks).toEqual({ "@angular/core": ">=22" });
+    expect(row("angular").optionalPeers).toEqual({ "@angular/forms": ">=22" });
+    expect(row("svelte").frameworks).toEqual({ svelte: ">=5.7" });
+  });
+});
+
+describe("custom-elements.json (D148)", () => {
+  it("names each module's path and each module a declaration is in, for a check of the files", () => {
+    const manifest = {
+      modules: [
+        {
+          path: "dist/element/index.js",
+          exports: [{ declaration: { name: "A", module: "dist/element/index.js" } }],
+        },
+      ],
+    };
+    expect(manifestFiles(manifest)).toEqual(["dist/element/index.js"]);
+    expect(manifestFiles({ modules: [{ path: "a.js", name: "not.js" }] })).toEqual(["a.js"]);
   });
 });

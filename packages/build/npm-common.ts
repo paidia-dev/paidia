@@ -5,7 +5,8 @@
  * package carries.
  *
  * `PACKAGES` is the one table: each package's name, version train, licence, Nix output, builder,
- * what it holds, its exports where they are fixed, and its peers. The builders (`npm.ts`,
+ * what it holds, its exports where they are fixed (all but the core's, and the JSON Schemas of the
+ * protocol), and its peers; `OUTSIDE_SEMVER` lists the subpaths the guarantee leaves out. The builders (`npm.ts`,
  * `npm-framework.ts`, `npm-scoped.ts`), `npm-check.ts`, `dependency-licences.ts` and the release
  * workflow (`node packages/build/npm-common.ts train <train> <tarballs-dir>`) read it; a package
  * added later is one row here and its output in `modules/npm.nix` (`npm-check.ts` fails for a
@@ -14,7 +15,10 @@
  * Two version trains (D82): the framework train (`@paidia/core`, the framework packages,
  * `@paidia/data`, `@paidia/remote`) is `paidia.version` of the root `package.json` (its own
  * `version` is internal); the protocol train (`@paidia/protocol`, `@paidia/worker`) is
- * `paidia.protocolVersion` (its major is the protocol's version).
+ * `paidia.protocolVersion`. The wire's version is `PROTOCOL_VERSION`, the manifest's `manifest` and
+ * the methods' names, and a breaking change of it is version 2 (docs/protocol.md §7); the
+ * train's major counts breaks of the packages' TypeScript names and nothing else, so a wire
+ * version 2 implies a new major, and a new major implies no new wire (D82).
  *
  * The protocol and worker packages read this file (`npm-scoped.ts`), so every language package's
  * workers do (D77): it imports nothing but Node's modules. The core's exports are
@@ -82,8 +86,9 @@ export interface PackageRow {
   readonly holds: string;
   readonly description: string;
   /**
-   * The exports of a framework package, into its own `dist/`. The core's are `npm-exports.ts`; a
-   * scoped package's are written by `npm-scoped.ts` from its modules.
+   * The exports of a framework or scoped package, into its own `dist/` or directory, and no
+   * others: `npm-check.ts` fails for an export the row does not list and a listed one the package
+   * lacks. The core's are `npm-exports.ts`. A subpath exists for the reason written beside it.
    */
   readonly exports?: { readonly [subpath: string]: ExportTarget };
   /**
@@ -94,6 +99,9 @@ export interface PackageRow {
   /** Optional peers: a framework package's parts that only some sites use. */
   readonly optionalPeers?: { readonly [name: string]: string };
 }
+
+/** A scoped package's module: its declarations and its script. */
+const moduleEntry = (file: string) => ({ types: `./${file}.d.ts`, default: `./${file}.js` });
 
 const permissive = { expression: "MIT OR Apache-2.0", texts: ["MIT", "Apache-2.0"] } as const;
 
@@ -174,7 +182,8 @@ export const PACKAGES: readonly PackageRow[] = [
       },
       "./types": { types: "./dist/generated/elements.d.ts" },
     },
-    frameworks: { svelte: ">=5" },
+    // `createSubscriber` (5.7) is the newest API the package uses (D148).
+    frameworks: { svelte: ">=5.7" },
   },
   {
     id: "solid",
@@ -199,11 +208,11 @@ export const PACKAGES: readonly PackageRow[] = [
       "Paidia's playgrounds as Angular standalone components, with signals over the model",
     // Partially compiled by ngc (D127): the site's Angular build links it.
     exports: { ".": "./dist/index.js" },
-    // `afterRenderEffect` (19), signal `input()`, `model()` and `output()` (17.1 to 17.3) and the
-    // components' `ɵɵngDeclare*` minimum (17.1.0): the floor is 19 (D127).
-    frameworks: { "@angular/core": ">=19" },
-    // Only for `[formField]` of a signal form (21.1: `FormValueControl` is a type-only import).
-    optionalPeers: { "@angular/forms": ">=21.1" },
+    // An application's Angular must be at least the library's: the declarations are compiled by
+    // the version the package is built and tested with, so the floor is its major (D148).
+    frameworks: { "@angular/core": ">=22" },
+    // Only for `[formField]` of a signal form (`FormValueControl` is a type-only import).
+    optionalPeers: { "@angular/forms": ">=22" },
   },
   {
     id: "astro",
@@ -214,7 +223,11 @@ export const PACKAGES: readonly PackageRow[] = [
     holds: "astro",
     description:
       "The Astro integration of Paidia: playground fences, the playgrounds directory copied with its headers, and the built site verified",
-    exports: { ".": "./dist/index.js", "./Playground.astro": "./dist/Playground.astro" },
+    // The integration runs in Node, at a site's build (`node:url`): no `default` (D150).
+    exports: {
+      ".": { types: "./dist/index.d.ts", node: "./dist/index.js" },
+      "./Playground.astro": "./dist/Playground.astro",
+    },
     frameworks: { astro: ">=5" },
   },
   {
@@ -226,6 +239,14 @@ export const PACKAGES: readonly PackageRow[] = [
     holds: "protocol",
     description:
       "The Paidia package protocol: the manifest, JSON-RPC, the playground/* methods and the items they give, as types and validators",
+    exports: {
+      // The names a language package, a site or a worker reads (`public.ts`, D150).
+      ".": moduleEntry("public"),
+      // Every module whole, for the framework's own packages, which import it by this name
+      // (`scopedName`): outside the semver guarantee (D150).
+      "./internal": moduleEntry("internal"),
+      // The JSON Schemas are one subpath each: `schemaExports` adds them.
+    },
   },
   {
     id: "worker",
@@ -236,6 +257,7 @@ export const PACKAGES: readonly PackageRow[] = [
     holds: "worker",
     description:
       "serve() and stdioEndpoint() for a Paidia language package's worker written in TypeScript",
+    exports: { ".": moduleEntry("index") },
   },
   {
     id: "data",
@@ -246,6 +268,7 @@ export const PACKAGES: readonly PackageRow[] = [
     holds: "data",
     description:
       "Paidia's pure data, with no DOM and no engine: the fence notation, output snapshots, items as Markdown and HTML, and the message catalogue with its checks",
+    exports: { ".": moduleEntry("index") },
   },
   {
     id: "remote",
@@ -256,6 +279,12 @@ export const PACKAGES: readonly PackageRow[] = [
     holds: "remote",
     description:
       "The supervisor that runs a site's Paidia engines on a server: admission, limits and a jail for each worker",
+    exports: {
+      // What an operator or a program that starts a remote uses (`public.ts`, D150).
+      ".": moduleEntry("public"),
+      // A remote for a package's own tests (`startEngineServer`): outside the semver guarantee.
+      "./testing": moduleEntry("testing"),
+    },
   },
 ];
 
@@ -265,6 +294,40 @@ export function row(id: PackageId): PackageRow {
   if (found === undefined) throw new Error(`no package ${id}`);
   return found;
 }
+
+/**
+ * The subpaths outside the semver guarantee (D150): each is documented as such (`docs/building.md`,
+ * `docs/guide.md`), and the API baseline records their names, not their members. A subpath is
+ * here for a reason: a tool for a package's own tests or a name the framework's own packages
+ * import, never a name a site or a language package's runtime code needs.
+ */
+export const OUTSIDE_SEMVER: readonly { id: PackageId; subpath: string; reason: string }[] = [
+  {
+    id: "core",
+    subpath: "./conformance",
+    reason: "the kit a language package's own checks run (the kernel's classes, members included)",
+  },
+  {
+    id: "core",
+    subpath: "./testing/node",
+    reason: "an engine with an injected launcher, for a package's own tests under Node",
+  },
+  {
+    id: "core",
+    subpath: "./fences",
+    reason: "the one fence transform that `@paidia/astro` is built on",
+  },
+  {
+    id: "protocol",
+    subpath: "./internal",
+    reason: "every module of the layer, for the framework's own packages",
+  },
+  {
+    id: "remote",
+    subpath: "./testing",
+    reason: "a remote on a loopback port, for a package's own tests",
+  },
+];
 
 /** The version of a package: its train's. */
 export function versionOf(repo: Repo, id: PackageId): string {
@@ -321,13 +384,14 @@ export const coreRange = (repo: Repo) => `^${repo.paidia.version}`;
 
 /**
  * What the module at `path`, below `packages/`, is imported as when a scoped package holds it:
- * `protocol/index.ts` is `@paidia/protocol`, `protocol/text.ts` is `@paidia/protocol/text`,
- * `worker/index.ts` is `@paidia/worker`. `undefined` for any other module.
+ * `protocol/public.ts` is `@paidia/protocol`, any other module of the protocol layer is
+ * `@paidia/protocol/internal` (D150: the framework's own packages import everything of the layer
+ * by that one name), `worker/index.ts` is `@paidia/worker`. `undefined` for any other module.
  */
 export function scopedName(path: string): string | undefined {
   const [, part, file] = /^(protocol|worker)\/([a-z-]+)\.(?:js|ts)$/.exec(path) ?? [];
-  if (part === undefined) return undefined;
-  return file === "index" ? `@paidia/${part}` : `@paidia/${part}/${file}`;
+  if (part === "protocol") return file === "public" ? names.protocol : `${names.protocol}/internal`;
+  return part === "worker" && file === "index" ? names.worker : undefined;
 }
 
 /**
@@ -388,13 +452,41 @@ ${tag} = "${license}"
   );
 }
 
-/** The `exports` of the scoped protocol package: `.` and each module of the layer as a subpath. */
-export function moduleExports(modules: string[]) {
-  const entry = (file: string) => ({ types: `./${file}.d.ts`, default: `./${file}.js` });
-  return {
-    ".": entry("index"),
-    ...Object.fromEntries(modules.filter((m) => m !== "index").map((m) => [`./${m}`, entry(m)])),
-  };
+/**
+ * The protocol package's JSON Schemas as exports, one subpath for each file name (no export of a
+ * package is a pattern, D148): `./schemas/items.v1.json` is `schemas/items.v1.json`.
+ */
+export function schemaExports(files: readonly string[]): Record<string, string> {
+  return Object.fromEntries(
+    files
+      .filter((name) => name.endsWith(".json"))
+      .sort()
+      .map((name) => [`./schemas/${name}`, `./schemas/${name}`]),
+  );
+}
+
+/**
+ * The `REUSE.toml` annotations of the built scripts that hold third-party code: each file is the
+ * package's licence and every bundled package's, as `(MIT OR Apache-2.0) AND MIT` (D150). The
+ * licence of a bundled package must have its text among the package's `LICENSES/`.
+ */
+export function bundledLicences(
+  bundled: readonly { identifier: string; files: readonly string[] }[],
+): { path: string[]; license: string }[] {
+  const byFile = new Map<string, Set<string>>();
+  for (const { identifier, files } of bundled) {
+    if (!licenses.core.texts.includes(identifier))
+      throw new Error(
+        `a bundled package is ${identifier}: add its text to LICENSES/ and the table`,
+      );
+    for (const file of files) byFile.set(file, (byFile.get(file) ?? new Set()).add(identifier));
+  }
+  const byExpression = new Map<string, string[]>();
+  for (const [file, ids] of [...byFile].sort(([a], [b]) => a.localeCompare(b))) {
+    const expression = `(${licenses.core.expression}) AND ${[...ids].sort().join(" AND ")}`;
+    byExpression.set(expression, [...(byExpression.get(expression) ?? []), `cdn/element/${file}`]);
+  }
+  return [...byExpression].map(([license, path]) => ({ path, license }));
 }
 
 /** The tarballs in `files` (names in one directory) of the packages of `train`, or the first missing. */

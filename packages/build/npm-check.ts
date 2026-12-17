@@ -27,8 +27,9 @@
  * - no path of `@paidia/core` that its exports do not name: `..` after an export's name resolves
  *   neither under Node nor under esbuild (`escapes`),
  * - `@paidia/core/testing/node` and `/conformance`, the kernel's Node entry: typed under
- *   `moduleResolution: bundler` and `nodenext` (their `Engine` and `readerToken` are not `any`),
- *   and a browser build with Vite resolves neither,
+ *   `moduleResolution: bundler` and `nodenext` (their `Engine` and `readerToken` are not `any`);
+ *   every export of the core that imports a module of Node's has the `node` condition and no
+ *   `default`, and a browser build with Vite resolves none of them,
  * - a program that depends on `@paidia/data` alone: npm installs it and
  *   `@paidia/protocol`, and nothing else,
  * - "use client" at the head of each React module that is written with it,
@@ -69,6 +70,7 @@ import {
   publishing,
   readRepo,
   row,
+  schemaExports,
   versionOf,
 } from "./npm-common.ts";
 import { targets } from "./npm-exports.ts";
@@ -138,14 +140,14 @@ const OWN_EFFECTS = ["./dist/core/model/model.js"];
  * line. Left out, since none does anything to another module:
  *
  * - a tool's own run (`if (import.meta.main)`),
- * - a schema whose name the bundler dropped (a call of a function of `@paidia/protocol/schema`),
+ * - a schema whose name the bundler dropped (a call of a function of `@paidia/protocol/internal`),
  * - what Angular's compiler declares of a class (`ɵɵngDeclareClassMetadata`).
  */
 export function moduleEffects(code: string): string[] {
   const { body } = parseAst(code);
   const builders = new Set(
     body.flatMap((node) =>
-      node.type === "ImportDeclaration" && node.source.value === "@paidia/protocol/schema"
+      node.type === "ImportDeclaration" && node.source.value === `${names.protocol}/internal`
         ? node.specifiers.map(({ local }) => local.name)
         : [],
     ),
@@ -162,6 +164,204 @@ export function moduleEffects(code: string): string[] {
     .filter((node) => !/^(?:Import|Export|Variable|Function|Class|Empty)/.test(node.type))
     .filter((node) => !harmless(node as ESTree.Statement))
     .map((node) => text(node).split("\n", 1)[0] ?? "");
+}
+
+/**
+ * The exports a package may have: its row's (`PACKAGES`), and the protocol's JSON Schemas, one
+ * for each file of its `schemas/`. `undefined` for the core, whose exports are `npm-exports.ts`
+ * and the catalogues and presets it holds (D148).
+ */
+export function listedExports(id: PackageId, files: readonly string[]): string[] | undefined {
+  const listed = row(id).exports;
+  if (listed === undefined) return undefined;
+  const schemas =
+    id === "protocol"
+      ? schemaExports(
+          files.filter((f) => f.startsWith("schemas/")).map((f) => f.slice("schemas/".length)),
+        )
+      : {};
+  return [...Object.keys(listed), ...Object.keys(schemas)];
+}
+
+/** The exports of a manifest that its package's row does not list, and the listed ones it lacks. */
+export function exportProblems(
+  listed: readonly string[],
+  exports: Record<string, unknown>,
+): string[] {
+  return [
+    ...Object.keys(exports)
+      .filter((key) => !listed.includes(key))
+      .map((key) => `export ${key} is not listed in PACKAGES`),
+    ...listed.filter((key) => !(key in exports)).map((key) => `listed export ${key} is missing`),
+  ];
+}
+
+/** `>=5.7` as `[5, 7, 0]`: the floor of a peer range, or `undefined` for any other range. */
+export function floorOf(range: string): [number, number, number] | undefined {
+  const [, major, minor, patch] = /^>=(\d+)(?:\.(\d+))?(?:\.(\d+))?$/.exec(range) ?? [];
+  return major === undefined ? undefined : [Number(major), Number(minor ?? 0), Number(patch ?? 0)];
+}
+
+const atLeast = (a: readonly number[], b: readonly number[]) => {
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return true;
+};
+
+/**
+ * The versions an Angular library's partial declarations carry (`version: "22.3.3"` of each
+ * `ɵɵngDeclare*` call of the files given): the compiler that wrote them.
+ */
+export function declaredVersions(texts: readonly string[]): string[] {
+  return texts.flatMap((text) =>
+    /ɵɵngDeclare/.test(text)
+      ? [...text.matchAll(/\bversion: "(\d+\.\d+\.\d+)"/g)].map((m) => m[1] ?? "")
+      : [],
+  );
+}
+
+/**
+ * What a peer floor must be (D148): for an `@angular/*` peer, at most the version the partial
+ * declarations carry (the library is built with it) and at least its major (an application's
+ * Angular must be at least the library's); for a peer whose newest API the package uses
+ * (`API_SINCE`), at least the release that has it.
+ */
+export function peerFloorProblems(
+  peers: Readonly<Record<string, string>>,
+  declared: readonly string[],
+  texts: readonly string[],
+): string[] {
+  const problems: string[] = [];
+  const parse = (v: string) => v.split(".").map(Number);
+  for (const [name, range] of Object.entries(peers)) {
+    // Only the peers a floor is argued for: Angular's, and those with a newest API in use.
+    if (!name.startsWith("@angular/") && !API_SINCE.some((a) => a.peer === name)) continue;
+    const floor = floorOf(range);
+    if (floor === undefined) {
+      problems.push(`peer ${name} ${range} is not a floor (>=x.y)`);
+      continue;
+    }
+    if (name.startsWith("@angular/") && declared.length > 0) {
+      const newest = declared.map(parse).reduce((a, b) => (atLeast(a, b) ? a : b));
+      const oldest = declared.map(parse).reduce((a, b) => (atLeast(a, b) ? b : a));
+      if (!atLeast(oldest, floor))
+        problems.push(`peer ${name} ${range} is above the declarations' ${oldest.join(".")}`);
+      if (!atLeast(floor, [newest[0] ?? 0, 0, 0]))
+        problems.push(`peer ${name} ${range} is below the declarations' major ${newest[0]}`);
+    }
+    for (const api of API_SINCE.filter((a) => a.peer === name))
+      if (texts.some((t) => t.includes(api.name)) && !atLeast(floor, parse(api.since)))
+        problems.push(`peer ${name} ${range} is below ${api.since}, which has ${api.name}`);
+  }
+  return problems;
+}
+
+/** The newest API of a peer that a package uses, and the release that has it. */
+const API_SINCE = [{ peer: "svelte", name: "createSubscriber", since: "5.7.0" }] as const;
+
+/**
+ * Every file a custom elements manifest names: each module's `path` and each `module` of a
+ * reference. They are read from the package's root, so `dist/` is in them (D148).
+ */
+export function manifestFiles(manifest: unknown): string[] {
+  const found = new Set<string>();
+  const visit = (value: unknown, key?: string) => {
+    if (typeof value === "string") {
+      if (key === "path" || key === "module") found.add(value);
+    } else if (Array.isArray(value)) for (const v of value) visit(v, key);
+    else if (value && typeof value === "object")
+      for (const [k, v] of Object.entries(value)) visit(v, k);
+  };
+  visit(manifest);
+  return [...found].sort();
+}
+
+/**
+ * The modules of Node's that a script imports, itself or through the files it imports by a
+ * relative path (including a lazy `import()`): what makes an export Node-only.
+ */
+export function nodeImports(dir: string, entry: string): string[] {
+  const seen = new Set<string>();
+  const found = new Set<string>();
+  const walk = (file: string) => {
+    if (seen.has(file) || !existsSync(file)) return;
+    seen.add(file);
+    for (const spec of specifiersOf(file, readFileSync(file, "utf8"))) {
+      if (spec.startsWith("node:")) found.add(spec);
+      else if (spec.startsWith(".")) walk(resolve(dirname(file), spec));
+    }
+  };
+  walk(join(dir, entry));
+  return [...found].sort();
+}
+
+/** The exports of an `exports` map whose script is a `./dist/` module, with that script. */
+export function scripts(exports: Readonly<Record<string, unknown>>): [string, string][] {
+  return Object.entries(exports).flatMap(([key, value]): [string, string][] => {
+    const script = targets(value).find((t) => /^\.\/dist\/.+\.js$/.test(t));
+    return script === undefined ? [] : [[key, script]];
+  });
+}
+
+/** An export with the `node` condition, `types` first, and no `default` (D148). */
+export const isNodeOnly = (value: unknown): boolean =>
+  typeof value === "object" &&
+  value !== null &&
+  "node" in value &&
+  !("default" in value) &&
+  Object.keys(value)[0] === "types";
+
+/** The npm packages a script imports by name, itself or through its own files (no `@paidia/`, no Node's). */
+export function thirdPartyImports(dir: string, entry: string): string[] {
+  const seen = new Set<string>();
+  const found = new Set<string>();
+  const walk = (file: string) => {
+    if (seen.has(file) || !existsSync(file)) return;
+    seen.add(file);
+    for (const spec of specifiersOf(file, readFileSync(file, "utf8"))) {
+      if (spec.startsWith(".")) walk(resolve(dirname(file), spec));
+      else if (!isBuiltin(spec) && !spec.startsWith("node:") && !spec.startsWith("@paidia/"))
+        found.add(packageOf(spec));
+    }
+  };
+  walk(join(dir, entry));
+  return [...found].sort();
+}
+
+/** What `cdn/licenses.json` of the core says: one entry for each package its scripts bundle. */
+interface BundledNotice {
+  name: string;
+  version: string;
+  identifier: string;
+  text: string;
+  files: string[];
+}
+
+/**
+ * The notices of the code `cdn/` bundles (D150): the file lists each bundled package with its
+ * licence text and the scripts that hold it, each of those is in the package, `licenses.md`
+ * has a section for each, and every package that the core's browser scripts import by name is
+ * among them.
+ */
+export function noticeProblems(
+  dir: string,
+  notices: readonly BundledNotice[],
+  markdown: string,
+  imported: readonly string[],
+): string[] {
+  const problems: string[] = [];
+  for (const { name, version, identifier, text, files } of notices) {
+    if (text.trim() === "") problems.push(`cdn/licenses.json: ${name} has no licence text`);
+    if (!markdown.includes(`## ${name} ${version} (${identifier})`))
+      problems.push(`cdn/licenses.md has no section for ${name} ${version}`);
+    for (const file of files)
+      if (!existsSync(join(dir, "cdn", "element", file)))
+        problems.push(`cdn/licenses.json: ${name} is in cdn/element/${file}, not in the package`);
+  }
+  const listed = new Set(notices.map((n) => n.name));
+  for (const name of imported)
+    if (!listed.has(name))
+      problems.push(`cdn/licenses.json lacks ${name}, which the scripts import`);
+  return problems;
 }
 
 /** The exports that name a file of the kernel, which only the package's own files import (D111). */
@@ -215,6 +415,7 @@ interface Manifest {
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
   exports?: Record<string, unknown>;
+  bin?: Record<string, string>;
 }
 
 /**
@@ -356,6 +557,28 @@ if (import.meta.main) {
     manifests[id] = manifest;
     const files = listFiles(dir);
 
+    // The code `cdn/` bundles has its notices.
+    if (id === "core") {
+      const browser = scripts(manifest.exports ?? {}).filter(
+        ([key]) => !isNodeOnly(manifest.exports?.[key]),
+      );
+      for (const problem of noticeProblems(
+        dir,
+        JSON.parse(readFileSync(join(dir, "cdn", "licenses.json"), "utf8")) as BundledNotice[],
+        readFileSync(join(dir, "cdn", "licenses.md"), "utf8"),
+        [...new Set(browser.flatMap(([, script]) => thirdPartyImports(dir, script)))],
+      ))
+        fail(id, problem);
+    }
+
+    // The manifest of the elements names files that the tarball has.
+    if (id === "core")
+      for (const file of manifestFiles(
+        JSON.parse(readFileSync(join(dir, "dist", "element", "custom-elements.json"), "utf8")),
+      ))
+        if (!existsSync(join(dir, file)))
+          fail(id, `custom-elements.json names ${file}, not in the package`);
+
     // The golden list.
     const golden = join(here, "npm-golden", `${id}.txt`);
     const list = `${goldenList(files).join("\n")}\n`;
@@ -388,8 +611,34 @@ if (import.meta.main) {
       for (const t of targets(value))
         if (!existsSync(join(dir, t))) fail(id, `export ${key}: no file ${t}`);
     }
+    for (const [name, path] of Object.entries(manifest.bin ?? {}))
+      if (!existsSync(join(dir, path))) fail(id, `bin ${name}: no file ${path}`);
     for (const key of kernelExports(manifest.exports ?? {}))
       fail(id, `export ${key} names a file of the kernel`);
+    // A script that imports a module of Node's is the `node` condition alone, so a browser build
+    // fails to resolve it rather than at a `node:` import.
+    for (const [key, script] of scripts(manifest.exports ?? {})) {
+      const builtins = nodeImports(dir, script);
+      if (builtins.length > 0 && !isNodeOnly(manifest.exports?.[key]))
+        fail(id, `export ${key} imports ${builtins[0]} and is not \`types\` and \`node\` alone`);
+    }
+    const listed = listedExports(id, files);
+    if (listed !== undefined)
+      for (const problem of exportProblems(listed, manifest.exports ?? {})) fail(id, problem);
+    // The peers' floors, and the files they are read from.
+    const sourceTexts = files
+      .filter((f) => /\.(m?js|svelte)$/.test(f))
+      .map((f) => readFileSync(join(dir, f), "utf8"));
+    for (const problem of peerFloorProblems(
+      Object.fromEntries(
+        Object.entries(manifest.peerDependencies ?? {}).filter(
+          ([name]) => !name.startsWith("@paidia/"),
+        ),
+      ),
+      declaredVersions(sourceTexts),
+      sourceTexts,
+    ))
+      fail(id, problem);
     for (const problem of boundaryProblems(dir, manifest)) fail(id, problem);
     const texts = readdirSync(join(dir, "LICENSES"))
       .map((f) => f.replace(/\.txt$/, ""))
@@ -507,7 +756,9 @@ console.log(steps.length + " exports resolve");
   for (const spec of escaped.esbuild) fail("core", `esbuild resolves ${spec}`);
 
   // The kernel's Node entry is typed under both resolutions, and no browser build resolves it.
-  const nodeOnly = [`${names.core}/testing/node`, `${names.core}/conformance`];
+  const nodeOnly = Object.entries(manifests.core?.exports ?? {})
+    .filter(([, value]) => isNodeOnly(value))
+    .map(([key]) => `${names.core}${key.slice(1)}`);
   writeFileSync(
     join(consumer, "node-test.ts"),
     `import { Engine, type EngineOptions, readerToken } from "${names.core}/testing/node";
