@@ -937,7 +937,7 @@ files, as a site serves them, and `remote.json`:
 - **`build`** is the sha256 of the directory's `manifest.json`, and the directory's name says
   it. A client's `Hello.build` must equal it, or the remote closes 4404.
 - **A worker's `command`** is an argv; `{engine}` in an argument stands for the build's
-  directory. `closure` lists the store paths a sandbox binds read-only. `limits` (`memoryMiB`,
+  directory. `closure` lists the store paths a sandbox binds read-only, each `/nix/store/<hash>-<name>`; an `env` name matches `[A-Za-z_][A-Za-z0-9_]*`, and no argument or value holds a NUL. `limits` (`memoryMiB`,
   `cpuSeconds`, `wallSeconds`, `idleSeconds`, `busyMs`) is what the worker asks for.
 - **`workers[].remote.build`** in the manifest is the sha256 of the worker's own entry in this
   file (its JSON with sorted keys and no whitespace), not of the file, so the manifest's hash,

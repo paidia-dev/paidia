@@ -45,6 +45,14 @@ describe("bubblewrapArgs", () => {
     expect(args.slice(-2)).toEqual(["--seccomp", "3"]);
   });
 
+  it("refuses an argument with a NUL: it would end one option and start another", () => {
+    const spec = { command: ["x"], env: {}, closure: [], engine: "/e" };
+    const args = (over: object) => () => bubblewrapArgs({ ...spec, ...over }, {}, 3);
+    expect(args({ env: { A: "1\0--share-net" } })).toThrow(/NUL/);
+    expect(args({ closure: ["/s/a\0/\0/host"] })).toThrow(/NUL/);
+    expect(args({})).not.toThrow();
+  });
+
   it("never lets a worker's environment replace the work directory", () => {
     const args = bubblewrapArgs(
       { command: ["x"], env: { PLAYGROUND_WORK: "/evil" }, closure: [], engine: "/e" },

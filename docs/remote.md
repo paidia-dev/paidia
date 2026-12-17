@@ -122,7 +122,7 @@ An engine need not be a package's browser code run under Node. A package whose w
 (`paidia worker exec`), a language server (`paidia worker lsp`), or any program that speaks the
 protocol on stdio. `lib.mkLanguage`'s `remote` writes the entry, `lib.mkRemoteEngines` and `paidia
 engines --native <entries.json>` put it in the engines directory, and the jail binds the entry's
-`closure` read-only and nothing else.
+`closure` read-only and nothing else. The remote refuses at start an engine whose closure entry is not `/nix/store/<hash>-<name>`, or is a symlink that resolves anywhere else.
 
 Nothing changes for the operator but what the closure holds, and what to expect of it:
 

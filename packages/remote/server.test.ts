@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { connect } from "node:net";
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -655,6 +655,44 @@ describe("setup", () => {
     await expect(startEngineServer({ engines: [dir] })).rejects.toThrow(
       /not the directory's build/,
     );
+  });
+
+  it("refuses at start an engine whose worker binds the root, naming the engine", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "remote-root-"));
+    const name = `echo.${echoBuild}`;
+    await cp(join(engines, name), join(dir, name), { recursive: true });
+    const file = join(dir, name, "remote.json");
+    const spec = JSON.parse(await readFile(file, "utf8")) as {
+      workers: Record<string, { closure: string[] }>;
+    };
+    for (const worker of Object.values(spec.workers)) worker.closure = ["/"];
+    await writeFile(file, JSON.stringify(spec));
+    await expect(loadEngines([dir])).rejects.toThrow(new RegExp(`${name}/remote.json`));
+  });
+
+  it("refuses an engine whose closure entry is a symlink out of the store, naming the engine", async () => {
+    const store = await mkdtemp(join(tmpdir(), "remote-store-"));
+    const hash = (c: string) => c.repeat(32);
+    await symlink("/", join(store, `${hash("a")}-link`));
+    await mkdir(join(store, `${hash("b")}-real`));
+    const withClosure = async (entry: string) => {
+      const dir = await mkdtemp(join(tmpdir(), "remote-link-"));
+      const name = `echo.${echoBuild}`;
+      await cp(join(engines, name), join(dir, name), { recursive: true });
+      const file = join(dir, name, "remote.json");
+      const spec = JSON.parse(await readFile(file, "utf8")) as {
+        workers: Record<string, { closure: string[] }>;
+      };
+      for (const worker of Object.values(spec.workers)) worker.closure = [entry];
+      await writeFile(file, JSON.stringify(spec));
+      return { dir, name };
+    };
+    const link = await withClosure(`/nix/store/${hash("a")}-link`);
+    await expect(loadEngines([link.dir], { storeRoot: store })).rejects.toThrow(
+      new RegExp(`${link.name}/remote.json.*closure`, "s"),
+    );
+    const real = await withClosure(`/nix/store/${hash("b")}-real`);
+    expect((await loadEngines([real.dir], { storeRoot: store })).size).toBe(1);
   });
 
   it("closing the remote ends an open session with 1001", async () => {

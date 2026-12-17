@@ -15,6 +15,7 @@ import {
   remoteVersion,
   type RemoteSpec,
   remoteSpecSchema,
+  remoteWorkerSchema,
   sha256Hex,
   signRemoteToken,
   verifyRemoteToken,
@@ -268,6 +269,17 @@ describe("remote.json", () => {
     expect(
       await checkRemoteSpec(await manifest(), hash, spec({ w: { ...entry, closure: ["/x"] } })),
     ).toEqual(["worker w: remote.build differs from the sha256 of its entry"]);
+  });
+
+  it("takes only store paths in a closure and plain names and values in an environment", () => {
+    const store = `/nix/store/${"a".repeat(32)}-tool-1.0`;
+    const worker = (over: object) => is(remoteWorkerSchema, { ...entry, ...over });
+    expect(worker({ closure: [store], env: { PATH_2: "x" } })).toBe(true);
+    for (const closure of ["/", "/run/credentials", "/nix/store", `${store}/..`, `${store}\0`])
+      expect(worker({ closure: [closure] })).toBe(false);
+    expect(worker({ env: { A: "x\0y" } })).toBe(false);
+    expect(worker({ env: { "A=B": "x" } })).toBe(false);
+    expect(worker({ command: ["node\0--share-net"] })).toBe(false);
   });
 
   it("holds an entry's hash apart from the file's own build", async () => {

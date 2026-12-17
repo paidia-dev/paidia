@@ -254,6 +254,10 @@ export function parseCloseReason(
   };
 }
 
+const NO_NUL = /^[^\0]*$/;
+const STORE_PATH = /^\/nix\/store\/[0-9a-z]{32}-[A-Za-z0-9+._?=-]+$/;
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
 /** What a worker asks of its jail; the operator's caps win. */
 export const limitsSchema = object({
   memoryMiB: optional(number({ integer: true, minimum: 16 })),
@@ -265,20 +269,33 @@ export const limitsSchema = object({
 });
 export type LimitsDecl = Infer<typeof limitsSchema>;
 
-export const remoteWorkerSchema = object({
-  /**
-   * The argv of the worker's process. `{engine}` in an argument stands for
-   * the build's directory (a hosted worker's package files are there).
-   */
-  command: array(string({ minLength: 1, maxLength: 4096 }), { maxItems: 256 }),
-  env: optional(record(string({ maxLength: 4096 }))),
-  /** Store paths bound read-only into a jail (a later driver reads them). */
-  closure: array(string({ minLength: 1, maxLength: 4096 }), { maxItems: 65536 }),
-  /** What it asks for; the operator's caps win. */
-  limits: optional(limitsSchema),
-  /** May be started ahead (default true). */
-  warm: optional(boolean()),
-});
+export const remoteWorkerSchema = refine(
+  object({
+    /**
+     * The argv of the worker's process. `{engine}` in an argument stands for
+     * the build's directory (a hosted worker's package files are there).
+     */
+    command: array(string({ minLength: 1, maxLength: 4096, pattern: NO_NUL }), { maxItems: 256 }),
+    /** Names are shell-style identifiers; no value holds a NUL (a jail's arguments are NUL-separated). */
+    env: optional(record(string({ maxLength: 4096, pattern: NO_NUL }))),
+    /**
+     * Store paths bound read-only into a jail: a `<hash>-<name>` entry directly in the Nix store,
+     * never the root or a path above or beside the store (D99).
+     */
+    closure: array(string({ minLength: 1, maxLength: 4096, pattern: STORE_PATH }), {
+      maxItems: 65536,
+    }),
+    /** What it asks for; the operator's caps win. */
+    limits: optional(limitsSchema),
+    /** May be started ahead (default true). */
+    warm: optional(boolean()),
+  }),
+  (worker) => {
+    for (const name of Object.keys(worker.env ?? {}))
+      if (!ENV_NAME.test(name)) return `env: ${JSON.stringify(name)} is not a variable name`;
+    return undefined;
+  },
+);
 export type RemoteWorker = Infer<typeof remoteWorkerSchema>;
 
 /**

@@ -54,7 +54,7 @@ describe("writeEngine", () => {
     const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
     const entry = {
       command: ["/bin/run", "{engine}"],
-      closure: ["/store/x"],
+      closure: ["/nix/store/00000000000000000000000000000000-x"],
       limits: { memoryMiB: 256 },
     };
     // No build in the source: it holds no store path (D74), the entry's hash comes from the builder.

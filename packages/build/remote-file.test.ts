@@ -32,7 +32,10 @@ describe("assemble's check of remote.json (D71)", () => {
 
   it("refuses an entry that differs, or is missing", async () => {
     const changed = await withRemote((spec) => {
-      spec.workers["server"] = { ...entry, closure: ["/extra"] };
+      spec.workers["server"] = {
+        ...entry,
+        closure: ["/nix/store/00000000000000000000000000000000-extra"],
+      };
     });
     await expect(assemble(changed.dir, changed.source)).rejects.toThrow(/remote.build differs/);
     const missing = await withRemote((spec) => {

@@ -6,8 +6,8 @@
  * loader checks what the build hash promises: the directory's name, the
  * spec and the manifest's own bytes agree.
  */
-import { readdir, readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { readdir, readFile, realpath } from "node:fs/promises";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import {
   checkRemoteSpec,
   formatIssues,
@@ -27,10 +27,34 @@ export interface Engine {
   manifest: Manifest;
 }
 
+/** Where the store is (written in parts: the npm check looks for a store path in any file); a test gives a directory of its own. */
+const STORE = join(sep, "nix", "store");
+const STORE_NAME = /^[0-9a-z]{32}-[A-Za-z0-9+._?=-]+$/;
+
+/**
+ * Each closure entry of `spec` as the file system resolves it: a store path a symlink leads out
+ * of (`ln -s / $out`) would otherwise choose what a jail mounts. Returns the entries that do not
+ * resolve to a path directly under the store.
+ */
+async function strayClosure(spec: RemoteSpec, storeRoot: string): Promise<string[]> {
+  const root = await realpath(storeRoot).catch(() => storeRoot);
+  const stray: string[] = [];
+  for (const [worker, entry] of Object.entries(spec.workers))
+    for (const path of entry.closure) {
+      const real = await realpath(join(storeRoot, path.slice(STORE.length))).catch(() => undefined);
+      if (real === undefined || dirname(real) !== root || !STORE_NAME.test(basename(real)))
+        stray.push(`worker ${worker}: closure entry ${basename(path)} is not a store path on disk`);
+    }
+  return stray;
+}
+
 const NAME = /^([a-z][a-z0-9-]{0,63})\.([0-9a-f]{64})$/;
 
 /** Every engine under `dirs`, by `<id>.<build>`; the first directory that has one wins. Throws on one that is wrong. */
-export async function loadEngines(dirs: readonly string[]): Promise<Map<string, Engine>> {
+export async function loadEngines(
+  dirs: readonly string[],
+  options: { storeRoot?: string } = {},
+): Promise<Map<string, Engine>> {
   const engines = new Map<string, Engine>();
   for (const root of dirs) {
     for (const entry of (await readdir(root, { withFileTypes: true })).sort((a, b) =>
@@ -61,6 +85,8 @@ export async function loadEngines(dirs: readonly string[]): Promise<Map<string, 
         JSON.parse(new TextDecoder().decode(await read("remote.json"))),
       );
       if (!spec.ok) throw new Error(`${dir}/remote.json:\n${formatIssues(spec.issues)}`);
+      const stray = await strayClosure(spec.value, options.storeRoot ?? STORE);
+      if (stray.length > 0) throw new Error(`${dir}/remote.json:\n${stray.join("\n")}`);
       if (manifest.value.id !== id)
         throw new Error(`${dir}: the manifest is for ${manifest.value.id}`);
       const problems = await checkRemoteSpec(manifest.value, build, spec.value);

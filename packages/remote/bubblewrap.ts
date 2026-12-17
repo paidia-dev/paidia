@@ -75,7 +75,7 @@ export function bubblewrapArgs(
     ...spec.env,
     PLAYGROUND_WORK: "/work",
   }).flatMap(([key, value]) => ["--setenv", key, value]);
-  return [
+  const args = [
     "--unshare-all",
     "--unshare-user",
     "--disable-userns",
@@ -109,6 +109,9 @@ export function bubblewrapArgs(
     "--seccomp",
     String(seccompFd),
   ];
+  // The arguments travel NUL-separated: one with a NUL would end an option and begin another.
+  if (args.some((a) => a.includes("\0"))) throw new Error("a jail argument holds a NUL");
+  return args;
 }
 
 export function bubblewrap(options: BubblewrapOptions): Sandbox {
