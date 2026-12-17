@@ -144,7 +144,7 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 | `packages/themes/` | the theme presets and the builder page (D83) |
 | `packages/testing/` | helpers for browser tests, for any project (`@paidia/core/testing`, D69); the kernel's Node entry for a package's own tests (`@paidia/core/testing/node`, D148); `serve-cli.ts`, the bin `paidia-test-server` (D150) |
 | `packages/worker/` | the library for a worker written in TypeScript, `serve()` (D77, D133) |
-| `packages/remote/` | the server that runs a site's engines in jails (D71, D142); `public.ts`, the root's names by hand, and `testing.ts`, `@paidia/remote/testing`, outside semver (D150). AGPL-3.0-or-later |
+| `packages/remote/` | the server that runs a site's engines in jails (D71, D142, D156): `server.ts` the remote, `session.ts` one connection, `bubblewrap.ts` the jail, `jail/` its seccomp filter's and Landlock launcher's C sources; `public.ts`, the root's names by hand, and `testing.ts`, `@paidia/remote/testing`, outside semver (D150). AGPL-3.0-or-later |
 | `packages/build/` | the `paidia` command (`cli.ts`) and what it runs: packages, playgrounds directories, engines; the twelve npm packages from one table (`PACKAGES` in `npm-common.ts`), their builders (`npm-mapped.ts` writes the core's `cdn/mapped/`, D151) and `npm-check.ts`; `api-surface.ts`, the public API against `api-golden/`; `release-notes.ts` (D67, D68, D82, D102, D135, D148) |
 | `packages/headers/`, `packages/serve/` | headers as data, rendered per host; a built directory served with them (D68, D75, D142) |
 | `packages/conformance/` | the conformance kit (D20); its echo fixture is 0BSD |
