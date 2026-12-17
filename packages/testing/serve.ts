@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * A static server for browser tests of a built playgrounds directory
  * (docs/plan.md D68, D69): it serves with `@paidia/core/serve`, applies the
@@ -17,7 +16,8 @@
  * `chat/paidia/` (a nested base, precompressed) is served too when there.
  * `GET /__requests` returns the log and clears it.
  *
- * As a command (a Playwright `webServer`), the bin `paidia-test-server` of `@paidia/core`:
+ * As a command (a Playwright `webServer`), the bin `paidia-test-server` of `@paidia/core`
+ * (`serve-cli.ts`), or this file run by Node:
  *
  *   paidia-test-server <dir> <port> <full|none|site> [base]
  *
@@ -126,8 +126,11 @@ export function startTestServer(options: TestServerOptions): Promise<TestServer>
   });
 }
 
-if (import.meta.main) {
-  const [dir = ".", portText = "4310", mode = "full", base = "/"] = process.argv.slice(2);
+/** The command: `<dir> <port> <full|none|site> [base]`, each with its default. */
+export async function serveCommand(args: readonly string[]): Promise<void> {
+  const [dir = ".", portText = "4310", mode = "full", base = "/"] = args;
   const server = await startTestServer({ dir, port: Number(portText), mode: mode as Mode, base });
   console.log(`serving ${dir} on ${server.url} (${mode} headers)`);
 }
+
+if (import.meta.main) await serveCommand(process.argv.slice(2));

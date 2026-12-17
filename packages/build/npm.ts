@@ -76,7 +76,7 @@ const manifest = {
   engines: { node: ">=22.18" },
   customElements: "./dist/element/custom-elements.json",
   sideEffects: SIDE_EFFECTS,
-  bin: { paidia: "./dist/build/cli.js", "paidia-test-server": "./dist/testing/serve.js" },
+  bin: { paidia: "./dist/build/cli.js", "paidia-test-server": "./dist/testing/serve-cli.js" },
   exports: coreExports(Object.keys(catalogues), themes),
   peerDependencies: {
     ...pick(shared),
