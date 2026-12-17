@@ -143,7 +143,8 @@ your list, and the world's `fetch` passes a listed origin to the browser's with
 
 - **What a value may be.** An exact origin: `https://host[:port]`, `wss://host[:port]`, and
   `http://` or `ws://` for `localhost`, `127.0.0.1` and `[::1]` only. Lower case, no default
-  port, no path, no trailing slash, no query, no fragment, no credentials. `*`, a scheme alone,
+  port, no path, no trailing slash, no query, no fragment, no credentials. A host is letters, digits,
+  hyphens and dots, or an IPv6 literal in brackets. `*`, a scheme alone,
   `'self'`, `data:`, `blob:` and wildcards are refused with a `TypeError` naming the value.
   The scheme matters: `https://host` does not allow `wss://host`, so list both.
 - **The build must say the same.** The frames' policies are written into the built documents and

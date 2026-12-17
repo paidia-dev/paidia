@@ -49,6 +49,13 @@ describe("the policy for a network list (D105)", () => {
     expect(made).toBe(doc(policies("hh==", { extra: connectSrc(network) }).plain.meta));
     expect(() => withNetwork("<head></head>", network)).toThrow(/no Content-Security/);
   });
+
+  it("writes an origin as it is, whatever a replacement string would read in it", () => {
+    const doc = (meta: string) =>
+      `<head><meta http-equiv="Content-Security-Policy" content="${meta}"></head>`;
+    const made = withNetwork(doc(policies("hh==").plain.meta), ["https://x$&y.$1.example"]);
+    expect(made).toContain("connect-src https://x$&y.$1.example;");
+  });
 });
 
 describe("a page that serves an inline frame lists the origins too", () => {
@@ -121,6 +128,14 @@ describe("validateNetwork", () => {
     "https://a,b.example",
     "https://a'b.example",
     'https://a"b.example',
+    "https://x$&y.example",
+    "https://a$b.example",
+    "https://a_b.example",
+    "https://a!b.example",
+    "https://a(b).example",
+    "https://a=b.example",
+    "https://[::1]x:1",
+    "https://[a$::1]",
   ])("refuses %j", (origin) => {
     expect(() => validateNetwork([origin])).toThrow(TypeError);
   });
@@ -129,5 +144,9 @@ describe("validateNetwork", () => {
     expect(
       validateNetwork(["http://localhost:3000", "ws://127.0.0.1:9", "http://[::1]:1"]),
     ).toEqual(["http://[::1]:1", "http://localhost:3000", "ws://127.0.0.1:9"]);
+    expect(validateNetwork(["https://[2001:db8::1]:8443", "https://a-b.c1.example:8443"])).toEqual([
+      "https://[2001:db8::1]:8443",
+      "https://a-b.c1.example:8443",
+    ]);
   });
 });

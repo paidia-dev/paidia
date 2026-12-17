@@ -25,7 +25,8 @@ export interface NetworkOption {
  * Allowed: `https://host[:port]` and `wss://host[:port]` for any host, and `http://` and
  * `ws://` only for `localhost`, `127.0.0.1` and `[::1]` (development). Refused: `*`, a
  * scheme alone, `'self'`, `data:`, `blob:`, a wildcard host, a path (a trailing slash too),
- * a query, a fragment and credentials.
+ * a query, a fragment and credentials. A host is labels of letters, digits and hyphens, or an
+ * IPv6 literal: what a CSP host source holds.
  */
 export function validateNetwork(given: unknown, what = "network"): readonly string[] {
   const bad = (message: string): never => {
@@ -54,6 +55,9 @@ export function validateNetwork(given: unknown, what = "network"): readonly stri
     // `,` a policy, and quotes make a keyword.
     if (/[;,"']/.test(url.host))
       return bad(`${what}: ${shown} has ; , " or ' in its host, which a policy cannot hold`);
+    // What a CSP host source holds: labels of letters, digits and hyphens, or an IPv6 literal.
+    if (!/^(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*|\[[0-9A-Fa-f:.]+\])$/.test(url.hostname))
+      return bad(`${what}: ${shown} has a host a policy cannot hold (letters, digits, - and .)`);
     if (!["https:", "wss:", "http:", "ws:"].includes(url.protocol))
       return bad(`${what}: ${shown} must be https or wss (http and ws for localhost)`);
     if (

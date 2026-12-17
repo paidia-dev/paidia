@@ -41,7 +41,8 @@ export function withNetwork(html: string, network: readonly string[]): string {
   const at = parts.indexOf("worker-src blob:");
   if (at < 0) throw new Error("the frame document's policy has no worker-src blob:");
   parts.splice(at + 1, 0, ...connectSrc(network));
-  return html.replace(tag[0], `${tag[1]}${parts.join("; ")}${tag[3]}`);
+  // A function, so that `$&` and the like in an origin are text, not a replacement pattern.
+  return html.replace(tag[0], () => `${tag[1]}${parts.join("; ")}${tag[3]}`);
 }
 
 /**
