@@ -164,4 +164,5 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D148](decisions/D148.md). Twelve npm packages: `@paidia/core`, one per framework, and the four scoped ones (2026-12-17)
 - [D149](decisions/D149.md). Security fix-ups before 1.0.0: admission, the renderer frame, the remote, the release (2026-12-17)
 - [D150](decisions/D150.md). The public API before 1.0.0: true, consistent and intended (2026-12-17)
+- [D151](decisions/D151.md). Page-side code from a CDN imports through the page's import map (2026-12-17)
 - [D154](decisions/D154.md). The framework packages: any model, one export list, every export on a page (2026-12-17)

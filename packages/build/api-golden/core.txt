@@ -1651,6 +1651,10 @@ name . splitArgv	function splitArgv(line: string): string[];
 name . storageFeature	const storage: Feature<StorageApi>
 name . webStorage	function webStorage(options?: WebStorageOptions): Storage;
 name ./build Check	type Check = (loaded: Loaded) => Promise<Finding[]> | Finding[];
+name ./build ImportMap	interface ImportMap { }
+name ./build ImportMap.element	element: string;
+name ./build ImportMap.hash	hash: string;
+name ./build ImportMap.text	text: string;
 name ./build Loaded	interface Loaded { }
 name ./build Loaded.base	base: string;
 name ./build Loaded.data	data: HeadersData;
@@ -1675,6 +1679,7 @@ name ./build assembleSite	function assembleSite(options: SiteOptions): Promise<v
 name ./build checkSandboxRecord	function checkSandboxRecord(dir: string, expected: SandboxBuild | undefined, rules?: AnyRules): void;
 name ./build copyInto	function copyInto(from: string, site: string, base: string, headers: boolean, render?: Partial<RenderOptions> & { host?: Host; }): Promise<void>;
 name ./build formatFindings	function report(findings: Finding[]): string;
+name ./build importMap	function importMap(packageRoot: string, prefix: string): ImportMap;
 name ./build inlineScriptHashes	function inlineScriptHashes(scripts: unknown, label?: string): string[];
 name ./build joinUrlPath	function joinBase(...parts: string[]): string;
 name ./build precomputeSite	function precomputeSite(site: string, options: PrecomputeOptions): Promise<{ pages: number; playgrounds: number; }>;
@@ -2518,6 +2523,8 @@ name ./exercises judgeTemplate	function judgeTemplate(answer: Answer): string | 
 name ./headers CdnOptions	interface CdnOptions { }
 name ./headers CdnOptions.cdn	cdn: string[];
 name ./headers CdnOptions.connect	connect?: string[];
+name ./headers CdnOptions.importMap	importMap?: {};
+name ./headers CdnOptions.importMap.hash	hash: string;
 name ./headers CdnOptions.network	network?: string[];
 name ./headers CdnOptions.servedFrames	servedFrames?: boolean;
 name ./headers CdnOptions.styles	styles?: boolean;
@@ -2792,6 +2799,7 @@ name ./loader ChunkTable	interface ChunkTable { }
 name ./loader ChunkTable.chunks	chunks: Record<string, ChunkEntry>;
 name ./loader ChunkTable.frames	frames?: Record<string, Asset>;
 name ./loader ChunkTable.locales	locales?: Record<string, Asset>;
+name ./loader ChunkTable.prefix	prefix?: string;
 name ./loader ChunkTable.styles	styles?: Record<string, Asset>;
 name ./loader DefineModule	interface DefineModule { }
 name ./loader DefineModule.addStyleSheet	addStyleSheet: typeof addStyleSheet;
