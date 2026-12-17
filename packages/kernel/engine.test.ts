@@ -2162,6 +2162,49 @@ describe("a worker's faults and the restarts (D147)", () => {
     conn.close();
   });
 
+  it("admits for a run the text the workers hold when the request goes, not only at the call", async () => {
+    let release = () => {};
+    const { engine, heard, starting } = spoken((message, say) => {
+      if (message.method === "playground/produce")
+        say({ id: message.id, result: { status: "ok", items: [] } });
+    });
+    starting.ready = () => new Promise<void>((resolve) => (release = resolve));
+    fakes.set(
+      "held",
+      fakeRegistry(async () => fakeLanguage({ manifest: manifest(), engine })),
+    );
+    const uri = "playground:///1/main.toy";
+    const conn = await open("toy", { scope: "held", uri: () => uri, trust: "foreign" });
+    const reader = readerToken();
+    const doc = (text: string) => ({ provenance: "foreign" as const, since: 0, text });
+    conn.admission.admit({ by: reader, document: doc("a()") });
+    conn.sync(
+      {
+        method: "textDocument/didOpen",
+        params: { textDocument: { uri, languageId: "toy", version: 1, text: "a()" } },
+      },
+      { by: "host", document: doc("a()") },
+    );
+    const run = conn.call(
+      METHOD.produce,
+      { output: "run", textDocument: { uri }, trigger: "run" },
+      { why: { by: "host", document: doc("a()") } },
+    );
+    // While the workers start, another text is synced, admitted for a check alone.
+    await vi.waitFor(() => expect(engine.state.kind).toBe("starting"));
+    conn.sync(
+      {
+        method: "textDocument/didChange",
+        params: { textDocument: { uri, version: 2 }, contentChanges: [{ text: "b()" }] },
+      },
+      { by: reader, document: doc("b()") },
+    );
+    release();
+    await expect(run).rejects.toMatchObject({ code: "foreign-code" });
+    expect(heard.some((m) => m.method === "playground/produce")).toBe(false);
+    conn.close();
+  });
+
   it("ends a restart that a state listener closes the engine at: no worker starts, and no old one is written to", async () => {
     const { engine, log, heard } = answering();
     await engine.activate();

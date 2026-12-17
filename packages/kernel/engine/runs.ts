@@ -72,7 +72,7 @@ export async function callWorkers<P, R>(
     return runRequest(me, row as never, params as never, options) as Promise<never>;
   let sent: Sent<R>;
   if (row.admits === "check")
-    sent = await onceRunning(me, row as Method, options.signal, () =>
+    sent = await onceRunning(me, row as Method, params, options, () =>
       me.peer.call(row, params, options),
     );
   else {
@@ -140,12 +140,14 @@ async function held(
 
 /**
  * Sends a request of `row` once the workers of its roles are ready: after a restart in progress or
- * a first start. It goes at once then: a restart that began between would lose it.
+ * a first start. It goes at once then: a restart that began between would lose it. The text the
+ * workers then hold of its document is admitted first, in the same turn (`admit`).
  */
 async function onceRunning<T>(
   me: EngineParts,
   row: Method,
-  signal: AbortSignal | undefined,
+  params: unknown,
+  { signal, admit }: Asking,
   send: () => T,
 ): Promise<T> {
   signal?.throwIfAborted();
@@ -156,6 +158,10 @@ async function onceRunning<T>(
     const why = me.state.kind === "failed" ? `: ${me.state.reason}` : "";
     throw new Error(`the workers are not running${why}`);
   }
+  if (admit) {
+    const uri = row.document?.(params as never);
+    admit(uri === undefined ? undefined : me.documents.open.get(uri)?.text);
+  }
   return send();
 }
 
@@ -163,7 +169,7 @@ export async function runRequest<P extends { output: string }>(
   me: EngineParts,
   row: Method<P, ProduceResult>,
   params: P,
-  options: Sending,
+  options: Sending & Asking,
 ): Promise<ProduceResult> {
   const output = me.engine.manifest.outputs.find((o) => o.id === params.output);
   if (!output) throw new Error(`no output ${params.output}`);
@@ -192,7 +198,7 @@ export async function runRequest<P extends { output: string }>(
       if (me.state.kind === "ready") workersFaulted(me, "an output timed out");
     },
   };
-  const sent: Sent<ProduceResult> = await onceRunning(me, row as Method, options.signal, () =>
+  const sent: Sent<ProduceResult> = await onceRunning(me, row as Method, params, options, () =>
     me.peer.call(row, params, sending),
   );
   try {

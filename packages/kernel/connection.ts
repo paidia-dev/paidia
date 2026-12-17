@@ -557,8 +557,18 @@ function connect(
     const sent = checked(row, given);
     if (why && row.admits !== "none") admitted(row, row.admits as "check" | "run", why, sent);
     toRemote(consentKey(why?.document), rolesOf(row));
+    // What the workers hold may change before the request goes (a sync while they start): it is
+    // judged again there, in the same turn, as the call judged it (D149).
+    const admit =
+      why && row.admits !== "none" && why.document.provenance === "foreign"
+        ? (held: string | undefined) => {
+            if (held === undefined) return;
+            admission.admit(row.admits as "check" | "run", why, held);
+            toRemote(consentKey(why.document, held), rolesOf(row));
+          }
+        : undefined;
     try {
-      return await l.engine.call(row, sent, { ...asking, owner });
+      return await l.engine.call(row, sent, { ...asking, owner, ...(admit ? { admit } : {}) });
     } catch (error) {
       throw asTimeout(error, (sent as { output?: string } | undefined)?.output);
     }
